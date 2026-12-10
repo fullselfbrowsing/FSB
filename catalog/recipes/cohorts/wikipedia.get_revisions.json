@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 3,
+  "id": "wikipedia.get_revisions",
+  "origin": "https://en.wikipedia.org",
+  "endpoint": "/w/api.php",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "description": "Wikipedia article title"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum number of revisions to return",
+        "default": 10
+      }
+    },
+    "required": [
+      "title"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "format": "json",
+      "formatversion": "2",
+      "action": "query",
+      "titles": "{{title}}",
+      "prop": "revisions",
+      "rvlimit": "{{limit}}",
+      "rvprop": "ids|timestamp|user|comment|size"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.pages[0]) == 'object' && (query.pages[0].missing == `null` || query.pages[0].missing == `false` || query.pages[0].missing == `0` || query.pages[0].missing == '')) || `null`"
+}

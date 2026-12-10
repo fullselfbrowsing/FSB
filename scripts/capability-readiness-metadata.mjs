@@ -24,6 +24,29 @@ export function readExecutionPolicy(root) {
   };
 }
 
+export function readRecipeMigration(root) {
+  const manifest = JSON.parse(readFileSync(join(root, 'catalog/recipe-migration.json'), 'utf8'));
+  const ids = new Set();
+  const operations = new Set();
+  if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.cohorts)) {
+    throw new Error('Invalid recipe migration manifest');
+  }
+  for (const cohort of manifest.cohorts) {
+    if (!/^[a-z0-9-]+$/.test(cohort.id) || ids.has(cohort.id) || typeof cohort.enabled !== 'boolean'
+        || !Array.isArray(cohort.operations) || cohort.operations.length === 0) {
+      throw new Error('Invalid recipe migration cohort');
+    }
+    ids.add(cohort.id);
+    for (const slug of cohort.operations) {
+      if (typeof slug !== 'string' || !/^[a-z0-9_]+(?:\.[a-z0-9_]+)+$/.test(slug) || operations.has(slug)) {
+        throw new Error('Invalid or duplicated recipe migration operation');
+      }
+      operations.add(slug);
+    }
+  }
+  return manifest;
+}
+
 function runtimeBuild(root, catalogData) {
   const files = [
     'catalog/capability-smoke-inventory.json',
@@ -46,7 +69,7 @@ function runtimeBuild(root, catalogData) {
     if (name.endsWith('.js')) files.push('extension/catalog/handlers/' + name);
   }
   const hash = createHash('sha256');
-  hash.update(JSON.stringify([catalogData.recipes, catalogData.descriptors, catalogData.executionPolicy]));
+  hash.update(JSON.stringify([catalogData.recipes, catalogData.descriptors, catalogData.executionPolicy, catalogData.migration]));
   for (const file of files.sort()) {
     hash.update(file + '\0');
     hash.update(createHash('sha256').update(readFileSync(join(root, file))).digest());

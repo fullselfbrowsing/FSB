@@ -1,0 +1,99 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
+import { readRecipeMigration } from './capability-readiness-metadata.mjs';
+import { readDescriptorOverrides, verifyDescriptorOverrides } from './lib/capability-catalog-overrides.mjs';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
+
+function loadJsonDirectory(path) {
+  return readdirSync(path, { withFileTypes: true }).flatMap(entry => {
+    const target = join(path, entry.name);
+    if (entry.isDirectory() && entry.name !== '_fixtures') return loadJsonDirectory(target);
+    if (entry.isFile() && entry.name.endsWith('.json')) return [readJson(target)];
+    return [];
+  });
+}
+
+export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
+  if (spec?.schemaVersion !== 1 || !spec.sources || !spec.contracts) {
+    return ['Recipe vendor contracts must use schema version 1.'];
+  }
+  const failures = [];
+  const reads = new Set(descriptors.filter(row => row.sideEffectClass === 'read').map(row => row.slug));
+  const bySlug = new Map();
+  for (const recipe of recipes) {
+    if (bySlug.has(recipe.id)) failures.push(recipe.id + ': duplicate bundled recipe ID');
+    bySlug.set(recipe.id, recipe);
+  }
+  const operations = new Set(manifest.cohorts.flatMap(cohort => cohort.operations));
+  for (const slug of operations) {
+    const recipe = bySlug.get(slug);
+    const contract = Object.hasOwn(spec.contracts, slug) ? spec.contracts[slug] : null;
+    const evidence = contract && Object.hasOwn(spec.sources, contract.source) ? spec.sources[contract.source] : null;
+    if (!reads.has(slug) || recipe?.schemaVersion !== 3 || !contract || !evidence) {
+      failures.push(slug + ': migration needs a bundled v3 recipe, read descriptor and reviewed contract');
+      continue;
+    }
+    const pinnedSpec = evidence.kind === 'openapi' && /^https:\/\//.test(evidence.url)
+      && /^[a-f0-9]{64}$/.test(evidence.sha256) && typeof evidence.reviewedSnapshot === 'string'
+      && Array.isArray(contract.specPaths) && contract.specPaths.length > 0;
+    const reviewedException = evidence.kind === 'reviewed-handler'
+      && /^catalog\/handlers\/[a-z0-9_-]+\.js$/.test(evidence.path) && typeof evidence.note === 'string' && evidence.note.trim();
+    if (!pinnedSpec && !reviewedException) failures.push(slug + ': vendor source or reviewed exception is incomplete');
+    if (recipe.origin !== contract.origin || recipe.method !== contract.method || recipe.endpoint !== contract.endpoint) {
+      failures.push(slug + ': origin, method or endpoint differs from the reviewed route');
+    }
+    const request = recipe.request || {};
+    const query = request.query || {};
+    if (!Array.isArray(contract.queryKeys) || Object.keys(query).some(key => !contract.queryKeys.includes(key))
+      || (contract.requiredQuery || []).some(key => !Object.hasOwn(query, key))) {
+      failures.push(slug + ': query names differ from the reviewed contract');
+    }
+    if (Object.entries(contract.fixedQuery || {}).some(([key, value]) => !isDeepStrictEqual(query[key], value))) {
+      failures.push(slug + ': a fixed query selector changed');
+    }
+    if (Object.entries(contract.pathEnums || {}).some(([name, values]) => {
+      const actual = recipe.params?.properties?.[name]?.enum;
+      return !Array.isArray(actual) || !isDeepStrictEqual([...actual].sort(), [...values].sort());
+    })) {
+      failures.push(slug + ': dynamic endpoint values differ from the reviewed vendor paths');
+    }
+    if (Object.hasOwn(request, 'body') || (recipe.method === 'POST'
+      ? !contract.graphql || !isDeepStrictEqual(request.graphql, contract.graphql)
+      : recipe.method !== 'GET' || Object.hasOwn(request, 'graphql'))) {
+      failures.push(slug + ': the request body is outside the reviewed read contract');
+    }
+  }
+  for (const slug of Object.keys(spec.contracts)) {
+    if (!operations.has(slug)) failures.push(slug + ': vendor contract has no migration operation');
+  }
+  return failures;
+}
+
+export function checkCatalogConformance(repository = root) {
+  const descriptors = loadJsonDirectory(join(repository, 'catalog/descriptors'));
+  const recipes = loadJsonDirectory(join(repository, 'catalog/recipes'));
+  const manifest = readRecipeMigration(repository);
+  const spec = readJson(join(repository, 'catalog/recipe-vendor-contracts.json'));
+  const overrides = readDescriptorOverrides(repository);
+  const failures = [
+    ...verifyRecipeContracts(recipes, descriptors, manifest, spec),
+    ...verifyDescriptorOverrides(descriptors, overrides)
+  ];
+  for (const evidence of Object.values(spec.sources || {})) {
+    if (evidence.kind === 'reviewed-handler' && !existsSync(join(repository, evidence.path))) {
+      failures.push('Reviewed handler source is missing: ' + evidence.path);
+    }
+  }
+  return { failures, contracts: Object.keys(spec.contracts || {}).length, overrides: Object.keys(overrides).length };
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const result = checkCatalogConformance();
+  for (const failure of result.failures) console.error(failure);
+  if (result.failures.length) process.exitCode = 1;
+  else console.log('Capability conformance passed for ' + result.contracts + ' contracts and ' + result.overrides + ' descriptor overrides.');
+}

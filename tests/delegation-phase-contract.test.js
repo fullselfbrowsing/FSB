@@ -130,6 +130,7 @@ const PHASE65_NEW_ROOT_COMMANDS = Object.freeze([
 
 const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/capability-recipe-pilot.test.js',
+  'node --test tests/capability-observation.test.js tests/capability-release-audit.test.mjs tests/capability-smoke-pagination.test.mjs',
   'node tests/mcp-bridge-events.test.js',
   'node tests/mcp-agent-connection-test.test.js',
   'node tests/lmstudio-agent-request.test.js',

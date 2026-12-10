@@ -241,6 +241,7 @@ async function afterDrive() {
   // PAGE-READ: WhatsApp page-state reads share the same active-tab origin pin.
   // -------------------------------------------------------------------------
   await runPageReadWrapperCases(Fc);
+  await runGeminiVisiblePageCases(Fc);
 
   // -------------------------------------------------------------------------
   // FETCH-02: capabilityFetchInPage scrapes CSRF in-page into the declared header.
@@ -268,6 +269,69 @@ async function afterDrive() {
   await checkErrorsPassthrough();
 
   restoreFetchAndExit(failed > 0 ? 1 : 0);
+}
+
+async function runGeminiVisiblePageCases(F) {
+  const origin = 'https://gemini.google.com';
+  const handle = harness.installChromeMock({ tabs: [{ id: 46, url: origin + '/app/current' }] });
+  const previous = { document: globalThis.document, location: globalThis.location, getComputedStyle: globalThis.getComputedStyle };
+  const node = (text, { hidden = false, href = '', user = false, parentElement = null } = {}) => ({
+    innerText: text,
+    parentElement,
+    closest: () => hidden ? {} : null,
+    getClientRects: () => [{}],
+    getAttribute: () => href,
+    matches: () => user,
+    querySelector: () => null
+  });
+  const request = { origin, namespace: 'gemini', action: 'get_conversation', args: { conversation_id: 'current' } };
+  try {
+    globalThis.location = { origin, href: origin + '/app/current' };
+    globalThis.getComputedStyle = element => ({ visibility: 'visible', opacity: element.transparent ? '0' : '1' });
+    globalThis.document = {
+      querySelector: () => ({
+        querySelectorAll: () => [
+          node('Question', { user: true }),
+          node('Hidden answer', { hidden: true }),
+          node('Transparent answer', { parentElement: { transparent: true } }),
+          node('Visible answer')
+        ]
+      }),
+      querySelectorAll: () => [
+        node('Visible conversation', { href: '/app/current?tracking=discard' }),
+        node('Hidden conversation', { href: '/app/hidden', hidden: true }),
+        node('External conversation', { href: 'https://example.invalid/app/outside' })
+      ]
+    };
+    let isolated = false;
+    handle.chrome.scripting = {
+      async executeScript(opts) {
+        isolated = opts.world === 'ISOLATED';
+        return [{ result: await opts.func(...opts.args) }];
+      }
+    };
+    const current = await F.executeBoundPageRead(request, 46);
+    check(isolated && current.success && current.data.conversation_id === 'current'
+      && JSON.stringify(current.data.messages) === JSON.stringify([{ prompt: 'Question', response: 'Visible answer' }]),
+      'Gemini reads visible matching conversation data in an isolated script');
+    const listing = await F.capabilityPageReadInPage({ ...request, action: 'list_conversations' });
+    check(listing.success && listing.data.conversations.length === 1
+      && listing.data.conversations[0].url === origin + '/app/current',
+      'Gemini excludes hidden and external conversation links and drops query strings');
+    const wrong = await F.capabilityPageReadInPage({ ...request, args: { conversation_id: 'different' } });
+    check(wrong.success === false && wrong.reason === 'gemini-open-requested-conversation',
+      'Gemini asks for the requested conversation without reading the open conversation');
+    globalThis.document.querySelector = () => null;
+    const shell = await F.capabilityPageReadInPage(request);
+    check(shell.success === false && shell.reason === 'gemini-visible-conversation-unavailable',
+      'Gemini rejects an application shell without rendered turns');
+  } finally {
+    handle.restore();
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
 }
 
 // ---- PAGE-READ: active-tab pin + MAIN-world injection for page-state reads ---
@@ -510,6 +574,29 @@ async function runPageReadWrapperCases(F) {
       && crdbFetchCalls[0].init.credentials === 'include'
       && crdbFetchCalls[0].init.body instanceof ArrayBuffer,
       'PAGE-READ: CockroachDB gRPC call stays first-party, credentialed, and framed');
+
+    for (const [statusHeader, reason] of [
+      ['16', 'cockroachdb-grpc-status-16'],
+      [null, 'cockroachdb-response-shape-mismatch']
+    ]) {
+      globalThis.fetch = async function () {
+        return {
+          ok: true,
+          status: 200,
+          type: 'basic',
+          headers: new Headers(statusHeader ? { 'grpc-status': statusHeader } : {}),
+          async arrayBuffer() { return new ArrayBuffer(0); }
+        };
+      };
+      const emptyReply = await pageFn({
+        origin: 'https://cockroachlabs.cloud',
+        namespace: 'cockroachdb',
+        action: 'list_clusters',
+        args: {}
+      });
+      check(emptyReply && emptyReply.success === false && emptyReply.reason === reason,
+        'PAGE-READ: CockroachDB never reports a missing protobuf message as a successful empty list (' + reason + ')');
+    }
 
     // On a network/offline/CORS failure the read must resolve to the same typed
     // fallback every sibling handler returns, NOT reject (crdbGrpc is the sole

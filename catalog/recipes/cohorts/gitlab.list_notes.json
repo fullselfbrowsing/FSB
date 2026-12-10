@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 3,
+  "id": "gitlab.list_notes",
+  "origin": "https://gitlab.com",
+  "endpoint": "/api/v4/projects/{{project}}/{{noteable_type}}/{{noteable_iid}}/notes",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string",
+        "minLength": 1
+      },
+      "noteable_type": {
+        "type": "string",
+        "enum": [
+          "issues",
+          "merge_requests"
+        ]
+      },
+      "noteable_iid": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "order_by": {
+        "type": "string",
+        "enum": [
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "sort": {
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ]
+      },
+      "per_page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "project",
+      "noteable_type",
+      "noteable_iid"
+    ]
+  },
+  "request": {
+    "query": {
+      "order_by": "{{order_by?}}",
+      "sort": "{{sort?}}",
+      "per_page": "{{per_page?}}",
+      "page": "{{page?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'array') || `null`"
+}

@@ -126,12 +126,6 @@
       t.indexOf('eventid') !== -1;
   }
 
-  function looksLoggedOut(text) {
-    var t = String(text || '').toLowerCase();
-    return (t.indexOf('sign in') !== -1 || t.indexOf('signin') !== -1 || t.indexOf('log in') !== -1)
-      && (t.indexOf('my events') !== -1 || t.indexOf('my tickets') !== -1 || t.indexOf('account') !== -1);
-  }
-
   function stripHtml(value) {
     return String(value || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   }
@@ -208,7 +202,7 @@
     return out;
   }
 
-  async function readTicketmaster(slug, path, ctx, requireAuth) {
+  async function readTicketmaster(slug, path, ctx) {
     if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
       return { error: fallback(slug, 'ticketmaster-execute-bound-spec-unavailable') };
     }
@@ -224,9 +218,6 @@
     if (!text || !looksLikeTicketmaster(text)) {
       return { error: fallback(slug, 'ticketmaster-response-shape-mismatch') };
     }
-    if (requireAuth && looksLoggedOut(text)) {
-      return { error: fallback(slug, 'ticketmaster-auth-required') };
-    }
     return { result: result, text: text, url: spec.url };
   }
 
@@ -237,12 +228,6 @@
       ['startDateTime', args.start_date],
       ['endDateTime', args.end_date]
     ]);
-  }
-
-  function orderPath(args) {
-    var status = String((args && args.status) || 'upcoming');
-    if (status !== 'upcoming' && status !== 'past' && status !== 'cancelled') { status = 'upcoming'; }
-    return '/user/events/' + encodeURIComponent(status);
   }
 
   function readHandler(slug, params, handle) {
@@ -269,21 +254,25 @@
 
   var handlers = {
     'ticketmaster.search_events': readHandler('ticketmaster.search_events', SEARCH_PARAMS, async function(args, ctx) {
-      var read = await readTicketmaster('ticketmaster.search_events', searchPath(args || {}), ctx, false);
+      var read = await readTicketmaster('ticketmaster.search_events', searchPath(args || {}), ctx);
       if (read.error) { return read.error; }
+      var events = extractEventHints(read.text);
+      if (events.length === 0) {
+        return fallback('ticketmaster.search_events', 'ticketmaster-events-not-available-in-response');
+      }
       return {
         success: true,
         status: read.result.status,
         data: {
           search_url: read.url,
-          events: extractEventHints(read.text),
+          events: events,
           navigated: false
         }
       };
     }),
     'ticketmaster.get_event': readHandler('ticketmaster.get_event', EVENT_PARAMS, async function(args, ctx) {
       var eventId = encPath((args || {}).event_id);
-      var read = await readTicketmaster('ticketmaster.get_event', '/event/' + eventId, ctx, false);
+      var read = await readTicketmaster('ticketmaster.get_event', '/event/' + eventId, ctx);
       if (read.error) { return read.error; }
       var title = cleanTicketmasterTitle(titleFromHtml(read.text));
       return {
@@ -298,20 +287,16 @@
         }
       };
     }),
-    'ticketmaster.list_orders': readHandler('ticketmaster.list_orders', ORDERS_PARAMS, async function(args, ctx) {
-      var read = await readTicketmaster('ticketmaster.list_orders', orderPath(args || {}), ctx, true);
-      if (read.error) { return read.error; }
-      return {
-        success: true,
-        status: read.result.status,
-        data: {
-          orders: [],
-          orders_url: read.url,
-          status: String((args || {}).status || 'upcoming'),
-          parsed: false
-        }
-      };
-    }),
+    'ticketmaster.list_orders': {
+      tier: 'T1a',
+      origin: TICKETMASTER_ORIGIN,
+      sideEffectClass: 'read',
+      executionAvailable: false,
+      params: ORDERS_PARAMS,
+      async handle() {
+        return fallback('ticketmaster.list_orders', 'ticketmaster-order-parser-unavailable');
+      }
+    },
     'ticketmaster.buy_tickets': guardedWrite(
       'ticketmaster.buy_tickets',
       BUY_PARAMS,

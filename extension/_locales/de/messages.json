@@ -5754,5 +5754,14 @@
   },
   "panel_892fbc4ebe": {
     "message": "Antwort anzeigen"
+  },
+  "capability_observation_label": {
+    "message": "Rezeptstatus beobachten"
+  },
+  "capability_observation_description": {
+    "message": "Speichert nur den Status von Lesevorgängen auf diesem Gerät."
+  },
+  "capability_observation_stale": {
+    "message": "Ein Rezept ist möglicherweise veraltet."
   }
 }

@@ -485,6 +485,7 @@ try {
 // above. MUST precede capability-router.js so FsbCapabilityRotDetector is published
 // before the router's post-fetch classify hook runs.
 try { importScripts('utils/capability-rot-detector.js'); } catch (e) { console.error('[FSB] Failed to load capability-rot-detector.js:', e.message); }
+try { importScripts('utils/capability-observation.js'); } catch (e) { console.error('[FSB] Failed to load capability-observation.js:', e.message); }
 try { importScripts('utils/capability-catalog.js'); } catch (e) { console.error('[FSB] Failed to load capability-catalog.js:', e.message); }
 try { importScripts('utils/google-sheets-session.js'); } catch (e) { console.error('[FSB] Failed to load google-sheets-session.js:', e.message); }
 try { importScripts('utils/capability-router.js'); } catch (e) { console.error('[FSB] Failed to load capability-router.js:', e.message); }
@@ -11883,6 +11884,19 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
   }
 
   if (request?.target === 'recording-poster-offscreen') return false;
+  if (request?.action === 'getCapabilityObservationSettings' || request?.action === 'setCapabilityObservation') {
+    const panel = chrome.runtime.getURL('ui/control_panel.html');
+    const observer = globalThis.FsbCapabilityObservation;
+    if (!observer || typeof sender.url !== 'string' || sender.url.split('#', 1)[0] !== panel) {
+      sendResponse({ success: false });
+      return false;
+    }
+    const task = request.action === 'getCapabilityObservationSettings'
+      ? observer.getSettings().then(origins => ({ success: true, origins }))
+      : observer.setEnabled(request.origin, request.enabled).then(success => ({ success }));
+    task.then(sendResponse, () => sendResponse({ success: false }));
+    return true;
+  }
   if (request?.action === 'prepareRecordingPoster') {
     if (typeof request.recordingId !== 'string' || !sender.url?.startsWith(chrome.runtime.getURL('ui/'))) {
       sendResponse(false);

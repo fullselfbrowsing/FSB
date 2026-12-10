@@ -5754,5 +5754,14 @@
   },
   "panel_892fbc4ebe": {
     "message": "Mostrar resposta"
+  },
+  "capability_observation_label": {
+    "message": "Monitorar o estado das receitas"
+  },
+  "capability_observation_description": {
+    "message": "Armazene apenas o estado das leituras neste dispositivo."
+  },
+  "capability_observation_stale": {
+    "message": "Uma receita pode estar desatualizada."
   }
 }

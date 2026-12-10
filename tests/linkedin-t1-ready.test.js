@@ -280,7 +280,7 @@ async function testReads(handlers) {
     check(calls.length === 2
         && graph.pathname === '/voyager/api/voyagerMessagingGraphQL/graphql'
         && graph.searchParams.get('queryId') === 'messengerConversations.0d5e6781bbee71c3e51c8843c6519f48'
-        && graph.searchParams.get('variables') === '(mailboxUrn:urn%3Ali%3Afsd_profile%3AACoAda)'
+        && graph.search.endsWith('&variables=(mailboxUrn:urn%3Ali%3Afsd_profile%3AACoAda)')
         && calls[1].spec.headers.Accept === 'application/graphql',
       'list_conversations targets the persisted conversations query');
     check(out && out.success === true
@@ -318,7 +318,7 @@ async function testReads(handlers) {
     assertLinkedinSpec(calls[0], 'get_conversation_messages builds a same-origin messaging GraphQL spec');
     check(graph.pathname === '/voyager/api/voyagerMessagingGraphQL/graphql'
         && graph.searchParams.get('queryId') === 'messengerMessages.5846eeb71c981f11e0134cb6626cc314'
-        && graph.searchParams.get('variables') === '(conversationUrn:urn%3Ali%3Amsg_conversation%3A%28urn%3Ali%3Afsd_profile%3AACoAda%2C2-test%29)',
+        && graph.search.endsWith('&variables=(conversationUrn:urn%3Ali%3Amsg_conversation%3A%28urn%3Ali%3Afsd_profile%3AACoAda%2C2-test%29)'),
       'get_conversation_messages URL-encodes conversation URN variables');
     check(out && out.success === true
         && out.data.messages[0].message_urn === 'urn:li:msg_message:1'
@@ -345,7 +345,7 @@ async function testReads(handlers) {
     assertLinkedinSpec(calls[1], 'get_mailbox_counts builds a same-origin messaging GraphQL spec');
     check(calls.length === 2
         && graph.searchParams.get('queryId') === 'messengerMailboxCounts.fc528a5a81a76dff212a4a3d2d48e84b'
-        && graph.searchParams.get('variables') === '(mailboxUrn:urn%3Ali%3Afsd_profile%3AACoAda)',
+        && graph.search.endsWith('&variables=(mailboxUrn:urn%3Ali%3Afsd_profile%3AACoAda)'),
       'get_mailbox_counts targets the persisted mailbox counts query');
     check(out && out.success === true
         && out.data.counts[0].category === 'INBOX'
@@ -356,6 +356,17 @@ async function testReads(handlers) {
 }
 
 async function testFailClosedPaths(handlers) {
+  const args = { conversation_urn: 'urn:li:msg_conversation:fixture' };
+  const graphError = makeCtx(() => ({ errors: [{ message: 'Query unavailable' }] }));
+  const graphErrorOut = await handlers['linkedin.get_conversation_messages'].handle(args, graphError.ctx);
+  check(graphErrorOut.success === false && graphErrorOut.code === 'RECIPE_DOM_FALLBACK_PENDING',
+    'LinkedIn messaging returns a fallback for a GraphQL error envelope');
+
+  const emptyMessages = makeCtx(() => ({ data: { messengerMessagesBySyncToken: { elements: [] } } }));
+  const emptyMessagesOut = await handlers['linkedin.get_conversation_messages'].handle(args, emptyMessages.ctx);
+  check(emptyMessagesOut.success === true && emptyMessagesOut.data.messages.length === 0,
+    'LinkedIn messaging accepts a confirmed empty message list');
+
   const noPrimitive = await handlers['linkedin.get_current_user'].handle({}, {});
   check(noPrimitive && noPrimitive.success === false
       && noPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'

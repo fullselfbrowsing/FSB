@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "netlify.list_build_hooks",
+  "origin": "https://app.netlify.com",
+  "endpoint": "/access-control/bb-api/api/v1/sites/{{site_id}}/build_hooks",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "site_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "site_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'array') || `null`"
+}

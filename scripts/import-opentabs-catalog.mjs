@@ -48,6 +48,7 @@ import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { classifyGate, SCREEN_SAFE_ALLOWLIST } from './verify-classification-gate.mjs';
+import { applyDescriptorOverride, readDescriptorOverrides } from './lib/capability-catalog-overrides.mjs';
 // THE single shared side-effect derivation (HI-02). The importer stamps the class
 // with the SAME verb-map + GraphQL/RPC carve-out + override table + fail-safe-high
 // floor the cross-check gate (scripts/verify-catalog-crosscheck.mjs) re-derives with
@@ -1363,6 +1364,8 @@ export async function extractDescriptors(app) {
 export async function runImport() {
   await Denylist.load();
 
+  const overrides = readDescriptorOverrides(ROOT);
+  const unappliedOverrides = new Set(Object.keys(overrides));
   const emittedByApp = new Map(); // app -> { service, slugs: [] }
   const toWrite = []; // { path, json }
   // The merge-time origin screen is keyed by ORIGIN (one item per emitted origin), NOT
@@ -1395,7 +1398,14 @@ export async function runImport() {
   const batchApps = enumerateBatchApps();
   for (const app of batchApps) {
     const rows = await extractDescriptors(app);
-    for (const { serviceStem, descriptor } of rows) {
+    for (const { serviceStem, descriptor: upstreamDescriptor } of rows) {
+      const slug = upstreamDescriptor.slug;
+      const override = Object.hasOwn(overrides, slug) ? overrides[slug] : null;
+      const descriptor = applyDescriptorOverride(upstreamDescriptor, override);
+      if (override) {
+        assertCleanParams(descriptor.params, slug);
+        unappliedOverrides.delete(slug);
+      }
       const origin = `https://${descriptor.service}`;
       // One screen item per ORIGIN: host + ALL of the origin's slugs space-joined
       // (a payment-verb op-name like place_order or withdraw_funds trips the
@@ -1426,6 +1436,10 @@ export async function runImport() {
   // denylist-first floor from Phase 36 -- the same call, now framed as the per-batch
   // coverage assertion the breadth contract requires). Screened per ORIGIN on host +
   // slug (NO op prose) -- see the gateItemsByOrigin construction above (DEF-39.5-03-A).
+  if (unappliedOverrides.size) {
+    throw new Error('import-opentabs-catalog: reviewed overrides no longer match imported operations: '
+      + [...unappliedOverrides].sort().join(', '));
+  }
   const gateItemsList = [...gateItemsByOrigin.values()];
   const { failures } = classifyGate(gateItemsList, { safeAllowlist: SCREEN_SAFE_ALLOWLIST });
   if (failures.length) {
@@ -1492,7 +1506,7 @@ export async function runImport() {
     // importer must NOT clobber that promotion or an npm-test-triggered re-import
     // silently reverts every hand-ported T1a descriptor to backing:'dom'.
     let toEmit = json;
-    if (json && json.backing === 'dom' && existsSync(path)) {
+    if (json && json.backing === 'dom' && !Object.hasOwn(overrides, json.slug) && existsSync(path)) {
       try {
         const prior = JSON.parse(readFileSync(path, 'utf8'));
         if (prior && prior.backing === 'handler') {

@@ -103,80 +103,15 @@ function descriptorFor(slug) {
       slug + ' sideEffectClass matches descriptor');
   }
 
-  {
-    const { ctx, calls } = makeCtx({
-      '/v1/ride-types?pickup=501%20W%20Main&dropoff=SDF': {
-        ride_types: [{ id: 'lyft', name: 'Lyft', eta_minutes: 4, seats: 4 }],
-      },
+  for (const slug of READ_SLUGS) {
+    let transportCalls = 0;
+    const out = await lyft[slug].handle({}, {
+      async executeBoundSpec() { transportCalls++; },
+      async executeBoundPageRead() { transportCalls++; },
     });
-    const result = await lyft['lyft.list_ride_types'].handle({
-      pickup: '501 W Main',
-      dropoff: 'SDF',
-    }, ctx);
-    check(calls.length === 1
-      && calls[0].spec.method === 'GET'
-      && calls[0].spec.url === ORIGIN + '/v1/ride-types?pickup=501%20W%20Main&dropoff=SDF'
-      && calls[0].spec.authStrategy === 'same-origin-cookie',
-      'list_ride_types builds one origin-pinned JSON GET spec');
-    check(result.success === true
-      && result.data.ride_types[0].id === 'lyft'
-      && result.data.ride_types[0].eta_minutes === 4,
-      'list_ride_types maps ride type data');
-  }
-
-  {
-    const { ctx, calls } = makeCtx({
-      '/v1/ride-estimate?pickup=501%20W%20Main&dropoff=SDF&ride_type_id=lyft': {
-        fare: 18.25,
-        eta_minutes: 6,
-        currency: 'USD',
-        ride_type_id: 'lyft',
-      },
-    });
-    const result = await lyft['lyft.get_ride_estimate'].handle({
-      pickup: '501 W Main',
-      dropoff: 'SDF',
-      ride_type_id: 'lyft',
-    }, ctx);
-    check(calls.length === 1
-      && calls[0].spec.url === ORIGIN + '/v1/ride-estimate?pickup=501%20W%20Main&dropoff=SDF&ride_type_id=lyft',
-      'get_ride_estimate targets the ride estimate endpoint');
-    check(result.success === true
-      && result.data.estimate.fare === 18.25
-      && result.data.estimate.eta_minutes === 6,
-      'get_ride_estimate maps fare and ETA');
-  }
-
-  {
-    const { ctx, calls } = makeCtx({
-      '/v1/rides?status=completed&limit=5': {
-        rides: [{
-          id: 'ride-1',
-          status: 'completed',
-          ride_type_id: 'lyft',
-          pickup: { address: '501 W Main' },
-          dropoff: { address: 'SDF' },
-          fare: 18.25,
-        }],
-      },
-    });
-    const result = await lyft['lyft.list_rides'].handle({ status: 'completed', limit: 5 }, ctx);
-    check(calls.length === 1
-      && calls[0].spec.url === ORIGIN + '/v1/rides?status=completed&limit=5',
-      'list_rides targets the rides endpoint with filters');
-    check(result.success === true
-      && result.data.rides[0].id === 'ride-1'
-      && result.data.rides[0].pickup === '501 W Main',
-      'list_rides maps ride history data');
-  }
-
-  {
-    const { ctx } = makeCtx({ '/v1/rides': { ok: true } });
-    const result = await lyft['lyft.list_rides'].handle({}, ctx);
-    check(result.success === false
-      && result.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && result.reason === 'lyft-rides-missing',
-      'list_rides rejects unexpected JSON shape');
+    check(lyft[slug].executionAvailable === false && transportCalls === 0
+      && out && out.code === 'RECIPE_DOM_FALLBACK_PENDING' && out.reason === 'lyft-read-transport-unconfirmed',
+      slug + ' does not request an unsupported endpoint');
   }
 
   {

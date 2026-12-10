@@ -268,17 +268,21 @@
 
   function parseConversationLinks(html) {
     var out = [];
+    var seen = new Set();
     var re = /<a\b[^>]*(?:data-test-id=["']conversation["'][^>]*href=["']([^"']+)["']|href=["']([^"']+)["'][^>]*data-test-id=["']conversation["'])[^>]*>([\s\S]*?)<\/a>/gi;
     var match;
-    while ((match = re.exec(html))) {
+    while (out.length < 50 && (match = re.exec(html))) {
       var href = match[1] || match[2] || '';
-      var idMatch = href.match(/\/app\/([^"?#/]+)/);
-      if (!idMatch) { continue; }
-      var title = stripTags(match[3]);
+      var url;
+      try { url = new URL(href, ORIGIN); } catch (_err) { continue; }
+      var idMatch = /^\/app\/([\w-]{1,128})\/?$/.exec(url.pathname);
+      var title = stripTags(match[3]).slice(0, 256);
+      if (!title || !idMatch || url.origin !== ORIGIN || url.username || url.password || seen.has(idMatch[1])) { continue; }
+      seen.add(idMatch[1]);
       out.push({
         id: idMatch[1],
         title: title,
-        url: href.indexOf('http') === 0 ? href : ORIGIN + href
+        url: ORIGIN + '/app/' + idMatch[1]
       });
     }
     return out;
@@ -328,6 +332,12 @@
       }
     };
   }
+  function readVisibleConversation(ctx, slug, action, args, reason) {
+    if (typeof ctx.executeBoundPageRead !== 'function') {
+      return fallback(slug, reason);
+    }
+    return ctx.executeBoundPageRead({ origin: ORIGIN, namespace: 'gemini', action: action, args: args }, ctx.tabId);
+  }
 
   var handlers = {
     'gemini.get_current_user': readHandler('gemini.get_current_user', EMPTY_PARAMS, async function(_args, ctx, slug) {
@@ -362,8 +372,11 @@
       var res = await ctx.executeBoundSpec(pageSpec('/app'), ctx.tabId);
       if (badHttp(res)) { return fallback(slug, 'gemini-conversation-list-http-error'); }
       var html = htmlFromResult(res);
-      if (!html) { return fallback(slug, 'gemini-conversation-list-page-missing'); }
-      return { success: true, status: res.status, data: { conversations: parseConversationLinks(html) } };
+      var conversations = html ? parseConversationLinks(html) : [];
+      if (!conversations.length) {
+        return readVisibleConversation(ctx, slug, 'list_conversations', {}, 'gemini-visible-conversations-unavailable');
+      }
+      return { success: true, status: res.status, data: { conversations: conversations } };
     }),
     'gemini.get_conversation': readHandler('gemini.get_conversation', CONVERSATION_PARAMS, async function(args, ctx, slug) {
       if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
@@ -373,7 +386,11 @@
       var res = await ctx.executeBoundSpec(pageSpec(path), ctx.tabId);
       if (badHttp(res)) { return fallback(slug, 'gemini-conversation-http-error'); }
       var html = htmlFromResult(res);
-      if (!html) { return fallback(slug, 'gemini-conversation-page-missing'); }
+      var messages = html ? parseMessagePairs(html) : [];
+      if (!messages.length) {
+        return readVisibleConversation(ctx, slug, 'get_conversation',
+          { conversation_id: args.conversation_id }, 'gemini-visible-conversation-unavailable');
+      }
       var id = args.conversation_id || '';
       if (!id && res.finalUrl) {
         var idMatch = str(res.finalUrl).match(/\/app\/([^?#/]+)/);
@@ -384,7 +401,7 @@
         status: res.status,
         data: {
           conversation_id: id,
-          messages: parseMessagePairs(html)
+          messages: messages
         }
       };
     }),

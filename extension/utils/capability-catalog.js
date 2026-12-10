@@ -98,8 +98,27 @@
     return null;
   }
 
-  // Only the reviewed pilot reads can replace a registered handler.
-  var RECIPE_PILOTS = new Set(['wikipedia.get_article_sections', 'jira.search_issues']);
+  function migrationCohort(slug) {
+    var index = _recipeIndex();
+    var cohorts = index && index.migration && index.migration.cohorts;
+    return Array.isArray(cohorts) ? cohorts.find(function(cohort) {
+      return cohort.operations.includes(slug);
+    }) : undefined;
+  }
+
+  function isReviewedPostRead(recipe) {
+    if (!recipe || recipe.schemaVersion !== 3 || recipe.id !== 'newrelic.get_organization'
+        || recipe.method !== 'POST' || recipe.origin !== 'https://one.newrelic.com'
+        || recipe.endpoint !== '/graphql' || recipe.authStrategy !== 'same-origin-cookie' || recipe.tenantFamily) {
+      return false;
+    }
+    var request = recipe.request;
+    var graphql = request && request.graphql;
+    return !!graphql && !request.body && !request.query
+      && graphql.operationName === 'NewRelicOrganization'
+      && graphql.query === 'query NewRelicOrganization { actor { organization { id name } } }'
+      && (!graphql.variables || Object.keys(graphql.variables).length === 0);
+  }
 
   // ---- LEARN-04 / D-15: typeof-guarded learned-store accessor ----------------
   //      Parallel to _search(). The Phase-31 per-origin learned-recipe store
@@ -521,7 +540,7 @@
       if (Object.prototype.hasOwnProperty.call(quarantinedBundledSlugs, slug)) {
         return { tier: 'T3', descriptor: desc || null };
       }
-      if (catalogRecipe) {
+      if (catalogRecipe && catalogRecipe.schemaVersion !== 3) {
         return { tier: 'T1b', recipe: catalogRecipe, descriptor: desc || null };
       }
       if (desc) {
@@ -590,17 +609,24 @@
     // (capability-router.js _runHandlerTier) consequently exercises only the status /
     // redirect / fetch-failed rot rows on the head tier, never the expectedShape row.
     if (tier === 'T1a') {
-      if (RECIPE_PILOTS.has(slug) && entry.handler && entry.handler.sideEffectClass === 'read') {
+      var cohort = migrationCohort(slug);
+      if (cohort && cohort.enabled && entry.handler && entry.handler.sideEffectClass === 'read'
+          && entry.handler.executionAvailable !== false) {
         var candidate = _getCatalogRecipeBySlug(slug);
-        if (candidate && candidate.schemaVersion === 3 && candidate.method === 'GET') {
-          return { tier: 'T1b', recipe: candidate, descriptor: entry.descriptor || null, legacyHandler: entry };
+        var postRead = isReviewedPostRead(candidate);
+        if (candidate && candidate.schemaVersion === 3 && (candidate.method === 'GET' || postRead)) {
+          return {
+            tier: 'T1b', recipe: candidate, descriptor: entry.descriptor || null,
+            legacyHandler: entry, migrationCohort: cohort.id, postRead: postRead
+          };
         }
       }
       return {
         tier: tier,
         handler: entry.handler || null,
         origin: entry.origin || null,
-        descriptor: entry.descriptor || null
+        descriptor: entry.descriptor || null,
+        migrationCohort: cohort && cohort.id
       };
     }
 
@@ -616,6 +642,7 @@
   // ---- Export shape (dual-export IIFE; mirror capability-search.js:226-241) -----
   var exportsObj = {
     resolve: resolve,
+    isReviewedPostRead: isReviewedPostRead,
     registerHandler: registerHandler,
     seedHeadHandlers: seedHeadHandlers,
     biasByOwnedOrigin: biasByOwnedOrigin,

@@ -1,0 +1,348 @@
+{
+  "schemaVersion": 1,
+  "overrides": {
+    "bitbucket.search_code": {
+      "reason": "The reviewed code search request uses cursor pagination.",
+      "changes": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspace": {
+              "type": "string",
+              "description": "Workspace slug or UUID"
+            },
+            "search_query": {
+              "type": "string",
+              "description": "Search term, at most 1024 characters (keep it unchanged when paging)"
+            },
+            "pagelen": {
+              "description": "Maximum number of matched files per page (1 to 100, default 50)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "request_id": {
+              "type": "string",
+              "description": "Pass back the previous response's request_id, together with next_cursor, to fetch the next page"
+            },
+            "next_cursor": {
+              "type": "string",
+              "description": "Pass back the previous response's next_cursor, together with request_id, to fetch the next page"
+            }
+          },
+          "required": [
+            "workspace",
+            "search_query"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "datadog.search_services": {
+      "reason": "The handler filters service names locally.",
+      "changes": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Text matched against service names (dd-service), case-insensitive substring"
+            },
+            "page_size": {
+              "description": "Results per page",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "etsy.get_listing": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/etsy.js"
+        }
+      }
+    },
+    "etsy.list_orders": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/etsy.js"
+        }
+      }
+    },
+    "etsy.search_listings": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/etsy.js"
+        }
+      }
+    },
+    "eventbrite.get_event": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/eventbrite.js"
+        }
+      }
+    },
+    "eventbrite.list_orders": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/eventbrite.js"
+        }
+      }
+    },
+    "eventbrite.search_events": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/eventbrite.js"
+        }
+      }
+    },
+    "grubhub.get_restaurant": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/grubhub.js"
+        }
+      }
+    },
+    "grubhub.list_orders": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/grubhub.js"
+        }
+      }
+    },
+    "grubhub.list_restaurants": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/grubhub.js"
+        }
+      }
+    },
+    "jira.search_issues": {
+      "reason": "The Jira search recipe uses nextPageToken rather than startAt.",
+      "changes": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "jql": {
+              "type": "string",
+              "description": "JQL query string (e.g. \"project = KAN AND status = 'In Progress'\")"
+            },
+            "max_results": {
+              "description": "Maximum number of results to return (default 20, max 100)",
+              "type": "number"
+            },
+            "next_page_token": {
+              "description": "Token from the previous page's next_page_token",
+              "type": "string"
+            }
+          },
+          "required": [
+            "jql"
+          ],
+          "additionalProperties": false
+        },
+        "backing": "recipe"
+      }
+    },
+    "kayak.get_price_alert": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/kayak.js"
+        }
+      }
+    },
+    "kayak.search_flights": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/kayak.js"
+        }
+      }
+    },
+    "kayak.search_hotels": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/kayak.js"
+        }
+      }
+    },
+    "lyft.get_ride_estimate": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/lyft.js"
+        }
+      }
+    },
+    "lyft.list_ride_types": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/lyft.js"
+        }
+      }
+    },
+    "lyft.list_rides": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/lyft.js"
+        }
+      }
+    },
+    "opentable.get_restaurant": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/opentable.js"
+        }
+      }
+    },
+    "opentable.list_reservations": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/opentable.js"
+        }
+      }
+    },
+    "opentable.search_restaurants": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/opentable.js"
+        }
+      }
+    },
+    "sentry.list_alerts": {
+      "reason": "The replacement Sentry endpoint returns workflows.",
+      "changes": {
+        "description": "List alerts (workflows) for the current Sentry organization. Returns each alert's name, type, enabled state, environment, and linked monitor IDs."
+      }
+    },
+    "shopify.get_product": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/shopify.js"
+        }
+      }
+    },
+    "shopify.list_orders": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/shopify.js"
+        }
+      }
+    },
+    "shopify.list_products": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/shopify.js"
+        }
+      }
+    },
+    "stubhub.get_listing": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/stubhub.js"
+        }
+      }
+    },
+    "stubhub.list_orders": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/stubhub.js"
+        }
+      }
+    },
+    "stubhub.search_events": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/stubhub.js"
+        }
+      }
+    },
+    "ubereats.get_menu": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/ubereats.js"
+        }
+      }
+    },
+    "ubereats.list_orders": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/ubereats.js"
+        }
+      }
+    },
+    "ubereats.list_restaurants": {
+      "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/ubereats.js"
+        }
+      }
+    },
+    "wikipedia.get_article_sections": {
+      "reason": "The article sections pilot has a bundled recipe.",
+      "changes": {
+        "backing": "recipe"
+      }
+    }
+  }
+}

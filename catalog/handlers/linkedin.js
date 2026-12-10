@@ -110,9 +110,11 @@
     };
   }
 
-  function messagingGraphqlSpec(queryId, variables) {
+  function messagingGraphqlSpec(queryId, variableName, urn) {
+    var query = buildQuery({ queryId: queryId });
+    var variable = '(' + variableName + ':' + encodeUrn(urn) + ')';
     return {
-      url: ORIGIN + MESSAGING_GRAPHQL + buildQuery({ queryId: queryId, variables: variables }),
+      url: ORIGIN + MESSAGING_GRAPHQL + query + '&variables=' + variable,
       method: 'GET',
       headers: {
         'Accept': 'application/graphql',
@@ -270,6 +272,12 @@
     return str(mini.dashEntityUrn || mini.entityUrn);
   }
 
+  function messagingElements(data, rootKey) {
+    if (Array.isArray(data.errors) && data.errors.length) { return null; }
+    var root = data.data && data.data[rootKey];
+    return root && Array.isArray(root.elements) ? root.elements : null;
+  }
+
   function readHandler(slug, params, fn) {
     return {
       tier: 'T1a',
@@ -318,20 +326,22 @@
       if (!profileUrn) { return fallback(slug, 'linkedin-current-profile-urn-missing'); }
       var out = await callSpec(slug, ctx, messagingGraphqlSpec(
         CONVERSATIONS_QUERY_ID,
-        '(mailboxUrn:' + encodeUrn(profileUrn) + ')'
+        'mailboxUrn', profileUrn
       ));
       if (out.error) { return out.error; }
-      var root = out.data.data && out.data.data.messengerConversationsBySyncToken;
-      return { success: true, data: { conversations: list(root && root.elements).map(mapConversation) } };
+      var elements = messagingElements(out.data, 'messengerConversationsBySyncToken');
+      if (!elements) { return fallback(slug, 'linkedin-messaging-shape-mismatch'); }
+      return { success: true, data: { conversations: elements.map(mapConversation) } };
     }),
     'linkedin.get_conversation_messages': readHandler('linkedin.get_conversation_messages', CONVERSATION_PARAMS, async function (args, ctx, slug) {
       var out = await callSpec(slug, ctx, messagingGraphqlSpec(
         MESSAGES_QUERY_ID,
-        '(conversationUrn:' + encodeUrn(args.conversation_urn) + ')'
+        'conversationUrn', args.conversation_urn
       ));
       if (out.error) { return out.error; }
-      var root = out.data.data && out.data.data.messengerMessagesBySyncToken;
-      return { success: true, data: { messages: list(root && root.elements).map(mapMessage) } };
+      var elements = messagingElements(out.data, 'messengerMessagesBySyncToken');
+      if (!elements) { return fallback(slug, 'linkedin-messaging-shape-mismatch'); }
+      return { success: true, data: { messages: elements.map(mapMessage) } };
     }),
     'linkedin.get_mailbox_counts': readHandler('linkedin.get_mailbox_counts', EMPTY_PARAMS, async function (_args, ctx, slug) {
       var me = await currentUserData(slug, ctx);
@@ -340,11 +350,12 @@
       if (!profileUrn) { return fallback(slug, 'linkedin-current-profile-urn-missing'); }
       var out = await callSpec(slug, ctx, messagingGraphqlSpec(
         MAILBOX_COUNTS_QUERY_ID,
-        '(mailboxUrn:' + encodeUrn(profileUrn) + ')'
+        'mailboxUrn', profileUrn
       ));
       if (out.error) { return out.error; }
-      var root = out.data.data && out.data.data.messengerMailboxCountsByMailbox;
-      return { success: true, data: { counts: list(root && root.elements).map(mapMailboxCount) } };
+      var elements = messagingElements(out.data, 'messengerMailboxCountsByMailbox');
+      if (!elements) { return fallback(slug, 'linkedin-messaging-shape-mismatch'); }
+      return { success: true, data: { counts: elements.map(mapMailboxCount) } };
     }),
     'linkedin.send_message': guarded('linkedin.send_message', SEND_MESSAGE_PARAMS)
   };

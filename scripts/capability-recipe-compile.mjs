@@ -46,6 +46,15 @@ function sampleParam(name, property, variant, slot) {
   return reject('unsupported-parameter');
 }
 
+export function sampleReadArguments(params) {
+  const names = Object.keys(params.properties);
+  const variants = [0, 1].map(variant => Object.fromEntries(names.map((name, slot) =>
+    [name, sampleParam(name, params.properties[name], variant, slot)])));
+  const required = new Set(params.required || []);
+  const requiredOnly = Object.fromEntries(Object.entries(variants[0]).filter(([name]) => required.has(name)));
+  return [...variants, requiredOnly];
+}
+
 async function capture(handler, args, origin) {
   const requests = [];
   await handler.handle(args, {
@@ -113,10 +122,8 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       reject('unsupported-parameter-schema');
     }
     const required = new Set(params.required || []);
-    const args = [0, 1].map(variant => Object.fromEntries(names.map((name, slot) =>
-      [name, sampleParam(name, params.properties[name], variant, slot)])));
-    const requiredOnly = Object.fromEntries(Object.entries(args[0]).filter(([name]) => required.has(name)));
-    const samples = [...args, requiredOnly];
+    const samples = sampleReadArguments(params);
+    const args = samples.slice(0, 2);
     const [first, second, omitted] = await Promise.all(samples.map(input => capture(handler, input, origin)));
     if ([second, omitted].some(item => item.auth !== first.auth
       || JSON.stringify(item.headers) !== JSON.stringify(first.headers))) reject('varying-transport');

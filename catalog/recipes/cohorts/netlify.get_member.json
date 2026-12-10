@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "netlify.get_member",
+  "origin": "https://app.netlify.com",
+  "endpoint": "/access-control/bb-api/api/v1/{{account_slug}}/members/{{member_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "account_slug": {
+        "type": "string"
+      },
+      "member_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "account_slug",
+      "member_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string') || `null`"
+}

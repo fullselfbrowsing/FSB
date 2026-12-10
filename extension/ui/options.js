@@ -1200,7 +1200,7 @@ function setupEventListeners() {
       } else if (area === 'local' && changes && changes.fsbTriggerCap) {
         scheduleRefreshActiveTriggerCount();
       } else if (area === 'local' && changes
-          && (changes.fsbConsentPolicies || changes.fsbAuditLog)) {
+          && (changes.fsbConsentPolicies || changes.fsbAuditLog || changes.fsbCapabilityObservation)) {
         // Phase 30 (GOV-07): re-render the Consent & Audit section when the
         // consent envelope or the audit ring changes (e.g. the gate appended an
         // outcome, or another control-panel tab edited a policy). Debounced.
@@ -1245,6 +1245,18 @@ function setupEventListeners() {
     // Per-origin elevated mutating opt-in (delegated change).
     elements.consentOriginList.addEventListener('change', (e) => {
       const input = e.target;
+      if (input?.classList.contains('consent-observation-input')) {
+        const origin = input.closest('.consent-origin-row')?.dataset.origin;
+        if (!origin) return;
+        input.disabled = true;
+        chrome.runtime.sendMessage({ action: 'setCapabilityObservation', origin, enabled: input.checked })
+          .catch(() => null)
+          .finally(() => {
+            input.disabled = false;
+            scheduleRenderConsentAudit();
+          });
+        return;
+      }
       if (!input || !input.classList || !input.classList.contains('consent-mutating-input')) return;
       const row = input.closest('.consent-origin-row');
       const origin = row && row.dataset ? row.dataset.origin : '';
@@ -3245,12 +3257,15 @@ function renderConsentAudit() {
         .then((result) => (result && Array.isArray(result.entries)) ? result.entries : [])
         .catch(() => [])
     : Promise.resolve([]);
+  const observationP = chrome.runtime.sendMessage({ action: 'getCapabilityObservationSettings' })
+    .then(response => response?.success && Array.isArray(response.origins) ? response.origins : [])
+    .catch(() => []);
 
-  Promise.all([envelopeP, originsP, entriesP])
-    .then(([envelope, auditOrigins, entries]) => {
+  Promise.all([envelopeP, originsP, entriesP, observationP])
+    .then(([envelope, auditOrigins, entries, observations]) => {
       // ---- Per-origin consent list (merged from policies + audit-seen origins) ----
       if (envelope) {
-        renderConsentOriginList(envelope, auditOrigins);
+        renderConsentOriginList(envelope, auditOrigins, observations);
         renderDefaultModeToggle(envelope.defaultMode);
       }
       // ---- Audit log table ----
@@ -3263,7 +3278,7 @@ function renderConsentAudit() {
 
 // Paint the per-origin rows from the consent envelope. Applies
 // FsbServiceDenylist.classify(origin) for the Sensitive/Blocked friction.
-function renderConsentOriginList(envelope, auditOrigins) {
+function renderConsentOriginList(envelope, auditOrigins, observations) {
   const list = elements.consentOriginList;
   const tmpl = elements.consentOriginRowTemplate;
   if (!list || !tmpl || !tmpl.content) return;
@@ -3279,6 +3294,8 @@ function renderConsentOriginList(envelope, auditOrigins) {
   (Array.isArray(auditOrigins) ? auditOrigins : []).forEach((o) => {
     if (typeof o === 'string' && o) originSet[o] = true;
   });
+  const observationByOrigin = new Map((observations || []).map(entry => [entry.origin, entry]));
+  observationByOrigin.forEach((_entry, origin) => { originSet[origin] = true; });
   const origins = Object.keys(originSet);
 
   // Clear previously-rendered rows (keep the empty-state node).
@@ -3338,6 +3355,18 @@ function renderConsentOriginList(envelope, auditOrigins) {
       // Mutating is meaningless when mode == Off; disabled then. Always disabled
       // for a denylisted origin.
       mutInput.disabled = classified.denied || mode === 'off';
+    }
+    const observation = observationByOrigin.get(origin);
+    if (observation) {
+      const observationToggle = row.querySelector('.consent-observation-toggle');
+      const observationInput = row.querySelector('.consent-observation-input');
+      if (observationToggle && observationInput) {
+        observationToggle.hidden = false;
+        observationInput.checked = observation.enabled;
+        observationInput.disabled = !observation.enabled && mode !== 'auto';
+        const stale = row.querySelector('.consent-observation-stale');
+        if (stale) stale.hidden = !observation.stale;
+      }
     }
 
     const hint = row.querySelector('.consent-origin-hint');

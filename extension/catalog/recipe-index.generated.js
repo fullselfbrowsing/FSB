@@ -7,6 +7,2190 @@
   var DATA = {
   "recipes": [
     {
+      "schemaVersion": 3,
+      "id": "asana.get_current_user",
+      "origin": "https://app.asana.com",
+      "endpoint": "/api/1.0/users/me",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "opt_fields": "name,email,workspaces.gid,workspaces.name"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "asana.get_project",
+      "origin": "https://app.asana.com",
+      "endpoint": "/api/1.0/projects/{{project_gid}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_gid": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "project_gid"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "opt_fields": "gid,name,notes,html_notes,color,archived,created_at,modified_at,permalink_url,owner.gid,owner.name,current_status"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "asana.get_stories_for_task",
+      "origin": "https://app.asana.com",
+      "endpoint": "/api/1.0/tasks/{{task_gid}}/stories",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "task_gid": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "offset": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_gid"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "opt_fields": "gid,type,text,html_text,created_at,created_by.gid,created_by.name,resource_subtype",
+          "limit": "{{limit}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "asana.get_subtasks",
+      "origin": "https://app.asana.com",
+      "endpoint": "/api/1.0/tasks/{{task_gid}}/subtasks",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "task_gid": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "offset": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_gid"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "opt_fields": "gid,name,completed,assignee.gid,assignee.name,due_on,due_at,start_on,notes,html_notes,projects.gid,projects.name,tags.gid,tags.name,parent.gid,num_subtasks,created_at,modified_at,permalink_url,resource_subtype",
+          "limit": "{{limit}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "asana.get_task",
+      "origin": "https://app.asana.com",
+      "endpoint": "/api/1.0/tasks/{{task_gid}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "task_gid": {
+            "type": "string",
+            "minLength": 1
+          },
+          "opt_fields": {
+            "type": "string",
+            "default": "gid,name,completed,assignee.gid,assignee.name,due_on,due_at,start_on,notes,html_notes,projects.gid,projects.name,tags.gid,tags.name,parent.gid,num_subtasks,created_at,modified_at,permalink_url,resource_subtype"
+          }
+        },
+        "required": [
+          "task_gid"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "opt_fields": "{{opt_fields}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "asana.get_tasks_for_project",
+      "origin": "https://app.asana.com",
+      "endpoint": "/api/1.0/projects/{{project_gid}}/tasks",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_gid": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "offset": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_gid"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "opt_fields": "gid,name,completed,assignee.gid,assignee.name,due_on,due_at,start_on,notes,html_notes,projects.gid,projects.name,tags.gid,tags.name,parent.gid,num_subtasks,created_at,modified_at,permalink_url,resource_subtype",
+          "limit": "{{limit}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "asana.get_tasks_for_section",
+      "origin": "https://app.asana.com",
+      "endpoint": "/api/1.0/sections/{{section_gid}}/tasks",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "section_gid": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "offset": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "section_gid"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "opt_fields": "gid,name,completed,assignee.gid,assignee.name,due_on,due_at,start_on,notes,html_notes,projects.gid,projects.name,tags.gid,tags.name,parent.gid,num_subtasks,created_at,modified_at,permalink_url,resource_subtype",
+          "limit": "{{limit}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "asana.get_user",
+      "origin": "https://app.asana.com",
+      "endpoint": "/api/1.0/users/{{user_gid}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "user_gid": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "user_gid"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "opt_fields": "name,email"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "asana.list_projects",
+      "origin": "https://app.asana.com",
+      "endpoint": "/api/1.0/projects",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_gid": {
+            "type": "string",
+            "minLength": 1
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "offset": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "workspace_gid"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "workspace": "{{workspace_gid}}",
+          "opt_fields": "gid,name,notes,html_notes,color,archived,created_at,modified_at,permalink_url,owner.gid,owner.name,current_status",
+          "limit": "{{limit}}",
+          "archived": "{{archived?}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`",
+      "pagination": {
+        "param": "offset",
+        "next": "next_page.offset"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "asana.list_sections",
+      "origin": "https://app.asana.com",
+      "endpoint": "/api/1.0/projects/{{project_gid}}/sections",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_gid": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "project_gid"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "opt_fields": "gid,name,created_at"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "asana.list_tags",
+      "origin": "https://app.asana.com",
+      "endpoint": "/api/1.0/workspaces/{{workspace_gid}}/tags",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_gid": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "offset": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_gid"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "opt_fields": "name,color",
+          "limit": "{{limit}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "asana.list_teams",
+      "origin": "https://app.asana.com",
+      "endpoint": "/api/1.0/workspaces/{{workspace_gid}}/teams",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_gid": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "offset": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_gid"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "opt_fields": "name,description",
+          "limit": "{{limit}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "asana.list_workspaces",
+      "origin": "https://app.asana.com",
+      "endpoint": "/api/1.0/workspaces",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "asana.search_tasks",
+      "origin": "https://app.asana.com",
+      "endpoint": "/api/1.0/workspaces/{{workspace_gid}}/tasks/search",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_gid": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string"
+          },
+          "assignee_gid": {
+            "type": "string"
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "due_on_before": {
+            "type": "string"
+          },
+          "due_on_after": {
+            "type": "string"
+          },
+          "projects_any": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": [
+          "workspace_gid"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "opt_fields": "gid,name,completed,assignee.gid,assignee.name,due_on,due_at,start_on,notes,html_notes,projects.gid,projects.name,tags.gid,tags.name,parent.gid,num_subtasks,created_at,modified_at,permalink_url,resource_subtype",
+          "limit": "{{limit}}",
+          "text": "{{text?}}",
+          "assignee.any": "{{assignee_gid?}}",
+          "completed": "{{completed?}}",
+          "due_on.before": "{{due_on_before?}}",
+          "due_on.after": "{{due_on_after?}}",
+          "projects.any": "{{projects_any?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gitlab.get_merge_request",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}/merge_requests/{{merge_request_iid}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "merge_request_iid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project",
+          "merge_request_iid"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'id') || contains(keys(@), 'iid'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gitlab.get_project",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'id') || contains(keys(@), 'iid'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gitlab.list_branches",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}/repository/branches",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "search": {
+            "type": "string"
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project"
+        ]
+      },
+      "request": {
+        "query": {
+          "search": "{{search?}}",
+          "per_page": "{{per_page?}}",
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gitlab.list_commits",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}/repository/commits",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ref_name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project"
+        ]
+      },
+      "request": {
+        "query": {
+          "ref_name": "{{ref_name?}}",
+          "path": "{{path?}}",
+          "since": "{{since?}}",
+          "until": "{{until?}}",
+          "per_page": "{{per_page?}}",
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gitlab.list_issues",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}/issues",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "opened",
+              "closed",
+              "all"
+            ]
+          },
+          "labels": {
+            "type": "string"
+          },
+          "assignee_username": {
+            "type": "string"
+          },
+          "milestone": {
+            "type": "string"
+          },
+          "search": {
+            "type": "string"
+          },
+          "order_by": {
+            "type": "string"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "state": "{{state?}}",
+          "labels": "{{labels?}}",
+          "assignee_username": "{{assignee_username?}}",
+          "milestone": "{{milestone?}}",
+          "search": "{{search?}}",
+          "order_by": "{{order_by?}}",
+          "sort": "{{sort?}}",
+          "per_page": "{{per_page?}}",
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gitlab.list_notes",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}/{{noteable_type}}/{{noteable_iid}}/notes",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "noteable_type": {
+            "type": "string",
+            "enum": [
+              "issues",
+              "merge_requests"
+            ]
+          },
+          "noteable_iid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "order_by": {
+            "type": "string",
+            "enum": [
+              "created_at",
+              "updated_at"
+            ]
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project",
+          "noteable_type",
+          "noteable_iid"
+        ]
+      },
+      "request": {
+        "query": {
+          "order_by": "{{order_by?}}",
+          "sort": "{{sort?}}",
+          "per_page": "{{per_page?}}",
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gitlab.list_pipeline_jobs",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}/pipelines/{{pipeline_id}}/jobs",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pipeline_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project",
+          "pipeline_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "per_page": "{{per_page?}}",
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gitlab.list_pipelines",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}/pipelines",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "pending",
+              "success",
+              "failed",
+              "canceled",
+              "skipped",
+              "manual",
+              "scheduled"
+            ]
+          },
+          "ref": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "order_by": {
+            "type": "string",
+            "enum": [
+              "id",
+              "status",
+              "ref",
+              "updated_at",
+              "user_id"
+            ]
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project"
+        ]
+      },
+      "request": {
+        "query": {
+          "status": "{{status?}}",
+          "ref": "{{ref?}}",
+          "source": "{{source?}}",
+          "order_by": "{{order_by?}}",
+          "sort": "{{sort?}}",
+          "per_page": "{{per_page?}}",
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gitlab.search_projects",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "minLength": 1
+          },
+          "order_by": {
+            "type": "string",
+            "enum": [
+              "id",
+              "name",
+              "path",
+              "created_at",
+              "updated_at",
+              "last_activity_at"
+            ]
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "search"
+        ]
+      },
+      "request": {
+        "query": {
+          "search": "{{search}}",
+          "order_by": "{{order_by?}}",
+          "sort": "{{sort?}}",
+          "per_page": "{{per_page?}}",
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.get_account",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/accounts/{{account_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.get_deploy",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/deploys/{{deploy_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "deploy_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deploy_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.get_dns_zone",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/dns_zones/{{zone_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.get_member",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/{{account_slug}}/members/{{member_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "account_slug": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_slug",
+          "member_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.get_site",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/sites/{{site_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.list_accounts",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/accounts",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.list_audit_events",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/accounts/{{account_id}}/audit",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "page": {
+            "type": "number"
+          },
+          "per_page": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "account_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "query": "{{query?}}",
+          "page": "{{page?}}",
+          "per_page": "{{per_page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.list_build_hooks",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/sites/{{site_id}}/build_hooks",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.list_builds",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/sites/{{site_id}}/builds",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string"
+          },
+          "page": {
+            "type": "number"
+          },
+          "per_page": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "per_page": "{{per_page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.list_deploys",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/sites/{{site_id}}/deploys",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string"
+          },
+          "page": {
+            "type": "number"
+          },
+          "per_page": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "per_page": "{{per_page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.list_dns_records",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/dns_zones/{{zone_id}}/dns_records",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.list_dns_zones",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/dns_zones",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "account_slug": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "account_slug": "{{account_slug?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.list_forms",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/sites/{{site_id}}/forms",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.list_hooks",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/hooks",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "site_id": "{{site_id}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.list_members",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/{{account_slug}}/members",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "account_slug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_slug"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.list_sites",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/{{account_slug}}/sites",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "account_slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "page": {
+            "type": "number"
+          },
+          "per_page": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "account_slug"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "per_page": "{{per_page?}}",
+          "name": "{{name?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "newrelic.get_organization",
+      "origin": "https://one.newrelic.com",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json; charset=utf-8",
+          "newrelic-requesting-services": "platform|nr1-ui",
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        "graphql": {
+          "operationName": "NewRelicOrganization",
+          "query": "query NewRelicOrganization { actor { organization { id name } } }"
+        }
+      },
+      "extract": "data",
+      "expectedShape": "(type(actor.organization) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.compare_revisions",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/w/api.php",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "from_rev": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Source revision ID (older)"
+          },
+          "to_rev": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Target revision ID (newer)"
+          }
+        },
+        "required": [
+          "from_rev",
+          "to_rev"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "format": "json",
+          "formatversion": "2",
+          "action": "compare",
+          "fromrev": "{{from_rev}}",
+          "torev": "{{to_rev}}",
+          "prop": "diff|title|ids"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && contains(keys(@), 'compare')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.get_article_categories",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/w/api.php",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Wikipedia article title"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Maximum number of items to return",
+            "default": 50
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "format": "json",
+          "formatversion": "2",
+          "action": "query",
+          "titles": "{{title}}",
+          "prop": "categories",
+          "cllimit": "{{limit}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.pages[0]) == 'object' && (query.pages[0].missing == `null` || query.pages[0].missing == `false` || query.pages[0].missing == `0` || query.pages[0].missing == '')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.get_article_languages",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/w/api.php",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Wikipedia article title"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Maximum number of items to return",
+            "default": 50
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "format": "json",
+          "formatversion": "2",
+          "action": "query",
+          "titles": "{{title}}",
+          "prop": "langlinks",
+          "lllimit": "{{limit}}",
+          "llprop": "url"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.pages[0]) == 'object' && (query.pages[0].missing == `null` || query.pages[0].missing == `false` || query.pages[0].missing == `0` || query.pages[0].missing == '')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.get_article_links",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/w/api.php",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Wikipedia article title"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Maximum number of items to return",
+            "default": 50
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "format": "json",
+          "formatversion": "2",
+          "action": "query",
+          "titles": "{{title}}",
+          "prop": "links",
+          "pllimit": "{{limit}}",
+          "plnamespace": "0"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.pages[0]) == 'object' && (query.pages[0].missing == `null` || query.pages[0].missing == `false` || query.pages[0].missing == `0` || query.pages[0].missing == '')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.get_article",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/w/api.php",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Wikipedia article title"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "format": "json",
+          "formatversion": "2",
+          "action": "query",
+          "titles": "{{title}}",
+          "prop": "extracts|info|pageprops|pageimages",
+          "exintro": "1",
+          "explaintext": "1",
+          "piprop": "thumbnail",
+          "pithumbsize": "300",
+          "inprop": "url|displaytitle|protection"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.pages[0]) == 'object' && (query.pages[0].missing == `null` || query.pages[0].missing == `false` || query.pages[0].missing == `0` || query.pages[0].missing == '')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.get_backlinks",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/w/api.php",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Wikipedia article title"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Maximum number of items to return",
+            "default": 50
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "format": "json",
+          "formatversion": "2",
+          "action": "query",
+          "list": "backlinks",
+          "bltitle": "{{title}}",
+          "bllimit": "{{limit}}",
+          "blnamespace": "0"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.backlinks) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.get_category_members",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/w/api.php",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "Category name with Category: prefix"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Maximum number of pages to return",
+            "default": 50
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "page",
+              "subcat",
+              "file"
+            ],
+            "description": "Category member type",
+            "default": "page"
+          }
+        },
+        "required": [
+          "category"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "format": "json",
+          "formatversion": "2",
+          "action": "query",
+          "list": "categorymembers",
+          "cmtitle": "{{category}}",
+          "cmlimit": "{{limit}}",
+          "cmtype": "{{type}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.categorymembers) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.get_random_articles",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/w/api.php",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Number of random articles to return",
+            "default": 5
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "format": "json",
+          "formatversion": "2",
+          "action": "query",
+          "list": "random",
+          "rnlimit": "{{count}}",
+          "rnnamespace": "0"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.random) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.get_recent_changes",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/w/api.php",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of recent changes to return",
+            "default": 20
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "format": "json",
+          "formatversion": "2",
+          "action": "query",
+          "list": "recentchanges",
+          "rclimit": "{{limit}}",
+          "rcprop": "user|timestamp|title|comment|sizes",
+          "rctype": "edit",
+          "rcnamespace": "0"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.recentchanges) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.get_revisions",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/w/api.php",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Wikipedia article title"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of revisions to return",
+            "default": 10
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "format": "json",
+          "formatversion": "2",
+          "action": "query",
+          "titles": "{{title}}",
+          "prop": "revisions",
+          "rvlimit": "{{limit}}",
+          "rvprop": "ids|timestamp|user|comment|size"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.pages[0]) == 'object' && (query.pages[0].missing == `null` || query.pages[0].missing == `false` || query.pages[0].missing == `0` || query.pages[0].missing == '')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.get_section_content",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/w/api.php",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Wikipedia article title"
+          },
+          "section": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Section index"
+          }
+        },
+        "required": [
+          "title",
+          "section"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "format": "json",
+          "formatversion": "2",
+          "action": "parse",
+          "page": "{{title}}",
+          "prop": "text",
+          "section": "{{section}}",
+          "disableeditsection": "1",
+          "disabletoc": "1"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && contains(keys(@), 'parse')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.get_user_contributions",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/w/api.php",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "Wikipedia username"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of contributions to return",
+            "default": 20
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "format": "json",
+          "formatversion": "2",
+          "action": "query",
+          "list": "usercontribs",
+          "ucuser": "{{username}}",
+          "uclimit": "{{limit}}",
+          "ucprop": "ids|title|timestamp|comment|size"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.usercontribs) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.opensearch",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/w/api.php",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query text"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Maximum number of suggestions to return",
+            "default": 10
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "format": "json",
+          "formatversion": "2",
+          "action": "opensearch",
+          "search": "{{query}}",
+          "limit": "{{limit}}",
+          "namespace": "0"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array' && length(@) >= `4` && type([1]) == 'array' && type([3]) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.search_articles",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/w/api.php",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query text"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of results to return",
+            "default": 10
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination",
+            "default": 0
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "format": "json",
+          "formatversion": "2",
+          "action": "query",
+          "list": "search",
+          "srsearch": "{{query}}",
+          "srlimit": "{{limit}}",
+          "sroffset": "{{offset}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.search) == 'array') || `null`"
+    },
+    {
       "schemaVersion": 2,
       "id": "bestbuy.get_current_user",
       "origin": "https://www.bestbuy.com",
@@ -26688,10 +28872,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/etsy/src/tools/get-listing.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/etsy.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -26736,10 +28918,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/etsy/src/tools/list-orders.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/etsy.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -26794,10 +28974,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/etsy/src/tools/search-listings.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/etsy.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -26835,10 +29013,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/eventbrite/src/tools/get-event.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/eventbrite.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -26882,10 +29058,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/eventbrite/src/tools/list-orders.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/eventbrite.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -26983,10 +29157,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/eventbrite/src/tools/search-events.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/eventbrite.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -38443,10 +40615,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/grubhub/src/tools/get-restaurant.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/grubhub.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -38490,10 +40660,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/grubhub/src/tools/list-orders.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/grubhub.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -38536,10 +40704,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/grubhub/src/tools/list-restaurants.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/grubhub.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -42602,10 +44768,8 @@
       },
       "backing": "dom",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/kayak/src/tools/get-price-alert.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/kayak.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -42662,10 +44826,8 @@
       },
       "backing": "dom",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/kayak/src/tools/search-flights.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/kayak.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -42718,10 +44880,8 @@
       },
       "backing": "dom",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/kayak/src/tools/search-hotels.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/kayak.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -47685,10 +49845,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/lyft/src/tools/get-ride-estimate.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/lyft.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -47731,10 +49889,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/lyft/src/tools/list-ride-types.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/lyft.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -47778,10 +49934,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/lyft/src/tools/list-rides.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/lyft.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -60589,10 +62743,8 @@
       },
       "backing": "dom",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/opentable/src/tools/get-restaurant.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/opentable.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -60636,10 +62788,8 @@
       },
       "backing": "dom",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/opentable/src/tools/list-reservations.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/opentable.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -60745,10 +62895,8 @@
       },
       "backing": "dom",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/opentable/src/tools/search-restaurants.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/opentable.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -73613,10 +75761,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/shopify/src/tools/get-product.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/shopify.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -73661,10 +75807,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/shopify/src/tools/list-orders.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/shopify.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -73707,10 +75851,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/shopify/src/tools/list-products.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/shopify.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -81734,10 +83876,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/stubhub/src/tools/get-listing.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/stubhub.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -81781,10 +83921,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/stubhub/src/tools/list-orders.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/stubhub.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -81831,10 +83969,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/stubhub/src/tools/search-events.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/stubhub.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -94500,10 +96636,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/ubereats/src/tools/get-menu.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/ubereats.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -94547,10 +96681,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/ubereats/src/tools/list-orders.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/ubereats.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -94593,10 +96725,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/ubereats/src/tools/list-restaurants.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/ubereats.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -104437,6 +106567,103 @@
       "notion.create_page",
       "notion.update_page",
       "slack.chat.postMessage"
+    ]
+  },
+  "migration": {
+    "schemaVersion": 1,
+    "cohorts": [
+      {
+        "id": "pilot",
+        "enabled": true,
+        "operations": [
+          "jira.search_issues",
+          "wikipedia.get_article_sections"
+        ]
+      },
+      {
+        "id": "netlify-reads",
+        "enabled": true,
+        "operations": [
+          "netlify.get_account",
+          "netlify.get_deploy",
+          "netlify.get_dns_zone",
+          "netlify.get_member",
+          "netlify.get_site",
+          "netlify.list_accounts",
+          "netlify.list_audit_events",
+          "netlify.list_build_hooks",
+          "netlify.list_builds",
+          "netlify.list_deploys",
+          "netlify.list_dns_records",
+          "netlify.list_dns_zones",
+          "netlify.list_forms",
+          "netlify.list_hooks",
+          "netlify.list_members",
+          "netlify.list_sites"
+        ]
+      },
+      {
+        "id": "asana-reads",
+        "enabled": true,
+        "operations": [
+          "asana.get_current_user",
+          "asana.get_project",
+          "asana.get_stories_for_task",
+          "asana.get_subtasks",
+          "asana.get_task",
+          "asana.get_tasks_for_project",
+          "asana.get_tasks_for_section",
+          "asana.get_user",
+          "asana.list_projects",
+          "asana.list_sections",
+          "asana.list_tags",
+          "asana.list_teams",
+          "asana.list_workspaces",
+          "asana.search_tasks"
+        ]
+      },
+      {
+        "id": "gitlab-reads",
+        "enabled": true,
+        "operations": [
+          "gitlab.get_merge_request",
+          "gitlab.get_project",
+          "gitlab.list_branches",
+          "gitlab.list_commits",
+          "gitlab.list_issues",
+          "gitlab.list_notes",
+          "gitlab.list_pipeline_jobs",
+          "gitlab.list_pipelines",
+          "gitlab.search_projects"
+        ]
+      },
+      {
+        "id": "wikipedia-reads",
+        "enabled": true,
+        "operations": [
+          "wikipedia.compare_revisions",
+          "wikipedia.get_article",
+          "wikipedia.get_article_categories",
+          "wikipedia.get_article_languages",
+          "wikipedia.get_article_links",
+          "wikipedia.get_backlinks",
+          "wikipedia.get_category_members",
+          "wikipedia.get_random_articles",
+          "wikipedia.get_recent_changes",
+          "wikipedia.get_revisions",
+          "wikipedia.get_section_content",
+          "wikipedia.get_user_contributions",
+          "wikipedia.opensearch",
+          "wikipedia.search_articles"
+        ]
+      },
+      {
+        "id": "reviewed-post-reads",
+        "enabled": true,
+        "operations": [
+          "newrelic.get_organization"
+        ]
+      }
     ]
   }
 };

@@ -5754,5 +5754,14 @@
   },
   "panel_892fbc4ebe": {
     "message": "Mostrar respuesta"
+  },
+  "capability_observation_label": {
+    "message": "Supervisar el estado de las recetas"
+  },
+  "capability_observation_description": {
+    "message": "Guarda solo el estado de las lecturas en este dispositivo."
+  },
+  "capability_observation_stale": {
+    "message": "Es posible que una receta esté desactualizada."
   }
 }

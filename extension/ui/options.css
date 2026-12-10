@@ -1635,6 +1635,26 @@ textarea.form-input {
   grid-column: 1 / -1;
 }
 
+.adv-group .consent-observation-toggle[hidden],
+.adv-group .consent-observation-stale[hidden] {
+  display: none;
+}
+
+.adv-group .consent-observation-toggle {
+  position: relative;
+}
+
+.adv-group .consent-observation-toggle .consent-observation-input {
+  display: block;
+  position: absolute;
+  opacity: 0;
+}
+
+.adv-group .consent-observation-toggle:focus-within {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+}
+
 .adv-group .consent-origin-row .setting-label,
 .adv-group .pending-request-row .setting-label {
   justify-content: flex-start;

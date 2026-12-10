@@ -1,0 +1,1103 @@
+{
+  "schemaVersion": 1,
+  "sources": {
+    "asana": {
+      "kind": "openapi",
+      "url": "https://raw.githubusercontent.com/Asana/openapi/6289dbf7ddfb99f1eb1fe21013c0824021200168/defs/asana_oas.yaml",
+      "sha256": "b8317409d2e5f7023824f0936b56f2ba8e559f4b56126db014a335e9f6e6346e",
+      "reviewedSnapshot": "commit 6289dbf7ddfb, 2026-11-30"
+    },
+    "gitlab-v3": {
+      "kind": "openapi",
+      "url": "https://gitlab.com/gitlab-org/gitlab/-/raw/master/doc/api/openapi/openapi_v3.yaml",
+      "sha256": "708b7885ce73236956a22fc263512d9414063ecbeefccbbbbf62971e672642fa",
+      "reviewedSnapshot": "file last commit bc3ace366451, 2026-12-01"
+    },
+    "jira": {
+      "kind": "openapi",
+      "url": "https://dac-static.atlassian.com/cloud/jira/platform/swagger-v3.v3.json",
+      "sha256": "17aa48d8e5bbefc359661040db7c014b34e9458dd88ead9a3b021797e9d18548",
+      "reviewedSnapshot": "fetched 2026-12-01"
+    },
+    "netlify": {
+      "kind": "openapi",
+      "url": "https://open-api.netlify.com/swagger.json",
+      "sha256": "e2df0bc9219e10fbb05e32bc0b88be9f67f10c0147b727396281fd47201e4cac",
+      "reviewedSnapshot": "fetched 2026-12-01",
+      "note": "The public spec documents the shared API path and query contract. The authenticated dashboard uses its own first-party host and prefix, whose browser behavior remains unverified."
+    },
+    "wikipedia": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/wikipedia.js",
+      "note": "No pinned machine-readable Action API spec is checked in. Pin the existing action, module selectors and query names as a reviewed request exception."
+    },
+    "newrelic": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/newrelic.js",
+      "note": "The first-party browser GraphQL read has one pinned named query, with no caller-controlled query document or variables."
+    }
+  },
+  "contracts": {
+    "asana.get_current_user": {
+      "origin": "https://app.asana.com",
+      "method": "GET",
+      "endpoint": "/api/1.0/users/me",
+      "source": "asana",
+      "specPaths": [
+        "/users/{user_gid}"
+      ],
+      "queryKeys": [
+        "opt_fields",
+        "opt_pretty",
+        "workspace"
+      ],
+      "note": "The published user_gid path parameter explicitly permits the literal me."
+    },
+    "asana.get_project": {
+      "origin": "https://app.asana.com",
+      "method": "GET",
+      "endpoint": "/api/1.0/projects/{{project_gid}}",
+      "source": "asana",
+      "specPaths": [
+        "/projects/{project_gid}"
+      ],
+      "queryKeys": [
+        "opt_fields",
+        "opt_pretty"
+      ]
+    },
+    "asana.get_stories_for_task": {
+      "origin": "https://app.asana.com",
+      "method": "GET",
+      "endpoint": "/api/1.0/tasks/{{task_gid}}/stories",
+      "source": "asana",
+      "specPaths": [
+        "/tasks/{task_gid}/stories"
+      ],
+      "queryKeys": [
+        "created_after",
+        "limit",
+        "offset",
+        "opt_fields",
+        "opt_pretty",
+        "resource_subtype",
+        "sort_ascending"
+      ]
+    },
+    "asana.get_subtasks": {
+      "origin": "https://app.asana.com",
+      "method": "GET",
+      "endpoint": "/api/1.0/tasks/{{task_gid}}/subtasks",
+      "source": "asana",
+      "specPaths": [
+        "/tasks/{task_gid}/subtasks"
+      ],
+      "queryKeys": [
+        "limit",
+        "offset",
+        "opt_fields",
+        "opt_pretty"
+      ]
+    },
+    "asana.get_task": {
+      "origin": "https://app.asana.com",
+      "method": "GET",
+      "endpoint": "/api/1.0/tasks/{{task_gid}}",
+      "source": "asana",
+      "specPaths": [
+        "/tasks/{task_gid}"
+      ],
+      "queryKeys": [
+        "opt_fields",
+        "opt_pretty"
+      ]
+    },
+    "asana.get_tasks_for_project": {
+      "origin": "https://app.asana.com",
+      "method": "GET",
+      "endpoint": "/api/1.0/projects/{{project_gid}}/tasks",
+      "source": "asana",
+      "specPaths": [
+        "/projects/{project_gid}/tasks"
+      ],
+      "queryKeys": [
+        "completed_since",
+        "limit",
+        "offset",
+        "opt_fields",
+        "opt_pretty"
+      ]
+    },
+    "asana.get_tasks_for_section": {
+      "origin": "https://app.asana.com",
+      "method": "GET",
+      "endpoint": "/api/1.0/sections/{{section_gid}}/tasks",
+      "source": "asana",
+      "specPaths": [
+        "/sections/{section_gid}/tasks"
+      ],
+      "queryKeys": [
+        "completed_since",
+        "limit",
+        "offset",
+        "opt_fields",
+        "opt_pretty"
+      ]
+    },
+    "asana.get_user": {
+      "origin": "https://app.asana.com",
+      "method": "GET",
+      "endpoint": "/api/1.0/users/{{user_gid}}",
+      "source": "asana",
+      "specPaths": [
+        "/users/{user_gid}"
+      ],
+      "queryKeys": [
+        "opt_fields",
+        "opt_pretty",
+        "workspace"
+      ]
+    },
+    "asana.list_projects": {
+      "origin": "https://app.asana.com",
+      "method": "GET",
+      "endpoint": "/api/1.0/projects",
+      "source": "asana",
+      "specPaths": [
+        "/projects"
+      ],
+      "queryKeys": [
+        "archived",
+        "custom_type",
+        "limit",
+        "offset",
+        "opt_fields",
+        "opt_pretty",
+        "team",
+        "workspace"
+      ]
+    },
+    "asana.list_sections": {
+      "origin": "https://app.asana.com",
+      "method": "GET",
+      "endpoint": "/api/1.0/projects/{{project_gid}}/sections",
+      "source": "asana",
+      "specPaths": [
+        "/projects/{project_gid}/sections"
+      ],
+      "queryKeys": [
+        "limit",
+        "offset",
+        "opt_fields",
+        "opt_pretty"
+      ]
+    },
+    "asana.list_tags": {
+      "origin": "https://app.asana.com",
+      "method": "GET",
+      "endpoint": "/api/1.0/workspaces/{{workspace_gid}}/tags",
+      "source": "asana",
+      "specPaths": [
+        "/workspaces/{workspace_gid}/tags"
+      ],
+      "queryKeys": [
+        "limit",
+        "offset",
+        "opt_fields",
+        "opt_pretty"
+      ]
+    },
+    "asana.list_teams": {
+      "origin": "https://app.asana.com",
+      "method": "GET",
+      "endpoint": "/api/1.0/workspaces/{{workspace_gid}}/teams",
+      "source": "asana",
+      "specPaths": [
+        "/workspaces/{workspace_gid}/teams"
+      ],
+      "queryKeys": [
+        "limit",
+        "offset",
+        "opt_fields",
+        "opt_pretty"
+      ]
+    },
+    "asana.list_workspaces": {
+      "origin": "https://app.asana.com",
+      "method": "GET",
+      "endpoint": "/api/1.0/workspaces",
+      "source": "asana",
+      "specPaths": [
+        "/workspaces"
+      ],
+      "queryKeys": [
+        "limit",
+        "offset",
+        "opt_fields",
+        "opt_pretty"
+      ]
+    },
+    "asana.search_tasks": {
+      "origin": "https://app.asana.com",
+      "method": "GET",
+      "endpoint": "/api/1.0/workspaces/{{workspace_gid}}/tasks/search",
+      "source": "asana",
+      "specPaths": [
+        "/workspaces/{workspace_gid}/tasks/search"
+      ],
+      "queryKeys": [
+        "assigned_by.any",
+        "assigned_by.not",
+        "assignee.any",
+        "assignee.not",
+        "commented_on_by.not",
+        "completed",
+        "completed_at.after",
+        "completed_at.before",
+        "completed_on",
+        "completed_on.after",
+        "completed_on.before",
+        "created_at.after",
+        "created_at.before",
+        "created_by.any",
+        "created_by.not",
+        "created_on",
+        "created_on.after",
+        "created_on.before",
+        "due_at.after",
+        "due_at.before",
+        "due_on",
+        "due_on.after",
+        "due_on.before",
+        "followers.any",
+        "followers.not",
+        "has_attachment",
+        "is_blocked",
+        "is_blocking",
+        "is_subtask",
+        "liked_by.not",
+        "limit",
+        "modified_at.after",
+        "modified_at.before",
+        "modified_on",
+        "modified_on.after",
+        "modified_on.before",
+        "opt_fields",
+        "opt_pretty",
+        "portfolios.any",
+        "projects.all",
+        "projects.any",
+        "projects.not",
+        "resource_subtype",
+        "sections.all",
+        "sections.any",
+        "sections.not",
+        "sort_ascending",
+        "sort_by",
+        "start_on",
+        "start_on.after",
+        "start_on.before",
+        "tags.all",
+        "tags.any",
+        "tags.not",
+        "teams.any",
+        "text"
+      ]
+    },
+    "gitlab.get_merge_request": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}/merge_requests/{{merge_request_iid}}",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects/{id}/merge_requests/{merge_request_iid}"
+      ],
+      "queryKeys": [
+        "include_diverged_commits_count",
+        "include_rebase_in_progress",
+        "render_html"
+      ]
+    },
+    "gitlab.get_project": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects/{id}"
+      ],
+      "queryKeys": [
+        "custom_attributes",
+        "license",
+        "statistics",
+        "with_custom_attributes"
+      ]
+    },
+    "gitlab.list_branches": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}/repository/branches",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects/{id}/repository/branches"
+      ],
+      "queryKeys": [
+        "page",
+        "page_token",
+        "per_page",
+        "regex",
+        "search",
+        "sort"
+      ]
+    },
+    "gitlab.list_commits": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}/repository/commits",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects/{id}/repository/commits"
+      ],
+      "queryKeys": [
+        "all",
+        "author",
+        "first_parent",
+        "follow",
+        "order",
+        "page",
+        "page_token",
+        "pagination",
+        "path",
+        "per_page",
+        "ref_name",
+        "since",
+        "trailers",
+        "until",
+        "with_stats"
+      ]
+    },
+    "gitlab.list_issues": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}/issues",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects/{id}/issues"
+      ],
+      "queryKeys": [
+        "assignee_id",
+        "assignee_username",
+        "author_id",
+        "author_username",
+        "closed_by_id",
+        "confidential",
+        "created_after",
+        "created_before",
+        "cursor",
+        "due_date",
+        "epic_id",
+        "health_status",
+        "iids",
+        "in",
+        "issue_type",
+        "iteration_id",
+        "iteration_title",
+        "labels",
+        "milestone",
+        "milestone_id",
+        "my_reaction_emoji",
+        "not",
+        "not[assignee_id]",
+        "not[assignee_username]",
+        "not[author_id]",
+        "not[author_username]",
+        "not[iids]",
+        "not[iteration_id]",
+        "not[iteration_title]",
+        "not[labels]",
+        "not[milestone]",
+        "not[milestone_id]",
+        "not[weight]",
+        "order_by",
+        "page",
+        "per_page",
+        "scope",
+        "search",
+        "sort",
+        "state",
+        "updated_after",
+        "updated_before",
+        "weight",
+        "with_labels_details"
+      ]
+    },
+    "gitlab.list_notes": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}/{{noteable_type}}/{{noteable_iid}}/notes",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects/{id}/issues/{noteable_id}/notes",
+        "/api/v4/projects/{id}/merge_requests/{noteable_id}/notes"
+      ],
+      "queryKeys": [
+        "activity_filter",
+        "order_by",
+        "page",
+        "per_page",
+        "sort"
+      ],
+      "pathEnums": {
+        "noteable_type": [
+          "issues",
+          "merge_requests"
+        ]
+      }
+    },
+    "gitlab.list_pipeline_jobs": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}/pipelines/{{pipeline_id}}/jobs",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects/{id}/pipelines/{pipeline_id}/jobs"
+      ],
+      "queryKeys": [
+        "include_retried",
+        "page",
+        "per_page",
+        "scope"
+      ]
+    },
+    "gitlab.list_pipelines": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}/pipelines",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects/{id}/pipelines"
+      ],
+      "queryKeys": [
+        "created_after",
+        "created_before",
+        "ids",
+        "iids",
+        "name",
+        "order_by",
+        "page",
+        "per_page",
+        "ref",
+        "scope",
+        "sha",
+        "sort",
+        "source",
+        "status",
+        "updated_after",
+        "updated_before",
+        "username",
+        "yaml_errors"
+      ]
+    },
+    "gitlab.search_projects": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects"
+      ],
+      "queryKeys": [
+        "active",
+        "archived",
+        "custom_attributes",
+        "id_after",
+        "id_before",
+        "imported",
+        "include_hidden",
+        "include_pending_delete",
+        "last_activity_after",
+        "last_activity_before",
+        "marked_for_deletion_on",
+        "membership",
+        "min_access_level",
+        "order_by",
+        "owned",
+        "page",
+        "per_page",
+        "repository_checksum_failed",
+        "repository_storage",
+        "search",
+        "search_namespaces",
+        "simple",
+        "sort",
+        "starred",
+        "statistics",
+        "topic",
+        "topic_id",
+        "updated_after",
+        "updated_before",
+        "visibility",
+        "wiki_checksum_failed",
+        "with_custom_attributes",
+        "with_issues_enabled",
+        "with_merge_requests_enabled",
+        "with_programming_language"
+      ]
+    },
+    "jira.search_issues": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/rest/api/3/search/jql",
+      "source": "jira",
+      "specPaths": [
+        "/rest/api/3/search/jql"
+      ],
+      "queryKeys": [
+        "expand",
+        "failFast",
+        "fields",
+        "fieldsByKeys",
+        "includeArchivedProjects",
+        "jql",
+        "maxResults",
+        "nextPageToken",
+        "properties",
+        "reconcileIssues"
+      ]
+    },
+    "netlify.get_account": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/accounts/{{account_id}}",
+      "source": "netlify",
+      "specPaths": [
+        "/accounts/{account_id}"
+      ],
+      "queryKeys": []
+    },
+    "netlify.get_deploy": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/deploys/{{deploy_id}}",
+      "source": "netlify",
+      "specPaths": [
+        "/deploys/{deploy_id}"
+      ],
+      "queryKeys": []
+    },
+    "netlify.get_dns_zone": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/dns_zones/{{zone_id}}",
+      "source": "netlify",
+      "specPaths": [
+        "/dns_zones/{zone_id}"
+      ],
+      "queryKeys": []
+    },
+    "netlify.get_member": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/{{account_slug}}/members/{{member_id}}",
+      "source": "netlify",
+      "specPaths": [
+        "/{account_slug}/members/{member_id}"
+      ],
+      "queryKeys": []
+    },
+    "netlify.get_site": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/sites/{{site_id}}",
+      "source": "netlify",
+      "specPaths": [
+        "/sites/{site_id}"
+      ],
+      "queryKeys": [
+        "feature_flags"
+      ]
+    },
+    "netlify.list_accounts": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/accounts",
+      "source": "netlify",
+      "specPaths": [
+        "/accounts"
+      ],
+      "queryKeys": [
+        "minimal"
+      ]
+    },
+    "netlify.list_audit_events": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/accounts/{{account_id}}/audit",
+      "source": "netlify",
+      "specPaths": [
+        "/accounts/{account_id}/audit"
+      ],
+      "queryKeys": [
+        "log_type",
+        "page",
+        "per_page",
+        "query"
+      ]
+    },
+    "netlify.list_build_hooks": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/sites/{{site_id}}/build_hooks",
+      "source": "netlify",
+      "specPaths": [
+        "/sites/{site_id}/build_hooks"
+      ],
+      "queryKeys": []
+    },
+    "netlify.list_builds": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/sites/{{site_id}}/builds",
+      "source": "netlify",
+      "specPaths": [
+        "/sites/{site_id}/builds"
+      ],
+      "queryKeys": [
+        "page",
+        "per_page"
+      ]
+    },
+    "netlify.list_deploys": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/sites/{{site_id}}/deploys",
+      "source": "netlify",
+      "specPaths": [
+        "/sites/{site_id}/deploys"
+      ],
+      "queryKeys": [
+        "branch",
+        "deploy-previews",
+        "latest-published",
+        "page",
+        "per_page",
+        "production",
+        "state"
+      ]
+    },
+    "netlify.list_dns_records": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/dns_zones/{{zone_id}}/dns_records",
+      "source": "netlify",
+      "specPaths": [
+        "/dns_zones/{zone_id}/dns_records"
+      ],
+      "queryKeys": []
+    },
+    "netlify.list_dns_zones": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/dns_zones",
+      "source": "netlify",
+      "specPaths": [
+        "/dns_zones"
+      ],
+      "queryKeys": [
+        "account_slug"
+      ]
+    },
+    "netlify.list_forms": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/sites/{{site_id}}/forms",
+      "source": "netlify",
+      "specPaths": [
+        "/sites/{site_id}/forms"
+      ],
+      "queryKeys": []
+    },
+    "netlify.list_hooks": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/hooks",
+      "source": "netlify",
+      "specPaths": [
+        "/hooks"
+      ],
+      "queryKeys": [
+        "event",
+        "form_id",
+        "site_id"
+      ],
+      "requiredQuery": [
+        "site_id"
+      ]
+    },
+    "netlify.list_members": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/{{account_slug}}/members",
+      "source": "netlify",
+      "specPaths": [
+        "/{account_slug}/members"
+      ],
+      "queryKeys": []
+    },
+    "netlify.list_sites": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/{{account_slug}}/sites",
+      "source": "netlify",
+      "specPaths": [
+        "/{account_slug}/sites"
+      ],
+      "queryKeys": [
+        "name",
+        "page",
+        "per_page"
+      ]
+    },
+    "newrelic.get_organization": {
+      "origin": "https://one.newrelic.com",
+      "method": "POST",
+      "endpoint": "/graphql",
+      "source": "newrelic",
+      "queryKeys": [],
+      "graphql": {
+        "operationName": "NewRelicOrganization",
+        "query": "query NewRelicOrganization { actor { organization { id name } } }"
+      }
+    },
+    "wikipedia.compare_revisions": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/w/api.php",
+      "source": "wikipedia",
+      "queryKeys": [
+        "action",
+        "format",
+        "formatversion",
+        "fromrev",
+        "prop",
+        "torev"
+      ],
+      "fixedQuery": {
+        "format": "json",
+        "formatversion": "2",
+        "action": "compare",
+        "prop": "diff|title|ids"
+      }
+    },
+    "wikipedia.get_article": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/w/api.php",
+      "source": "wikipedia",
+      "queryKeys": [
+        "action",
+        "exintro",
+        "explaintext",
+        "format",
+        "formatversion",
+        "inprop",
+        "piprop",
+        "pithumbsize",
+        "prop",
+        "titles"
+      ],
+      "fixedQuery": {
+        "format": "json",
+        "formatversion": "2",
+        "action": "query",
+        "prop": "extracts|info|pageprops|pageimages",
+        "exintro": "1",
+        "explaintext": "1",
+        "piprop": "thumbnail",
+        "pithumbsize": "300",
+        "inprop": "url|displaytitle|protection"
+      }
+    },
+    "wikipedia.get_article_categories": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/w/api.php",
+      "source": "wikipedia",
+      "queryKeys": [
+        "action",
+        "cllimit",
+        "format",
+        "formatversion",
+        "prop",
+        "titles"
+      ],
+      "fixedQuery": {
+        "format": "json",
+        "formatversion": "2",
+        "action": "query",
+        "prop": "categories"
+      }
+    },
+    "wikipedia.get_article_languages": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/w/api.php",
+      "source": "wikipedia",
+      "queryKeys": [
+        "action",
+        "format",
+        "formatversion",
+        "lllimit",
+        "llprop",
+        "prop",
+        "titles"
+      ],
+      "fixedQuery": {
+        "format": "json",
+        "formatversion": "2",
+        "action": "query",
+        "prop": "langlinks",
+        "llprop": "url"
+      }
+    },
+    "wikipedia.get_article_links": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/w/api.php",
+      "source": "wikipedia",
+      "queryKeys": [
+        "action",
+        "format",
+        "formatversion",
+        "pllimit",
+        "plnamespace",
+        "prop",
+        "titles"
+      ],
+      "fixedQuery": {
+        "format": "json",
+        "formatversion": "2",
+        "action": "query",
+        "prop": "links",
+        "plnamespace": "0"
+      }
+    },
+    "wikipedia.get_article_sections": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/w/api.php",
+      "source": "wikipedia",
+      "queryKeys": [
+        "action",
+        "format",
+        "formatversion",
+        "page",
+        "prop"
+      ],
+      "fixedQuery": {
+        "format": "json",
+        "formatversion": "2",
+        "action": "parse",
+        "prop": "sections"
+      }
+    },
+    "wikipedia.get_backlinks": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/w/api.php",
+      "source": "wikipedia",
+      "queryKeys": [
+        "action",
+        "bllimit",
+        "blnamespace",
+        "bltitle",
+        "format",
+        "formatversion",
+        "list"
+      ],
+      "fixedQuery": {
+        "format": "json",
+        "formatversion": "2",
+        "action": "query",
+        "list": "backlinks",
+        "blnamespace": "0"
+      }
+    },
+    "wikipedia.get_category_members": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/w/api.php",
+      "source": "wikipedia",
+      "queryKeys": [
+        "action",
+        "cmlimit",
+        "cmtitle",
+        "cmtype",
+        "format",
+        "formatversion",
+        "list"
+      ],
+      "fixedQuery": {
+        "format": "json",
+        "formatversion": "2",
+        "action": "query",
+        "list": "categorymembers"
+      }
+    },
+    "wikipedia.get_random_articles": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/w/api.php",
+      "source": "wikipedia",
+      "queryKeys": [
+        "action",
+        "format",
+        "formatversion",
+        "list",
+        "rnlimit",
+        "rnnamespace"
+      ],
+      "fixedQuery": {
+        "format": "json",
+        "formatversion": "2",
+        "action": "query",
+        "list": "random",
+        "rnnamespace": "0"
+      }
+    },
+    "wikipedia.get_recent_changes": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/w/api.php",
+      "source": "wikipedia",
+      "queryKeys": [
+        "action",
+        "format",
+        "formatversion",
+        "list",
+        "rclimit",
+        "rcnamespace",
+        "rcprop",
+        "rctype"
+      ],
+      "fixedQuery": {
+        "format": "json",
+        "formatversion": "2",
+        "action": "query",
+        "list": "recentchanges",
+        "rcprop": "user|timestamp|title|comment|sizes",
+        "rctype": "edit",
+        "rcnamespace": "0"
+      }
+    },
+    "wikipedia.get_revisions": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/w/api.php",
+      "source": "wikipedia",
+      "queryKeys": [
+        "action",
+        "format",
+        "formatversion",
+        "prop",
+        "rvlimit",
+        "rvprop",
+        "titles"
+      ],
+      "fixedQuery": {
+        "format": "json",
+        "formatversion": "2",
+        "action": "query",
+        "prop": "revisions",
+        "rvprop": "ids|timestamp|user|comment|size"
+      }
+    },
+    "wikipedia.get_section_content": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/w/api.php",
+      "source": "wikipedia",
+      "queryKeys": [
+        "action",
+        "disableeditsection",
+        "disabletoc",
+        "format",
+        "formatversion",
+        "page",
+        "prop",
+        "section"
+      ],
+      "fixedQuery": {
+        "format": "json",
+        "formatversion": "2",
+        "action": "parse",
+        "prop": "text",
+        "disableeditsection": "1",
+        "disabletoc": "1"
+      }
+    },
+    "wikipedia.get_user_contributions": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/w/api.php",
+      "source": "wikipedia",
+      "queryKeys": [
+        "action",
+        "format",
+        "formatversion",
+        "list",
+        "uclimit",
+        "ucprop",
+        "ucuser"
+      ],
+      "fixedQuery": {
+        "format": "json",
+        "formatversion": "2",
+        "action": "query",
+        "list": "usercontribs",
+        "ucprop": "ids|title|timestamp|comment|size"
+      }
+    },
+    "wikipedia.opensearch": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/w/api.php",
+      "source": "wikipedia",
+      "queryKeys": [
+        "action",
+        "format",
+        "formatversion",
+        "limit",
+        "namespace",
+        "search"
+      ],
+      "fixedQuery": {
+        "format": "json",
+        "formatversion": "2",
+        "action": "opensearch",
+        "namespace": "0"
+      }
+    },
+    "wikipedia.search_articles": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/w/api.php",
+      "source": "wikipedia",
+      "queryKeys": [
+        "action",
+        "format",
+        "formatversion",
+        "list",
+        "srlimit",
+        "sroffset",
+        "srsearch"
+      ],
+      "fixedQuery": {
+        "format": "json",
+        "formatversion": "2",
+        "action": "query",
+        "list": "search"
+      }
+    }
+  }
+}

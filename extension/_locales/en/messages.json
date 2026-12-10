@@ -5754,5 +5754,14 @@
   },
   "panel_892fbc4ebe": {
     "message": "Show answer"
+  },
+  "capability_observation_label": {
+    "message": "Observe recipe health"
+  },
+  "capability_observation_description": {
+    "message": "Store only read status on this device."
+  },
+  "capability_observation_stale": {
+    "message": "A recipe may be out of date."
   }
 }

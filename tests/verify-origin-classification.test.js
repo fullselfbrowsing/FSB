@@ -641,9 +641,16 @@ function check(cond, msg) {
     && realBooking.classification && realBooking.classification.sameOrigin === true,
     '(b) the REAL Booking head uses the Booking-only public search/property page proof and classifies same-origin');
   const realKayak = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerKayak') : null;
-  check(!!realKayak && realKayak.apiBaseUrl === 'https://www.kayak.com/v1'
-    && realKayak.classification && realKayak.classification.sameOrigin === true,
-    '(b) the REAL Kayak head uses the Kayak-only metadata /v1 proof and classifies same-origin');
+  check(!!realKayak && realKayak.apiBaseUrl === 'https://www.kayak.com'
+    && realKayak.classification.reason.startsWith('INERT_HEAD_NO_EXECUTION'),
+    '(b) the REAL Kayak head has a registration origin and no request transport');
+  const executingHead = gate.checkOriginClassification(
+    [{ global: 'TestInert', origin: 'https://gitlab.com' }],
+    { appMap: { TestInert: { fallbackBaseUrl: 'https://gitlab.com', inertHandlerFile: 'gitlab.js' } } }
+  );
+  check(executingHead.failures.length === 1
+    && executingHead.failures[0].startsWith('CORS_INERT_HEAD_MISMATCH'),
+    '(b) an executable handler cannot use the inert-head mapping');
   const realMongodb = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerMongodb') : null;
   check(!!realMongodb && realMongodb.apiBaseUrl === 'https://cloud.mongodb.com'
     && realMongodb.classification && realMongodb.classification.sameOrigin === true,

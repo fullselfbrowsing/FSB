@@ -110,28 +110,20 @@ async function testHandler() {
       && typeof handlers[slug].handle === 'function'),
     'all ClickUp descriptors expose T1a read handlers pinned to app.clickup.com');
 
-  const calls = [];
-  const out = await handlers['clickup.get_spaces'].handle({ workspace_id: 'team-1', include_archived: true }, {
+  const requests = [];
+  const onRequest = async function(request) { requests.push(request); };
+  const outcomes = await Promise.all(READ_SLUGS.map(slug => handlers[slug].handle({}, {
     tabId: 72,
-    async executeBoundPageRead(request, tabId) {
-      calls.push({ request, tabId });
-      return { success: true, status: 200, data: { spaces: [] } };
-    },
-  });
-  check(out && out.success === true
-      && calls.length === 1
-      && calls[0].tabId === 72
-      && calls[0].request.origin === 'https://app.clickup.com'
-      && calls[0].request.namespace === 'clickup'
-      && calls[0].request.action === 'get_spaces'
-      && calls[0].request.args.workspace_id === 'team-1',
-    'clickup.get_spaces dispatches one bounded ClickUp page-read request');
+    executeBoundSpec: onRequest,
+    executeBoundPageRead: onRequest,
+  })));
+  check(requests.length === 0
+      && outcomes.every((result, index) => handlers[READ_SLUGS[index]].executionAvailable === false
+        && result.success === false
+        && result.code === 'RECIPE_DOM_FALLBACK_PENDING'
+        && result.reason === 'clickup-session-auth-unsupported'),
+    'ClickUp handlers report unsupported auth before making any request');
 
-  const noPrimitive = await handlers['clickup.get_current_user'].handle({}, {});
-  check(noPrimitive && noPrimitive.success === false
-      && noPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && noPrimitive.reason === 'clickup-page-read-primitive-unavailable',
-    'ClickUp handler fails closed when page-read primitive is unavailable');
 }
 
 async function testPageRead() {
@@ -198,10 +190,10 @@ async function testReadiness() {
   const report = reportMod.reportReadiness(require(CATALOG_PATH));
   const failures = READ_SLUGS.filter((slug) => {
     const row = bySlug(report.rows, slug);
-    return !row || row.readiness !== 't1-ready' || row.resolvedTier !== 'T1a' || row.hasHandlerProof !== true;
+    return !row || row.executionStatus !== 'not-invocable' || row.resolvedTier !== 'T1a' || row.hasHandlerProof !== true;
   });
   check(failures.length === 0,
-    'ClickUp read rows resolve t1-ready T1a with handler proof' +
+    'ClickUp read rows retain handler registrations and report non-invocable status' +
     (failures.length ? ': ' + failures.join(', ') : ''));
 }
 

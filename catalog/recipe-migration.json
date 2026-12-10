@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "cohorts": [
+    {
+      "id": "pilot",
+      "enabled": true,
+      "operations": [
+        "jira.search_issues",
+        "wikipedia.get_article_sections"
+      ]
+    },
+    {
+      "id": "netlify-reads",
+      "enabled": true,
+      "operations": [
+        "netlify.get_account",
+        "netlify.get_deploy",
+        "netlify.get_dns_zone",
+        "netlify.get_member",
+        "netlify.get_site",
+        "netlify.list_accounts",
+        "netlify.list_audit_events",
+        "netlify.list_build_hooks",
+        "netlify.list_builds",
+        "netlify.list_deploys",
+        "netlify.list_dns_records",
+        "netlify.list_dns_zones",
+        "netlify.list_forms",
+        "netlify.list_hooks",
+        "netlify.list_members",
+        "netlify.list_sites"
+      ]
+    },
+    {
+      "id": "asana-reads",
+      "enabled": true,
+      "operations": [
+        "asana.get_current_user",
+        "asana.get_project",
+        "asana.get_stories_for_task",
+        "asana.get_subtasks",
+        "asana.get_task",
+        "asana.get_tasks_for_project",
+        "asana.get_tasks_for_section",
+        "asana.get_user",
+        "asana.list_projects",
+        "asana.list_sections",
+        "asana.list_tags",
+        "asana.list_teams",
+        "asana.list_workspaces",
+        "asana.search_tasks"
+      ]
+    },
+    {
+      "id": "gitlab-reads",
+      "enabled": true,
+      "operations": [
+        "gitlab.get_merge_request",
+        "gitlab.get_project",
+        "gitlab.list_branches",
+        "gitlab.list_commits",
+        "gitlab.list_issues",
+        "gitlab.list_notes",
+        "gitlab.list_pipeline_jobs",
+        "gitlab.list_pipelines",
+        "gitlab.search_projects"
+      ]
+    },
+    {
+      "id": "wikipedia-reads",
+      "enabled": true,
+      "operations": [
+        "wikipedia.compare_revisions",
+        "wikipedia.get_article",
+        "wikipedia.get_article_categories",
+        "wikipedia.get_article_languages",
+        "wikipedia.get_article_links",
+        "wikipedia.get_backlinks",
+        "wikipedia.get_category_members",
+        "wikipedia.get_random_articles",
+        "wikipedia.get_recent_changes",
+        "wikipedia.get_revisions",
+        "wikipedia.get_section_content",
+        "wikipedia.get_user_contributions",
+        "wikipedia.opensearch",
+        "wikipedia.search_articles"
+      ]
+    },
+    {
+      "id": "reviewed-post-reads",
+      "enabled": true,
+      "operations": ["newrelic.get_organization"]
+    }
+  ]
+}

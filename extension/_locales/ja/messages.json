@@ -5754,5 +5754,14 @@
   },
   "panel_892fbc4ebe": {
     "message": "答えを表示"
+  },
+  "capability_observation_label": {
+    "message": "レシピの状態を監視"
+  },
+  "capability_observation_description": {
+    "message": "読み取りの状態だけをこのデバイスに保存します。"
+  },
+  "capability_observation_stale": {
+    "message": "古くなっている可能性があるレシピがあります。"
   }
 }

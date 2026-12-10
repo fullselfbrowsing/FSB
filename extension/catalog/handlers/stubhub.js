@@ -1,13 +1,7 @@
 (function (global) {
   'use strict';
 
-  /**
-   * StubHub same-origin T1 read head.
-   *
-   * Ports only reviewed GET reads on www.stubhub.com. The ticket purchase tool
-   * stays DOM-backed because payment-op promotion is forbidden by the catalog
-   * guard until a separate money-movement safety design exists.
-   */
+  // StubHub capability definitions. Direct read transport has no confirmed vendor contract.
 
   var STUBHUB_ORIGIN = 'https://www.stubhub.com';
   var STUBHUB_SERVICE = 'www.stubhub.com';
@@ -70,284 +64,23 @@
     });
   }
 
-  function isObject(value) {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  function str(value) {
-    return value === undefined || value === null ? '' : String(value);
-  }
-
-  function firstString(values) {
-    for (var i = 0; i < values.length; i++) {
-      var v = values[i];
-      if (v !== undefined && v !== null && String(v) !== '') { return String(v); }
-    }
-    return '';
-  }
-
-  function firstValue(values) {
-    for (var i = 0; i < values.length; i++) {
-      var v = values[i];
-      if (v !== undefined && v !== null && (typeof v !== 'string' || v !== '')) { return v; }
-    }
-    return undefined;
-  }
-
-  function numberValue(value) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  function intValue(value, fallbackValue, min, max) {
-    var n = Number(value);
-    if (!Number.isFinite(n)) { return fallbackValue; }
-    n = Math.floor(n);
-    if (min !== undefined && n < min) { return min; }
-    if (max !== undefined && n > max) { return max; }
-    return n;
-  }
-
-  function nested(raw, path) {
-    var cur = raw;
-    for (var i = 0; i < path.length; i++) {
-      if (!cur || typeof cur !== 'object') { return undefined; }
-      cur = cur[path[i]];
-    }
-    return cur;
-  }
-
-  function list(value) {
-    return Array.isArray(value) ? value : [];
-  }
-
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
-    }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
-
-  function jsonSpec(path) {
-    return {
-      url: STUBHUB_ORIGIN + path,
-      method: 'GET',
-      headers: { 'Accept': 'application/json' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: STUBHUB_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function parseJsonText(text) {
-    var s = str(text).trim();
-    if (!s || (s.charAt(0) !== '{' && s.charAt(0) !== '[')) { return null; }
-    try { return JSON.parse(s); } catch (e) { return null; }
-  }
-
-  function resultData(result, slug) {
-    if (!result || result.success !== true) {
-      return { error: fallback(slug, 'stubhub-request-failed') };
-    }
-    if (result.redirected || (typeof result.status === 'number' && result.status >= 400)) {
-      return { error: fallback(slug, 'stubhub-http-error') };
-    }
-    if (isObject(result.data) || Array.isArray(result.data)) {
-      return { data: result.data };
-    }
-    var parsed = parseJsonText(result.data || result.text || result.body);
-    if (parsed) { return { data: parsed }; }
-    return { error: fallback(slug, 'stubhub-json-missing') };
-  }
-
-  function looksLikeError(data) {
-    return isObject(data) && (
-      typeof data.error === 'string' ||
-      typeof data.message === 'string' ||
-      Array.isArray(data.errors)
-    );
-  }
-
-  function priceString(value) {
-    if (value === undefined || value === null || value === '') { return ''; }
-    if (typeof value === 'number') { return '$' + value.toFixed(2); }
-    if (isObject(value)) {
-      var amount = firstString([value.formatted, value.display, value.displayPrice, value.priceString]);
-      if (amount) { return amount; }
-      var n = Number(value.amount || value.value || value.price);
-      if (Number.isFinite(n)) {
-        return (value.currency ? String(value.currency) + ' ' : '$') + n.toFixed(2);
-      }
-    }
-    return String(value);
-  }
-
-  function absoluteUrl(value) {
-    var raw = str(value);
-    if (!raw) { return ''; }
-    if (raw.indexOf('https://') === 0 || raw.indexOf('http://') === 0) { return raw; }
-    if (raw.charAt(0) === '/') { return STUBHUB_ORIGIN + raw; }
-    return '';
-  }
-
-  function mapEvent(raw) {
-    if (!isObject(raw)) { return null; }
-    var id = firstString([raw.id, raw.eventId, raw.event_id, raw.eventIdentifier]);
-    var name = firstString([raw.name, raw.title, raw.eventName, raw.event_name]);
-    if (!id || !name) { return null; }
-    return {
-      id: id,
-      name: name,
-      date: firstString([raw.date, raw.eventDate, raw.localDate, raw.startDate, raw.start_date]),
-      venue: firstString([raw.venueName, nested(raw, ['venue', 'name']), raw.venue]),
-      city: firstString([raw.city, nested(raw, ['venue', 'city']), nested(raw, ['venue', 'cityName'])]),
-      url: absoluteUrl(firstString([raw.url, raw.webUrl, raw.eventUrl])),
-      lowest_price: priceString(firstValue([raw.lowestPrice, raw.minPrice, raw.price, raw.priceDisplay]))
-    };
-  }
-
-  function mapListing(raw) {
-    if (!isObject(raw)) { return null; }
-    var id = firstString([raw.id, raw.listingId, raw.listing_id]);
-    var price = priceString(firstValue([raw.price, raw.displayPrice, raw.listingPrice, raw.currentPrice]));
-    if (!id || !price) { return null; }
-    return {
-      id: id,
-      price: price,
-      section: firstString([raw.section, raw.sectionName]),
-      row: firstString([raw.row, raw.rowName]),
-      quantity: numberValue(firstString([raw.quantity, raw.availableQuantity, raw.available_quantity])),
-      event_id: firstString([raw.eventId, raw.event_id, nested(raw, ['event', 'id'])]),
-      event_name: firstString([raw.eventName, raw.event_name, nested(raw, ['event', 'name'])]),
-      url: absoluteUrl(firstString([raw.url, raw.webUrl, raw.listingUrl]))
-    };
-  }
-
-  function mapOrder(raw) {
-    if (!isObject(raw)) { return null; }
-    var id = firstString([raw.id, raw.orderId, raw.order_id]);
-    var status = firstString([raw.status, raw.orderStatus, raw.order_status]);
-    if (!id || !status) { return null; }
-    return {
-      id: id,
-      status: status,
-      event_id: firstString([raw.eventId, raw.event_id, nested(raw, ['event', 'id'])]),
-      event_name: firstString([raw.eventName, raw.event_name, nested(raw, ['event', 'name'])]),
-      listing_id: firstString([raw.listingId, raw.listing_id, nested(raw, ['listing', 'id'])]),
-      quantity: numberValue(firstString([raw.quantity, raw.ticketQuantity, raw.ticket_quantity])),
-      total: priceString(firstValue([raw.total, raw.totalPrice, raw.orderTotal])),
-      order_date: firstString([raw.orderDate, raw.order_date, raw.createdAt, raw.created_at])
-    };
-  }
-
-  function searchPath(args) {
-    return '/search/catalog/events' + buildQuery([
-      ['q', args.keyword],
-      ['city', args.city],
-      ['dateStart', args.start_date],
-      ['dateEnd', args.end_date]
-    ]);
-  }
-
-  function listingPath(args) {
-    return '/inventory/listings/' + encodeURIComponent(str(args.listing_id));
-  }
-
-  function ordersPath(args) {
-    var limit = args.limit === undefined ? undefined : intValue(args.limit, undefined, 1, 50);
-    return '/orders' + buildQuery([
-      ['status', args.status],
-      ['limit', limit]
-    ]);
-  }
-
-  function success(status, data) {
-    return { success: true, status: status, data: data };
-  }
-
-  function readArrayResult(result, slug, sourceKeys, outputKey, mapper) {
-    var body = resultData(result, slug);
-    if (body.error) { return body.error; }
-    var data = body.data;
-    if (!isObject(data) || looksLikeError(data)) {
-      return fallback(slug, 'stubhub-json-shape-mismatch');
-    }
-    var raw = [];
-    var found = false;
-    for (var i = 0; i < sourceKeys.length; i++) {
-      if (Array.isArray(data[sourceKeys[i]])) {
-        raw = list(data[sourceKeys[i]]);
-        found = true;
-        break;
-      }
-    }
-    if (!found) {
-      return fallback(slug, 'stubhub-json-items-missing');
-    }
-    var mapped = [];
-    for (var j = 0; j < raw.length; j++) {
-      var item = mapper(raw[j]);
-      if (item) { mapped.push(item); }
-    }
-    if (raw.length && !mapped.length) {
-      return fallback(slug, 'stubhub-json-map-failed');
-    }
-    var out = {};
-    out[outputKey] = mapped;
-    return success(result.status, out);
-  }
-
-  function readListingResult(result, slug) {
-    var body = resultData(result, slug);
-    if (body.error) { return body.error; }
-    var data = body.data;
-    if (!isObject(data) || looksLikeError(data)) {
-      return fallback(slug, 'stubhub-json-shape-mismatch');
-    }
-    var listing = mapListing(isObject(data.listing) ? data.listing : data);
-    if (!listing) { return fallback(slug, 'stubhub-json-map-failed'); }
-    return success(result.status, { listing: listing });
-  }
-
-  function readHandler(slug, params, pathForArgs, mapperKind) {
+  function unavailableRead(slug, params) {
     return {
       tier: 'T1a',
       origin: STUBHUB_ORIGIN,
       sideEffectClass: 'read',
+      executionAvailable: false,
       params: params,
-      async handle(args, ctx) {
-        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-          return fallback(slug, 'stubhub-execute-bound-spec-unavailable');
-        }
-        var a = args || {};
-        if ((slug === 'stubhub.search_events' && !str(a.keyword)) ||
-            (slug === 'stubhub.get_listing' && !str(a.listing_id))) {
-          return fallback(slug, 'stubhub-required-parameter-missing');
-        }
-        var result = await ctx.executeBoundSpec(jsonSpec(pathForArgs(a)), ctx.tabId);
-        if (mapperKind === 'events') {
-          return readArrayResult(result, slug, ['events', 'results', 'items'], 'events', mapEvent);
-        }
-        if (mapperKind === 'orders') {
-          return readArrayResult(result, slug, ['orders', 'items'], 'orders', mapOrder);
-        }
-        return readListingResult(result, slug);
+      async handle() {
+        return fallback(slug, 'stubhub-read-transport-unconfirmed');
       }
     };
   }
 
   var handlers = {
-    'stubhub.search_events': readHandler('stubhub.search_events', SEARCH_PARAMS, searchPath, 'events'),
-    'stubhub.get_listing': readHandler('stubhub.get_listing', LISTING_PARAMS, listingPath, 'listing'),
-    'stubhub.list_orders': readHandler('stubhub.list_orders', ORDERS_PARAMS, ordersPath, 'orders')
+    'stubhub.search_events': unavailableRead('stubhub.search_events', SEARCH_PARAMS),
+    'stubhub.get_listing': unavailableRead('stubhub.get_listing', LISTING_PARAMS),
+    'stubhub.list_orders': unavailableRead('stubhub.list_orders', ORDERS_PARAMS)
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog

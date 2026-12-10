@@ -1,13 +1,7 @@
 (function (global) {
   'use strict';
 
-  /**
-   * Grubhub same-origin T1 head.
-   *
-   * Ports the reviewed OpenTabs read endpoints over www.grubhub.com. Paid order
-   * placement and cancellation are registered only as guarded fail-closed rows
-   * until live mutation-body UAT records activation evidence.
-   */
+  // Grubhub capability definitions. Direct read transport has no confirmed vendor contract.
 
   var GRUBHUB_ORIGIN = 'https://www.grubhub.com';
   var GRUBHUB_SERVICE = 'www.grubhub.com';
@@ -85,131 +79,15 @@
     });
   }
 
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
-    }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
-
-  function encodeSegment(value) {
-    return encodeURIComponent(String(value));
-  }
-
-  function apiSpec(path, pairs) {
-    return {
-      url: GRUBHUB_ORIGIN + path + buildQuery(pairs || []),
-      method: 'GET',
-      headers: { 'Accept': 'application/json' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: GRUBHUB_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function isObject(value) {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  function str(value) {
-    return value === undefined || value === null ? '' : String(value);
-  }
-
-  function num(value) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  function list(value) {
-    return Array.isArray(value) ? value : [];
-  }
-
-  function boundedInt(value, fallbackValue, min, max) {
-    var n = Number(value);
-    if (!Number.isFinite(n)) { n = fallbackValue; }
-    n = Math.floor(n);
-    if (min !== undefined && n < min) { n = min; }
-    if (max !== undefined && n > max) { n = max; }
-    return n;
-  }
-
-  function responseData(result, slug) {
-    if (!result || result.success !== true) {
-      return fallback(slug, 'grubhub-request-failed');
-    }
-    if (result.redirected || result.status === 401 || result.status === 403 ||
-        (typeof result.status === 'number' && result.status >= 400)) {
-      return fallback(slug, 'grubhub-logged-out-or-http-error');
-    }
-    if (!isObject(result.data)) {
-      return fallback(slug, 'grubhub-shape-mismatch');
-    }
-    return result.data;
-  }
-
-  function mapRestaurant(raw) {
-    var r = raw || {};
-    return {
-      id: str(r.id || r.restaurant_id || r.restaurantId),
-      name: str(r.name || r.restaurant_name || r.restaurantName),
-      cuisine: str(r.cuisine || r.cuisine_name || r.cuisineName),
-      rating: num(r.rating),
-      delivery_fee: str(r.delivery_fee || r.deliveryFee),
-      delivery_estimate: str(r.delivery_estimate || r.deliveryEstimate || r.eta),
-      is_open: r.is_open === undefined ? r.isOpen === true : r.is_open === true
-    };
-  }
-
-  function mapMenuItem(raw) {
-    var item = raw || {};
-    return {
-      id: str(item.id || item.item_id || item.itemId),
-      name: str(item.name),
-      price: num(item.price),
-      description: str(item.description)
-    };
-  }
-
-  function mapOrder(raw) {
-    var o = raw || {};
-    return {
-      id: str(o.id || o.order_id || o.orderId),
-      status: str(o.status),
-      restaurant_name: str(o.restaurant_name || o.restaurantName),
-      total: num(o.total),
-      placed_at: str(o.placed_at || o.placedAt || o.created_at || o.createdAt)
-    };
-  }
-
-  async function callApi(slug, spec, ctx, parser) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'grubhub-execute-bound-spec-unavailable');
-    }
-    var res = await ctx.executeBoundSpec(spec, ctx.tabId);
-    var data = responseData(res, slug);
-    if (!data || data.success === false) { return data; }
-    var parsed = parser(data);
-    if (!parsed) { return fallback(slug, 'grubhub-shape-mismatch'); }
-    return { success: true, data: parsed };
-  }
-
-  function readHandler(slug, params, specFn, parser) {
+  function unavailableRead(slug, params) {
     return {
       tier: 'T1a',
       origin: GRUBHUB_ORIGIN,
       sideEffectClass: 'read',
+      executionAvailable: false,
       params: params,
-      async handle(args, ctx) {
-        var a = args || {};
-        return callApi(slug, specFn(a), ctx, parser);
+      async handle() {
+        return fallback(slug, 'grubhub-read-transport-unconfirmed');
       }
     };
   }
@@ -227,48 +105,9 @@
   }
 
   var handlers = {
-    'grubhub.list_restaurants': readHandler(
-      'grubhub.list_restaurants',
-      LIST_RESTAURANTS_PARAMS,
-      function (a) {
-        return apiSpec('/v1/restaurants', [
-          ['address', a.address],
-          ['query', a.query],
-          ['limit', a.limit === undefined ? undefined : boundedInt(a.limit, 10, 1, 50)]
-        ]);
-      },
-      function (data) {
-        if (!Array.isArray(data.restaurants)) { return null; }
-        return { restaurants: data.restaurants.map(mapRestaurant) };
-      }
-    ),
-    'grubhub.get_restaurant': readHandler(
-      'grubhub.get_restaurant',
-      GET_RESTAURANT_PARAMS,
-      function (a) {
-        return apiSpec('/v1/restaurants/' + encodeSegment(a.restaurant_id), []);
-      },
-      function (data) {
-        if (!isObject(data.restaurant)) { return null; }
-        var restaurant = mapRestaurant(data.restaurant);
-        restaurant.menu = list(data.restaurant.menu).map(mapMenuItem);
-        return { restaurant: restaurant };
-      }
-    ),
-    'grubhub.list_orders': readHandler(
-      'grubhub.list_orders',
-      LIST_ORDERS_PARAMS,
-      function (a) {
-        return apiSpec('/v1/orders', [
-          ['status', a.status],
-          ['limit', a.limit === undefined ? undefined : boundedInt(a.limit, 10, 1, 50)]
-        ]);
-      },
-      function (data) {
-        if (!Array.isArray(data.orders)) { return null; }
-        return { orders: data.orders.map(mapOrder) };
-      }
-    ),
+    'grubhub.list_restaurants': unavailableRead('grubhub.list_restaurants', LIST_RESTAURANTS_PARAMS),
+    'grubhub.get_restaurant': unavailableRead('grubhub.get_restaurant', GET_RESTAURANT_PARAMS),
+    'grubhub.list_orders': unavailableRead('grubhub.list_orders', LIST_ORDERS_PARAMS),
     'grubhub.place_order': guarded(
       'grubhub.place_order',
       'write',

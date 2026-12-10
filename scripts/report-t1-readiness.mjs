@@ -457,17 +457,20 @@ export function reportReadiness(catalog, opts) {
       descriptorOrigin
     );
     const originInfo = classifyOrigin(runtimeOrigin || descriptorOrigin, classifyFn);
+    const backing = resolved?.migrationCohort
+      ? (resolved.tier === 'T1b' ? 'recipe' : 'handler')
+      : normalizeBacking(desc.backing);
     const row = {
       slug: desc.slug,
       app: appFromSlug(desc.slug),
       service: String(desc.service || ''),
       sideEffectClass: normalizeSideEffectClass(desc.sideEffectClass),
-      backing: normalizeBacking(desc.backing),
+      backing,
       resolvedTier: resolved && typeof resolved.tier === 'string' ? resolved.tier : 'null',
       readiness: 'unknown',
       runtimeOrigin: runtimeOrigin || descriptorOrigin,
       originClass: originInfo.originClass,
-      authPattern: authPatternFor(desc, resolved, normalizeBacking(desc.backing), proof.proof),
+      authPattern: authPatternFor(desc, resolved, backing, proof.proof),
       routeFeasibility: 'unknown',
       nextAction: 'unknown',
       proof: proof.proof,

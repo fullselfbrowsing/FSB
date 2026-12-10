@@ -453,6 +453,86 @@
           fellBackToDom: true
         });
       }
+      function readGeminiConversationPage(action, args) {
+        var origin = 'https://gemini.google.com';
+        if (request.origin !== origin || !globalThis.location || globalThis.location.origin !== origin) {
+          return typedError('RECIPE_ORIGIN_MISMATCH', { origin: origin });
+        }
+        var href = new URL(globalThis.location.href);
+        if (!/^\/app(?:\/[\w-]{1,128})?\/?$/.test(href.pathname)) {
+          return fallback('gemini-open-conversation-page');
+        }
+
+        function visibleText(node, limit) {
+          if (!node || node.closest('[hidden], [aria-hidden="true"], [inert]') || !node.getClientRects().length) {
+            return '';
+          }
+          var style = globalThis.getComputedStyle(node);
+          if (style.visibility === 'hidden' || style.visibility === 'collapse') {
+            return '';
+          }
+          var element = node;
+          for (var depth = 0; element && depth < 128; depth++) {
+            var ancestorStyle = depth === 0 ? style : globalThis.getComputedStyle(element);
+            if (ancestorStyle.opacity === '0' || ancestorStyle.contentVisibility === 'hidden') { return ''; }
+            element = element.parentElement;
+          }
+          if (element) { return ''; }
+          return String(node.innerText || '').trim().slice(0, limit);
+        }
+
+        if (action === 'list_conversations') {
+          var links = document.querySelectorAll('a[data-test-id="conversation"][href]');
+          var conversations = [];
+          var seen = new Set();
+          for (var i = 0; i < links.length && i < 200 && conversations.length < 50; i++) {
+            var title = visibleText(links[i], 256);
+            if (!title) { continue; }
+            var url;
+            try { url = new URL(links[i].getAttribute('href'), origin); } catch (_err) { continue; }
+            var id = /^\/app\/([\w-]{1,128})\/?$/.exec(url.pathname);
+            if (url.origin !== origin || url.username || url.password || !id || seen.has(id[1])) { continue; }
+            seen.add(id[1]);
+            conversations.push({ id: id[1], title: title, url: origin + '/app/' + id[1] });
+          }
+          return conversations.length
+            ? { success: true, status: 200, data: { conversations: conversations } }
+            : fallback('gemini-visible-conversations-unavailable');
+        }
+
+        if (action === 'get_conversation') {
+          var active = /^\/app\/([\w-]{1,128})\/?$/.exec(href.pathname);
+          if (!active || (args.conversation_id && args.conversation_id !== active[1])) {
+            return fallback('gemini-open-requested-conversation');
+          }
+          var history = document.querySelector('[data-test-id="chat-history-container"]');
+          if (!history) { return fallback('gemini-visible-conversation-unavailable'); }
+          var userSelector = '.query-text, .user-query, [data-test-id="user-message"]';
+          var modelSelector = '.model-response-text, .response-container-content, [data-test-id="model-response"]';
+          var nodes = history.querySelectorAll(userSelector + ', ' + modelSelector);
+          var messages = [];
+          var prompt = '';
+          for (var j = 0; j < nodes.length && j < 200 && messages.length < 25; j++) {
+            var node = nodes[j];
+            var isUser = node.matches(userSelector);
+            if (node.querySelector(isUser ? userSelector : modelSelector)) { continue; }
+            var message = visibleText(node, 2048);
+            if (!message) { continue; }
+            if (isUser) {
+              if (prompt) { messages.push({ prompt: prompt, response: '' }); }
+              prompt = message;
+            } else {
+              messages.push({ prompt: prompt, response: message });
+              prompt = '';
+            }
+          }
+          if (prompt && messages.length < 25) { messages.push({ prompt: prompt, response: '' }); }
+          return messages.length
+            ? { success: true, status: 200, data: { conversation_id: active[1], messages: messages } }
+            : fallback('gemini-visible-conversation-unavailable');
+        }
+        return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-gemini-page-read-action' });
+      }
       function telegramString(value) {
         return value === undefined || value === null ? '' : String(value);
       }
@@ -3229,21 +3309,11 @@
         }
         return frames;
       }
-      function crdbParseTrailer(data) {
+      function crdbParseTrailerStatus(data) {
         var text = '';
         try { text = new TextDecoder().decode(data); } catch (err) { text = ''; }
-        var status = 0;
-        var message = '';
-        var lines = text.split('\r\n');
-        for (var i = 0; i < lines.length; i++) {
-          var statusMatch = /^grpc-status:\s*(\d+)/.exec(lines[i]);
-          if (statusMatch && statusMatch[1]) { status = Number(statusMatch[1]); }
-          var messageMatch = /^grpc-message:\s*(.*)/.exec(lines[i]);
-          if (messageMatch && messageMatch[1]) {
-            try { message = decodeURIComponent(messageMatch[1]); } catch (err2) { message = messageMatch[1]; }
-          }
-        }
-        return { status: status, message: message };
+        var match = /^grpc-status:[ \t]*(\d+)[ \t]*\r?$/im.exec(text);
+        return match ? Number(match[1]) : null;
       }
       async function crdbGrpc(method, responseClassName, setup) {
         if (typeof globalThis.initData !== 'string' || !globalThis.initData) {
@@ -3289,17 +3359,21 @@
           }
 
           var frames = crdbDecodeGrpcFrames(await response.arrayBuffer());
-          var trailer = null;
+          var grpcStatus = null;
           var dataFrame = null;
           for (var i = 0; i < frames.length; i++) {
-            if (frames[i].flag === 128) { trailer = crdbParseTrailer(frames[i].data); }
+            if (frames[i].flag === 128) { grpcStatus = crdbParseTrailerStatus(frames[i].data); }
             if (frames[i].flag === 0 && !dataFrame) { dataFrame = frames[i]; }
           }
-          if (trailer && trailer.status !== 0) {
-            return fallback('cockroachdb-grpc-status-' + trailer.status);
+          if (grpcStatus === null && response.headers && typeof response.headers.get === 'function') {
+            var headerStatus = response.headers.get('grpc-status');
+            if (headerStatus !== null && /^\d+$/.test(headerStatus)) { grpcStatus = Number(headerStatus); }
+          }
+          if (grpcStatus !== null && grpcStatus !== 0) {
+            return fallback('cockroachdb-grpc-status-' + grpcStatus);
           }
           if (!dataFrame) {
-            return { success: true, status: response.status, data: {} };
+            return fallback('cockroachdb-response-shape-mismatch');
           }
           return {
             success: true,
@@ -5455,6 +5529,7 @@
             && request.namespace !== 'onenote'
             && request.namespace !== 'minimax'
             && request.namespace !== 'glama'
+            && request.namespace !== 'gemini'
             && request.namespace !== 'supabase'
             && request.namespace !== 'telegram'
             && request.namespace !== 'spotify'
@@ -5473,6 +5548,9 @@
 
         var action = String(request.action || '');
         var args = request.args && typeof request.args === 'object' ? request.args : {};
+        if (request.namespace === 'gemini') {
+          return readGeminiConversationPage(action, args);
+        }
         if (request.namespace === 'airbnb') {
           return airbnbRead(action);
         }
@@ -5867,7 +5945,7 @@
     try {
       results = await c.scripting.executeScript({
         target: { tabId: tabId },
-        world: 'MAIN',
+        world: request.namespace === 'gemini' ? 'ISOLATED' : 'MAIN',
         func: capabilityPageReadInPage,
         args: [request]
       });

@@ -1,15 +1,6 @@
 (function (global) {
   'use strict';
 
-  /**
-   * ClickUp page-bearer read head.
-   *
-   * ClickUp's web app exposes the workspace API base in page localStorage and its
-   * session JWT in page runtime state. This handler stays network-free and
-   * storage-free; reviewed reads route through the bounded MAIN-world page-read
-   * primitive so bearer material never leaves the page context.
-   */
-
   var ORIGIN = 'https://app.clickup.com';
   var SERVICE = 'app.clickup.com';
 
@@ -75,38 +66,31 @@
     });
   }
 
-  function readHandler(slug, params, action) {
+  function readHandler(slug, params) {
     return {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      async handle(args, ctx) {
-        if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
-          return fallback(slug, 'clickup-page-read-primitive-unavailable');
-        }
-        return ctx.executeBoundPageRead({
-          origin: ORIGIN,
-          namespace: 'clickup',
-          action: action,
-          args: args || {}
-        }, ctx.tabId);
+      executionAvailable: false,
+      async handle() {
+        return fallback(slug, 'clickup-session-auth-unsupported');
       }
     };
   }
 
   var handlers = {
-    'clickup.get_current_user': readHandler('clickup.get_current_user', EMPTY_PARAMS, 'get_current_user'),
-    'clickup.get_custom_fields': readHandler('clickup.get_custom_fields', WORKSPACE_PARAMS, 'get_custom_fields'),
-    'clickup.get_folder': readHandler('clickup.get_folder', FOLDER_ID_PARAMS, 'get_folder'),
-    'clickup.get_folders': readHandler('clickup.get_folders', FOLDERS_PARAMS, 'get_folders'),
-    'clickup.get_goals': readHandler('clickup.get_goals', WORKSPACE_PARAMS, 'get_goals'),
-    'clickup.get_list': readHandler('clickup.get_list', LIST_ID_PARAMS, 'get_list'),
-    'clickup.get_lists': readHandler('clickup.get_lists', LISTS_PARAMS, 'get_lists'),
-    'clickup.get_space': readHandler('clickup.get_space', SPACE_ID_PARAMS, 'get_space'),
-    'clickup.get_spaces': readHandler('clickup.get_spaces', SPACES_PARAMS, 'get_spaces'),
-    'clickup.get_workspace': readHandler('clickup.get_workspace', WORKSPACE_PARAMS, 'get_workspace'),
-    'clickup.get_workspace_members': readHandler('clickup.get_workspace_members', WORKSPACE_PARAMS, 'get_workspace_members')
+    'clickup.get_current_user': readHandler('clickup.get_current_user', EMPTY_PARAMS),
+    'clickup.get_custom_fields': readHandler('clickup.get_custom_fields', WORKSPACE_PARAMS),
+    'clickup.get_folder': readHandler('clickup.get_folder', FOLDER_ID_PARAMS),
+    'clickup.get_folders': readHandler('clickup.get_folders', FOLDERS_PARAMS),
+    'clickup.get_goals': readHandler('clickup.get_goals', WORKSPACE_PARAMS),
+    'clickup.get_list': readHandler('clickup.get_list', LIST_ID_PARAMS),
+    'clickup.get_lists': readHandler('clickup.get_lists', LISTS_PARAMS),
+    'clickup.get_space': readHandler('clickup.get_space', SPACE_ID_PARAMS),
+    'clickup.get_spaces': readHandler('clickup.get_spaces', SPACES_PARAMS),
+    'clickup.get_workspace': readHandler('clickup.get_workspace', WORKSPACE_PARAMS),
+    'clickup.get_workspace_members': readHandler('clickup.get_workspace_members', WORKSPACE_PARAMS)
   };
 
   if (global.FsbCapabilityCatalog && typeof global.FsbCapabilityCatalog.registerHandler === 'function') {

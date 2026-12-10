@@ -10,6 +10,7 @@ const { executeBoundSpec } = require('../extension/utils/capability-fetch.js');
 const { interpretRecipe } = require('../extension/utils/capability-interpreter.js');
 const { classifyRecipeBroken } = require('../extension/utils/capability-rot-detector.js');
 const compiler = import('../scripts/capability-recipe-compile.mjs');
+const cohortGuide = import('../scripts/generate-capability-cohorts.mjs');
 
 globalThis.jmespath = require('../extension/lib/jmespath.min.js');
 
@@ -30,7 +31,8 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
   globalThis.location = { origin };
   globalThis.fetch = async (url, init) => {
     const { method, headers, credentials, body, redirect, mode } = init;
-    requests.push({ url, method, headers, credentials, body, redirect, mode });
+    const normalized = Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]));
+    requests.push({ url, method, headers: normalized, credentials, body, redirect, mode });
     const response = new Response(JSON.stringify(payload), {
       headers: { 'Content-Type': 'application/json' }
     });
@@ -65,7 +67,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     assert.deepEqual(current, { ...previous, mode: 'same-origin' });
 
     const verdict = classifyRecipeBroken(migrated, recipe);
-    assert.equal(!verdict.code, legacy.success);
+    assert.equal(!verdict.code, legacy.success, recipe.id + ' response parity');
     if (legacy.success) {
       assert.equal(migrated.finalUrl, legacy.finalUrl);
       assert.equal(migrated.status, legacy.status);
@@ -149,5 +151,126 @@ test('pilot shape checks reject misleading vendor success envelopes', async () =
   for (const payload of [{ issues: {} }, { issues: [], errorMessages: ['Rejected'] }, ['invalid']]) {
     const { legacy } = await replayPair(jira, jiraHandler, jiraArgs, payload, jiraOrigin);
     assert.equal(legacy.success, false);
+  }
+});
+
+test('reviewed cohorts preserve handler requests and results with optional input present and absent', async () => {
+  const { sampleReadArguments, compileReadCandidate } = await compiler;
+  const { cohortCases } = await cohortGuide;
+  const migration = require('../catalog/recipe-migration.json');
+  const operations = new Set(migration.cohorts.flatMap(cohort => cohort.operations));
+  for (const { slug, handler, options, payloads } of cohortCases()) {
+    assert.ok(operations.has(slug), slug + ' is included in its reviewed cohort');
+    const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
+    const generated = await compileReadCandidate(slug, handler, options);
+    assert.deepEqual(generated.recipe, recipe, slug + ' has reproducible request bindings');
+    for (const args of sampleReadArguments(handler.params)) {
+      for (const payload of payloads) {
+        const { legacy } = await replayPair(recipe, handler, args, payload);
+        assert.equal(legacy.success, true, slug + ' honors its valid response contract');
+      }
+      const invalid = await replayPair(recipe, handler, args, { error: 'invalid fixture response' });
+      assert.equal(invalid.legacy.success, false, slug + ' rejects a vendor error object');
+      if (slug.startsWith('wikipedia.') && !Array.isArray(payloads[0])) {
+        const error = await replayPair(recipe, handler, args, { ...payloads[0], error: { code: 'missingtitle' } });
+        assert.equal(error.legacy.success, false, slug + ' rejects an error alongside otherwise valid data');
+      }
+    }
+  }
+});
+
+test('Asana project listing binds a first-page cursor on the next request', async () => {
+  await compiler;
+  const recipe = require('../catalog/recipes/cohorts/asana.list_projects.json');
+  const handler = require('../catalog/handlers/asana.js')[recipe.id];
+  const args = { workspace_gid: '203', limit: 1 };
+  const first = await replayPair(recipe, handler, args, {
+    data: [{ gid: '101' }], next_page: { offset: 'after+1/=' }
+  });
+  assert.equal(first.migrated.nextCursor, 'after+1/=');
+  const second = await replayPair(recipe, handler, { ...args, offset: first.migrated.nextCursor }, {
+    data: [{ gid: '102' }], next_page: null
+  });
+  assert.equal(new URL(second.request.url).searchParams.get('offset'), first.migrated.nextCursor);
+  assert.equal(second.migrated.nextCursor, null);
+});
+
+test('reviewed New Relic POST is classified as a read and retains request and result parity', async () => {
+  await compiler;
+  const recipe = require('../catalog/recipes/cohorts/newrelic.get_organization.json');
+  const handler = require('../catalog/handlers/newrelic.js')[recipe.id];
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const previousIndex = globalThis.FsbRecipeIndex;
+  const previousCatalog = globalThis.FsbCapabilityCatalog;
+  const previousFetch = globalThis.FsbCapabilityFetch;
+  try {
+    globalThis.FsbRecipeIndex = {
+      migration: require('../catalog/recipe-migration.json'),
+      recipes: [recipe]
+    };
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(recipe.id, recipe.origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(entry.postRead, true);
+    const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+    const consent = await FsbConsentGate.evaluate({ slug: recipe.id, origin: recipe.origin, entry });
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal(consent.method, 'POST');
+    const { legacy } = await replayPair(recipe, handler, {}, {
+      data: { actor: { organization: { id: 'fixture', name: 'Fixture' } } }
+    });
+    assert.equal(legacy.success, true);
+
+    const altered = {
+      ...recipe,
+      request: { ...recipe.request, graphql: { ...recipe.request.graphql, query: 'query Another { actor { organization { id } } }' } }
+    };
+    assert.equal(catalog.isReviewedPostRead(altered), false);
+    assert.equal(catalog.isReviewedPostRead({ ...recipe, origin: 'https://other.example' }), false);
+    assert.equal(catalog.resolve(recipe.id, recipe.origin).legacyHandler.handler, handler);
+
+    let requests = 0;
+    globalThis.FsbCapabilityFetch = { executeBoundSpec: async () => {
+      requests++;
+      return { success: true, status: 200, data: { errors: [] }, projectionMiss: true };
+    } };
+    const invalidResponse = await invoke(recipe.id, {}, { origin: recipe.origin, tabId: 1 });
+    assert.equal(invalidResponse.code, 'RECIPE_RESPONSE_SHAPE_INVALID');
+    assert.equal(requests, 1);
+    globalThis.FsbCapabilityCatalog = {
+      ...catalog,
+      resolve: () => ({ ...entry, recipe: altered })
+    };
+    globalThis.FsbRecipeIndex.recipes.push(altered);
+    const unapproved = await invoke(recipe.id, {}, { origin: recipe.origin, tabId: 1 });
+    assert.equal(unapproved.code, 'RECIPE_CONSENT_REQUIRED');
+    assert.equal(requests, 1);
+  } finally {
+    if (previousIndex === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previousIndex;
+    globalThis.FsbCapabilityCatalog = previousCatalog;
+    globalThis.FsbCapabilityFetch = previousFetch;
+  }
+});
+
+test('one cohort switch restores its existing handlers while leaving the other cohorts selected', () => {
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const asana = require('../catalog/handlers/asana.js');
+  require('../catalog/handlers/netlify.js');
+  catalog.seedHeadHandlers();
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    const bundle = require('../extension/catalog/recipe-index.generated.js');
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    assert.equal(catalog.resolve('asana.list_projects', asana['asana.list_projects'].origin).tier, 'T1b');
+    migration.cohorts.find(cohort => cohort.id === 'asana-reads').enabled = false;
+    const rolledBack = catalog.resolve('asana.list_projects', asana['asana.list_projects'].origin);
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.equal(rolledBack.handler, asana['asana.list_projects']);
+    assert.equal(catalog.resolve('netlify.list_accounts', 'https://app.netlify.com').tier, 'T1b');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
   }
 });

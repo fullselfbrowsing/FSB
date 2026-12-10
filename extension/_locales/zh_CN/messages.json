@@ -5754,5 +5754,14 @@
   },
   "panel_892fbc4ebe": {
     "message": "显示答案"
+  },
+  "capability_observation_label": {
+    "message": "监测配方状态"
+  },
+  "capability_observation_description": {
+    "message": "仅在此设备上存储读取状态。"
+  },
+  "capability_observation_stale": {
+    "message": "某个配方可能已过时。"
   }
 }

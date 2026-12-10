@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
 
 const { WebSocket } = createRequire(import.meta.url)('../mcp/node_modules/ws');
 const inventoryPath = new URL('../catalog/capability-smoke-inventory.json', import.meta.url);
@@ -19,8 +20,35 @@ let requestId = 0;
 
 const usage = [
   'Usage: node scripts/capability-smoke.mjs <local extension.zip> [case-id ...]',
-  '       node scripts/capability-smoke.mjs <local extension.zip> --jira-pilot <https://tenant.atlassian.net>'
+  '       node scripts/capability-smoke.mjs <local extension.zip> --jira-pilot <https://tenant.atlassian.net>',
+  '       node scripts/capability-smoke.mjs <local extension.zip> --asana-pilot <workspace-gid>'
 ].join('\n');
+
+export function paginationCase(flag, value) {
+  if (flag === '--jira-pilot' && /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.atlassian\.net\/?$/.test(value)) {
+    return {
+      id: 'jira-pilot-pagination',
+      slug: 'jira.search_issues',
+      url: new URL(value).origin,
+      params: { jql: 'ORDER BY created DESC, key DESC', max_results: 1 },
+      expect: { path: ['issues'], kind: 'nonempty-array' },
+      pagination: { cursorArg: 'next_page_token', lastFlag: 'is_last', recordKeys: ['id', 'key'] },
+      signIn: 'Jira'
+    };
+  }
+  if (flag === '--asana-pilot' && typeof value === 'string' && /^\d{1,32}$/.test(value)) {
+    return {
+      id: 'asana-pilot-pagination',
+      slug: 'asana.list_projects',
+      url: 'https://app.asana.com',
+      params: { workspace_gid: value, limit: 1 },
+      expect: { path: ['data'], kind: 'nonempty-array' },
+      pagination: { cursorArg: 'offset', recordKeys: ['gid'] },
+      signIn: 'Asana'
+    };
+  }
+  return null;
+}
 
 function evidence(build, runtimeBuild, entry, outcome, tier = null) {
   return {
@@ -102,7 +130,7 @@ async function readDevTools(port, path) {
 }
 
 // Runs inside the installed service worker. Only the verdict crosses CDP.
-async function runInWorker(entry, deadline, selectedTabId) {
+export async function runInWorker(entry, deadline, selectedTabId) {
   const origin = new URL(entry.url).origin;
   const descriptor = FsbRecipeIndex.descriptors.find(item => item.slug === entry.slug);
   if (descriptor?.sideEffectClass !== 'read') return { outcome: 'read-policy-blocked' };
@@ -110,6 +138,14 @@ async function runInWorker(entry, deadline, selectedTabId) {
   const { hostname } = new URL(entry.url);
   if (hostname !== descriptor.service && !hostname.endsWith('.' + descriptor.service)) {
     return { outcome: 'origin-mismatch' };
+  }
+
+  function expectedValue(result) {
+    let value = result.data;
+    for (const part of entry.expect.path) {
+      value = value != null && Object.hasOwn(value, part) ? value[part] : undefined;
+    }
+    return value;
   }
 
   function checkResult(result) {
@@ -138,10 +174,7 @@ async function runInWorker(entry, deadline, selectedTabId) {
       return { tier, outcome: 'invoke-failed' };
     }
 
-    let value = result.data;
-    for (const part of entry.expect.path) {
-      value = value != null && Object.hasOwn(value, part) ? value[part] : undefined;
-    }
+    const value = expectedValue(result);
     const matches = {
       'nonempty-array': Array.isArray(value) && value.length > 0,
       object: value !== null && typeof value === 'object' && !Array.isArray(value),
@@ -173,29 +206,34 @@ async function runInWorker(entry, deadline, selectedTabId) {
     }
     const first = await invoke(entry.params);
     const firstCheck = checkResult(first);
-    if (!entry.jiraPilot || firstCheck.outcome !== 'pass') return firstCheck;
+    if (!entry.pagination || firstCheck.outcome !== 'pass') return firstCheck;
     if (firstCheck.tier !== 'T1b') return { tier: firstCheck.tier, outcome: 'unexpected-route' };
-    if (first.projectionMiss || first.data.issues.length !== 1) {
+    const { cursorArg, lastFlag, recordKeys } = entry.pagination;
+    const firstPage = expectedValue(first);
+    if (first.projectionMiss || firstPage.length !== 1) {
       return { tier: firstCheck.tier, outcome: 'unexpected-page-result' };
     }
     const cursor = first.nextCursor;
-    if (typeof cursor !== 'string' || !cursor || first.data.is_last === true) {
+    if (typeof cursor !== 'string' || !cursor || (lastFlag && first.data[lastFlag] === true)) {
       return { tier: firstCheck.tier, outcome: 'second-page-unavailable' };
     }
 
-    // Both pages travel through the same production route. The cursor and issue
+    // Both pages travel through the same production route. The cursor and record
     // identifiers stay in the extension worker and are never part of the verdict.
-    const second = await invoke({ ...entry.params, next_page_token: cursor });
+    const second = await invoke({ ...entry.params, [cursorArg]: cursor });
     const secondCheck = checkResult(second);
     if (secondCheck.outcome !== 'pass') return secondCheck;
     if (secondCheck.tier !== 'T1b') return { tier: secondCheck.tier, outcome: 'unexpected-route' };
-    const firstIssue = first.data.issues[0];
-    const secondIssue = second.data.issues[0];
-    const validIssue = value => typeof value === 'string' ? value.length > 0 : Number.isSafeInteger(value);
-    const key = validIssue(firstIssue?.id) && validIssue(secondIssue?.id) ? 'id' : 'key';
-    if (second.projectionMiss || second.data.issues.length !== 1 ||
-        !validIssue(firstIssue?.[key]) || !validIssue(secondIssue?.[key]) ||
-        String(firstIssue[key]) === String(secondIssue[key])) {
+    const secondPage = expectedValue(second);
+    const firstRecord = firstPage[0];
+    const secondRecord = secondPage[0];
+    const validIdentifier = (value, key) => key === 'gid'
+      ? typeof value === 'string' && /^\d+$/.test(value)
+      : (typeof value === 'string' ? value.length > 0 : Number.isSafeInteger(value));
+    const key = recordKeys.find(name =>
+      validIdentifier(firstRecord?.[name], name) && validIdentifier(secondRecord?.[name], name));
+    if (second.projectionMiss || secondPage.length !== 1 || !key ||
+        String(firstRecord[key]) === String(secondRecord[key])) {
       return { tier: secondCheck.tier, outcome: 'unexpected-page-result' };
     }
     return secondCheck;
@@ -204,12 +242,12 @@ async function runInWorker(entry, deadline, selectedTabId) {
   }
 }
 
-async function waitForJiraSignIn() {
+async function waitForSignIn(app) {
   const terminal = createInterface({ input: process.stdin, output: process.stderr });
   terminal.once('SIGINT', () => terminal.close());
   try {
     await Promise.race([
-      terminal.question('Sign in to Jira in the disposable Chrome window. Return to the Jira tenant and press Enter here. '),
+      terminal.question('Sign in to ' + app + ' in the disposable Chrome window. Return to the app and press Enter here. '),
       once(terminal, 'close').then(() => { throw new Error('sign-in-cancelled'); })
     ]);
   } finally {
@@ -238,7 +276,7 @@ async function run(packagePath, cases, browserBin, build) {
   try {
     execFileSync('unzip', ['-q', packagePath, '-d', extension], { stdio: 'ignore' });
     chrome = spawn(browserBin, [
-      ...(cases[0].jiraPilot ? [] : ['--headless=new']),
+      ...(cases[0].signIn ? [] : ['--headless=new']),
       '--no-first-run',
       '--no-default-browser-check',
       '--use-mock-keychain',
@@ -276,10 +314,10 @@ async function run(packagePath, cases, browserBin, build) {
     }
     await connectWorker();
     let selectedTabId;
-    if (cases[0].jiraPilot) {
+    if (cases[0].signIn) {
       selectedTabId = await evaluate(workerSocket,
         'chrome.tabs.create({ active: true, url: ' + JSON.stringify(cases[0].url) + ' }).then(tab => tab.id)');
-      await waitForJiraSignIn();
+      await waitForSignIn(cases[0].signIn);
       if (workerSocket.readyState !== WebSocket.OPEN) await connectWorker();
     }
     const runtimeBuild = await evaluate(workerSocket,
@@ -316,26 +354,22 @@ async function main(args) {
   }
   const [packageArg, ...caseIds] = args;
   let cases;
-  if (caseIds[0] === '--jira-pilot') {
-    const [, tenant] = caseIds;
-    if (caseIds.length !== 2 || !/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.atlassian\.net\/?$/.test(tenant)) {
-      console.error('Provide exactly one HTTPS Jira Cloud tenant origin for --jira-pilot.');
+  if (caseIds[0] === '--jira-pilot' || caseIds[0] === '--asana-pilot') {
+    const [flag, value] = caseIds;
+    const entry = caseIds.length === 2 && paginationCase(flag, value);
+    if (!entry) {
+      console.error(flag === '--jira-pilot'
+        ? 'Provide exactly one HTTPS Jira Cloud tenant origin for --jira-pilot.'
+        : 'Provide exactly one numeric Asana workspace GID for --asana-pilot.');
       process.exitCode = 2;
       return;
     }
     if (!process.stdin.isTTY || !process.stderr.isTTY) {
-      console.error('Jira pilot requires an interactive terminal for sign-in in disposable Chrome.');
+      console.error(entry.signIn + ' pilot requires an interactive terminal for sign-in in disposable Chrome.');
       process.exitCode = 2;
       return;
     }
-    cases = [{
-      id: 'jira-pilot-pagination',
-      slug: 'jira.search_issues',
-      url: new URL(tenant).origin,
-      params: { jql: 'ORDER BY created DESC, key DESC', max_results: 1 },
-      expect: { path: ['issues'], kind: 'nonempty-array' },
-      jiraPilot: true
-    }];
+    cases = [entry];
   } else {
     const { publicCases } = JSON.parse(readFileSync(inventoryPath, 'utf8'));
     cases = caseIds.length ? caseIds.map(id => publicCases.find(entry => entry.id === id)) : publicCases;
@@ -376,7 +410,9 @@ async function main(args) {
   }
 }
 
-await main(process.argv.slice(2)).catch(() => {
-  console.error('Unable to start the Chrome smoke run.');
-  process.exitCode = 2;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  await main(process.argv.slice(2)).catch(() => {
+    console.error('Unable to start the Chrome smoke run.');
+    process.exitCode = 2;
+  });
+}

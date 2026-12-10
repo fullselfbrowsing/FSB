@@ -462,11 +462,15 @@
   }
 
   function parseAwards(data) {
-    if (!Array.isArray(data)) { return null; }
-    var first = data[0] && data[0].data ? data[0].data : data[0];
+    if (!Array.isArray(data) || !data[0]) { return null; }
+    var envelope = data[0];
+    if (Array.isArray(envelope.errors) && envelope.errors.length) { return null; }
+    var first = envelope.data || envelope;
     var awardsData = first && first.RestaurantAwards_getRestaurantAwards;
-    var raw = Array.isArray(awardsData) ? awardsData[0] : null;
-    if (!raw) { return { awards: [] }; }
+    if (!Array.isArray(awardsData)) { return null; }
+    if (!awardsData.length) { return { awards: [] }; }
+    var raw = awardsData[0];
+    if (!raw || !Array.isArray(raw.awards)) { return null; }
     return { awards: mapAward(raw) };
   }
 

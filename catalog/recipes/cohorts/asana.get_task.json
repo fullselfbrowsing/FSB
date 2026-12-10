@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 3,
+  "id": "asana.get_task",
+  "origin": "https://app.asana.com",
+  "endpoint": "/api/1.0/tasks/{{task_gid}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "task_gid": {
+        "type": "string",
+        "minLength": 1
+      },
+      "opt_fields": {
+        "type": "string",
+        "default": "gid,name,completed,assignee.gid,assignee.name,due_on,due_at,start_on,notes,html_notes,projects.gid,projects.name,tags.gid,tags.name,parent.gid,num_subtasks,created_at,modified_at,permalink_url,resource_subtype"
+      }
+    },
+    "required": [
+      "task_gid"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "opt_fields": "{{opt_fields}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+}

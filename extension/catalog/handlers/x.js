@@ -194,7 +194,7 @@
   function urlPathParts(url) {
     try {
       var u = new URL(url, X_ORIGIN);
-      return u.pathname.split('/').filter(Boolean);
+      return u.origin === X_ORIGIN ? u.pathname.split('/').filter(Boolean) : [];
     } catch (e) {
       return [];
     }
@@ -202,14 +202,15 @@
 
   function parseTweet(html, args) {
     var ld = firstLdObject(html, ['SocialMediaPosting', 'Article']);
-    var ogUrl = metaContent(html, 'property', 'og:url') || linkHref(html, 'canonical');
+    var ogUrl = metaContent(html, 'property', 'og:url') || linkHref(html, 'canonical') || (ld && ld.url);
     var title = metaContent(html, 'property', 'og:title') || metaContent(html, 'name', 'twitter:title');
     var description = metaContent(html, 'property', 'og:description') || metaContent(html, 'name', 'twitter:description');
     var image = metaContent(html, 'property', 'og:image') || metaContent(html, 'name', 'twitter:image');
     var parts = urlPathParts(ogUrl);
     var statusIndex = parts.indexOf('status');
     var screenName = statusIndex > 0 ? parts[statusIndex - 1] : '';
-    var tweetId = statusIndex !== -1 && parts[statusIndex + 1] ? parts[statusIndex + 1] : String(args && args.tweet_id || '');
+    var tweetId = statusIndex !== -1 ? parts[statusIndex + 1] : '';
+    if (!tweetId || tweetId !== String(args && args.tweet_id || '')) { return null; }
     var ldAuthor = ld && ld.author && typeof ld.author === 'object' ? ld.author : null;
     var titleAuthor = parseAuthorFromTitle(title);
     var author = {
@@ -218,7 +219,7 @@
     };
     var text = String((ld && (ld.articleBody || ld.text || ld.description)) || tweetTextFromTitle(title) || description || '').trim();
 
-    if (!tweetId || (!text && !author.screen_name && !author.name)) { return null; }
+    if (!text && !author.screen_name && !author.name) { return null; }
     return {
       tweet: {
         id: tweetId,
@@ -233,13 +234,16 @@
 
   function parseUserProfile(html, args) {
     var ld = firstLdObject(html, ['Person', 'ProfilePage']);
+    if (ld && ld.mainEntity && typeof ld.mainEntity === 'object') { ld = ld.mainEntity; }
     var title = metaContent(html, 'property', 'og:title') || metaContent(html, 'name', 'twitter:title');
     var description = metaContent(html, 'property', 'og:description') || metaContent(html, 'name', 'twitter:description');
     var image = metaContent(html, 'property', 'og:image') || metaContent(html, 'name', 'twitter:image');
-    var url = metaContent(html, 'property', 'og:url') || linkHref(html, 'canonical') || (X_ORIGIN + '/' + pathSegment(args && args.screen_name));
+    var url = metaContent(html, 'property', 'og:url') || linkHref(html, 'canonical');
     var parts = urlPathParts(url);
     var titleAuthor = parseAuthorFromTitle(title);
-    var screenName = String((ld && ld.alternateName ? String(ld.alternateName).replace(/^@+/, '') : '') || titleAuthor.screen_name || parts[0] || (args && args.screen_name) || '').replace(/^@+/, '');
+    var screenName = String((ld && ld.alternateName) || titleAuthor.screen_name || '').replace(/^@+/, '');
+    var requested = String(args && args.screen_name || '').replace(/^@+/, '').toLowerCase();
+    if (!requested || screenName.toLowerCase() !== requested) { return null; }
     var name = String((ld && ld.name) || titleAuthor.name || screenName || '');
     var bio = String((ld && (ld.description || ld.disambiguatingDescription)) || description || '').trim();
 
@@ -249,7 +253,9 @@
         screen_name: screenName,
         name: cleanTitle(name),
         description: stripTags(bio),
-        url: url,
+        url: parts.length === 1 && parts[0].toLowerCase() === requested
+          ? url
+          : X_ORIGIN + '/' + pathSegment(screenName),
         avatar_url: image || '',
         verified: /\bverified\b/i.test(String(title || '') + ' ' + String(description || ''))
       }

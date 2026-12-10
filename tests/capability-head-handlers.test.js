@@ -4075,7 +4075,45 @@ function makeCtx(origin, tabId, opts) {
 vm.runInThisContext(readSource(CFWORKER_PATH));
 const Schema = require(SCHEMA_PATH);
 
+async function checkUnavailableCommerceReads(app, handlers) {
+  const reads = Object.entries(handlers).filter(([, handler]) => handler.sideEffectClass === 'read');
+  for (const [slug, handler] of reads) {
+    const { ctx, calls } = makeCtx(handler.origin, 186);
+    const out = await handler.handle({}, ctx);
+    check(handler.executionAvailable === false && calls.length === 0
+      && out && out.code === 'RECIPE_DOM_FALLBACK_PENDING' && out.reason === app + '-read-transport-unconfirmed',
+      slug + ' does not request an unsupported endpoint');
+  }
+}
+
 (async function run() {
+  const shell = '<html><meta property="og:title" content="Sign in"><meta property="og:description" content="Join now"><meta property="og:image" content="https://example.invalid/logo"><script type="application/ld+json">{"@type":"WebSite","description":"Welcome"}</script></html>';
+  for (const [app, origin, prop, action, args] of [
+    ['x', 'https://x.com', 'xText', 'get_user_profile', { screen_name: 'fsb_test' }],
+    ['x', 'https://x.com', 'xText', 'get_tweet', { tweet_id: '1234567890' }],
+    ['instagram', 'https://www.instagram.com', 'instagramText', 'get_user_profile', { username: 'fsb_test' }],
+    ['instagram', 'https://www.instagram.com', 'instagramText', 'get_post', { media_id: '1' }],
+    ['threads', 'https://www.threads.net', 'threadsText', 'get_thread', { thread_id: 'thread-test' }]
+  ]) {
+    const operation = app + '.' + action;
+    const handler = require(path.join(HANDLERS_DIR, app + '.js'))[operation];
+    const out = await handler.handle(args, makeCtx(origin, 278, { [prop]: shell }).ctx);
+    check(out && out.success === false && out.code === 'RECIPE_DOM_FALLBACK_PENDING',
+      operation + ' rejects generic login page metadata');
+  }
+  const ticketmaster = require(path.join(HANDLERS_DIR, 'ticketmaster.js'));
+  let orderCalls = 0;
+  const unavailableOrders = await ticketmaster['ticketmaster.list_orders'].handle({}, {
+    async executeBoundSpec() { orderCalls++; }
+  });
+  check(unavailableOrders.success === false && unavailableOrders.reason === 'ticketmaster-order-parser-unavailable'
+    && ticketmaster['ticketmaster.list_orders'].executionAvailable === false && orderCalls === 0,
+    'Ticketmaster never reports an empty order history without a working parser');
+  const eventShell = await ticketmaster['ticketmaster.search_events'].handle({ keyword: 'test' }, {
+    async executeBoundSpec() { return { success: true, status: 200, text: '<html>Ticketmaster</html>' }; }
+  });
+  check(eventShell.success === false && eventShell.reason === 'ticketmaster-events-not-available-in-response',
+    'Ticketmaster distinguishes missing search data from a successful result');
   // =========================================================================
   // GitHub head -- catalog/handlers/github.js (issues T1a)
   // =========================================================================
@@ -5233,6 +5271,25 @@ const Schema = require(SCHEMA_PATH);
       'retool.get_current_user uses the cookie csrfSource for X-Xsrf-Token');
     check(rtUserOut && rtUserOut.success === true,
       'retool.get_current_user accepts a logged-in user envelope');
+    let tenantRequest;
+    const tenant = await rt['retool.get_current_user'].handle({}, {
+      origin: 'https://sample-team.retool.com',
+      tabId: 51,
+      async executeBoundSpec(spec) {
+        tenantRequest = spec;
+        return { success: true, status: 200, data: rtUserOut.data };
+      }
+    });
+    check(tenant.success && tenantRequest && tenantRequest.origin === 'https://sample-team.retool.com'
+      && tenantRequest.url === 'https://sample-team.retool.com/api/user',
+      'retool.get_current_user binds its request to the authorized cloud tenant');
+    let foreignRequests = 0;
+    const foreign = await rt['retool.get_current_user'].handle({}, {
+      origin: 'https://sample-team.retool.com.invalid',
+      async executeBoundSpec() { foreignRequests++; }
+    });
+    check(foreign.code === 'RECIPE_ORIGIN_MISMATCH' && foreignRequests === 0,
+      'retool.get_current_user rejects unapproved origins before building a request');
 
     const rtApps = makeCtx('https://retool.com', 51);
     const rtAppsOut = await rt['retool.list_apps'].handle({}, rtApps.ctx);
@@ -6298,6 +6355,19 @@ const Schema = require(SCHEMA_PATH);
       && taAwardsOut.data.awards.length === 1
       && taAwardsOut.data.awards[0].award_name === 'Travelers Choice',
       'tripadvisor.get_restaurant_awards accepts the public GraphQL award body');
+    const taAwardsError = makeCtx('https://www.tripadvisor.com', 114, {
+      tripadvisorGraphqlData: [{ errors: [{ message: 'Query unavailable' }] }]
+    });
+    const taAwardsErrorOut = await ta['tripadvisor.get_restaurant_awards'].handle({ location_id: 123 }, taAwardsError.ctx);
+    check(taAwardsErrorOut.success === false && taAwardsErrorOut.code === 'RECIPE_DOM_FALLBACK_PENDING',
+      'tripadvisor.get_restaurant_awards rejects a GraphQL error envelope');
+
+    const taNoAwards = makeCtx('https://www.tripadvisor.com', 114, {
+      tripadvisorGraphqlData: [{ data: { RestaurantAwards_getRestaurantAwards: [] } }]
+    });
+    const taNoAwardsOut = await ta['tripadvisor.get_restaurant_awards'].handle({ location_id: 123 }, taNoAwards.ctx);
+    check(taNoAwardsOut.success === true && taNoAwardsOut.data.awards.length === 0,
+      'tripadvisor.get_restaurant_awards accepts a confirmed empty awards result');
 
     const taBadShape = makeCtx('https://www.tripadvisor.com', 115, {
       tripadvisorText: '<html><body>No SSR bootstrap here</body></html>'
@@ -8527,76 +8597,9 @@ const Schema = require(SCHEMA_PATH);
         'catalog/descriptors/' + name + ' keeps StubHub backing=' + stubhubDescriptorBacking[name]);
     });
 
-    const stubhubSearch = makeCtx('https://www.stubhub.com', 186);
-    const stubhubSearchOut = await stubhub['stubhub.search_events'].handle({
-      keyword: 'Louisville',
-      city: 'Louisville',
-      start_date: '2026-09-01',
-      end_date: '2026-09-30'
-    }, stubhubSearch.ctx);
-    check(stubhubSearch.calls.length === 1
-      && stubhubSearch.calls[0].spec.method === 'GET'
-      && stubhubSearch.calls[0].spec.url === 'https://www.stubhub.com/search/catalog/events?q=Louisville&city=Louisville&dateStart=2026-09-01&dateEnd=2026-09-30'
-      && stubhubSearch.calls[0].spec.origin === 'https://www.stubhub.com'
-      && stubhubSearch.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && stubhubSearch.calls[0].spec.headers.Accept === 'application/json',
-      'stubhub.search_events builds one first-party catalog event GET spec');
-    check(stubhubSearchOut && stubhubSearchOut.success === true
-      && stubhubSearchOut.data.events.length === 1
-      && stubhubSearchOut.data.events[0].id === 'event-1'
-      && stubhubSearchOut.data.events[0].venue === 'L and N Stadium'
-      && stubhubSearchOut.data.events[0].lowest_price === 'USD 42.50',
-      'stubhub.search_events maps StubHub event JSON into stable read output');
+    await checkUnavailableCommerceReads('stubhub', stubhub);
 
-    const stubhubListing = makeCtx('https://www.stubhub.com', 187);
-    const stubhubListingOut = await stubhub['stubhub.get_listing'].handle({
-      listing_id: 'listing-1'
-    }, stubhubListing.ctx);
-    check(stubhubListing.calls.length === 1
-      && stubhubListing.calls[0].spec.url === 'https://www.stubhub.com/inventory/listings/listing-1'
-      && stubhubListing.calls[0].spec.method === 'GET',
-      'stubhub.get_listing builds one first-party listing GET spec');
-    check(stubhubListingOut && stubhubListingOut.success === true
-      && stubhubListingOut.data.listing.id === 'listing-1'
-      && stubhubListingOut.data.listing.price === 'USD 42.50'
-      && stubhubListingOut.data.listing.section === '101'
-      && stubhubListingOut.data.listing.row === 'A'
-      && stubhubListingOut.data.listing.quantity === 2,
-      'stubhub.get_listing maps price, section, row, and quantity');
 
-    const stubhubOrders = makeCtx('https://www.stubhub.com', 188);
-    const stubhubOrdersOut = await stubhub['stubhub.list_orders'].handle({
-      status: 'upcoming',
-      limit: 2
-    }, stubhubOrders.ctx);
-    check(stubhubOrders.calls.length === 1
-      && stubhubOrders.calls[0].spec.url === 'https://www.stubhub.com/orders?status=upcoming&limit=2'
-      && stubhubOrders.calls[0].spec.method === 'GET',
-      'stubhub.list_orders builds one first-party orders GET spec');
-    check(stubhubOrdersOut && stubhubOrdersOut.success === true
-      && stubhubOrdersOut.data.orders.length === 1
-      && stubhubOrdersOut.data.orders[0].status === 'upcoming'
-      && stubhubOrdersOut.data.orders[0].listing_id === 'listing-1'
-      && stubhubOrdersOut.data.orders[0].total === 'USD 85.00',
-      'stubhub.list_orders maps order status, listing, and total');
-
-    const stubhubBadShape = makeCtx('https://www.stubhub.com', 189, { stubhubData: { ok: true } });
-    const stubhubBadShapeOut = await stubhub['stubhub.search_events'].handle({
-      keyword: 'Louisville'
-    }, stubhubBadShape.ctx);
-    check(stubhubBadShapeOut && stubhubBadShapeOut.success === false
-      && stubhubBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && stubhubBadShapeOut.reason === 'stubhub-json-items-missing',
-      'stubhub.search_events rejects JSON responses that lack event arrays');
-
-    const stubhubNoPrimitive = await stubhub['stubhub.list_orders'].handle({}, {
-      origin: 'https://www.stubhub.com',
-      tabId: 190
-    });
-    check(stubhubNoPrimitive && stubhubNoPrimitive.success === false
-      && stubhubNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && stubhubNoPrimitive.reason === 'stubhub-execute-bound-spec-unavailable',
-      'stubhub.list_orders fails closed when executeBoundSpec is unavailable');
   }
 
   // =========================================================================
@@ -8635,79 +8638,7 @@ const Schema = require(SCHEMA_PATH);
       && readSource(path.join(EXT_HANDLERS_DIR, 'kayak.js')) === kayakSrc,
       'extension/catalog/handlers/kayak.js matches catalog/handlers/kayak.js byte-for-byte');
 
-    function makeKayakCtx(data, tabId) {
-      const calls = [];
-      return {
-        calls: calls,
-        ctx: {
-          origin: 'https://www.kayak.com',
-          tabId: tabId,
-          async executeBoundSpec(spec, calledTabId) {
-            calls.push({ spec: spec, tabId: calledTabId });
-            return { success: true, status: 200, data: data };
-          }
-        }
-      };
-    }
-
-    const kayakFlights = makeKayakCtx({
-      flights: [{ id: 'f1', carrier: 'Delta', fare: 321.5 }]
-    }, 186);
-    const kayakFlightsOut = await kayak['kayak.search_flights'].handle({
-      origin: 'SFO',
-      destination: 'JFK',
-      depart_date: '2026-08-20',
-      return_date: '2026-08-27',
-      passengers: 2
-    }, kayakFlights.ctx);
-    check(kayakFlights.calls.length === 1
-      && kayakFlights.calls[0].spec.method === 'GET'
-      && kayakFlights.calls[0].spec.url === 'https://www.kayak.com/v1/flights/search?origin=SFO&destination=JFK&depart_date=2026-08-20&return_date=2026-08-27&passengers=2'
-      && kayakFlights.calls[0].spec.origin === 'https://www.kayak.com'
-      && kayakFlights.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && kayakFlights.calls[0].spec.headers.Accept === 'application/json',
-      'kayak.search_flights builds one first-party flight search GET spec');
-    check(kayakFlightsOut && kayakFlightsOut.success === true
-      && kayakFlightsOut.data.flights.length === 1
-      && kayakFlightsOut.data.flights[0].carrier === 'Delta'
-      && kayakFlightsOut.data.flights[0].fare === 321.5,
-      'kayak.search_flights maps flight fare rows');
-
-    const kayakHotels = makeKayakCtx({
-      hotels: [{ id: 'h1', name: 'Galt House Hotel', price: 250 }]
-    }, 187);
-    const kayakHotelsOut = await kayak['kayak.search_hotels'].handle({
-      destination: 'Louisville',
-      check_in: '2026-08-20',
-      check_out: '2026-08-22',
-      guests: 2
-    }, kayakHotels.ctx);
-    check(kayakHotels.calls.length === 1
-      && kayakHotels.calls[0].spec.url === 'https://www.kayak.com/v1/hotels/search?destination=Louisville&check_in=2026-08-20&check_out=2026-08-22&guests=2'
-      && kayakHotelsOut && kayakHotelsOut.success === true
-      && kayakHotelsOut.data.hotels[0].name === 'Galt House Hotel',
-      'kayak.search_hotels targets the first-party hotel search endpoint and maps rows');
-
-    const kayakAlert = makeKayakCtx({
-      alert: { id: 'alert-1', route: 'SFO-JFK', current_price: 199 }
-    }, 188);
-    const kayakAlertOut = await kayak['kayak.get_price_alert'].handle({ alert_id: 'alert-1' }, kayakAlert.ctx);
-    check(kayakAlert.calls.length === 1
-      && kayakAlert.calls[0].spec.url === 'https://www.kayak.com/v1/price-alerts/alert-1'
-      && kayakAlertOut && kayakAlertOut.success === true
-      && kayakAlertOut.data.alert.current_price === 199,
-      'kayak.get_price_alert targets the first-party price alert endpoint and maps the alert');
-
-    const kayakBadShape = makeKayakCtx({ ok: true }, 189);
-    const kayakBadShapeOut = await kayak['kayak.search_flights'].handle({
-      origin: 'SFO',
-      destination: 'JFK',
-      depart_date: '2026-08-20'
-    }, kayakBadShape.ctx);
-    check(kayakBadShapeOut && kayakBadShapeOut.success === false
-      && kayakBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && kayakBadShapeOut.reason === 'kayak-flights-missing',
-      'kayak.search_flights rejects unexpected JSON shapes');
+    await checkUnavailableCommerceReads('kayak', kayak);
 
     const guardedCalls = [];
     const guardedOut = await kayak['kayak.create_price_alert'].handle({
@@ -9984,58 +9915,7 @@ const Schema = require(SCHEMA_PATH);
     check(fs.existsSync(grubhubExtPath) ? readSource(grubhubExtPath) === ghSrc : true,
       'extension/catalog/handlers/grubhub.js matches catalog/handlers/grubhub.js when present');
 
-    const ghRestaurants = makeCtx('https://www.grubhub.com', 179);
-    const ghRestaurantsOut = await gh['grubhub.list_restaurants'].handle({
-      address: '123 Market St',
-      query: 'pizza',
-      limit: 3
-    }, ghRestaurants.ctx);
-    const ghRestaurantsUrl = ghRestaurants.calls.length ? new URL(ghRestaurants.calls[0].spec.url) : null;
-    check(ghRestaurants.calls.length === 1
-      && ghRestaurants.calls[0].spec.method === 'GET'
-      && ghRestaurants.calls[0].spec.url.indexOf('https://www.grubhub.com/v1/restaurants') === 0
-      && ghRestaurants.calls[0].spec.origin === 'https://www.grubhub.com'
-      && ghRestaurants.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && ghRestaurantsUrl.searchParams.get('address') === '123 Market St'
-      && ghRestaurantsUrl.searchParams.get('query') === 'pizza'
-      && ghRestaurantsUrl.searchParams.get('limit') === '3',
-      'grubhub.list_restaurants builds one same-origin restaurant GET spec');
-    check(ghRestaurantsOut && ghRestaurantsOut.success === true
-      && ghRestaurantsOut.data.restaurants[0].id === 'rest-test'
-      && ghRestaurantsOut.data.restaurants[0].name === 'Grubhub Fixture Kitchen'
-      && ghRestaurantsOut.data.restaurants[0].is_open === true,
-      'grubhub.list_restaurants maps restaurant rows');
-
-    const ghRestaurant = makeCtx('https://www.grubhub.com', 180);
-    const ghRestaurantOut = await gh['grubhub.get_restaurant'].handle({ restaurant_id: 'rest-test' }, ghRestaurant.ctx);
-    check(ghRestaurant.calls.length === 1
-      && ghRestaurant.calls[0].spec.url === 'https://www.grubhub.com/v1/restaurants/rest-test'
-      && ghRestaurant.calls[0].spec.authStrategy === 'same-origin-cookie',
-      'grubhub.get_restaurant targets the requested restaurant');
-    check(ghRestaurantOut && ghRestaurantOut.success === true
-      && ghRestaurantOut.data.restaurant.menu[0].id === 'item-test'
-      && ghRestaurantOut.data.restaurant.menu[0].price === 12.5,
-      'grubhub.get_restaurant maps restaurant menu detail');
-
-    const ghOrders = makeCtx('https://www.grubhub.com', 181);
-    const ghOrdersOut = await gh['grubhub.list_orders'].handle({ status: 'active', limit: 5 }, ghOrders.ctx);
-    const ghOrdersUrl = ghOrders.calls.length ? new URL(ghOrders.calls[0].spec.url) : null;
-    check(ghOrders.calls.length === 1
-      && ghOrders.calls[0].spec.url.indexOf('https://www.grubhub.com/v1/orders') === 0
-      && ghOrdersUrl.searchParams.get('status') === 'active'
-      && ghOrdersUrl.searchParams.get('limit') === '5',
-      'grubhub.list_orders targets the orders endpoint with filters');
-    check(ghOrdersOut && ghOrdersOut.success === true
-      && ghOrdersOut.data.orders[0].id === 'order-test'
-      && ghOrdersOut.data.orders[0].total === 24.75,
-      'grubhub.list_orders maps order rows');
-
-    const ghBadShape = makeCtx('https://www.grubhub.com', 182, { grubhubData: { restaurants: null } });
-    const ghBadShapeOut = await gh['grubhub.list_restaurants'].handle({}, ghBadShape.ctx);
-    check(ghBadShapeOut && ghBadShapeOut.success === false
-      && ghBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && ghBadShapeOut.reason === 'grubhub-shape-mismatch',
-      'grubhub.list_restaurants rejects unexpected response shapes');
+    await checkUnavailableCommerceReads('grubhub', gh);
 
     const ghGuardedPlace = makeCtx('https://www.grubhub.com', 183);
     const ghGuardedPlaceOut = await gh['grubhub.place_order'].handle({
@@ -11032,58 +10912,7 @@ const Schema = require(SCHEMA_PATH);
     check(fs.existsSync(ubereatsExtPath) ? readSource(ubereatsExtPath) === ueSrc : true,
       'extension/catalog/handlers/ubereats.js matches catalog/handlers/ubereats.js when present');
 
-    const ueRestaurants = makeCtx('https://www.ubereats.com', 190);
-    const ueRestaurantsOut = await ue['ubereats.list_restaurants'].handle({
-      address: '123 Main St',
-      query: 'burger',
-      limit: 5
-    }, ueRestaurants.ctx);
-    check(ueRestaurants.calls.length === 1
-      && ueRestaurants.calls[0].spec.method === 'GET'
-      && ueRestaurants.calls[0].spec.url === 'https://www.ubereats.com/eats/v1/restaurants?address=123%20Main%20St&query=burger&limit=5'
-      && ueRestaurants.calls[0].spec.origin === 'https://www.ubereats.com'
-      && ueRestaurants.calls[0].spec.authStrategy === 'same-origin-cookie',
-      'ubereats.list_restaurants builds one same-origin restaurants GET spec');
-    check(ueRestaurantsOut && ueRestaurantsOut.success === true
-      && ueRestaurantsOut.data.restaurants[0].id === 'restaurant-test'
-      && ueRestaurantsOut.data.restaurants[0].name === 'Uber Eats Fixture Kitchen',
-      'ubereats.list_restaurants maps restaurant summaries');
-
-    const ueMenu = makeCtx('https://www.ubereats.com', 191);
-    const ueMenuOut = await ue['ubereats.get_menu'].handle({ restaurant_id: 'restaurant-test' }, ueMenu.ctx);
-    check(ueMenu.calls.length === 1
-      && ueMenu.calls[0].spec.url === 'https://www.ubereats.com/eats/v1/restaurants/restaurant-test/menu',
-      'ubereats.get_menu targets the first-party restaurant menu path');
-    check(ueMenuOut && ueMenuOut.success === true
-      && ueMenuOut.data.menu[0].item_id === 'item-test'
-      && ueMenuOut.data.menu[0].price === 12.5,
-      'ubereats.get_menu maps menu item fields');
-
-    const ueOrders = makeCtx('https://www.ubereats.com', 192);
-    const ueOrdersOut = await ue['ubereats.list_orders'].handle({ status: 'completed', limit: 3 }, ueOrders.ctx);
-    check(ueOrders.calls.length === 1
-      && ueOrders.calls[0].spec.url === 'https://www.ubereats.com/eats/v1/orders?status=completed&limit=3',
-      'ubereats.list_orders targets the first-party orders path with filters');
-    check(ueOrdersOut && ueOrdersOut.success === true
-      && ueOrdersOut.data.orders[0].id === 'order-test'
-      && ueOrdersOut.data.orders[0].total === '$24.50',
-      'ubereats.list_orders maps order summaries');
-
-    const ueBadShape = makeCtx('https://www.ubereats.com', 193, { ubereatsData: { restaurants: [] } });
-    const ueBadShapeOut = await ue['ubereats.list_restaurants'].handle({ query: 'missing' }, ueBadShape.ctx);
-    check(ueBadShapeOut && ueBadShapeOut.success === false
-      && ueBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && ueBadShapeOut.reason === 'ubereats-api-shape-mismatch',
-      'ubereats.list_restaurants rejects unexpected API shapes');
-
-    const ueNoPrimitive = await ue['ubereats.get_menu'].handle({ restaurant_id: 'restaurant-test' }, {
-      origin: 'https://www.ubereats.com',
-      tabId: 194
-    });
-    check(ueNoPrimitive && ueNoPrimitive.success === false
-      && ueNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && ueNoPrimitive.reason === 'ubereats-execute-bound-spec-unavailable',
-      'ubereats.get_menu fails closed when executeBoundSpec is unavailable');
+    await checkUnavailableCommerceReads('ubereats', ue);
 
     const ueGuardCalls = [];
     const uePlaceOut = await ue['ubereats.place_order'].handle({
@@ -14990,78 +14819,7 @@ const Schema = require(SCHEMA_PATH);
       };
     }
 
-    function makeEventbriteCtx(options) {
-      const opts = options || {};
-      const calls = [];
-      return {
-        calls: calls,
-        tabId: opts.tabId || 291,
-        async executeBoundSpec(spec, tabId) {
-          calls.push({ spec: spec, tabId: tabId });
-          if (opts.badShape) {
-            return { success: true, status: 200, data: { unexpected: true } };
-          }
-          if (spec.url.indexOf('/v3/events/search/') !== -1) {
-            return { success: true, status: 200, data: { events: [eventbriteEvent('evt-1')], pagination: { object_count: 1, page_number: 1, page_size: 50 } } };
-          }
-          if (spec.url.indexOf('/v3/events/evt-1/') !== -1) {
-            return { success: true, status: 200, data: eventbriteEvent('evt-1') };
-          }
-          if (spec.url.indexOf('/v3/users/me/orders/') !== -1) {
-            return {
-              success: true,
-              status: 200,
-              data: {
-                orders: [{ id: 'order-1', status: 'placed', event_id: 'evt-1', event: eventbriteEvent('evt-1'), quantity: 2, costs: { gross: { display: '$40.00', value: 4000, currency: 'USD' } } }],
-                pagination: { object_count: 1, page_number: 1, page_size: 2 }
-              }
-            };
-          }
-          return { success: true, status: 200, data: {} };
-        }
-      };
-    }
-
-    const ebSearchCtx = makeEventbriteCtx({ tabId: 292 });
-    const ebSearch = await eventbrite['eventbrite.search_events'].handle({ keyword: 'music', city: 'Louisville' }, ebSearchCtx);
-    check(ebSearch && ebSearch.success === true
-      && ebSearch.data.events[0].id === 'evt-1'
-      && ebSearch.data.events[0].venue.city === 'Louisville'
-      && ebSearchCtx.calls.length === 1
-      && ebSearchCtx.calls[0].tabId === 292
-      && ebSearchCtx.calls[0].spec.url === 'https://www.eventbrite.com/v3/events/search/?q=music&location.address=Louisville&expand=venue%2Corganizer%2Cticket_classes'
-      && ebSearchCtx.calls[0].spec.method === 'GET'
-      && ebSearchCtx.calls[0].spec.origin === 'https://www.eventbrite.com'
-      && ebSearchCtx.calls[0].spec.authStrategy === 'same-origin-cookie',
-      'eventbrite.search_events builds one pinned first-party /v3 events search GET and maps events');
-
-    const ebEventCtx = makeEventbriteCtx({ tabId: 293 });
-    const ebEvent = await eventbrite['eventbrite.get_event'].handle({ event_id: 'evt-1' }, ebEventCtx);
-    check(ebEvent && ebEvent.success === true
-      && ebEvent.data.event.id === 'evt-1'
-      && ebEvent.data.event.ticket_classes[0].id === 'tc-1'
-      && ebEventCtx.calls[0].spec.url === 'https://www.eventbrite.com/v3/events/evt-1/?expand=venue%2Corganizer%2Cticket_classes',
-      'eventbrite.get_event maps event details and expanded ticket classes');
-
-    const ebOrdersCtx = makeEventbriteCtx({ tabId: 294 });
-    const ebOrders = await eventbrite['eventbrite.list_orders'].handle({ status: 'upcoming', limit: 2 }, ebOrdersCtx);
-    check(ebOrders && ebOrders.success === true
-      && ebOrders.data.orders[0].id === 'order-1'
-      && ebOrders.data.orders[0].status === 'placed'
-      && ebOrdersCtx.calls[0].spec.url === 'https://www.eventbrite.com/v3/users/me/orders/?status=upcoming&page_size=2&expand=event',
-      'eventbrite.list_orders maps authenticated user orders and preserves filters');
-
-    const ebBad = await eventbrite['eventbrite.search_events'].handle({ keyword: 'music' }, makeEventbriteCtx({ badShape: true }));
-    check(ebBad && ebBad.success === false
-      && ebBad.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && ebBad.reason === 'eventbrite-api-shape-mismatch',
-      'eventbrite.search_events fails closed on unexpected API shape');
-
-    const ebNoPrimitive = await eventbrite['eventbrite.get_event'].handle({ event_id: 'evt-1' }, { tabId: 295 });
-    check(ebNoPrimitive && ebNoPrimitive.success === false
-      && ebNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && ebNoPrimitive.reason === 'eventbrite-execute-bound-spec-unavailable',
-      'eventbrite.get_event fails closed when executeBoundSpec is unavailable');
+    await checkUnavailableCommerceReads('eventbrite', eventbrite);
 
     const ebGuardCalls = [];
     const ebGuard = await eventbrite['eventbrite.register_for_event'].handle({ event_id: 'evt-1', ticket_type_id: 'tc-1', quantity: 1 }, {
@@ -15278,101 +15036,7 @@ const Schema = require(SCHEMA_PATH);
     check(fs.existsSync(shopifyExtPath) ? readSource(shopifyExtPath) === shopifySrc : true,
       'extension/catalog/handlers/shopify.js matches catalog/handlers/shopify.js when present');
 
-    function makeShopifyCtx(options) {
-      const opts = options || {};
-      const calls = [];
-      return {
-        calls: calls,
-        ctx: {
-          tabId: opts.tabId || 281,
-          async executeBoundSpec(spec, tabId) {
-            calls.push({ spec: spec, tabId: tabId });
-            if (opts.badShape) {
-              return { success: true, status: 200, data: { unexpected: true } };
-            }
-            if (spec.url.indexOf('/admin/api/products?') !== -1) {
-              return {
-                success: true,
-                status: 200,
-                data: {
-                  products: [{
-                    id: 'p1',
-                    title: 'Sneaker',
-                    handle: 'sneaker',
-                    vendor: 'Acme',
-                    product_type: 'Shoes',
-                    status: 'active',
-                    tags: 'featured, shoes',
-                    variants: [{ id: 'v1', title: 'Default', sku: 'SKU-1', price: '19.99', inventory_quantity: 3, available: true }]
-                  }]
-                }
-              };
-            }
-            if (spec.url.indexOf('/admin/api/products/p1') !== -1) {
-              return {
-                success: true,
-                status: 200,
-                data: { product: { id: 'p1', title: 'Sneaker', variants: [{ id: 'v1', price: '19.99', inventory_quantity: 3 }] } }
-              };
-            }
-            if (spec.url.indexOf('/admin/api/orders?') !== -1) {
-              return {
-                success: true,
-                status: 200,
-                data: {
-                  orders: [{
-                    id: 'o1',
-                    name: '#1001',
-                    order_number: 1001,
-                    financial_status: 'paid',
-                    fulfillment_status: 'unfulfilled',
-                    total_price: '42.50',
-                    currency: 'USD',
-                    email: 'customer@example.invalid',
-                    line_items: [{ id: 'li1' }]
-                  }]
-                }
-              };
-            }
-            return { success: true, status: 200, data: {} };
-          }
-        }
-      };
-    }
-
-    const shopifyProductsCtx = makeShopifyCtx({ tabId: 282 });
-    const shopifyProducts = await shopify['shopify.list_products'].handle({ query: 'shoe', limit: 2 }, shopifyProductsCtx.ctx);
-    check(shopifyProducts && shopifyProducts.success === true
-      && shopifyProducts.data.products[0].id === 'p1'
-      && shopifyProducts.data.products[0].price === 19.99
-      && shopifyProducts.data.products[0].in_stock === true
-      && shopifyProductsCtx.calls.length === 1
-      && shopifyProductsCtx.calls[0].spec.url === 'https://admin.shopify.com/admin/api/products?query=shoe&limit=2'
-      && shopifyProductsCtx.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && shopifyProductsCtx.calls[0].spec.origin === 'https://admin.shopify.com',
-      'shopify.list_products builds a pinned Shopify Admin product GET and maps products');
-
-    const shopifyProductCtx = makeShopifyCtx({ tabId: 283 });
-    const shopifyProduct = await shopify['shopify.get_product'].handle({ product_id: 'p1' }, shopifyProductCtx.ctx);
-    check(shopifyProduct && shopifyProduct.success === true
-      && shopifyProduct.data.product.id === 'p1'
-      && shopifyProductCtx.calls[0].spec.url === 'https://admin.shopify.com/admin/api/products/p1',
-      'shopify.get_product builds product detail path and maps product data');
-
-    const shopifyOrdersCtx = makeShopifyCtx({ tabId: 284 });
-    const shopifyOrders = await shopify['shopify.list_orders'].handle({ status: 'open', limit: 1 }, shopifyOrdersCtx.ctx);
-    check(shopifyOrders && shopifyOrders.success === true
-      && shopifyOrders.data.orders[0].id === 'o1'
-      && shopifyOrders.data.orders[0].total_price === 42.5
-      && shopifyOrders.data.orders[0].line_item_count === 1
-      && shopifyOrdersCtx.calls[0].spec.url === 'https://admin.shopify.com/admin/api/orders?status=open&limit=1',
-      'shopify.list_orders builds status/limit query and maps order data');
-
-    const shopifyBad = await shopify['shopify.list_products'].handle({}, makeShopifyCtx({ badShape: true }).ctx);
-    check(shopifyBad && shopifyBad.success === false
-      && shopifyBad.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && shopifyBad.reason === 'shopify-api-shape-mismatch',
-      'shopify.list_products fails closed on unexpected response shape');
+    await checkUnavailableCommerceReads('shopify', shopify);
 
     const shopifyGuardCalls = [];
     const shopifyGuard = await shopify['shopify.create_order'].handle({ line_items: [{ variant_id: 'v1', quantity: 1 }], shipping_address: 'redacted' }, {
@@ -15774,6 +15438,20 @@ const Schema = require(SCHEMA_PATH);
       && geminiConversation.data.messages[0].response === 'Hi from Gemini'
       && geminiConversationCtx.calls[0].spec.url === 'https://gemini.google.com/app/c_ab3da395ea4fb30b',
       'gemini.get_conversation reads the first-party conversation page and maps visible turns');
+    const geminiShell = makeGeminiCtx({ missingBootstrap: true });
+    const emptyList = await gemini['gemini.list_conversations'].handle({}, geminiShell);
+    const emptyThread = await gemini['gemini.get_conversation'].handle({}, geminiShell);
+    check(emptyList.success === false && emptyThread.success === false,
+      'Gemini rejects empty list and thread HTML when no visible read is available');
+    const visible = await gemini['gemini.get_conversation'].handle({ conversation_id: 'current' }, {
+      ...geminiShell,
+      async executeBoundPageRead(request, tabId) {
+        return { success: request.namespace === 'gemini' && request.action === 'get_conversation'
+          && request.origin === 'https://gemini.google.com' && request.args.conversation_id === 'current'
+          && tabId === geminiShell.tabId };
+      }
+    });
+    check(visible.success === true, 'Gemini tries the selected-tab DOM read when the HTML is only a shell');
 
     const geminiMissing = await gemini['gemini.list_models'].handle({}, makeGeminiCtx({ missingBootstrap: true }));
     check(geminiMissing && geminiMissing.success === false

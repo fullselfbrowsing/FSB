@@ -34,10 +34,8 @@
   },
   "backing": "dom",
   "provenance": {
-    "source": "opentabs",
-    "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-    "sourcePath": "plugins/opentable/src/tools/list-reservations.ts",
-    "license": "MIT",
+    "source": "fsb",
+    "sourcePath": "catalog/handlers/opentable.js",
     "signals": {
       "transportHelper": "api",
       "httpMethod": "GET",

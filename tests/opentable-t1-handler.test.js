@@ -142,59 +142,16 @@ function makeCtx(options) {
   check(!/console\.\w+\([^)]*\b(token|secret|cookie|csrf|authorization|bearer|session)\b/i.test(src),
     'opentable.js does not console-log secret-bearing identifiers');
 
-  const search = makeCtx();
-  const searchOut = await ot['opentable.search_restaurants'].handle({
-    location: 'Louisville',
-    date: '2026-07-10',
-    time: '19:00',
-    party_size: 2
-  }, search.ctx);
-  check(search.calls.length === 1
-    && search.calls[0].spec.method === 'GET'
-    && search.calls[0].spec.url === 'https://www.opentable.com/v1/restaurants/search?location=Louisville&date=2026-07-10&time=19%3A00&party_size=2'
-    && search.calls[0].spec.origin === 'https://www.opentable.com'
-    && search.calls[0].spec.authStrategy === 'same-origin-cookie',
-    'opentable.search_restaurants builds one origin-pinned JSON GET spec');
-  check(searchOut && searchOut.success === true
-    && searchOut.data.restaurants.length === 1
-    && searchOut.data.restaurants[0].id === 'rest-1'
-    && searchOut.data.restaurants[0].slots[0] === '18:00',
-    'opentable.search_restaurants maps restaurant availability');
-
-  const detail = makeCtx();
-  const detailOut = await ot['opentable.get_restaurant'].handle({
-    restaurant_id: 'rest-1',
-    date: '2026-07-10',
-    party_size: 2
-  }, detail.ctx);
-  check(detail.calls.length === 1
-    && detail.calls[0].spec.url === 'https://www.opentable.com/v1/restaurants/rest-1?date=2026-07-10&party_size=2',
-    'opentable.get_restaurant targets the restaurant detail endpoint');
-  check(detailOut && detailOut.success === true
-    && detailOut.data.restaurant.name === 'River House'
-    && detailOut.data.restaurant.slots[0] === '19:00',
-    'opentable.get_restaurant maps restaurant detail availability');
-
-  const reservations = makeCtx();
-  const reservationsOut = await ot['opentable.list_reservations'].handle({
-    status: 'upcoming',
-    limit: 5
-  }, reservations.ctx);
-  check(reservations.calls.length === 1
-    && reservations.calls[0].spec.url === 'https://www.opentable.com/v1/reservations?status=upcoming&limit=5',
-    'opentable.list_reservations targets the reservations endpoint with filters');
-  check(reservationsOut && reservationsOut.success === true
-    && reservationsOut.data.reservations.length === 1
-    && reservationsOut.data.reservations[0].id === 'res-1'
-    && reservationsOut.data.reservations[0].party_size === 2,
-    'opentable.list_reservations maps reservations');
-
-  const badShape = makeCtx({ data: { ok: true } });
-  const badShapeOut = await ot['opentable.search_restaurants'].handle({ location: 'Louisville' }, badShape.ctx);
-  check(badShapeOut && badShapeOut.success === false
-    && badShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-    && badShapeOut.reason === 'opentable-restaurants-missing',
-    'opentable.search_restaurants rejects an unexpected JSON shape');
+  for (const slug of readSlugs) {
+    let transportCalls = 0;
+    const out = await ot[slug].handle({}, {
+      async executeBoundSpec() { transportCalls++; },
+      async executeBoundPageRead() { transportCalls++; },
+    });
+    check(ot[slug].executionAvailable === false && transportCalls === 0
+      && out && out.code === 'RECIPE_DOM_FALLBACK_PENDING' && out.reason === 'opentable-read-transport-unconfirmed',
+      slug + ' does not request an unsupported endpoint');
+  }
 
   const reserve = makeCtx();
   const reserveOut = await ot['opentable.reserve_table'].handle({

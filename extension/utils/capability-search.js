@@ -1462,7 +1462,7 @@
   function routeHasWrite(sideEffectClass, resolved) {
     return normalizeSideEffectClass(sideEffectClass) !== 'read'
       || !!(resolved && resolved.handler && normalizeSideEffectClass(resolved.handler.sideEffectClass) !== 'read')
-      || !!(resolved && resolved.recipe && deriveSideEffect(resolved.recipe.method) !== 'read');
+      || !!(resolved && resolved.recipe && !resolved.postRead && deriveSideEffect(resolved.recipe.method) !== 'read');
   }
 
   function classifyExecutionStatus(slug, sideEffectClass, resolved, denied, policy, verification) {
@@ -1670,9 +1670,11 @@
       // invocable; guarded fail-closed, learn, and DOM hits return for discovery
       // but are not presented as executable. A hit with a paired recipe in the
       // slug->recipe map is recipe-backed even if its stored backing differs.
-      var backing = (_slugToRecipe[h.slug]) ? 'recipe' : normalizeBacking(h.backing);
       var origin = serviceOrigin(h.service);
       var resolved = resolver && typeof resolver.resolve === 'function' ? resolver.resolve(h.slug, origin) : null;
+      var backing = resolved && resolved.migrationCohort && resolved.tier === 'T1a'
+        ? 'handler'
+        : (_slugToRecipe[h.slug] ? 'recipe' : normalizeBacking(h.backing));
       var runtimeOrigin = resolved && (resolved.origin || (resolved.recipe && resolved.recipe.origin));
       var denied = !!BLOCKED_SERVICE_HOSTS[normalizeServiceHost(h.service)] || isDenied(origin) || isDenied(runtimeOrigin);
       var sideEffectClass = descriptor.sideEffectClass || h.sideEffectClass;
@@ -1681,10 +1683,10 @@
       return {
         slug: h.slug,
         service: h.service,
-        sideEffectClass: normalizeSideEffectClass(h.sideEffectClass),
+        sideEffectClass: resolved && resolved.postRead ? 'read' : normalizeSideEffectClass(h.sideEffectClass),
         description: h.description,
         score: h.score,
-        params: recipe.params || descriptor.params || null, // schema-on-hit (D-08)
+        params: (backing === 'recipe' ? recipe.params : null) || descriptor.params || null,
         backing: backing,                                    // canonical seam enum
         backingStatus: status,                               // display label
         readinessStatus: status,                             // Phase 44 status label

@@ -153,7 +153,7 @@
       var joined = Array.isArray(type) ? type.join(' ') : str(type);
       if (/SocialMediaPosting|Article|DiscussionForumPosting/i.test(joined)) return list[i];
     }
-    return list[0] || null;
+    return null;
   }
 
   function authorFrom(value) {
@@ -184,7 +184,8 @@
   function normalizeThreadEnvelope(data, args) {
     var root = data && typeof data === 'object' ? (data.thread || data.post || data.data || data) : null;
     if (!root || typeof root !== 'object' || Array.isArray(root)) return null;
-    var id = str(root.id || root.pk || root.thread_id || root.post_id || (args && args.thread_id));
+    var id = str(root.id || root.pk || root.thread_id || root.post_id);
+    if (id !== str(args && args.thread_id)) return null;
     var text = str(root.text || root.caption || root.body || root.content || root.message);
     var author = authorFrom(root.author || root.user || root.owner);
     var rawReplies = Array.isArray(root.replies) ? root.replies
@@ -206,14 +207,11 @@
     var text = str((ld && (ld.articleBody || ld.text || ld.description)) || description || title);
     var author = authorFrom(ld && ld.author) || titleAuthor(title);
     var id = str(args && args.thread_id);
-    if (!id) {
-      try {
-        var parts = new URL(url || '', ORIGIN).pathname.split('/').filter(Boolean);
-        id = parts[parts.length - 1] || '';
-      } catch (e) {
-        id = '';
-      }
-    }
+    var canonical;
+    try { canonical = new URL(url || '', ORIGIN); } catch (e) { return null; }
+    var parts = canonical.pathname.split('/').filter(Boolean);
+    if (canonical.origin !== ORIGIN || (parts[parts.length - 2] !== 'post'
+        && parts[parts.length - 2] !== 'threads') || parts[parts.length - 1] !== id) return null;
     if (!id || (!text && !author)) return null;
     return {
       thread: {

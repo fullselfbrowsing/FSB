@@ -108,12 +108,12 @@ const HEAD_APP_MAP = {
   FsbHandlerRobinhood: {
     app: 'robinhood',
     fallbackBaseUrl: 'https://robinhood.com',
-    guardedOnlyHandlerFile: 'robinhood.js'
+    inertHandlerFile: 'robinhood.js'
   },
   FsbHandlerFidelity: {
     app: 'fidelity',
     fallbackBaseUrl: 'https://digital.fidelity.com',
-    guardedOnlyHandlerFile: 'fidelity.js'
+    inertHandlerFile: 'fidelity.js'
   },
   FsbHandlerShortcut: {
     app: 'shortcut',
@@ -249,8 +249,7 @@ const HEAD_APP_MAP = {
   FsbHandlerEtsy: {
     app: 'etsy',
     fallbackBaseUrl: 'https://www.etsy.com',
-    relativeRuntimeBaseUrl: '/v1',
-    ignoreVendoredBaseUrl: true
+    inertHandlerFile: 'etsy.js'
   },
   FsbHandlerExpedia: {
     app: 'expedia',
@@ -267,18 +266,17 @@ const HEAD_APP_MAP = {
   FsbHandlerStubhub: {
     app: 'stubhub',
     fallbackBaseUrl: 'https://www.stubhub.com',
-    relativeRuntimeBaseUrl: '/',
-    ignoreVendoredBaseUrl: true
+    inertHandlerFile: 'stubhub.js'
   },
   FsbHandlerKayak: {
     app: 'kayak',
     fallbackBaseUrl: 'https://www.kayak.com',
-    relativeRuntimeBaseUrl: '/v1'
+    inertHandlerFile: 'kayak.js'
   },
   FsbHandlerOpentable: {
     app: 'opentable',
     fallbackBaseUrl: 'https://www.opentable.com',
-    relativeRuntimeBaseUrl: '/v1'
+    inertHandlerFile: 'opentable.js'
   },
   FsbHandlerMongodb: { app: 'mongodb-atlas', fallbackBaseUrl: 'https://cloud.mongodb.com' },
   FsbHandlerSnowflake: {
@@ -402,7 +400,7 @@ const HEAD_APP_MAP = {
   FsbHandlerGrubhub: {
     app: 'grubhub',
     fallbackBaseUrl: 'https://www.grubhub.com',
-    relativeRuntimeBaseUrl: '/v1'
+    inertHandlerFile: 'grubhub.js'
   },
   FsbHandlerCostco: {
     app: 'costco',
@@ -417,7 +415,7 @@ const HEAD_APP_MAP = {
   FsbHandlerUbereats: {
     app: 'ubereats',
     fallbackBaseUrl: 'https://www.ubereats.com',
-    relativeRuntimeBaseUrl: '/eats/v1'
+    inertHandlerFile: 'ubereats.js'
   },
   FsbHandlerUber: {
     app: 'uber',
@@ -432,7 +430,7 @@ const HEAD_APP_MAP = {
   FsbHandlerLyft: {
     app: 'lyft',
     fallbackBaseUrl: 'https://www.lyft.com',
-    relativeRuntimeBaseUrl: '/v1'
+    inertHandlerFile: 'lyft.js'
   },
   FsbHandlerLucid: {
     app: 'lucid',
@@ -458,7 +456,7 @@ const HEAD_APP_MAP = {
   FsbHandlerClickup: {
     app: 'clickup',
     fallbackBaseUrl: 'https://app.clickup.com',
-    pageBearerReadBaseUrl: 'https://api.clickup.com'
+    inertHandlerFile: 'clickup.js'
   },
   FsbHandlerTarget: {
     app: 'target',
@@ -583,12 +581,12 @@ const HEAD_APP_MAP = {
   FsbHandlerShopify: {
     app: 'shopify',
     fallbackBaseUrl: 'https://admin.shopify.com',
-    relativeRuntimeBaseUrl: '/admin/api'
+    inertHandlerFile: 'shopify.js'
   },
   FsbHandlerEventbrite: {
     app: 'eventbrite',
     fallbackBaseUrl: 'https://www.eventbrite.com',
-    relativeRuntimeBaseUrl: '/v3'
+    inertHandlerFile: 'eventbrite.js'
   },
   FsbHandlerNotebooklm: {
     app: 'notebooklm',
@@ -981,8 +979,8 @@ export function classifyOriginPattern(handlerOrigin, apiBaseUrl, opts) {
           'glama.ai -> glama.ai; got head ' + hOrigin + ', runtime ' + aOrigin
     };
   }
-  // ---- Guarded-only accommodation (MSWord): no executable API base is used ----
-  if (options.guardedOnly) {
+  // Inert handlers have an origin for registration and no API transport.
+  if (options.inertHead) {
     const same = hOrigin === aOrigin;
     return {
       sameOrigin: same,
@@ -990,11 +988,11 @@ export function classifyOriginPattern(handlerOrigin, apiBaseUrl, opts) {
       apiOrigin: aOrigin,
       handlerOrigin: hOrigin,
       reason: same
-        ? 'GUARDED_ONLY_NO_EXECUTION: head origin ' + hOrigin +
-          ' is registered only for inert guarded fail-closed rows. The handler source ' +
+        ? 'INERT_HEAD_NO_EXECUTION: head origin ' + hOrigin +
+          ' contains only unavailable reads or guarded fail-closed mutations. The handler source ' +
           'contains no executeBoundSpec, direct network, page-read, token, or storage path, ' +
           'so no separate-origin API base is exercised by this head.'
-        : 'CORS_SEPARATE_ORIGIN: guarded-only head origin ' + hOrigin +
+        : 'CORS_SEPARATE_ORIGIN: inert head origin ' + hOrigin +
           ' does not match fallback origin ' + aOrigin
     };
   }
@@ -2741,14 +2739,10 @@ function readEventbriteRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
     : null;
 }
 
-// Some heads intentionally expose only guarded fail-closed mutation rows while a
-// separate-origin auth bridge is still unapproved. This proof is intentionally
-// narrow: the handler must contain no execution primitive, no network primitive,
-// and no token/storage path. It is currently used for MSWord's Graph-backed
-// mutations, not as a generic cross-origin read/write accommodation.
-function readGuardedOnlyHead(mapping) {
-  if (!mapping || !mapping.guardedOnlyHandlerFile) { return null; }
-  const handlerFile = join(ROOT, 'catalog', 'handlers', mapping.guardedOnlyHandlerFile);
+// Check that metadata-only registrations have no request or credential path.
+function readInertHead(mapping) {
+  if (!mapping || !mapping.inertHandlerFile) { return null; }
+  const handlerFile = join(ROOT, 'catalog', 'handlers', mapping.inertHandlerFile);
   if (!existsSync(handlerFile)) { return null; }
   const text = readFileSync(handlerFile, 'utf8');
   const executableText = text
@@ -2756,10 +2750,12 @@ function readGuardedOnlyHead(mapping) {
     .replace(/\/\/[^\n\r]*/g, '');
   const hasFallback = /RECIPE_DOM_FALLBACK_PENDING/.test(text)
     && /fellBackToDom\s*:\s*true/.test(text);
-  const hasGuardedEntries = (/function\s+guarded\s*\(/.test(text) || /function\s+inert\s*\(/.test(text))
-    && /async\s+handle\s*\(\)\s*\{[\s\S]*return\s+fallback\(/.test(text);
+  const hasInertFactory = /function\s+(?:guarded|inert|unavailableRead|readHandler)\s*\(/.test(text);
+  const handlers = Array.from(text.matchAll(/async\s+handle\s*\(([^)]*)\)\s*\{([^{}]*)\}/g));
+  const onlyFallbacks = handlers.length > 0 && handlers.every(([, args, body]) =>
+    args.trim() === '' && /^\s*return\s+fallback\([^;]*\);\s*$/.test(body));
   const avoidsExecution = !/executeBoundSpec|executeBoundPageRead|\bfetch\s*\(|\bnew\s+XMLHttpRequest\b|\bXMLHttpRequest\s*\(|chrome\.(?:scripting|tabs|cookies|webRequest)|document\.cookie|localStorage|sessionStorage|getGraphToken|Authorization|Bearer/i.test(executableText);
-  return hasFallback && hasGuardedEntries && avoidsExecution ? mapping.fallbackBaseUrl : null;
+  return hasFallback && hasInertFactory && onlyFallbacks && avoidsExecution ? mapping.fallbackBaseUrl : null;
 }
 
 function readSameOriginPageReadHead(mapping) {
@@ -4727,20 +4723,20 @@ export function checkOriginClassification(headsOverride, opts) {
       failures.push(reason);
       continue;
     }
-    if (mapping.guardedOnlyHandlerFile) {
-      const guardedBase = readGuardedOnlyHead(mapping);
-      if (!guardedBase) {
-        const reason = 'CORS_GUARDED_ONLY_MISMATCH: head ' + head.global +
-          ' requested guarded-only status, but its handler source was missing or ' +
+    if (mapping.inertHandlerFile) {
+      const inertOrigin = readInertHead(mapping);
+      if (!inertOrigin) {
+        const reason = 'CORS_INERT_HEAD_MISMATCH: head ' + head.global +
+          ' requested an inert registration, but its handler source was missing or ' +
           'contained an execution, network, token, or storage path -- refusing to ' +
-          'treat a separate-origin app as guarded-only';
+          'accept the registration without a reviewed transport';
         results.push({ global: head.global, handlerOrigin: head.origin, apiBaseUrl: null,
           classification: { sameOrigin: false, separate: true, reason: reason } });
         failures.push(reason);
         continue;
       }
-      const classification = classifyOriginPattern(head.origin, guardedBase, { guardedOnly: true });
-      results.push({ global: head.global, handlerOrigin: head.origin, apiBaseUrl: guardedBase,
+      const classification = classifyOriginPattern(head.origin, inertOrigin, { inertHead: true });
+      results.push({ global: head.global, handlerOrigin: head.origin, apiBaseUrl: inertOrigin,
         classification: classification });
       if (!classification.sameOrigin) {
         failures.push(classification.reason);
@@ -5147,8 +5143,8 @@ function runCli() {
       && reason.indexOf('TINDER_STORAGE_BEARER_READ') === 0;
     const isPageBearerRead = typeof reason === 'string'
       && reason.indexOf('SAME_REGISTRABLE_DOMAIN_PAGE_BEARER_READ') === 0;
-    const isGuardedOnly = typeof reason === 'string'
-      && reason.indexOf('GUARDED_ONLY_NO_EXECUTION') === 0;
+    const isInertHead = typeof reason === 'string'
+      && reason.indexOf('INERT_HEAD_NO_EXECUTION') === 0;
     const isPageBearerGraph = typeof reason === 'string'
       && reason.indexOf('PAGE_BEARER_GRAPH_READ') === 0;
     const isGapiPageBridge = typeof reason === 'string'
@@ -5168,8 +5164,8 @@ function runCli() {
               ? 'TINDER-STORAGE-BEARER-READ'
               : (isPageBearerRead
                 ? 'PAGE-BEARER-READ'
-                : (isGuardedOnly
-                  ? 'GUARDED-ONLY (no execution)'
+                : (isInertHead
+                  ? 'INERT (no execution)'
                   : (isPageBearerGraph
                     ? 'PAGE-BEARER-GRAPH'
                     : (isGapiPageBridge
@@ -5211,9 +5207,9 @@ function runCli() {
     const reason = r.classification && r.classification.reason;
     return typeof reason === 'string' && reason.indexOf('PUBLIC_CORS_READ_NO_AUTH') === 0;
   }).length;
-  const guardedOnlyHeads = results.filter(function(r) {
+  const inertHeads = results.filter(function(r) {
     const reason = r.classification && r.classification.reason;
-    return typeof reason === 'string' && reason.indexOf('GUARDED_ONLY_NO_EXECUTION') === 0;
+    return typeof reason === 'string' && reason.indexOf('INERT_HEAD_NO_EXECUTION') === 0;
   }).length;
   const storageBearerReads = results.filter(function(r) {
     const reason = r.classification && r.classification.reason;
@@ -5255,7 +5251,7 @@ function runCli() {
     storageBearerReads + ' explicit storage-bearer read accommodation(s); ' +
     pageBearerReads + ' explicit page-bearer read accommodation(s); ' +
     tinderStorageBearerReads + ' explicit Tinder storage-bearer read accommodation(s); ' +
-    guardedOnlyHeads + ' guarded-only no-execution head(s); ' +
+    inertHeads + ' inert head(s); ' +
     pageBearerGraphReads + ' page-bearer Graph read accommodation(s); ' +
     gapiPageBridgeReads + ' page GAPI client read accommodation(s); ' +
     pageGapiUiSheetsSessions + ' signed-in page-gapi/UI Sheets session accommodation(s); ' +

@@ -1,17 +1,10 @@
 (function (global) {
   'use strict';
 
-  /**
-   * Etsy same-origin marketplace READ head plus guarded cart/payment writes.
-   *
-   * Ports only the reviewed OpenTabs Etsy v1 read rows through origin-pinned
-   * bound specs. Cart and checkout rows are registered only as guarded
-   * fail-closed handlers until live mutation-body UAT records evidence.
-   */
+  // Etsy capability definitions. Direct read transport has no confirmed vendor contract.
 
   var ETSY_ORIGIN = 'https://www.etsy.com';
   var ETSY_SERVICE = 'www.etsy.com';
-  var API_BASE = ETSY_ORIGIN + '/v1';
   var INT_LIMIT = 9007199254740991;
 
   var SEARCH_PARAMS = schema({
@@ -86,192 +79,15 @@
     });
   }
 
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
-    }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
-
-  function encodeSegment(value) {
-    return encodeURIComponent(String(value));
-  }
-
-  function boundedInt(value, fallbackValue, min, max) {
-    var n = Number(value);
-    if (!Number.isFinite(n)) { n = fallbackValue; }
-    n = Math.floor(n);
-    if (min !== undefined && n < min) { n = min; }
-    if (max !== undefined && n > max) { n = max; }
-    return n;
-  }
-
-  function stringParam(value) {
-    return String(value === undefined || value === null ? '' : value).trim();
-  }
-
-  function apiSpec(path, pairs) {
-    return {
-      url: API_BASE + path + buildQuery(pairs || []),
-      method: 'GET',
-      headers: { 'Accept': 'application/json' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: ETSY_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function isObject(value) {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  function list(value) {
-    return Array.isArray(value) ? value : [];
-  }
-
-  function str(value) {
-    return value === undefined || value === null ? '' : String(value);
-  }
-
-  function num(value) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  function firstString(values) {
-    for (var i = 0; i < values.length; i++) {
-      var value = values[i];
-      if (value !== undefined && value !== null && String(value) !== '') {
-        return String(value);
-      }
-    }
-    return '';
-  }
-
-  function parseMaybeJson(value) {
-    if (typeof value !== 'string') { return value; }
-    var trimmed = value.trim();
-    if (!trimmed || (trimmed.charAt(0) !== '{' && trimmed.charAt(0) !== '[')) { return value; }
-    try { return JSON.parse(trimmed); } catch (e) { return value; }
-  }
-
-  function responseData(result, slug) {
-    if (!result || result.success !== true) {
-      return fallback(slug, 'etsy-request-failed');
-    }
-    if (result.redirected || result.status === 401 || result.status === 403 ||
-        (typeof result.status === 'number' && result.status >= 400)) {
-      return fallback(slug, 'etsy-logged-out-or-http-error');
-    }
-    var data = result.data !== undefined ? result.data : (result.text !== undefined ? result.text : result.body);
-    data = parseMaybeJson(data);
-    if (!isObject(data) && !Array.isArray(data)) {
-      return fallback(slug, 'etsy-response-shape-mismatch');
-    }
-    return data;
-  }
-
-  function pickArray(raw, keys) {
-    if (Array.isArray(raw)) { return raw; }
-    if (!isObject(raw)) { return []; }
-    for (var i = 0; i < keys.length; i++) {
-      var value = raw[keys[i]];
-      if (Array.isArray(value)) { return value; }
-      if (isObject(value)) {
-        var nested = pickArray(value, keys);
-        if (nested.length) { return nested; }
-      }
-    }
-    return [];
-  }
-
-  function priceText(raw) {
-    if (raw === undefined || raw === null) { return ''; }
-    if (typeof raw === 'number') { return String(raw); }
-    if (typeof raw === 'string') { return raw; }
-    if (isObject(raw)) {
-      return firstString([raw.formatted, raw.display, raw.amount, raw.value, raw.price]);
-    }
-    return '';
-  }
-
-  function absoluteUrl(value, fallbackPath) {
-    var u = str(value);
-    if (u.indexOf('https://') === 0 || u.indexOf('http://') === 0) { return u; }
-    if (u.charAt(0) === '/') { return ETSY_ORIGIN + u; }
-    return fallbackPath ? ETSY_ORIGIN + fallbackPath : '';
-  }
-
-  function normalizeListing(raw) {
-    if (!isObject(raw)) { return null; }
-    var id = firstString([raw.id, raw.listing_id, raw.listingId]);
-    var title = firstString([raw.title, raw.name]);
-    if (!id || !title) { return null; }
-    var shop = isObject(raw.shop) ? raw.shop : {};
-    var priceValue = raw.price_value !== undefined ? raw.price_value : raw.price;
-    return {
-      id: id,
-      listing_id: id,
-      title: title,
-      price: priceText(raw.price),
-      price_value: num(priceValue),
-      currency_code: firstString([raw.currency_code, raw.currencyCode, raw.currency]),
-      shop_name: firstString([raw.shop_name, raw.shopName, shop.name, shop.shop_name]),
-      url: absoluteUrl(firstString([raw.url, raw.listing_url, raw.path]), '/listing/' + encodeSegment(id)),
-      image_url: firstString([
-        raw.image_url,
-        raw.imageUrl,
-        raw.primary_image_url,
-        raw.image && raw.image.url,
-        raw.images && raw.images[0] && raw.images[0].url
-      ]),
-      state: firstString([raw.state, raw.status]),
-      quantity: num(raw.quantity),
-      tags: list(raw.tags).map(str)
-    };
-  }
-
-  function normalizeOrder(raw) {
-    if (!isObject(raw)) { return null; }
-    var id = firstString([raw.id, raw.order_id, raw.receipt_id, raw.receiptId]);
-    if (!id) { return null; }
-    var total = isObject(raw.total) ? raw.total : {};
-    return {
-      id: id,
-      order_id: id,
-      status: firstString([raw.status, raw.state]),
-      total: num(raw.total_amount !== undefined ? raw.total_amount : (total.amount !== undefined ? total.amount : raw.total)),
-      currency_code: firstString([raw.currency_code, raw.currencyCode, total.currency_code, total.currency]),
-      created_at: firstString([raw.created_at, raw.createdAt, raw.creation_tsz]),
-      shop_name: firstString([raw.shop_name, raw.shopName, raw.seller_name]),
-      item_count: list(raw.items).length || num(raw.item_count)
-    };
-  }
-
-  async function callRead(slug, spec, ctx) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'etsy-execute-bound-spec-unavailable');
-    }
-    var result = await ctx.executeBoundSpec(spec, ctx.tabId);
-    return responseData(result, slug);
-  }
-
-  function readHandler(slug, params, handle) {
+  function unavailableRead(slug, params) {
     return {
       tier: 'T1a',
       origin: ETSY_ORIGIN,
       sideEffectClass: 'read',
+      executionAvailable: false,
       params: params,
-      async handle(args, ctx) {
-        return handle(args || {}, ctx);
+      async handle() {
+        return fallback(slug, 'etsy-read-transport-unconfirmed');
       }
     };
   }
@@ -289,66 +105,9 @@
   }
 
   var handlers = {
-    'etsy.search_listings': readHandler(
-      'etsy.search_listings',
-      SEARCH_PARAMS,
-      async function (args, ctx) {
-        var query = stringParam(args.query);
-        if (!query) { return fallback('etsy.search_listings', 'etsy-invalid-query'); }
-        var limit = boundedInt(args.limit, 10, 1, 50);
-        var data = await callRead('etsy.search_listings', apiSpec('/listings/search', [
-          ['query', query],
-          ['category', args.category],
-          ['sort', args.sort],
-          ['limit', limit]
-        ]), ctx);
-        if (!data || data.success === false) { return data; }
-        var rawListings = pickArray(data, ['listings', 'results', 'items', 'data']);
-        var listings = rawListings.map(normalizeListing).filter(Boolean);
-        if (!listings.length) { return fallback('etsy.search_listings', 'etsy-search-listings-shape-mismatch'); }
-        return {
-          success: true,
-          data: {
-            listings: listings.slice(0, limit),
-            total_results: num(data.total_results !== undefined ? data.total_results : data.count)
-          }
-        };
-      }
-    ),
-    'etsy.get_listing': readHandler(
-      'etsy.get_listing',
-      LISTING_PARAMS,
-      async function (args, ctx) {
-        var listingId = stringParam(args.listing_id);
-        if (!listingId) { return fallback('etsy.get_listing', 'etsy-invalid-listing-id'); }
-        var data = await callRead('etsy.get_listing', apiSpec('/listings/' + encodeSegment(listingId), []), ctx);
-        if (!data || data.success === false) { return data; }
-        var raw = data.listing || data.result || data.data || data;
-        var listing = normalizeListing(raw);
-        if (!listing) { return fallback('etsy.get_listing', 'etsy-listing-shape-mismatch'); }
-        return { success: true, data: { listing: listing } };
-      }
-    ),
-    'etsy.list_orders': readHandler(
-      'etsy.list_orders',
-      LIST_ORDERS_PARAMS,
-      async function (args, ctx) {
-        var limit = boundedInt(args.limit, 20, 1, 50);
-        var data = await callRead('etsy.list_orders', apiSpec('/orders', [
-          ['status', args.status],
-          ['limit', limit]
-        ]), ctx);
-        if (!data || data.success === false) { return data; }
-        var rawOrders = pickArray(data, ['orders', 'results', 'items', 'data']);
-        if (!Array.isArray(rawOrders)) { return fallback('etsy.list_orders', 'etsy-orders-shape-mismatch'); }
-        return {
-          success: true,
-          data: {
-            orders: rawOrders.map(normalizeOrder).filter(Boolean).slice(0, limit)
-          }
-        };
-      }
-    ),
+    'etsy.search_listings': unavailableRead('etsy.search_listings', SEARCH_PARAMS),
+    'etsy.get_listing': unavailableRead('etsy.get_listing', LISTING_PARAMS),
+    'etsy.list_orders': unavailableRead('etsy.list_orders', LIST_ORDERS_PARAMS),
     'etsy.add_to_cart': guarded(
       'etsy.add_to_cart',
       ADD_TO_CART_PARAMS,

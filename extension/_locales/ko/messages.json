@@ -5754,5 +5754,14 @@
   },
   "panel_892fbc4ebe": {
     "message": "답변 표시"
+  },
+  "capability_observation_label": {
+    "message": "레시피 상태 관찰"
+  },
+  "capability_observation_description": {
+    "message": "읽기 상태만 이 기기에 저장합니다."
+  },
+  "capability_observation_stale": {
+    "message": "일부 레시피가 오래되었을 수 있습니다."
   }
 }

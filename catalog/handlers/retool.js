@@ -13,7 +13,7 @@
 
   var RETOOL_ORIGIN = 'https://retool.com';
   var RETOOL_SERVICE = 'retool.com';
-  var RETOOL_API_BASE = RETOOL_ORIGIN + '/api';
+  var RETOOL_TENANT_ORIGIN = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.retool\.com$/;
   var INT_LIMIT = 9007199254740991;
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
 
@@ -239,9 +239,9 @@
     return encodeURIComponent(String(value));
   }
 
-  function buildGetSpec(path, pairs, accept) {
+  function buildGetSpec(origin, path, pairs, accept) {
     return {
-      url: RETOOL_API_BASE + path + buildQuery(pairs || []),
+      url: origin + '/api' + path + buildQuery(pairs || []),
       method: 'GET',
       headers: {
         'Accept': accept || 'application/json',
@@ -251,7 +251,7 @@
       query: {},
       authStrategy: 'same-origin-cookie',
       csrfSource: { from: 'cookie', selector: 'xsrfToken', header: 'X-Xsrf-Token' },
-      origin: RETOOL_ORIGIN,
+      origin: origin,
       extract: '@'
     };
   }
@@ -337,10 +337,14 @@
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'retool-execute-bound-spec-unavailable');
         }
+        var origin = ctx.origin;
+        if (typeof origin !== 'string' || (origin !== RETOOL_ORIGIN && !RETOOL_TENANT_ORIGIN.test(origin))) {
+          return typedRecipeError('RECIPE_ORIGIN_MISMATCH', { slug: slug });
+        }
         var a = args || {};
         var specInfo = buildPath(a);
         var result = await ctx.executeBoundSpec(
-          buildGetSpec(specInfo.path, specInfo.query || [], accept),
+          buildGetSpec(origin, specInfo.path, specInfo.query || [], accept),
           ctx.tabId
         );
         var data = dataFromResult(result, slug);

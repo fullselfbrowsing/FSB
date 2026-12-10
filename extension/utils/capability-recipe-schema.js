@@ -222,7 +222,8 @@
             additionalProperties: false,
             properties: {
               'Accept': headerValue,
-              'Content-Type': { const: 'application/json' },
+              'Content-Type': { enum: ['application/json', 'application/json; charset=utf-8'] },
+              'newrelic-requesting-services': { const: 'platform|nr1-ui' },
               'X-Requested-With': headerValue
             }
           },

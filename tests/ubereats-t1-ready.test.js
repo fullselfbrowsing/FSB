@@ -33,20 +33,6 @@ function check(condition, message) {
   }
 }
 
-function makeCtx(dataFactory) {
-  const calls = [];
-  return {
-    calls,
-    ctx: {
-      tabId: 260,
-      async executeBoundSpec(spec, tabId) {
-        calls.push({ spec, tabId });
-        return { success: true, status: 200, data: dataFactory(spec) };
-      }
-    }
-  };
-}
-
 (async function main() {
   const src = fs.readFileSync(handlerPath, 'utf8');
   check(fs.existsSync(extensionHandlerPath), 'extension Uber Eats handler mirror exists');
@@ -66,77 +52,16 @@ function makeCtx(dataFactory) {
       && handlers['ubereats.cancel_order'].sideEffectClass === 'destructive',
     'Uber Eats mutation slugs are guarded T1a write/destructive handlers');
 
-  const restaurants = makeCtx(() => ({
-    restaurants: [{
-      id: 'store-1',
-      name: 'Fixture Kitchen',
-      cuisine: 'Sandwiches',
-      rating: 4.8,
-      deliveryTime: '25-35 min',
-      deliveryFee: '$2.99'
-    }]
-  }));
-  const restaurantOut = await handlers['ubereats.list_restaurants'].handle({
-    address: '123 Market St',
-    query: 'sandwich',
-    limit: 2
-  }, restaurants.ctx);
-  check(restaurants.calls.length === 1
-      && restaurants.calls[0].tabId === 260
-      && restaurants.calls[0].spec.method === 'GET'
-      && restaurants.calls[0].spec.url === 'https://www.ubereats.com/eats/v1/restaurants?address=123%20Market%20St&query=sandwich&limit=2'
-      && restaurants.calls[0].spec.origin === 'https://www.ubereats.com'
-      && restaurants.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && restaurants.calls[0].spec.headers.Accept === 'application/json',
-    'ubereats.list_restaurants builds one origin-pinned JSON GET spec');
-  check(restaurantOut && restaurantOut.success === true
-      && restaurantOut.data.restaurants[0].id === 'store-1'
-      && restaurantOut.data.restaurants[0].name === 'Fixture Kitchen',
-    'ubereats.list_restaurants maps restaurant rows');
-
-  const menu = makeCtx(() => ({
-    menu: [{
-      itemId: 'item-1',
-      name: 'Fixture Melt',
-      priceAmount: 1299,
-      subtitle: 'Cheese and tomato',
-      categoryName: 'Sandwiches'
-    }]
-  }));
-  const menuOut = await handlers['ubereats.get_menu'].handle({ restaurant_id: 'store-1' }, menu.ctx);
-  check(menu.calls.length === 1
-      && menu.calls[0].spec.url === 'https://www.ubereats.com/eats/v1/restaurants/store-1/menu'
-      && menuOut.success === true
-      && menuOut.data.menu[0].item_id === 'item-1'
-      && menuOut.data.menu[0].category === 'Sandwiches',
-    'ubereats.get_menu targets the restaurant menu endpoint and maps menu items');
-
-  const orders = makeCtx(() => ({
-    orders: [{
-      orderId: 'order-1',
-      status: 'completed',
-      restaurantName: 'Fixture Kitchen',
-      totalDisplay: '$18.40',
-      totalAmount: 1840,
-      itemCount: 2
-    }]
-  }));
-  const orderOut = await handlers['ubereats.list_orders'].handle({ status: 'completed', limit: 1 }, orders.ctx);
-  check(orders.calls.length === 1
-      && orders.calls[0].spec.url === 'https://www.ubereats.com/eats/v1/orders?status=completed&limit=1'
-      && orderOut.success === true
-      && orderOut.data.orders[0].id === 'order-1'
-      && orderOut.data.orders[0].restaurant_name === 'Fixture Kitchen',
-    'ubereats.list_orders targets the orders endpoint and maps order rows');
-
-  const badShape = makeCtx(() => ({ restaurants: [] }));
-  const badOut = await handlers['ubereats.list_restaurants'].handle({ query: 'pizza' }, badShape.ctx);
-  check(badOut && badOut.success === false
-      && badOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && badOut.errorCode === badOut.code
-      && badOut.error === badOut.code
-      && badOut.fellBackToDom === true,
-    'Uber Eats reads fail closed on unrecognized JSON shape');
+  for (const slug of READ_SLUGS) {
+    let transportCalls = 0;
+    const out = await handlers[slug].handle({}, {
+      async executeBoundSpec() { transportCalls++; },
+      async executeBoundPageRead() { transportCalls++; },
+    });
+    check(handlers[slug].executionAvailable === false && transportCalls === 0
+      && out && out.code === 'RECIPE_DOM_FALLBACK_PENDING' && out.reason === 'ubereats-read-transport-unconfirmed',
+      slug + ' does not request an unsupported endpoint');
+  }
 
   const guardedCalls = [];
   const guardedCtx = { async executeBoundSpec() { guardedCalls.push('executeBoundSpec'); } };

@@ -164,7 +164,10 @@
   }
 
   function urlParts(value) {
-    try { return new URL(value, ORIGIN).pathname.split('/').filter(Boolean); }
+    try {
+      var url = new URL(value, ORIGIN);
+      return url.origin === ORIGIN ? url.pathname.split('/').filter(Boolean) : [];
+    }
     catch (e) { return []; }
   }
 
@@ -234,12 +237,17 @@
 
   function parseProfile(html, args) {
     var ld = parseJsonLd(html, ['Person', 'ProfilePage']);
+    if (ld && ld.mainEntity && typeof ld.mainEntity === 'object') { ld = ld.mainEntity; }
     var title = metaContent(html, 'property', 'og:title') || metaContent(html, 'name', 'twitter:title');
     var description = metaContent(html, 'property', 'og:description') || metaContent(html, 'name', 'description');
     var image = metaContent(html, 'property', 'og:image') || metaContent(html, 'name', 'twitter:image');
-    var url = metaContent(html, 'property', 'og:url') || (ORIGIN + '/' + usernameSegment(args && args.username) + '/');
+    var url = metaContent(html, 'property', 'og:url');
     var parts = urlParts(url);
-    var username = String((ld && ld.alternateName ? String(ld.alternateName).replace(/^@+/, '') : '') || titleUsername(title) || parts[0] || (args && args.username) || '').replace(/^@+/, '');
+    var requested = String(args && args.username || '').replace(/^@+/, '').replace(/^\/+|\/+$/g, '').trim().toLowerCase();
+    var canonicalMatches = parts.length === 1 && parts[0].toLowerCase() === requested;
+    var username = String((ld && ld.alternateName) || titleUsername(title)
+      || (canonicalMatches ? parts[0] : '')).replace(/^@+/, '');
+    if (!requested || username.toLowerCase() !== requested) { return null; }
     var name = String((ld && ld.name) || cleanTitle(title) || username || '');
     var bio = String((ld && (ld.description || ld.disambiguatingDescription)) || description || '').trim();
     var stats = profileStats(description);
@@ -249,7 +257,7 @@
         username: username,
         full_name: cleanTitle(name),
         biography: stripTags(bio),
-        url: url,
+        url: canonicalMatches ? url : ORIGIN + '/' + usernameSegment(username) + '/',
         profile_pic_url: image || '',
         follower_count: stats.follower_count,
         following_count: stats.following_count,
@@ -270,7 +278,7 @@
     for (var i = 0; i < parts.length; i++) {
       if ((parts[i] === 'p' || parts[i] === 'reel' || parts[i] === 'tv') && parts[i + 1]) shortcode = parts[i + 1];
     }
-    if (!shortcode) shortcode = mediaIdToShortcode(args && args.media_id);
+    if (!shortcode || shortcode !== mediaIdToShortcode(args && args.media_id)) return null;
     var author = ld && ld.author && typeof ld.author === 'object' ? ld.author : null;
     var authorName = String((author && author.name) || '').trim();
     var authorUsername = String((author && author.alternateName ? String(author.alternateName).replace(/^@+/, '') : '') || titleUsername(title) || captionUsername(description) || '').trim();

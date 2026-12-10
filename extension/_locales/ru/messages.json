@@ -5754,5 +5754,14 @@
   },
   "panel_892fbc4ebe": {
     "message": "Показать ответ"
+  },
+  "capability_observation_label": {
+    "message": "Отслеживать состояние рецептов"
+  },
+  "capability_observation_description": {
+    "message": "На этом устройстве сохраняется только статус чтения."
+  },
+  "capability_observation_stale": {
+    "message": "Возможно, один из рецептов устарел."
   }
 }

@@ -374,7 +374,7 @@
         throw new Error('request-data-size');
       }
       var headers = Object.assign({}, request.header);
-      if (body !== null) { headers['Content-Type'] = 'application/json'; }
+      if (body !== null && !headers['Content-Type']) { headers['Content-Type'] = 'application/json'; }
 
       var spec = {
         schemaVersion: 3,

@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readExecutionPolicy } from './capability-readiness-metadata.mjs';
+import { readExecutionPolicy, readRecipeMigration } from './capability-readiness-metadata.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
@@ -111,6 +111,7 @@ if (!existsSync(catalogSnapshotPath)) {
       recipes: readJsonDir(join(catalogRoot, 'recipes')),
       descriptors: readJsonDir(join(catalogRoot, 'descriptors')),
       executionPolicy: readExecutionPolicy(ROOT),
+      migration: readRecipeMigration(ROOT),
     };
     if (JSON.stringify(generated) !== JSON.stringify(expected)) {
       fail('capability catalog snapshot is stale: run npm run package:extension and commit extension/catalog/recipe-index.generated.js');

@@ -5754,5 +5754,14 @@
   },
   "panel_892fbc4ebe": {
     "message": "Tampilkan jawaban"
+  },
+  "capability_observation_label": {
+    "message": "Pantau status resep"
+  },
+  "capability_observation_description": {
+    "message": "Hanya simpan status pembacaan di perangkat ini."
+  },
+  "capability_observation_stale": {
+    "message": "Ada resep yang mungkin sudah kedaluwarsa."
   }
 }

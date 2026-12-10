@@ -5754,5 +5754,14 @@
   },
   "panel_892fbc4ebe": {
     "message": "顯示答案"
+  },
+  "capability_observation_label": {
+    "message": "監測配方狀態"
+  },
+  "capability_observation_description": {
+    "message": "只將讀取狀態儲存在這部裝置上。"
+  },
+  "capability_observation_stale": {
+    "message": "某個配方可能已過時。"
   }
 }

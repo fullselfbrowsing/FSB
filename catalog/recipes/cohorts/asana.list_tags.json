@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 3,
+  "id": "asana.list_tags",
+  "origin": "https://app.asana.com",
+  "endpoint": "/api/1.0/workspaces/{{workspace_gid}}/tags",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workspace_gid": {
+        "type": "string",
+        "minLength": 1
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 20
+      },
+      "offset": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "workspace_gid"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "opt_fields": "name,color",
+      "limit": "{{limit}}",
+      "offset": "{{offset?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+}

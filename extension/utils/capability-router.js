@@ -368,6 +368,9 @@
   }
 
   function _deriveSideEffectClass(entry, method) {
+    if (method === 'POST' && entry && entry.postRead === true && _isBundledPostRead(entry.recipe)) {
+      return 'read';
+    }
     var declared = '';
     if (entry) {
       if (typeof entry.sideEffectClass === 'string' && entry.sideEffectClass) {
@@ -382,6 +385,13 @@
     // descriptor under-declared it 'read'.
     if (method && MUTATING_METHODS[method]) { return 'mutating'; }
     return declared || 'read';
+  }
+
+  function _isBundledPostRead(recipe) {
+    var catalog = _catalog();
+    var recipes = global.FsbRecipeIndex && global.FsbRecipeIndex.recipes;
+    return !!catalog && typeof catalog.isReviewedPostRead === 'function'
+      && Array.isArray(recipes) && recipes.includes(recipe) && catalog.isReviewedPostRead(recipe);
   }
 
   function _isMutatingSideEffect(sideEffectClass) {
@@ -443,7 +453,7 @@
     var entry = p.entry;
     var method = (typeof p.method === 'string' && p.method) ? p.method.toUpperCase() : _deriveMethod(entry);
     var sideEffectClass = _deriveSideEffectClass(entry, method);
-    var mutating = _isMutatingSideEffect(sideEffectClass) || !!MUTATING_METHODS[method];
+    var mutating = _isMutatingSideEffect(sideEffectClass);
 
     var denylist = _denylist();
     if (denylist) {
@@ -633,6 +643,10 @@
     if (!recipe) {
       return _err('RECIPE_NOT_FOUND', { slug: slug });
     }
+    var reviewedPostRead = recipe.schemaVersion === 3 && recipe.method === 'POST';
+    if (reviewedPostRead && (!_isBundledPostRead(recipe) || recipe.id !== slug || recipe.origin !== (ctx && ctx.origin))) {
+      return _err('RECIPE_CONSENT_REQUIRED', { slug: slug, reason: 'unreviewed-post-read' });
+    }
 
     // Search can also index learned recipes. Only a reference from the shipped
     // catalog may acquire bundled trust when binding a version 3 recipe.
@@ -654,7 +668,15 @@
     // The credentialed execution primitive re-asserts the ACTIVE-TAB origin-pin
     // BEFORE any side effect (the second pin point). The router passes the resolved
     // tabId through unchanged -- it never re-targets.
-    var out = await primitive.executeBoundSpec(interpreted.spec, ctx && ctx.tabId);
+    var observer = global.FsbCapabilityObservation;
+    var out = observer
+      ? await observer.run(recipe, ctx && ctx.origin, interpreted.spec, function (spec) {
+        return primitive.executeBoundSpec(spec, ctx && ctx.tabId);
+      })
+      : await primitive.executeBoundSpec(interpreted.spec, ctx && ctx.tabId);
+    if (reviewedPostRead && out && out.projectionMiss) {
+      return _err('RECIPE_RESPONSE_SHAPE_INVALID', { slug: slug });
+    }
 
     var detector = _rotDetector();
     if (detector && typeof detector.classifyRecipeBroken === 'function') {
