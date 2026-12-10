@@ -2,6 +2,30 @@
 
 All notable changes to `fsb-mcp-server` are documented in this file. Each entry corresponds to a published npm release; FSB extension milestones map to MCP package versions in the entry header.
 
+<a id="v0.95.1"></a>
+
+## 0.95.1 (2026-12-09)
+
+Patch release in which refusals carry advice that fits them, released alongside FSB extension 1.0.0.
+
+### Fixed
+
+- **`close_tab` on the active tab says why.** The refusal was reported as "Detected: Page navigation", with advice to read the page again and retry, which fails the same way. It now reads "Detected: Active tab guard", and the next action says to pass `allow_active: true` only to close the active tab on purpose.
+- **Capability refusals say what to do.** `invoke_capability` and `search_capabilities` refusals were reported as a bare `RECIPE_*` code under "Page navigation", with advice to read the page again. They now read "Detected: Capability", with the code and the extension's reason in Why, and the extension's advice as the next action: the site to open after `RECIPE_ORIGIN_MISMATCH`, where the user gives consent, or the DOM tools to continue with. Without advice from the extension, the next action is to continue with `read_page`, `click` and `type_text`.
+- **Refusals the server has no case for pass on the extension's advice.** They kept "Refresh page state with read_page or get_dom_snapshot, then retry." even when the extension said what to do. The extension's hint now comes first, unless it is one of the generic hints its routes send when they have nothing specific to say; those keep the old advice.
+- **`go_back` and `go_forward` with no page to go to.** `navigation_unavailable` is now read as a code, not by the words of its sentence, and the next action is to `navigate` to the page wanted.
+
+### Added
+
+- **`TAB_HIDDEN`.** When the extension finds an element unrendered because its whole tab is hidden, the refusal reads "Detected: Tab visibility" and says to bring the tab forward with `switch_tab` and `active: true`. Reading the page again does not change it.
+- **`DIALOG_OPEN`.** A call refused while a JavaScript dialog is open on the tab reads "Detected: Page dialog", with how to answer the dialog: `press_key` Enter accepts it, `press_key` Escape dismisses it, and `insert_text` fills a prompt before Enter. The dialog's own text never decides the label.
+
+### Compatibility and update
+
+- Tool schemas, server identity, capabilities, bridge contracts and dependency versions are unchanged. Only the text of error results changes.
+- FSB extension 0.9.99 already sends the `close_tab`, history and `RECIPE_*` codes, so its refusals get the new labels with this server's own advice. The advice that names a site, a consent setting or the history step comes from FSB extension 1.0.0, as do `TAB_HIDDEN` refusals.
+- Merging this release into `main` automatically publishes `fsb-mcp-server@0.95.1` and creates the `mcp-v0.95.1` GitHub release. Later main pushes skip publication when the MCP version is already on npm; explicit MCP release tags remain supported.
+
 <a id="v0.95.0"></a>
 
 ## 0.95.0 (2026-11-27)

@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "packageName": "fsb-mcp-server",
-  "packageVersion": "0.95.0",
-  "lockSha256": "cccf052953240da70ba2c49909b80a2626372b20fa97ea58f242785a718be3c0",
+  "packageVersion": "0.95.1",
+  "lockSha256": "c8ecfbd114d38fd4affd1e3f3a99d8026128f3b67aeca794577daa3097cc3f12",
   "directDependencies": [
     {
       "name": "@modelcontextprotocol/sdk",
