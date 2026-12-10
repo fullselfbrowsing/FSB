@@ -441,6 +441,19 @@
     };
   }
 
+  function retiredRead(slug, params) {
+    return {
+      tier: 'T1a',
+      origin: MSWORD_ORIGIN,
+      sideEffectClass: 'read',
+      executionAvailable: false,
+      params: params,
+      async handle() {
+        return typedRecipeError('RECIPE_ENDPOINT_RETIRED', { slug: slug });
+      }
+    };
+  }
+
   function guarded(slug, sideEffectClass, params, reason) {
     return {
       tier: 'T1a',
@@ -529,15 +542,8 @@
     'msword.list_permissions': readHandler('msword.list_permissions', ITEM_ID_PARAMS, function(args) {
       return { path: '/me/drive/items/' + encodeSegment(args.item_id) + '/permissions', pairs: [] };
     }, mapPermissions),
-    'msword.list_recent_documents': readHandler('msword.list_recent_documents', RECENT_PARAMS, function(args) {
-      return { path: '/me/drive/recent', pairs: [['$top', args.limit || 10]] };
-    }, mapDriveItems),
-    'msword.list_shared_with_me': readHandler('msword.list_shared_with_me', TOP50_PARAMS, function(args) {
-      return {
-        path: '/me/drive/sharedWithMe',
-        pairs: [['$top', args.top || 10], ['$select', DRIVE_ITEM_SELECT]]
-      };
-    }, mapDriveItems),
+    'msword.list_recent_documents': retiredRead('msword.list_recent_documents', RECENT_PARAMS),
+    'msword.list_shared_with_me': retiredRead('msword.list_shared_with_me', TOP50_PARAMS),
     'msword.list_versions': readHandler('msword.list_versions', ITEM_ID_PARAMS, function(args) {
       return { path: '/me/drive/items/' + encodeSegment(args.item_id) + '/versions', pairs: [] };
     }, mapVersions),

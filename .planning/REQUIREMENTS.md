@@ -72,7 +72,7 @@
 | RUN-04 | Phase 73 | Complete |
 | PILOT-01 | Phase 74 | Complete |
 | PILOT-02 | Phase 74 | Complete |
-| PILOT-03 | Phase 74 | Awaiting signed-in Jira evidence |
+| PILOT-03 | Phase 74 | Awaiting a signed-in pagination pilot |
 | MIG-01 | Phase 75 | Pending |
 | MIG-02 | Phase 75 | Pending |
 | MIG-03 | Phase 75 | Pending |

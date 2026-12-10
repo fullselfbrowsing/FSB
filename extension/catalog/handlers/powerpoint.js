@@ -358,6 +358,19 @@
     };
   }
 
+  function retiredRead(slug, params) {
+    return {
+      tier: 'T1a',
+      origin: POWERPOINT_ORIGIN,
+      sideEffectClass: 'read',
+      executionAvailable: false,
+      params: params,
+      async handle() {
+        return typedRecipeError('RECIPE_ENDPOINT_RETIRED', { slug: slug });
+      }
+    };
+  }
+
   function guarded(slug, sideEffectClass, params, reason) {
     return {
       tier: 'T1a',
@@ -396,12 +409,8 @@
         : drivePath('/root/children', auth);
       return { path: base, pairs: [['$top', args.top || 20], ['$select', DRIVE_ITEM_SELECT]] };
     }, mapDriveItems),
-    'powerpoint.list_recent': readHandler('powerpoint.list_recent', TOP50_PARAMS, function(args) {
-      return { path: '/me/drive/recent', pairs: [['$top', args.top || 10]] };
-    }, mapDriveItems),
-    'powerpoint.list_shared_with_me': readHandler('powerpoint.list_shared_with_me', TOP50_PARAMS, function(args) {
-      return { path: '/me/drive/sharedWithMe', pairs: [['$top', args.top || 10]] };
-    }, mapDriveItems),
+    'powerpoint.list_recent': retiredRead('powerpoint.list_recent', TOP50_PARAMS),
+    'powerpoint.list_shared_with_me': retiredRead('powerpoint.list_shared_with_me', TOP50_PARAMS),
     'powerpoint.search_files': readHandler('powerpoint.search_files', SEARCH_PARAMS, function(args) {
       var q = encodeURIComponent(String(args.query || '').replace(/'/g, "''"));
       return {

@@ -50,12 +50,12 @@ Make direct reads reliable enough to advertise from evidence. Establish browser 
 **Requirements**: PILOT-01, PILOT-02, PILOT-03
 **Success Criteria**:
 1. The compiler produces repeatable candidates and retains a review list for handlers it cannot translate.
-2. Both pilot operations pass request and result parity in CI and complete in Chrome through the recipe route. The signed-in pilot returns a valid second page. Start with Wikipedia featured content and Jira issue search if the Phase 72 checks support them.
+2. Both pilot operations pass request and result parity in CI and complete in Chrome through the recipe route. The signed-in pilot returns a valid second page. Use Wikipedia article sections for the public read and an existing authorized app for the signed-in pilot.
 3. The legacy handler remains available as a rollback for each pilot. The catalog stays on existing routes until the two-pilot gate passes.
 
 ### Phase 75: Catalog migration and P0 repairs
 **Goal**: Migrate straightforward reads in reviewable batches and correct inaccurate capability claims.
-**Depends on**: Phase 74
+**Depends on**: Phase 74 for cohort migrations. Independently verified audit repairs can land before the pilot finishes.
 **Requirements**: MIG-01, MIG-02, MIG-03
 **Success Criteria**:
 1. Each migrated batch passes parity, gets browser smoke evidence for its app transports, and has a working cohort rollback.
@@ -100,7 +100,7 @@ Make direct reads reliable enough to advertise from evidence. Establish browser 
 |---|---:|---|
 | 72. Chrome smoke and hotfix evidence | 3/3 | Complete |
 | 73. Recipe runtime and typed outcomes | 3/3 | Complete |
-| 74. Compiler parity and two-read pilot | 1/2 | Awaiting signed-in Jira evidence |
+| 74. Compiler parity and two-read pilot | 1/2 | Awaiting a signed-in pagination pilot |
 | 75. Catalog migration and P0 repairs | 0/0 | Pending |
 | 76. Opt-in observation and drift recovery | 0/0 | Pending |
 | 77. Account-backed reads and browser fallback | 0/0 | Pending |

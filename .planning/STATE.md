@@ -23,13 +23,13 @@ progress:
 - [Research summary](research/SUMMARY.md)
 
 **Core value** Reliable single-attempt execution.
-**Current focus** Obtain the signed-in Jira page-two result for Phase 74.
+**Current focus** Verify a second page in an authorized app for Phase 74.
 
 ## Current Position
 
 Phase: 74 of 79 — Compiler parity and two-read pilot
 Plan: 74-02
-Status: Blocked on signed-in Jira verification
+Status: Awaiting an authorized account for the pagination pilot
 Last activity: 2026-12-10 — Phase 73 verified and Wikipedia recipe passed in packaged Chrome
 
 ## Milestone Continuity
@@ -421,12 +421,12 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 ## Session Continuity
 
 Last session: 2026-12-10
-Stopped at: Phase 74 awaiting authorized Jira Chrome session
+Stopped at: Phase 74 awaiting an authorized account-backed browser check
 Resume file: None
 
 ## Next Actions
 
-Run the Jira pagination smoke in an authorized test workspace and record its build-scoped result. Phase 75 starts after the two-read pilot passes.
+Choose a supported app with an authorized existing account and record its second-page result in the build-scoped ledger. Phase 75 starts after the two-read pilot passes.
 
 ## Performance Metrics
 

@@ -204,9 +204,9 @@
   }
 
   var queries = {
-    currentUser: '{ actor { user { email name id } accounts { id name } organization { id name } } }',
-    organization: '{ actor { organization { id name } } }',
-    accounts: '{ currentUser { accounts { id name } } }',
+    currentUser: 'query NewRelicCurrentUser { actor { user { email name id } accounts { id name } organization { id name } } }',
+    organization: 'query NewRelicOrganization { actor { organization { id name } } }',
+    accounts: 'query NewRelicListAccounts { currentUser { accounts { id name } } }',
     searchEntities: 'query SearchEntities($query: String!, $cursor: String) { actor { entitySearch(query: $query) { count results(cursor: $cursor) { entities { guid name type domain entityType alertSeverity reporting permalink tags { key values } } nextCursor } } } }',
     getEntity: 'query GetEntity($guid: EntityGuid!) { actor { entity(guid: $guid) { guid name type domain entityType alertSeverity reporting permalink tags { key values } } } }',
     getDashboard: 'query GetDashboard($guid: EntityGuid!) { actor { entity(guid: $guid) { guid name ... on DashboardEntity { description permissions owner { email } createdAt updatedAt pages { guid name widgets { id title visualization { id } } } } } } }',

@@ -60,6 +60,23 @@ function bySlug(rows, slug) {
     const row = bySlug(stamped.rows, slug);
     return row.readiness === 't1-ready' && row.executionStatus === 'not-invocable';
   }), 'inert brokerage handlers remain registered but cannot advertise direct execution');
+  const retiredSlugs = [
+    'cloudflare.list_firewall_rules',
+    'msword.list_recent_documents',
+    'msword.list_shared_with_me',
+    'powerpoint.list_recent',
+    'powerpoint.list_shared_with_me'
+  ];
+  let retiredRequests = 0;
+  const onRequest = async function() { retiredRequests++; };
+  const retired = await Promise.all(retiredSlugs.map(async function(slug) {
+    const app = slug.split('.')[0];
+    const handler = require(path.join(REPO_ROOT, 'catalog', 'handlers', app + '.js'))[slug];
+    return handler.handle({}, { executeBoundSpec: onRequest, executeBoundPageRead: onRequest });
+  }));
+  check(retiredRequests === 0 && retired.every(result => result.success === false && result.code === 'RECIPE_ENDPOINT_RETIRED')
+      && retiredSlugs.every(slug => bySlug(rows, slug).executionStatus === 'not-invocable'),
+    'retired reads return a typed error before any browser request and are not invocable');
   check(Array.isArray(rows), 'report.rows is an array');
   check(rows.length === catalog.descriptors.length,
     'row count equals descriptor count (' + rows.length + ' rows)');

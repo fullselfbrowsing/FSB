@@ -21,6 +21,12 @@ The A–K hotfix is available on the local branch `LakshmanTurlapati/fsb-api-hot
 
 Review the commits separately from the milestone planning changes. On the hotfix branch, Stack Overflow's opt-in redirect follows the chain before validating the response origin. Enforce the restriction before redirected requests are sent or keep the operation unavailable. Confirm the hotfix in the installed extension. Use public reads to pin the baseline and authorized sessions for account-backed checks.
 
+## Independent Phase 75 audit repairs
+
+- Word and PowerPoint's recent and shared-file reads report `RECIPE_ENDPOINT_RETIRED` before executing any request. Fixtures confirm search readiness cannot advertise those operations as directly invocable. [Recent files](https://learn.microsoft.com/en-us/onedrive/developer/rest-api/api/drive_recent?view=odsp-graph-online) · [Shared files](https://learn.microsoft.com/en-us/graph/api/drive-sharedwithme?view=graph-rest-1.0)
+- The retired Cloudflare firewall rules list has the same typed outcome. The existing ruleset capabilities remain available. [Cloudflare firewall rules upgrade](https://developers.cloudflare.com/waf/reference/legacy/firewall-rules-upgrade/)
+- New Relic's current-user, organization, and account queries now declare the operation names the request selects. The handler suite checks the outgoing documents. Live New Relic verification remains pending.
+
 ## Source material
 
 The workspace audit is under `.context/api-audit/`. Start with `MILESTONE-BRIEF-v2.md`, `REPORT.md` for the P0 list, and `REPORT-APPS.md` for the per-app smoke input candidates. The supporting research includes `research/PROPOSAL.md`, `PUBLIC-SMOKE.md`, `SPEC-CONFORMANCE.md`, and the draft schema and compiler output. Those are local research inputs. The tracked roadmap and requirements contain the scope and verification gates.

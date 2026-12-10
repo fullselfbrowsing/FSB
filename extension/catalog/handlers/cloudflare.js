@@ -351,9 +351,16 @@
     'cloudflare.list_email_routing_rules': readHandler('cloudflare.list_email_routing_rules', ZONE_PARAMS, function(a) {
       return { path: '/zones/' + encodeURIComponent(String(a.zone_id)) + '/email/routing/rules', pairs: [] };
     }, 'array'),
-    'cloudflare.list_firewall_rules': readHandler('cloudflare.list_firewall_rules', ZONE_PARAMS, function(a) {
-      return { path: '/zones/' + encodeURIComponent(String(a.zone_id)) + '/firewall/rules', pairs: [] };
-    }, 'array'),
+    'cloudflare.list_firewall_rules': {
+      tier: 'T1a',
+      origin: CLOUDFLARE_ORIGIN,
+      sideEffectClass: 'read',
+      executionAvailable: false,
+      params: ZONE_PARAMS,
+      async handle() {
+        return typedRecipeError('RECIPE_ENDPOINT_RETIRED', { slug: 'cloudflare.list_firewall_rules' });
+      }
+    },
     'cloudflare.list_kv_namespaces': readHandler('cloudflare.list_kv_namespaces', LIST_KV_PARAMS, function(a, ctx) {
       return accountRequest(ctx, '/storage/kv/namespaces', [
         ['page', a.page === undefined ? 1 : a.page],

@@ -12744,11 +12744,19 @@ const Schema = require(SCHEMA_PATH);
       && nrUser.calls[0].spec.headers['newrelic-requesting-services'] === 'platform|nr1-ui'
       && nrUser.calls[0].spec.headers['x-requested-with'] === 'XMLHttpRequest'
       && nrUserBody.operationName === 'NewRelicCurrentUser'
-      && String(nrUserBody.query || '').indexOf('mutation') === -1,
-      'newrelic.get_current_user builds one same-origin NerdGraph POST spec');
+      && nrUserBody.query.startsWith('query NewRelicCurrentUser {'),
+      'newrelic.get_current_user names the query selected by its same-origin NerdGraph POST');
     check(nrUserOut && nrUserOut.success === true
       && nrUserOut.data.actor.user.email === 'nr@example.invalid',
       'newrelic.get_current_user accepts the current-user GraphQL shape');
+    for (const [action, name] of [['get_organization', 'NewRelicOrganization'], ['list_accounts', 'NewRelicListAccounts']]) {
+      const scope = makeCtx('https://one.newrelic.com', 175);
+      const result = await nr['newrelic.' + action].handle({}, scope.ctx);
+      const body = scope.calls.length ? parseSpecBody(scope.calls[0].spec) : {};
+      check(scope.calls.length === 1 && body.operationName === name && body.query.startsWith('query ' + name + ' {')
+        && result && result.success === true,
+        'newrelic.' + action + ' names the query selected by its request');
+    }
 
     const nrPolicies = makeCtx('https://one.newrelic.com', 176);
     await nr['newrelic.list_alert_policies'].handle({ account_id: 123, cursor: 'cursor-1' }, nrPolicies.ctx);
