@@ -254,6 +254,7 @@ async function afterDrive() {
   // -------------------------------------------------------------------------
   await runBodyCapInPageCases(Fc);
   await runTruncatedPassthroughCases();
+  await runBoundedTransportCases(Fc);
 
   // -------------------------------------------------------------------------
   // REDIRECT: manual by default; followRedirects:true follows and only a
@@ -1326,8 +1327,64 @@ async function runTruncatedPassthroughCases() {
     check(whole && whole.success === true && whole.truncated === false,
       'BODY-CAP: executeBoundSpec reports truncated:false when the page result carries no flag (got '
       + JSON.stringify(whole && whole.truncated) + ')');
+
+    pageResult = { status: 200, json: { items: [], cursor: 'next' } };
+    const projected = await F.executeBoundSpec({
+      ...spec, schemaVersion: 3, extract: 'missing', pagination: { next: 'cursor', maxLength: 10 }
+    }, 46);
+    check(projected.projectionMiss === true && Array.isArray(projected.data.items)
+      && projected.nextCursor === 'next', 'V3: a projection miss retains bounded JSON and reads the cursor independently');
+    const oversizeCursor = await F.executeBoundSpec({
+      ...spec, schemaVersion: 3, pagination: { next: 'cursor', maxLength: 3 }
+    }, 46);
+    check(oversizeCursor.nextCursor === null, 'V3: a cursor beyond the configured length is unavailable');
   } finally {
     handle.restore();
+  }
+}
+
+async function runBoundedTransportCases(F) {
+  const previousFetch = globalThis.fetch;
+  const previousLocation = globalThis.location;
+  const origin = 'https://example.com';
+  const spec = { schemaVersion: 3, url: origin + '/read', origin, method: 'GET', maxBytes: 1024, timeoutMs: 100 };
+  try {
+    globalThis.location = { origin };
+    let calls = 0;
+    let cancelled = false;
+    let fetchMode;
+    globalThis.fetch = async (_url, init) => {
+      calls++;
+      fetchMode = init.mode;
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('é'.repeat(601)));
+        },
+        cancel() {
+          cancelled = true;
+        }
+      });
+      return new Response(stream, {
+        headers: { Link: '</read?cursor=next>; rel="next"', 'Retry-After': '5', 'X-Private': 'fixture' }
+      });
+    };
+    const out = await F.capabilityFetchInPage(spec);
+    check(out.bodyLimitExceeded === true && out.truncated === true && out.text.length === 512 && cancelled,
+      'BOUNDS: the stream stops at the byte limit, including multibyte payloads');
+    check(fetchMode === 'same-origin' && out.headers.link && out.headers['retry-after'] === '5'
+      && !Object.hasOwn(out.headers, 'x-private'), 'BOUNDS: v3 uses same-origin mode and retains only allowlisted headers');
+    const rejected = await F.capabilityFetchInPage({ ...spec, url: 'https://other.example/read' });
+    check(rejected.failureKind === 'origin' && calls === 1, 'BOUNDS: a mismatched target is rejected before calling fetch');
+
+    globalThis.fetch = async (_url, { signal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+    const timedOut = await F.capabilityFetchInPage(spec);
+    check(timedOut.failureKind === 'timeout', 'BOUNDS: a request that stalls is canceled and identified as a timeout');
+  } finally {
+    if (previousLocation === undefined) delete globalThis.location;
+    else globalThis.location = previousLocation;
+    globalThis.fetch = previousFetch;
   }
 }
 

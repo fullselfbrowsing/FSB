@@ -131,6 +131,8 @@
 
   function capabilityFetchInPage(spec) {
     return (async function () {
+      var controller;
+      var timer;
       try {
         var headers = Object.assign({}, (spec && spec.headers) || {});
 
@@ -282,6 +284,19 @@
           ? spec.credentials
           : ((spec && spec.authStrategy === 'none') ? 'omit' : 'include');
         var followRedirects = !!(spec && spec.followRedirects === true);
+        var enforceOrigin = followRedirects || (spec && spec.schemaVersion === 3);
+        var requestUrl = (spec && spec.url) || '';
+        if (enforceOrigin) {
+          var activeOrigin = typeof location !== 'undefined' ? location.origin : null;
+          if (!activeOrigin || activeOrigin !== spec.origin || new URL(requestUrl, activeOrigin).origin !== activeOrigin) {
+            return { error: 'request-origin-mismatch', failureKind: 'origin' };
+          }
+        }
+        var timeoutMs = spec && Number.isInteger(spec.timeoutMs)
+          ? Math.min(15000, Math.max(100, spec.timeoutMs))
+          : 15000;
+        controller = new AbortController();
+        timer = setTimeout(function () { controller.abort(); }, timeoutMs);
         var init = {
           method: method,
           headers: headers,
@@ -291,9 +306,10 @@
           credentials: credentials,
           // Manual mode preserves login redirects. Same-origin mode lets the
           // browser enforce the origin of each request when following share links.
-          redirect: followRedirects ? 'follow' : 'manual'
+          redirect: followRedirects ? 'follow' : 'manual',
+          signal: controller.signal
         };
-        if (followRedirects) {
+        if (enforceOrigin) {
           init.mode = 'same-origin';
         }
         // Only attach a body for non-GET/HEAD methods.
@@ -301,7 +317,7 @@
           init.body = (typeof spec.body === 'string') ? spec.body : JSON.stringify(spec.body);
         }
 
-        var resp = await fetch((spec && spec.url) || '', init);
+        var resp = await fetch(requestUrl, init);
 
         // Defensive body read (Pitfall 5): read status + url FIRST so the
         // 200-vs-302 signal is never lost to a parse throw on an HTML body.
@@ -328,22 +344,44 @@
           }
         }
 
-        // Parse first, then cap. A JSON body up to PARSE_LIMIT is parsed whole so a
-        // large but valid document is never broken by the text cap. Only a body that
-        // does not parse, or is too large to parse, is cut to CAP and flagged as
-        // truncated so callers can tell a partial body from a complete one.
         var CAP = 256 * 1024;
         var PARSE_LIMIT = 4 * 1024 * 1024;
+        var maxBytes = spec && Number.isInteger(spec.maxBytes)
+          ? Math.min(PARSE_LIMIT, Math.max(1024, spec.maxBytes))
+          : PARSE_LIMIT;
         var text = '';
-        try {
-          text = await resp.text();
-        } catch (bodyErr) {
-          text = '';
+        var bodyLimitExceeded = false;
+        if (resp.body) {
+          var reader = resp.body.getReader();
+          var decoder = new TextDecoder();
+          var remaining = maxBytes;
+          try {
+            while (true) {
+              var chunk = await reader.read();
+              if (chunk.done) { break; }
+              if (chunk.value.byteLength > remaining) {
+                text += decoder.decode(chunk.value.subarray(0, remaining), { stream: true });
+                bodyLimitExceeded = true;
+                reader.cancel().catch(function () {});
+                break;
+              }
+              remaining -= chunk.value.byteLength;
+              text += decoder.decode(chunk.value, { stream: true });
+            }
+            if (!bodyLimitExceeded) { text += decoder.decode(); }
+          } finally {
+            reader.releaseLock();
+          }
+        } else if (resp.body === undefined) {
+          // Lightweight fetch adapters may return only a text accessor.
+          var bytes = new TextEncoder().encode(await resp.text());
+          bodyLimitExceeded = bytes.byteLength > maxBytes;
+          text = new TextDecoder().decode(bytes.subarray(0, maxBytes), { stream: bodyLimitExceeded });
         }
 
         var json = null;
         var parsed = false;
-        if (text && text.length <= PARSE_LIMIT) {
+        if (text && !bodyLimitExceeded) {
           try {
             json = JSON.parse(text);
             parsed = true;
@@ -351,24 +389,40 @@
             json = null;
           }
         }
-        var truncated = false;
+        var truncated = bodyLimitExceeded;
         if (!parsed && text && text.length > CAP) {
           text = text.slice(0, CAP);
           truncated = true;
         }
 
         // Return ONLY non-secret response data. No cookies, no auth material.
-        return {
+        var result = {
           ok: resp.ok,
           status: status,
           finalUrl: finalUrl,
           redirected: redirected,
           json: json,
-          text: json ? null : text,
+          text: parsed ? null : text,
           truncated: truncated
         };
+        if (bodyLimitExceeded) { result.bodyLimitExceeded = true; }
+        if (resp.headers && typeof resp.headers.get === 'function') {
+          var link = resp.headers.get('link');
+          var retryAfter = resp.headers.get('retry-after');
+          if ((link && link.length <= 8192) || (retryAfter && retryAfter.length <= 128)) {
+            result.headers = {};
+            if (link && link.length <= 8192) { result.headers.link = link; }
+            if (retryAfter && retryAfter.length <= 128) { result.headers['retry-after'] = retryAfter; }
+          }
+        }
+        return result;
       } catch (err) {
-        return { error: (err && err.message) ? err.message : String(err) };
+        if (controller && controller.signal.aborted) {
+          return { error: 'request-timeout', failureKind: 'timeout' };
+        }
+        return { error: (err && err.message) ? err.message : String(err), failureKind: 'network' };
+      } finally {
+        clearTimeout(timer);
       }
     })();
   }
@@ -5694,7 +5748,7 @@
     try {
       results = await c.scripting.executeScript({
         target: { tabId: tabId },
-        world: spec.followRedirects === true ? 'ISOLATED' : 'MAIN',
+        world: spec.followRedirects === true || spec.schemaVersion === 3 ? 'ISOLATED' : 'MAIN',
         func: capabilityFetchInPage,
         args: [spec]
       });
@@ -5710,7 +5764,8 @@
       await _deleteSnapshotBestEffort(store, taskId);
       return {
         success: false,
-        error: 'executeScript failed: ' + (execErr && execErr.message ? execErr.message : String(execErr))
+        error: 'executeScript failed: ' + (execErr && execErr.message ? execErr.message : String(execErr)),
+        failureKind: 'network'
       };
     }
 
@@ -5728,28 +5783,32 @@
     await _deleteSnapshotBestEffort(store, taskId);
 
     if (!r) {
-      return { success: false, error: 'no result from page fetch' };
+      return { success: false, error: 'no result from page fetch', failureKind: 'network' };
     }
     if (r.error) {
-      return { success: false, error: r.error };
+      return Object.assign({ success: false, error: r.error }, r.failureKind ? { failureKind: r.failureKind } : {});
     }
 
     // ---- 5. Service-worker-side read-only extract (D-07). -------------------
     // The JMESPath engine is NOT in page scope; run it here AFTER the body
     // crosses back. Leave data as the raw json on a throw or a missing engine.
     var data = r.json;
-    if (spec && spec.extract && data != null) {
-      var jp = _getJmespathEngine();
-      if (jp && typeof jp.search === 'function') {
-        try {
-          data = jp.search(r.json, spec.extract);
-        } catch (extractErr) {
-          data = r.json;
+    var projectionMiss = false;
+    var jp = (spec.extract || spec.pagination) ? _getJmespathEngine() : null;
+    if (spec.extract && data != null) {
+      try {
+        var projected = jp && typeof jp.search === 'function' ? jp.search(data, spec.extract) : null;
+        if (projected == null && spec.schemaVersion === 3) {
+          projectionMiss = true;
+        } else if (jp && typeof jp.search === 'function') {
+          data = projected;
         }
+      } catch (extractErr) {
+        projectionMiss = true;
       }
     }
 
-    return {
+    var out = {
       success: true,
       status: r.status,
       finalUrl: r.finalUrl,
@@ -5758,6 +5817,21 @@
       text: r.text,
       truncated: r.truncated === true
     };
+    if (r.headers) { out.headers = r.headers; }
+    if (r.bodyLimitExceeded) { out.bodyLimitExceeded = true; }
+    if (projectionMiss) { out.projectionMiss = true; }
+    if (spec.schemaVersion === 3 && spec.pagination) {
+      out.nextCursor = null;
+      if (jp && typeof jp.search === 'function' && r.json != null) {
+        try {
+          var cursor = jp.search(r.json, spec.pagination.next);
+          if (typeof cursor === 'string' && cursor.length > 0 && cursor.length <= spec.pagination.maxLength) {
+            out.nextCursor = cursor;
+          }
+        } catch (cursorErr) { /* An invalid projection leaves pagination unavailable. */ }
+      }
+    }
+    return out;
   }
 
   async function executeBoundPageRead(request, tabId) {
