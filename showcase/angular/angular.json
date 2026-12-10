@@ -28,6 +28,7 @@
           "fr":    { "translation": "src/locale/messages.fr.xlf",    "subPath": "fr" },
           "pt-BR": { "translation": "src/locale/messages.pt-BR.xlf", "subPath": "pt-BR" },
           "id":    { "translation": "src/locale/messages.id.xlf",    "subPath": "id" },
+          "vi":    { "translation": "src/locale/messages.vi.xlf",    "subPath": "vi" },
           "ru":    { "translation": "src/locale/messages.ru.xlf",    "subPath": "ru" },
           "he":    { "translation": "src/locale/messages.he.xlf",    "subPath": "he" },
           "ar":    { "translation": "src/locale/messages.ar.xlf",    "subPath": "ar" },

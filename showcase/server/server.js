@@ -280,6 +280,7 @@ const NOT_FOUND_COPY = {
   'fr': { title: 'Page introuvable', home: "Aller à la page d'accueil" },
   'pt-BR': { title: 'Página não encontrada', home: 'Ir para a página inicial' },
   'id': { title: 'Halaman tidak ditemukan', home: 'Buka beranda' },
+  'vi': { title: 'Không tìm thấy trang', home: 'Về trang chủ' },
   'ru': { title: 'Страница не найдена', home: 'На главную' },
   'he': { title: 'הדף לא נמצא', home: 'מעבר לדף הבית' },
   'ar': { title: 'لم يتم العثور على الصفحة', home: 'الانتقال إلى الصفحة الرئيسية' },

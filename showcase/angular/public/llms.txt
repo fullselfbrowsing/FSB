@@ -175,6 +175,26 @@ More demos on the YouTube channel:
 - [Alasan FSB memakai ekstensi Chrome untuk otomatisasi browser](https://full-selfbrowsing.com/id/blog/why-fsb-runs-in-chrome)
 - [Tolok ukur browser Grok Bot | FSB dan otomatisasi berbasis tangkapan layar](https://full-selfbrowsing.com/id/blog/grok-bot-benchmark)
 
+### vi
+
+- [Full Self-Browsing (FSB) | Tự động hoá trình duyệt Chrome và MCP](https://full-selfbrowsing.com/vi)
+- [Giới thiệu FSB | Bản minh hoạ trình duyệt, bộ nhớ trang web và thao tác](https://full-selfbrowsing.com/vi/about)
+- [Hỗ trợ FSB | Thiết lập Chrome và khắc phục sự cố MCP](https://full-selfbrowsing.com/vi/support)
+- [Chính sách quyền riêng tư | FSB](https://full-selfbrowsing.com/vi/privacy)
+- [Ghi chú phát hành FSB | Bản cập nhật tiện ích Chrome và MCP](https://full-selfbrowsing.com/vi/release-notes)
+- [Lattice | SDK môi trường chạy theo khả năng cho ứng dụng AI](https://full-selfbrowsing.com/vi/lattice)
+- [Concierge | Sự đồng ý và thao tác đã ký cho ứng dụng web](https://full-selfbrowsing.com/vi/concierge)
+- [PhantomStream | Phản chiếu trình duyệt trực tiếp bằng DOM](https://full-selfbrowsing.com/vi/phantom-stream)
+- [Prometheus | Xây dựng trình duyệt gốc cho tác nhân AI](https://full-selfbrowsing.com/vi/prometheus)
+- [Sơ đồ trang web cộng đồng cho tự động hoá trình duyệt | FSB](https://full-selfbrowsing.com/vi/sitemaps)
+- [Blog FSB | Hướng dẫn và nghiên cứu về tự động hoá trình duyệt](https://full-selfbrowsing.com/vi/blog)
+- [FSB và giấy phép MIT | Những gì bạn có thể tái sử dụng](https://full-selfbrowsing.com/vi/blog/fsb-is-mit)
+- [Kết nối Claude Code với hồ sơ Chrome của bạn bằng FSB](https://full-selfbrowsing.com/vi/blog/claude-code-real-chrome)
+- [Biên nhận thao tác của MCP trình duyệt và bộ nhớ đệm câu lệnh | FSB](https://full-selfbrowsing.com/vi/blog/action-receipts)
+- [Webwright và FSB | Hai cách tiếp cận phiên trình duyệt](https://full-selfbrowsing.com/vi/blog/webwright-real-sessions)
+- [Vì sao FSB dùng tiện ích Chrome để tự động hoá trình duyệt](https://full-selfbrowsing.com/vi/blog/why-fsb-runs-in-chrome)
+- [Bộ đánh giá trình duyệt của Grok Bot | FSB và tự động hoá bằng ảnh chụp màn hình](https://full-selfbrowsing.com/vi/blog/grok-bot-benchmark)
+
 ### ru
 
 - [Full Self-Browsing (FSB) | Автоматизация браузера Chrome и MCP](https://full-selfbrowsing.com/ru)

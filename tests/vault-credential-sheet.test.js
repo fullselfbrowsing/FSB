@@ -905,7 +905,7 @@ function checkFrame() {
     check(frame.missingKeys.length === 0, `every string the frame shows is an English catalog message${frame.missingKeys.length ? ': ' + frame.missingKeys.join('; ') : ''}`);
   }
   {
-    const catalogs = ['en', 'es', 'de', 'fr', 'pt_BR', 'id', 'ru', 'he', 'ar', 'ja', 'ko', 'zh_CN', 'zh_TW'].map((l) => JSON.parse(read(`extension/_locales/${l}/messages.json`)));
+    const catalogs = ['en', 'es', 'de', 'fr', 'pt_BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh_CN', 'zh_TW'].map((l) => JSON.parse(read(`extension/_locales/${l}/messages.json`)));
     const keyed = [...HTML.matchAll(/data-i18n="([^"]+)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]);
     const attrKeys = [...HTML.matchAll(/data-i18n-attr="([^"]+)"/g)].flatMap((m) => m[1].split(',').map((pair) => pair.split(':')[1]));
     const missing = keyed.filter(([key, english]) => !EN[key] || EN[key].message !== english).map(([key]) => key)
@@ -1066,7 +1066,7 @@ function checkCardFrame() {
         && /case 'no_cards':\n\s+return \{ mode: 'text', tone: 'guard', text: ov\('entry_vault_no_cards', 'Not filled · no cards saved'\)/.test(PILL),
     'a declined card says so, and the switch being off or no card saved shows as a refusal');
     const missingKeys = ['entry_vault_declined', 'entry_vault_payments_off', 'entry_vault_no_cards']
-      .filter((key) => ['en', 'es', 'de', 'fr', 'pt_BR', 'id', 'ru', 'he', 'ar', 'ja', 'ko', 'zh_CN', 'zh_TW'].some((l) => !JSON.parse(read(`extension/_locales/${l}/messages.json`))[key]));
+      .filter((key) => ['en', 'es', 'de', 'fr', 'pt_BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh_CN', 'zh_TW'].some((l) => !JSON.parse(read(`extension/_locales/${l}/messages.json`))[key]));
     check(missingKeys.length === 0, 'their lines are in all 8 catalogs');
   }
   {

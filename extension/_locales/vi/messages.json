@@ -1,0 +1,5770 @@
+{
+  "locale_seed_greeting": {
+    "message": "FSB đã sẵn sàng",
+    "description": "Seed string that proves a locale catalog can replace English."
+  },
+  "locale_seed_replay": {
+    "message": "Tốc độ chạy lại $SPEED$",
+    "description": "Seed string with one placeholder.",
+    "placeholders": {
+      "speed": {
+        "content": "$1",
+        "example": "1x"
+      }
+    }
+  },
+  "locale_seed_brand": {
+    "message": "FSB",
+    "description": "Allowlisted invariant brand token."
+  },
+  "ext_name": {
+    "message": "FSB"
+  },
+  "ext_description": {
+    "message": "FSB cung cấp cho tác nhân AI của bạn các công cụ để làm việc trong trình duyệt mà bạn đã đăng nhập."
+  },
+  "shell_fast_task": {
+    "message": "Khởi chạy tác vụ nhanh"
+  },
+  "shell_workspace": {
+    "message": "Không gian làm việc cố định"
+  },
+  "shell_ready": {
+    "message": "Sẵn sàng"
+  },
+  "shell_pin_window": {
+    "message": "Ghim cửa sổ"
+  },
+  "shell_test_api": {
+    "message": "Kiểm tra kết nối API"
+  },
+  "shell_settings": {
+    "message": "Cài đặt"
+  },
+  "shell_ask": {
+    "message": "Hãy yêu cầu tôi tự động hoá một việc nào đó..."
+  },
+  "shell_stop": {
+    "message": "Dừng tự động hoá"
+  },
+  "shell_voice": {
+    "message": "Nhập bằng giọng nói"
+  },
+  "shell_send": {
+    "message": "Gửi tin nhắn"
+  },
+  "shell_pin_hint": {
+    "message": "Ghim khi bạn cần một cửa sổ cố định"
+  },
+  "shell_lockout": {
+    "message": "Không thể nhập trong bảng điều khiển bên khi quá trình tự động hoá đang chạy trên thẻ này"
+  },
+  "shell_history": {
+    "message": "Lịch sử phiên"
+  },
+  "shell_delete_all": {
+    "message": "Xoá tất cả phiên"
+  },
+  "shell_clear_all": {
+    "message": "Xoá tất cả"
+  },
+  "shell_running": {
+    "message": "Đang chạy tự động hoá"
+  },
+  "shell_confirm_payment": {
+    "message": "Xác nhận điền thông tin thanh toán"
+  },
+  "shell_payment_note": {
+    "message": "Thông tin thẻ thanh toán sẽ được điền vào các trường của biểu mẫu. FSB sẽ không gửi khoản thanh toán."
+  },
+  "shell_allow": {
+    "message": "Cho phép"
+  },
+  "shell_deny": {
+    "message": "Từ chối"
+  },
+  "shell_new_chat": {
+    "message": "Bắt đầu cuộc trò chuyện mới"
+  },
+  "shell_welcome": {
+    "message": "Chào mừng bạn đến với FSB. Tôi có thể giúp gì cho bạn?"
+  },
+  "shell_no_automation": {
+    "message": "Không có quá trình tự động hoá nào đang chạy để dừng."
+  },
+  "shell_stopped": {
+    "message": "Đã dừng tự động hoá. Hãy cho tôi biết nếu bạn cần trợ giúp về việc gì khác!"
+  },
+  "shell_partial": {
+    "message": "Kết quả một phần"
+  },
+  "shell_try_again": {
+    "message": "Bạn có muốn thử lại không? "
+  },
+  "shell_retry": {
+    "message": "Thử lại"
+  },
+  "shell_switched_popup": {
+    "message": "Đã chuyển sang chế độ cửa sổ bật lên. Tiện ích sẽ đóng khi bạn nhấp ra bên ngoài."
+  },
+  "shell_persistent": {
+    "message": "Đang chạy ở chế độ cửa sổ cố định."
+  },
+  "shell_try_again_help": {
+    "message": "Hãy cho tôi biết nếu bạn muốn thử lại hoặc cần trợ giúp về việc gì khác."
+  },
+  "shell_locked_tab": {
+    "message": "Đã tắt khi quá trình tự động hoá đang chạy trên thẻ này"
+  },
+  "shell_doctor_copied": {
+    "message": "Đã sao chép lệnh chẩn đoán doctor"
+  },
+  "shell_pair_copied": {
+    "message": "Đã sao chép lệnh đặt lại ghép nối"
+  },
+  "shell_install_copied": {
+    "message": "Đã sao chép lệnh cài đặt trình trợ giúp gốc"
+  },
+  "shell_locked_ext": {
+    "message": "Tiện ích đang bị khoá. Hãy mở cửa sổ bật lên để mở khoá trước."
+  },
+  "shell_already_done": {
+    "message": "Đã hoàn tất"
+  },
+  "shell_session_ended": {
+    "message": "Phiên đã kết thúc đột ngột. Sẵn sàng cho tác vụ tiếp theo của bạn."
+  },
+  "shell_stuck": {
+    "message": "Quá trình tự động hoá bị kẹt do lặp lại cùng các thao tác. Dưới đây là một số mẹo:"
+  },
+  "shell_tip_specific": {
+    "message": "Hãy thử mô tả cụ thể hơn điều bạn muốn đạt được"
+  },
+  "shell_tip_captcha": {
+    "message": "Kiểm tra xem trang có yêu cầu các bước thủ công như giải CAPTCHA hay không"
+  },
+  "shell_tip_loaded": {
+    "message": "Đảm bảo trang đã tải xong hoàn toàn trước khi bắt đầu"
+  },
+  "shell_no_worries": {
+    "message": "Đừng lo! Bảng điều khiển bên vẫn ở đây. Hãy thử lại hoặc nhờ trợ giúp về việc khác."
+  },
+  "shell_password": {
+    "message": "Mật khẩu"
+  },
+  "shell_signing_in": {
+    "message": "Đang đăng nhập..."
+  },
+  "shell_login_skipped": {
+    "message": "Đã bỏ qua bước đăng nhập. Đang tiếp tục tự động hoá..."
+  },
+  "shell_payment_selected": {
+    "message": "Đã chọn phương thức thanh toán đã lưu. FSB sẽ điền thông tin thẻ thanh toán nhưng sẽ không thay bạn gửi khoản thanh toán cuối cùng."
+  },
+  "shell_payment_skipped": {
+    "message": "Đã bỏ qua phương thức thanh toán đã lưu. Hãy tự kiểm tra biểu mẫu thanh toán trước bất kỳ bước thanh toán cuối cùng nào."
+  },
+  "shell_replay_preview": {
+    "message": "Bản xem trước lượt chạy lại đã xác minh"
+  },
+  "shell_fresh_tab_fallback": {
+    "message": "Thẻ mới mở trang web đã ghi"
+  },
+  "shell_approve_replay": {
+    "message": "Phê duyệt chạy lại"
+  },
+  "shell_cancel": {
+    "message": "Huỷ"
+  },
+  "shell_replay_busy": {
+    "message": "Không thể chạy lại khi một quá trình tự động hoá khác đang chạy. Hãy dừng tác vụ hiện tại trước."
+  },
+  "shell_replay_cancelled_request": {
+    "message": "Đã huỷ yêu cầu chạy lại. Không có thẻ đích nào được mở."
+  },
+  "shell_replay_inspect_only": {
+    "message": "Bản ghi này đã được xác minh để kiểm tra, nhưng không có bước nào có thể thực thi."
+  },
+  "shell_replay_cancelled": {
+    "message": "Đã huỷ chạy lại. Bản ghi gốc không bị thay đổi."
+  },
+  "shell_session_missing": {
+    "message": "Không tìm thấy dữ liệu phiên."
+  },
+  "shell_no_actions": {
+    "message": "Không có thao tác nào được ghi lại trong phiên này."
+  },
+  "shell_history_failed": {
+    "message": "Không tải được các phiên."
+  },
+  "shell_replay_session": {
+    "message": "Chạy lại phiên"
+  },
+  "shell_delete_session": {
+    "message": "Xoá phiên"
+  },
+  "shell_autopilot": {
+    "message": "Lái tự động"
+  },
+  "shell_checking_local": {
+    "message": "Đang kiểm tra dịch vụ tác nhân cục bộ"
+  },
+  "shell_checking_local_sent": {
+    "message": "Đang kiểm tra dịch vụ tác nhân cục bộ. Tin nhắn của bạn chưa được gửi."
+  },
+  "shell_wake_body": {
+    "message": "FSB đang cố gắng làm cho dịch vụ tác nhân cục bộ sẵn sàng. Tin nhắn của bạn chưa được gửi."
+  },
+  "shell_checking_agent": {
+    "message": "Đang kiểm tra dịch vụ tác nhân"
+  },
+  "shell_agent_offline": {
+    "message": "Tác nhân ngoại tuyến"
+  },
+  "shell_offline_body": {
+    "message": "FSB không kết nối được với dịch vụ tác nhân cục bộ. Hãy chạy lệnh chẩn đoán doctor, sau đó thử gửi lại tin nhắn này."
+  },
+  "shell_copy_doctor": {
+    "message": "Sao chép lệnh chẩn đoán doctor"
+  },
+  "shell_open_provider": {
+    "message": "Mở phần thiết lập nhà cung cấp"
+  },
+  "shell_needs_helper": {
+    "message": "Kết nối tự động cần có trình trợ giúp gốc"
+  },
+  "shell_install_body": {
+    "message": "Hãy cài đặt hoặc cập nhật trình trợ giúp gốc của FSB, sau đó thử gửi lại tin nhắn này. FSB sẽ tự động kết nối trình duyệt này."
+  },
+  "shell_copy_install": {
+    "message": "Sao chép lệnh cài đặt"
+  },
+  "shell_back_to_message": {
+    "message": "Quay lại tin nhắn"
+  },
+  "shell_checking_provider": {
+    "message": "Đang kiểm tra nhà cung cấp"
+  },
+  "shell_checking_provider_body": {
+    "message": "FSB đang kiểm tra nhà cung cấp AI của bạn trước khi gửi tin nhắn."
+  },
+  "shell_starting_agent": {
+    "message": "Đang khởi động tác nhân"
+  },
+  "shell_starting_agent_body": {
+    "message": "FSB đang chuyển tin nhắn của bạn cho tác nhân."
+  },
+  "shell_owned_by": {
+    "message": "Do $LABEL$ sở hữu",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_owned_title": {
+    "message": "Đã tắt khi thẻ do $LABEL$ sở hữu",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_encountered": {
+    "message": "Tôi đã gặp lỗi: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_generic": {
+    "message": "Đã xảy ra lỗi: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_background": {
+    "message": "Lỗi khi giao tiếp với tập lệnh nền: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_stop": {
+    "message": "Lỗi khi dừng tự động hoá: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_starting": {
+    "message": "Đang bắt đầu tự động hoá..."
+  },
+  "shell_continuing": {
+    "message": "Đang tiếp tục..."
+  },
+  "shell_connecting": {
+    "message": "Đang kết nối với trang..."
+  },
+  "shell_connected_analyzing": {
+    "message": "Đã kết nối. Đang phân tích trang..."
+  },
+  "shell_analyzing": {
+    "message": "Đang phân tích trang..."
+  },
+  "shell_starting_plain": {
+    "message": "Đang bắt đầu tự động hoá"
+  },
+  "shell_completed": {
+    "message": "Đã hoàn tất"
+  },
+  "shell_run_ended": {
+    "message": "Lượt chạy đã kết thúc"
+  },
+  "shell_stopping_plain": {
+    "message": "Đang dừng tự động hoá"
+  },
+  "shell_paused": {
+    "message": "Đã tạm dừng tự động hoá"
+  },
+  "shell_resuming": {
+    "message": "Đang tiếp tục tự động hoá"
+  },
+  "shell_pausing": {
+    "message": "Đang tạm dừng tự động hoá"
+  },
+  "shell_resumed": {
+    "message": "Đã tiếp tục tự động hoá"
+  },
+  "shell_testing_api": {
+    "message": "Đang kiểm tra kết nối API $NAME$...",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_ok": {
+    "message": "Kết nối API $NAME$ đang hoạt động.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_model": {
+    "message": "Đã kết nối với mô hình: $MODEL$",
+    "placeholders": {
+      "model": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_failed": {
+    "message": "Kết nối API $NAME$ không thành công. Hãy kiểm tra cài đặt của bạn.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_status": {
+    "message": "Trạng thái: $STATUS$ - $DETAIL$",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      },
+      "detail": {
+        "content": "$2"
+      }
+    }
+  },
+  "shell_api_details": {
+    "message": "Chi tiết: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_details": {
+    "message": "Chi tiết lỗi: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_working": {
+    "message": "Đang xử lý"
+  },
+  "shell_error_status": {
+    "message": "Lỗi"
+  },
+  "panel_67b6964686": {
+    "message": "Trang tổng quan"
+  },
+  "panel_8ad747d05c": {
+    "message": "Cấu hình API"
+  },
+  "panel_703390318b": {
+    "message": "Beta"
+  },
+  "panel_22d4f6088b": {
+    "message": "Cài đặt nâng cao"
+  },
+  "panel_c3963aedaa": {
+    "message": "Bộ nhớ"
+  },
+  "panel_480d3c119a": {
+    "message": "Nhật ký và gỡ lỗi"
+  },
+  "panel_2ccff1d108": {
+    "message": "Trợ giúp và tài liệu"
+  },
+  "panel_db17c74beb": {
+    "message": "Theo dõi mức sử dụng AI, chi phí và hiệu suất tự động hoá của bạn"
+  },
+  "panel_cd41bf0d3e": {
+    "message": "Tổng số token"
+  },
+  "panel_dfa5cc738d": {
+    "message": "Tổng chi phí"
+  },
+  "panel_ada27592c9": {
+    "message": "Yêu cầu"
+  },
+  "panel_5068c6c343": {
+    "message": "Tỷ lệ thành công"
+  },
+  "panel_d909750b1b": {
+    "message": "Tự động hoá"
+  },
+  "panel_cddf50281d": {
+    "message": "Mức sử dụng token theo thời gian"
+  },
+  "panel_615c5daff4": {
+    "message": "24 giờ qua"
+  },
+  "panel_b84372e5cb": {
+    "message": "7 ngày qua"
+  },
+  "panel_e9ddf63b38": {
+    "message": "30 ngày qua"
+  },
+  "panel_5e4bc34faf": {
+    "message": "Định cấu hình nhà cung cấp mô hình AI và cài đặt API của bạn"
+  },
+  "panel_9b3cf4a154": {
+    "message": "Cấu hình mô hình AI"
+  },
+  "panel_84e1ec2c5b": {
+    "message": "Nhà cung cấp AI"
+  },
+  "panel_994f468aae": {
+    "message": "Chọn nhà cung cấp khác"
+  },
+  "panel_e65d5614f4": {
+    "message": "Tuỳ chỉnh (tương thích OpenAI)"
+  },
+  "panel_e69daa3849": {
+    "message": "Nhà cung cấp API dùng khoá lưu cục bộ. CLI tác nhân dùng phiên đăng nhập cục bộ sẵn có của chúng."
+  },
+  "panel_daa5fed227": {
+    "message": "Chọn nhà cung cấp AI khác"
+  },
+  "panel_822a9fabc1": {
+    "message": "Nhà cung cấp này không còn dùng được cho Lái tự động. Hãy chọn và lưu một nhà cung cấp khác trước khi bắt đầu tác vụ mới."
+  },
+  "panel_5e2c614c23": {
+    "message": "Mô hình"
+  },
+  "panel_dfa17046ae": {
+    "message": "Nhập khoá API để xem danh sách mô hình"
+  },
+  "panel_00889a77ec": {
+    "message": "Chọn mô hình AI sẽ sử dụng"
+  },
+  "panel_bc3286fa36": {
+    "message": "Khoá API xAI"
+  },
+  "panel_a3fb46f4c6": {
+    "message": "Lấy khoá API của bạn từ"
+  },
+  "panel_8e9faa30de": {
+    "message": ". Khoá của bạn được lưu cục bộ trong trình duyệt."
+  },
+  "panel_53bca734db": {
+    "message": "Khoá API Gemini"
+  },
+  "panel_8418bdbdcd": {
+    "message": "Khoá API OpenAI"
+  },
+  "panel_e07165f5ce": {
+    "message": "OpenAI Platform"
+  },
+  "panel_959bc25166": {
+    "message": "Khoá API Anthropic"
+  },
+  "panel_c481af39b2": {
+    "message": "Anthropic Console"
+  },
+  "panel_36e0497429": {
+    "message": "Khoá API OpenRouter"
+  },
+  "panel_84de34181d": {
+    "message": ". Truy cập hơn 200 mô hình chỉ với một khoá."
+  },
+  "panel_018833a024": {
+    "message": "URL máy chủ LM Studio"
+  },
+  "panel_3efaf1b1c1": {
+    "message": "Sử dụng máy chủ cục bộ tương thích OpenAI của LM Studio. Không cần khoá API. Các mô hình được dò tìm trực tiếp từ"
+  },
+  "panel_83419f15b8": {
+    "message": "Điểm cuối API tuỳ chỉnh"
+  },
+  "panel_cfb67fffe3": {
+    "message": "Nhập URL đầy đủ của điểm cuối API tương thích OpenAI mà bạn dùng"
+  },
+  "panel_acb781f972": {
+    "message": "Khoá API tuỳ chỉnh"
+  },
+  "panel_5e2e7207a6": {
+    "message": "Khoá của bạn được lưu cục bộ trong trình duyệt."
+  },
+  "panel_abfe6d40e5": {
+    "message": "Chuyển giọng nói thành văn bản"
+  },
+  "panel_5303c4374c": {
+    "message": "Sử dụng OpenAI Whisper"
+  },
+  "panel_14e36783b5": {
+    "message": "Cần có khoá API OpenAI. Khi tắt, FSB sẽ dùng tính năng nhận dạng giọng nói tích hợp sẵn của trình duyệt."
+  },
+  "panel_b6ff7ee96e": {
+    "message": "CLI tác nhân"
+  },
+  "panel_a1272b91cf": {
+    "message": "Đang kiểm tra trạng thái đăng nhập..."
+  },
+  "panel_d696a35bdd": {
+    "message": "Hồ sơ"
+  },
+  "panel_3ac8bbca9a": {
+    "message": "Tính phí"
+  },
+  "panel_cec3a9b89b": {
+    "message": "Dữ liệu"
+  },
+  "panel_ccf75fb483": {
+    "message": "Kết nối SuperGrok"
+  },
+  "panel_acfc5be785": {
+    "message": "Ngắt kết nối"
+  },
+  "panel_1771a5d0f6": {
+    "message": "Tiếp tục đăng nhập"
+  },
+  "panel_888a2f4fc6": {
+    "message": "Xem mức sử dụng SuperGrok"
+  },
+  "panel_d334745b85": {
+    "message": "Hướng dẫn cài đặt"
+  },
+  "panel_adadface01": {
+    "message": "Không có thông tin"
+  },
+  "panel_5bbbe53187": {
+    "message": "Đăng nhập"
+  },
+  "panel_774bf7db76": {
+    "message": "Trạng thái xác thực"
+  },
+  "panel_2e5f79bb94": {
+    "message": "Đang kiểm tra..."
+  },
+  "panel_02600e6189": {
+    "message": "Đang xác minh kết nối API"
+  },
+  "panel_c02977b07e": {
+    "message": "Kiểm tra kết nối"
+  },
+  "panel_3907fa7f80": {
+    "message": "Giao diện"
+  },
+  "panel_efb52e7172": {
+    "message": "Chủ đề"
+  },
+  "panel_6725e7bbcd": {
+    "message": "Hệ thống"
+  },
+  "panel_60acc53f13": {
+    "message": "Tối"
+  },
+  "panel_dbcd5e7bb7": {
+    "message": "Sáng"
+  },
+  "panel_19766ed6cc": {
+    "message": "Huỷ"
+  },
+  "panel_1509f561f2": {
+    "message": "Lưu"
+  },
+  "panel_35322b5bb5": {
+    "message": "Lưu thay đổi"
+  },
+  "panel_eb1a70e392": {
+    "message": "Huỷ"
+  },
+  "panel_0e91610117": {
+    "message": "Tải lại"
+  },
+  "panel_3664895579": {
+    "message": "Xuất"
+  },
+  "panel_2cff9baabf": {
+    "message": "Nhập"
+  },
+  "panel_78b7d0379d": {
+    "message": "Cấp quyền"
+  },
+  "panel_05a2d7332e": {
+    "message": "Từ chối"
+  },
+  "panel_ca7981b46e": {
+    "message": "Tắt"
+  },
+  "panel_b8c209cdea": {
+    "message": "Yêu cầu"
+  },
+  "panel_0286249762": {
+    "message": "Tự động"
+  },
+  "panel_92f1115a37": {
+    "message": "FSB sử dụng phiên đăng nhập cục bộ sẵn có của CLI này. Kiểm tra kết nối sẽ gửi một yêu cầu xác thực nhỏ, không dùng công cụ."
+  },
+  "panel_cfaa352b86": {
+    "message": "xAI · khung chạy cục bộ"
+  },
+  "panel_fd05c3a95a": {
+    "message": "FSB xác minh các khả năng Grok bắt buộc về giao thức, cách ly và OAuth đã lưu vào bộ nhớ đệm mà không gửi câu lệnh nào."
+  },
+  "panel_ce4f452059": {
+    "message": "Sử dụng tài khoản Grok mà bạn đã đăng nhập. Mức sử dụng SuperGrok được trừ vào hạn mức dùng chung hằng tuần của gói; có thể phát sinh mức sử dụng bổ sung."
+  },
+  "panel_ba5c14963d": {
+    "message": "Nội dung tác vụ trên trình duyệt và kết quả FSB MCP được gửi đến Grok để suy luận. FSB tắt tính năng đo từ xa phụ và việc tải lên dữ liệu dấu vết cho hồ sơ riêng tư này."
+  },
+  "panel_baf4338a6f": {
+    "message": "Anthropic · khung chạy cục bộ"
+  },
+  "panel_7b14b6ca11": {
+    "message": "Sử dụng tài khoản đã đăng nhập vào Claude Code. FSB không cần thông tin xác thực Anthropic của bạn."
+  },
+  "panel_8cceeb4d83": {
+    "message": "Mức sử dụng và chi phí tuân theo gói Claude hoặc cấu hình API của tài khoản đó."
+  },
+  "panel_d9daa99f67": {
+    "message": "Claude Code không báo cáo trạng thái xác thực mà FSB có thể đọc một cách an toàn."
+  },
+  "panel_00604d2592": {
+    "message": "Xem gói và thông tin tính phí của Claude"
+  },
+  "panel_b9f2d95fd0": {
+    "message": "Tinh chỉnh hành vi và hiệu suất tự động hoá"
+  },
+  "panel_d987fa1b93": {
+    "message": "Giao diện của Bảng điều khiển"
+  },
+  "panel_1b0daa3cbf": {
+    "message": "Tuỳ chọn Hệ thống sẽ theo giao diện của hệ điều hành. Mặc định: Hệ thống."
+  },
+  "panel_0c2634ded4": {
+    "message": "Thực thi và giới hạn"
+  },
+  "panel_a429108292": {
+    "message": "Giới hạn tự động hoá"
+  },
+  "panel_a6db09cd31": {
+    "message": "Kiểm soát giới hạn thực thi tác vụ"
+  },
+  "panel_7f9bd64777": {
+    "message": "Số vòng lặp tối đa"
+  },
+  "panel_efb8da8405": {
+    "message": "Ngăn vòng lặp tự động hoá chạy mất kiểm soát"
+  },
+  "panel_217a08135e": {
+    "message": "Phân tích DOM"
+  },
+  "panel_f57d34cd62": {
+    "message": "Tối ưu hoá việc xử lý phần tử trên trang"
+  },
+  "panel_f239d1c5e2": {
+    "message": "Giới hạn phần tử"
+  },
+  "panel_a0981cec31": {
+    "message": "Cân bằng giữa độ bao phủ và tốc độ"
+  },
+  "panel_44551744d4": {
+    "message": "Kích thước bộ nhớ đệm phần tử"
+  },
+  "panel_bc63ff6878": {
+    "message": "50 (Tối thiểu - trang đơn giản)"
+  },
+  "panel_6e13b13acc": {
+    "message": "100 (Nhẹ - trang thông thường)"
+  },
+  "panel_f5e5f028c7": {
+    "message": "200 (Tiêu chuẩn - nên dùng)"
+  },
+  "panel_51a4656787": {
+    "message": "500 (Nặng - SPA phức tạp)"
+  },
+  "panel_b497c0b77d": {
+    "message": "Tuỳ chỉnh..."
+  },
+  "panel_3bba622285": {
+    "message": "Lưu kết quả tra cứu phần tử vào bộ nhớ đệm để các truy vấn lặp lại nhanh hơn. Cao hơn = nhanh hơn trên trang phức tạp, tốn nhiều bộ nhớ hơn."
+  },
+  "panel_964b6d2feb": {
+    "message": "Số tác nhân đồng thời"
+  },
+  "panel_93bdf716dc": {
+    "message": "Số tác nhân chạy đồng thời tối đa"
+  },
+  "panel_05f46c29ed": {
+    "message": "Giới hạn đồng thời"
+  },
+  "panel_599bc7e4ae": {
+    "message": "Đặt lại về mức đề xuất (8)"
+  },
+  "panel_26f41aac5c": {
+    "message": "Phải nằm trong khoảng từ 1 đến 64"
+  },
+  "panel_dd39c865d3": {
+    "message": "0/8 đang hoạt động"
+  },
+  "panel_8b2e97f4e5": {
+    "message": "Số trình kích hoạt đồng thời"
+  },
+  "panel_1844d05c26": {
+    "message": "Số lượt theo dõi đồng thời tối đa của trình kích hoạt"
+  },
+  "panel_5aa4aff46c": {
+    "message": "Đặt lại về mặc định (8)"
+  },
+  "panel_4f6e909317": {
+    "message": "Hành vi tự động hoá"
+  },
+  "panel_87fb620509": {
+    "message": "Báo cáo thay đổi sau thao tác"
+  },
+  "panel_8807532414": {
+    "message": "Bản khác biệt nội tuyến trả về cùng mỗi thao tác"
+  },
+  "panel_5d2f08be69": {
+    "message": "Trả về báo cáo thay đổi sau thao tác (nên dùng)"
+  },
+  "panel_814f4c658e": {
+    "message": "Chạy lại phiên MCP"
+  },
+  "panel_d93120e9c3": {
+    "message": "Lịch sử cục bộ, chính xác tuyệt đối về các thao tác của tác nhân MCP"
+  },
+  "panel_e3d0d26ac8": {
+    "message": "Ghi lại phiên MCP để chạy lại"
+  },
+  "panel_8c338dcb22": {
+    "message": "Thời gian lưu giữ dữ liệu chạy lại MCP (ngày)"
+  },
+  "panel_a3a33e657a": {
+    "message": "Tối ưu hoá hiệu suất"
+  },
+  "panel_318ba4fefb": {
+    "message": "Bật các tính năng thông minh để cải thiện tốc độ và độ chính xác"
+  },
+  "panel_718ec50194": {
+    "message": "So sánh phần chênh lệch"
+  },
+  "panel_4df3ccd4f7": {
+    "message": "Chỉ gửi các thay đổi DOM sau lần quét đầu tiên (giảm 70-90% ngữ cảnh)"
+  },
+  "panel_386c10cfbb": {
+    "message": "Ưu tiên khung nhìn"
+  },
+  "panel_55b7c33a00": {
+    "message": "Tập trung vào các phần tử hiển thị để có kết quả nhanh hơn và phù hợp hơn"
+  },
+  "panel_6a63ec792f": {
+    "message": "Phản hồi trực quan"
+  },
+  "panel_d9db4fd5a6": {
+    "message": "Kiểm soát các chỉ báo trực quan trong quá trình tự động hoá"
+  },
+  "panel_882726c86c": {
+    "message": "Hiệu ứng làm nổi bật thao tác"
+  },
+  "panel_525c3926bb": {
+    "message": "Hiển thị viền sáng nhấp nháy quanh phần tử khi đang thực hiện thao tác"
+  },
+  "panel_b8c545e36f": {
+    "message": "Tiến trình các bước trong bảng điều khiển bên"
+  },
+  "panel_cd7487b136": {
+    "message": "Hiển thị các bước thao tác trong bảng điều khiển bên khi đang tự động hoá"
+  },
+  "panel_915c0ef81c": {
+    "message": "Quyền riêng tư và nhà phát triển"
+  },
+  "panel_02d7d5cfae": {
+    "message": "Nhập bằng giọng nói"
+  },
+  "panel_936f490e8e": {
+    "message": "Kiểm soát việc nhập bằng micrô trong bảng điều khiển bên của FSB"
+  },
+  "panel_92f7b96921": {
+    "message": "Bật tính năng nhập bằng giọng nói qua micrô"
+  },
+  "panel_e007c1f5fd": {
+    "message": "Đang kiểm tra quyền dùng micrô…"
+  },
+  "panel_7df7702416": {
+    "message": "Chrome quản lý quyền dùng micrô áp dụng cho toàn bộ tiện ích."
+  },
+  "panel_5e09a0b0eb": {
+    "message": "Bật micrô"
+  },
+  "panel_2c0acdeddf": {
+    "message": "Mở cài đặt Chrome"
+  },
+  "panel_d7de9cfa12": {
+    "message": "Tuỳ chọn cho nhà phát triển"
+  },
+  "panel_fef2fc10ae": {
+    "message": "Công cụ gỡ lỗi và khắc phục sự cố"
+  },
+  "panel_5f75368293": {
+    "message": "Chế độ gỡ lỗi"
+  },
+  "panel_64b2d259ae": {
+    "message": "Bật ghi nhật ký chi tiết trong console để khắc phục sự cố tự động hoá"
+  },
+  "panel_38d35a351e": {
+    "message": "Quyền riêng tư và đo từ xa"
+  },
+  "panel_21bf1bebea": {
+    "message": "Dữ liệu sử dụng ẩn danh"
+  },
+  "panel_451d787c00": {
+    "message": "Gửi dữ liệu sử dụng ẩn danh"
+  },
+  "panel_57f9a109d4": {
+    "message": "Số token đã dùng, tên ứng dụng khách MCP, số tác nhân đang hoạt động. Không có URL, câu lệnh hay DOM."
+  },
+  "panel_9ec9376910": {
+    "message": "Đọc toàn bộ chính sách →"
+  },
+  "panel_c9b3c38247": {
+    "message": "Tổng"
+  },
+  "panel_a69c4dece1": {
+    "message": "Lưu trữ"
+  },
+  "panel_ae65d09655": {
+    "message": "Dung lượng"
+  },
+  "panel_a039dfb962": {
+    "message": "Token"
+  },
+  "panel_4bc74b2135": {
+    "message": "Tác vụ"
+  },
+  "panel_2f36130ebc": {
+    "message": "Hợp nhất"
+  },
+  "panel_ddceb7adfd": {
+    "message": "Xoá tất cả"
+  },
+  "panel_f00611c47f": {
+    "message": "Được đề xuất tự động cho hệ thống của bạn. Phạm vi từ 1 đến 64. Thấp hơn = mức sử dụng tài nguyên dễ dự đoán; cao hơn = nhiều tác nhân chạy song song hơn. Việc giảm giá trị này khi có tác nhân đang chạy sẽ không loại bỏ các tác nhân đó; các yêu cầu chiếm chỗ mới vượt quá giới hạn mới sẽ bị từ chối (giữ nguyên quyền cho tác nhân hiện có)."
+  },
+  "panel_bfd6b0808c": {
+    "message": "Mặc định 8. Phạm vi từ 1 đến 64. Thấp hơn = mức sử dụng tài nguyên dễ dự đoán; cao hơn = nhiều lượt theo dõi song song hơn. Việc giảm giá trị này khi trình kích hoạt đang hoạt động sẽ không dừng các lượt theo dõi hiện có; các trình kích hoạt mới vượt quá giới hạn mới sẽ bị từ chối."
+  },
+  "panel_552aa7152b": {
+    "message": "Trả về bản khác biệt ngắn gọn mô tả những gì mỗi thao tác đã thay đổi, nhờ đó AI không cần đọc lại trang. Mặc định: bật."
+  },
+  "panel_15d535c04f": {
+    "message": "Thẻ chạy nền"
+  },
+  "panel_0affbc6d3d": {
+    "message": "Các thẻ của tác nhân mà bạn không xem"
+  },
+  "panel_1f63fab2a0": {
+    "message": "Giữ thẻ của tác nhân tiếp tục chạy trong nền (nên dùng)"
+  },
+  "panel_003cd9bd6c": {
+    "message": "Chrome ngừng hiển thị thẻ mà bạn không xem, vì vậy trang trong thẻ đó có thể bỏ sót nội dung và bỏ lỡ các lượt nhấp và lần nhấn phím. Khi bật tuỳ chọn này, FSB sẽ yêu cầu Chrome tiếp tục hiển thị các thẻ mà tác nhân đang làm việc, mà không đưa chúng lên phía trước. Thẻ sẽ trở lại trạng thái nghỉ vài phút sau thao tác cuối cùng của tác nhân. Mặc định: bật."
+  },
+  "panel_bb0522a484": {
+    "message": "Mặc định 30. Phạm vi từ 1 đến 365 ngày. Tuỳ chọn này chỉ tự động xoá các phiên chạy lại MCP đã hết hạn; cài đặt này không bao giờ xoá bớt lịch sử Lái tự động."
+  },
+  "panel_77f6039567": {
+    "message": "Hiển thị micrô trong bảng điều khiển bên và cho phép dùng tính năng nhận dạng giọng nói của trình duyệt hoặc OpenAI Whisper. Mặc định: tắt."
+  },
+  "panel_509f0b9d50": {
+    "message": "Tắt tính năng nhập bằng giọng nói sẽ khiến FSB ngừng dùng micrô của bạn, nhưng không thu hồi quyền đã lưu trong Chrome."
+  },
+  "panel_9f83a0b7bf": {
+    "message": "Bộ nhớ dài hạn học được từ các phiên tự động hoá trước đây"
+  },
+  "panel_76a6bcf157": {
+    "message": "Tự động phân tích"
+  },
+  "panel_50d0c5511b": {
+    "message": "Sự kiện"
+  },
+  "panel_9c11c99c77": {
+    "message": "Ngữ nghĩa"
+  },
+  "panel_2e3e91ffbd": {
+    "message": "Thủ tục"
+  },
+  "panel_ee6cfab445": {
+    "message": "Chi phí (30 ngày)"
+  },
+  "panel_bc01325482": {
+    "message": "Tất cả các loại"
+  },
+  "panel_96452046b5": {
+    "message": "Chưa có mục bộ nhớ nào được lưu. Các mục bộ nhớ được tự động trích xuất từ các phiên tự động hoá đã hoàn tất."
+  },
+  "panel_bb501d7877": {
+    "message": "Cộng đồng"
+  },
+  "panel_73cde2ba51": {
+    "message": "Thương mại điện tử và mua sắm"
+  },
+  "panel_8dfdbc2ef4": {
+    "message": "Mạng xã hội"
+  },
+  "panel_6c335e2a76": {
+    "message": "Tài chính và giao dịch"
+  },
+  "panel_822c302ddc": {
+    "message": "Du lịch và đặt chỗ"
+  },
+  "panel_7b1b7b315b": {
+    "message": "Nền tảng email"
+  },
+  "panel_cbb811ada2": {
+    "message": "Nền tảng lập trình"
+  },
+  "panel_c47f423a0a": {
+    "message": "Nghề nghiệp và tìm việc"
+  },
+  "panel_08cf7301b0": {
+    "message": "Nền tảng trò chơi"
+  },
+  "panel_2d995d5860": {
+    "message": "Công cụ năng suất"
+  },
+  "panel_95bfe584eb": {
+    "message": "Thiết kế và bảng trắng"
+  },
+  "panel_d9dae78103": {
+    "message": "Trò chơi"
+  },
+  "panel_d357175cfe": {
+    "message": "Đa phương tiện"
+  },
+  "panel_6eb00b4b26": {
+    "message": "Âm nhạc"
+  },
+  "panel_69752f2313": {
+    "message": "Tin tức"
+  },
+  "panel_71bf90935f": {
+    "message": "Tham khảo"
+  },
+  "panel_9b1f5daf0a": {
+    "message": "Thể thao"
+  },
+  "panel_0a035c2b85": {
+    "message": "Công cụ tiện ích"
+  },
+  "panel_4b7ef9d8cd": {
+    "message": "Theo dõi hoạt động tự động hoá và khắc phục sự cố"
+  },
+  "panel_65e5078378": {
+    "message": "Xoá nhật ký"
+  },
+  "panel_5ddbf16ab1": {
+    "message": "Xuất nhật ký"
+  },
+  "panel_03f1acb9e6": {
+    "message": "Tất cả nhật ký"
+  },
+  "panel_ee585cc4bd": {
+    "message": "Chỉ lỗi"
+  },
+  "panel_0b3ff2c6ee": {
+    "message": "Cảnh báo và lỗi"
+  },
+  "panel_2d9e112fc2": {
+    "message": "Thông tin trở lên"
+  },
+  "panel_122df75095": {
+    "message": "Đã tải xong Bảng điều khiển FSB"
+  },
+  "panel_edeead3f19": {
+    "message": "Lịch sử phiên"
+  },
+  "panel_7a28e26099": {
+    "message": "Xoá tất cả phiên"
+  },
+  "panel_600cf8138b": {
+    "message": "Chưa có phiên nào được ghi lại. Hãy chạy một tác vụ tự động hoá để xem nhật ký phiên tại đây."
+  },
+  "panel_e38737d4e5": {
+    "message": "Công cụ gỡ lỗi số liệu phân tích"
+  },
+  "panel_c0b1dd0e52": {
+    "message": "Kiểm tra và xác minh việc thu thập dữ liệu phân tích"
+  },
+  "panel_bc93dddbb3": {
+    "message": "Kiểm tra tính năng theo dõi token"
+  },
+  "panel_4267998cbe": {
+    "message": "Xem dữ liệu lưu trữ"
+  },
+  "panel_056a9215e5": {
+    "message": "Xoá dữ liệu phân tích"
+  },
+  "panel_2ed2274015": {
+    "message": "Xuất dữ liệu"
+  },
+  "panel_a239457076": {
+    "message": "Kết quả gỡ lỗi:"
+  },
+  "panel_38b6a17864": {
+    "message": "Đồng ý và kiểm tra"
+  },
+  "panel_94ef5e0fd6": {
+    "message": "Giá trị mặc định bên dưới áp dụng cho mọi trang web mà bạn chưa định cấu hình; danh sách theo từng nguồn gốc cho phép bạn chọn không tham gia đối với từng trang web."
+  },
+  "panel_6e133ee86d": {
+    "message": "Mặc định cho trang web mới"
+  },
+  "panel_9693a6dbf3": {
+    "message": "Các dịch vụ tài chính và chính phủ luôn bị chặn bất kể cài đặt này. Mặc định khi phát hành là \"Tự động\"; hãy đặt thành \"Tắt\" để khôi phục chế độ chọn tham gia nghiêm ngặt."
+  },
+  "panel_01914d2038": {
+    "message": "Sự đồng ý theo từng nguồn gốc"
+  },
+  "panel_96db3ff001": {
+    "message": "Mọi trang web đều theo giá trị mặc định ở trên trừ khi bạn ghi đè tại đây. Đặt một trang web thành \"Tắt\" để FSB ngừng thao tác trên trang đó."
+  },
+  "panel_48cfb671aa": {
+    "message": "Chưa có trang web nào. Mọi trang web mà FSB thao tác đều xuất hiện ở đây để bạn có thể đặt thành \"Tắt\" (chọn không tham gia). Các trang web mới theo giá trị mặc định ở trên."
+  },
+  "panel_2c64c030d4": {
+    "message": "Nhạy cảm"
+  },
+  "panel_18f2a0947f": {
+    "message": "Đã chặn"
+  },
+  "panel_5f351832fd": {
+    "message": "Cho phép lệnh gọi thay đổi dữ liệu (ghi)"
+  },
+  "panel_45a8c38cdf": {
+    "message": "Siêu dữ liệu tương thích cho POST/PUT/PATCH/DELETE. Ở chế độ \"Tự động\", FSB có thể đọc và ghi trên các nguồn gốc không bị chặn."
+  },
+  "panel_87b1794408": {
+    "message": "Yêu cầu đang chờ"
+  },
+  "panel_0334c4fb39": {
+    "message": "0 đang chờ"
+  },
+  "panel_10fd874b68": {
+    "message": "ghi"
+  },
+  "panel_47751f88ed": {
+    "message": "Nhật ký kiểm tra"
+  },
+  "panel_818cb91030": {
+    "message": "Xuất nhật ký"
+  },
+  "panel_533e26bdcc": {
+    "message": "Xoá nhật ký"
+  },
+  "panel_33b93476cf": {
+    "message": "Thời gian"
+  },
+  "panel_d3e1c5f8a6": {
+    "message": "Nguồn gốc"
+  },
+  "panel_5faf58a69d": {
+    "message": "Khả năng"
+  },
+  "panel_52a0f9b65b": {
+    "message": "Phương thức"
+  },
+  "panel_bce87826df": {
+    "message": "Tác động phụ"
+  },
+  "panel_d37e0cd00f": {
+    "message": "Sự đồng ý"
+  },
+  "panel_4e80abb5b1": {
+    "message": "Kết quả"
+  },
+  "panel_5934628d0f": {
+    "message": "Chính sách pháp lý và dịch vụ"
+  },
+  "panel_fea0aab06e": {
+    "message": "Đọc lập trường pháp lý →"
+  },
+  "panel_4fc14539b2": {
+    "message": "Xem các dịch vụ bị chặn →"
+  },
+  "panel_efc0b9cac2": {
+    "message": "Chính sách quyền riêng tư →"
+  },
+  "panel_bfe73827c5": {
+    "message": "Bật tự động đăng nhập"
+  },
+  "panel_bbf6a83734": {
+    "message": "Kho thông tin đăng nhập"
+  },
+  "panel_07dd5f0064": {
+    "message": "Đang kiểm tra trạng thái kho..."
+  },
+  "panel_50b231118c": {
+    "message": "Khoá kho"
+  },
+  "panel_ac22d297f8": {
+    "message": "Chọn độ dài mã PIN"
+  },
+  "panel_3e785bbc44": {
+    "message": "4 chữ số"
+  },
+  "panel_7856e511a2": {
+    "message": "6 chữ số"
+  },
+  "panel_f246c76813": {
+    "message": "Nhập mã PIN"
+  },
+  "panel_4fa10c7baa": {
+    "message": "Xác nhận mã PIN"
+  },
+  "panel_73134c8143": {
+    "message": "Thiết lập kho"
+  },
+  "panel_872ac152d2": {
+    "message": "Nhập mã PIN để mở khoá"
+  },
+  "panel_b41986e3f5": {
+    "message": "Mở khoá kho"
+  },
+  "panel_c1dc92c680": {
+    "message": "Thêm mới"
+  },
+  "panel_35d74dfd8d": {
+    "message": "Thêm thông tin đăng nhập"
+  },
+  "panel_85a85dc9a2": {
+    "message": "Trang web / Miền"
+  },
+  "panel_657144f3f7": {
+    "message": "Tên người dùng / Email"
+  },
+  "panel_e7cf3ef4f1": {
+    "message": "Mật khẩu"
+  },
+  "panel_6239b93e96": {
+    "message": "Ghi chú (không bắt buộc)"
+  },
+  "panel_9caa27b9d0": {
+    "message": "Cho phép dùng thông tin đăng nhập này trên các miền con"
+  },
+  "panel_8816182605": {
+    "message": "Ví dụ: thông tin đăng nhập được lưu cho"
+  },
+  "panel_eb1c90412b": {
+    "message": "cũng có thể được dùng trên"
+  },
+  "panel_195ab9772f": {
+    "message": "Bật phương thức thanh toán đã lưu"
+  },
+  "panel_b45d64e4a3": {
+    "message": "Phương thức thanh toán đã lưu"
+  },
+  "panel_a92743920d": {
+    "message": "Đang kiểm tra trạng thái phương thức thanh toán..."
+  },
+  "panel_bbc3d7eb41": {
+    "message": "Khoá phương thức thanh toán"
+  },
+  "panel_24e06db48e": {
+    "message": "Mở phần mật khẩu"
+  },
+  "panel_186f818f5f": {
+    "message": "Mở khoá phương thức thanh toán đã lưu"
+  },
+  "panel_82f87079c6": {
+    "message": "Thêm thẻ thanh toán"
+  },
+  "panel_b610b1ecca": {
+    "message": "Thêm phương thức thanh toán"
+  },
+  "panel_7cbcb92acd": {
+    "message": "Biệt hiệu (không bắt buộc)"
+  },
+  "panel_85dfa9ba97": {
+    "message": "Hiển thị trong trình chọn thẻ thanh toán và danh sách thẻ đã lưu."
+  },
+  "panel_d6bc26851d": {
+    "message": "Tên chủ thẻ"
+  },
+  "panel_4566e068a2": {
+    "message": "Số thẻ"
+  },
+  "panel_b764cdc0ea": {
+    "message": "Không xác định"
+  },
+  "panel_25ec19a82f": {
+    "message": "Thương hiệu thẻ được phát hiện tự động khi bạn nhập."
+  },
+  "panel_43533009b2": {
+    "message": "Tháng hết hạn"
+  },
+  "panel_310ca503ef": {
+    "message": "Tháng"
+  },
+  "panel_ca7aaef8c5": {
+    "message": "Năm hết hạn"
+  },
+  "panel_8a944d3d0e": {
+    "message": "Tên thanh toán"
+  },
+  "panel_1b77352e0b": {
+    "message": "Địa chỉ thanh toán, dòng 1"
+  },
+  "panel_ff2bc02380": {
+    "message": "Địa chỉ thanh toán, dòng 2 (không bắt buộc)"
+  },
+  "panel_fc33f73246": {
+    "message": "Thành phố"
+  },
+  "panel_9630a4b030": {
+    "message": "Bang / Khu vực"
+  },
+  "panel_8198b202a8": {
+    "message": "Mã bưu chính"
+  },
+  "panel_701d021d08": {
+    "message": "Quốc gia"
+  },
+  "panel_d00eca1bae": {
+    "message": "Bắt đầu sử dụng"
+  },
+  "panel_c772928cb0": {
+    "message": "Tìm hiểu kiến thức cơ bản về tự động hoá trình duyệt với FSB"
+  },
+  "panel_584aa47f13": {
+    "message": "Truy cập trang web"
+  },
+  "panel_b50c780ec8": {
+    "message": "Thiết lập có hướng dẫn"
+  },
+  "panel_01c470e51f": {
+    "message": "Thiết lập lại"
+  },
+  "panel_c205924de0": {
+    "message": "Tài liệu"
+  },
+  "panel_ed16cec106": {
+    "message": "Xem kho mã"
+  },
+  "panel_4c4a152a2b": {
+    "message": "Hỗ trợ và câu hỏi thường gặp"
+  },
+  "panel_7302582a6f": {
+    "message": "Mở trang hỗ trợ"
+  },
+  "panel_d4a48a753a": {
+    "message": "Thiết lập MCP"
+  },
+  "panel_2df575344e": {
+    "message": "Xem hướng dẫn MCP"
+  },
+  "panel_506ff39462": {
+    "message": "Chính sách quyền riêng tư"
+  },
+  "panel_377733b622": {
+    "message": "Xem chính sách quyền riêng tư"
+  },
+  "panel_666067dd37": {
+    "message": "Vấn đề"
+  },
+  "panel_cf82dd02e8": {
+    "message": "Xem vấn đề"
+  },
+  "panel_bc47da663d": {
+    "message": "Mã nguồn"
+  },
+  "panel_6209d4d395": {
+    "message": "Xem trên GitHub"
+  },
+  "panel_bd4702c187": {
+    "message": "Ghi chú phát hành"
+  },
+  "panel_1705ccc5a5": {
+    "message": "Xem các bản phát hành"
+  },
+  "panel_c011d6097b": {
+    "message": "Giấy phép"
+  },
+  "panel_b392d33f2e": {
+    "message": "Xem giấy phép"
+  },
+  "panel_a4b17bc7db": {
+    "message": "Bạn có thay đổi chưa lưu"
+  },
+  "panel_8e0f9288e2": {
+    "message": "Cách FSB xử lý một trang web mà bạn chưa định cấu hình. Chế độ \"Tự động\" cho phép FSB gọi API đã xác thực của bất kỳ trang web nào không bị chặn (cả đọc và ghi). Chế độ \"Tắt\" yêu cầu bạn bật từng trang web trước. Chế độ \"Yêu cầu\" đưa một yêu cầu vào hàng chờ để bạn phê duyệt."
+  },
+  "panel_811f8544eb": {
+    "message": "Các yêu cầu đang chờ bạn quyết định. Khi bạn chấp thuận một yêu cầu, bên gọi có thể thử lại; FSB không bao giờ hành động khi chưa có sự phê duyệt của bạn."
+  },
+  "panel_b04eb08367": {
+    "message": "Không có yêu cầu nào đang chờ. Khi một công cụ cần sự đồng ý của bạn, yêu cầu sẽ xuất hiện ở đây. Bạn cũng có thể cấp quyền truy cập trước từ danh sách ở trên."
+  },
+  "panel_1fdd802663": {
+    "message": "Nhật ký các lệnh gọi khả năng, đã che thông tin và chỉ cho phép ghi thêm. FSB không bao giờ lưu trữ đối số, mã thông báo, cookie hay nội dung phản hồi."
+  },
+  "panel_787513f4fd": {
+    "message": "Chưa có mục nhật ký kiểm tra nào. Các lệnh gọi khả năng sẽ được ghi lại ở đây sau khi bạn cho phép một nguồn gốc. Các mục đều được che thông tin và chỉ được lưu trữ cục bộ."
+  },
+  "panel_323d6ff1f1": {
+    "message": "Lập trường về tự động hoá của FSB, thời gian lưu giữ nhật ký kiểm tra và mô hình đồng ý được mô tả trong LEGAL.md. Một số nguồn gốc bị chặn tự động hoá theo danh sách chặn của dịch vụ."
+  },
+  "panel_e31b2a3d3f": {
+    "message": "Quản lý thông tin đăng nhập đã lưu và kho thông tin đăng nhập dùng chung để hỗ trợ đăng nhập"
+  },
+  "panel_93f508370d": {
+    "message": "Khi bật, FSB sẽ phát hiện trang đăng nhập và đề xuất tự động đăng nhập bằng thông tin đăng nhập đã lưu"
+  },
+  "panel_10f7c25d31": {
+    "message": "Chọn mã PIN để bảo vệ thông tin đăng nhập đã lưu. Thông tin đăng nhập cũ hiện có sẽ được tự động chuyển sang."
+  },
+  "panel_50c3db852a": {
+    "message": "Mở khoá để xem, chỉnh sửa, tự động điền hoặc lưu mật khẩu."
+  },
+  "panel_b6680d54b2": {
+    "message": "Kho đã được mở khoá cho phiên trình duyệt này. Thông tin đăng nhập đã lưu hiển thị ở bên dưới."
+  },
+  "panel_8d5ab0fe44": {
+    "message": "Tính năng tự động đăng nhập hiện đang tắt. Bạn vẫn có thể quản lý thông tin đăng nhập đã lưu ở đây, nhưng FSB sẽ không tự động dùng hoặc lưu thông tin đăng nhập cho đến khi bạn bật tính năng này."
+  },
+  "panel_c533cc0b87": {
+    "message": "Chưa có thông tin đăng nhập nào được lưu. Thông tin đăng nhập sẽ được tự động lưu khi bạn đăng nhập trong quá trình tự động hoá, hoặc bạn có thể tự thêm."
+  },
+  "panel_0153e2da59": {
+    "message": "Nhập miền của trang web (ví dụ: github.com, mail.google.com)"
+  },
+  "panel_83c6ad5aef": {
+    "message": "Quản lý thẻ thanh toán đã lưu để hỗ trợ thanh toán. Phương thức thanh toán dùng chung kho thông tin đăng nhập đã định cấu hình trong mục Mật khẩu."
+  },
+  "panel_ff7378d58d": {
+    "message": "Khi bật, FSB có thể đề xuất điền thẻ thanh toán đã lưu trên trang thanh toán. FSB không bao giờ tự động thực hiện bước thanh toán cuối cùng."
+  },
+  "panel_7d1624ea92": {
+    "message": "Hãy mở khoá kho thông tin đăng nhập trước khi quản lý phương thức thanh toán đã lưu."
+  },
+  "panel_ad5f8e8263": {
+    "message": "Nhập mã PIN của kho để mở khoá phương thức thanh toán"
+  },
+  "panel_2035e1f48d": {
+    "message": "Thẻ thanh toán đã lưu dùng cùng một kho được mã hoá nhưng cần mở khoá riêng trước khi điền thông tin thanh toán trong phiên trình duyệt này."
+  },
+  "panel_0ec4dc2534": {
+    "message": "Phương thức thanh toán đã lưu đã được mở khoá cho phiên trình duyệt này. FSB có thể đề xuất điền thẻ thanh toán đã lưu trên các trang thanh toán được phát hiện, nhưng sẽ không bao giờ tự động thực hiện bước thanh toán cuối cùng."
+  },
+  "panel_5d38d8a7cf": {
+    "message": "Tính năng phương thức thanh toán đã lưu hiện đang tắt. Bạn vẫn có thể quản lý thẻ thanh toán đã lưu ở đây, nhưng FSB sẽ không đề xuất dùng các thẻ này khi thanh toán cho đến khi bạn bật tính năng này."
+  },
+  "panel_2fd67f06e0": {
+    "message": "Chưa có phương thức thanh toán nào được lưu. Hãy thêm thẻ thanh toán ở đây để FSB có thể đề xuất thẻ đó trên trang thanh toán sau khi bạn mở khoá quyền truy cập thanh toán."
+  },
+  "panel_928895f662": {
+    "message": "Mã CVV và dữ liệu hồ sơ thanh toán được lưu trữ ở dạng mã hoá trong kho cục bộ của bạn. Hãy xem lại mức độ bảo mật của thiết bị trước khi dùng tính năng này."
+  },
+  "panel_39d561254a": {
+    "message": "Lưu thẻ"
+  },
+  "panel_e4d896bcce": {
+    "message": "Nhận trợ giúp và tìm hiểu thêm về các tính năng của FSB"
+  },
+  "panel_32623395c6": {
+    "message": "Thực hiện lại phần hướng dẫn thiết lập ban đầu để thay đổi nhà cung cấp hoặc thiết lập MCP"
+  },
+  "panel_db4cec18bf": {
+    "message": "Tài liệu đầy đủ và hướng dẫn thiết lập cho FSB"
+  },
+  "panel_63dfe63d28": {
+    "message": "Xem các câu hỏi thường gặp và khắc phục sự cố kết nối phổ biến"
+  },
+  "panel_d2286811e6": {
+    "message": "Kết nối các ứng dụng khách MCP như Claude Code và Cursor, rồi kiểm tra bằng lệnh chẩn đoán doctor"
+  },
+  "panel_71b36c0b35": {
+    "message": "Tìm hiểu cách FSB xử lý và lưu trữ dữ liệu"
+  },
+  "panel_476481e410": {
+    "message": "Báo cáo lỗi, đề xuất tính năng và theo dõi tiến độ phát triển"
+  },
+  "panel_89b47ad370": {
+    "message": "Xem mã nguồn và đóng góp vào quá trình phát triển FSB"
+  },
+  "panel_f775bb5cbf": {
+    "message": "Xem những điểm mới và thay đổi trong từng bản phát hành FSB"
+  },
+  "panel_8abc0aef4e": {
+    "message": "FSB là mã nguồn mở theo giấy phép MIT"
+  },
+  "panel_e235f8135c": {
+    "message": "Tham gia cùng những người dùng FSB khác và theo dõi để nhận thông tin cập nhật"
+  },
+  "panel_53e5555e9a": {
+    "message": "Lưu trữ cục bộ dữ liệu chạy lại, đồng thời che các trường chứa bí mật và dữ liệu nhập nhạy cảm. Văn bản nhập thông thường và kết quả thao tác vẫn có sẵn để chạy lại. Ứng dụng khách MCP có thể lưu một mục bộ nhớ tác vụ cục bộ bằng cách cung cấp bản tóm tắt không chứa bí mật về việc hoàn thành, hoàn thành một phần hoặc thất bại; không có lệnh gọi riêng nào tới nhà cung cấp AI. Khi tắt tuỳ chọn này, việc ghi lại MCP trong tương lai sẽ dừng và mọi bản ghi đang mở sẽ được lưu. Lịch sử chạy lại MCP hiện có lưu tối đa 50 phiên gần đây nhất, và không phiên nào được giữ lâu hơn thời gian lưu giữ đã định cấu hình. Lịch sử Lái tự động không bị ảnh hưởng."
+  },
+  "panel_65b7096b6d": {
+    "message": "Không được phép tự động hoá đối với nguồn gốc này. "
+  },
+  "panel_d50f8b527c": {
+    "message": "Nguồn gốc nhạy cảm. Các lệnh gọi khả năng có thể chạy ở chế độ \"Tự động\"; việc khám phá bằng cách ghi lại lưu lượng mạng vẫn cần xác nhận."
+  },
+  "panel_47d2a515ef": {
+    "message": "Đang tải..."
+  },
+  "panel_90e89ecfe7": {
+    "message": "Tải 500 sự kiện tiếp theo"
+  },
+  "panel_935f2565d7": {
+    "message": "Thử tải sự kiện lần nữa"
+  },
+  "panel_4eee87e82f": {
+    "message": "Không thể kết nối với dịch vụ kho"
+  },
+  "panel_08bf951eda": {
+    "message": "Chưa thiết lập kho. Hãy tạo một kho để bảo vệ thông tin đăng nhập đã lưu."
+  },
+  "panel_949bcb5f38": {
+    "message": "Kho đã khoá."
+  },
+  "panel_30cef3bfb8": {
+    "message": "Kho đã được mở khoá cho phiên này."
+  },
+  "panel_05dc3c4c0a": {
+    "message": "Lỗi khi kiểm tra trạng thái kho."
+  },
+  "panel_890a216b7c": {
+    "message": "Đang mở khoá..."
+  },
+  "panel_def70944c9": {
+    "message": "Đang tạo..."
+  },
+  "panel_93ad91e855": {
+    "message": "Hãy mở khoá kho thông tin đăng nhập trước."
+  },
+  "panel_8221f05f8b": {
+    "message": "Phương thức thanh toán đã khoá."
+  },
+  "panel_0b4ba676b0": {
+    "message": "Phương thức thanh toán đã được mở khoá cho phiên này."
+  },
+  "panel_b82d31b688": {
+    "message": "Lỗi khi kiểm tra trạng thái thanh toán."
+  },
+  "panel_b197ab1d9b": {
+    "message": "Hãy đặt mã PIN cho kho trong mục Mật khẩu trước."
+  },
+  "panel_160419ae70": {
+    "message": "Phương thức thanh toán đã được mở khoá."
+  },
+  "panel_6c02a28421": {
+    "message": "Đang kiểm tra..."
+  },
+  "panel_22965568d2": {
+    "message": "Đã kết nối"
+  },
+  "panel_031a8f0f65": {
+    "message": "Không thành công"
+  },
+  "panel_d03fd96d28": {
+    "message": "Chọn một mô hình đã tải..."
+  },
+  "panel_e189657f5a": {
+    "message": "Không có mô hình nào phù hợp"
+  },
+  "entry_step": {
+    "message": "Bước $CURRENT$/$TOTAL$",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_label_welcome": {
+    "message": "Chào mừng"
+  },
+  "entry_label_path": {
+    "message": "Lộ trình"
+  },
+  "entry_label_mcp": {
+    "message": "MCP"
+  },
+  "entry_label_provider": {
+    "message": "Nhà cung cấp"
+  },
+  "entry_label_apikey": {
+    "message": "Khoá API"
+  },
+  "entry_label_setup": {
+    "message": "Thiết lập"
+  },
+  "entry_label_pin": {
+    "message": "Ghim"
+  },
+  "entry_label_done": {
+    "message": "Xong"
+  },
+  "entry_future_lead": {
+    "message": "Tương lai của"
+  },
+  "entry_future_word": {
+    "message": "duyệt web"
+  },
+  "entry_future_tail": {
+    "message": "tự chủ."
+  },
+  "entry_welcome_sub": {
+    "message": "Bạn đã lựa chọn đúng. Các tác nhân của bạn sắp được trải nghiệm bộ máy duyệt web tự chủ tốt nhất mà chúng từng gặp. Độ chính xác thuần tuý từ DOM, không dựa vào hình ảnh, không phỏng đoán. Chúng sẽ không bao giờ quay lại cảnh nhấp chuột mò mẫm nữa."
+  },
+  "entry_feat_api": {
+    "message": "API trực tiếp"
+  },
+  "entry_feat_api_sub": {
+    "message": "Giao tiếp với ứng dụng, không chỉ nhấp chuột"
+  },
+  "entry_feat_guides": {
+    "message": "Hơn 130 hướng dẫn"
+  },
+  "entry_feat_guides_sub": {
+    "message": "Thuộc 17 danh mục"
+  },
+  "entry_feat_tools": {
+    "message": "71 công cụ MCP"
+  },
+  "entry_feat_tools_sub": {
+    "message": "Từ tác nhân của bạn"
+  },
+  "entry_get_started": {
+    "message": "Bắt đầu"
+  },
+  "entry_skip_setup": {
+    "message": "Tạm bỏ qua thiết lập"
+  },
+  "entry_pick_path": {
+    "message": "Chọn lộ trình của bạn"
+  },
+  "entry_how_run": {
+    "message": "Bạn muốn chạy FSB theo cách nào?"
+  },
+  "entry_two_ways": {
+    "message": "Có hai cách để bắt đầu. Hãy thiết lập một cách ngay bây giờ và thêm cách còn lại bất cứ lúc nào trong Cài đặt."
+  },
+  "entry_agent": {
+    "message": "Tác nhân"
+  },
+  "entry_recommended": {
+    "message": "Đề xuất"
+  },
+  "entry_agent_desc": {
+    "message": "Kết nối Claude Code, Codex, Cursor hoặc một ứng dụng khách MCP khác với hồ sơ trình duyệt mà bạn đang dùng."
+  },
+  "entry_in_browser": {
+    "message": "Trong trình duyệt này"
+  },
+  "entry_byok": {
+    "message": "BYOK"
+  },
+  "entry_byok_desc": {
+    "message": "Trò chuyện với FSB trong bảng điều khiển bên. Dùng khoá riêng của bạn từ xAI, Anthropic hoặc Google, hoặc chạy một mô hình cục bộ mà không cần khoá."
+  },
+  "entry_most_people": {
+    "message": "Hầu hết mọi người bắt đầu với MCP, cách nhanh nhất và tiết kiệm nhất để dùng FSB."
+  },
+  "entry_skip_mcp": {
+    "message": "Chuyển sang MCP"
+  },
+  "entry_mcp_eyebrow": {
+    "message": "Lộ trình đề xuất / MCP"
+  },
+  "entry_install_h": {
+    "message": "Cài đặt máy chủ MCP của FSB"
+  },
+  "entry_one_command": {
+    "message": "Chỉ một lệnh. Chọn tác nhân của bạn. FSB tự động đăng ký. Không cần khoá API."
+  },
+  "entry_one_command_short": {
+    "message": "Chỉ một lệnh. Chọn tác nhân của bạn."
+  },
+  "entry_copy_command": {
+    "message": "Sao chép lệnh"
+  },
+  "entry_copy_install": {
+    "message": "Sao chép lệnh cài đặt"
+  },
+  "entry_mcp_1a": {
+    "message": "Chạy lệnh trong cửa sổ dòng lệnh."
+  },
+  "entry_mcp_1b": {
+    "message": "Di chuột lên nút Sao chép"
+  },
+  "entry_mcp_1c": {
+    "message": "để chọn một ứng dụng khách cụ thể."
+  },
+  "entry_mcp_2a": {
+    "message": "FSB tự ghi thông tin của mình vào cấu hình MCP của tác nhân."
+  },
+  "entry_mcp_2b": {
+    "message": "71 công cụ"
+  },
+  "entry_mcp_2c": {
+    "message": ", không cần sửa JSON thủ công."
+  },
+  "entry_mcp_3": {
+    "message": "Hãy yêu cầu tác nhân duyệt web. Tác nhân sẽ điều khiển bộ máy DOM của FSB thay bạn."
+  },
+  "entry_agents_card_name": {
+    "message": "Bạn đang chạy một tác nhân hoạt động liên tục?"
+  },
+  "entry_agents_card_desc": {
+    "message": "Grok Bot, Muse, Dots, OpenClaw và Hermes cũng điều khiển FSB qua MCP. Xem cách thực hiện trên trang Tác nhân."
+  },
+  "entry_clawhub_lead": {
+    "message": "Bạn dùng OpenClaw hoặc Hermes? Cách nhanh nhất là dùng"
+  },
+  "entry_clawhub_link": {
+    "message": "kỹ năng FSB trên ClawHub"
+  },
+  "entry_prefer_key": {
+    "message": "Bạn muốn dùng khoá riêng?"
+  },
+  "entry_byok_eyebrow": {
+    "message": "Trong trình duyệt / BYOK"
+  },
+  "entry_choose_provider": {
+    "message": "Chọn nhà cung cấp AI"
+  },
+  "entry_dont_need": {
+    "message": "Bạn đang dùng tác nhân MCP?"
+  },
+  "entry_best_way": {
+    "message": "Các công cụ trình duyệt trực tiếp dùng mô hình trong ứng dụng khách MCP của bạn."
+  },
+  "entry_setup_mcp": {
+    "message": "Kết nối tác nhân"
+  },
+  "entry_once_key": {
+    "message": "Sau khi bạn đặt khoá, FSB sẽ tự động liệt kê mọi mô hình văn bản hiện có."
+  },
+  "entry_key_heading": {
+    "message": "Thêm khoá $NAME$ của bạn",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_optional": {
+    "message": "Bước này không bắt buộc."
+  },
+  "entry_shines": {
+    "message": "Ứng dụng khách MCP của bạn cung cấp mô hình cho các lệnh gọi trình duyệt trực tiếp."
+  },
+  "entry_skip_use_mcp": {
+    "message": "Bỏ qua và dùng MCP"
+  },
+  "entry_checking": {
+    "message": "Đang kiểm tra..."
+  },
+  "entry_continue": {
+    "message": "Tiếp tục"
+  },
+  "entry_almost": {
+    "message": "Sắp xong rồi"
+  },
+  "entry_pin_h": {
+    "message": "Ghim FSB để mở chỉ với một lần nhấp"
+  },
+  "entry_pin_sub": {
+    "message": "Đó là bước duy nhất. Các quyền của FSB sẽ tự động bật ngay khi Chrome cài đặt tiện ích. Bạn không cần bật tắt gì cả."
+  },
+  "entry_other_ext": {
+    "message": "Tiện ích khác"
+  },
+  "entry_pinned": {
+    "message": "Đã ghim FSB"
+  },
+  "entry_ive_pinned": {
+    "message": "Tôi đã ghim FSB"
+  },
+  "entry_skip_step": {
+    "message": "Bỏ qua bước này"
+  },
+  "entry_all_set": {
+    "message": "Bạn đã thiết lập xong."
+  },
+  "entry_ready_sub": {
+    "message": "FSB đã sẵn sàng. Đây là thiết lập của bạn. Bạn có thể thay đổi mọi thứ sau trong Cài đặt."
+  },
+  "entry_running": {
+    "message": "FSB đang chạy"
+  },
+  "entry_open": {
+    "message": "Mở FSB"
+  },
+  "entry_more": {
+    "message": "Luôn có nhiều điều hơn nữa để khám phá về FSB. Hãy xem trong"
+  },
+  "entry_control_panel": {
+    "message": "Bảng điều khiển"
+  },
+  "entry_docs": {
+    "message": "Tài liệu"
+  },
+  "entry_back": {
+    "message": "Quay lại"
+  },
+  "entry_sum_setup": {
+    "message": "Thiết lập"
+  },
+  "entry_sum_mcp": {
+    "message": "Máy chủ MCP"
+  },
+  "entry_sum_command": {
+    "message": "Lệnh"
+  },
+  "entry_sum_tools": {
+    "message": "Công cụ"
+  },
+  "entry_sum_68": {
+    "message": "Có sẵn 71"
+  },
+  "entry_sum_access": {
+    "message": "Quyền truy cập"
+  },
+  "entry_sum_granted": {
+    "message": "Được cấp khi cài đặt"
+  },
+  "entry_sum_version": {
+    "message": "Phiên bản"
+  },
+  "entry_sum_byok": {
+    "message": "BYOK trong trình duyệt"
+  },
+  "entry_sum_provider": {
+    "message": "Nhà cung cấp"
+  },
+  "entry_sum_apikey": {
+    "message": "Khoá API"
+  },
+  "entry_sum_none": {
+    "message": "Chưa định cấu hình"
+  },
+  "entry_sum_tip": {
+    "message": "Mẹo"
+  },
+  "entry_sum_finish": {
+    "message": "Hoàn tất thiết lập trong Cài đặt"
+  },
+  "entry_free_tier": {
+    "message": "Gói miễn phí"
+  },
+  "entry_local_nokey": {
+    "message": "Cục bộ / Không cần khoá"
+  },
+  "entry_all_clients": {
+    "message": "Tất cả ứng dụng khách"
+  },
+  "entry_discovering": {
+    "message": "Đang dò tìm các mô hình trò chuyện đã tải..."
+  },
+  "entry_waiting_url": {
+    "message": "Đang chờ URL máy chủ ổn định..."
+  },
+  "entry_choose_model": {
+    "message": "Chọn một mô hình đã tải..."
+  },
+  "entry_paste_key": {
+    "message": "Dán khoá API $NAME$ của bạn",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_toggle_key": {
+    "message": "Hiện/ẩn khoá"
+  },
+  "entry_key_valid": {
+    "message": "Khoá kết thúc bằng $LAST$ là hợp lệ",
+    "placeholders": {
+      "last": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_key_required": {
+    "message": "Cần có khoá API $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_discovering_models": {
+    "message": "Đang dò tìm mô hình..."
+  },
+  "entry_no_models": {
+    "message": "Không có mô hình tương thích nào"
+  },
+  "entry_get_key": {
+    "message": "Lấy khoá của bạn từ"
+  },
+  "entry_stored_locally": {
+    "message": "được lưu cục bộ trong trình duyệt của bạn."
+  },
+  "entry_paste_clip": {
+    "message": "Dán từ bảng nhớ tạm"
+  },
+  "entry_unlock_title": {
+    "message": "Mở khoá FSB"
+  },
+  "entry_unlock_h": {
+    "message": "Mở khoá kho"
+  },
+  "entry_unlock_sub": {
+    "message": "Nhập mã PIN để mở khoá"
+  },
+  "entry_unlock": {
+    "message": "Mở khoá"
+  },
+  "entry_unlocking": {
+    "message": "Đang mở khoá..."
+  },
+  "entry_unlock_failed": {
+    "message": "Không mở khoá được"
+  },
+  "entry_no_vault": {
+    "message": "Chưa thiết lập kho. Hãy chạy thiết lập trước."
+  },
+  "entry_bad_pin": {
+    "message": "Mã PIN không chính xác"
+  },
+  "entry_comm_error": {
+    "message": "Lỗi giao tiếp. Hãy thử lại."
+  },
+  "entry_first_setup": {
+    "message": "Lần đầu sử dụng? Chạy thiết lập"
+  },
+  "entry_mic_title": {
+    "message": "Bật micrô cho FSB"
+  },
+  "entry_mic_brand": {
+    "message": "Nhập bằng giọng nói trong FSB"
+  },
+  "entry_mic_h": {
+    "message": "Bật micrô của bạn"
+  },
+  "entry_mic_intro": {
+    "message": "Chrome yêu cầu lần cấp quyền micrô đầu tiên phải diễn ra trong một thẻ tiện ích thông thường. Sau đó, tính năng nhập bằng giọng nói sẽ hoạt động từ bảng điều khiển bên của FSB trên mọi trang web."
+  },
+  "entry_mic_instruction_lead": {
+    "message": "Trong lời nhắc của Chrome, hãy chọn"
+  },
+  "entry_mic_instruction_action": {
+    "message": "Cho phép mỗi khi truy cập trang web"
+  },
+  "entry_mic_instruction_tail": {
+    "message": "để cấp quyền lâu dài cho FSB."
+  },
+  "entry_mic_waiting": {
+    "message": "Đang chờ lời nhắc cấp quyền micrô của Chrome…"
+  },
+  "entry_mic_allow": {
+    "message": "Cho phép dùng micrô"
+  },
+  "entry_mic_settings": {
+    "message": "Mở cài đặt micrô"
+  },
+  "entry_mic_footnote": {
+    "message": "Quyền này thuộc về tiện ích FSB, không phải trang web trong thẻ đang hoạt động của bạn."
+  },
+  "entry_mic_try": {
+    "message": "Thử lại"
+  },
+  "entry_mic_no_api": {
+    "message": "Bản dựng Chrome này không cho phép tiện ích truy cập micrô."
+  },
+  "entry_mic_enabled": {
+    "message": "Đã bật micrô. Đang quay lại FSB…"
+  },
+  "entry_mic_blocked": {
+    "message": "Quyền truy cập micrô của FSB đang bị chặn. Hãy mở cài đặt micrô của Chrome, xoá mục FSB bị chặn rồi thử lại."
+  },
+  "entry_mic_none": {
+    "message": "Không tìm thấy micrô. Hãy kết nối hoặc bật một thiết bị đầu vào rồi thử lại."
+  },
+  "entry_mic_busy": {
+    "message": "Micrô đang bận hoặc không khả dụng. Hãy đóng các ứng dụng ghi âm khác rồi thử lại."
+  },
+  "entry_mic_macos": {
+    "message": "Chrome không thể truy cập micrô. Trên macOS, hãy bật Google Chrome trong Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Micrô rồi thử lại."
+  },
+  "entry_mic_generic": {
+    "message": "FSB không thể truy cập micrô. Hãy kiểm tra cài đặt micrô của Chrome và macOS rồi thử lại."
+  },
+  "entry_mic_manual": {
+    "message": "Mở chrome://settings/content/microphone trong thanh địa chỉ, rồi xoá mục FSB bị chặn."
+  },
+  "entry_automating": {
+    "message": "FSB đang tự động hoá"
+  },
+  "entry_stop": {
+    "message": "Dừng"
+  },
+  "entry_planning": {
+    "message": "Đang lập kế hoạch"
+  },
+  "entry_initializing": {
+    "message": "Đang khởi tạo..."
+  },
+  "entry_done_pill": {
+    "message": "Xong"
+  },
+  "entry_actions": {
+    "message": "Thao tác: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_replay_controls": {
+    "message": "Điều khiển chạy lại"
+  },
+  "entry_pause_replay": {
+    "message": "Tạm dừng chạy lại"
+  },
+  "entry_play_replay": {
+    "message": "Tiếp tục chạy lại"
+  },
+  "entry_replay_position": {
+    "message": "Vị trí chạy lại, chỉ tua tiến"
+  },
+  "entry_seek_forward": {
+    "message": "Tua tiến trong lượt chạy lại"
+  },
+  "entry_replay_speed": {
+    "message": "Tốc độ chạy lại $SPEED$. Kích hoạt để đổi thành $NEXT$",
+    "placeholders": {
+      "speed": {
+        "content": "$1"
+      },
+      "next": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_replay_speed_title": {
+    "message": "Tốc độ chạy lại: $SPEED$ (nhấp để thay đổi)",
+    "placeholders": {
+      "speed": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_inspect": {
+    "message": "Nhấp vào một phần tử để kiểm tra"
+  },
+  "entry_selectors": {
+    "message": "Các bộ chọn FSB sẽ thử"
+  },
+  "entry_attributes": {
+    "message": "Thuộc tính"
+  },
+  "entry_interact": {
+    "message": "Khả năng tương tác"
+  },
+  "entry_position": {
+    "message": "Vị trí"
+  },
+  "entry_inspector": {
+    "message": "Chế độ kiểm tra của FSB (nhấn Ctrl+Shift+E để thoát)"
+  },
+  "entry_toast_ready": {
+    "message": "FSB đã sẵn sàng. Đang mở bảng điều khiển bên"
+  },
+  "entry_toast_opened": {
+    "message": "Đã mở bảng điều khiển bên của FSB"
+  },
+  "entry_toast_popup": {
+    "message": "Đang mở FSB trong cửa sổ bật lên"
+  },
+  "entry_toast_copied": {
+    "message": "Đã sao chép lệnh cài đặt"
+  },
+  "entry_toast_panel": {
+    "message": "Đang mở Bảng điều khiển"
+  },
+  "entry_explore": {
+    "message": "Khám phá FSB"
+  },
+  "entry_panel_opened": {
+    "message": "Đã mở Bảng điều khiển"
+  },
+  "entry_more_panel": {
+    "message": "Luôn có nhiều điều hơn nữa để khám phá về FSB. Tất cả đều nằm trong Bảng điều khiển."
+  },
+  "entry_connect_heading": {
+    "message": "Kết nối $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_key_aria": {
+    "message": "Khoá API $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_lm_url_aria": {
+    "message": "URL máy chủ LM Studio"
+  },
+  "entry_cue_begin": {
+    "message": "Bắt đầu"
+  },
+  "entry_nudge_path": {
+    "message": "Chọn một lộ trình để tiếp tục"
+  },
+  "entry_nudge_key": {
+    "message": "Thêm khoá hoặc chuyển sang MCP"
+  },
+  "entry_nudge_local": {
+    "message": "Khởi động LM Studio hoặc chuyển sang MCP"
+  },
+  "entry_stage_aria": {
+    "message": "Thiết lập ban đầu cho FSB. Vuốt hoặc dùng các phím mũi tên để chuyển giữa các bước."
+  },
+  "entry_rail_aria": {
+    "message": "Các bước thiết lập ban đầu"
+  },
+  "entry_rail_back": {
+    "message": "Quay lại $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_go": {
+    "message": "Chuyển đến $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_current": {
+    "message": "$STEP$, bước hiện tại",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_ahead": {
+    "message": "$STEP$, chưa đến bước này",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_onboarding_tag": {
+    "message": "Thiết lập ban đầu"
+  },
+  "copy_26b2f925d8": {
+    "message": "FSB - Bảng điều khiển bên"
+  },
+  "copy_9ca9c869e9": {
+    "message": "Tác nhân này không thể chỉnh sửa tệp, chạy lệnh shell hoặc truy xuất URL tuỳ ý."
+  },
+  "copy_65974683e8": {
+    "message": "Tin cậy $NAME$ cho các lượt chạy sau",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_a9780e01fc": {
+    "message": "Tuỳ chọn này sẽ tắt bước xác nhận cho các lượt chạy $NAME$ sau này trên trình duyệt này.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_88cad98751": {
+    "message": "Không lưu được lựa chọn xác nhận. Hãy thử lại hoặc tiếp tục mà không tin cậy."
+  },
+  "copy_b6b3428299": {
+    "message": "Không khởi động được tác nhân. Hãy xem lại quyền rồi thử lại."
+  },
+  "copy_02df469915": {
+    "message": "Cho phép và khởi động $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_63b90cc26c": {
+    "message": "Trình trợ giúp gốc đang được ghép nối với một tiện ích khác"
+  },
+  "copy_606b6c7b99": {
+    "message": "Hãy đặt lại việc ghép nối trình trợ giúp gốc, rồi thử gửi lại tin nhắn này. FSB sẽ tự động ghép nối tiện ích này."
+  },
+  "copy_4662e7e99e": {
+    "message": "Sao chép lệnh đặt lại"
+  },
+  "copy_7d6ee224d7": {
+    "message": "Phiên tác nhân cục bộ không khả dụng"
+  },
+  "copy_abc3c6a9b5": {
+    "message": "Hãy chạy lệnh chẩn đoán doctor, khởi động lại dịch vụ FSB cục bộ nếu được nhắc, rồi thử gửi lại tin nhắn này."
+  },
+  "copy_392182513b": {
+    "message": "Nhà cung cấp đã chọn không hỗ trợ tác nhân điều khiển thẻ trình duyệt. Hãy chọn một nhà cung cấp tác nhân được hỗ trợ, rồi thử gửi lại tin nhắn này."
+  },
+  "copy_664ba782e6": {
+    "message": "Hãy đăng nhập cục bộ vào $NAME$, rồi thử gửi lại tin nhắn này.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_1c5510dd75": {
+    "message": "Kiểm tra kết nối vẫn có thể thành công vì bước này không bắt đầu lượt chạy được uỷ thác. Hãy thử gửi lại tin nhắn hoặc xem lại thiết lập nhà cung cấp."
+  },
+  "copy_266c761925": {
+    "message": "Tác nhân không thể bắt đầu tác vụ này"
+  },
+  "copy_6271a1aa0b": {
+    "message": "Hãy giữ tin nhắn này trong ô soạn nội dung, xem lại cài đặt nhà cung cấp rồi thử lại."
+  },
+  "copy_07eab3e346": {
+    "message": "Lượt chạy của tác nhân đã kết thúc sau khi tiến trình nền khởi động lại"
+  },
+  "copy_00143d759f": {
+    "message": "Tác nhân không thể hoàn thành tác vụ này"
+  },
+  "copy_81dfbf1a8a": {
+    "message": "Mất kết nối với tác nhân"
+  },
+  "copy_c1db132cee": {
+    "message": "Việc dọn dẹp tác nhân cần bạn chú ý"
+  },
+  "copy_66defff597": {
+    "message": "Tác nhân không thể tiếp tục điều khiển"
+  },
+  "copy_f5bb81be63": {
+    "message": "FSB đã chấp nhận lượt chạy này nhưng không lưu được, và lệnh Dừng chưa được xác nhận."
+  },
+  "copy_1c86e2b334": {
+    "message": "Tiến trình tác nhân trước đó đã bị dừng và không được gắn lại. Hãy bắt đầu một tác vụ mới khi dịch vụ cục bộ đã sẵn sàng."
+  },
+  "copy_1a103bf447": {
+    "message": "Bắt đầu tác vụ mới"
+  },
+  "copy_6c845be6a5": {
+    "message": "FSB đã không nhận được ba phản hồi từ dịch vụ tác nhân cục bộ. Lượt chạy không thể tiếp tục một cách an toàn."
+  },
+  "copy_4cf5603fc8": {
+    "message": "Hãy cài đặt hoặc cập nhật trình trợ giúp gốc của FSB rồi thử lại. FSB sẽ tự động kết nối trình duyệt này."
+  },
+  "copy_87db7a3927": {
+    "message": "FSB không thể trả thẻ này lại cho $NAME$, nên lượt chạy đã kết thúc và thẻ vẫn do bạn kiểm soát. Hãy bắt đầu một tác vụ mới khi bạn sẵn sàng.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_d1708202db": {
+    "message": "Thử gửi lại tin nhắn"
+  },
+  "copy_39ccfe7853": {
+    "message": "Tự động hoá đang hoạt động"
+  },
+  "copy_e609da84a5": {
+    "message": "Quyền điều khiển tự động hoá không còn khả dụng cho thẻ này."
+  },
+  "copy_a6b6ef6c4e": {
+    "message": "Không xác nhận được lệnh Dừng. Trạng thái tác nhân trước đó vẫn đang hiển thị."
+  },
+  "copy_ba4af741ad": {
+    "message": "Tin nhắn gốc của bạn vẫn còn ở đây. Hãy thử lại lệnh Dừng để hoàn tất việc dọn dẹp."
+  },
+  "copy_e71b7995e6": {
+    "message": "FSB không lưu được lượt chạy này của tác nhân. Lệnh Dừng đã được xác nhận cho đúng lượt chạy đó và tin nhắn của bạn đã được giữ lại. Hãy thử lại."
+  },
+  "copy_ee776a7565": {
+    "message": "Hãy hoàn tất việc dọn dẹp tác nhân đang chờ xử lý trong thẻ và cuộc trò chuyện ban đầu trước khi bắt đầu tác vụ khác. Tin nhắn của bạn đã được giữ lại."
+  },
+  "copy_b3715a6900": {
+    "message": "FSB không thể trả thẻ này lại cho $NAME$, nên lượt chạy đã kết thúc và thẻ vẫn do bạn kiểm soát.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_47220517c7": {
+    "message": "Trình trợ giúp cục bộ của FSB chưa được cài đặt. Hãy chạy: npx -y fsb-mcp-server@latest install --native-host"
+  },
+  "copy_0f654a723b": {
+    "message": "Quá trình tự động hoá đã hoàn tất nhưng không có bản tóm tắt nào. Hãy thử lại nếu tác vụ chưa hoàn thành như mong đợi."
+  },
+  "copy_b6c7f59d4f": {
+    "message": "Đã phát hiện trang đăng nhập..."
+  },
+  "copy_43d71bc905": {
+    "message": "Không dùng được phương thức thanh toán đã lưu cho lần thanh toán này."
+  },
+  "copy_e46796d601": {
+    "message": "Không có thẻ thanh toán đã lưu"
+  },
+  "copy_40a0d5700e": {
+    "message": "Cần thiết lập kho"
+  },
+  "copy_eef91deafe": {
+    "message": "Quyền truy cập thanh toán đã khoá"
+  },
+  "copy_583fe8b004": {
+    "message": "Phương thức thanh toán đã lưu không khả dụng"
+  },
+  "copy_5932e9b23f": {
+    "message": "Đã lưu hồ sơ thanh toán"
+  },
+  "copy_fbbc8ab36d": {
+    "message": "Đang điền thẻ thanh toán đã lưu..."
+  },
+  "copy_e09653448c": {
+    "message": "Đã tạm dừng chạy lại trước một thao tác ghi có thể bị lặp lại."
+  },
+  "copy_a378a72986": {
+    "message": "Quyết định chạy lại không thành công"
+  },
+  "copy_aacf80d079": {
+    "message": "Đang thử lại một bước khi chạy lại..."
+  },
+  "copy_8e731074ee": {
+    "message": "Đang bỏ qua một bước khi chạy lại..."
+  },
+  "copy_2d7848007e": {
+    "message": "Không áp dụng được quyết định chạy lại: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_0d3db7357d": {
+    "message": "Đã chặn · dữ liệu nhập đã che"
+  },
+  "copy_4916a64c38": {
+    "message": "Một ứng dụng khách MCP đã yêu cầu chạy lại phiên này trong $COUNT$ thẻ mới.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_c15b9f2acd": {
+    "message": "Một ứng dụng khách MCP đã yêu cầu chạy lại phiên này trong $COUNT$ thẻ mới.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_552d4905b4": {
+    "message": "Một lần phê duyệt chỉ áp dụng cho đúng bản kê khai đã xác minh, bao gồm $COUNT$ bước có tác động lớn.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_4c946b4834": {
+    "message": "Một lần phê duyệt chỉ áp dụng cho đúng bản kê khai đã xác minh, bao gồm $COUNT$ bước có tác động lớn.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_9240c9c130": {
+    "message": "Một lần phê duyệt chỉ áp dụng cho đúng bản kê khai đã xác minh."
+  },
+  "copy_b0802ca35d": {
+    "message": "Đang mở các thẻ đã ghi lại để chạy lại..."
+  },
+  "copy_c8a00bd3b5": {
+    "message": "Không thể bắt đầu chạy lại"
+  },
+  "copy_1a0ef83852": {
+    "message": "Không thể bắt đầu lượt chạy lại được yêu cầu: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_98db9dc8c5": {
+    "message": "Không huỷ được lượt chạy lại"
+  },
+  "copy_4ed0e5ecba": {
+    "message": "Không thể huỷ yêu cầu chạy lại: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_0d9f4051eb": {
+    "message": "Không xác minh được lượt chạy lại"
+  },
+  "copy_fc1f569fa7": {
+    "message": "Bản ghi này chỉ có thể xem để kiểm tra vì chỉ có $LATEST$ lệnh gọi gần nhất trong tổng số $TOTAL$ lệnh gọi đã ghi lại. Không thể tái tạo trạng thái trình duyệt trước đó một cách an toàn.",
+    "placeholders": {
+      "latest": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_a2f62124e7": {
+    "message": "Chạy lại dòng thời gian đã xác minh này trong $COUNT$ thẻ mới?",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_4c55f6bc6e": {
+    "message": "Chạy lại dòng thời gian đã xác minh này trong $COUNT$ thẻ mới?",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_dea4fcd3a0": {
+    "message": "Lần phê duyệt duy nhất này áp dụng cho đúng bản kê khai đã ký: $DETAIL$.",
+    "placeholders": {
+      "detail": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_82e80a0531": {
+    "message": "Dòng thời gian chỉ gồm các bước đọc và điều hướng."
+  },
+  "copy_99b908db8f": {
+    "message": "Đang mở một thẻ mới để chạy lại..."
+  },
+  "copy_b33e852b38": {
+    "message": "Không thể bắt đầu chạy lại."
+  },
+  "copy_816797656b": {
+    "message": "Không thể bắt đầu chạy lại: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_6a7fdeaea6": {
+    "message": "Không thể xoá lịch sử phiên"
+  },
+  "copy_f50146d7ac": {
+    "message": "Xác minh bản ghi không thành công"
+  },
+  "copy_8249b3f554": {
+    "message": "Bản ghi đang chờ xác minh"
+  },
+  "copy_712090559d": {
+    "message": "Không thể tải phiên: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_c249c35164": {
+    "message": "Xoá toàn bộ lịch sử phiên? Bạn không thể hoàn tác thao tác này."
+  },
+  "copy_357bab7911": {
+    "message": "Không thể xoá lịch sử phiên"
+  },
+  "copy_0d3875c352": {
+    "message": "Đã hoàn thành một phần tác vụ"
+  },
+  "copy_2786eaaa0e": {
+    "message": "Đặt lại về mức đề xuất ($COUNT$)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_03cea39622": {
+    "message": "Nhập tên mô hình của bạn bên dưới"
+  },
+  "copy_df3a34abef": {
+    "message": "FSB dùng một hồ sơ Grok riêng tư, tách biệt. Hãy kết nối SuperGrok bằng OAuth qua trình duyệt; không cần khoá API hay chọn mô hình."
+  },
+  "copy_5eb9258e1b": {
+    "message": "Đã kết nối bằng OAuth qua trình duyệt"
+  },
+  "copy_4ebee382f9": {
+    "message": "Trạng thái đăng nhập không khả dụng"
+  },
+  "copy_ee531932b4": {
+    "message": "Đang mở trang đăng nhập Grok..."
+  },
+  "copy_e591c14068": {
+    "message": "Đang chờ đăng nhập trên trình duyệt..."
+  },
+  "copy_82d261c870": {
+    "message": "Grok Build không thể ngắt kết nối khi một tác vụ đang chạy"
+  },
+  "copy_ab442992e8": {
+    "message": "Grok Build không phản hồi yêu cầu ngắt kết nối kịp thời. Hãy kiểm tra trạng thái đăng nhập trước khi thử lại."
+  },
+  "copy_10e5c2a8ad": {
+    "message": "Grok Build không thể ngắt kết nối. Hãy thử lại."
+  },
+  "copy_2becee5507": {
+    "message": "Grok Build không thể ngắt kết nối: dịch vụ tác nhân cục bộ không khả dụng"
+  },
+  "copy_1d29342190": {
+    "message": "Grok Build không phản hồi yêu cầu đăng nhập kịp thời. Hãy tải lại trạng thái trước khi thử lại."
+  },
+  "copy_b0fca87a8b": {
+    "message": "Grok Build không thể đăng nhập: dịch vụ tác nhân cục bộ không khả dụng"
+  },
+  "copy_90ac4e0d62": {
+    "message": "Grok Build bị chặn đăng nhập vì Grok CLI đã cài đặt không phải phiên bản mà FSB hỗ trợ. Tài khoản của bạn không có vấn đề gì. Hãy kiểm tra huy hiệu tương thích, rồi cài đặt một phiên bản CLI được hỗ trợ."
+  },
+  "copy_9144f84f5c": {
+    "message": "Grok Build không thể đăng nhập khi một tác vụ đang chạy. Hãy chờ lượt chạy kết thúc rồi thử lại."
+  },
+  "copy_ca4a99be2b": {
+    "message": "Grok Build không thể dọn dẹp một phiên trước đó, nên việc đăng nhập bị chặn. Hãy tải lại trạng thái để thử dọn dẹp lần nữa."
+  },
+  "copy_28c4c69520": {
+    "message": "Grok CLI không thể khởi động hộp cát nghiêm ngặt mà FSB yêu cầu. Hãy khắc phục sự cố môi trường hộp cát trên máy, rồi thử lại."
+  },
+  "copy_0b9a54a7f8": {
+    "message": "FSB không thể chạy Grok CLI. Hãy kiểm tra xem CLI đã được cài đặt chưa, rồi tải lại trạng thái."
+  },
+  "copy_3f7ae97289": {
+    "message": "Đã huỷ đăng nhập Grok Build"
+  },
+  "copy_6725ea7cca": {
+    "message": "Đăng nhập Grok Build chưa hoàn tất"
+  },
+  "copy_80d9a75cd7": {
+    "message": "Grok Build đã kết nối với hồ sơ FSB riêng tư"
+  },
+  "copy_ec4c183761": {
+    "message": "Đăng nhập Grok Build không thành công"
+  },
+  "copy_53296a80a3": {
+    "message": "Ngắt kết nối hồ sơ Grok Build riêng tư của FSB? Phiên đăng nhập Grok thông thường của bạn vẫn giữ nguyên."
+  },
+  "copy_ca0786266f": {
+    "message": "Grok Build đã ngắt kết nối khỏi FSB"
+  },
+  "copy_eb14344a7c": {
+    "message": "Đang dùng mô hình đã tải"
+  },
+  "copy_97e5afb52c": {
+    "message": "Hãy chọn và lưu một nhà cung cấp AI khác trước khi bắt đầu tác vụ mới"
+  },
+  "copy_682cc533d5": {
+    "message": "Cần có nhà cung cấp AI"
+  },
+  "copy_0947800d1f": {
+    "message": "Hãy tải và chọn một mô hình trò chuyện LM Studio trước khi lưu"
+  },
+  "copy_eec68a3001": {
+    "message": "Cần có mô hình LM Studio"
+  },
+  "copy_79b57ba0c8": {
+    "message": "Hãy khởi động LM Studio, tải một mô hình trò chuyện, rồi tải lại danh sách và chọn mô hình đó."
+  },
+  "copy_6dd8239043": {
+    "message": "Hãy cung cấp khoá API trước khi lưu nhà cung cấp này"
+  },
+  "copy_14249339ac": {
+    "message": "Hãy tải một mô hình có sẵn từ nhà cung cấp này trước khi lưu"
+  },
+  "copy_3b855d546e": {
+    "message": "Cần có khoá API"
+  },
+  "copy_32afa3cc46": {
+    "message": "Cần có danh sách mô hình"
+  },
+  "copy_954e78bbdc": {
+    "message": "Cần có khoá API"
+  },
+  "copy_074a372298": {
+    "message": "Đã lưu cài đặt"
+  },
+  "copy_cdb46a2041": {
+    "message": "Hãy tải và chọn một mô hình trò chuyện LM Studio trước khi kiểm tra kết nối."
+  },
+  "copy_8332d4b3d9": {
+    "message": "Chưa định cấu hình khoá API"
+  },
+  "copy_6bec306893": {
+    "message": "Chưa có khoá API"
+  },
+  "copy_ec6c5d7132": {
+    "message": "Hãy định cấu hình khoá API $NAME$ để bắt đầu",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_59b831ea1c": {
+    "message": "Cần có khoá API"
+  },
+  "copy_7e4840a26d": {
+    "message": "Hãy tải danh sách mô hình hiện tại trước khi kiểm tra kết nối."
+  },
+  "copy_220b5a97ab": {
+    "message": "Lỗi cầu nối không xác định"
+  },
+  "copy_a45a37ddcc": {
+    "message": "Kiểm tra kết nối không thành công"
+  },
+  "copy_ad0770f1aa": {
+    "message": "Đã xác minh: các bước kiểm tra giao thức Grok, khả năng cách ly và OAuth trong bộ nhớ đệm đều đạt mà không cần gửi câu lệnh."
+  },
+  "copy_aab517a207": {
+    "message": "Kiểm tra khả năng tương thích không thành công: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_b33e732cc1": {
+    "message": "Đã xuất nhật ký"
+  },
+  "copy_11eb704622": {
+    "message": "Chế độ đồng ý cho $ORIGIN$",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_7655b9531e": {
+    "message": "Nhật ký kiểm tra không khả dụng"
+  },
+  "copy_07856dc7ea": {
+    "message": "Đã xuất nhật ký kiểm tra"
+  },
+  "copy_1945edab68": {
+    "message": "Không xuất được nhật ký kiểm tra"
+  },
+  "copy_27efbed83b": {
+    "message": "Xoá nhật ký kiểm tra: thao tác này sẽ xoá vĩnh viễn mọi mục nhật ký kiểm tra cục bộ. Hãy xuất trước nếu bạn muốn giữ một bản sao. Tiếp tục?"
+  },
+  "copy_1b9414c45e": {
+    "message": "Đã xoá nhật ký kiểm tra"
+  },
+  "copy_5e4c340bf4": {
+    "message": "Không thể xoá nhật ký kiểm tra"
+  },
+  "copy_e55422c604": {
+    "message": "Nguồn gốc này bị chặn tự động hoá"
+  },
+  "copy_74f10b929e": {
+    "message": "Đã cấp quyền truy cập (nguồn gốc nhạy cảm)"
+  },
+  "copy_8378642189": {
+    "message": "Bạn có chắc chắn muốn xoá toàn bộ dữ liệu phân tích không? Bạn không thể hoàn tác thao tác này."
+  },
+  "copy_a58a92d42a": {
+    "message": "Đã xoá dữ liệu phân tích"
+  },
+  "copy_53dd8a177f": {
+    "message": "Đã xuất dữ liệu phân tích"
+  },
+  "copy_f5db4312c2": {
+    "message": "Dữ liệu phiên dạng JSON"
+  },
+  "copy_b0e3e5d7c3": {
+    "message": "Tính năng xuất phiên theo luồng cần một trình duyệt hỗ trợ hộp thoại Lưu thành"
+  },
+  "copy_0eecfd3ae0": {
+    "message": "Kênh truyền để xuất phiên hiện không khả dụng"
+  },
+  "copy_0969eab862": {
+    "message": "Không tìm thấy phiên"
+  },
+  "copy_fe13bdd0d0": {
+    "message": "Không tải được thông tin chi tiết về phiên"
+  },
+  "copy_3096433e6f": {
+    "message": "Không tải được các sự kiện của phiên"
+  },
+  "copy_952bb703c9": {
+    "message": "Không tải thêm được sự kiện của phiên: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_ce10cc25bb": {
+    "message": "Chưa chọn phiên nào"
+  },
+  "copy_d633c264e7": {
+    "message": "Đã tải xuống tệp JSON của phiên"
+  },
+  "copy_19404e5435": {
+    "message": "Hãy thử xuất lại sổ nhật ký bằng nút tải xuống của phiên đó trong lịch sử phiên"
+  },
+  "copy_f431c1057b": {
+    "message": "Không tải xuống được nhật ký phiên"
+  },
+  "copy_ac475c80e9": {
+    "message": "Bạn có chắc chắn muốn xoá phiên này không? Bạn không thể hoàn tác thao tác này."
+  },
+  "copy_5c9c6608b4": {
+    "message": "Không xoá được phiên"
+  },
+  "copy_1a0b431718": {
+    "message": "Bạn có chắc chắn muốn xoá TOÀN BỘ lịch sử phiên không? Bạn không thể hoàn tác thao tác này."
+  },
+  "copy_40260f861d": {
+    "message": "Đã xoá tất cả phiên"
+  },
+  "copy_ed9e6fe6eb": {
+    "message": "Không xoá được các phiên"
+  },
+  "copy_14d37a14df": {
+    "message": "Không có nhật ký nào được ghi lại cho phiên này."
+  },
+  "copy_c892490bc5": {
+    "message": "Báo cáo phiên tự động hoá FSB"
+  },
+  "copy_76eb674a8c": {
+    "message": "NHẬT KÝ HỘI THOẠI VỚI AI"
+  },
+  "copy_5a60378692": {
+    "message": "Danh mục | Số lượng | Trung bình (ms) | Tối thiểu | Tối đa | Tổng"
+  },
+  "copy_87968c8b4f": {
+    "message": "TÓM TẮT MỨC SỬ DỤNG TOKEN"
+  },
+  "copy_09ed6ac4d2": {
+    "message": "Đã xuất báo cáo phiên"
+  },
+  "copy_cc1e1981fb": {
+    "message": "Hãy thử xuất lại sổ nhật ký bằng nút Xuất văn bản của phiên đó trong lịch sử phiên"
+  },
+  "copy_c183663b5c": {
+    "message": "Không xuất được phiên"
+  },
+  "copy_30784a43b1": {
+    "message": "Lỗi khi mở khoá kho: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_b621934f80": {
+    "message": "Mã PIN không khớp"
+  },
+  "copy_038efc029d": {
+    "message": "Đã tạo kho thông tin đăng nhập"
+  },
+  "copy_b27730b0ad": {
+    "message": "Không tạo được kho"
+  },
+  "copy_be90a4301c": {
+    "message": "Lỗi khi tạo kho: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_d8689df745": {
+    "message": "Lỗi khi khoá kho: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_025f3d105c": {
+    "message": "Bạn phải nhập tên miền"
+  },
+  "copy_f0413d8913": {
+    "message": "Bạn phải nhập tên người dùng hoặc mật khẩu"
+  },
+  "copy_9afaa0cd06": {
+    "message": "Không lưu được: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_161d5eb702": {
+    "message": "Lỗi khi lưu thông tin đăng nhập: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_2be1559933": {
+    "message": "Xoá thông tin đăng nhập đã lưu cho \"$DOMAIN$\"? Bạn không thể hoàn tác thao tác này.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_742e696153": {
+    "message": "Không xoá được: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_f91e85ab50": {
+    "message": "Lỗi khi xoá thông tin đăng nhập: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_6ddb0ed270": {
+    "message": "Đã mở khoá phương thức thanh toán"
+  },
+  "copy_c75e2cc897": {
+    "message": "Lỗi khi mở khoá phương thức thanh toán: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_b69b2dc301": {
+    "message": "Đã khoá phương thức thanh toán"
+  },
+  "copy_454a57b219": {
+    "message": "Không khoá được phương thức thanh toán"
+  },
+  "copy_af2ea4b480": {
+    "message": "Lỗi khi khoá phương thức thanh toán: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_38c2cc72e3": {
+    "message": "Hãy nhập mã PIN dạng số"
+  },
+  "copy_97334b1737": {
+    "message": "Chỉnh sửa phương thức thanh toán"
+  },
+  "copy_f8ab13ff2a": {
+    "message": "Bạn phải điền tất cả các trường, trừ Biệt hiệu và Dòng địa chỉ 2"
+  },
+  "copy_2389d7d2a2": {
+    "message": "Số thẻ không hợp lệ"
+  },
+  "copy_cc08ac8162": {
+    "message": "Thẻ đã hết hạn hoặc ngày hết hạn không hợp lệ"
+  },
+  "copy_0aed24cdfa": {
+    "message": "Đã cập nhật phương thức thanh toán"
+  },
+  "copy_8fb5f3db97": {
+    "message": "Đã lưu phương thức thanh toán"
+  },
+  "copy_58adb591be": {
+    "message": "Lỗi khi lưu phương thức thanh toán: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_f03b63954b": {
+    "message": "Xoá phương thức thanh toán này? Bạn không thể hoàn tác thao tác này."
+  },
+  "copy_62dd24dab7": {
+    "message": "Đã xoá phương thức thanh toán"
+  },
+  "copy_2a0de92af3": {
+    "message": "Lỗi khi xoá phương thức thanh toán: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_fb05645171": {
+    "message": "Định dạng URL không hợp lệ"
+  },
+  "copy_cb4c956be2": {
+    "message": "Xoá mục bộ nhớ này?"
+  },
+  "copy_7402b5cdc1": {
+    "message": "Không tải được dữ liệu bộ nhớ"
+  },
+  "copy_3d391897c3": {
+    "message": "Không tìm thấy mục bộ nhớ"
+  },
+  "copy_0b0bdbabab": {
+    "message": "Xoá TẤT CẢ các mục bộ nhớ? Bạn không thể hoàn tác thao tác này."
+  },
+  "copy_58589924e2": {
+    "message": "Đã xoá tất cả các mục bộ nhớ"
+  },
+  "copy_e158cd5a5e": {
+    "message": "Không xoá được các mục bộ nhớ: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_23a711ebd2": {
+    "message": "Không có mô hình nào khớp với nội dung tìm kiếm"
+  },
+  "copy_a5a9895b02": {
+    "message": "Không có mô hình nào"
+  },
+  "copy_df9da4e214": {
+    "message": "Khoá API không hợp lệ"
+  },
+  "copy_e93db4ad9a": {
+    "message": "Khoá API không hợp lệ đối với nhà cung cấp này"
+  },
+  "copy_7b582d9989": {
+    "message": "Không có mô hình LM Studio tương thích nào"
+  },
+  "copy_5742edc9d8": {
+    "message": "Hãy khởi động LM Studio, tải một mô hình trò chuyện rồi tải lại danh sách mô hình"
+  },
+  "copy_4b1527fd68": {
+    "message": "Tính năng dò tìm mô hình LM Studio hiện không khả dụng"
+  },
+  "copy_bd94818b82": {
+    "message": "Không tải được mô hình"
+  },
+  "copy_11c964536c": {
+    "message": "Tính năng dò tìm mô hình hiện không khả dụng"
+  },
+  "copy_c77feaa41e": {
+    "message": "Không kết nối được với LM Studio"
+  },
+  "copy_bdaaf4fde3": {
+    "message": "Không tải được mô hình từ nhà cung cấp này"
+  },
+  "copy_6b3e293f22": {
+    "message": "Không tải lại được danh sách mô hình của nhà cung cấp"
+  },
+  "copy_9aed9949c4": {
+    "message": "Chưa có mô hình trò chuyện tương thích nào được tải trong LM Studio"
+  },
+  "copy_d068f8bbe0": {
+    "message": "Không có mô hình nào khả dụng"
+  },
+  "copy_ec819bcca6": {
+    "message": "Nhà cung cấp không trả về mô hình văn bản khả dụng nào"
+  },
+  "copy_3329b92927": {
+    "message": "Mô hình LM Studio đã lưu hiện không khả dụng. Hãy chọn một mô hình đã tải rồi lưu."
+  },
+  "copy_5cb6d3f4e6": {
+    "message": "Hết thời gian chờ dò tìm mô hình. Hãy tải lại để thử lại."
+  },
+  "copy_e21ca6d204": {
+    "message": "Tìm kiếm và chọn mô hình"
+  },
+  "copy_d6699494ff": {
+    "message": "Hiện/ẩn danh sách mô hình"
+  },
+  "copy_9606bfc49e": {
+    "message": "Tải lại danh sách mô hình"
+  },
+  "copy_881bf7079c": {
+    "message": "Nhập khoá API xAI của bạn"
+  },
+  "copy_1e9720ad1e": {
+    "message": "Nhập khoá API Gemini của bạn"
+  },
+  "copy_699e26dc48": {
+    "message": "Nhập khoá API OpenAI của bạn"
+  },
+  "copy_e73283ba69": {
+    "message": "Nhập khoá API Anthropic của bạn"
+  },
+  "copy_c545294348": {
+    "message": "Nhập khoá API OpenRouter của bạn"
+  },
+  "copy_8001f1687a": {
+    "message": "Nhập khoá API tuỳ chỉnh của bạn"
+  },
+  "copy_9a679edbd3": {
+    "message": "Giảm số vòng lặp tối đa"
+  },
+  "copy_7ff25a6879": {
+    "message": "Tăng số vòng lặp tối đa"
+  },
+  "copy_1da98f8734": {
+    "message": "Giảm giới hạn phần tử"
+  },
+  "copy_396f15bbfe": {
+    "message": "Tăng giới hạn phần tử"
+  },
+  "copy_8418bb6be8": {
+    "message": "Giảm kích thước bộ nhớ đệm phần tử"
+  },
+  "copy_4d09f69eb1": {
+    "message": "Tăng kích thước bộ nhớ đệm phần tử"
+  },
+  "copy_8afc6eb606": {
+    "message": "Giảm giới hạn số tác nhân chạy đồng thời"
+  },
+  "copy_484366fe68": {
+    "message": "Tăng giới hạn số tác nhân chạy đồng thời"
+  },
+  "copy_cffeed4c47": {
+    "message": "Giảm giới hạn số trình kích hoạt chạy đồng thời"
+  },
+  "copy_3816b69dee": {
+    "message": "Tăng giới hạn số trình kích hoạt chạy đồng thời"
+  },
+  "copy_2a1df07657": {
+    "message": "Giảm thời gian lưu giữ dữ liệu chạy lại MCP"
+  },
+  "copy_a346fdf291": {
+    "message": "Số ngày lưu giữ dữ liệu chạy lại MCP"
+  },
+  "copy_71c20adba6": {
+    "message": "Tăng thời gian lưu giữ dữ liệu chạy lại MCP"
+  },
+  "copy_f38984cf15": {
+    "message": "Đang gửi dữ liệu sử dụng ẩn danh. Nhấp để dừng."
+  },
+  "copy_8c16fe2070": {
+    "message": "Khi bật, AI sẽ tự động phân tích các mục bộ nhớ mới để có thông tin chi tiết sâu hơn"
+  },
+  "copy_0a221bc876": {
+    "message": "Xuất các mục bộ nhớ dưới dạng JSON"
+  },
+  "copy_1152ae520b": {
+    "message": "Chế độ đồng ý mặc định cho trang web mới"
+  },
+  "copy_f5af3ff4e6": {
+    "message": "Chế độ đồng ý cho nguồn gốc"
+  },
+  "copy_8371bee1a3": {
+    "message": "Tìm thẻ, thương hiệu thẻ hoặc thông tin thanh toán..."
+  },
+  "copy_18bf091ea7": {
+    "message": "Tên trên thẻ"
+  },
+  "copy_eb59dcee20": {
+    "message": "Tên hồ sơ thanh toán"
+  },
+  "copy_e151fee074": {
+    "message": "Căn hộ, phòng, đơn nguyên"
+  },
+  "copy_7ec33c22aa": {
+    "message": "FSB - Bảng điều khiển"
+  },
+  "copy_34c70e4722": {
+    "message": "FSB - Thiết lập ban đầu"
+  },
+  "copy_1398385080": {
+    "message": "Bước 1/5"
+  },
+  "copy_b51e205a4a": {
+    "message": "Chọn một mô hình trò chuyện LM Studio đã tải"
+  },
+  "copy_434171c580": {
+    "message": "LM Studio đã phản hồi thành công"
+  },
+  "copy_900b7aa263": {
+    "message": "Bảng nhớ tạm không chứa khoá API"
+  },
+  "copy_8d78737e31": {
+    "message": "Không đọc được bảng nhớ tạm"
+  },
+  "copy_08aae6eb74": {
+    "message": "Tạm bỏ qua"
+  },
+  "lang_choose": {
+    "message": "Ngôn ngữ"
+  },
+  "lang_follow_browser": {
+    "message": "Tự động"
+  },
+  "lang_extensions_page": {
+    "message": "Tên hiển thị trên chrome://extensions theo ngôn ngữ của trình duyệt."
+  },
+  "lang_auto_hint": {
+    "message": "FSB theo danh sách ngôn ngữ trong Chrome của bạn. Hãy chọn một ngôn ngữ tại đây để ghi đè danh sách đó."
+  },
+  "copy_9a19a25438": {
+    "message": "Đã hoàn tất $COUNT$ thao tác",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5bb3cc9bbc": {
+    "message": "Đã hoàn tất $COUNT$ thao tác",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_89858f87f6": {
+    "message": "Cần đăng nhập"
+  },
+  "copy_969ccbd3cf": {
+    "message": "Email"
+  },
+  "copy_657144f3f7": {
+    "message": "Tên người dùng / Email"
+  },
+  "copy_fb625242db": {
+    "message": "trang web này"
+  },
+  "copy_3a4ba4367b": {
+    "message": "Không thể lưu trong phiên này."
+  },
+  "copy_88712c434b": {
+    "message": "Cần đăng nhập"
+  },
+  "copy_9a15079bb0": {
+    "message": "Nhập thông tin đăng nhập của bạn để đăng nhập. Thông tin này sẽ được mã hoá và lưu lại để dùng về sau."
+  },
+  "copy_5c4fb64721": {
+    "message": "Lưu để dùng về sau"
+  },
+  "copy_bcc0bcc914": {
+    "message": "Đăng nhập"
+  },
+  "copy_28d03596d2": {
+    "message": "Bỏ qua"
+  },
+  "copy_71b27d1772": {
+    "message": "trang thanh toán này"
+  },
+  "copy_3953987f92": {
+    "message": "Đã phát hiện trang thanh toán"
+  },
+  "copy_0fa359b5b5": {
+    "message": "Đã tắt tính năng thanh toán"
+  },
+  "copy_22a8f98173": {
+    "message": "Kho đã khoá"
+  },
+  "copy_869a552f3f": {
+    "message": "Mở phương thức thanh toán"
+  },
+  "copy_48845bff33": {
+    "message": "Bỏ qua"
+  },
+  "copy_b764cdc0ea": {
+    "message": "Không xác định"
+  },
+  "copy_23f19f7bd3": {
+    "message": "$BRAND$ kết thúc bằng $LAST$",
+    "placeholders": {
+      "brand": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_9a09841b76": {
+    "message": "Hết hạn $MONTH$/$YEAR$",
+    "placeholders": {
+      "month": {
+        "content": "$1"
+      },
+      "year": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_e73906185a": {
+    "message": "Điền thẻ đã lưu"
+  },
+  "copy_297f2fc07e": {
+    "message": "Chưa có phiên nào. Hãy chạy một tác vụ tự động hoá để xem lịch sử tại đây."
+  },
+  "copy_1369c6877b": {
+    "message": "Đã đóng do không hoạt động"
+  },
+  "copy_a5fbb5c6ed": {
+    "message": "Tác vụ không xác định"
+  },
+  "copy_a147891596": {
+    "message": "$COUNT$ thao tác",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_loaded_model": {
+    "message": "Mô hình trò chuyện đã tải"
+  },
+  "entry_watching": {
+    "message": "$COUNT$ đang theo dõi",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_fired": {
+    "message": "$COUNT$ đã kích hoạt",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_check_visible": {
+    "message": "Hiển thị"
+  },
+  "entry_check_enabled": {
+    "message": "Đã bật"
+  },
+  "entry_check_viewport": {
+    "message": "Trong khung nhìn"
+  },
+  "entry_check_pointer": {
+    "message": "Sự kiện con trỏ"
+  },
+  "entry_text_content": {
+    "message": "Nội dung văn bản"
+  },
+  "panel_b2693770d3": {
+    "message": "Kiểm tra kết nối"
+  },
+  "panel_672f1efd8b": {
+    "message": "Nhà cung cấp:"
+  },
+  "panel_755c8b2a9f": {
+    "message": "Trạng thái:"
+  },
+  "panel_c88a0b9074": {
+    "message": "Thành công"
+  },
+  "panel_11a931060d": {
+    "message": "Mô hình:"
+  },
+  "panel_8f6bed11e7": {
+    "message": "Thời gian phản hồi:"
+  },
+  "panel_5e1834d89d": {
+    "message": "$MS$ ms",
+    "placeholders": {
+      "ms": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6170629067": {
+    "message": "Lỗi:"
+  },
+  "panel_9ec41ffd77": {
+    "message": "Xem nhật ký"
+  },
+  "panel_9af63d68f9": {
+    "message": "Tải xuống nhật ký"
+  },
+  "panel_1c01ad70fe": {
+    "message": "Không tải được các phiên: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_aaa0442372": {
+    "message": "Xuất dưới dạng văn bản dễ đọc"
+  },
+  "panel_52a0e8b87e": {
+    "message": "Xuất văn bản"
+  },
+  "panel_2e80d6e9a5": {
+    "message": "Tải xuống nhật ký JSON"
+  },
+  "panel_49e0e6d56e": {
+    "message": "Tải xuống JSON"
+  },
+  "panel_7d9eb7acb1": {
+    "message": "Đóng"
+  },
+  "panel_cb9ac5c561": {
+    "message": "Mã phiên"
+  },
+  "panel_ecbc89cd37": {
+    "message": "Bắt đầu"
+  },
+  "panel_7cdc804e69": {
+    "message": "Kết thúc"
+  },
+  "panel_4fc52a3c4c": {
+    "message": "Thời lượng"
+  },
+  "panel_ff8059dc67": {
+    "message": "Thao tác"
+  },
+  "panel_4740b57371": {
+    "message": "Số vòng lặp"
+  },
+  "panel_73912999fa": {
+    "message": "Trước"
+  },
+  "panel_1ff57a29d7": {
+    "message": "Tiếp theo"
+  },
+  "panel_f03788e116": {
+    "message": "Bước $CURRENT$/$TOTAL$",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_a75ab6920d": {
+    "message": "Đang tải dữ liệu chạy lại..."
+  },
+  "panel_881c9fdb90": {
+    "message": "Hiện nhật ký thô"
+  },
+  "panel_57df179c4f": {
+    "message": "Ẩn nhật ký thô"
+  },
+  "panel_51cbb3bf88": {
+    "message": "Không có dữ liệu chạy lại cho phiên này"
+  },
+  "panel_dfa4ae555e": {
+    "message": "Nhắm mục tiêu"
+  },
+  "panel_e68b36b17c": {
+    "message": "Tham số"
+  },
+  "panel_b1fa878a98": {
+    "message": "Chẩn đoán"
+  },
+  "panel_27c2ccd962": {
+    "message": "Lỗi không xác định"
+  },
+  "panel_407fab696b": {
+    "message": "Đề xuất:"
+  },
+  "panel_4de32d57f8": {
+    "message": "$COUNT$ bước gần nhất trong tổng số $TOTAL$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_23e0248aa9": {
+    "message": "Tóm tắt:"
+  },
+  "panel_d6f290028c": {
+    "message": "$DONE$/$TOTAL$ bước thành công",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ba5c173754": {
+    "message": "$COUNT$ không thành công",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_af3c60331d": {
+    "message": "Không có tên người dùng"
+  },
+  "panel_6aeaa6a53d": {
+    "message": "Hiện mật khẩu"
+  },
+  "panel_464c4ffd01": {
+    "message": "Chỉnh sửa"
+  },
+  "panel_e2d0a54968": {
+    "message": "Xoá"
+  },
+  "panel_be3702e3f1": {
+    "message": "Thẻ thanh toán"
+  },
+  "panel_cae7d57bc0": {
+    "message": "Dừng"
+  },
+  "panel_9046da16ae": {
+    "message": "Trang"
+  },
+  "panel_858451263b": {
+    "message": "Biểu mẫu"
+  },
+  "panel_0e35f6e974": {
+    "message": "Cơ bản"
+  },
+  "panel_d9483244b6": {
+    "message": "Hiện/ẩn chi tiết"
+  },
+  "panel_cdf8d330f5": {
+    "message": "$COUNT$ lượt truy cập",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_008de64db2": {
+    "message": "Độ tin cậy $PERCENT$%",
+    "placeholders": {
+      "percent": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_3aba541421": {
+    "message": "Xoá mục bộ nhớ"
+  },
+  "panel_aab6c5e605": {
+    "message": "Chưa ghi nhận gì"
+  },
+  "panel_dc937b5989": {
+    "message": "Không có"
+  },
+  "panel_060b7c4116": {
+    "message": "URL cuối cùng"
+  },
+  "panel_e7dcad8673": {
+    "message": "Số bước đã hoàn tất"
+  },
+  "panel_7bd31a025d": {
+    "message": "Số lần không thành công"
+  },
+  "panel_f02a172a35": {
+    "message": "Bộ chọn"
+  },
+  "panel_217baacf82": {
+    "message": "Mẫu trang web"
+  },
+  "panel_c910d474dc": {
+    "message": "Chung"
+  },
+  "panel_22e2dbcfc1": {
+    "message": "Sở thích của người dùng"
+  },
+  "panel_3db65f8c2a": {
+    "message": "Điều hướng"
+  },
+  "panel_97100721e2": {
+    "message": "Thông tin bộ chọn"
+  },
+  "panel_53e6cf4452": {
+    "message": "Xác thực lúc"
+  },
+  "panel_292c06f004": {
+    "message": "Danh mục"
+  },
+  "panel_7baf29fa69": {
+    "message": "Chưa ghi lại bước nào"
+  },
+  "panel_5b341c960f": {
+    "message": "URL đích"
+  },
+  "panel_4ccf1d74a7": {
+    "message": "Tổng số lượt chạy"
+  },
+  "panel_1de3df70dd": {
+    "message": "Các bước"
+  },
+  "panel_01b7cdd40d": {
+    "message": "Bộ chọn đã dùng"
+  },
+  "panel_e70d8eb905": {
+    "message": "Phân tích"
+  },
+  "panel_0a30a815d6": {
+    "message": "Trang"
+  },
+  "entry_phase_analyzing": {
+    "message": "Đang phân tích"
+  },
+  "entry_phase_acting": {
+    "message": "Đang thao tác"
+  },
+  "entry_phase_recovering": {
+    "message": "Đang khôi phục"
+  },
+  "entry_phase_writing": {
+    "message": "Đang ghi dữ liệu"
+  },
+  "entry_phase_switching": {
+    "message": "Đang chuyển thẻ"
+  },
+  "entry_phase_calling": {
+    "message": "Đang gọi API"
+  },
+  "entry_phase_watching": {
+    "message": "Đang theo dõi trình kích hoạt"
+  },
+  "entry_phase_complete": {
+    "message": "Hoàn tất"
+  },
+  "entry_phase_partial": {
+    "message": "Hoàn tất một phần"
+  },
+  "entry_phase_waiting": {
+    "message": "Đang chờ"
+  },
+  "entry_phase_searching": {
+    "message": "Đang tìm kiếm"
+  },
+  "entry_phase_formatting": {
+    "message": "Đang định dạng"
+  },
+  "entry_phase_formatted": {
+    "message": "Đã định dạng"
+  },
+  "entry_detail_error": {
+    "message": "Tác vụ kết thúc do gặp lỗi"
+  },
+  "entry_detail_stopped": {
+    "message": "Tác vụ đã dừng"
+  },
+  "entry_detail_reviewing": {
+    "message": "Đang xem xét trạng thái trang"
+  },
+  "entry_detail_planning": {
+    "message": "Đang lên kế hoạch cho bước tiếp theo"
+  },
+  "entry_detail_planning_browser": {
+    "message": "Đang lên kế hoạch cho bước tiếp theo trên trình duyệt"
+  },
+  "entry_detail_acting": {
+    "message": "Đang thực hiện thao tác trên trình duyệt"
+  },
+  "entry_detail_recovering": {
+    "message": "Đang khôi phục sau khi bị gián đoạn"
+  },
+  "entry_detail_updating": {
+    "message": "Đang cập nhật trang"
+  },
+  "entry_detail_switching": {
+    "message": "Đang chuyển sang thẻ khác"
+  },
+  "entry_detail_watching": {
+    "message": "Đang theo dõi thay đổi trong DOM"
+  },
+  "entry_detail_ready": {
+    "message": "Sẵn sàng bắt đầu"
+  },
+  "entry_detail_calling_model": {
+    "message": "Đang gọi mô hình"
+  },
+  "entry_detail_dispatching": {
+    "message": "Đang gửi lệnh gọi công cụ"
+  },
+  "entry_detail_scheduling": {
+    "message": "Đang lên lịch bước tiếp theo"
+  },
+  "copy_26de247a57": {
+    "message": "Đang dừng tự động hoá…"
+  },
+  "copy_5143a201f5": {
+    "message": "Đã xảy ra lỗi"
+  },
+  "copy_71fea45d26": {
+    "message": "Đã hoàn tất tác vụ"
+  },
+  "copy_3d3a79831e": {
+    "message": "Tác vụ đã hoàn tất"
+  },
+  "copy_b1482165c8": {
+    "message": "Đã dừng tự động hoá"
+  },
+  "copy_f88249eba2": {
+    "message": "Lỗi khi chạy lại"
+  },
+  "copy_890ab358a5": {
+    "message": "Chi tiết kỹ thuật"
+  },
+  "copy_d6786d701f": {
+    "message": "Đã hoàn tất bước $NUMBER$",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_1f78c9a474": {
+    "message": "Đang chạy lại..."
+  },
+  "copy_b93900bded": {
+    "message": "Đang xử lý..."
+  },
+  "copy_84a657bcf3": {
+    "message": "Đang thử lại..."
+  },
+  "copy_5044c249a6": {
+    "message": "Lỗi: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_8e136c1237": {
+    "message": "Cần chọn mô hình"
+  },
+  "copy_cdfea2ae82": {
+    "message": "Cần chọn mô hình"
+  },
+  "copy_42aa4e7bc5": {
+    "message": "Kết nối không thành công"
+  },
+  "copy_ddb621f87c": {
+    "message": "Lỗi kết nối"
+  },
+  "copy_58726e5dd9": {
+    "message": "Kiểm tra không thành công"
+  },
+  "copy_6fb7a46510": {
+    "message": "Đã huỷ các thay đổi"
+  },
+  "copy_0cd1f5ed36": {
+    "message": "Đã xoá nhật ký"
+  },
+  "copy_3c0cf36859": {
+    "message": "Đã xoá phiên"
+  },
+  "copy_47d615a399": {
+    "message": "Đã mở khoá kho"
+  },
+  "copy_f76f82ec1f": {
+    "message": "Mã PIN không chính xác"
+  },
+  "copy_f0341f8dbc": {
+    "message": "Đã lưu thông tin đăng nhập"
+  },
+  "copy_c3f91ad26c": {
+    "message": "Đã cập nhật thông tin đăng nhập"
+  },
+  "copy_76287e726f": {
+    "message": "Đã xoá thông tin đăng nhập"
+  },
+  "copy_3a6a2dbef5": {
+    "message": "Đã cấp quyền truy cập"
+  },
+  "copy_1d01fc5159": {
+    "message": "Đã từ chối yêu cầu"
+  },
+  "copy_1b372d29f6": {
+    "message": "Đã xoá mục bộ nhớ"
+  },
+  "copy_705ac60c9e": {
+    "message": "Đã xuất các mục bộ nhớ"
+  },
+  "copy_994f468aae": {
+    "message": "Chọn nhà cung cấp khác"
+  },
+  "copy_765876fb76": {
+    "message": "Cho phép $NAME$ điều khiển trình duyệt này?",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_ae0c803d28": {
+    "message": "$NAME$ có thể điều khiển các công cụ trình duyệt của FSB cho tác vụ này.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_6e6a3e06fc": {
+    "message": "$NAME$ không thể chạy tác vụ trên trình duyệt",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_d48cf39ab9": {
+    "message": "$NAME$ không thể bắt đầu tác vụ này",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_838ef605c4": {
+    "message": "Không xác minh được trạng thái đăng nhập của $NAME$. Hãy dùng Kiểm tra kết nối trong Cấu hình API, rồi thử lại.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_fdfc35d2bb": {
+    "message": "$NAME$ không vượt qua được các bước kiểm tra cuối cùng của FSB trước khi bắt đầu lượt chạy trình duyệt được uỷ thác. Kiểm tra kết nối vẫn có thể thành công vì bước kiểm tra này không bắt đầu lượt chạy được uỷ thác. Hãy gửi lại tin nhắn hoặc xem lại phần thiết lập nhà cung cấp.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_01c144a3f7": {
+    "message": "$NAME$ không thể bắt đầu lượt chạy trình duyệt được uỷ thác vì $REASON$ ($CODE$). Kiểm tra kết nối vẫn có thể thành công vì bước kiểm tra này không bắt đầu lượt chạy được uỷ thác. Hãy gửi lại tin nhắn hoặc xem lại phần thiết lập nhà cung cấp.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "reason": {
+        "content": "$2"
+      },
+      "code": {
+        "content": "$3"
+      }
+    }
+  },
+  "copy_943864cd7f": {
+    "message": "$NAME$ không thể tạm dừng để chuyển quyền điều khiển cho người dùng.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5fdcceef8a": {
+    "message": "Nhà cung cấp đã chọn"
+  },
+  "copy_d3a5554e33": {
+    "message": "$NAME$ đã báo lỗi trước khi hoàn tất tác vụ này. Đầu ra thô của nhà cung cấp không được lưu giữ. Hãy thử gửi lại đúng tin nhắn đó.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_a6d2f8de32": {
+    "message": "$NAME$ đã dừng trước khi tác vụ hoàn tất. Hãy thử gửi lại đúng tin nhắn đó.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_0b5a71f512": {
+    "message": "$NAME$ đã báo lỗi trước khi hoàn tất tác vụ này. Đầu ra thô của nhà cung cấp không được lưu giữ.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5c07e2e840": {
+    "message": "$NAME$ đã chạy quá thời gian giới hạn cho tác vụ này.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_40bf459a21": {
+    "message": "$NAME$ đã ngừng gửi thông tin cập nhật nên FSB đã kết thúc lượt chạy.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5e1a9ee287": {
+    "message": "Không kết nối được với $NAME$. Hãy khởi động dịch vụ FSB cục bộ, rồi thử gửi lại tin nhắn này.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_c346b6861e": {
+    "message": "$NAME$ không thể chạy tác vụ trên trình duyệt. Hãy chọn một nhà cung cấp tác nhân được hỗ trợ trong Cài đặt.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_871ae6eaaf": {
+    "message": "$NAME$ đã dừng trước khi tác vụ hoàn tất.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_750a4ad2a8": {
+    "message": "Tác nhân"
+  },
+  "copy_4341282a29": {
+    "message": "nhà cung cấp không còn khả dụng"
+  },
+  "copy_b4616517a1": {
+    "message": "không khởi động được tiến trình tác nhân"
+  },
+  "copy_ff5ac3b107": {
+    "message": "không xác minh được tiến trình tác nhân"
+  },
+  "copy_3025330480": {
+    "message": "tác nhân dùng một giao thức không mong đợi"
+  },
+  "copy_d93f623f9d": {
+    "message": "mất kết nối với dịch vụ tác nhân cục bộ"
+  },
+  "copy_32995a6f7d": {
+    "message": "dịch vụ tác nhân cục bộ đã tắt"
+  },
+  "copy_2c6fa99ffc": {
+    "message": "một tiến trình tác nhân trước đó chưa tắt"
+  },
+  "copy_66be2e3182": {
+    "message": "một lượt chạy tác nhân trước đó chưa được dọn dẹp"
+  },
+  "copy_2403d17dd7": {
+    "message": "việc khởi động đã bị huỷ"
+  },
+  "panel_c54a41f6d6": {
+    "message": "Token đầu vào"
+  },
+  "panel_a0a1074faa": {
+    "message": "Token đầu ra"
+  },
+  "panel_88cc87e3a4": {
+    "message": "$COUNT$ token",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_70dc20bbb2": {
+    "message": "Tác nhân đã dừng, đã giải phóng $COUNT$ thẻ",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_4b8cbffa31": {
+    "message": "Tác nhân đã dừng, đã giải phóng $COUNT$ thẻ",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_2b4b8c0560": {
+    "message": "$NAME$ không thể bắt đầu tác vụ này. Hãy giữ nguyên tin nhắn và thử lại.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_62c33d7a6c": {
+    "message": "Kiểm tra khả năng tương thích không thành công: không xác minh được bản cài đặt, phiên bản, khả năng cách ly, ACP hoặc thông tin OAuth đã lưu trong bộ nhớ đệm."
+  },
+  "copy_9fabe26076": {
+    "message": "trên $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cce75d8bcd": {
+    "message": "$NAME$ không còn dùng được cho Lái tự động. Hãy chọn và lưu một nhà cung cấp khác trước khi bắt đầu tác vụ mới.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0126b6243e": {
+    "message": "Kết nối $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_7b94920f6d": {
+    "message": "FSB dùng phiên đăng nhập cục bộ sẵn có của $NAME$. Kiểm tra kết nối sẽ gửi một yêu cầu xác thực nhỏ, không dùng công cụ.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14deccb47b": {
+    "message": "$ACTIVE$/$CAP$ đang hoạt động",
+    "placeholders": {
+      "active": {
+        "content": "$1"
+      },
+      "cap": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_grok_verified": {
+    "message": "Đã xác minh"
+  },
+  "copy_grok_verified_detail": {
+    "message": "FSB đã xác minh giao thức và khả năng cách ly cần thiết của CLI này."
+  },
+  "copy_grok_unverified": {
+    "message": "Hãy tải lại trạng thái để xác minh CLI này trước khi bắt đầu tác vụ."
+  },
+  "copy_grok_capability_missing": {
+    "message": "CLI này không cung cấp các khả năng mà FSB yêu cầu."
+  },
+  "copy_grok_isolation_unavailable": {
+    "message": "FSB không xác minh được rằng CLI này đã được cách ly khỏi cấu hình và công cụ bên ngoài."
+  },
+  "copy_grok_sandbox_unavailable": {
+    "message": "Grok không áp dụng được hộp cát nghiêm ngặt bắt buộc. Hãy kiểm tra cấu hình socket Docker cục bộ, rồi tải lại trạng thái."
+  },
+  "copy_grok_protocol_drift": {
+    "message": "CLI này trả về một phản hồi giao thức không tương thích."
+  },
+  "copy_grok_binary_changed": {
+    "message": "CLI đã thay đổi trong lúc xác minh. Hãy tải lại trạng thái để xác minh tệp thực thi đã cập nhật."
+  },
+  "copy_grok_task_sandbox": {
+    "message": "không khởi động được hộp cát bắt buộc"
+  },
+  "copy_grok_task_capability": {
+    "message": "CLI thiếu một khả năng bắt buộc"
+  },
+  "copy_grok_task_isolation": {
+    "message": "không xác minh được cấu hình riêng của tác nhân"
+  },
+  "copy_grok_task_binary": {
+    "message": "CLI đã thay đổi trong lúc đang được kiểm tra"
+  },
+  "panel_0303e18246": {
+    "message": "Chưa kết nối"
+  },
+  "panel_5ee01ca9e6": {
+    "message": "Đăng nhập không thành công"
+  },
+  "panel_2de1d14a0b": {
+    "message": "Đã huỷ đăng nhập"
+  },
+  "panel_6f5bbfed56": {
+    "message": "$NAME$ chưa được cài đặt hoặc không có trong PATH.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_86dc0fd216": {
+    "message": "Bạn phải cập nhật $NAME$ lên một phiên bản được hỗ trợ.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_36ba29572c": {
+    "message": "Đã tìm thấy $NAME$ ở phiên bản được hỗ trợ, nhưng không xác minh được cấu hình cách ly hoặc giao thức của công cụ này.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d3ed6a15f2": {
+    "message": "$NAME$ không khởi động được hộp cát nghiêm ngặt bắt buộc. Hãy khắc phục sự cố của môi trường hộp cát cục bộ rồi thử lại.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_766cce4889": {
+    "message": "$NAME$ thiếu một khả năng mà FSB yêu cầu.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_7ae4eb6279": {
+    "message": "Các khả năng của $NAME$ chưa được xác minh. Hãy tải lại trạng thái nhà cung cấp và kiểm tra để đảm bảo trình trợ giúp gốc đã được cập nhật.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b3e0c7aece": {
+    "message": "Không xác minh được cấu hình riêng của $NAME$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_fbbe98fc39": {
+    "message": "$NAME$ trả về một phản hồi giao thức không tương thích.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d126638cde": {
+    "message": "$NAME$ đã thay đổi trong lúc đang được kiểm tra. Hãy thử lại.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_53f086de2f": {
+    "message": "Hãy đăng nhập cục bộ vào $NAME$, rồi thử lại.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a43f3c4388": {
+    "message": "Hãy kết nối SuperGrok với hồ sơ Grok Build riêng của FSB, rồi thử lại."
+  },
+  "panel_5ed48f0f17": {
+    "message": "$NAME$ không phản hồi trong vòng 60 giây.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c3fa2db456": {
+    "message": "Đã huỷ kiểm tra kết nối $NAME$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_621f130e52": {
+    "message": "$NAME$ trả về một phản hồi không hợp lệ.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cfaf21eb87": {
+    "message": "$NAME$ đã cố dùng công cụ trong quá trình xác thực.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e6821e184d": {
+    "message": "$NAME$ không thể hoàn tất yêu cầu xác thực.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2864938790": {
+    "message": "Bước dọn dẹp sau khi xác thực $NAME$ không kết thúc an toàn.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_481e3360a0": {
+    "message": "Hãy cài đặt trình trợ giúp gốc FSB, rồi thử lại: $COMMAND$",
+    "placeholders": {
+      "command": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_614bccf590": {
+    "message": "Trình trợ giúp gốc FSB đang được ghép nối với một tiện ích khác. Hãy đặt lại ghép nối bằng lệnh: $COMMAND$. Sau đó, hãy thử lại để FSB có thể tự động ghép nối tiện ích này.",
+    "placeholders": {
+      "command": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c79e5bdc3e": {
+    "message": "Dịch vụ FSB cục bộ không cung cấp phiên nào dùng được. Hãy khởi động lại dịch vụ này rồi thử lại."
+  },
+  "panel_bdb665fec7": {
+    "message": "Không kết nối được với dịch vụ tác nhân FSB cục bộ. Hãy thử lại."
+  },
+  "panel_d4e7a8bb52": {
+    "message": "Hãy cài đặt trình trợ giúp gốc FSB cho trình duyệt và tiện ích này, rồi thử lại."
+  },
+  "panel_262861193c": {
+    "message": "Hãy chọn một nhà cung cấp tác nhân được hỗ trợ."
+  },
+  "panel_00896ee08f": {
+    "message": "Chỉnh sửa thông tin đăng nhập"
+  },
+  "panel_1bffbc03dc": {
+    "message": "$COUNT$ đang chờ",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0f5320398c": {
+    "message": "Xoá kho cũ"
+  },
+  "panel_ed17465290": {
+    "message": "Đã xoá kho cũ"
+  },
+  "panel_f44f4aefa8": {
+    "message": "Đang di chuyển..."
+  },
+  "entry_vault_signing_typed": {
+    "message": "Đang đăng nhập"
+  },
+  "entry_vault_typed_by_you": {
+    "message": "do bạn nhập · không gửi cho $CLIENT$",
+    "placeholders": {
+      "client": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_typed_by_you_agent": {
+    "message": "do bạn nhập · không gửi cho tác nhân của bạn"
+  },
+  "entry_vault_filled_not_saved": {
+    "message": "Đã điền · chưa lưu"
+  },
+  "entry_vault_cancelled": {
+    "message": "Đã huỷ · chưa điền gì"
+  },
+  "entry_vault_page_changed": {
+    "message": "Trang đã thay đổi · chưa điền gì"
+  },
+  "entry_vault_several": {
+    "message": "$COUNT$ thông tin đăng nhập khớp · $CLIENT$ sẽ hỏi bạn",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      },
+      "client": {
+        "content": "$2",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_several_agent": {
+    "message": "$COUNT$ thông tin đăng nhập khớp · tác nhân của bạn sẽ hỏi bạn",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "entry_vault_chip_username": {
+    "message": "Tên người dùng"
+  },
+  "entry_vault_chip_password": {
+    "message": "Mật khẩu"
+  },
+  "entry_vault_chip_code": {
+    "message": "Mã"
+  },
+  "entry_vault_sheet_sign_in": {
+    "message": "Đăng nhập"
+  },
+  "entry_vault_sheet_user": {
+    "message": "Email hoặc tên người dùng"
+  },
+  "entry_vault_sheet_hide": {
+    "message": "Ẩn mật khẩu"
+  },
+  "entry_vault_sheet_paused": {
+    "message": "Đã tạm dừng"
+  },
+  "entry_vault_sheet_paused_hint": {
+    "message": "· nhấp để tiếp tục nhập"
+  },
+  "entry_vault_sheet_covered": {
+    "message": "Bị trang che khuất một phần"
+  },
+  "entry_vault_sheet_type_instead": {
+    "message": "Thay vào đó, hãy nhập tại đây"
+  },
+  "entry_vault_entering_code": {
+    "message": "Đang nhập mã"
+  },
+  "entry_vault_one_time_code": {
+    "message": "mã dùng một lần"
+  },
+  "entry_vault_not_https": {
+    "message": "Chưa điền · trang không dùng https"
+  },
+  "entry_vault_card_needs_https": {
+    "message": "Chưa điền · thẻ thanh toán cần https"
+  },
+  "entry_vault_filling_card": {
+    "message": "Đang điền thẻ thanh toán"
+  },
+  "entry_vault_card_filled": {
+    "message": "Đã điền thẻ thanh toán · hãy xem lại và thanh toán"
+  },
+  "entry_vault_chip_number": {
+    "message": "Số thẻ"
+  },
+  "entry_vault_chip_expiry": {
+    "message": "Ngày hết hạn"
+  },
+  "entry_vault_chip_cvc": {
+    "message": "CVC"
+  },
+  "entry_vault_chip_name": {
+    "message": "Tên"
+  },
+  "copy_e86c3bc142": {
+    "message": "Tài khoản nào?"
+  },
+  "copy_02451a3272": {
+    "message": "Đăng nhập với tư cách $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "maya-reyes"
+      }
+    }
+  },
+  "copy_83644bf92d": {
+    "message": "Thay vào đó, hãy tự nhập"
+  },
+  "copy_bfd402b2f6": {
+    "message": "Đăng nhập"
+  },
+  "copy_2a347f1933": {
+    "message": "Email hoặc tên người dùng"
+  },
+  "copy_edfed2d184": {
+    "message": "Đã đăng nhập trên $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "copy_22b3467c1b": {
+    "message": "Chưa lưu"
+  },
+  "copy_8a56b97150": {
+    "message": "Đã bỏ qua bước đăng nhập"
+  },
+  "copy_7e0ea9bb72": {
+    "message": "FSB tiếp tục mà không đăng nhập."
+  },
+  "copy_735479c991": {
+    "message": "Đã điền thẻ thanh toán trên $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "shop.example.com"
+      }
+    }
+  },
+  "copy_adffcba678": {
+    "message": "$CARD$ · $LAST4$. Hãy xem lại và thanh toán.",
+    "placeholders": {
+      "card": {
+        "content": "$1",
+        "example": "Everyday Visa"
+      },
+      "last4": {
+        "content": "$2",
+        "example": "4242"
+      }
+    }
+  },
+  "copy_007b25d9d1": {
+    "message": "Bạn đã từ chối điền thẻ thanh toán"
+  },
+  "copy_db8bc38f4b": {
+    "message": "Đã hết thời gian chờ điền thẻ thanh toán"
+  },
+  "copy_58723d2bab": {
+    "message": "Điền thẻ thanh toán?"
+  },
+  "copy_a2d285b352": {
+    "message": "Từ chối"
+  },
+  "copy_99fd8ff2d5": {
+    "message": "Điền thẻ"
+  },
+  "copy_2a48c44dfa": {
+    "message": "Chưa điền trên $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "portal.example"
+      }
+    }
+  },
+  "copy_6490e5d9ad": {
+    "message": "Trang này không dùng https."
+  },
+  "copy_5decaf89b7": {
+    "message": "Trang đã thay đổi, chưa điền gì"
+  },
+  "copy_b41f042ed0": {
+    "message": "Thẻ đã chuyển sang trang web khác."
+  },
+  "copy_5cbafe67aa": {
+    "message": "Mở cài đặt kho"
+  },
+  "copy_270e420dd3": {
+    "message": "trang này"
+  },
+  "panel_5d55c415e3": {
+    "message": "Kho"
+  },
+  "panel_ec5ba0abb7": {
+    "message": "Quyền truy cập"
+  },
+  "panel_07ce99bab0": {
+    "message": "Quy tắc đăng nhập"
+  },
+  "panel_7f70ddcd8e": {
+    "message": "Chỉ trên các trang web được lưu trong thông tin đăng nhập."
+  },
+  "panel_374082363f": {
+    "message": "Không bao giờ từ https sang http."
+  },
+  "panel_059151ea45": {
+    "message": "Điền thẻ thanh toán"
+  },
+  "panel_33e5a068d8": {
+    "message": "Chỉ trên trang https."
+  },
+  "panel_e8cb2edbc4": {
+    "message": "Những gì tác nhân thấy"
+  },
+  "panel_107fa062ba": {
+    "message": "Qua MCP và khi dùng Lái tự động"
+  },
+  "panel_ed87d52230": {
+    "message": "Không bao giờ thấy mật khẩu, mã hoặc số thẻ."
+  },
+  "panel_fb8e7a1a3c": {
+    "message": "Mục"
+  },
+  "panel_543eb6e59b": {
+    "message": "Thông tin đăng nhập"
+  },
+  "panel_a52fcbbc33": {
+    "message": "Thẻ thanh toán"
+  },
+  "panel_3304ef1777": {
+    "message": "Tìm theo tiêu đề, tên người dùng và trang web"
+  },
+  "panel_a424e33d90": {
+    "message": "Đã khoá"
+  },
+  "panel_14493f5f54": {
+    "message": "đã khoá"
+  },
+  "panel_ed4e942124": {
+    "message": "Mọi nơi trên trang web"
+  },
+  "panel_b20197643c": {
+    "message": "Tên miền chính xác"
+  },
+  "panel_8b8c047cc1": {
+    "message": "$COUNT$ cho trang web này",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "panel_1b774f3cfe": {
+    "message": "Mã dùng một lần"
+  },
+  "panel_1c5e0ec55f": {
+    "message": "Không cần thiết lập · lần lưu đầu tiên sẽ hỏi mã PIN"
+  },
+  "panel_32eeaf8b37": {
+    "message": "Kho FSB cũ của bạn đang chờ"
+  },
+  "panel_498e96639e": {
+    "message": "Quá nhiều lần thử · hãy chờ $SECONDS$ giây",
+    "placeholders": {
+      "seconds": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_9921268d4e": {
+    "message": "FSB không thể mở kho trên thiết bị này."
+  },
+  "panel_94b768af74": {
+    "message": "Chưa thiết lập"
+  },
+  "panel_531c7b28ab": {
+    "message": "Đã mở khoá"
+  },
+  "panel_e159b06187": {
+    "message": "Đã tạm dừng"
+  },
+  "panel_ca18449697": {
+    "message": "Không khả dụng"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB đã khôi phục bản sao kho của bạn được lưu vào $DATE$. Các thay đổi sau thời điểm đó đã bị mất.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_21e26e6131": {
+    "message": "Mã PIN của bạn có 4 chữ số nên dễ đoán. Hãy chọn mã dài hơn."
+  },
+  "panel_1d2aacfa5f": {
+    "message": "Mã PIN của bạn lấy từ kho FSB cũ, kho này có thể đã để lại bản sao trên thiết bị này. Hãy chọn mã mới."
+  },
+  "panel_cd53d565b0": {
+    "message": "Bản sao lưu gần nhất: $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_73db33085e": {
+    "message": "Chưa có bản sao lưu"
+  },
+  "panel_3bbc12a71a": {
+    "message": "Chưa thể chuyển kho FSB cũ của bạn. Không có gì bị mất; hãy thử lại."
+  },
+  "panel_ad97d73457": {
+    "message": "Kho FSB cũ của bạn bị hỏng nên FSB không đọc được."
+  },
+  "panel_8f75f321f9": {
+    "message": "Nhập cụm mật khẩu của kho FSB cũ"
+  },
+  "panel_77000c6cee": {
+    "message": "Chuyển"
+  },
+  "panel_313d6ef989": {
+    "message": "Ẩn với tác nhân"
+  },
+  "panel_a60a56c584": {
+    "message": "Ẩn mật khẩu"
+  },
+  "panel_7205b68eb3": {
+    "message": "Hiện số thẻ"
+  },
+  "panel_0e100ea6b0": {
+    "message": "Thêm thông tin đăng nhập"
+  },
+  "panel_f10daaf20d": {
+    "message": "Chỉnh sửa thông tin đăng nhập"
+  },
+  "panel_769c53b24e": {
+    "message": "Thêm thẻ thanh toán"
+  },
+  "panel_42eb1e3f72": {
+    "message": "Chỉnh sửa thẻ thanh toán"
+  },
+  "panel_adb2b9d886": {
+    "message": "Nhập một trang web, chẳng hạn như example.com"
+  },
+  "panel_7c94417a84": {
+    "message": "Nhập mật khẩu"
+  },
+  "panel_c1ac3029f1": {
+    "message": "Khoá mã dùng một lần đó không hợp lệ"
+  },
+  "panel_66d2ed1b21": {
+    "message": "Nhập số thẻ, ngày hết hạn và tên chủ thẻ"
+  },
+  "panel_f39a3cebfb": {
+    "message": "Mã bảo mật phải có 3 hoặc 4 chữ số"
+  },
+  "panel_080a86a52e": {
+    "message": "Số đã lưu kết thúc bằng $LAST4$. Để trống để giữ nguyên.",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "Để trống để giữ mã đã lưu"
+  },
+  "panel_d8282aa98e": {
+    "message": "Chọn mã PIN"
+  },
+  "panel_77374b2eb7": {
+    "message": "Đổi mã PIN"
+  },
+  "panel_e40a6ea62b": {
+    "message": "Nhập mã PIN để hiện"
+  },
+  "panel_61182a643d": {
+    "message": "Mã PIN hiện tại"
+  },
+  "panel_6d8849e882": {
+    "message": "Mã PIN mới"
+  },
+  "panel_c8c4425356": {
+    "message": "Tạo kho"
+  },
+  "panel_0df6f1cad3": {
+    "message": "Hiện"
+  },
+  "panel_f743ac476d": {
+    "message": "Nhập đủ $COUNT$ chữ số",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "Đã tạo kho"
+  },
+  "panel_c63001c5ce": {
+    "message": "Đã đổi mã PIN"
+  },
+  "panel_50cabe301d": {
+    "message": "Đặt lại kho của bạn?"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB không thể khôi phục mã PIN đã quên. Việc đặt lại sẽ xoá mọi thông tin đăng nhập, thẻ thanh toán và mã dùng một lần trong kho này. Nếu đã xuất tệp .kdbx, bạn có thể nhập lại tệp đó sau."
+  },
+  "panel_dbdcc3015e": {
+    "message": "Xoá tất cả và đặt lại"
+  },
+  "panel_15a93d44a5": {
+    "message": "Đã đặt lại kho"
+  },
+  "panel_9fd7de7619": {
+    "message": "Xoá kho"
+  },
+  "panel_fb68f37005": {
+    "message": "Đã xoá kho"
+  },
+  "panel_dde7984006": {
+    "message": "Mục này đã thay đổi kể từ khi bạn mở. Hãy mở lại."
+  },
+  "panel_1084c1b61e": {
+    "message": "Mục đó không còn trong kho của bạn."
+  },
+  "panel_85268e2be3": {
+    "message": "FSB không thể lưu mục đó. Không có gì thay đổi."
+  },
+  "panel_c00deb9a12": {
+    "message": "Đã xảy ra lỗi. Không có gì thay đổi."
+  },
+  "panel_fcf22d31ea": {
+    "message": "Thông tin đăng nhập, mã dùng một lần và thẻ thanh toán mà FSB có thể điền giúp bạn. Được mã hoá trên thiết bị này, theo định dạng KeePass."
+  },
+  "panel_67904face6": {
+    "message": "Tự động đăng nhập đang bật. FSB đăng nhập bằng các thông tin đăng nhập mà bạn lưu."
+  },
+  "panel_163648dbb2": {
+    "message": "Thẻ thanh toán đã lưu đang bật. FSB hỏi bạn trước mỗi lần điền."
+  },
+  "panel_1d490739ac": {
+    "message": "Kho FSB"
+  },
+  "panel_5ad3dbd124": {
+    "message": "Tôi hiểu"
+  },
+  "panel_9c7eb27959": {
+    "message": "Bạn quên mã PIN?"
+  },
+  "panel_a2dd00b608": {
+    "message": "FSB sẽ hỏi lại mã PIN sau khi bạn đóng trình duyệt, cập nhật FSB hoặc nhấn Khoá."
+  },
+  "panel_f0f335620f": {
+    "message": "Sao lưu ngay"
+  },
+  "panel_652f756737": {
+    "message": "FSB không thể khôi phục mã PIN đã quên. Hãy xuất kho của bạn sang tệp .kdbx và cất giữ ở nơi an toàn."
+  },
+  "panel_db44b8db4f": {
+    "message": "Khoá"
+  },
+  "panel_583a21df96": {
+    "message": "Khoá khi không dùng"
+  },
+  "panel_6300ef800b": {
+    "message": "Không bao giờ"
+  },
+  "panel_2584b3eb33": {
+    "message": "Sau 5 phút"
+  },
+  "panel_a93357ee35": {
+    "message": "Sau 15 phút"
+  },
+  "panel_57cc7b5eba": {
+    "message": "Sau 1 giờ"
+  },
+  "panel_114660e41e": {
+    "message": "Sau 4 giờ"
+  },
+  "panel_fb51785b98": {
+    "message": "Đặt lại kho"
+  },
+  "panel_8ad381a6d1": {
+    "message": "Chuyển kho FSB cũ của bạn sang đây"
+  },
+  "panel_f3e9d9876a": {
+    "message": "Dùng mã PIN của kho FSB cũ"
+  },
+  "panel_5162da150a": {
+    "message": "Cách FSB sử dụng kho"
+  },
+  "panel_6341c63d34": {
+    "message": "Theo trang web của từng thông tin đăng nhập"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB hỏi bạn trước"
+  },
+  "panel_8c80cec19a": {
+    "message": "Trên trang hoặc trong bảng điều khiển bên, nêu rõ thẻ và cửa hàng."
+  },
+  "panel_b7f21c81e8": {
+    "message": "Tiêu đề, tên người dùng, trang web; thương hiệu thẻ, 4 số cuối, tên và ngày hết hạn."
+  },
+  "panel_c02f91d9d2": {
+    "message": "Chưa có thẻ thanh toán nào được lưu. Hãy thêm thẻ tại đây để FSB có thể đề xuất khi bạn thanh toán."
+  },
+  "panel_61ddfc9809": {
+    "message": "Không có mục nào khớp với nội dung tìm kiếm của bạn"
+  },
+  "panel_8280fbd6bc": {
+    "message": "Tiêu đề (không bắt buộc)"
+  },
+  "panel_f6bb20e950": {
+    "message": "Để trống để giữ mật khẩu đã lưu"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "Khoá mã dùng một lần (không bắt buộc)"
+  },
+  "panel_a0843de8df": {
+    "message": "Khoá thiết lập hoặc đường liên kết otpauth:// mà trang web hiển thị khi bạn bật xác minh 2 bước."
+  },
+  "panel_f93af325a4": {
+    "message": "Để trống để giữ khoá đã lưu"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "Xoá khoá mã dùng một lần đã lưu"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "Mã bảo mật (không bắt buộc)"
+  },
+  "panel_be7e07dc2b": {
+    "message": "Mã PIN của bạn khoá kho này. FSB hỏi mã PIN một lần mỗi khi bạn mở trình duyệt."
+  },
+  "panel_6956733824": {
+    "message": "8 chữ số"
+  },
+  "panel_99948a9441": {
+    "message": "FSB không thể khôi phục mã PIN đã quên. Hãy giữ một bản xuất nếu bạn cần bản sao lưu."
+  },
+  "panel_c32b7aeab4": {
+    "message": "Đã chuyển thông tin đăng nhập: $LOGINS$, thẻ thanh toán: $CARDS$. Kho cũ đã bị xoá.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_888cb6d215": {
+    "message": "Số mục đã chuyển: $MOVED$. Số mục không đọc được và vẫn ở trong kho cũ: $KEPT$.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0279a1369c": {
+    "message": "Sai mã PIN · số lần thử còn lại: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_795f776c1f": {
+    "message": "Sai cụm mật khẩu · số lần thử còn lại: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1263c5f4d4": {
+    "message": "Xoá kho của bạn? Số mục sẽ bị xoá khỏi trình duyệt này: $COUNT$. Hãy xuất tệp .kdbx trước nếu bạn muốn giữ lại.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ed077f3d81": {
+    "message": "Mở"
+  },
+  "panel_ae5c1e556e": {
+    "message": "Đang mở cơ sở dữ liệu..."
+  },
+  "panel_b7a3cd401b": {
+    "message": "Đang nhập..."
+  },
+  "panel_639e45361b": {
+    "message": "Đang xuất..."
+  },
+  "panel_1a2b87f4b4": {
+    "message": "Thông tin đăng nhập: $LOGINS$. Thẻ thanh toán: $CARDS$. Mã dùng một lần: $CODES$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      },
+      "codes": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_328c5e05f9": {
+    "message": "Các mục khác, chẳng hạn như ghi chú: $COUNT$. FSB giữ lại nhưng không bao giờ điền các mục này.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1c35abd293": {
+    "message": "Đã có trong kho của bạn: $COUNT$. Với mỗi mục, FSB giữ bản mới hơn và lưu bản cũ hơn trong lịch sử của mục đó.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e8ad01bc4b": {
+    "message": "Không có trang web: $COUNT$. FSB sẽ điền các mục này sau khi bạn thêm trang web.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a6908e5926": {
+    "message": "Bị ẩn với tiện ích trình duyệt trong KeePassXC: $COUNT$. FSB không bao giờ liệt kê hay điền các mục này.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6c12b06d92": {
+    "message": "Trong Thùng rác: $COUNT$. FSB giữ lại nhưng không bao giờ liệt kê hay điền các mục này.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5c61a965dc": {
+    "message": "Trong Thùng rác: $COUNT$. FSB bỏ qua các mục này.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_020ffd4788": {
+    "message": "Đã nhập xong. Đã thêm: $ADDED$. Đã cập nhật: $UPDATED$. Không thay đổi: $UNCHANGED$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_e4ecf028dd": {
+    "message": "Không thuộc nhóm nào"
+  },
+  "panel_212a830809": {
+    "message": "Nhóm chưa đặt tên"
+  },
+  "panel_e0423c2c36": {
+    "message": "Đã lưu các nhóm"
+  },
+  "panel_262ba1b152": {
+    "message": "Sai mật khẩu hoặc tệp khoá. Không thể mở cơ sở dữ liệu cần YubiKey trong FSB."
+  },
+  "panel_0dcdfc9785": {
+    "message": "Không đọc được tệp khoá đó."
+  },
+  "panel_ddd928f0a2": {
+    "message": "Tệp này không phải là cơ sở dữ liệu KeePass."
+  },
+  "panel_60ed64189b": {
+    "message": "Cơ sở dữ liệu này dùng phương thức mã hoá Twofish mà FSB không mở được. Trong KeePassXC, hãy chuyển sang AES-256 hoặc ChaCha20, lưu lại rồi thử lại."
+  },
+  "panel_17cfc1ea55": {
+    "message": "Cơ sở dữ liệu này dùng các cài đặt mà FSB không đọc được. Trong KeePassXC, hãy lưu cơ sở dữ liệu với cài đặt mã hoá mặc định rồi thử lại."
+  },
+  "panel_0deb7964a5": {
+    "message": "Cài đặt khoá của cơ sở dữ liệu này cần nhiều bộ nhớ hoặc thời gian hơn mức FSB cho phép. Trong KeePassXC, hãy giảm các giá trị này trong \"Cài đặt cơ sở dữ liệu\" rồi thử lại."
+  },
+  "panel_f41bd3e7ef": {
+    "message": "Cơ sở dữ liệu này yêu cầu nhiều luồng (Parallelism) hơn mức FSB cho phép. Trong KeePassXC, hãy đặt Parallelism thành $MAX$ trở xuống trong \"Cài đặt cơ sở dữ liệu\" rồi thử lại.",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_8aa9589072": {
+    "message": "Tệp này quá lớn. FSB chỉ nhập được tệp có kích thước tối đa $SIZE$ MB.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b33f332e0": {
+    "message": "Cơ sở dữ liệu này bị hỏng nên FSB không đọc được."
+  },
+  "panel_9407a9b2a7": {
+    "message": "FSB không thể mở cơ sở dữ liệu trên trang này. Hãy tải lại trang rồi thử lại."
+  },
+  "panel_e8670a5dfa": {
+    "message": "Hãy lưu mật khẩu trước, rồi đánh dấu vào ô."
+  },
+  "panel_0f6dee62cb": {
+    "message": "Dùng ít nhất $COUNT$ ký tự",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cbb845d23e": {
+    "message": "Mật khẩu không khớp"
+  },
+  "panel_2c42fa1a82": {
+    "message": "Hãy thêm tại đây hoặc nhập tệp .kdbx từ KeePassXC hay một ứng dụng KeePass khác."
+  },
+  "panel_f6cf7fe95c": {
+    "message": "Nhập .kdbx"
+  },
+  "panel_d05d439eba": {
+    "message": "Xuất .kdbx"
+  },
+  "panel_a1ed5e292c": {
+    "message": "Các nhóm mà tác nhân có thể dùng"
+  },
+  "panel_a6bd365457": {
+    "message": "Nhập cơ sở dữ liệu KeePass"
+  },
+  "panel_0b10185960": {
+    "message": "Mật khẩu cơ sở dữ liệu"
+  },
+  "panel_f88e601f3c": {
+    "message": "Tệp khoá (không bắt buộc)"
+  },
+  "panel_b6b3749d73": {
+    "message": "Chọn tệp khoá"
+  },
+  "panel_6f640f899b": {
+    "message": "Xoá tệp khoá"
+  },
+  "panel_8f70f8188e": {
+    "message": "Chỉ khi bạn dùng tệp khoá với cơ sở dữ liệu này."
+  },
+  "panel_fbac192d47": {
+    "message": "Tác nhân có thể thấy tiêu đề, trang web và tên người dùng của mọi thông tin đăng nhập mà bạn nhập."
+  },
+  "panel_4f5f70029d": {
+    "message": "Tác nhân chỉ liệt kê và điền các thông tin đăng nhập và thẻ thanh toán trong những nhóm bạn đánh dấu. Bạn có thể thay đổi điều này sau trên trang này."
+  },
+  "panel_ebac41bf6b": {
+    "message": "Xuất kho của bạn"
+  },
+  "panel_c2612c33ff": {
+    "message": "Tạo tệp .kdbx mà KeePassXC và các ứng dụng KeePass khác có thể mở. Bất kỳ ai có tệp này và mật khẩu của tệp đều có thể đọc mọi thông tin đăng nhập và thẻ thanh toán trong đó."
+  },
+  "panel_4f6674bf9a": {
+    "message": "Mật khẩu tệp"
+  },
+  "panel_cd561b966b": {
+    "message": "Dùng mật khẩu được tạo tự động"
+  },
+  "panel_5700d8c4d3": {
+    "message": "Đề xuất mật khẩu khác"
+  },
+  "panel_a4350baaf0": {
+    "message": "Hãy ghi lại hoặc lưu mật khẩu này trong một trình quản lý mật khẩu khác. FSB không lưu giữ và không thể hiển thị lại mật khẩu này."
+  },
+  "panel_7db7db26d9": {
+    "message": "Tôi đã lưu mật khẩu này"
+  },
+  "panel_cb144cccd7": {
+    "message": "Dùng mật khẩu của riêng tôi"
+  },
+  "panel_5ac265f396": {
+    "message": "Xác nhận mật khẩu"
+  },
+  "panel_695e82aa1e": {
+    "message": "Ít nhất 14 ký tự. Đừng dùng lại mã PIN của bạn."
+  },
+  "panel_92ae8df4ff": {
+    "message": "Tạo thêm tệp khoá (.keyx)"
+  },
+  "panel_6c83280668": {
+    "message": "Hãy cất tệp này riêng với tệp .kdbx. Cần cả hai tệp mới mở được."
+  },
+  "panel_230b4ed469": {
+    "message": "Các mục đã xoá không được đánh dấu là đã xoá trong tệp. Khi hợp nhất tệp vào một cơ sở dữ liệu KeePassXC, các mục sẽ được thêm và cập nhật; không mục nào bị xoá."
+  },
+  "panel_4b6e5f18c3": {
+    "message": "Nhập mã PIN để xuất"
+  },
+  "panel_0ba4e86ad3": {
+    "message": "Lưu tệp khoá (.keyx)"
+  },
+  "panel_5882d522d2": {
+    "message": "Thông tin đăng nhập trong kho FSB cũ: $LOGINS$. Thẻ thanh toán: $CARDS$. Hãy nhập mã PIN của kho cũ để chuyển chúng sang kho mới. Mã PIN vẫn giữ nguyên.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "Thông tin đăng nhập trong kho FSB cũ: $LOGINS$. Thẻ thanh toán: $CARDS$. Hãy nhập cụm mật khẩu của kho cũ để chuyển chúng sang kho mới, sau đó chọn mã PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "Thông tin đăng nhập trong kho FSB cũ: $LOGINS$. Hãy chuyển chúng sang kho mới, sau đó chọn mã PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "Thông tin đăng nhập vẫn còn trong kho FSB cũ: $LOGINS$. Thẻ thanh toán: $CARDS$. Hãy nhập mã PIN của kho cũ để thêm chúng vào kho này.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "Thông tin đăng nhập vẫn còn trong kho FSB cũ: $LOGINS$. Thẻ thanh toán: $CARDS$. Hãy nhập cụm mật khẩu của kho cũ để thêm chúng vào kho này.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "Thông tin đăng nhập vẫn còn trong kho FSB cũ: $LOGINS$. Hãy thêm chúng vào kho này.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "Xoá kho FSB cũ? Thông tin đăng nhập sẽ bị mất: $LOGINS$. Thẻ thanh toán: $CARDS$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "Hãy nhập chính xác như hiển thị, kể cả dấu gạch ngang."
+  },
+  "panel_54b8ed6cae": {
+    "message": "Không thể mở tệp .kdbx nếu thiếu tệp khoá. Hãy lưu tệp khoá trước, hoặc đóng thêm lần nữa để thoát mà không có tệp khoá."
+  },
+  "panel_716c088ff5": {
+    "message": "Kho này quá lớn để FSB xuất thành một tệp."
+  },
+  "panel_6718ec8386": {
+    "message": "FSB không thể giữ trạng thái tắt cho nhiều nhóm như vậy. Hãy tắt ít nhóm hơn rồi thử lại."
+  },
+  "panel_9223180779": {
+    "message": "Tệp này chứa nhiều mục hoặc nhóm hơn mức FSB có thể nhập."
+  },
+  "panel_f28662ac89": {
+    "message": "Việc nhập sẽ bật tính năng tự động đăng nhập và phương thức thanh toán đã lưu."
+  },
+  "panel_be22a6ce07": {
+    "message": "Việc nhập sẽ bật tính năng tự động đăng nhập."
+  },
+  "panel_726abc1d2a": {
+    "message": "Việc nhập sẽ bật tính năng phương thức thanh toán đã lưu."
+  },
+  "panel_93bcfc41b1": {
+    "message": "Không thuộc nhóm nào, ở đây hoặc trong kho của bạn"
+  },
+  "panel_b4038dfdf8": {
+    "message": "Số mục: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "Đã lưu vào thư mục tải xuống của bạn: hãy tìm $FILE$. Số mục trong tệp: $COUNT$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "Mở khoá kho FSB của bạn"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "Kho vẫn mở khoá cho đến khi bạn đóng trình duyệt."
+  },
+  "entry_vault_unavailable": {
+    "message": "Không mở được kho FSB của bạn"
+  },
+  "copy_9fee619d39": {
+    "message": "Lưu vào kho FSB"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "Chưa lưu · kho FSB của bạn đang khoá"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "Thay vào đó, mở khoá kho FSB của bạn"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "Lưu thông tin đăng nhập này?"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "Chọn mã PIN gồm 6 chữ số cho kho FSB của bạn. FSB hỏi mã PIN một lần mỗi khi bạn mở trình duyệt."
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "Để sau"
+  },
+  "entry_vault_checking_vault": {
+    "message": "Đang kiểm tra kho FSB của bạn"
+  },
+  "entry_vault_filled_vault": {
+    "message": "Đã điền từ kho FSB của bạn"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "Đã điền · đã lưu vào kho FSB của bạn"
+  },
+  "entry_vault_locked_vault": {
+    "message": "Kho FSB của bạn đang khoá"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "hãy mở khoá trong FSB"
+  },
+  "copy_eb1f34734a": {
+    "message": "Đã đăng nhập từ kho của bạn"
+  },
+  "copy_f9e5257885": {
+    "message": "Đã lưu vào kho của bạn"
+  },
+  "copy_612116595f": {
+    "message": "FSB không đọc dữ liệu nào từ kho của bạn."
+  },
+  "copy_83e84fdf99": {
+    "message": "Kho của bạn đang khoá"
+  },
+  "copy_c03af41478": {
+    "message": "Hãy mở khoá để đăng nhập hoặc điền thẻ thanh toán."
+  },
+  "copy_291df759f3": {
+    "message": "Thẻ thanh toán đã lưu đang tắt"
+  },
+  "copy_1f661ced6b": {
+    "message": "Hãy bật \"Bật phương thức thanh toán đã lưu\" trên trang Kho."
+  },
+  "copy_431e2053cd": {
+    "message": "Nhập mã PIN của kho để điền"
+  },
+  "copy_bb98df2b5a": {
+    "message": "Nhập mã PIN của kho để xem thẻ thanh toán đã lưu"
+  },
+  "copy_09d93fb9fa": {
+    "message": "Chuyển thông tin đăng nhập cũ sang đây?"
+  },
+  "copy_c176a62719": {
+    "message": "Kho FSB cũ của bạn có thể vẫn còn thông tin đăng nhập cho trang web này. Hãy nhập mã PIN của kho để chuyển chúng vào kho này."
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "Chọn thẻ thanh toán"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "Chưa có thẻ thanh toán nào được lưu trong kho FSB của bạn."
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "Nhập mã PIN của kho FSB để điền"
+  },
+  "entry_vault_declined": {
+    "message": "Đã từ chối · chưa điền gì"
+  },
+  "entry_vault_payments_off": {
+    "message": "Chưa điền · thẻ thanh toán đã lưu đang tắt"
+  },
+  "entry_vault_no_cards": {
+    "message": "Chưa điền · chưa lưu thẻ thanh toán nào"
+  },
+  "copy_ace7956e0e": {
+    "message": "Phát bản ghi phiên"
+  },
+  "copy_c7ab272787": {
+    "message": "Tải hình ảnh trên trang"
+  },
+  "copy_2fa3c9cc3b": {
+    "message": "Hiện lớp phủ FSB"
+  },
+  "copy_8b1e5d9990": {
+    "message": "Theo dõi tác nhân"
+  },
+  "copy_0f0309db88": {
+    "message": "Đang tải bản ghi…"
+  },
+  "copy_11b39c9377": {
+    "message": "Tác nhân"
+  },
+  "copy_730c9f9f65": {
+    "message": "Thao tác trước"
+  },
+  "copy_436e61016e": {
+    "message": "Phát"
+  },
+  "copy_858e4ba7a2": {
+    "message": "Tạm dừng"
+  },
+  "copy_365987d015": {
+    "message": "Thao tác tiếp theo"
+  },
+  "copy_67ae3405bc": {
+    "message": "Tua"
+  },
+  "copy_afec2b2211": {
+    "message": "Tốc độ phát"
+  },
+  "copy_7e5def23e4": {
+    "message": "Phát bản ghi chỉ để xem: không gì ở đây có thể nhấp, nhập hay gửi trên bất kỳ trang web nào."
+  },
+  "copy_3e6af86b93": {
+    "message": "Không tìm thấy bản ghi nào cho phiên này."
+  },
+  "copy_3e0a806bfa": {
+    "message": "Không tải được bản ghi này."
+  },
+  "copy_674fe2acd0": {
+    "message": "Toàn màn hình"
+  },
+  "copy_897e0cf78b": {
+    "message": "Thoát chế độ toàn màn hình"
+  },
+  "copy_4499eaf30e": {
+    "message": "Phiên khác"
+  },
+  "copy_3d907479fa": {
+    "message": "Chưa có phiên nào khác có bản ghi."
+  },
+  "copy_f5c9bd1314": {
+    "message": "Hiện thêm"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "Đang ghi"
+  },
+  "copy_59700a1c28": {
+    "message": "Hết hạn $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "Sắp hết hạn"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "Lái tự động"
+  },
+  "copy_00b3e86690": {
+    "message": "Phiên này vẫn đang được ghi. Bản ghi được phát đến thời điểm hiện tại."
+  },
+  "copy_f5a13d552c": {
+    "message": "Bản ghi này bị cắt ngắn vì đã đạt giới hạn kích thước."
+  },
+  "copy_e7869cc29f": {
+    "message": "Thẻ này được mở ở phần sau của phiên."
+  },
+  "copy_c867f88b72": {
+    "message": "Thẻ $NUMBER$",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "copy_aeeb67ebe9": {
+    "message": "Không ghi lại được gì ở đây: $REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1",
+        "example": "the page blocked recording"
+      }
+    }
+  },
+  "copy_367f587bcc": {
+    "message": "trang trình duyệt mà FSB không thể ghi lại"
+  },
+  "copy_89a5dfdec6": {
+    "message": "đây không phải là trang web"
+  },
+  "copy_d2d36106ed": {
+    "message": "trang đã chặn việc ghi lại"
+  },
+  "copy_3cb5448220": {
+    "message": "trang quá lớn để ghi lại"
+  },
+  "copy_83a4a6f0f6": {
+    "message": "bản ghi đã đạt giới hạn kích thước"
+  },
+  "copy_b4dbe83fcc": {
+    "message": "trình ghi không theo kịp"
+  },
+  "copy_cd9603f2cf": {
+    "message": "đã tạm dừng ghi"
+  },
+  "shell_watch_session": {
+    "message": "Xem bản ghi phiên"
+  },
+  "shell_run_session_again": {
+    "message": "Chạy lại phiên này"
+  },
+  "panel_e1cebde35d": {
+    "message": "Ghi lại trang để phát dưới dạng video"
+  },
+  "panel_7ee9d4b56e": {
+    "message": "Ghi lại các trang mà tác nhân MCP hoặc Lái tự động thao tác trên đó, chỉ trên thiết bị này, để bạn có thể xem phiên vào lúc khác mà không cần chạy lại. Mật khẩu và các trường có vẻ chứa thông tin bí mật sẽ được che. Bản ghi sẽ bị xoá cùng với phiên của nó."
+  },
+  "panel_36fc19ad69": {
+    "message": "Dữ liệu sử dụng ẩn danh hiện KHÔNG được gửi. Nhấp để bật lại."
+  },
+  "panel_01003693b8": {
+    "message": "Nhà cung cấp đã thay đổi bên ngoài bảng này. Hãy tải lại danh sách mô hình để xem thêm."
+  },
+  "panel_b2906fe5a2": {
+    "message": "Chữ số thứ $INDEX$ trong số $COUNT$",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5a71fc84bf": {
+    "message": "Kiến thức tích hợp về trang web"
+  },
+  "panel_40991aa359": {
+    "message": "Các hướng dẫn trang web có sẵn trong FSB, theo danh mục."
+  },
+  "panel_d4b1ea5708": {
+    "message": "Tổng quan"
+  },
+  "panel_e72d5d8d0b": {
+    "message": "Mở rộng"
+  },
+  "panel_420885a678": {
+    "message": "Mức chi tiết của đồ thị"
+  },
+  "panel_9554c8e9f0": {
+    "message": "Đánh dấu một trang web hoặc danh mục..."
+  },
+  "panel_0599643f61": {
+    "message": "Kiến thức theo danh mục"
+  },
+  "panel_d62c72c60e": {
+    "message": "Kéo để xoay · chụm hai ngón hoặc ⌘/Ctrl + cuộn để thu phóng · di chuột lên một nút"
+  },
+  "panel_5f5417f67c": {
+    "message": "$COUNT$ trang web",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_50471c5f62": {
+    "message": "$COUNT$ trang web",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b5aa72746": {
+    "message": "$COUNT$ bộ chọn",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b19c0ef97f": {
+    "message": "$COUNT$ bộ chọn",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b580f0199": {
+    "message": "$COUNT$ quy trình",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_edd50c723b": {
+    "message": "$COUNT$ quy trình",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c60331e194": {
+    "message": "$COUNT$ cảnh báo",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2a7c1c50d5": {
+    "message": "$COUNT$ cảnh báo",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_dc65c9f9ad": {
+    "message": "Trang tuyển dụng chung / ATS"
+  },
+  "panel_2e4b6d0e29": {
+    "message": "Cửa hàng thương mại điện tử minh hoạ"
+  },
+  "panel_dd799edc08": {
+    "message": "Điều hướng bằng menu lớn"
+  },
+  "panel_2346faedd8": {
+    "message": "Trình xem 3D của Nike"
+  },
+  "panel_33d62ab649": {
+    "message": "Trò chơi canvas trên trình duyệt (HTML5/WebGL)"
+  },
+  "panel_bce0532db6": {
+    "message": "Trình phát âm thanh podcast"
+  },
+  "panel_80fe98a8c2": {
+    "message": "Trình phát video HTML5"
+  },
+  "panel_0e54491406": {
+    "message": "Trình ghi âm trực tuyến"
+  },
+  "panel_3ecf4298f7": {
+    "message": "Đàn piano ảo trực tuyến"
+  },
+  "panel_c2331942cb": {
+    "message": "Bảng tin (cuộn vô hạn)"
+  },
+  "panel_c64dd05d2d": {
+    "message": "Đối chiếu CRM và nhân sự"
+  },
+  "panel_438fd7f845": {
+    "message": "Trình chỉnh sửa PDF trực tuyến"
+  },
+  "panel_d460082659": {
+    "message": "Trình xem PDF (ảo hoá)"
+  },
+  "panel_7cb6b660ec": {
+    "message": "Bảng giá SaaS"
+  },
+  "panel_be399141f5": {
+    "message": "Tỷ số thể thao trực tiếp"
+  },
+  "panel_c202e4d81a": {
+    "message": "Vượt qua hộp thoại phát hiện trình chặn quảng cáo"
+  },
+  "panel_93908831ba": {
+    "message": "Trích xuất văn bản trên trang chống thu thập dữ liệu"
+  },
+  "panel_5c1143b40b": {
+    "message": "Liên kết đăng nhập bị ẩn sâu"
+  },
+  "panel_d25754a162": {
+    "message": "Nút đóng được nguỵ trang"
+  },
+  "panel_15bc5168c2": {
+    "message": "Băng chuyền ngang"
+  },
+  "panel_ba42602c05": {
+    "message": "Công cụ chọn màu"
+  },
+  "panel_38953e1ebd": {
+    "message": "Chọn không tham gia cookie với nút từ chối bị ẩn"
+  },
+  "panel_e3c74f5f6c": {
+    "message": "Vùng thả tệp để tải lên"
+  },
+  "panel_50d47d0961": {
+    "message": "Tránh quảng cáo khi tải phần mềm miễn phí"
+  },
+  "panel_6cfae42d64": {
+    "message": "Bỏ chọn đăng ký bản tin trước khi gửi"
+  },
+  "panel_8531bd7874": {
+    "message": "Tránh gói cao cấp được làm nổi bật"
+  },
+  "panel_3edb49f977": {
+    "message": "Xác thực lại khi phiên hết hạn"
+  },
+  "panel_4587609333": {
+    "message": "Nút huỷ bị xáo trộn vị trí"
+  },
+  "panel_82f5e6c467": {
+    "message": "Đếm ngược bỏ qua quảng cáo"
+  },
+  "panel_487e4cf005": {
+    "message": "CAPTCHA thanh trượt"
+  },
+  "panel_76fdefeb18": {
+    "message": "Chatbot hỗ trợ"
+  },
+  "panel_bc074b60af": {
+    "message": "Xác minh 2 bước"
+  },
+  "panel_2f6e353e7d": {
+    "message": "Các phiên trước đây, bản ghi của chúng và những gì FSB học được từ các phiên đó"
+  },
+  "panel_c6b43895cd": {
+    "message": "Xem bản ghi, xem xét và xuất các phiên tự động hoá trước đây"
+  },
+  "panel_e7218b5e4a": {
+    "message": "Các mục bộ nhớ"
+  },
+  "panel_f42bca637c": {
+    "message": "Năng suất"
+  },
+  "panel_be1caf486c": {
+    "message": "Bản đồ và chỉ đường"
+  },
+  "panel_75ae300911": {
+    "message": "Trang: $URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "mcp_only_card_approval": {
+    "message": "Trên trang hoặc trong Bảng điều khiển, nêu rõ thẻ và cửa hàng."
+  },
+  "toolbar_opens_control_panel": {
+    "message": "Nhấp vào FSB trên thanh công cụ của trình duyệt để mở Bảng điều khiển."
+  },
+  "panel_a3f7f563d1": {
+    "message": "Trường bổ sung"
+  },
+  "panel_d68d486841": {
+    "message": "Dành cho các trang web yêu cầu nhiều hơn mật khẩu: mã PIN, mã khách hàng, từ ghi nhớ hoặc câu hỏi bảo mật."
+  },
+  "panel_5f42d901b6": {
+    "message": "Thêm trường"
+  },
+  "panel_709e58acb6": {
+    "message": "Mã PIN"
+  },
+  "panel_91cf6a48ed": {
+    "message": "Mã khách hàng hoặc số tài khoản"
+  },
+  "panel_4195447a42": {
+    "message": "Từ ghi nhớ"
+  },
+  "panel_2a287e5f21": {
+    "message": "Câu hỏi bảo mật"
+  },
+  "panel_eb4c4e2391": {
+    "message": "Ngày sinh"
+  },
+  "panel_0a4387d25c": {
+    "message": "Mã bưu chính"
+  },
+  "panel_f97e9da0e3": {
+    "message": "Khác"
+  },
+  "panel_289aff12b0": {
+    "message": "Câu hỏi"
+  },
+  "panel_b2a3aa6027": {
+    "message": "Câu trả lời"
+  },
+  "panel_2f5574bc5e": {
+    "message": "Tên trường"
+  },
+  "panel_8e37953d23": {
+    "message": "Giá trị"
+  },
+  "panel_7b3cbb646a": {
+    "message": "Ẩn giá trị này"
+  },
+  "panel_7afbf56864": {
+    "message": "Xoá trường"
+  },
+  "panel_3943ab1388": {
+    "message": "Để trống để giữ giá trị đã lưu"
+  },
+  "panel_4a1b1fb181": {
+    "message": "Hiện $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "PIN"
+      }
+    }
+  },
+  "panel_2d95075a5e": {
+    "message": "Nhập mật khẩu hoặc một trường khác"
+  },
+  "panel_7f70a385ba": {
+    "message": "Đặt tên cho trường này"
+  },
+  "panel_72ff285e1f": {
+    "message": "Nhập giá trị cho từng trường mới"
+  },
+  "panel_a3524b0931": {
+    "message": "Đã có trường khác dùng tên này"
+  },
+  "panel_452e5ea021": {
+    "message": "Tên này được dành riêng cho các trường của KeePass"
+  },
+  "panel_613cc30473": {
+    "message": "Mỗi thông tin đăng nhập chứa tối đa 20 trường bổ sung"
+  },
+  "panel_34c8e37f50": {
+    "message": "Nhập ngày sinh"
+  },
+  "entry_vault_sheet_fills_rest": {
+    "message": "FSB điền phần còn lại từ kho FSB của bạn."
+  },
+  "entry_vault_sheet_add_to_login": {
+    "message": "Thêm vào thông tin đăng nhập này"
+  },
+  "entry_vault_sheet_field_pin": {
+    "message": "Mã PIN cho trang web này"
+  },
+  "entry_vault_sheet_field_identifier": {
+    "message": "Mã khách hàng hoặc số tài khoản"
+  },
+  "entry_vault_sheet_field_memorable": {
+    "message": "Từ ghi nhớ"
+  },
+  "entry_vault_sheet_field_answer": {
+    "message": "Câu trả lời"
+  },
+  "entry_vault_sheet_field_birthdate": {
+    "message": "Ngày sinh"
+  },
+  "entry_vault_sheet_field_postcode": {
+    "message": "Mã bưu chính"
+  },
+  "entry_vault_sheet_asked": {
+    "message": "Trang web này hỏi:"
+  },
+  "entry_vault_sheet_show_typed": {
+    "message": "Hiện nội dung bạn đã nhập"
+  },
+  "entry_vault_sheet_hide_typed": {
+    "message": "Ẩn nội dung bạn đã nhập"
+  },
+  "entry_vault_chip_pin": {
+    "message": "Mã PIN"
+  },
+  "entry_vault_chip_id": {
+    "message": "ID"
+  },
+  "entry_vault_chip_word": {
+    "message": "Từ"
+  },
+  "entry_vault_chip_answer": {
+    "message": "Câu trả lời"
+  },
+  "entry_vault_chip_birthdate": {
+    "message": "Ngày sinh"
+  },
+  "entry_vault_chip_postcode": {
+    "message": "Mã bưu chính"
+  },
+  "entry_vault_chip_field": {
+    "message": "Trường"
+  },
+  "entry_vault_no_fields": {
+    "message": "Chưa điền · không có trường đăng nhập ở đây"
+  },
+  "entry_vault_needs_you": {
+    "message": "Chưa điền · bước này cần bạn tự thực hiện"
+  },
+  "panel_4cb5690841": {
+    "message": "Ghi lại vào $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "Dec 4, 2026, 3:20 PM"
+      }
+    }
+  },
+  "panel_2392d08fc3": {
+    "message": "Thời lượng $DURATION$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "2:15"
+      }
+    }
+  },
+  "panel_23ecc60754": {
+    "message": "Kích thước $SIZE$",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "1.6 MB"
+      }
+    }
+  },
+  "pill_position_label": {
+    "message": "Vị trí nhãn trạng thái"
+  },
+  "pill_position_hint": {
+    "message": "Chọn vị trí cho mọi trang web hoặc kéo nhãn trạng thái trong khi chạy."
+  },
+  "pill_position_top_left": {
+    "message": "Trên cùng bên trái"
+  },
+  "pill_position_top_center": {
+    "message": "Trên cùng ở giữa"
+  },
+  "pill_position_top_right": {
+    "message": "Trên cùng bên phải"
+  },
+  "pill_position_bottom_left": {
+    "message": "Dưới cùng bên trái"
+  },
+  "pill_position_bottom_center": {
+    "message": "Dưới cùng ở giữa"
+  },
+  "pill_position_bottom_right": {
+    "message": "Dưới cùng bên phải"
+  },
+  "pill_position_error": {
+    "message": "Không lưu được vị trí nhãn trạng thái. Hãy thử lại."
+  },
+  "panel_3843971dcf": {
+    "message": "ID"
+  },
+  "panel_3a2860ece5": {
+    "message": "Từ"
+  },
+  "panel_5164b24512": {
+    "message": "Ngày sinh"
+  },
+  "panel_f45fc1dfdc": {
+    "message": "Trường"
+  },
+  "panel_892fbc4ebe": {
+    "message": "Hiện câu trả lời"
+  }
+}

@@ -1093,7 +1093,7 @@ async function translated() {
   for (const english of ['Saved cards are off', 'Turn on Enable Saved Payment Methods on the Vault page.', 'Enter your vault PIN to fill it',
     'Enter your vault PIN to see your saved cards']) {
     const key = copyKey(english);
-    const locales = ['en', 'es', 'de', 'fr', 'pt_BR', 'id', 'ru', 'he', 'ar', 'ja', 'ko', 'zh_CN', 'zh_TW'];
+    const locales = ['en', 'es', 'de', 'fr', 'pt_BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh_CN', 'zh_TW'];
     const messages = locales.map((locale) => JSON.parse(read('extension/_locales/' + locale + '/messages.json'))[key]);
     check(messages.every(Boolean) && EN[key].message === english && new Set(messages.map((m) => m.message)).size === locales.length,
       english + ': in all 8 catalogs, translated');

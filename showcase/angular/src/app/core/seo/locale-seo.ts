@@ -1,6 +1,6 @@
 // Phase 264 / SEO-01 -- Per-locale canonical + hreflang fan-out helper.
 // Used by every marketing page component (home, about, agents, privacy, support)
-// to set the locale-aware <link rel="canonical"> and the 13 locales + x-default
+// to set the locale-aware <link rel="canonical"> and the 14 locales + x-default
 // <link rel="alternate" hreflang> block at prerender time.
 //
 // Contract:
@@ -21,7 +21,7 @@ export const HOST = 'https://full-selfbrowsing.com';
 
 // Open Graph uses language_TERRITORY rather than BCP 47 language tags.
 const OG_LOCALES: Record<LocaleCode, string> = {
-  en: 'en_US', es: 'es_ES', de: 'de_DE', fr: 'fr_FR', 'pt-BR': 'pt_BR', id: 'id_ID',
+  en: 'en_US', es: 'es_ES', de: 'de_DE', fr: 'fr_FR', 'pt-BR': 'pt_BR', id: 'id_ID', vi: 'vi_VN',
   ru: 'ru_RU', he: 'he_IL', ar: 'ar_AR',
   ja: 'ja_JP', ko: 'ko_KR', 'zh-CN': 'zh_CN', 'zh-TW': 'zh_TW',
 };

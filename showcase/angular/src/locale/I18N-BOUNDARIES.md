@@ -39,7 +39,7 @@ before presentation.
 
 The English source is `messages.xlf`. The target catalogs are
 `messages.es.xlf`, `messages.de.xlf`, `messages.fr.xlf`, `messages.pt-BR.xlf`, `messages.id.xlf`,
-`messages.ru.xlf`, `messages.he.xlf`, `messages.ar.xlf`, `messages.ja.xlf`, `messages.ko.xlf`,
+`messages.vi.xlf`, `messages.ru.xlf`, `messages.he.xlf`, `messages.ar.xlf`, `messages.ja.xlf`, `messages.ko.xlf`,
 `messages.zh-CN.xlf` and `messages.zh-TW.xlf`.
 
 ## Related docs

@@ -9,7 +9,7 @@ Home lists [supported agents](https://full-selfbrowsing.com/#works-with) and the
 ## What it is
 
 - **App.** [`app.routes.ts`](../../showcase/angular/src/app/app.routes.ts) `routes` lazy-loads one component per page, and [`app.component.html`](../../showcase/angular/src/app/app.component.html) wraps every route in `<app-showcase-shell>`.
-- **Build.** Static output (`outputMode: "static"` in [`angular.json`](../../showcase/angular/angular.json)) for the thirteen locales of its `i18n` block. [`app.routes.server.ts`](../../showcase/angular/src/app/app.routes.server.ts) `serverRoutes` prerenders every page except `/stats` and `/legal` (`RenderMode.Client`). `/dashboard` and `/agents` are retired: fsb-server redirects them home (`RETIRED_PAGE_ROUTES`).
+- **Build.** Static output (`outputMode: "static"` in [`angular.json`](../../showcase/angular/angular.json)) for the fourteen locales of its `i18n` block. [`app.routes.server.ts`](../../showcase/angular/src/app/app.routes.server.ts) `serverRoutes` prerenders every page except `/stats` and `/legal` (`RenderMode.Client`). `/dashboard` and `/agents` are retired: fsb-server redirects them home (`RETIRED_PAGE_ROUTES`).
 - **Serving.** [`server.js`](../../showcase/server/server.js) serves `dist/showcase-angular/browser` through `express.static`, after a locale redirect that honours the `fsb-locale` cookie, and sends `SHOWCASE_CSP` on every response. It deploys as the Fly app in [`fly.toml`](../../fly.toml).
 - **Three page families**, set by route data and read by [`showcase-shell.component.ts`](../../showcase/angular/src/app/layout/showcase-shell/showcase-shell.component.ts) `DEPTH_PATHS` and `SHELLLESS_PATHS`:
 
@@ -64,7 +64,7 @@ The site palette lives in [`styles.scss`](../../showcase/angular/src/styles.scss
 | GitHub | `.nav-actions .btn-github` | Hidden at 768px and below |
 | Menu | `.nav-toggle`, `.nav-mobile` | At 768px and below: three bars that turn into an X (`.nav-toggle.active`) and a panel under the bar |
 | Footer | `.footer`, `.footer-column` | Columns Pages, Project, Research and Community, titles uppercase in `--text-muted` |
-| Footer bottom | `.footer-version`, `app-language-picker` | `.version-tag` prints ▽ and `appVersion` in mono tracked 0.4em; the [picker](../../showcase/angular/src/app/layout/language-picker/language-picker.component.html) is a native `<select>` of the ten autonyms (`LOCALE_NATIVE_LABELS`) |
+| Footer bottom | `.footer-version`, `app-language-picker` | `.version-tag` prints ▽ and `appVersion` in mono tracked 0.4em; the [picker](../../showcase/angular/src/app/layout/language-picker/language-picker.component.html) is a native `<select>` of the fourteen autonyms (`LOCALE_NATIVE_LABELS`) |
 
 ## Depth pages
 

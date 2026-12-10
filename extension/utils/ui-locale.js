@@ -23,7 +23,7 @@
     return;
   }
 
-  var PUBLIC_LOCALES = ['en', 'es', 'de', 'fr', 'pt-BR', 'id', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'];
+  var PUBLIC_LOCALES = ['en', 'es', 'de', 'fr', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'];
   var SOURCE_LOCALE = 'en';
   var STORAGE_KEY = 'fsbUiLocale';
   var FOLDERS = {
@@ -33,6 +33,7 @@
     fr: 'fr',
     'pt-BR': 'pt_BR',
     id: 'id',
+    vi: 'vi',
     ru: 'ru',
     he: 'he',
     ar: 'ar',
@@ -524,6 +525,7 @@
     fr: 'Français',
     'pt-BR': 'Português (Brasil)',
     id: 'Bahasa Indonesia',
+    vi: 'Tiếng Việt',
     ru: 'Русский',
     he: 'עברית',
     ar: 'العربية',

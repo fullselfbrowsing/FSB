@@ -25,6 +25,7 @@ const DEFAULT_LOCALES = [
   ['fr', 'fr'],
   ['pt-BR', 'pt_BR'],
   ['id', 'id'],
+  ['vi', 'vi'],
   ['ru', 'ru'],
   ['he', 'he'],
   ['ar', 'ar'],
