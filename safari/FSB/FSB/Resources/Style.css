@@ -44,6 +44,8 @@ button {
     font-size: 1em;
 }
 
+/* Its children stay flex items of body once the section is shown again. */
+.file-uploads:not([hidden]) { display: contents; }
 hr { width: 70%; margin: 24px auto; border: none; border-top: 1px solid rgba(128,128,128,.35); }
 h2 { font-size: 15px; margin: 0 0 6px; }
 .hint { font-size: 12px; opacity: .75; max-width: 30em; margin: 0 auto 12px; line-height: 1.45; }

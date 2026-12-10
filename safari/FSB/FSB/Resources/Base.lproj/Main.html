@@ -16,18 +16,24 @@
     <p class="state-off">FSB’s extension is currently off. You can turn it on in Safari Extensions preferences.</p>
     <button class="open-preferences">Quit and Open Safari Extensions Preferences…</button>
 
-    <hr>
+    <!-- Hidden until a folder granted here can reach the extension. The app saves
+         each grant as an app-scoped bookmark, which only the app can open, so
+         upload_file refuses with no_granted_folders either way (safari/README.md,
+         "File uploads", V8). Remove `hidden` when the handoff fix lands, and make
+         room for it: shown, the page is about 440 px tall in a 325 px window. -->
+    <section class="file-uploads" hidden>
+        <hr>
 
-    <h2>File uploads</h2>
-    <p class="hint">
-        macOS sandboxing means FSB cannot read files from anywhere on your Mac.
-        Grant access to the folders you upload from; everything else stays
-        unreadable. Known limitation: in this version, uploads can still fail
-        after you grant a folder. A later update fixes this.
-    </p>
-    <ul class="grant-list" id="grantList"></ul>
-    <p class="grant-empty" id="grantEmpty">No folders granted yet.</p>
-    <button class="grant-folder">Grant Folder Access…</button>
-    <button class="clear-grants secondary">Remove All</button>
+        <h2>File uploads</h2>
+        <p class="hint">
+            macOS sandboxing means FSB cannot read files from anywhere on your Mac.
+            Grant access to the folders you upload from; everything else stays
+            unreadable.
+        </p>
+        <ul class="grant-list" id="grantList"></ul>
+        <p class="grant-empty" id="grantEmpty">No folders granted yet.</p>
+        <button class="grant-folder">Grant Folder Access…</button>
+        <button class="clear-grants secondary">Remove All</button>
+    </section>
 </body>
 </html>

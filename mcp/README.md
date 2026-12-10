@@ -242,7 +242,7 @@ Keep a task’s returned tab ID with its results. When another agent starts a ta
 - **Watch a change.** Arm a trigger on a page element and read its status from the client. [Watcher conditions and timing](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md#trigger-watchers)
 - **Use saved information.** The FSB vault fills a login inside the extension. FSB asks you to choose or approve a card when a task needs one.
 - **Review a run.** Open the session record to inspect actions, timing, and available replay data.
-- **Upload a file.** `upload_file` sets a local file on a page’s file input. In Safari it can fail with `no_granted_folders` even after a folder is granted in the FSB app, so ask the user to attach the file, or use `drop_file` for text content. [Safari known limitation](https://github.com/fullselfbrowsing/FSB/blob/main/safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)
+- **Upload a file.** `upload_file` sets a local file on a page’s file input. In Safari it is not available yet and returns `no_granted_folders`, so ask the user to attach the file, or use `drop_file` for text content. [Safari known limitation](https://github.com/fullselfbrowsing/FSB/blob/main/safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)
 
 [Tool families, parameters, browser profiles, resources, and prompts](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md)
 

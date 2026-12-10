@@ -341,9 +341,11 @@ and build settings live in `project.pbxproj`):
    `CURRENT_PROJECT_VERSION` values.
 6. ~~Set the deployment target to macOS 14.0~~ — **already done** at the
    project level for both targets.
-7. For local dev: *Signing → Sign to Run Locally*, then in Safari enable
-   *Develop ▸ Allow Unsigned Extensions*. No Developer Program needed until you
-   distribute.
+7. For local dev without the team, override the signing: *Signing → Sign to
+   Run Locally* in Xcode (do not commit that change), or
+   `CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=` on the
+   `xcodebuild` command line. Then in Safari enable *Develop ▸ Allow Unsigned
+   Extensions*. No Developer Program needed until you distribute.
 
 Do **not** re-run the converter with `--force`: it clobbers the Swift above AND
 reintroduces the 30 MB duplicate payload.
@@ -359,6 +361,32 @@ node scripts/release-safari.mjs --export=developer-id --notarize --profile=<nota
 node scripts/release-safari.mjs --export=app-store
 ```
 
+- **Signing.** Both targets sign automatically for team `36L722DZ7X`
+  (`DEVELOPMENT_TEAM` in `project.pbxproj`). The script passes
+  `-allowProvisioningUpdates`, so the first archive registers both bundle ids
+  and the App Group and creates the profiles. Xcode must be signed in to an
+  account on that team.
+- **Upload.** `--export=app-store` uploads to App Store Connect
+  (`destination: upload`), so create the app record there first, with bundle id
+  `com.fullselfbrowsing.fsb`.
+- **Build numbers.** The build number comes from the manifest version
+  (`Config/Version.xcconfig`), and the export tells Xcode not to change it
+  (`manageAppVersionAndBuildNumber: false`). App Store Connect refuses a build
+  number it already has for that version, so a second binary for the same
+  version needs a version bump in `extension/manifest.json` first.
+- **Category.** `LSApplicationCategoryType` is
+  `public.app-category.developer-tools`. App Store Connect refuses a Mac upload
+  without one.
+- **Encryption.** `ITSAppUsesNonExemptEncryption` is left out on purpose, so App
+  Store Connect asks about encryption for each version. The bundle implements
+  standard algorithms that are not Apple's: `lib/kdbxweb.min.js` (ChaCha20,
+  Salsa20) and `lib/argon2.min.js`, for KeePass import and export. So `NO`
+  would be wrong, and `YES` skips the questions only together with a compliance
+  code, which Apple issues after reviewing export documents. Answer that the app
+  uses standard algorithms in addition to Apple's, and that it is not available
+  in France. That holds while the EU is left out of the app's countries: selling
+  in France needs a French encryption declaration.
+
 **Ship Developer ID first.** App Review is a real risk for FSB — `<all_urls>`
 host permissions, `nativeMessaging`, a localhost socket to an out-of-band
 server, and browser automation as the core function. Treat App Store approval
@@ -366,15 +394,15 @@ as upside, not a dependency.
 
 ## Known gaps
 
-- **`upload_file`: known limitation, expected to fail in this version.** It
-  needs a folder granted in the FSB app, and that grant probably never reaches
-  the extension. The app saves it as an app-scoped bookmark, which Apple lets
-  only the program that created it open, and the extension is a separate
-  program. So an upload is expected to fail with `no_granted_folders` even
-  after the user grants the folder, while the app still lists it. This has not
-  been tried on a device yet (V8). The refusal text tells the agent so, and
-  suggests asking the user to attach the file, or `drop_file` for text content
-  on a drop zone. A later update fixes it; see "File uploads" below. (`drop_file`
+- **`upload_file`: not available in this version.** It needs a folder
+  granted in the FSB app, and that grant probably never reaches the extension.
+  The app saves it as an app-scoped bookmark, which Apple lets only the program
+  that created it open, and the extension is a separate program. So the app
+  hides its "File uploads" section, and every upload returns
+  `no_granted_folders`. This has not been tried on a device yet (V8). The
+  refusal text tells the agent so, and suggests asking the user to attach the
+  file, or `drop_file` for text content on a drop zone. A later update fixes it
+  and shows the section again; see "File uploads" below. (`drop_file`
   is unaffected: it is a `_route:'content'` DOM tool that builds the file from
   text the agent passes and never reads the disk.)
 - **`network_capture`** — unavailable. Capture returns
@@ -423,14 +451,15 @@ the extension from reading arbitrary absolute paths.** That is true for the
 direct-download build too, not just the App Store one: the extension target is
 sandboxed either way.
 
-So the user grants folders once, in the FSB app ("Grant Folder Access…"). The
-grant is stored as a security-scoped bookmark in the shared App Group and
-resolved by the extension process.
+So the design is that the user grants folders once, in the FSB app ("Grant
+Folder Access…"). The grant is stored as a security-scoped bookmark in the
+shared App Group and resolved by the extension process. In this version the app
+hides that section, because of the limitation below.
 
 ### Known limitation: the grant probably never reaches the extension
 
-In this version an upload is expected to fail even after the user grants the
-folder. This section describes the intended design; the steps below that guard
+In this version every upload fails, so the app hides its "File uploads"
+section. This section describes the intended design; the steps below that guard
 which files can be read hold either way.
 
 - **Why.** `GrantedRoots.addGrant` saves an *app-scoped* bookmark
@@ -441,13 +470,13 @@ which files can be read hold either way.
   resolved by your helper process" ([forum thread 798402](https://developer.apple.com/forums/thread/798402)).
   The FSB app and `FSB Extension.appex` are separate executables with different
   bundle ids.
-- **What the user and the agent see.** The app lists the granted folder, because
-  it can open its own bookmark. The extension cannot open it, finds no usable
-  grant, and every upload returns `no_granted_folders`. The refusal text
-  (`REASON_TEXT` in `extension/utils/native-file-reader.js`) names this
-  limitation. It tells the agent to ask the user to attach the file, or to use
-  `drop_file` for text content on a drop zone, instead of sending the user back
-  to "Grant Folder Access" again and again.
+- **What the user and the agent see.** The app shows no "File uploads"
+  section, so there is nothing to grant, and every upload returns
+  `no_granted_folders`. Shown, the section would list a granted folder, because
+  the app can open its own bookmark, while the extension still could not. The
+  refusal text (`REASON_TEXT` in `extension/utils/native-file-reader.js`) names
+  this limitation. It tells the agent to ask the user to attach the file, or to
+  use `drop_file` for text content on a drop zone.
 - **How sure.** This follows from Apple's rules. It has not been seen on a device
   yet: V8 below is still open.
 - **The planned fix.** A handoff, Apple's documented way to pass file access
@@ -458,9 +487,11 @@ which files can be read hold either way.
   the extension while it is still open, so the extension adopts the grant at
   once. `.planning/quick/261013-gau-*/261013-gau-RESEARCH.md` ("Critical
   Finding 1") compares this with the other mechanism Apple supports.
-- **Before an App Store submission,** fix this or hide the window's "File
-  uploads" section. A visible feature that does not work invites a rejection
-  under guideline 2.1.
+- **Hidden until the fix.** A visible feature that does not work invites an
+  App Store rejection under guideline 2.1, so the section carries `hidden` in
+  `FSB/Resources/Base.lproj/Main.html`. Remove it when the handoff lands, and
+  give the window room: shown, the page is about 440 px tall in a 325 px
+  window.
 
 **Two independent constraints apply, in this order (the first one twice):**
 
@@ -532,7 +563,7 @@ hub on :7225.
 | V5 | Yes. The hub registered the host's socket as the extension, not as an Origin-less relay. |
 | V6 | Yes. `canvas-interceptor.js` ran in the page's main world (`window.__canvasInterceptorInstalled === true`). |
 | V7 | Partly. On a worker recycle the host saw the port close and :7225 was re-dialled; the extension reconnected and re-armed (`lastWakeReason: delegation-authority-ready`). After a hub restart it reconnected in about 12 s. |
-| V8 | Not verified, and expected to fail: see "Known limitation" under File uploads. Without a grant, `upload_file` returns the typed `no_granted_folders` refusal, and with one it is expected to return the same. A later update replaces the grant with the handoff. |
+| V8 | Not verified, and expected to fail: see "Known limitation" under File uploads. Without a grant, `upload_file` returns the typed `no_granted_folders` refusal, and with one it is expected to return the same. A later update replaces the grant with the handoff. To test it, show the app's "File uploads" section first (remove `hidden` in `Main.html`). |
 | V13 | Yes, against Chrome with its installed 0.9.95 extension, unchanged. Both browsers attached to one hub. Two MCP clients, one started with `FSB_BROWSER=safari` and one with `FSB_BROWSER=chrome`, each opened a tab and ran a script at the same time, and `navigator.userAgent` confirmed each ran in its own browser. One client then moved by naming a browser, and calls that named a tab kept going to that tab's browser. A client on the published `fsb-mcp-server` 0.11.5, connected as a relay, worked and stayed in one browser. Not run on a device: a browser quitting in the middle of a call (covered by `tests/mcp-bridge-topology.test.js`). |
 | V14 | Mostly. With Safari in front the focus time advanced on every keepalive (20 s apart), and it stopped advancing once another app was in front. It also read as focused once at connect while another app was in front, straight after tab operations the extension itself had made in Safari, so automation can set it as well as the user. The installed Chrome extension reports no focus time, so on this machine the default stays Chrome until Chrome's extension is updated. |
 | V15 | Partly. In dark appearance a new tab showed the gray tile with the FSB letters, and a website FSB is allowed on kept the black tile. Not yet checked on a device: light appearance, a site not allowed, the Control Panel tab, two windows, and allowing a site. Offline, every frame of the three tiles was rendered with the real `utils/action-icon.js` in WebKit and put through Safari's own greyed-out drawing. The black tile is a plain square in idle, orbit, sweep and breathe (luminance 0.034 to 0.067), and every lifted frame keeps its letters (0.121 to 0.279). Safari's classifier tints none of them. |

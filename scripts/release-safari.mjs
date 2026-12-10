@@ -6,7 +6,13 @@
  * the SAME archive -- never a forked project. Only the export step differs.
  *
  *   developer-id : signed + notarized, distributed from full-selfbrowsing.com
- *   app-store    : uploaded to App Store Connect
+ *   app-store    : uploaded to App Store Connect (destination=upload in
+ *                  ExportOptions-AppStore.plist, so the app record must exist)
+ *
+ * Signing is automatic, for the team set as DEVELOPMENT_TEAM in project.pbxproj.
+ * -allowProvisioningUpdates lets xcodebuild register the bundle ids and the App
+ * Group and create the profiles on the first run, so Xcode must be signed in to
+ * an account on that team (Settings > Accounts).
  *
  * Ship developer-id first. App Review is a genuine risk for FSB (<all_urls>
  * host permissions, nativeMessaging, a localhost socket to an out-of-band MCP
@@ -50,7 +56,10 @@ if (has('archive')) {
   // bundle can never ship a stale build/safari.
   run('npm', ['run', 'build:safari']);
   run('xcodebuild', ['archive', '-project', PROJECT, '-scheme', 'FSB',
-                     '-configuration', 'Release', '-archivePath', ARCHIVE]);
+                     '-configuration', 'Release', '-destination', 'generic/platform=macOS',
+                     '-archivePath', ARCHIVE,
+                     // Archives sign for development, so this Mac may need registering.
+                     '-allowProvisioningUpdates', '-allowProvisioningDeviceRegistration']);
   console.log(`\nrelease-safari: archived -> ${ARCHIVE}`);
 }
 
@@ -61,8 +70,11 @@ if (exportKind) {
     : join(ROOT, 'safari', 'Config', 'ExportOptions-DeveloperID.plist');
   const dest = join(OUT, exportKind);
   run('xcodebuild', ['-exportArchive', '-archivePath', ARCHIVE,
-                     '-exportOptionsPlist', plist, '-exportPath', dest]);
-  console.log(`\nrelease-safari: exported ${exportKind} -> ${dest}`);
+                     '-exportOptionsPlist', plist, '-exportPath', dest,
+                     '-allowProvisioningUpdates']);
+  console.log(exportKind === 'app-store'
+    ? `\nrelease-safari: uploaded to App Store Connect (export log -> ${dest})`
+    : `\nrelease-safari: exported ${exportKind} -> ${dest}`);
 
   if (has('notarize')) {
     const profile = val('profile');
