@@ -3114,11 +3114,24 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
       options: { charBudget, maxElements }
     });
     if (response && response.success && response.markdownSnapshot) {
+      const elementCount = response.elementCount || 0;
+      // The snapshot keeps a fixed number of elements. When the page has
+      // more, say so and how to reach the rest; the tool has no parameter
+      // that raises the limit.
+      const notes = [];
+      if (response.truncated === true) {
+        notes.push(`The snapshot lists ${elementCount} of the ${response.totalElements} interactive elements on the page. To reach the rest, scroll and take another snapshot, or use CSS selectors.`);
+      }
+      if (typeof response.note === 'string' && response.note) notes.push(response.note);
       return {
         success: true,
         tool: 'get_page_snapshot',
         snapshot: response.markdownSnapshot,
-        elementCount: response.elementCount || 0,
+        elementCount,
+        ...(typeof response.truncated === 'boolean' ? { truncated: response.truncated } : {}),
+        ...(typeof response.totalElements === 'number' ? { totalElements: response.totalElements } : {}),
+        ...(response.framesSkipped ? { framesSkipped: response.framesSkipped } : {}),
+        ...(notes.length > 0 ? { note: notes.join(' ') } : {}),
         url: tab.url || '',
         tabId: resolved.tabId
       };

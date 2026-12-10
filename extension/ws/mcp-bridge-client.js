@@ -1792,9 +1792,14 @@ class MCPBridgeClient {
     if (resolved.success === false) {
       return resolved;
     }
+    // The content script reads its limits from options. Without a caller
+    // value it keeps its own default.
+    const maxElements = Number(params.maxElements);
     const response = await this._sendToContentScript(resolved.tabId, {
       action: 'getDOM',
-      maxElements: payload.maxElements || 50,
+      ...(Number.isFinite(maxElements) && maxElements >= 1
+        ? { options: { maxElements: Math.min(Math.floor(maxElements), 2000) } }
+        : {}),
     });
     return response;
   }
@@ -1809,9 +1814,10 @@ class MCPBridgeClient {
     if (resolved.success === false) {
       return resolved;
     }
+    // The content script reads its flags from params.
     const response = await this._sendToContentScript(resolved.tabId, {
       action: 'readPage',
-      full: payload.full || false,
+      params: { full: params.full === true },
     });
     return response;
   }

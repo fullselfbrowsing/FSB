@@ -1989,6 +1989,7 @@
         }
       });
       if (relaxed.length > 0) {
+        FSB.lastElementFilter = { total: relaxed.length, kept: Math.min(relaxed.length, maxElements) };
         return relaxed.slice(0, maxElements);
       }
     }
@@ -2002,6 +2003,8 @@
     // Sort by score descending, take top maxElements
     scored.sort((a, b) => b.score - a.score);
     const topElements = scored.slice(0, maxElements);
+    // The page snapshot reports from this whether it left elements out.
+    FSB.lastElementFilter = { total: scored.length, kept: topElements.length };
 
     // Ensure contenteditable editors aren't crowded out
     const hasContentEditable = topElements.some(
@@ -2324,6 +2327,13 @@
    * @returns {Array<{region: string, text: string}>} Array of region-tagged lines
    */
   function walkDOMToMarkdown(root, interactiveSet, refMap, guideAnnotations) {
+    function containsOtherInteractive(node) {
+      for (const other of interactiveSet) {
+        if (other !== node && node.contains(other)) return true;
+      }
+      return false;
+    }
+
     const lines = [];
     let currentLine = '';
     let listDepth = 0;
@@ -2377,7 +2387,10 @@
         currentRegion = nodeRegion;
       }
 
-      // Interactive elements: emit ref inline, skip children (Pitfall 1)
+      // Interactive elements: emit ref inline, skip children (Pitfall 1),
+      // unless they hold other interactive elements. A <label> wrapping its
+      // <input> is the common case: skipping its children hid the input, so
+      // the field never got a ref and could not be typed into.
       if (interactiveSet.has(node)) {
         const refStr = formatInlineRef(node, refMap, guideAnnotations);
         if (refStr) {
@@ -2386,7 +2399,12 @@
           }
           currentLine += refStr;
         }
-        return; // Don't recurse into interactive element children
+        if (containsOtherInteractive(node)) {
+          for (const child of node.childNodes) {
+            visit(child);
+          }
+        }
+        return;
       }
 
       // Image handling
@@ -2788,9 +2806,20 @@
     let listDepth = 0;
     let totalChars = 0;
     let truncated = false;
+    // The list number, bullet, heading or quote mark that opened the current
+    // line. A line holding only that mark belongs to an element whose content
+    // was skipped (off screen, hidden, or placed in child blocks), so it is
+    // not written.
+    let lineMarker = null;
+    // True right after an opening ** / * / ` mark, so the text that follows
+    // is not separated from it by a space.
+    let markOpened = false;
 
     function flushLine() {
-      if (currentLine.trim()) {
+      const trimmed = currentLine.trim();
+      // A line of nothing but ** / * / ` marks is formatting around content
+      // that was written on other lines.
+      if (trimmed && currentLine !== lineMarker && !/^[*`]+$/.test(trimmed)) {
         const line = currentLine.trimEnd();
         totalChars += line.length + 1; // +1 for newline
         if (totalChars > MAX_CHARS) {
@@ -2800,6 +2829,8 @@
         lines.push(line);
       }
       currentLine = '';
+      lineMarker = null;
+      markOpened = false;
     }
 
     function getListIndex(node) {
@@ -2819,10 +2850,11 @@
       if (node.nodeType === Node.TEXT_NODE) {
         const text = node.textContent.replace(/\s+/g, ' ').trim();
         if (text) {
-          if (currentLine && !currentLine.endsWith(' ') && !currentLine.endsWith('\n')) {
+          if (currentLine && !markOpened && !currentLine.endsWith(' ') && !currentLine.endsWith('\n')) {
             currentLine += ' ';
           }
           currentLine += text;
+          markOpened = false;
         }
         return;
       }
@@ -2849,7 +2881,10 @@
       // Image handling (alt text only)
       if (tag === 'img') {
         const alt = node.getAttribute('alt') || '';
-        if (alt) currentLine += `[Image: ${alt}]`;
+        if (alt) {
+          currentLine += `[Image: ${alt}]`;
+          markOpened = false;
+        }
         return;
       }
 
@@ -2860,12 +2895,15 @@
         if (/^h[1-6]$/.test(tag)) {
           const level = parseInt(tag[1]);
           currentLine = '#'.repeat(level) + ' ';
+          lineMarker = currentLine;
         } else if (tag === 'li') {
           const parent = node.parentElement?.tagName.toLowerCase();
           const prefix = parent === 'ol' ? `${getListIndex(node)}. ` : '- ';
           currentLine = '  '.repeat(listDepth) + prefix;
+          lineMarker = currentLine;
         } else if (tag === 'blockquote') {
           currentLine = '> ';
+          lineMarker = currentLine;
         } else if (tag === 'hr') {
           lines.push('---');
           return;
@@ -2911,10 +2949,17 @@
         return;
       }
 
-      // Inline formatting
-      if (tag === 'strong' || tag === 'b') currentLine += '**';
-      if (tag === 'em' || tag === 'i') currentLine += '*';
-      if (tag === 'code') currentLine += '`';
+      // Inline formatting. An element with no text of its own (an icon font
+      // <i>, say) gets no marks: five empty star icons read as "**********".
+      const inlineMark = (tag === 'strong' || tag === 'b') ? '**'
+        : (tag === 'em' || tag === 'i') ? '*'
+          : tag === 'code' ? '`' : '';
+      const marked = inlineMark !== '' && node.textContent.trim() !== '';
+      if (marked) {
+        if (currentLine && !markOpened && !currentLine.endsWith(' ')) currentLine += ' ';
+        currentLine += inlineMark;
+        markOpened = true;
+      }
 
       // Links (text with URL)
       if (tag === 'a') {
@@ -2923,8 +2968,10 @@
         if (linkText && href && href !== '#') {
           const truncHref = href.length > 60 ? href.substring(0, 57) + '...' : href;
           currentLine += `[${linkText}](${truncHref})`;
+          markOpened = false;
         } else if (linkText) {
           currentLine += linkText;
+          markOpened = false;
         }
         return;
       }
@@ -2940,9 +2987,15 @@
       if (tag === 'ul' || tag === 'ol') listDepth--;
 
       // Inline formatting close
-      if (tag === 'code') currentLine += '`';
-      if (tag === 'em' || tag === 'i') currentLine += '*';
-      if (tag === 'strong' || tag === 'b') currentLine += '**';
+      if (marked) {
+        if (markOpened && currentLine.endsWith(inlineMark)) {
+          // Nothing was written inside (its text was skipped): drop the mark.
+          currentLine = currentLine.slice(0, -inlineMark.length);
+        } else {
+          currentLine += inlineMark;
+        }
+        markOpened = false;
+      }
 
       if (isBlockElement(tag)) flushLine();
     }
