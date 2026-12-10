@@ -423,7 +423,7 @@ async function partContract() {
       check(text.startsWith('Detected: Settings\n'), code + ' renders Detected: Settings');
       check(lineStarting(text, 'Why: ') === 'Why: ' + code + ': The request was refused.', code + ' appears verbatim in the Why line');
       check(lineStarting(text, 'Next action: ') === 'Next action: ' + PANEL_HINT, code + ' uses the recoveryHint verbatim');
-      check(!text.includes('Page navigation'), code + ' never renders Page navigation');
+      check(!text.includes('Page navigation') && !text.includes('Detected: Page state'), code + ' never renders Page navigation');
       check(!text.includes('Raw error:'), code + ' adds no Raw error line');
 
       const bare = mcp.mapFSBError({ success: false, code, errorCode: code });
@@ -434,7 +434,7 @@ async function partContract() {
         code + ' with no recoveryHint uses the single settings fallback');
       check(!bareText.includes('Update the MCP server/extension pair'),
         code + ' with no recoveryHint never says Update the MCP server/extension pair');
-      check(!bareText.includes('Page navigation'), code + ' with no sentence never renders Page navigation');
+      check(!bareText.includes('Page navigation') && !bareText.includes('Detected: Page state'), code + ' with no sentence never renders Page navigation');
     }
 
     const blankHint = errorText(mcp.mapFSBError({
@@ -455,12 +455,14 @@ async function partContract() {
     const notFound = errorText(mcp.mapFSBError({
       success: false, code: 'SETTING_UNKNOWN_KEY', errorCode: 'SETTING_UNKNOWN_KEY', error: 'Setting not found.'
     }));
-    check(notFound.startsWith('Detected: Settings\n') && !notFound.includes('Page navigation') && !notFound.includes('Refresh page state'),
+    check(notFound.startsWith('Detected: Settings\n') && !notFound.includes('Page navigation') && !notFound.includes('Detected: Page state') && !notFound.includes('Refresh page state'),
       "a SETTING_UNKNOWN_KEY sentence containing 'not found' is not element_not_found");
 
+    // The catch-all is labelled "Page state" since fsb-mcp-server 0.95.1;
+    // "Page navigation" is kept for navigation failures.
     const element = mcp.mapFSBError({ success: false, error: 'Element not found' });
     check(element.isError === true
-      && errorText(element) === 'Detected: Page navigation\nWhy: Element not found\nNext action: Refresh page state with read_page or get_dom_snapshot, then retry.',
+      && errorText(element) === 'Detected: Page state\nWhy: Element not found\nNext action: Refresh page state with read_page or get_dom_snapshot, then retry.',
     "{success:false, error:'Element not found'} still renders the element_not_found text");
 
     const allowedSentence = 'maxIterations must be a whole number from 50 to 500. Allowed: 50 to 500.';
@@ -624,7 +626,7 @@ async function partContract() {
     const timeoutError = (type) => new Error('Request req_1 (' + type + ') timed out after 10000ms');
     const expectSettingsText = (result, label) => {
       check(result.isError === true && result.text.startsWith('Detected: Settings\n'), label + ' renders Detected: Settings');
-      check(!result.text.includes('Page navigation') && !result.text.includes('Refresh page state'), label + ' never renders page-navigation advice');
+      check(!result.text.includes('Page navigation') && !result.text.includes('Detected: Page state') && !result.text.includes('Refresh page state'), label + ' never renders page-navigation advice');
       check(result.text.includes('SETTING_UNAVAILABLE'), label + ' carries SETTING_UNAVAILABLE');
       check(!result.text.includes('SENTINEL'), label + ' never echoes the value');
     };
@@ -714,7 +716,7 @@ async function partContract() {
     });
     await withSession(offlineBridge, async (client) => {
       const result = await callSettings(client, { key: 'debugMode', value: 'SENTINEL-OFFLINE' });
-      check(result.isError === true && !result.text.includes('SETTING_UNAVAILABLE') && !result.text.includes('Page navigation'),
+      check(result.isError === true && !result.text.includes('SETTING_UNAVAILABLE') && !result.text.includes('Page navigation') && !result.text.includes('Detected: Page state'),
         'a not-connected bridge keeps the extension-not-connected rendering');
       check(lineStarting(result.text, 'Detected: ') === 'Detected: ' + errorText(mcp.mapFSBError({ success: false, error: 'extension_not_connected' })).split('\n')[0].slice('Detected: '.length),
         'a not-connected bridge renders exactly like the tool\'s own not-connected answer');

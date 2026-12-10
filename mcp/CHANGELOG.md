@@ -20,6 +20,10 @@ Patch release in which refusals carry advice that fits them, released alongside 
 - **`TAB_HIDDEN`.** When the extension finds an element unrendered because its whole tab is hidden, the refusal reads "Detected: Tab visibility" and says to bring the tab forward with `switch_tab` and `active: true`. Reading the page again does not change it.
 - **`DIALOG_OPEN`.** A call refused while a JavaScript dialog is open on the tab reads "Detected: Page dialog", with how to answer the dialog: `press_key` Enter accepts it, `press_key` Escape dismisses it, and `insert_text` fills a prompt before Enter. The dialog's own text never decides the label.
 
+### Changed
+
+- **The catch-all reads "Page state".** A refusal without a label of its own read "Detected: Page navigation", which pointed at navigation after a stale selector or a blocked script. It now reads "Detected: Page state". "Page navigation" stays with a URL that did not load, a history step with no page to go to, and a missing active tab.
+
 ### Compatibility and update
 
 - Tool schemas, server identity, capabilities, bridge contracts and dependency versions are unchanged. Only the text of error results changes.

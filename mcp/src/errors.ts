@@ -54,6 +54,7 @@ const LAYER_LABELS = {
   activeTabGuard: 'Active tab guard',
   restrictedPage: 'Restricted page',
   pageNavigation: 'Page navigation',
+  pageState: 'Page state',
   pageDialog: 'Page dialog',
   tabVisibility: 'Tab visibility',
   visualSession: 'Visual session contract',
@@ -765,8 +766,11 @@ function buildLayeredDetail(
           nextAction: 'Tell the user what happened and ask how to continue; do not retry in a loop.',
         };
       }
+      // Every refusal without a label of its own. "Page navigation" stays with
+      // a URL that could not be loaded, a history step with nowhere to go and
+      // a missing active tab.
       return {
-        detected: LAYER_LABELS.pageNavigation,
+        detected: LAYER_LABELS.pageState,
         why: errorMsg
           ? errorMsg
           : (errorKey && errorKey !== 'action_rejected'

@@ -116,7 +116,7 @@ async function run() {
       checks(text) {
         assert(text.includes('Agent scope'), 'NO_OWNED_TAB fixture names Agent scope layer');
         assert(text.includes('open_tab'), 'NO_OWNED_TAB fixture suggests open_tab');
-        assert(!text.includes('Page navigation'), 'NO_OWNED_TAB fixture does NOT use Page navigation layer');
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state'), 'NO_OWNED_TAB fixture does NOT use Page navigation layer');
       },
     },
     {
@@ -131,7 +131,7 @@ async function run() {
         assert(text.includes('Agent scope'), 'AMBIGUOUS_TAB fixture names Agent scope layer');
         assert(text.includes('list_tabs'), 'AMBIGUOUS_TAB fixture suggests list_tabs');
         assert(text.includes('tab_id'), 'AMBIGUOUS_TAB fixture suggests tab_id');
-        assert(!text.includes('Page navigation'), 'AMBIGUOUS_TAB fixture does NOT use Page navigation layer');
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state'), 'AMBIGUOUS_TAB fixture does NOT use Page navigation layer');
       },
     },
     {
@@ -146,7 +146,7 @@ async function run() {
       checks(text) {
         assert(text.includes('Tab ownership'), 'TAB_NOT_OWNED fixture names Tab ownership layer');
         assert(text.includes('agent_owner'), 'TAB_NOT_OWNED fixture mentions owner');
-        assert(!text.includes('Page navigation'), 'TAB_NOT_OWNED fixture does NOT use Page navigation layer');
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state'), 'TAB_NOT_OWNED fixture does NOT use Page navigation layer');
       },
     },
     {
@@ -160,7 +160,7 @@ async function run() {
       checks(text) {
         assert(text.includes('Agent scope'), 'AGENT_CAP_REACHED fixture names Agent scope layer');
         assert(text.includes('8'), 'AGENT_CAP_REACHED fixture includes cap/active values');
-        assert(!text.includes('Page navigation'), 'AGENT_CAP_REACHED fixture does NOT use Page navigation layer');
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state'), 'AGENT_CAP_REACHED fixture does NOT use Page navigation layer');
       },
     },
     {
@@ -181,7 +181,7 @@ async function run() {
         assert(text.includes('Session lookup'), 'session_not_found fixture names Session lookup layer');
         assert(text.includes('list_sessions'), 'session_not_found fixture suggests list_sessions');
         assert(text.includes('get_task_status'), 'session_not_found fixture suggests get_task_status');
-        assert(!text.includes('Page navigation'), 'session_not_found fixture does NOT use the misleading Page navigation label');
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state'), 'session_not_found fixture does NOT use the misleading Page navigation label');
         assert(!text.includes('Refresh page state'), 'session_not_found fixture does NOT use the misleading Refresh page state hint');
       },
     },
@@ -227,7 +227,7 @@ async function run() {
         assert(text.includes('Detected: Active tab guard'), 'close_tab refusal names the active tab guard');
         assert(text.includes('Next action: Pass allow_active:true only if you intentionally want to close the active tab.'),
           'close_tab refusal passes on the hint that names allow_active');
-        assert(!text.includes('Page navigation') && !text.includes('Refresh page state'),
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state') && !text.includes('Refresh page state'),
           'close_tab refusal is no longer a page navigation problem');
       },
     },
@@ -270,7 +270,7 @@ async function run() {
       checks(text) {
         assert(text.includes('Detected: Page dialog'), 'the code, not the dialog\'s words, decides the label');
         assert(text.includes('press_key Enter') && text.includes('press_key Escape'), 'it says how to answer the dialog');
-        assert(!text.includes('Page navigation'), 'a dialog is not a page navigation problem');
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state'), 'a dialog is not a page navigation problem');
       },
     },
     {
@@ -288,7 +288,7 @@ async function run() {
         assert(text.includes('Detected: Capability'), 'a capability refusal has its own label');
         assert(text.includes('Why: RECIPE_ORIGIN_MISMATCH'), 'it keeps the code');
         assert(text.includes('Open a tab on https://en.wikipedia.org with open_tab'), 'the next action names the site to open');
-        assert(!text.includes('Page navigation') && !text.includes('Refresh page state'), 'it is not a page navigation problem');
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state') && !text.includes('Refresh page state'), 'it is not a page navigation problem');
       },
     },
     {
@@ -360,6 +360,7 @@ async function run() {
       checks(text) {
         assert(text.includes('Next action: Refresh page state with read_page or get_dom_snapshot, then retry.'),
           'a result with the generic hint keeps today\'s advice');
+        assert(text.includes('Detected: Page state'), 'a refusal without a label of its own reads Page state');
       },
     },
     {
@@ -375,6 +376,7 @@ async function run() {
         assert(text.includes('Next action: Use get_task_status to confirm whether a session is running before calling stop_task.'),
           'the catch-all passes on a specific hint');
         assert(!text.includes('Refresh page state'), 'instead of the re-read advice');
+        assert(text.includes('Detected: Page state'), 'under the catch-all label');
       },
     },
   ];
