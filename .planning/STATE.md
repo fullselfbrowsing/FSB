@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.4.0
 milestone_name: Verified App APIs
-status: planning
-last_updated: "2026-12-10T18:58:20.794Z"
+status: blocked
+last_updated: "2026-12-10T20:48:54.754Z"
 last_activity: 2026-12-10
 progress:
   total_phases: 8
-  completed_phases: 1
-  total_plans: 6
-  completed_plans: 3
-  percent: 50
+  completed_phases: 2
+  total_plans: 8
+  completed_plans: 7
+  percent: 25
 ---
 
 # Project State
@@ -23,14 +23,14 @@ progress:
 - [Research summary](research/SUMMARY.md)
 
 **Core value** Reliable single-attempt execution.
-**Current focus** Execute Phase 73, recipe runtime and typed outcomes.
+**Current focus** Obtain the signed-in Jira page-two result for Phase 74.
 
 ## Current Position
 
-Phase: 73 of 79 — Recipe runtime and typed outcomes
-Plan: 73-01 through 73-03
-Status: In progress
-Last activity: 2026-12-10 — Phase 72 verified
+Phase: 74 of 79 — Compiler parity and two-read pilot
+Plan: 74-02
+Status: Blocked on signed-in Jira verification
+Last activity: 2026-12-10 — Phase 73 verified and Wikipedia recipe passed in packaged Chrome
 
 ## Milestone Continuity
 
@@ -421,12 +421,12 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 ## Session Continuity
 
 Last session: 2026-12-10
-Stopped at: Phase 72 verified
+Stopped at: Phase 74 awaiting authorized Jira Chrome session
 Resume file: None
 
 ## Next Actions
 
-Execute and verify the bounded recipe contract for Phase 73. Account-backed smoke checks are pending and the two-read pilot still requires a signed-in paginated result.
+Run the Jira pagination smoke in an authorized test workspace and record its build-scoped result. Phase 75 starts after the two-read pilot passes.
 
 ## Performance Metrics
 

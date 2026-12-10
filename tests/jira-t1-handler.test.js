@@ -222,10 +222,12 @@ function makeCtx(responseForSpec) {
   const report = readiness.reportReadiness(require(CATALOG_PATH));
   const readyFailures = READ_SLUGS.filter(function(slug) {
     const row = bySlug(report.rows, slug);
-    return !row || row.readiness !== 't1-ready' || row.resolvedTier !== 'T1a';
+    // The two-page search pilot uses the bundled recipe. Other reads keep their handlers.
+    const expectedTier = slug === 'jira.search_issues' ? 'T1b' : 'T1a';
+    return !row || row.readiness !== 't1-ready' || row.resolvedTier !== expectedTier;
   });
   check(readyFailures.length === 0,
-    'Jira read rows resolve t1-ready T1a' +
+    'Jira read rows resolve t1-ready with their expected handler or recipe tier' +
     (readyFailures.length ? ': ' + readyFailures.join(', ') : ''));
 
   const guardedFailures = GUARDED_SLUGS.filter(function(slug) {

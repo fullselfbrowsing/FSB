@@ -85,6 +85,7 @@
   function inert(slug, sideEffectClass, params, reason) {
     return {
       tier: 'T1a',
+      executionAvailable: false,
       origin: ORIGIN,
       sideEffectClass: sideEffectClass,
       params: params,

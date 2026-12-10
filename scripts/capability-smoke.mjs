@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Run reviewed public reads against a local extension archive in disposable Chrome.
+// Run reviewed reads against a local extension archive in disposable Chrome.
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
@@ -8,6 +8,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const { WebSocket } = createRequire(import.meta.url)('../mcp/node_modules/ws');
@@ -16,14 +17,18 @@ const route = 'mcp:capabilities-invoke';
 const timeout = 30_000;
 let requestId = 0;
 
-const usage = 'Usage: node scripts/capability-smoke.mjs <local extension.zip> [case-id ...]';
+const usage = [
+  'Usage: node scripts/capability-smoke.mjs <local extension.zip> [case-id ...]',
+  '       node scripts/capability-smoke.mjs <local extension.zip> --jira-pilot <https://tenant.atlassian.net>'
+].join('\n');
 
-function evidence(build, entry, outcome, tier = null) {
+function evidence(build, runtimeBuild, entry, outcome, tier = null) {
   return {
     operation: entry.slug,
     case: entry.id,
     observedAt: new Date().toISOString(),
     build,
+    ...(runtimeBuild ? { runtimeBuild } : {}),
     source: 'chrome',
     route,
     tier,
@@ -97,7 +102,7 @@ async function readDevTools(port, path) {
 }
 
 // Runs inside the installed service worker. Only the verdict crosses CDP.
-async function runInWorker(entry, deadline) {
+async function runInWorker(entry, deadline, selectedTabId) {
   const origin = new URL(entry.url).origin;
   const descriptor = FsbRecipeIndex.descriptors.find(item => item.slug === entry.slug);
   if (descriptor?.sideEffectClass !== 'read') return { outcome: 'read-policy-blocked' };
@@ -107,25 +112,7 @@ async function runInWorker(entry, deadline) {
     return { outcome: 'origin-mismatch' };
   }
 
-  const opened = await chrome.tabs.create({ url: entry.url, active: true });
-  try {
-    let tab = await chrome.tabs.get(opened.id);
-    const loaded = () => tab.status === 'complete' && tab.url && tab.url !== 'about:blank';
-    while (!loaded() && Date.now() < deadline) {
-      await new Promise(resolve => setTimeout(resolve, 100));
-      tab = await chrome.tabs.get(opened.id);
-    }
-    if (!loaded()) return { outcome: 'navigation-timeout' };
-    if (new URL(tab.url).origin !== origin) return { outcome: 'origin-mismatch' };
-
-    // The bridge handler enters the same dispatcher and router as the MCP tool.
-    // Supplying the selected tab and its origin keeps the production pins active.
-    const result = await mcpBridgeClient._handleCapabilitiesInvoke({
-      slug: entry.slug,
-      params: entry.params,
-      tab_id: tab.id,
-      origin
-    });
+  function checkResult(result) {
     const tier = ['T0', 'T1a', 'T1b', 'T2', 'T3'].includes(result?.tier) ? result.tier : null;
     if (result?.success !== true) {
       const code = result?.code || result?.errorCode;
@@ -142,6 +129,12 @@ async function runInWorker(entry, deadline) {
       if (code === 'RECIPE_ORIGIN_MISMATCH') return { tier, outcome: 'origin-mismatch' };
       if (code === 'RECIPE_CONSENT_REQUIRED') return { tier, outcome: 'consent-required' };
       if (code === 'RECIPE_DOM_FALLBACK_PENDING') return { tier, outcome: 'fallback-required' };
+      if (code === 'RECIPE_LOGGED_OUT') return { tier, outcome: 'login-required' };
+      if (code === 'RECIPE_TIMEOUT') return { tier, outcome: 'invoke-timeout' };
+      if (code === 'RECIPE_NETWORK_ERROR') return { tier, outcome: 'network-error' };
+      if (code === 'RECIPE_BAD_INPUT') return { tier, outcome: 'bad-input' };
+      if (code === 'RECIPE_RESPONSE_TOO_LARGE') return { tier, outcome: 'response-too-large' };
+      if (code === 'RECIPE_RESPONSE_SHAPE_INVALID') return { tier, outcome: 'shape-mismatch' };
       return { tier, outcome: 'invoke-failed' };
     }
 
@@ -156,8 +149,71 @@ async function runInWorker(entry, deadline) {
       'positive-number': typeof value === 'number' && value > 0
     };
     return { tier, outcome: matches[entry.expect.kind] ? 'pass' : 'shape-mismatch' };
+  }
+
+  const opened = selectedTabId === undefined
+    ? await chrome.tabs.create({ url: entry.url, active: true })
+    : { id: selectedTabId };
+  try {
+    let tab = await chrome.tabs.get(opened.id);
+    const loaded = () => tab.status === 'complete' && tab.url && tab.url !== 'about:blank';
+    while (!loaded() && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      tab = await chrome.tabs.get(opened.id);
+    }
+    if (!loaded()) return { outcome: 'navigation-timeout' };
+    if (new URL(tab.url).origin !== origin) return { outcome: 'origin-mismatch' };
+
+    // The bridge handler enters the same dispatcher and router as the MCP tool.
+    // Supplying the selected tab and its origin keeps the production pins active.
+    function invoke(params) {
+      return mcpBridgeClient._handleCapabilitiesInvoke({
+        slug: entry.slug, params, tab_id: tab.id, origin
+      });
+    }
+    const first = await invoke(entry.params);
+    const firstCheck = checkResult(first);
+    if (!entry.jiraPilot || firstCheck.outcome !== 'pass') return firstCheck;
+    if (firstCheck.tier !== 'T1b') return { tier: firstCheck.tier, outcome: 'unexpected-route' };
+    if (first.projectionMiss || first.data.issues.length !== 1) {
+      return { tier: firstCheck.tier, outcome: 'unexpected-page-result' };
+    }
+    const cursor = first.nextCursor;
+    if (typeof cursor !== 'string' || !cursor || first.data.is_last === true) {
+      return { tier: firstCheck.tier, outcome: 'second-page-unavailable' };
+    }
+
+    // Both pages travel through the same production route. The cursor and issue
+    // identifiers stay in the extension worker and are never part of the verdict.
+    const second = await invoke({ ...entry.params, next_page_token: cursor });
+    const secondCheck = checkResult(second);
+    if (secondCheck.outcome !== 'pass') return secondCheck;
+    if (secondCheck.tier !== 'T1b') return { tier: secondCheck.tier, outcome: 'unexpected-route' };
+    const firstIssue = first.data.issues[0];
+    const secondIssue = second.data.issues[0];
+    const validIssue = value => typeof value === 'string' ? value.length > 0 : Number.isSafeInteger(value);
+    const key = validIssue(firstIssue?.id) && validIssue(secondIssue?.id) ? 'id' : 'key';
+    if (second.projectionMiss || second.data.issues.length !== 1 ||
+        !validIssue(firstIssue?.[key]) || !validIssue(secondIssue?.[key]) ||
+        String(firstIssue[key]) === String(secondIssue[key])) {
+      return { tier: secondCheck.tier, outcome: 'unexpected-page-result' };
+    }
+    return secondCheck;
   } finally {
     await chrome.tabs.remove(opened.id).catch(() => {});
+  }
+}
+
+async function waitForJiraSignIn() {
+  const terminal = createInterface({ input: process.stdin, output: process.stderr });
+  terminal.once('SIGINT', () => terminal.close());
+  try {
+    await Promise.race([
+      terminal.question('Sign in to Jira in the disposable Chrome window. Return to the Jira tenant and press Enter here. '),
+      once(terminal, 'close').then(() => { throw new Error('sign-in-cancelled'); })
+    ]);
+  } finally {
+    terminal.close();
   }
 }
 
@@ -182,7 +238,7 @@ async function run(packagePath, cases, browserBin, build) {
   try {
     execFileSync('unzip', ['-q', packagePath, '-d', extension], { stdio: 'ignore' });
     chrome = spawn(browserBin, [
-      '--headless=new',
+      ...(cases[0].jiraPilot ? [] : ['--headless=new']),
       '--no-first-run',
       '--no-default-browser-check',
       '--use-mock-keychain',
@@ -210,25 +266,38 @@ async function run(packagePath, cases, browserBin, build) {
     const version = await readDevTools(port, '/version');
     browserSocket = await connect(version.webSocketDebuggerUrl);
     const { id } = await cdp(browserSocket, 'Extensions.loadUnpacked', { path: extension });
-    const worker = await waitFor(async () => (await readDevTools(port, '/list')).find(
-      target => target.type === 'service_worker' && target.url.startsWith('chrome-extension://' + id + '/')
-    ));
-    workerSocket = await connect(worker.webSocketDebuggerUrl);
-    await waitFor(() => evaluate(workerSocket,
-      'typeof FsbRecipeIndex === "object" && typeof FsbCapabilityRouter === "object" && typeof mcpBridgeClient === "object"'));
+    async function connectWorker() {
+      const worker = await waitFor(async () => (await readDevTools(port, '/list')).find(
+        target => target.type === 'service_worker' && target.url.startsWith('chrome-extension://' + id + '/')
+      ));
+      workerSocket = await connect(worker.webSocketDebuggerUrl);
+      await waitFor(() => evaluate(workerSocket,
+        'typeof FsbRecipeIndex === "object" && typeof FsbCapabilityRouter === "object" && typeof mcpBridgeClient === "object"'));
+    }
+    await connectWorker();
+    let selectedTabId;
+    if (cases[0].jiraPilot) {
+      selectedTabId = await evaluate(workerSocket,
+        'chrome.tabs.create({ active: true, url: ' + JSON.stringify(cases[0].url) + ' }).then(tab => tab.id)');
+      await waitForJiraSignIn();
+      if (workerSocket.readyState !== WebSocket.OPEN) await connectWorker();
+    }
+    const runtimeBuild = await evaluate(workerSocket,
+      '/^[a-f0-9]{64}$/.test(FsbRecipeIndex.verification?.build) ? FsbRecipeIndex.verification.build : null');
     for (const [index, entry] of cases.entries()) {
       if (index > 0) await sleep(1000);
       let verdict;
       try {
-        const expression = '(' + runInWorker.toString() + ')(' + JSON.stringify(entry) + ',' + (Date.now() + 20_000) + ')';
+        const invocationArgs = [entry, Date.now() + 20_000, selectedTabId].map(value => JSON.stringify(value) ?? 'undefined');
+        const expression = '(' + runInWorker.toString() + ')(' + invocationArgs.join(',') + ')';
         verdict = await evaluate(workerSocket, expression);
       } catch (error) {
         const outcome = error.message === 'deadline' ? 'invoke-timeout' : 'runner-error';
-        console.log(JSON.stringify(evidence(build, entry, outcome)));
+        console.log(JSON.stringify(evidence(build, runtimeBuild, entry, outcome)));
         process.exitCode = 1;
         return;
       }
-      console.log(JSON.stringify(evidence(build, entry, verdict.outcome, verdict.tier)));
+      console.log(JSON.stringify(evidence(build, runtimeBuild, entry, verdict.outcome, verdict.tier)));
       if (verdict.outcome !== 'pass') process.exitCode = 1;
     }
   } finally {
@@ -246,12 +315,35 @@ async function main(args) {
     return;
   }
   const [packageArg, ...caseIds] = args;
-  const { publicCases } = JSON.parse(readFileSync(inventoryPath, 'utf8'));
-  const cases = caseIds.length ? caseIds.map(id => publicCases.find(entry => entry.id === id)) : publicCases;
-  if (!cases.length || cases.some(entry => !entry) || new Set(cases).size !== cases.length) {
-    console.error('Choose each smoke case once. Available cases: ' + publicCases.map(entry => entry.id).join(', '));
-    process.exitCode = 2;
-    return;
+  let cases;
+  if (caseIds[0] === '--jira-pilot') {
+    const [, tenant] = caseIds;
+    if (caseIds.length !== 2 || !/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.atlassian\.net\/?$/.test(tenant)) {
+      console.error('Provide exactly one HTTPS Jira Cloud tenant origin for --jira-pilot.');
+      process.exitCode = 2;
+      return;
+    }
+    if (!process.stdin.isTTY || !process.stderr.isTTY) {
+      console.error('Jira pilot requires an interactive terminal for sign-in in disposable Chrome.');
+      process.exitCode = 2;
+      return;
+    }
+    cases = [{
+      id: 'jira-pilot-pagination',
+      slug: 'jira.search_issues',
+      url: new URL(tenant).origin,
+      params: { jql: 'ORDER BY created DESC, key DESC', max_results: 1 },
+      expect: { path: ['issues'], kind: 'nonempty-array' },
+      jiraPilot: true
+    }];
+  } else {
+    const { publicCases } = JSON.parse(readFileSync(inventoryPath, 'utf8'));
+    cases = caseIds.length ? caseIds.map(id => publicCases.find(entry => entry.id === id)) : publicCases;
+    if (!cases.length || cases.some(entry => !entry) || new Set(cases).size !== cases.length) {
+      console.error('Choose each smoke case once. Available cases: ' + publicCases.map(entry => entry.id).join(', '));
+      process.exitCode = 2;
+      return;
+    }
   }
   if (cases.some(entry => {
     const { protocol, username, password } = new URL(entry.url);

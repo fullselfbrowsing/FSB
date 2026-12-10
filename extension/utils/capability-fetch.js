@@ -212,7 +212,7 @@
             need.tokenPathTemplate || need.jsonPathTemplate
           );
           if (!bearer) {
-            return { error: 'auth-storage-missing' };
+            return { error: 'auth-storage-missing', failureKind: 'auth' };
           }
           headers[need.header || 'Authorization'] = (need.prefix === undefined ? 'Bearer ' : String(need.prefix)) + bearer;
           var extra = Array.isArray(need.extraHeaders) ? need.extraHeaders : [];
@@ -229,7 +229,7 @@
               );
             if (!name || !value) {
               if (item.optional === true) { continue; }
-              return { error: 'auth-storage-missing' };
+              return { error: 'auth-storage-missing', failureKind: 'auth' };
             }
             headers[name] = value;
           }
@@ -274,7 +274,7 @@
             discordToken = null;
           }
           if (!discordToken) {
-            return { error: 'missing discord auth token' };
+            return { error: 'missing discord auth token', failureKind: 'auth' };
           }
           headers[spec.authSource.header] = discordToken;
         }
@@ -402,7 +402,7 @@
           finalUrl: finalUrl,
           redirected: redirected,
           json: json,
-          text: parsed ? null : text,
+          text: json ? null : text,
           truncated: truncated
         };
         if (bodyLimitExceeded) { result.bodyLimitExceeded = true; }
@@ -5804,7 +5804,7 @@
           data = projected;
         }
       } catch (extractErr) {
-        projectionMiss = true;
+        projectionMiss = spec.schemaVersion === 3;
       }
     }
 

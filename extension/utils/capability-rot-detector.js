@@ -1,62 +1,8 @@
 (function(global) {
   'use strict';
 
-  /**
-   * Phase 32 plan 02 (v0.9.99 Native Capability Catalog -- Self-Healing Fallback
-   * + Recipe-Rot) -- capability-rot-detector.js
-   *
-   * The single genuinely-new module of Phase 32: a PURE, dynamic-code-FREE
-   * classifier that reads the executeBoundSpec normalized result (built by
-   * capability-fetch.js: success :377-384, failure :336/:356/:359, origin-pin
-   * :293) and the bound recipe, and returns the HEAL-04 taxonomy the router acts
-   * on AFTER a fetch. It executes nothing, mutates nothing, and logs nothing -- it
-   * is a data classifier, so it sits on the recipe-path allowlist and is ASCII-only
-   * and free of any dynamic-code construct even inside comments and strings.
-   *
-   * Module shell: the dual-export IIFE mirror of capability-catalog.js:312-326 and
-   * capability-recipe-schema.js:301-316 -- build a module-scope exportsObj and
-   * publish it on globalThis (SW importScripts consumer) and module.exports (Node
-   * require), each typeof-guarded.
-   *
-   * Locked decisions implemented here (32-CONTEXT.md / 32-RESEARCH.md):
-   *   - D-01 / HEAL-04 taxonomy: classifyRecipeBroken distinguishes
-   *       broken (4xx/5xx, fetch-failed, expectedShape-mismatch) vs
-   *       logged-out (redirected:true -> RECIPE_LOGGED_OUT, surfaced NOT healed) vs
-   *       legitimate-no-results (200 + valid shape + empty-but-present container ->
-   *       NOT broken, returned VERBATIM). The "empty-but-present = real result" line
-   *       is load-bearing: a real no-results outcome is NEVER masked as a rot.
-   *   - T-32-PASS / Pitfall 3: a dual-field RECIPE_* security rejection
-   *       (RECIPE_ORIGIN_MISMATCH / RECIPE_CONSENT_*) classifies as NOT broken
-   *       (typed-passthrough) -- a security rejection must NEVER be healed away. The
-   *       passthrough branch runs BEFORE the generic fetch-failed branch, so a pin/
-   *       consent rejection short-circuits.
-   *   - D-05 / D-06 / HEAL-02: validateExpectedShape reuses the SAME read-path
-   *       engine the recipe's `extract` field already runs (the vendored jmespath
-   *       global, reached via FsbCapabilityInterpreter.getFSBJmespath()). The
-   *       assertion is CONSERVATIVE -- structural invariants only, NEVER exact
-   *       values -- and an ABSENT engine degrades to shape-passes (no false
-   *       RECIPE_EXPIRED), because the DOM fallback is the real backstop.
-   *   - T-32-LEAK / V7: this module reads result.data / result.status /
-   *       result.redirected but NEVER logs a body or text. No console.* of any
-   *       response payload. Any future diagnostic must route through a redactor
-   *       (wired in plan 03 where logging lands).
-   *   - D-16: dynamic-code-free; on the recipe-path allowlist (Check 4 auto-globs
-   *       capability-*.js and Check 1 scans even comments). This source contains
-   *       ZERO run-string-as-code / function-from-string / dynamic-module-load
-   *       constructs.
-   *
-   * NO EMOJIS, ASCII-only source.
-   */
-
-  // ---- Read-path engine accessor (mirror capability-fetch.js:362-375) --------
-  //
-  // validateExpectedShape must run the recipe's expectedShape through the EXACT
-  // same vendored read-path engine the `extract` field already runs, so the
-  // structural assertion and the live read agree. Prefer the interpreter's
-  // typeof-guarded getFSBJmespath() (the canonical accessor); fall back to the
-  // lowercase `jmespath` global the SW importScripts publishes (and the Node test
-  // sets as globalThis.jmespath). Returns null when no engine is reachable -- the
-  // caller then degrades to shape-passes (D-06, conservative).
+  // Classify transport outcomes separately from evidence that a route has
+  // changed. The detector never logs or returns response contents.
 
   function getReadPathEngine() {
     if (typeof FsbCapabilityInterpreter !== 'undefined'
@@ -150,87 +96,94 @@
     return resolved !== null && resolved !== undefined;
   }
 
-  // ---- classifyRecipeBroken -- the HEAL-04 decision table (D-01) --------------
-  //
-  // RETURNS { broken:boolean, code:string|null, reason:string }. The router reads
-  // `broken` (fall back to DOM when true) and `code` (the typed reason to surface).
-  // The ORDER of the branches is load-bearing:
-  //   0. non-object result            -> broken RECIPE_EXPIRED (no-result).
-  //   1. typed RECIPE_* security fail  -> NOT broken (typed-passthrough) -- BEFORE
-  //                                       the generic fetch-failed branch so a pin/
-  //                                       consent rejection is never healed away
-  //                                       (T-32-PASS / Pitfall 3).
-  //   2. generic success:false         -> broken RECIPE_EXPIRED (fetch-failed).
-  //   3. redirected:true               -> NOT broken, RECIPE_LOGGED_OUT (surfaced,
-  //                                       not healed) -- the load-bearing logged-out
-  //                                       line (D-01).
-  //   4. status >= 400                 -> broken RECIPE_HTTP_5XX / RECIPE_HTTP_4XX.
-  //   5. expectedShape present:
-  //        5a. an HTML-document STRING body under a JSON recipe (incl. '@') ->
-  //            broken RECIPE_EXPIRED (auth-wall sniff, WR-01) -- structure-only.
-  //        5b. the shape path fails (missing / null / wrong-kind) -> broken
-  //            RECIPE_EXPIRED (expectedShape-mismatch). A present-but-empty
-  //            container PASSES here (real no-results, never masked).
-  //   6. otherwise                     -> NOT broken (ok: success or legitimate
-  //                                       no-results, returned verbatim).
-  //
-  // V7: reads result.status / result.redirected / result.data but NEVER logs them.
+  var HTTP_OUTCOMES = {
+    400: 'RECIPE_BAD_INPUT',
+    401: 'RECIPE_LOGGED_OUT',
+    403: 'RECIPE_FORBIDDEN',
+    404: 'RECIPE_HTTP_NOT_FOUND',
+    408: 'RECIPE_TIMEOUT',
+    410: 'RECIPE_ENDPOINT_RETIRED',
+    422: 'RECIPE_BAD_INPUT',
+    429: 'RECIPE_RATE_LIMITED'
+  };
+
+  var TRANSPORT_OUTCOMES = {
+    auth: 'RECIPE_LOGGED_OUT',
+    timeout: 'RECIPE_TIMEOUT',
+    network: 'RECIPE_NETWORK_ERROR'
+  };
+
+  function retryAfterMs(headers) {
+    var value = headers && headers['retry-after'];
+    if (typeof value !== 'string') { return null; }
+    value = value.trim();
+    var delay = /^\d+$/.test(value) ? Number(value) * 1000
+      : /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:, |[a-z]+, | )/.test(value) ? Date.parse(value) - Date.now()
+      : NaN;
+    return Number.isSafeInteger(delay) ? Math.max(0, delay) : null;
+  }
+
+  function classifyTransportFailure(result) {
+    if (!result || typeof result !== 'object') { return null; }
+    if (result.failureKind === 'origin' || result.code === 'RECIPE_ORIGIN_MISMATCH') {
+      return { broken: false, code: 'RECIPE_ORIGIN_MISMATCH', reason: 'origin-mismatch' };
+    }
+    if (result.redirected === true) {
+      return { broken: false, code: 'RECIPE_LOGGED_OUT', reason: 'redirected' };
+    }
+    var status = result.status;
+    if (Number.isInteger(status) && status >= 400 && status <= 599) {
+      // A missing resource can depend on the supplied ID. Reserve route quarantine
+      // for a retired endpoint or a response contract that has changed.
+      var verdict = {
+        broken: status === 410,
+        code: HTTP_OUTCOMES[status] || (status >= 500 ? 'RECIPE_HTTP_5XX' : 'RECIPE_HTTP_4XX'),
+        reason: 'http-' + status,
+        status: status
+      };
+      if (status === 408 || status === 429 || status >= 500) {
+        var delay = retryAfterMs(result.headers);
+        if (delay !== null) { verdict.retryAfterMs = delay; }
+      }
+      return verdict;
+    }
+    if (result.bodyLimitExceeded === true) {
+      return { broken: false, code: 'RECIPE_RESPONSE_TOO_LARGE', reason: 'response-too-large' };
+    }
+    if (Object.prototype.hasOwnProperty.call(TRANSPORT_OUTCOMES, result.failureKind)) {
+      return { broken: false, code: TRANSPORT_OUTCOMES[result.failureKind], reason: result.failureKind };
+    }
+    return null;
+  }
 
   function classifyRecipeBroken(result, recipe) {
     if (!result || typeof result !== 'object') {
-      return { broken: true, code: 'RECIPE_EXPIRED', reason: 'no-result' };
+      return { broken: false, code: 'RECIPE_NETWORK_ERROR', reason: 'no-result' };
     }
-
-    // 1. Typed security rejection passthrough -- NOT a rot, NEVER a fallback. Must
-    //    run BEFORE the generic success:false branch (Pitfall 3, T-32-PASS).
-    if (result.success === false
-        && typeof result.code === 'string'
-        && /^RECIPE_/.test(result.code)) {
+    if (result.success === false && /^RECIPE_/.test(result.code || result.errorCode || '')) {
       return { broken: false, code: null, reason: 'typed-passthrough' };
     }
+    var transport = classifyTransportFailure(result);
+    if (transport) { return transport; }
 
-    // 2. Any other failure to obtain a page result is a rot (fetch-failed).
     if (result.success === false) {
-      return { broken: true, code: 'RECIPE_EXPIRED', reason: 'fetch-failed' };
+      return { broken: false, code: 'RECIPE_NETWORK_ERROR', reason: 'fetch-failed' };
     }
-
-    // success === true from here.
-
-    // 3. A redirect-to-login is LOGGED-OUT, surfaced verbatim, NOT healed.
-    if (result.redirected === true) {
-      return { broken: false, code: 'RECIPE_LOGGED_OUT', reason: 'redirect-to-login' };
+    // The transport kept the raw bounded JSON after a failed projection.
+    // Applying the projected shape assertion to that payload would discard it.
+    if (result.projectionMiss === true) {
+      return { broken: false, code: null, reason: 'projection-miss' };
     }
-
-    // 4. An HTTP error status is a rot (route to fallback).
-    var status = result.status;
-    if (typeof status === 'number' && status >= 400) {
-      return {
-        broken: true,
-        code: (status >= 500 ? 'RECIPE_HTTP_5XX' : 'RECIPE_HTTP_4XX'),
-        reason: 'http-' + status
-      };
-    }
-
-    // 5. expectedShape gate (conservative): only a MISSING path / null / wrong-kind
-    //    body is a rot. A present-but-empty container of the expected kind is a REAL
-    //    empty result and PASSES (never masked).
     if (recipe && typeof recipe.expectedShape === 'string' && recipe.expectedShape) {
-      // 5a. WR-01 auth-wall sniff (D-06, structure-only): a JSON-API recipe (one that
-      //     declares ANY expectedShape, INCLUDING the weakest '@') whose body comes
-      //     back as an HTML-document STRING is a near-certain 200 login/SPA-shell
-      //     auth-wall, NOT a real result. Under expectedShape:'@' the bare present-
-      //     predicate would PASS the whole string and mask the rotted page as success;
-      //     this closes that gap. It can NEVER mis-flag a real (even empty) JSON
-      //     outcome, which is an object/array/number/etc, never a raw HTML string.
-      if (_looksLikeHtmlDocument(result.data)) {
-        return { broken: true, code: 'RECIPE_EXPIRED', reason: 'html-body-under-json-recipe' };
+      if (_looksLikeHtmlDocument(result.data) || _looksLikeHtmlDocument(result.text)) {
+        // Login pages can arrive as 200 HTML. Reject that shape without
+        // treating it as proof of a changed recipe contract.
+        return { broken: false, code: 'RECIPE_RESPONSE_SHAPE_INVALID', reason: 'html-body-under-json-recipe' };
       }
       if (!validateExpectedShape(result.data, recipe.expectedShape)) {
-        return { broken: true, code: 'RECIPE_EXPIRED', reason: 'expectedShape-mismatch' };
+        return { broken: true, code: 'RECIPE_RESPONSE_SHAPE_INVALID', reason: 'expectedShape-mismatch' };
       }
     }
-
-    // 6. Success or legitimate no-results -> NOT broken (returned verbatim).
     return { broken: false, code: null, reason: 'ok' };
   }
 
@@ -238,6 +191,7 @@
 
   var exportsObj = {
     classifyRecipeBroken: classifyRecipeBroken,
+    classifyTransportFailure: classifyTransportFailure,
     validateExpectedShape: validateExpectedShape
   };
 

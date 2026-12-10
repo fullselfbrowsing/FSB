@@ -136,7 +136,7 @@ function freshRequire(filePath) {
     'Robinhood read readiness rows are T1-ready');
 
   delete global.FsbRecipeIndex;
-  global.FsbRecipeIndex = { descriptors, recipes: [] };
+  global.FsbRecipeIndex = { descriptors, recipes: [], executionPolicy: idx.executionPolicy };
   global.MiniSearch = require(MINISEARCH_PATH);
   const searchMod = freshRequire(SEARCH_PATH);
   const built = await searchMod.buildOrRestore();
@@ -147,8 +147,9 @@ function freshRequire(filePath) {
     'Robinhood search hit carries handler backing');
   check(positionHit && positionHit.readinessStatus === 't1-ready' &&
       positionHit.backingStatus === 't1-ready' &&
-      positionHit.invocable === true,
-    'Robinhood read search hit is marked T1-ready and invocable');
+      positionHit.executionStatus === 'not-invocable' &&
+      positionHit.invocable === false,
+    'Robinhood read preserves the legacy T1 tier but is not advertised as invocable');
   const createHit = searchMod.search('create a watchlist in robinhood', null, 5)
     .find((hit) => hit.slug === 'robinhood.create_watchlist');
   check(createHit && createHit.readinessStatus === 't1-guarded-fail-closed' &&

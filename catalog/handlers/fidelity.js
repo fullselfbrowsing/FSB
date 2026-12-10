@@ -101,6 +101,7 @@
   function inert(slug, params) {
     return {
       tier: 'T1a',
+      executionAvailable: false,
       origin: ORIGIN,
       sideEffectClass: 'read',
       params: params || EMPTY_PARAMS,

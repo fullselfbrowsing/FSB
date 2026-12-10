@@ -66,6 +66,21 @@ const LAYER_LABELS = {
 const SETTING_NEXT_ACTION_FALLBACK =
   'Call settings with only a key to see its type and allowed values, or with no arguments to list every setting.';
 
+const CAPABILITY_ERROR_GUIDANCE = new Map<string, readonly [string, string]>([
+  ['RECIPE_BAD_INPUT', ['The app rejected the capability inputs.', 'Check the parameter schema and supplied values.']],
+  ['RECIPE_LOGGED_OUT', ['This capability requires a signed-in tab.', 'Sign in on the target tab before repeating the read.']],
+  ['RECIPE_FORBIDDEN', ['The app refused access to this resource.', 'Check the active account and its access to the resource.']],
+  ['RECIPE_HTTP_NOT_FOUND', ['The requested resource was not found.', 'Verify the resource identifier and the selected tab.']],
+  ['RECIPE_ENDPOINT_RETIRED', ['The app says this endpoint has been retired.', 'Choose a different capability or use the app page.']],
+  ['RECIPE_RATE_LIMITED', ['The app is limiting requests.', 'Wait before sending another request. Follow the retry delay if one is provided.']],
+  ['RECIPE_TIMEOUT', ['The request exceeded its deadline.', 'Wait before repeating a read. Check the app state before repeating a write.']],
+  ['RECIPE_NETWORK_ERROR', ['The request did not return a usable network result.', 'Check the connection before repeating a read. Check the app state before repeating a write.']],
+  ['RECIPE_HTTP_5XX', ['The app returned a server error.', 'Wait before repeating a read. Check the app state before repeating a write.']],
+  ['RECIPE_HTTP_4XX', ['The app rejected the request.', 'Check the current tab and the capability inputs.']],
+  ['RECIPE_RESPONSE_TOO_LARGE', ['The response exceeded the capability size limit.', 'Use a narrower request or retrieve a smaller page.']],
+  ['RECIPE_RESPONSE_SHAPE_INVALID', ['The app returned an unexpected response structure.', 'Try another verified capability or check the app page.']],
+]);
+
 // Error codes from the FSB vault tools (fill_credential, use_payment_method,
 // list_credentials, list_payment_methods), the vault built into the FSB
 // extension. Each gets its own guidance, so an agent never reads one as a
@@ -741,6 +756,21 @@ export function mapFSBError(
 
   const errorMsg = String(fsbResult?.error ?? '');
   const errorKey = resolveErrorKey(fsbResult, errorMsg);
+  const capabilityGuidance = CAPABILITY_ERROR_GUIDANCE.get(errorKey);
+  if (capabilityGuidance) {
+    const [why, nextAction] = capabilityGuidance;
+    const diagnostic: { errorCode: string; status?: number; retryAfterMs?: number } = { errorCode: errorKey };
+    const { status, retryAfterMs } = fsbResult || {};
+    if (typeof status === 'number' && Number.isInteger(status) && status >= 400 && status <= 599) {
+      diagnostic.status = status;
+    }
+    if (typeof retryAfterMs === 'number' && Number.isSafeInteger(retryAfterMs) && retryAfterMs >= 0) {
+      diagnostic.retryAfterMs = retryAfterMs;
+    }
+    return { isError: true, content: [{ type: 'text', text: [
+      'Detected: Capability execution', 'Why: ' + why, 'Next action: ' + nextAction, '', JSON.stringify(diagnostic),
+    ].join('\n') }] };
+  }
   if (errorKey === 'BROWSER_NOT_CONNECTED' && (fsbResult?.mayHaveExecuted === true || errorMsg === 'The browser is shutting down.')) {
     const target = typeof fsbResult?.browser === 'string' ? fsbResult.browser.slice(0, 32) : 'the same browser profile';
     return {

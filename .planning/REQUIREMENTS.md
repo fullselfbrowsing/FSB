@@ -16,15 +16,15 @@
 
 ### Runtime and readiness
 
-- [ ] **RUN-01** Bundled, versioned recipes are validated against a closed schema and can describe typed inputs, request bodies, response projections, GraphQL reads, and bounded pagination. Existing recipe versions and handler callers continue to work.
-- [ ] **RUN-02** Fetches have a timeout and an enforced response byte limit. Allowed headers support routing decisions and pagination. Host rules bind requests to an approved active-tab origin or explicitly allowed origin, and redirect destinations are checked before the next request.
-- [ ] **RUN-03** Callers can distinguish login required, forbidden, bad input, not found or retired, rate limiting with available retry timing, timeout, server error, size limit, and response-shape failure. Transient outcomes leave the operation eligible for a later call. A projection miss can return bounded data when the response is otherwise valid.
-- [ ] **RUN-04** Search and the readiness report share the same derivation of `verified`, `unverified`, and `not-invocable` from execution eligibility and current evidence. Policy blocks and guarded writes override recipe availability. Fixture parity and Node smoke alone cannot promote a read to browser-verified.
+- [x] **RUN-01** Bundled, versioned recipes are validated against a closed schema and can describe typed inputs, request bodies, response projections, GraphQL reads, and bounded pagination. Existing recipe versions and handler callers continue to work.
+- [x] **RUN-02** Fetches have a timeout and an enforced response byte limit. Allowed headers support routing decisions and pagination. Host rules bind requests to an approved active-tab origin or explicitly allowed origin, and redirect destinations are checked before the next request.
+- [x] **RUN-03** Callers can distinguish login required, forbidden, bad input, not found or retired, rate limiting with available retry timing, timeout, server error, size limit, and response-shape failure. Transient outcomes leave the operation eligible for a later call. A projection miss can return bounded data when the response is otherwise valid.
+- [x] **RUN-04** Search and the readiness report share the same derivation of `verified`, `unverified`, and `not-invocable` from execution eligibility and current evidence. Policy blocks and guarded writes override recipe availability. Fixture parity and Node smoke alone cannot promote a read to browser-verified.
 
 ### Compiler and pilot
 
-- [ ] **PILOT-01** An offline compiler emits deterministic, schema-valid recipe candidates and reports unsupported operations for review.
-- [ ] **PILOT-02** CI compares request and result parity for each migration, including optional inputs and pagination where applicable. Differences require an explicit, tested contract change.
+- [x] **PILOT-01** An offline compiler emits deterministic, schema-valid recipe candidates and reports unsupported operations for review.
+- [x] **PILOT-02** CI compares request and result parity for each migration, including optional inputs and pagination where applicable. Differences require an explicit, tested contract change.
 - [ ] **PILOT-03** Enable a public read and a signed-in paginated read on recipes through the normal router. Each needs passing Chrome evidence and parity, with page two proven for the paginated operation. The wider migration starts after this gate.
 
 ### Migration and audit repairs
@@ -66,13 +66,13 @@
 | SMOKE-01 | Phase 72 | Complete |
 | SMOKE-02 | Phase 72 | Complete |
 | SMOKE-03 | Phase 72 | Complete |
-| RUN-01 | Phase 73 | Pending |
-| RUN-02 | Phase 73 | Pending |
-| RUN-03 | Phase 73 | Pending |
-| RUN-04 | Phase 73 | Pending |
-| PILOT-01 | Phase 74 | Pending |
-| PILOT-02 | Phase 74 | Pending |
-| PILOT-03 | Phase 74 | Pending |
+| RUN-01 | Phase 73 | Complete |
+| RUN-02 | Phase 73 | Complete |
+| RUN-03 | Phase 73 | Complete |
+| RUN-04 | Phase 73 | Complete |
+| PILOT-01 | Phase 74 | Complete |
+| PILOT-02 | Phase 74 | Complete |
+| PILOT-03 | Phase 74 | Awaiting signed-in Jira evidence |
 | MIG-01 | Phase 75 | Pending |
 | MIG-02 | Phase 75 | Pending |
 | MIG-03 | Phase 75 | Pending |

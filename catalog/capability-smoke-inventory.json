@@ -42,6 +42,21 @@
       }
     },
     {
+      "id": "wikipedia-article-sections",
+      "slug": "wikipedia.get_article_sections",
+      "url": "https://en.wikipedia.org/wiki/JavaScript",
+      "params": {
+        "title": "JavaScript"
+      },
+      "expect": {
+        "path": [
+          "parse",
+          "sections"
+        ],
+        "kind": "nonempty-array"
+      }
+    },
+    {
       "id": "stackoverflow-answer",
       "slug": "stackoverflow.get_answer",
       "url": "https://stackoverflow.com/",
@@ -1227,7 +1242,8 @@
         "wikipedia.org"
       ],
       "publicCases": [
-        "wikipedia-featured"
+        "wikipedia-featured",
+        "wikipedia-article-sections"
       ]
     },
     {

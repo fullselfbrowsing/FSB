@@ -330,17 +330,13 @@ async function run() {
   // next iteration: makeResult.result is the router response carrying the typed code,
   // and makeResult.error reflects response.error || response.errorCode.
   //
-  // RED TODAY (the correct Wave 0 state): the real router has NO post-executeBoundSpec
-  // classify hook yet (Plan 03), so a broken 404 passes through as { success:true,
-  // status:404, tier:'T1b' } -> result.code is undefined and error is null -> the
-  // typed-reason assertions RED. Turns GREEN once Plan 03 emits
-  // RECIPE_DOM_FALLBACK_PENDING (+ fellBackToDom) on the broken verdict.
+  // A retired endpoint carries the typed 410 outcome and a DOM fallback marker.
   // -------------------------------------------------------------------------
   console.log('\n--- PHASE 32: the autopilot door surfaces the typed reason / fellBackToDom on a broken fetch (HEAL-01, D-02) ---');
 
   const fs = require('fs');
   const vm = require('vm');
-  const BROKEN_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
+  const BROKEN_CODE = 'RECIPE_ENDPOINT_RETIRED';
 
   const priorRouter32 = globalThis.FsbCapabilityRouter;
   const priorChrome32 = globalThis.chrome;
@@ -372,7 +368,7 @@ async function run() {
   };
   globalThis.FsbCapabilityFetch = {
     async executeBoundSpec() {
-      return { success: true, status: 404, finalUrl: 'https://github.com/notifications', redirected: false, data: null, text: 'not found' };
+      return { success: true, status: 410, finalUrl: 'https://github.com/notifications', redirected: false, data: null, text: 'gone' };
     }
   };
 

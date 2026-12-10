@@ -16,7 +16,7 @@ Make direct reads reliable enough to advertise from evidence. Establish browser 
 ## Phases
 
 - [x] **Phase 72: Chrome smoke and hotfix evidence** - Establish the browser baseline and review the hotfixes.
-- [ ] **Phase 73: Recipe runtime and typed outcomes** - Add the shared execution and readiness contract.
+- [x] **Phase 73: Recipe runtime and typed outcomes** - Add the shared execution and readiness contract.
 - [ ] **Phase 74: Compiler parity and two-read pilot** - Verify one public and one signed-in paginated recipe.
 - [ ] **Phase 75: Catalog migration and P0 repairs** - Move the first eligible cohort and disposition confirmed defects.
 - [ ] **Phase 76: Opt-in observation and drift recovery** - Record bounded local evidence for approved reads.
@@ -99,8 +99,8 @@ Make direct reads reliable enough to advertise from evidence. Establish browser 
 | Phase | Plans complete | Status |
 |---|---:|---|
 | 72. Chrome smoke and hotfix evidence | 3/3 | Complete |
-| 73. Recipe runtime and typed outcomes | 0/0 | Pending |
-| 74. Compiler parity and two-read pilot | 0/0 | Pending |
+| 73. Recipe runtime and typed outcomes | 3/3 | Complete |
+| 74. Compiler parity and two-read pilot | 1/2 | Awaiting signed-in Jira evidence |
 | 75. Catalog migration and P0 repairs | 0/0 | Pending |
 | 76. Opt-in observation and drift recovery | 0/0 | Pending |
 | 77. Account-backed reads and browser fallback | 0/0 | Pending |

@@ -1429,34 +1429,6 @@
     'zillow.search_open_houses': true,
     'zillow.search_recently_sold': true,
   };
-  var T1_GUARDED_FAIL_CLOSED_SLUGS = {
-    'github.issues.create': true,
-    'gitlab.create_issue': true,
-    'gitlab.create_merge_request': true,
-    'gitlab.create_note': true,
-    'gsheets.update_values': true,
-    'gsheets.append_values': true,
-    'gsheets.clear_values': true,
-    'slack.send_message': true,
-    'supabase.create_secrets': true,
-    'supabase.delete_function': true,
-    'supabase.delete_secrets': true,
-    'supabase.pause_project': true,
-    'supabase.restore_project': true,
-    'supabase.run_query': true,
-    'supabase.run_read_only_query': true,
-    'ubereats.place_order': true,
-    'ubereats.cancel_order': true,
-    'fiverr.send_message': true,
-    'robinhood.create_watchlist': true,
-    'robinhood.delete_watchlist': true,
-    'steam.add_to_wishlist': true,
-    'steam.follow_app': true,
-    'steam.generate_discovery_queue': true,
-    'steam.ignore_app': true,
-    'steam.remove_from_wishlist': true,
-    'steam.unignore_app': true
-  };
 
   function normalizeBacking(value) {
     var b = String(value || '').toLowerCase();
@@ -1472,26 +1444,57 @@
       return text.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
     }
   }
-  function isBlockedService(service) {
-    var host = normalizeServiceHost(service);
-    return !!(host && BLOCKED_SERVICE_HOSTS[host]);
+  function serviceOrigin(service) {
+    try {
+      return new URL(service.indexOf('://') === -1 ? 'https://' + service : service).origin;
+    } catch (_e) { return ''; }
   }
-  function readinessStatus(slug, backing, service) {
-    if (isBlockedService(service)) { return 'blocked'; }
-    if (T1_GUARDED_FAIL_CLOSED_SLUGS[slug]) { return 't1-guarded-fail-closed'; }
-    if (T1_READY_SLUGS[slug]) { return 't1-ready'; }
+
+  function isDenied(origin) {
+    var denylist = global.FsbServiceDenylist;
+    return !!(origin && denylist && typeof denylist.isDenied === 'function' && denylist.isDenied(origin).denied);
+  }
+
+  function hasPolicySlug(policy, list, slug) {
+    return !!(policy && Array.isArray(policy[list]) && policy[list].includes(slug));
+  }
+
+  function routeHasWrite(sideEffectClass, resolved) {
+    return normalizeSideEffectClass(sideEffectClass) !== 'read'
+      || !!(resolved && resolved.handler && normalizeSideEffectClass(resolved.handler.sideEffectClass) !== 'read')
+      || !!(resolved && resolved.recipe && deriveSideEffect(resolved.recipe.method) !== 'read');
+  }
+
+  function classifyExecutionStatus(slug, sideEffectClass, resolved, denied, policy, verification) {
+    if (denied || hasPolicySlug(policy, 'guardedSlugs', slug)) return 'not-invocable';
+    var direct = resolved && (
+      (resolved.tier === 'T1a' && resolved.handler && resolved.handler.executionAvailable !== false
+        && typeof resolved.handler.handle === 'function')
+      || ((resolved.tier === 'T0' || resolved.tier === 'T1b') && resolved.recipe)
+    );
+    if (!direct) return 'not-invocable';
+    if (routeHasWrite(sideEffectClass, resolved)) {
+      return hasPolicySlug(policy, 'activeWriteSlugs', slug) ? 'unverified' : 'not-invocable';
+    }
+    var verified = verification && /^[a-f\d]{64}$/.test(verification.build)
+      && Array.isArray(verification.reads) && verification.reads.some(function(row) {
+        return row.slug === slug && row.tier === resolved.tier;
+      });
+    return verified ? 'verified' : 'unverified';
+  }
+
+  function legacyReadinessStatus(slug, backing, sideEffectClass, denied, policy) {
+    if (denied) return 'blocked';
+    if (hasPolicySlug(policy, 'guardedSlugs', slug)) return 't1-guarded-fail-closed';
     var b = normalizeBacking(backing);
-    if (b === 'recipe' || b === 'handler') { return 't1-ready'; }
-    if (b === 'learn') { return 'learn-pending'; }
+    if (T1_READY_SLUGS[slug] || b === 'recipe' || b === 'handler') {
+      if (normalizeSideEffectClass(sideEffectClass) !== 'read' && !hasPolicySlug(policy, 'activeWriteSlugs', slug)) {
+        return 't1-guarded-fail-closed';
+      }
+      return 't1-ready';
+    }
+    if (b === 'learn') return 'learn-pending';
     return 'discovery-pending';
-  }
-  // A descriptor is a confident invocable hit only when it is t1-ready. Guarded
-  // fail-closed writes are searchable but should not be presented as executable yet.
-  function isInvocableBacking(slug, backing, service) {
-    return readinessStatus(slug, backing, service) === 't1-ready';
-  }
-  function backingDisplayLabel(slug, backing, service) {
-    return readinessStatus(slug, backing, service);
   }
 
   // ---- Pure index builder (the SINGLE source of truth the eval test reuses) ---
@@ -1658,6 +1661,8 @@
     }
 
     var k = Math.max(1, Math.min(Number(topN) || 5, 5));
+    var cat = _getCatalog();
+    var resolver = global.FsbCapabilityCatalog;
     return hits.slice(0, k).map(function(h) {
       var recipe = _slugToRecipe[h.slug] || {};
       var descriptor = _slugToDescriptor[h.slug] || {};
@@ -1666,7 +1671,13 @@
       // but are not presented as executable. A hit with a paired recipe in the
       // slug->recipe map is recipe-backed even if its stored backing differs.
       var backing = (_slugToRecipe[h.slug]) ? 'recipe' : normalizeBacking(h.backing);
-      var status = readinessStatus(h.slug, backing, h.service);
+      var origin = serviceOrigin(h.service);
+      var resolved = resolver && typeof resolver.resolve === 'function' ? resolver.resolve(h.slug, origin) : null;
+      var runtimeOrigin = resolved && (resolved.origin || (resolved.recipe && resolved.recipe.origin));
+      var denied = !!BLOCKED_SERVICE_HOSTS[normalizeServiceHost(h.service)] || isDenied(origin) || isDenied(runtimeOrigin);
+      var sideEffectClass = descriptor.sideEffectClass || h.sideEffectClass;
+      var status = legacyReadinessStatus(h.slug, backing, sideEffectClass, denied, cat.executionPolicy);
+      var executionStatus = classifyExecutionStatus(h.slug, sideEffectClass, resolved, denied, cat.executionPolicy, cat.verification);
       return {
         slug: h.slug,
         service: h.service,
@@ -1677,7 +1688,8 @@
         backing: backing,                                    // canonical seam enum
         backingStatus: status,                               // display label
         readinessStatus: status,                             // Phase 44 status label
-        invocable: isInvocableBacking(h.slug, backing, h.service) // confident-invocable flag
+        executionStatus: executionStatus,
+        invocable: cat.executionPolicy ? executionStatus !== 'not-invocable' : status === 't1-ready'
       };
     });
   }
@@ -1831,6 +1843,7 @@
     addLearnedRecipe: addLearnedRecipe,
     removeLearnedRecipe: removeLearnedRecipe,
     deriveSideEffect: deriveSideEffect,
+    classifyExecutionStatus: classifyExecutionStatus,
     INDEX_OPTIONS: INDEX_OPTIONS
   };
 

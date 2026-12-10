@@ -34,6 +34,32 @@ function bySlug(rows, slug) {
 
   const report = mod.reportReadiness(catalog);
   const rows = report.rows;
+  const metadata = await import(pathToFileURL(path.join(REPO_ROOT, 'scripts', 'capability-readiness-metadata.mjs')).href);
+  const build = 'a'.repeat(64);
+  const directRead = 'hackernews.get_story_comments';
+  const observedAt = '2026-01-01T12:00:00.000Z';
+  const baselineRecord = {
+    operation: directRead, source: 'chrome', route: 'mcp:capabilities-invoke',
+    outcome: 'pass', tier: 'T1a', build: 'b'.repeat(64), runtimeBuild: build, observedAt
+  };
+  const verification = metadata.selectReadVerification([
+    baselineRecord,
+    { ...baselineRecord, operation: 'hackernews.list_top_stories', source: 'node' },
+    { ...baselineRecord, operation: 'hackernews.get_item', source: 'fixture' },
+    { ...baselineRecord, operation: 'hackernews.get_user', runtimeBuild: 'c'.repeat(64) }
+  ], build, catalog.descriptors);
+  const stamped = mod.reportReadiness({ ...catalog, verification });
+  check(bySlug(stamped.rows, directRead).executionStatus === 'verified'
+      && ['hackernews.list_top_stories', 'hackernews.get_item', 'hackernews.get_user']
+        .every(slug => bySlug(stamped.rows, slug).executionStatus === 'unverified'),
+    'only a matching Chrome runtime stamp verifies a read');
+  check(bySlug(stamped.rows, 'todoist.create_task').executionStatus === 'not-invocable'
+      && bySlug(stamped.rows, 'netflix.search_titles').executionStatus === 'not-invocable',
+    'guarded writes and denied origins are not invocable');
+  check(['robinhood.list_positions', 'fidelity.get_balance_history'].every(slug => {
+    const row = bySlug(stamped.rows, slug);
+    return row.readiness === 't1-ready' && row.executionStatus === 'not-invocable';
+  }), 'inert brokerage handlers remain registered but cannot advertise direct execution');
   check(Array.isArray(rows), 'report.rows is an array');
   check(rows.length === catalog.descriptors.length,
     'row count equals descriptor count (' + rows.length + ' rows)');
@@ -51,6 +77,7 @@ function bySlug(rows, slug) {
     'backing',
     'resolvedTier',
     'readiness',
+    'executionStatus',
     'originClass',
     'authPattern',
     'routeFeasibility',

@@ -149,8 +149,8 @@ const recordOk = (typeof STORE.recordOk === 'function')
   check(typeof classifyRecipeBroken === 'function',
     'the UNCHANGED detector classifyRecipeBroken is loaded (the recurrence layer feeds on its verdict, never edits the taxonomy)');
   const v5xx = classifyRecipeBroken({ success: true, status: 503 }, RECIPE);
-  check(v5xx && v5xx.broken === true,
-    'the detector still produces broken:true for a 5xx (the verdict the recurrence layer consumes is unchanged)');
+  check(v5xx && v5xx.broken === false && v5xx.code === 'RECIPE_HTTP_5XX',
+    'a server error stays outside durable rot accounting');
 
   // ===========================================================================
   // (B) TRANSIENT: a FIRST broken verdict (count 1, below threshold) -> transient.

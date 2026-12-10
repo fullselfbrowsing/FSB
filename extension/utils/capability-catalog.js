@@ -98,6 +98,9 @@
     return null;
   }
 
+  // Only the reviewed pilot reads can replace a registered handler.
+  var RECIPE_PILOTS = new Set(['wikipedia.get_article_sections', 'jira.search_issues']);
+
   // ---- LEARN-04 / D-15: typeof-guarded learned-store accessor ----------------
   //      Parallel to _search(). The Phase-31 per-origin learned-recipe store
   //      (FsbLearnedRecipeStore) surfaces the highest-trust per-origin recipe.
@@ -587,6 +590,12 @@
     // (capability-router.js _runHandlerTier) consequently exercises only the status /
     // redirect / fetch-failed rot rows on the head tier, never the expectedShape row.
     if (tier === 'T1a') {
+      if (RECIPE_PILOTS.has(slug) && entry.handler && entry.handler.sideEffectClass === 'read') {
+        var candidate = _getCatalogRecipeBySlug(slug);
+        if (candidate && candidate.schemaVersion === 3 && candidate.method === 'GET') {
+          return { tier: 'T1b', recipe: candidate, descriptor: entry.descriptor || null, legacyHandler: entry };
+        }
+      }
       return {
         tier: tier,
         handler: entry.handler || null,
