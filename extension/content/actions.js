@@ -6620,19 +6620,44 @@ const tools = {
     if (key === 'Tab') {
       const list = _fsbTabbables();
       if (list.length === 0) return null;
-      // Focus inside a shadow root is not in the page's list; its place in the
-      // order is the nearest host that is.
-      let at = list.indexOf(el);
-      for (let node = el && _fsbComposedParent(el); at < 0 && node; node = _fsbComposedParent(node)) {
-        at = list.indexOf(node);
-      }
-      const next = mods.shiftKey
-        ? list[(at <= 0 ? list.length : at) - 1]
-        : list[(at + 1) % list.length];
-      next.focus();
+      _fsbTabNeighbour(list, el, mods.shiftKey === true).focus();
       return mods.shiftKey ? 'focus-previous' : 'focus-next';
     }
     return null;
+  }
+
+  // Where Tab, or Shift+Tab, goes from `el` in the page's tab order, wrapping
+  // at either end. The page's list misses a field inside a shadow root, which
+  // takes the place of the nearest host above it that is listed, and a focused
+  // element that Tab skips, such as a modal's tabindex="-1" container. Either
+  // way, what is still unlisted takes its place from document order, measured
+  // from the outermost host, so Tab goes to the next listed element after it
+  // rather than back to the top of the page.
+  function _fsbTabNeighbour(list, el, backwards) {
+    const PRECEDING = 2; // Node.DOCUMENT_POSITION_PRECEDING
+    const FOLLOWING = 4; // Node.DOCUMENT_POSITION_FOLLOWING
+    let anchor = el;
+    let root = anchor && typeof anchor.getRootNode === 'function' ? anchor.getRootNode() : null;
+    while (list.indexOf(anchor) < 0 && root && root.host) {
+      anchor = root.host;
+      root = typeof anchor.getRootNode === 'function' ? anchor.getRootNode() : null;
+    }
+    const at = list.indexOf(anchor);
+    if (at >= 0) {
+      return backwards ? list[(at <= 0 ? list.length : at) - 1] : list[(at + 1) % list.length];
+    }
+    if (anchor && typeof anchor.compareDocumentPosition === 'function') {
+      if (backwards) {
+        for (let i = list.length - 1; i >= 0; i--) {
+          if (anchor.compareDocumentPosition(list[i]) & PRECEDING) return list[i];
+        }
+      } else {
+        for (let i = 0; i < list.length; i++) {
+          if (anchor.compareDocumentPosition(list[i]) & FOLLOWING) return list[i];
+        }
+      }
+    }
+    return backwards ? list[list.length - 1] : list[0];
   }
 
   // Legacy keyCode/which values. A synthetic KeyboardEvent carries 0 unless it

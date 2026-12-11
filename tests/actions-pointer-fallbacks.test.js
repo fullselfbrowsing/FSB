@@ -724,12 +724,25 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
     const inner = focusableEl(env, 'input', { type: 'text' });
     host.shadowRoot = { activeElement: null };
     inner.parentNode = { nodeType: 11, host };
+    inner.getRootNode = () => inner.parentNode;
+    host.getRootNode = () => env.doc;
     inner.focus = function () {
       inner.focused += 1;
       host.shadowRoot.activeElement = inner;
       env.doc.activeElement = host;
     };
     return { host, inner };
+  }
+  // Gives page elements their document order, as compareDocumentPosition
+  // reports it: a container comes before what it holds.
+  function inDocumentOrder(nodes) {
+    nodes.forEach((node, i) => {
+      node.compareDocumentPosition = (other) => {
+        const j = nodes.indexOf(other);
+        if (j < 0) return 1; // DOCUMENT_POSITION_DISCONNECTED
+        return j === i ? 0 : (j > i ? 4 : 2); // FOLLOWING : PRECEDING
+      };
+    });
   }
   {
     const env = {};
@@ -751,6 +764,53 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
     const r = await env.tools.keyPress({ key: 'Tab' });
     passAssert(env.doc.activeElement === after && r.defaultAction === 'focus-next',
       'Tab from inside a shadow root moves past its host, not back to the start');
+  }
+  {
+    // Most web-component hosts carry no tabindex, so the page's list holds
+    // neither the host nor the field inside it.
+    const env = {};
+    const { host, inner } = shadowField(env);
+    const skipLink = focusableEl(env, 'a');
+    const before = focusableEl(env, 'button');
+    const after = focusableEl(env, 'button');
+    inDocumentOrder([skipLink, before, host, after]);
+    Object.assign(env, buildEnv({ hit: null, tabbables: [skipLink, before, host, after] }));
+    inner.focus();
+    const r = await env.tools.keyPress({ key: 'Tab' });
+    passAssert(env.doc.activeElement === after && r.defaultAction === 'focus-next',
+      'Tab from a shadow-root field under an untabbable host goes to the next element, not the top of the page');
+    inner.focus();
+    const back = await env.tools.keyPress({ key: 'Tab', shiftKey: true });
+    passAssert(env.doc.activeElement === before && back.defaultAction === 'focus-previous',
+      'Shift+Tab from that field goes to the element before its host, not the end of the page');
+  }
+  {
+    // A modal focuses its own tabindex="-1" container when it opens.
+    const env = {};
+    const behind = focusableEl(env, 'a');
+    const dialog = focusableEl(env, 'div', { tabIndex: -1 });
+    const close = focusableEl(env, 'button');
+    const ok = focusableEl(env, 'button');
+    inDocumentOrder([behind, dialog, close, ok]);
+    Object.assign(env, buildEnv({ hit: null, tabbables: [behind, dialog, close, ok] }));
+    dialog.focus();
+    const r = await env.tools.keyPress({ key: 'Tab' });
+    passAssert(env.doc.activeElement === close && r.defaultAction === 'focus-next',
+      'Tab from a focused tabindex="-1" container goes to the first element inside it');
+    dialog.focus();
+    await env.tools.keyPress({ key: 'Tab', shiftKey: true });
+    passAssert(env.doc.activeElement === behind, 'Shift+Tab from it goes to the element before it');
+  }
+  {
+    const env = {};
+    const first = focusableEl(env, 'input', { type: 'text' });
+    const second = focusableEl(env, 'button');
+    const note = focusableEl(env, 'p', { tabIndex: -1 });
+    inDocumentOrder([first, second, note]);
+    Object.assign(env, buildEnv({ hit: null, tabbables: [first, second, note] }));
+    note.focus();
+    await env.tools.keyPress({ key: 'Tab' });
+    passAssert(env.doc.activeElement === first, 'Tab past the last listed element wraps to the first, as from a listed one');
   }
   {
     const env = {};
