@@ -129,6 +129,7 @@ const PHASE65_NEW_ROOT_COMMANDS = Object.freeze([
 ]);
 
 const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
+  'node --test tests/autopilot-disabled-and-stuck.test.js',
   'node tests/mcp-bridge-events.test.js',
   'node tests/mcp-agent-connection-test.test.js',
   'node tests/lmstudio-agent-request.test.js',
@@ -178,6 +179,9 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/jev-gateway-log-hygiene.test.js',
   'node tests/jev-calibration-profile.test.js',
   'node tests/server-jev-gateway-boot.test.js',
+  'node tests/agent-loop-legacy-e2e.test.js',
+  'node tests/agent-loop-e2e.test.js',
+  'node tests/check-provider-cache.test.mjs',
   'node --test tests/content-click-single-activation.test.js',
   'node tests/onboarding-depth-adopt.test.js',
   'node tests/dashboard-sunset.test.js',

@@ -646,9 +646,10 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // cross-site pattern module and the site map converter and refiner -> 324.
   // The platform adapter (utils/platform-adapter.js), which switches Chrome to
   // MCP-only while the built-in AI is off, loads right after install-identity
-  // -> 325.
+  // -> 325. The guarded load of the next agent loop (ai/agent-loop-next.js)
+  // adds one -> 326.
   const importScriptsCount = (bgSource.match(/importScripts/g) || []).length;
-  passAssertEqual(importScriptsCount, 325, 'background.js importScripts count includes the retained debugger session manager');
+  passAssertEqual(importScriptsCount, 326, 'background.js importScripts count includes the guarded next agent loop load');
   // Companion call-site-only count (regex requires open paren): Phase 5 baseline
   // was 150 actual importScripts() calls; Phase 6 adds 1 -> 151; Phase 8 adds 1 -> 152;
   // Phase 14 adds 2 (trigger-store + trigger-lifecycle) -> 154; Phase 15 adds 2
@@ -701,9 +702,10 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // call site 325; deleting the credential client takes it back to 324.
   // The secret-value record's own load is call site 325. The page recorder
   // adds one -> 326. Removing the site crawler's five loads -> 321. The
-  // platform adapter's load -> 322.
+  // platform adapter's load -> 322. The guarded load of the next agent loop
+  // -> 323.
   const importScriptsCallSites = (bgSource.match(/importScripts\(/g) || []).length;
-  passAssertEqual(importScriptsCallSites, 322, 'background.js importScripts() call sites include the retained debugger session manager');
+  passAssertEqual(importScriptsCallSites, 323, 'background.js importScripts() call sites include the guarded next agent loop load');
   passAssertEqual((bgSource.match(/importScripts\(['"]utils\/debugger-sessions\.js['"]\)/g) || []).length, 1,
     'debugger session manager is loaded exactly once');
   const lineLease = bgLines.findIndex(line => /importScripts\(['"]utils\/cdp-lease\.js['"]\)/.test(line));

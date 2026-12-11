@@ -756,11 +756,19 @@ async function checkEgressPaths() {
     // so a short value stands in its own quotes for the scrub.
     global.fsbSecretRegistry = registry;
     global.chrome = { scripting: { async executeScript(request) { return [{ result: request.func(...request.args) }]; } } };
+    // The executor runs page scripts through fsbRunGuardedPageScript, which
+    // patches DOM prototypes while the script runs. Node has no DOM, so the
+    // fake page lends it empty classes, which the guard leaves alone.
+    const domStubs = ['Element', 'Document', 'NamedNodeMap', 'HTMLElement', 'HTMLFormElement', 'HTMLButtonElement', 'HTMLInputElement',
+      'HTMLSelectElement', 'HTMLTextAreaElement', 'HTMLFieldSetElement', 'HTMLOptGroupElement', 'HTMLOptionElement']
+      .filter((name) => !(name in global));
+    for (const name of domStubs) global[name] = class {};
     const listed = await executeTool('execute_js', { code: `['Ann Lee', '${PASSWORD}', '08/31', '${CVV}', '1']` }, 41, {});
     const keyed = await executeTool('execute_js', { code: `({ cvc: '${CVV}', qty: '1' })` }, 41, {});
     const asNumber = await executeTool('execute_js', { code: `({ cvc: ${CVV} })` }, 41, {});
     const other = await executeTool('execute_js', { code: 'new Map([[1, 2]])' }, 41, {});
     const plainText = await executeTool('execute_js', { code: `'${CVV}'` }, 41, {});
+    for (const name of domStubs) delete global[name];
     global.chrome = savedExec.chrome;
     if (savedExec.fsbSecretRegistry === undefined) delete global.fsbSecretRegistry; else global.fsbSecretRegistry = savedExec.fsbSecretRegistry;
     check(listed.result.result === '["Ann Lee","[hidden]","08/31","[hidden]","1"]' && keyed.result.result === '{"cvc":"[hidden]","qty":"1"}'
@@ -773,7 +781,7 @@ async function checkEgressPaths() {
     'every route out of the executor goes through it (content, CDP, background, capabilities)');
   }
   const LOOP = read('extension/ai/agent-loop.js');
-  const pushAt = LOOP.indexOf('      result = _al_scrubSecrets(callTabId, result);\n      toolResults.push({ callId: call.id, name: call.name, result: result });');
+  const pushAt = LOOP.indexOf('      result = _al_scrubSecrets(callTabId, result);\n      toolResults.push({ callId: call.id, name: call.name, args: call.args, result: result });');
   check(pushAt > 0 && LOOP.indexOf('var callTabId = session.tabId;') < pushAt
       && pushAt < LOOP.indexOf('var resultMsg = _formatToolResult('), 'autopilot: a tool result is scrubbed for its tab before it joins the conversation');
   const bodyAt = LOOP.indexOf('  requestBody = _al_scrubRequest(requestBody);');

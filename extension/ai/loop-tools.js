@@ -1,0 +1,519 @@
+/**
+ * Loop tools for the next agent loop (ai/agent-loop-next.js).
+ *
+ * The tool list the model is given, one bounded dispatch per call through the
+ * shared executor (ai/tool-executor.js), and the classification of what came
+ * back into the outcome vocabulary the system prompt describes.
+ * One global: FsbLoopTools.
+ */
+(function initLoopTools(root) {
+  'use strict';
+
+  const cjs = (typeof module !== 'undefined' && module.exports && typeof require === 'function') ? require : null;
+  const defs = cjs ? cjs('./tool-definitions.js') : null;
+  const executor = cjs ? cjs('./tool-executor.js') : root;
+  const Context = cjs ? cjs('./loop-context.js') : root.FsbLoopContext;
+  const Provider = cjs ? cjs('./loop-provider.js') : root.FsbLoopProvider;
+  const registry = () => (typeof TOOL_REGISTRY !== 'undefined' ? TOOL_REGISTRY : (defs ? defs.TOOL_REGISTRY : []));
+  // Autopilot's saved-card tools (list_payment_methods, fill_payment_method).
+  // They stay out of the shared registry so the MCP server never offers them;
+  // the executor routes both names to the vault.
+  const vaultTools = () => (typeof AUTOPILOT_VAULT_TOOLS !== 'undefined' ? AUTOPILOT_VAULT_TOOLS : ((defs && defs.AUTOPILOT_VAULT_TOOLS) || []));
+  const screenshots = () => root.FsbScreenshotAttachments || (cjs ? cjs('./screenshot-attachments.js') : null);
+
+  const LIMITS = {
+    callMs: 150000,      // one tool call; longer than the page's own 120 s sheet deadline
+    settleMs: 8000,      // waiting for a navigation to finish loading
+    followMs: 5000,      // binding and preparing a tab the run moved to
+    settlePollMs: 100,
+    readyMs: 10000,      // injecting the page script after a navigation and waiting for it
+    recordingEndMs: 5000, // how long the end of a run waits for its page recording to close
+    resultChars: 1500,   // generic result detail
+    dataChars: 6000      // capability and sheet payloads
+  };
+
+  // ---- the tool list -----------------------------------------------------
+  // Registry tools the loop does not offer: the raw DOM dump, closing tabs,
+  // narration (the overlay shows the model's own words), memory, and the four
+  // trigger tools, which only suit a caller that waits for a fire.
+  const NOT_DECLARED = ['get_dom_snapshot', 'close_tab', 'report_progress', 'search_memory', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
+  // Fields that exist for MCP callers. The loop owns the tab and the overlay.
+  const HIDDEN_FIELDS = ['visual_reason', 'client', 'is_final', 'session_token', 'tab_id'];
+  const TERMINAL = { complete_task: 1, partial_task: 1, fail_task: 1 };
+  const NAVIGATION = { navigate: 1, go_back: 1, go_forward: 1, refresh: 1, search: 1, open_tab: 1, switch_tab: 1 };
+  const VALUE_TOOLS = { type_text: 1, select_option: 1, check_box: 1 };
+  const TYPED_FALLBACKS = { RECIPE_DOM_FALLBACK_PENDING: 1, RECIPE_LEARN_PENDING: 1, RECIPE_EXPIRED: 1 };
+  const TARGET_FLAGS = ['valueChanged', 'textContentChanged', 'checkedChanged', 'selectedIndexChanged', 'classChanged', 'ariaExpandedChanged',
+    'ariaSelectedChanged', 'ariaCheckedChanged', 'ariaPressedChanged', 'dataStateChanged', 'openChanged', 'elementLost', 'relatedVisibilityChanged'];
+
+  // Declared here and nowhere else: they stay out of the shared registry and
+  // the MCP surface. The executor already routes both names to the router.
+  const CAPABILITY_TOOLS = [
+    {
+      name: 'search_capabilities',
+      description: 'Search the FSB capability catalog by intent. Use it before page tools for first-party actions on the current site. Returns up to five ranked capabilities, each with its slug, service, side-effect class (read, mutate or destructive), readinessStatus, a description and the JSON Schema of its params. Results are biased toward the current tab\'s site. Only t1-ready hits can be run directly.',
+      inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'What you want to do, in plain words. Example: "show my github notifications".' } }, required: ['query'] }
+    },
+    {
+      name: 'invoke_capability',
+      description: 'Run a capability by slug, taken from a search_capabilities hit, with params that match the hit\'s schema. A t1-ready capability calls the site\'s own web API in the user\'s signed-in session and returns a structured result. A mutating capability has real side effects, so check its side-effect class first. If the result is RECIPE_DOM_FALLBACK_PENDING, RECIPE_LEARN_PENDING or RECIPE_EXPIRED, the capability is not available right now: do the same task with the page tools.',
+      inputSchema: { type: 'object', properties: { slug: { type: 'string', description: 'Capability slug from a search_capabilities hit.' }, params: { type: 'object', description: 'Parameters that match the hit\'s params schema.' } }, required: ['slug'] }
+    }
+  ];
+
+  // A sentence added for this loop's model. On real pages a model that read the
+  // page's refusal correctly still closed with complete_task and quoted it.
+  const LOOP_NOTES = {
+    complete_task: 'Not when the page refused any part of the task (an invalid code, an option it does not offer, an error message): end with partial_task or fail_task then, even if your summary reports the refusal.'
+  };
+
+  // Tool text as this loop's model should read it: no multi-agent tail, no
+  // sentence about a field or tool the loop does not offer.
+  const plainText = (text) => String(text || '')
+    .replace(/\s*Multi-agent:[\s\S]*$/, '')
+    .replace(/[^.]*\b(?:session_token|tab_id|visual_reason|is_final|start_visual_session)\b[^.]*\.\s*/g, ' ')
+    .replace(/,\s*get_dom_snapshot \(raw DOM\)/g, '')
+    .replace(/get_dom_snapshot/g, 'get_page_snapshot')
+    .replace(/\s{2,}/g, ' ').trim();
+
+  /**
+   * The tools declared to the model: the registry minus NOT_DECLARED, without
+   * the MCP-only fields, then the two vault card tools, then the two
+   * capability tools unless switched off. 57 - 8 + 2 + 2 = 53.
+   */
+  function project(options) {
+    const tools = registry().concat(vaultTools()).filter((t) => NOT_DECLARED.indexOf(t.name) < 0).map((t) => {
+      const schema = t.inputSchema || { type: 'object', properties: {} };
+      const properties = {};
+      for (const key of Object.keys(schema.properties || {})) {
+        if (HIDDEN_FIELDS.indexOf(key) >= 0) continue;
+        const field = schema.properties[key];
+        properties[key] = field && typeof field.description === 'string' ? Object.assign({}, field, { description: plainText(field.description) }) : field;
+      }
+      const required = (schema.required || []).filter((key) => HIDDEN_FIELDS.indexOf(key) < 0);
+      const description = plainText(t.description) + (LOOP_NOTES[t.name] ? ' ' + LOOP_NOTES[t.name] : '');
+      return { name: t.name, description, inputSchema: Object.assign({}, schema, { properties, required }) };
+    });
+    return (options && options.capabilities === false) ? tools : tools.concat(CAPABILITY_TOOLS);
+  }
+
+  const definition = (name) => registry().find((t) => t.name === name) || vaultTools().find((t) => t.name === name) || null;
+  const isTerminal = (name) => TERMINAL[name] === 1;
+  const isRead = (name) => { const def = definition(name); return name === 'search_capabilities' || !!(def && def._readOnly === true); };
+
+  // ---- bounded waits -----------------------------------------------------
+  /**
+   * Runs `work` and settles with the first of: its result, a user stop, the
+   * run's time budget, or `capMs`. Every wait the loop makes inside a tool
+   * call goes through here. The work itself cannot be cancelled, only left.
+   * @returns {Promise<{value?: *, error?: Error, stopped?: boolean, expired?: boolean, late?: boolean}>}
+   */
+  function bounded(run, work, capMs) {
+    return new Promise((resolve) => {
+      const left = Math.max(0, run.deadline - Date.now());
+      const cap = typeof capMs === 'number' ? capMs : Infinity;
+      let timer = null;
+      let settled = false;
+      const finish = (out) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        run.signal.removeEventListener('abort', onStop);
+        resolve(out);
+      };
+      const onStop = () => finish({ stopped: true });
+      if (run.signal.aborted) { finish({ stopped: true }); return; }
+      run.signal.addEventListener('abort', onStop, { once: true });
+      timer = setTimeout(() => finish(left <= cap ? { expired: true } : { late: true }), Math.min(left, cap));
+      Promise.resolve().then(work).then((value) => finish({ value }), (error) => finish({ error }));
+    });
+  }
+
+  const pause = (run, ms) => bounded(run, () => new Promise(() => {}), ms);
+
+  async function tabInfo(tabId) {
+    try { return await chrome.tabs.get(tabId); } catch (_error) { return null; }
+  }
+
+  // After a navigation: wait for the load to finish, then put the page script
+  // back. A new document has none until it is injected, so without this the
+  // next call in the reply would be sent into a page that cannot hear it.
+  async function settle(run, tabId) {
+    let waiting = true;
+    await bounded(run, async () => {
+      while (waiting) {
+        const tab = await tabInfo(tabId);
+        if (!tab || tab.status !== 'loading') return;
+        await new Promise((resolve) => setTimeout(resolve, LIMITS.settlePollMs));
+      }
+    }, LIMITS.settleMs);
+    waiting = false;   // the wait was left; stop polling
+    if (typeof root.ensureContentScriptInjected === 'function') await bounded(run, () => Promise.resolve(root.ensureContentScriptInjected(tabId, 1)).catch(() => false), LIMITS.readyMs);
+  }
+
+  // ---- tab scope ---------------------------------------------------------
+  // The tabs this run may act in: the ones it started with, the one it is on,
+  // and any the agent registry says this run's agent owns (tabs it opened or
+  // that its own clicks spawned).
+  function scope(run) {
+    const ids = new Set(Array.isArray(run.session.allowedTabs) ? run.session.allowedTabs : []);
+    ids.add(run.session.tabId);
+    const reg = root.fsbAgentRegistryInstance;
+    if (run.session.agentId && reg && typeof reg.getAgentTabs === 'function') {
+      try { for (const id of reg.getAgentTabs(run.session.agentId) || []) ids.add(id); } catch (_error) { /* registry is advisory here */ }
+    }
+    return ids;
+  }
+
+  // Tabs that joined the scope since the last look, for a note to the model.
+  async function newTabs(run) {
+    const found = [];
+    for (const id of scope(run)) {
+      if (run.knownTabs.has(id)) continue;
+      run.knownTabs.add(id);
+      const tab = await tabInfo(id);
+      if (tab) found.push({ id, url: tab.url || '' });
+    }
+    return found;
+  }
+
+  // ---- classification ----------------------------------------------------
+  const OUTCOME = {
+    read: { kind: 'ok', label: 'ok' },
+    changed: { kind: 'ok', label: 'ok · page changed' },
+    value: { kind: 'ok', label: 'ok · value set' },
+    unchecked: { kind: 'ok', label: 'ok · not checked' },
+    sent: { kind: 'sent', label: 'sent · no change seen' },
+    unknown: { kind: 'unknown', label: 'error: delivery unknown' },
+    undelivered: { kind: 'undelivered', label: 'error: not delivered' }
+  };
+  const failed = (text) => ({ kind: 'failed', label: 'error: ' + Context.clip(String(text || 'the action failed').replace(/\s+/g, ' '), 400) });
+
+  /**
+   * What one dispatch amounted to.
+   * @param {string} name - Tool name
+   * @param {Object|null} raw - The executor's { success, hadEffect, error, navigationTriggered, result }
+   * @param {{left?: Object, urlBefore?: string, urlAfter?: string}} facts - How the wait ended and the tab address around the call
+   */
+  function classify(name, raw, facts) {
+    const f = facts || {};
+    const moved = !!(f.urlBefore && f.urlAfter && f.urlBefore !== f.urlAfter);
+    if (f.left && (f.left.expired || f.left.late)) return moved ? OUTCOME.changed : OUTCOME.unknown;
+    if (!raw) return failed(f.left && f.left.error ? f.left.error.message : 'no result');
+    const r = (raw.result && typeof raw.result === 'object') ? raw.result : {};
+    const def = definition(name);
+    const errorText = String(raw.error || r.error || '');
+    // The executor reports a missing receiver as a successful navigation.
+    if (r.bfCacheDetected === true || /Receiving end does not exist|Could not establish connection|No tab with id|Tab was closed/i.test(errorText)) return OUTCOME.undelivered;
+    if (raw.success) {
+      if (isRead(name)) return OUTCOME.read;
+      if (name === 'invoke_capability' || name === 'execute_js' || (def && def._route === 'cdp')) return OUTCOME.unchecked;
+      const changes = (r.verification && r.verification.changes) || {};
+      if (moved || raw.navigationTriggered || r.navigationTriggered || changes.urlChanged) return OUTCOME.changed;
+      if (NAVIGATION[name]) return OUTCOME.unchecked;
+      if (r.hadEffect === false) return OUTCOME.sent;
+      if (VALUE_TOOLS[name] && (typeof r.actualValue === 'string' || typeof r.checked === 'boolean' || r.alreadyInState === true
+        || changes.valueChanged || changes.checkedChanged || changes.selectedIndexChanged)) return OUTCOME.value;
+      if (TARGET_FLAGS.some((flag) => changes[flag] === true)) return OUTCOME.changed;
+      return OUTCOME.unchecked;
+    }
+    if (r.mayHaveExecuted === true || r.outcome === 'unknown') return moved ? OUTCOME.changed : OUTCOME.sent;
+    if (/message (port|channel) closed|back\/forward cache|context invalidated/i.test(errorText)) return moved ? OUTCOME.changed : OUTCOME.unknown;
+    if (TYPED_FALLBACKS[r.code] || TYPED_FALLBACKS[r.reason] || TYPED_FALLBACKS[r.errorCode]) return OUTCOME.undelivered;
+    if (def && def._route === 'cdp' && (r.retryable === true || r.code === 'TAB_NOT_FOREGROUND' || r.code === 'SCREENSHOT_DEBUGGER_BUSY')) return OUTCOME.undelivered;
+    return failed(errorText || r.reason || r.code || (r.found === false ? 'the element did not appear in time' : ''));
+  }
+
+  // ---- result text -------------------------------------------------------
+  const DROP_KEYS = { success: 1, tool: 1, executionTime: 1, verification: 1, elementInfo: 1, elementSnapshot: 1, diagnostic: 1, stack: 1, hadEffect: 1, error: 1, reason: 1, action: 1 };
+
+  function detail(name, raw, outcome, facts) {
+    const r = (raw && raw.result && typeof raw.result === 'object') ? raw.result : {};
+    const lines = [];
+    if (outcome.kind === 'ok') {
+      if (name === 'read_page') return typeof r.text === 'string' ? r.text : '';
+      if (name === 'get_page_snapshot') return r.snapshot || '';
+      if (name === 'get_text') return String(r.text || r.value || '');
+      if (name === 'get_site_guide') return String(r.guidance || '');
+      // An unset attribute reads as null. What a field holds after typing, and
+      // whether a box is ticked, live on the element, not in its attributes.
+      if (name === 'get_attribute') {
+        if (r.value !== null && r.value !== undefined) return 'value: ' + Context.clip(String(r.value), LIMITS.resultChars);
+        return 'The element has no "' + r.attribute + '" attribute.' + (/^(value|checked|selected)$/i.test(String(r.attribute)) ? ' What a field holds now, and whether a box is ticked, is not an attribute: get_page_snapshot shows it.' : '');
+      }
+      if (name === 'list_tabs') return (r.tabs || []).map((t) => 'tab ' + t.id + (t.current ? ' (current)' : '') + ': ' + (t.title || '') + ' ' + (t.url || '')).join('\n');
+      if (name === 'capture_screenshot') return 'The screenshot is attached to this result.';
+      if (name === 'type_text' && typeof r.actualValue === 'string') lines.push('field now holds: ' + JSON.stringify(Context.clip(r.actualValue, 200)));
+      if (name === 'check_box' && typeof r.checked === 'boolean') lines.push('checked: ' + r.checked);
+      if (name === 'execute_js') lines.push('returned: ' + Context.clip(String(r.result), LIMITS.dataChars));
+    } else if (outcome.kind === 'undelivered' && (TYPED_FALLBACKS[r.code] || TYPED_FALLBACKS[r.reason] || TYPED_FALLBACKS[r.errorCode])) {
+      lines.push('This capability is not available right now (' + (r.code || r.reason || r.errorCode) + '). Do the same task with the page tools.');
+    } else if (outcome.kind !== 'failed') {
+      const said = (raw && raw.error) || r.error || (facts.left && facts.left.expired ? 'The run\'s time budget ended while this call was in flight.' : (facts.left && facts.left.late ? 'No answer came back in time.' : ''));
+      if (said) lines.push(Context.clip(String(said), 300));
+    }
+    if (outcome.kind === 'failed' && Array.isArray(r.suggestions)) for (const s of r.suggestions.slice(0, 2)) if (typeof s === 'string') lines.push('hint: ' + Context.clip(s, 200));
+    if (facts.urlAfter && facts.urlAfter !== facts.urlBefore) lines.push('address: ' + facts.urlAfter);
+    if (lines.length === 0 && outcome.kind === 'ok') {
+      const rest = {};
+      for (const key of Object.keys(r)) if (!DROP_KEYS[key] && r[key] !== null && r[key] !== undefined) rest[key] = r[key];
+      const big = name === 'invoke_capability' || name === 'search_capabilities' || name === 'read_sheet';
+      if (Object.keys(rest).length) lines.push(Context.clip(JSON.stringify(rest), big ? LIMITS.dataChars : LIMITS.resultChars));
+    }
+    return lines.join('\n');
+  }
+
+  // ---- secrets and page recording ------------------------------------------
+  /**
+   * A result with every secret FSB filled hidden (vault/secret-registry.js):
+   * a password, a one-time code, a card number. The executor already scrubs
+   * what it returns for its tab; this runs once more on what the loop is
+   * about to send, so results the loop answers itself (get_page_snapshot)
+   * are covered too.
+   */
+  function scrub(tabId, value) {
+    const secrets = root.fsbSecretRegistry;
+    // A scrub that throws ends the run on an error: the result is never sent unchecked.
+    return secrets && typeof secrets.scrub === 'function' ? secrets.scrub(typeof tabId === 'number' ? tabId : null, value) : value;
+  }
+
+  // Page recording marks each action on the tab it targets. The first action
+  // on a tab starts that tab's recording. Recording never blocks or fails a call.
+  function recordStart(run, call, tabId) {
+    const recorder = root.FsbPageRecorderHost;
+    if (!recorder || typeof recorder.noteActionStart !== 'function') return Promise.resolve(false);
+    return Promise.resolve().then(() => recorder.noteActionStart({
+      driver: 'autopilot', sessionId: run.sessionId, agentId: run.session.agentId || null, tabId,
+      actionId: call.id || null, tool: call.name, reason: call.name
+    })).then(() => true, () => true);
+  }
+
+  function recordEnd(run, call, tabId, raw) {
+    const recorder = root.FsbPageRecorderHost;
+    if (!recorder || typeof recorder.noteActionEnd !== 'function') return;
+    try {
+      Promise.resolve(recorder.noteActionEnd({
+        tabId, driver: 'autopilot', sessionId: run.sessionId, actionId: call.id || null, tool: call.name,
+        success: !(raw && raw.success === false)
+      })).catch(() => {});
+    } catch (_error) { /* best effort */ }
+  }
+
+  // The run's page recording ends when the run does.
+  async function endRecording(sessionId) {
+    const recorder = root.FsbPageRecorderHost;
+    if (!recorder || typeof recorder.finalizeAutopilotSession !== 'function') return;
+    let timer = null;
+    try {
+      await Promise.race([recorder.finalizeAutopilotSession(sessionId), new Promise((resolve) => { timer = setTimeout(resolve, LIMITS.recordingEndMs); })]);
+    } catch (_error) { /* best effort */ } finally { clearTimeout(timer); }
+  }
+
+  // ---- sign-in -----------------------------------------------------------
+  /**
+   * With Enable Auto-Login on, a login page is signed in to before the model
+   * is asked (background.js fsbAutopilotSignIn): a login saved in the FSB vault
+   * fills, or the side panel asks the user. The model gets a note when FSB
+   * signed in, never a secret. Resolves to false when the run stopped meanwhile.
+   */
+  async function signIn(run) {
+    const hook = run.options.signInOnLoginPage;
+    if (typeof hook !== 'function') return true;
+    const left = await bounded(run, () => hook(run.sessionId, run.session), LIMITS.callMs);
+    if (left.stopped || run.stopped()) return false;
+    if (left.error) {
+      try { automationLogger.warn('Sign-in step failed', { sessionId: run.sessionId, error: left.error.message || String(left.error) }); } catch (_error) { /* logging only */ }
+    }
+    if (typeof left.value === 'string' && left.value) run.history.push(Provider.userMessage(left.value));
+    return true;
+  }
+
+  // ---- dispatch ----------------------------------------------------------
+  // Session history and metrics get the classified outcome, so a call that
+  // never reached the page is not recorded as a success.
+  function noteSideEffects(run, call, outcome) {
+    const session = run.session;
+    const success = outcome.kind === 'ok';
+    try {
+      if (!Array.isArray(session.actionHistory)) session.actionHistory = [];
+      session.actionHistory.push({ tool: call.name, params: call.args, result: { success, hadEffect: outcome === OUTCOME.changed || outcome === OUTCOME.value, error: success ? null : outcome.label }, timestamp: Date.now(), iteration: run.step });
+      const recorder = root.fsbMcpMetricsRecorder;
+      if (recorder && typeof recorder.recordDispatch === 'function') {
+        recorder.recordDispatch({
+          client: 'Autopilot', tool: call.name, success, dispatcher_route: 'autopilot',
+          requestMetadata: { textLength: call.args && typeof call.args.text === 'string' ? call.args.text.length : 0 },
+          drivingModel: { provider: run.settings.providerKey, model_id: run.settings.model, reasoning_tokens: undefined }
+        });
+      }
+    } catch (_error) { /* bookkeeping never fails a call */ }
+  }
+
+  function signalActivity(run, call) {
+    try {
+      const utils = (typeof MCPVisualSessionLifecycleUtils !== 'undefined') ? MCPVisualSessionLifecycleUtils : null;
+      if (utils && typeof utils.recordVisualSessionTick === 'function') {
+        utils.recordVisualSessionTick(run.session.tabId, run.session.agentId, { client: 'Autopilot', visualReason: 'autopilot-tool-dispatch:' + call.name, driver: 'autopilot', isFinal: false });
+      }
+      const icon = root.fsbActionIcon;
+      const classifyIcon = defs ? defs.resolveIconActivity : root.resolveIconActivity;
+      if (run.session.animatedActionHighlights !== false && icon && typeof icon.noteActivity === 'function' && typeof classifyIcon === 'function') {
+        const activity = classifyIcon(call.name);
+        if (activity) icon.noteActivity(run.session.tabId, activity);
+      }
+    } catch (_error) { /* presentation only */ }
+  }
+
+  // The executor's own result shape, for calls the loop answers itself.
+  const local = (success, result, error) => ({ success, hadEffect: false, error: error || null, navigationTriggered: false, result: result || null });
+
+  async function dispatch(run, call, tabId, wanted) {
+    const session = run.session;
+    const args = call.args || {};
+    if (call.name === 'get_page_snapshot') {
+      const reply = await chrome.tabs.sendMessage(tabId, { action: 'getMarkdownSnapshot', options: { charBudget: 12000, maxElements: 80 } }, { frameId: 0 });
+      return reply && reply.success && reply.markdownSnapshot
+        ? local(true, { snapshot: reply.markdownSnapshot, elementCount: reply.elementCount || 0 })
+        : local(false, null, (reply && reply.error) || 'Snapshot unavailable');
+    }
+    if (call.name === 'get_site_guide') {
+      const guide = typeof root.getGuideForTask === 'function' ? root.getGuideForTask('', args.domain || '') : null;
+      const guidance = guide && typeof root.formatSiteGuideForAgent === 'function' ? root.formatSiteGuideForAgent(guide) : 'No site guide available for ' + (args.domain || 'this site') + '. Use get_page_snapshot to find elements.';
+      return local(true, { domain: args.domain || '', guidance });
+    }
+    if (call.name === 'switch_tab' && !scope(run).has(Number(args.tabId))) {
+      return local(false, null, 'Tab ' + args.tabId + ' is not one of this task\'s tabs. Use list_tabs to see them.');
+    }
+    if (call.name === 'capture_screenshot' && run.noImages) return local(false, null, 'This model does not accept images. Use read_page or get_page_snapshot instead.');
+    if (call.name === 'capture_screenshot' && run.shots.length >= Provider.LIMITS.screenshotsPerRun) {
+      return local(false, null, 'This run has reached its limit of ' + Provider.LIMITS.screenshotsPerRun + ' screenshots. Use read_page or get_page_snapshot instead.');
+    }
+    const cdp = run.options.executeCDPToolDirect;
+    const raw = await executor.executeTool(call.name, args, tabId, {
+      animateActionIcon: session.animatedActionHighlights,
+      cdpHandler: typeof cdp === 'function' ? (verb, params, id) => cdp({ tool: verb, params }, id) : null,
+      dataHandler: run.options.handleDataTool,
+      // A card fill the user approves after the loop has moved on does nothing.
+      stillRunning: () => !run.stopped() && (!wanted || wanted()),
+      // Side-panel rows a tool posts (vault outcomes) name their session.
+      sessionId: run.sessionId
+    });
+    if (call.name === 'list_tabs' && raw && raw.result && Array.isArray(raw.result.tabs)) {
+      const allowed = scope(run);
+      raw.result.tabs = raw.result.tabs.filter((t) => allowed.has(t.id)).map((t) => Object.assign({}, t, { current: t.id === session.tabId }));
+    }
+    return raw;
+  }
+
+  // open_tab and switch_tab move the run to another tab.
+  async function followTab(run, call, raw) {
+    const session = run.session;
+    const target = raw && raw.success && raw.result && raw.result.tabId;
+    if (!target || (call.name !== 'open_tab' && call.name !== 'switch_tab')) return;
+    const reg = root.fsbAgentRegistryInstance;
+    if (call.name === 'open_tab' && session.agentId && reg && typeof reg.bindTab === 'function') {
+      let bound = null;
+      try { bound = await reg.bindTab(session.agentId, target); } catch (error) { bound = { success: false, error: error && error.message }; }
+      if (!bound || bound.success === false) {
+        try { await chrome.tabs.remove(target); } catch (_error) { /* best effort */ }
+        raw.success = false;
+        raw.error = (bound && bound.error) || 'Could not reserve the new tab for this task';
+        return;
+      }
+      session.ownershipToken = bound.ownershipToken || session.ownershipToken || null;
+    }
+    if (Array.isArray(session.allowedTabs) && session.allowedTabs.indexOf(target) < 0) session.allowedTabs.push(target);
+    run.knownTabs.add(target);
+    session.previousTabId = session.tabId;
+    session.tabId = target;   // settle() then makes sure the page script is there
+  }
+
+  // Takes the image out of a capture result and keeps it in the run, off the
+  // session and off the history.
+  function keepScreenshot(run, call, raw) {
+    const store = screenshots();
+    if (!store || !raw || !raw.result || typeof raw.result.image_data !== 'string') {
+      if (raw && raw.result) delete raw.result.image_data;
+      return raw;
+    }
+    const stored = store.storeToolResult(run.sessionId, call.id, call.name, raw);
+    const kept = store.pending(run.sessionId).find((item) => item.callId === call.id);
+    store.discard(run.sessionId);
+    if (kept) run.shots.push(kept);
+    return stored;
+  }
+
+  /**
+   * Runs one tool call and reports it in the loop's vocabulary.
+   * @param {Object} run - The run state from ai/agent-loop-next.js
+   * @param {{id: string, name: string, args: Object, argsParseError?: string}} call
+   * @returns {Promise<{id: string, name: string, text: string, isError: boolean, outcome: Object, stopped: boolean}>}
+   */
+  async function execute(run, call) {
+    const done = (outcome, body, stopped) => {
+      const max = run.resultChars || LIMITS.dataChars;
+      const cut = body && body.length > max ? body.slice(0, max) + '\n[cut by the harness: ' + (body.length - max) + ' more characters. Read a smaller part, for example get_text on one element.]' : body;
+      return {
+        id: call.id, name: call.name, outcome, stopped: !!stopped,
+        text: outcome.label + (cut ? '\n' + cut : ''),
+        isError: outcome.kind === 'failed' || outcome.kind === 'undelivered' || outcome.kind === 'unknown'
+      };
+    };
+    if (call.argsParseError) return done(failed('the arguments were not valid JSON (' + call.argsParseError + '). Send the call again with complete arguments.'));
+    if (!run.declared.has(call.name)) return done(failed('unknown tool "' + call.name + '". Use one of the declared tools.'));
+    const session = run.session;
+    const tabId = session.tabId;
+    const def = definition(call.name);
+    const acts = !isRead(call.name);
+    const before = await tabInfo(tabId);
+    if (acts) run.setInFlight({ phase: 'tool', tool: call.name, label: Context.toolLabel(call.name, call.args) });
+    signalActivity(run, call);
+    const provenance = root.FsbAgentTabSpawnProvenance;
+    const maySpawn = acts && session.agentId && def && (def._route === 'content' || def._route === 'cdp' || call.name === 'execute_js');
+    const token = maySpawn && provenance && typeof provenance.begin === 'function' ? provenance.begin({ agentId: session.agentId, openerTabId: tabId }) : null;
+    const recording = await recordStart(run, call, tabId);
+    let waiting = true;   // false once the loop stops waiting on this call
+    let left;
+    try {
+      left = await bounded(run, () => dispatch(run, call, tabId, () => waiting), LIMITS.callMs);
+    } finally {
+      waiting = false;
+      if (token && provenance && typeof provenance.end === 'function') provenance.end(token);
+      if (acts) run.setInFlight(null);
+    }
+    if (left.stopped) {
+      if (recording) recordEnd(run, call, tabId, null);
+      return done(OUTCOME.unknown, 'The run was stopped.', true);
+    }
+    let raw = left.error ? local(false, null, left.error.message || String(left.error)) : (left.value || null);
+    if (call.name === 'capture_screenshot') raw = keepScreenshot(run, call, raw);
+    await bounded(run, () => followTab(run, call, raw), LIMITS.followMs);
+    raw = scrub(tabId, raw);   // for the tab the call started on, as the old loop does
+    // The end is noted on the tab the call started on; open_tab and switch_tab have moved the run by now.
+    if (recording) recordEnd(run, call, tabId, raw);
+    const landed = session.tabId;
+    let after = await tabInfo(landed);
+    // Found live: a click moved the page without the executor seeing a navigation, and
+    // the read after it reached a new document that had no page script yet.
+    const movedHere = landed === tabId && !!(before && after && before.url && after.url && before.url !== after.url);
+    if (raw && (NAVIGATION[call.name] || raw.navigationTriggered || movedHere || (after && after.status === 'loading'))) {
+      await settle(run, landed);
+      after = (await tabInfo(landed)) || after;
+    }
+    const facts = { left, urlBefore: before ? before.url : '', urlAfter: after ? after.url : '' };
+    if (landed !== tabId) facts.urlBefore = '';
+    // The page moved while the model was deciding, so it chose this call for another page.
+    const movedBefore = before && before.url && run.lastUrl && before.url !== run.lastUrl
+      ? 'The page address had already changed to ' + before.url + ' when this call ran. Refs from earlier snapshots no longer apply.\n' : '';
+    const outcome = classify(call.name, raw, facts);
+    noteSideEffects(run, call, outcome);
+    // Give the page script a chance to come up before the model tries again.
+    if (outcome.kind === 'undelivered' && def && def._route === 'content') await settle(run, landed);
+    if (after && after.url) { run.lastUrl = after.url; session.lastKnownUrl = after.url; }
+    if (acts) session._lastActionSummary = Context.toolLabel(call.name, call.args) + ' (' + outcome.label + ')';
+    return done(outcome, movedBefore + detail(call.name, raw, outcome, facts));
+  }
+
+  const api = { LIMITS, NOT_DECLARED, HIDDEN_FIELDS, CAPABILITY_TOOLS, OUTCOME, project, definition, isRead, isTerminal, bounded, pause, settle, scope, newTabs, tabInfo, classify, detail, scrub, endRecording, signIn, execute };
+  root.FsbLoopTools = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : self);

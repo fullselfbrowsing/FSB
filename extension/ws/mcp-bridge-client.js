@@ -2449,29 +2449,18 @@ class MCPBridgeClient {
       throw new Error('execute_js requires a "code" parameter (string)');
     }
 
+    if (typeof fsbRunGuardedPageScript !== 'function') {
+      return { success: false, tool: 'execute_js', error: 'execute_js is unavailable: the page-script runner did not load' };
+    }
+
     try {
+      // Runs the code as a function body (so `return` works) and refuses
+      // activations of disabled controls; see fsbRunGuardedPageScript.
       const results = await chrome.scripting.executeScript({
         target: { tabId: tab.id },
         world: 'MAIN',
-        func: (userCode) => {
-          try {
-            // Use Function constructor to execute in page context
-            // This allows return values and multi-statement code
-            const fn = new Function(userCode);
-            const result = fn();
-            // Serialize result for message passing
-            if (result === undefined) return { value: 'undefined' };
-            if (result === null) return { value: 'null' };
-            if (typeof result === 'object') {
-              try { return { value: JSON.stringify(result) }; }
-              catch { return { value: String(result) }; }
-            }
-            return { value: String(result) };
-          } catch (execError) {
-            return { error: execError.message || String(execError) };
-          }
-        },
-        args: [code],
+        func: fsbRunGuardedPageScript,
+        args: [code, 'function'],
       });
 
       // chrome.scripting.executeScript returns an array of InjectionResult
@@ -2481,6 +2470,16 @@ class MCPBridgeClient {
       }
 
       const resultValue = injectionResult.result;
+      if (resultValue && Array.isArray(resultValue.blocked) && resultValue.blocked.length > 0) {
+        return {
+          success: false,
+          tool: 'execute_js',
+          errorCode: 'TARGET_DISABLED',
+          error: describeBlockedPageActivations(resultValue.blocked),
+          blocked: resultValue.blocked,
+          result: resultValue.error ? undefined : resultValue.value,
+        };
+      }
       if (resultValue && resultValue.error) {
         return { success: false, error: resultValue.error };
       }
@@ -2801,6 +2800,9 @@ class MCPBridgeClient {
     }
 
     const sessionId = response.sessionId;
+    // The agent this run belongs to. Stored with each snapshot so a lookup by
+    // agent id can find a record that is keyed by session id.
+    const snapshotAgentId = (response && response.agentId) || (payload && payload.agentId) || null;
 
     // Listen for automation completion via message listener
     //
@@ -2869,6 +2871,7 @@ class MCPBridgeClient {
           if (store && typeof store.writeSnapshot === 'function') {
             await store.writeSnapshot(sessionId, {
               task_id: sessionId,
+              agent_id: snapshotAgentId,
               status: 'in_progress',
               started_at: heartbeatStartedAt,
               last_heartbeat_at: lastHeartbeatAt,
@@ -2877,6 +2880,8 @@ class MCPBridgeClient {
               current_step: (session && session.iterationCount) || 0,
               ai_cycle_count: (session && session.iterationCount) || 0,
               last_dom_hash: (session && session.lastDOMHash) || null,
+              // What the run was doing at this tick: null, or { phase, tool, label }.
+              in_flight_action: (session && session._inFlightAction) || null,
             });
           }
         } catch (_e) { /* best-effort persistence */ }
@@ -2906,6 +2911,7 @@ class MCPBridgeClient {
             else if (value && (value.status === 'partial' || value.partial)) terminalStatus = 'partial';
             store.writeSnapshot(sessionId, {
               task_id: sessionId,
+              agent_id: snapshotAgentId,
               status: terminalStatus,
               started_at: heartbeatStartedAt,
               last_heartbeat_at: Date.now(),
@@ -2914,6 +2920,7 @@ class MCPBridgeClient {
               current_step: heartbeatTickCount,
               ai_cycle_count: heartbeatTickCount,
               last_dom_hash: null,
+              in_flight_action: null,
               final_result: value,
             }).catch(() => { /* best-effort */ });
           }
@@ -2994,6 +3001,7 @@ class MCPBridgeClient {
         if (_store && typeof _store.writeSnapshot === 'function') {
           _store.writeSnapshot(sessionId, {
             task_id: sessionId,
+            agent_id: snapshotAgentId,
             status: 'in_progress',
             started_at: heartbeatStartedAt,
             last_heartbeat_at: heartbeatStartedAt,
@@ -3002,6 +3010,7 @@ class MCPBridgeClient {
             current_step: 0,
             ai_cycle_count: 0,
             last_dom_hash: null,
+            in_flight_action: null,
           }).catch(() => { /* best-effort */ });
         }
       } catch (_e) { /* never block subscribe on persistence */ }
@@ -3098,9 +3107,22 @@ class MCPBridgeClient {
       var store = (typeof globalThis !== 'undefined') ? globalThis.FsbMcpTaskStore : null;
       if (store && typeof store.readSnapshot === 'function' && agentId) {
         snapshot = await store.readSnapshot(agentId);
+        // Snapshots are written under the session id, which is not the agent
+        // id. When nothing is stored under the caller's agent id, take the
+        // newest snapshot that names that agent and was cut short. A finished
+        // task is never returned here: its record stays in the store, and it
+        // must not be mistaken for the run the caller is asking about.
+        if (!snapshot && typeof store.hydrate === 'function') {
+          const envelope = await store.hydrate();
+          const records = Object.values((envelope && envelope.records) || {});
+          snapshot = records
+            .filter((record) => record && record.agent_id === agentId && (record.status === 'in_progress' || record.status === 'partial'))
+            .sort((a, b) => (b.last_heartbeat_at || 0) - (a.last_heartbeat_at || 0))[0] || null;
+        }
       }
     } catch (_e) { /* best-effort */ }
-    return { success: true, snapshot };
+    // in_flight_action says what the run was doing when the snapshot was taken.
+    return { success: true, snapshot, in_flight_action: (snapshot && snapshot.in_flight_action) || null };
   }
 
   /**

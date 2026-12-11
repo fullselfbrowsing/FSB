@@ -1094,7 +1094,10 @@ async function agentLoopSignIn() {
   check(step > 0 && step < iteration.indexOf('response = await callProviderWithTools(')
       && step < iteration.indexOf('var turnMessages = buildTurnMessages(session);'),
     'runAgentIteration runs the sign-in step before it builds the turn and calls the provider');
-  check((BACKGROUND.match(/runAgentLoop\(sessionId, \{/g) || []).length === 2
+  // A new run builds its options as loopOptions, which the next loop shares.
+  check((BACKGROUND.match(/runAgentLoop\(sessionId, \{/g) || []).length === 1
+      && (BACKGROUND.match(/runAgentLoop\(sessionId, loopOptions\);/g) || []).length === 1
+      && /const loopOptions = \{[^}]*signInOnLoginPage: fsbAutopilotSignIn,/.test(BACKGROUND)
       && (BACKGROUND.match(/signInOnLoginPage: fsbAutopilotSignIn,/g) || []).length === 2,
     'both agent-loop starts in background.js (a new run and a follow-up) pass fsbAutopilotSignIn');
   check(!/startAutomationLoop|loopResolve/.test(HOOK), 'the hook itself no longer restarts the old loop: it says what happened');

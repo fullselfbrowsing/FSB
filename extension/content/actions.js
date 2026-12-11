@@ -336,12 +336,26 @@ function stateValue(elementState) {
  * @param {string} actionType - Type of action being performed (click, type, etc.)
  * @returns {Object} State snapshot for comparison
  */
+// FNV-1a over the page text. A click whose only effect is a short text change
+// elsewhere on the page ("Cart: empty" to "Cart: Navy L") moves the length by
+// less than contentChanged's threshold; the hash still sees it.
+function pageTextHash(text) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
 function captureActionState(element, actionType) {
+  const bodyText = document.body?.innerText || '';
   // Global state - always captured
   const state = {
     timestamp: Date.now(),
     url: window.location.href,
-    bodyTextLength: document.body?.innerText?.length || 0,
+    bodyTextLength: bodyText.length,
+    bodyTextHash: pageTextHash(bodyText),
     elementCount: document.querySelectorAll('*').length,
     activeElement: document.activeElement?.tagName || null,
     element: { exists: false },
@@ -425,7 +439,7 @@ const EXPECTED_EFFECTS = {
     anyOf: ['urlChanged', 'contentChanged', 'elementCountChanged', 'ariaExpandedChanged',
             'focusChanged', 'classChanged', 'relatedVisibilityChanged', 'loadingDetected',
             'checkedChanged', 'controlStateChanged', 'ariaCheckedChanged', 'ariaPressedChanged',
-            'ariaSelectedChanged', 'dataStateChanged', 'openChanged', 'innerTextChanged'],
+            'ariaSelectedChanged', 'dataStateChanged', 'openChanged', 'innerTextChanged', 'pageTextChanged'],
     timeout: 300
   },
   type: {
@@ -470,6 +484,8 @@ function detectChanges(preState, postState) {
     // Global changes
     urlChanged: preState.url !== postState.url,
     contentChanged: Math.abs(postState.bodyTextLength - preState.bodyTextLength) > 10,
+    // Any change to the page text, however short.
+    pageTextChanged: preState.bodyTextHash !== undefined && preState.bodyTextHash !== postState.bodyTextHash,
     elementCountChanged: Math.abs(postState.elementCount - preState.elementCount) > 2,
     focusChanged: preState.activeElement !== postState.activeElement,
     loadingDetected: !!document.querySelector('.loading, .spinner, [class*="load"], [aria-busy="true"]')
@@ -4841,12 +4857,35 @@ const tools = {
         if (!readiness.ready) { lastAttemptError = `Element not ready: ${readiness.failureReason}`; continue; }
         if (readiness.scrolled) { element = FSB.querySelectorWithShadow(currentSelector); if (!element) { lastAttemptError = 'Element became stale after scrolling'; continue; } }
 
+        // The option is found first: by its value, then by its visible text. Setting
+        // select.value to a visible text that is not also a value selects nothing
+        // (index -1), and that change used to pass as a successful selection.
+        const options = Array.from(element.options);
+        const optionText = (opt) => String(opt.text || '').replace(/\s+/g, ' ').trim();
+        let option = null;
+        if (params.index !== undefined && params.value === undefined && params.text === undefined) option = options[Number(params.index)] || null;
+        else {
+          const wanted = String(params.value !== undefined ? params.value : params.text);
+          const loose = wanted.replace(/\s+/g, ' ').trim().toLowerCase();
+          option = options.find(opt => opt.value === wanted) || options.find(opt => optionText(opt) === wanted.trim())
+            || options.find(opt => optionText(opt).toLowerCase() === loose) || null;
+        }
+        if (!option) {
+          const offered = options.map(optionText).filter(Boolean);
+          const listed = offered.slice(0, 20).join(' | ') + (offered.length > 20 ? ' | +' + (offered.length - 20) + ' more' : '');
+          lastAttemptError = `No option matches "${params.value !== undefined ? params.value : (params.text !== undefined ? params.text : params.index)}". The options are: ${listed || '(none)'}`;
+          continue;
+        }
+        const chosen = { selected: optionText(option), value: option.value };
+        if (option.selected && element.selectedIndex === option.index) {
+          return { success: true, ...chosen, alreadyInState: true, message: 'Already selected', selector: currentSelector, selectorIndex, usedFallback: selectorIndex > 0 };
+        }
+
         const preState = captureActionState(element, 'selectOption');
 
-        if (params.value !== undefined) { element.value = params.value; }
-        else if (params.index !== undefined) { element.selectedIndex = params.index; }
-        else if (params.text !== undefined) { const option = Array.from(element.options).find(opt => opt.text === params.text); if (option) { option.selected = true; } }
+        element.selectedIndex = option.index;
 
+        element.dispatchEvent(new Event('input', { bubbles: true }));
         element.dispatchEvent(new Event('change', { bubbles: true }));
         await waitForPageStability({ maxWait: 1000, stableTime: 200 });
 
@@ -4854,9 +4893,10 @@ const tools = {
         const verification = verifyActionEffect(preState, postState, 'selectOption');
         lastVerification = verification;
         if (!verification.verified) { lastAttemptError = `Selection had no verified effect: ${verification.reason}`; continue; }
+        if (element.selectedIndex !== option.index) { lastAttemptError = `The page changed the selection to "${element.selectedIndex >= 0 ? optionText(element.options[element.selectedIndex]) : 'nothing'}"`; continue; }
 
         actionRecorder.record(null, 'selectOption', params, { selectorTried: selectors[0], selectorUsed: currentSelector, elementFound: true, elementDetails: captureElementDetails(element), success: true, hadEffect: true, verification: verification, duration: Date.now() - startTime });
-        return { success: true, selected: params.value || params.text || params.index, selector: currentSelector, selectorIndex, usedFallback: selectorIndex > 0, hadEffect: true, verification: { verified: verification.verified, reason: verification.reason, changes: verification.changes } };
+        return { success: true, ...chosen, selector: currentSelector, selectorIndex, usedFallback: selectorIndex > 0, hadEffect: true, verification: { verified: verification.verified, reason: verification.reason, changes: verification.changes } };
       } catch (error) { lastAttemptError = error.message; }
     }
 

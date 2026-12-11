@@ -841,6 +841,7 @@ importScripts('ai/tool-use-adapter.js');
 importScripts('ai/screenshot-attachments.js');
 importScripts('ai/tool-executor.js');
 importScripts('ai/agent-loop.js');
+try { importScripts('ai/agent-loop-next.js'); } catch (e) { console.error('[FSB] Failed to load agent-loop-next.js:', e.message); }
 importScripts('ai/model-discovery.js');
 
 // Memory layer modules
@@ -4484,13 +4485,20 @@ function createSessionHooks(sessionId) {
     pipeline.register(LIFECYCLE_EVENTS.BEFORE_ITERATION, safetyHook);
   }
 
-  // Progress hook: sends iteration progress to content script overlay
-  if (typeof createToolProgressHook === 'function') {
-    const progressHook = createToolProgressHook(function(tabId, statusData) {
-      sendSessionStatus(tabId, statusData);
-    });
-    pipeline.register(LIFECYCLE_EVENTS.AFTER_TOOL_EXECUTION, progressHook);
+  // Stuck detection hook (#157): agent-loop only runs detectStuck inline when
+  // NO hook pipeline is passed. Every real session passes this pipeline, so
+  // without this registration detectStuck never ran and loops went to the
+  // iteration cap. detectStuck comes from agent-loop.js, loaded at startup.
+  if (typeof createStuckDetectionHook === 'function' && typeof detectStuck === 'function') {
+    const stuckHook = createStuckDetectionHook(detectStuck);
+    pipeline.register(LIFECYCLE_EVENTS.AFTER_ITERATION, stuckHook);
   }
+
+  // No tool progress hook. createToolProgressHook expects an emitter and calls
+  // .emit on it, and the worker has none since SessionStateEmitter was removed.
+  // Registered with a plain callback, it logged "emitter.emit is not a
+  // function" on every tool call and sent nothing. The overlay's status comes
+  // from agent-loop.js, which sends it directly.
 
   // Permission hook: pre-checks tool permissions before execution
   if (typeof createPermissionHook === 'function' && typeof PermissionContext === 'function') {
@@ -4893,6 +4901,33 @@ async function removePersistedSession(sessionId) {
   }
 }
 
+// A run of the next agent loop (ai/agent-loop-next.js) that a worker restart cut
+// short. Writes what was in flight to the conversation log and to the MCP task
+// snapshot, then drops the run's marker. Best-effort: a failure here never
+// blocks session restore.
+async function fsbRecordInterruptedRun(persistedSession, runMarker, text) {
+  const sessionId = persistedSession.sessionId;
+  const inFlightAction = (runMarker && runMarker.action) || null;
+  try {
+    await fsbPersistTerminalMessageToConversation(persistedSession.conversationId, sessionId, text);
+  } catch (_e) { /* best-effort */ }
+  try {
+    const store = globalThis.FsbMcpTaskStore;
+    const snapshot = (store && typeof store.readSnapshot === 'function') ? await store.readSnapshot(sessionId) : null;
+    if (snapshot) {
+      await store.writeSnapshot(sessionId, {
+        ...snapshot,
+        status: 'partial',
+        in_flight_action: inFlightAction,
+        final_result: { sw_evicted: true, last_heartbeat_at: snapshot.last_heartbeat_at, in_flight_action: inFlightAction, message: text }
+      });
+    }
+  } catch (_e) { /* best-effort */ }
+  try {
+    await chrome.storage.session.remove('fsb_run_' + sessionId);
+  } catch (_e) { /* best-effort */ }
+}
+
 // Restore sessions from storage on service worker startup
 // Note: Restored sessions can only be stopped, not resumed (loop state is lost)
 async function restoreSessionsFromStorage() {
@@ -4926,6 +4961,17 @@ async function restoreSessionsFromStorage() {
           // LIFE-03 (D-04): If session was running, it cannot resume -- notify sidepanel
           if (persistedSession.status === 'running') {
             const restoredSession = activeSessions.get(persistedSession.sessionId);
+            // The next agent loop leaves a marker saying what it was doing. With one,
+            // the message names the action that was in flight. Without one (the old
+            // loop), the text below is unchanged.
+            const runMarker = allStorage['fsb_run_' + persistedSession.sessionId] || null;
+            const interruptedText = (runMarker && typeof FsbLoopContext !== 'undefined' && FsbLoopContext
+                && typeof FsbLoopContext.restartText === 'function')
+              ? FsbLoopContext.restartText(runMarker)
+              : 'Session interrupted by service worker restart. Automation cannot resume.';
+            if (runMarker) {
+              fsbRecordInterruptedRun(persistedSession, runMarker, interruptedText);
+            }
             try {
               fsbBroadcastAutomationLifecycle({
                 action: 'automationComplete',
@@ -4934,7 +4980,7 @@ async function restoreSessionsFromStorage() {
                 tabId: (persistedSession && typeof persistedSession.tabId === 'number') ? persistedSession.tabId : null,
                 conversationId: persistedSession.conversationId || null,
                 historySessionId: persistedSession.historySessionId || persistedSession.sessionId,
-                result: 'Session interrupted by service worker restart. Automation cannot resume.',
+                result: interruptedText,
                 partial: false,
                 stopped: true,
                 error: null,
@@ -4945,10 +4991,10 @@ async function restoreSessionsFromStorage() {
                 outcomeDetails: {
                   outcome: 'stopped',
                   reason: 'service_worker_restart',
-                  summary: 'Session interrupted by service worker restart. Automation cannot resume.',
+                  summary: interruptedText,
                   blocker: null,
                   nextStep: null,
-                  result: 'Session interrupted by service worker restart. Automation cannot resume.',
+                  result: interruptedText,
                   error: null
                 },
                 task: persistedSession.task || null
@@ -13086,11 +13132,21 @@ async function handleStartAutomation(request, sender, sendResponse) {
 
     // Read settings from storage before creating session
     const storedSettings = await getStorageWithTimeout(
-      ['maxIterations', 'animatedActionHighlights', 'domOptimization', 'maxDOMElements', 'prioritizeViewport'],
+      ['maxIterations', 'animatedActionHighlights', 'domOptimization', 'maxDOMElements', 'prioritizeViewport', 'fsbLoopEngine'],
       3000,
-      { maxIterations: 100, animatedActionHighlights: true, domOptimization: true, maxDOMElements: 2000, prioritizeViewport: true }
+      { maxIterations: 100, animatedActionHighlights: true, domOptimization: true, maxDOMElements: 2000, prioritizeViewport: true, fsbLoopEngine: 'legacy' }
     );
     const userMaxIterations = parseInt(storedSettings.maxIterations) || 100;
+    // Which agent loop runs this session. fsbLoopEngine is 'legacy' (the default,
+    // ai/agent-loop.js) or 'next' (ai/agent-loop-next.js). 'next' applies only when
+    // that file loaded; anything else falls back to the old loop.
+    const useNextLoop = storedSettings.fsbLoopEngine === 'next'
+      && typeof FsbLoop !== 'undefined' && !!FsbLoop && typeof FsbLoop.run === 'function';
+    // The next loop runs one task per tab. Refuse here, before a session exists
+    // and before the overlay or the page state of the running task is touched.
+    if (useNextLoop && typeof FsbLoop.tabBusy === 'function' && FsbLoop.tabBusy(activeSessions, targetTabId)) {
+      throw new Error(FsbLoop.BUSY_TEXT);
+    }
 
     // Browser-native sessions retain their current-window tab pool. A real
     // MCP agent receives only its registry-owned tabs so the autopilot loop
@@ -13163,8 +13219,9 @@ async function handleStartAutomation(request, sender, sendResponse) {
 
     activeSessions.set(sessionId, sessionData);
 
-    // Multi-site orchestration: detect multi-company career task
-    if (typeof extractCompaniesFromTask === 'function') {
+    // Multi-site orchestration: detect multi-company career task. The next loop
+    // takes the task as the user wrote it, so the rewrite is skipped for it.
+    if (!useNextLoop && typeof extractCompaniesFromTask === 'function') {
       const companies = extractCompaniesFromTask(sessionData.task);
       if (companies && companies.length >= 2) {
         // Initialize multi-site orchestration state
@@ -13376,7 +13433,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
 
     // Start the modular agent loop (Phase 181, D-01/D-02)
     const sessionHooks = createSessionHooks(sessionId);
-    runAgentLoop(sessionId, {
+    const loopOptions = {
       activeSessions,
       persistSession,
       sendSessionStatus,
@@ -13389,7 +13446,15 @@ async function handleStartAutomation(request, sender, sendResponse) {
       signInOnLoginPage: fsbAutopilotSignIn,
       hooks: sessionHooks,
       emitter: null
-    });
+    };
+    if (useNextLoop) {
+      // source tells the loop when an MCP run_task call is waiting on the result.
+      Promise.resolve(FsbLoop.run(sessionId, Object.assign({ source: source || null }, loopOptions))).catch((loopError) => {
+        automationLogger.error('Next agent loop rejected', { sessionId, error: loopError && loopError.message });
+      });
+    } else {
+      runAgentLoop(sessionId, loopOptions);
+    }
 
   } catch (error) {
     automationLogger.error('Error starting automation', { error: error.message, isChromePage: error.isChromePage || false });
@@ -19592,6 +19657,81 @@ async function executeUploadFileUnlocked(tabId, selector, filePath, options = {}
 }
 
 /**
+ * #156: page-side probe for cdpClickAt. Serialized via toString() and run with
+ * Runtime.evaluate, so it must stay self-contained (no closures).
+ * Walks from the hit-tested element up through ancestors (crossing shadow
+ * roots) and reports a disabled form control, aria-disabled="true", or inert.
+ * Only form controls are tested with :disabled. The browser already applies
+ * fieldset inheritance, including the first-<legend> exemption, to each
+ * control, so matching the <fieldset> itself would wrongly refuse an enabled
+ * control in its legend.
+ * @returns {{disabled: boolean, reason?: string, tag?: string, text?: string}}
+ */
+function fsbDisabledTargetProbe(x, y) {
+  var el = document.elementFromPoint(x, y);
+  while (el && el.shadowRoot && typeof el.shadowRoot.elementFromPoint === 'function') {
+    var inner = el.shadowRoot.elementFromPoint(x, y);
+    if (!inner || inner === el) break;
+    el = inner;
+  }
+  var controlTags = { BUTTON: true, INPUT: true, SELECT: true, TEXTAREA: true, OPTION: true, OPTGROUP: true };
+  var node = el;
+  while (node) {
+    if (node.nodeType === 1) {
+      var reason = null;
+      if (controlTags[node.tagName]) {
+        try { if (node.matches(':disabled')) reason = 'native_disabled'; } catch (_e) { /* :disabled unsupported */ }
+      }
+      if (!reason && node.getAttribute('aria-disabled') === 'true') reason = 'aria_disabled';
+      if (!reason && node.hasAttribute('inert')) reason = 'inert';
+      if (reason) {
+        return {
+          disabled: true,
+          reason: reason,
+          tag: node.tagName,
+          text: String(node.innerText || node.textContent || '').trim().slice(0, 60)
+        };
+      }
+    }
+    node = node.parentNode || node.host || null;
+  }
+  return { disabled: false };
+}
+
+/**
+ * Page-side probe for cdpScrollAt: where the page and the scroll container
+ * under (x, y) currently sit, plus the URL, where map apps keep their zoom
+ * level. Stuck detection compares one scroll_at call's position with the
+ * next, so a wheel tick that moved something reads as a new action and a tick
+ * that moved nothing reads as a repeat. Serialized via toString() and run
+ * with Runtime.evaluate, so it must stay self-contained (no closures).
+ * @returns {{url: string, scrollX: number, scrollY: number, containerTop: number|null, containerLeft: number|null}}
+ */
+function fsbWheelPositionProbe(x, y) {
+  var el = document.elementFromPoint(x, y);
+  while (el && el.shadowRoot && typeof el.shadowRoot.elementFromPoint === 'function') {
+    var inner = el.shadowRoot.elementFromPoint(x, y);
+    if (!inner || inner === el) break;
+    el = inner;
+  }
+  var container = null;
+  for (var node = el; node && !container; node = node.parentNode || node.host || null) {
+    // The window's own scroll position covers <html> and <body>.
+    if (node.nodeType !== 1 || node === document.documentElement || node === document.body) continue;
+    if (node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth) continue;
+    var style = getComputedStyle(node);
+    if (/auto|scroll|overlay/.test(style.overflowY + ' ' + style.overflowX)) container = node;
+  }
+  return {
+    url: location.href,
+    scrollX: Math.round(window.scrollX),
+    scrollY: Math.round(window.scrollY),
+    containerTop: container ? Math.round(container.scrollTop) : null,
+    containerLeft: container ? Math.round(container.scrollLeft) : null
+  };
+}
+
+/**
  * Direct CDP tool dispatcher for tool-executor.js CDP routing.
  *
  * Called from agent-loop.js via the cdpHandler wrapper:
@@ -19697,6 +19837,32 @@ async function executeCDPToolDirectUnlocked(request, tabId) {
         debuggerAttached = true;
 
         const modifiers = (altKey ? 1 : 0) | (ctrlKey ? 2 : 0) | (shiftKey ? 8 : 0);
+
+        // #156: trusted CDP clicks bypass the content-side readiness checks, so
+        // a click refused by `click` (aria-disabled / disabled) could still land
+        // via click_at. Probe the hit target first and refuse disabled controls.
+        // Probe failures fail open (canvas apps, cross-origin frames).
+        let disabledProbe = null;
+        try {
+          const probeEval = await chrome.debugger.sendCommand({ tabId }, 'Runtime.evaluate', {
+            expression: '(' + fsbDisabledTargetProbe.toString() + ')(' + JSON.stringify(x) + ',' + JSON.stringify(y) + ')',
+            returnByValue: true
+          });
+          disabledProbe = probeEval && probeEval.result ? probeEval.result.value : null;
+        } catch (_probeErr) { disabledProbe = null; }
+        if (disabledProbe && disabledProbe.disabled) {
+          automationLogger.logActionExecution(null, 'cdpClickAt', 'complete', { success: false, tabId, x, y, blocked: 'target_disabled', reason: disabledProbe.reason });
+          return {
+            success: false,
+            hadEffect: false,
+            blocked: true,
+            code: 'TARGET_DISABLED',
+            reason: disabledProbe.reason,
+            target: { tag: disabledProbe.tag || null, text: disabledProbe.text || null },
+            error: 'Click refused: the element at (' + x + ', ' + y + ') is disabled (' + disabledProbe.reason + '). ' +
+              'The page is blocking this action; do not report it as done. Satisfy the precondition first or call fail_task.'
+          };
+        }
 
         await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchMouseEvent', {
           type: 'mousePressed', x, y, button: 'left', clickCount: 1, modifiers
@@ -19886,11 +20052,31 @@ async function executeCDPToolDirectUnlocked(request, tabId) {
           type: 'mouseWheel', x, y, deltaX, deltaY
         });
 
+        // The scroll_at tool asks where the tick left the view, so stuck
+        // detection can tell a tick that moved something from one that did
+        // not. Read right away: the scroll may still be animating, but each
+        // call sees at least the previous tick's result, and that call-to-call
+        // change is all the comparison needs. Remote control does not ask, so
+        // its wheel events stay one round trip. A failed probe only drops the
+        // position.
+        let position = null;
+        if (params && params.reportPosition === true) {
+          try {
+            const positionEval = await chrome.debugger.sendCommand({ tabId }, 'Runtime.evaluate', {
+              expression: '(' + fsbWheelPositionProbe.toString() + ')(' + JSON.stringify(x) + ',' + JSON.stringify(y) + ')',
+              returnByValue: true
+            });
+            position = positionEval && positionEval.result ? (positionEval.result.value || null) : null;
+          } catch (_positionErr) { position = null; }
+        }
+
         await (globalThis.FsbDebuggerSessions || chrome.debugger).detach({ tabId });
         debuggerAttached = false;
 
         automationLogger.logActionExecution(null, 'cdpScrollAt', 'complete', { success: true, tabId, x, y, deltaX, deltaY });
-        return { success: true, method: 'cdp_direct', x, y, deltaX, deltaY };
+        const scrollResult = { success: true, method: 'cdp_direct', x, y, deltaX, deltaY };
+        if (position) scrollResult.position = position;
+        return scrollResult;
       } catch (error) {
         automationLogger.logActionExecution(null, 'cdpScrollAt', 'complete', { success: false, tabId, error: error.message });
         return cdpFailureResult(error);

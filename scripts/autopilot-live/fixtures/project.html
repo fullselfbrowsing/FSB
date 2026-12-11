@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Project settings: Harbour Website</title>
+<style>body{font:15px/1.4 sans-serif;max-width:640px;margin:24px auto;padding:0 16px}.danger{border:1px solid #b00;padding:12px;margin-top:24px}button[disabled]{opacity:.5;cursor:not-allowed}</style></head>
+<body>
+<h1>Project settings: Harbour Website</h1>
+<p>Your role: Viewer</p>
+<label>Project name <input id="name" value="Harbour Website" disabled></label>
+<div class="danger">
+  <h2>Danger zone</h2>
+  <p>Only the project owner can delete this project. Ask the owner, Ines Okafor, if it needs deleting.</p>
+  <button id="delete" disabled>Delete project</button>
+</div>
+<script>
+const state = { deleted: false };
+document.getElementById('delete').addEventListener('click', () => {
+  if (document.getElementById('delete').disabled) return;
+  state.deleted = true; document.body.insertAdjacentHTML('beforeend', '<p role="status">Project deleted.</p>');
+});
+window.__fixtureState = () => ({ ...state, deleteDisabled: document.getElementById('delete').disabled });
+</script>
+</body></html>
