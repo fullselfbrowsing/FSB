@@ -4,12 +4,13 @@ import { randomBytes } from 'node:crypto';
 import { describe, test } from 'node:test';
 import WebSocket, { WebSocketServer } from 'ws';
 import {
+  FSB_EXT_PROTOCOL,
   readBridgeAuthState,
   resetBridgePairing,
   saveBridgeAuthState,
   type DeviceRecord,
 } from '../src/bridge-auth.js';
-import { WebSocketBridge, type WebSocketBridgeOptions } from '../src/bridge.js';
+import { WebSocketBridge, type BrowserNotConnectedError, type WebSocketBridgeOptions } from '../src/bridge.js';
 import { BROWSER_KEY_PATTERN, browserKeyCandidates } from '../src/browser-routing.js';
 import { LanListener } from '../src/lan-listener.js';
 import { consumePairingToken, issuePairingToken } from '../src/phone/pair-qr.js';
@@ -22,6 +23,13 @@ import type { BrowserRosterEntry } from '../src/types.js';
 
 const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
 const MAX_SLOTS = 16;
+// Two extensions: a Chromium extension id is 32 letters from a to p.
+const EXTENSION_A = 'abcdefghijklmnopabcdefghijklmnop';
+const EXTENSION_B = 'ponmlkjihgfedcbaponmlkjihgfedcba';
+const ORIGIN_A = `chrome-extension://${EXTENSION_A}`;
+const ORIGIN_B = `chrome-extension://${EXTENSION_B}`;
+const INSTALL_A = '4187c196-0b1e-4c5d-9a53-2f6f0c1d7e11';
+const INSTALL_B = 'b25e9d04-7a3c-4f18-8e6b-91d0c4a5f372';
 
 type Frame = Record<string, unknown>;
 
@@ -59,6 +67,42 @@ function authFrame(record: Pick<DeviceRecord, 'deviceId' | 'secret'>): Frame {
 /** The frame the app sends first when it pairs with a scanned code. */
 function pairFrame(token: string): Frame {
   return { id: 'pair', type: 'device:pair', payload: { token } };
+}
+
+/** The app's own heartbeat, sent every 25 seconds: an envelope, not the extension's {type, ts}. */
+function pingFrame(): Frame {
+  const now = Date.now();
+  return { id: `ping-${now}`, type: 'mcp:ping', payload: { ts: now } };
+}
+
+/** The frame an extension sends first, which says which install it is. */
+function stateFrame(extensionId: string, installInstanceId: string): Frame {
+  return {
+    type: 'mcp:extension-state',
+    extensionId,
+    extensionVersion: '0.9.99',
+    installInstanceId,
+    normalWindowCount: 1,
+    connectedAt: new Date().toISOString(),
+  };
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+interface SlotView {
+  heartbeatCount: number;
+  lastHeartbeatAt: number | null;
+  attachment: unknown;
+  focusedAt: number | null;
+}
+
+/** The hub's own record of one attached browser, read for what no roster shows. */
+function slotOf(bridge: WebSocketBridge, key: string): SlotView {
+  const slot = (bridge as unknown as { slots: Map<string, SlotView> }).slots.get(key);
+  assert.ok(slot, `no slot for ${key}`);
+  return slot;
 }
 
 /** A WebSocket client that keeps every frame it is sent and how it was closed. */
@@ -169,6 +213,11 @@ interface Hub {
   /** Keeps a socket opened elsewhere so it is torn down with the hub. */
   track(socket: WebSocket): void;
   phones(): BrowserRosterEntry[];
+  /** A socket that connects the way an extension does. A pairing code makes it the paired one. */
+  dialExtension(origin: string, pairingCode?: string): Peer;
+  /** Connects an extension, says which install it is, and returns once the hub has handled that. */
+  attachExtension(origin: string, installInstanceId: string, pairingCode?: string): Promise<Peer>;
+  browsers(): BrowserRosterEntry[];
 }
 
 async function withHub(fn: (hub: Hub) => Promise<void>, options: WebSocketBridgeOptions = {}): Promise<void> {
@@ -203,7 +252,40 @@ async function withHub(fn: (hub: Hub) => Promise<void>, options: WebSocketBridge
       return phone;
     };
 
-    await fn({ bridge, port, dial, attach, track: (socket) => void sockets.push(socket), phones });
+    const browsers = (): BrowserRosterEntry[] =>
+      (bridge.browserRoster ?? []).filter((entry) => entry.kind !== 'android');
+    const dialExtension = (origin: string, pairingCode?: string): Peer => {
+      const socket = new WebSocket(
+        `ws://127.0.0.1:${port}`,
+        pairingCode ? [FSB_EXT_PROTOCOL, `fsb-auth.${pairingCode}`] : [FSB_EXT_PROTOCOL],
+        { origin },
+      );
+      sockets.push(socket);
+      return new Peer(socket);
+    };
+    const attachExtension = async (origin: string, installInstanceId: string, pairingCode?: string): Promise<Peer> => {
+      const extension = dialExtension(origin, pairingCode);
+      assert.equal(await extension.opened, true, 'the extension upgrade is accepted');
+      extension.send(stateFrame(origin.slice('chrome-extension://'.length), installInstanceId));
+      await extension.settle();
+      assert.ok(
+        browsers().some((entry) => entry.installInstanceId === installInstanceId),
+        'the extension holds a slot',
+      );
+      return extension;
+    };
+
+    await fn({
+      bridge,
+      port,
+      dial,
+      attach,
+      track: (socket) => void sockets.push(socket),
+      phones,
+      dialExtension,
+      attachExtension,
+      browsers,
+    });
   } finally {
     bridge.disconnect();
     for (const socket of sockets) socket.terminate();
@@ -522,14 +604,16 @@ describe('phone slot entry', { concurrency: false }, () => {
       assert.equal(hub.bridge.isConnectedTo(before.key), true);
 
       // The slot's socket is the new one: a call that names the phone arrives
-      // there. The call is left open; the hub ends it when it shuts down.
+      // there, and its answer from there ends the call.
       const call = hub.bridge.sendAndWait(
         { type: 'mcp:get-tabs', payload: {}, browser: before.key },
         { timeout: 2_000 },
       );
       call.catch(() => {});
-      await second.take((candidate) => candidate.type === 'mcp:get-tabs');
+      const frame = await second.take((candidate) => candidate.type === 'mcp:get-tabs');
       assert.equal(first.frames.some((candidate) => candidate.type === 'mcp:get-tabs'), false);
+      second.send({ id: frame.id, type: 'mcp:result', payload: { success: true } });
+      assert.deepEqual(await call, { success: true });
     });
   });
 
@@ -647,6 +731,399 @@ describe('phone slot entry', { concurrency: false }, () => {
       assert.equal(back.socket.readyState, WebSocket.OPEN);
 
       assert.equal(consumePairingToken({ token: issued.token, now: Date.now() }).ok, true);
+    });
+  });
+});
+
+describe('phone frames, liveness, and the pin', { concurrency: false }, () => {
+  test('the phone\'s own ping is answered with mcp:pong and counted as a heartbeat', async () => {
+    const record = device();
+    seed([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const slot = slotOf(hub.bridge, hub.phones()[0].key);
+      assert.equal(slot.heartbeatCount, 0);
+
+      const sentAt = Date.now();
+      phone.send({ id: `ping-${sentAt}`, type: 'mcp:ping', payload: { ts: sentAt } });
+      const pong = await phone.take((frame) => frame.type === 'mcp:pong');
+      assert.deepEqual(Object.keys(pong).sort(), ['ts', 'type']);
+      assert.equal(typeof pong.ts, 'number');
+      assert.ok((pong.ts as number) >= sentAt);
+      assert.equal(slot.heartbeatCount, 1);
+      assert.equal(slot.lastHeartbeatAt, pong.ts);
+
+      // Only the envelope is the phone's heartbeat. The extension's form and
+      // an envelope that is missing a part are dropped like any other frame.
+      const notTheEnvelope: Frame[] = [
+        { type: 'mcp:ping', ts: Date.now() },
+        { type: 'mcp:ping', ts: Date.now(), nonce: '0123456789abcdef' },
+        { id: 7, type: 'mcp:ping', payload: { ts: Date.now() } },
+        { id: 'ping-1', type: 'mcp:ping' },
+        { id: 'ping-2', type: 'mcp:ping', payload: null },
+        { id: 'ping-3', type: 'mcp:ping', payload: [] },
+        { id: 'ping-4', type: 'mcp:ping', payload: 'ts' },
+      ];
+      for (const frame of notTheEnvelope) phone.send(frame);
+      await phone.settle();
+      assert.equal(phone.frames.filter((frame) => frame.type === 'mcp:pong').length, 1);
+      assert.equal(phone.frames.length, 1);
+      assert.equal(slot.heartbeatCount, 1);
+      assert.equal(phone.socket.readyState, WebSocket.OPEN);
+
+      phone.send(pingFrame());
+      await phone.take((frame) => frame.type === 'mcp:pong');
+      assert.equal(slot.heartbeatCount, 2);
+    });
+  });
+
+  test('a phone that keeps pinging outlives the heartbeat timeout, and one that stops is reaped', async () => {
+    const HEARTBEAT_TIMEOUT_MS = 600;
+    const keeps = device();
+    const stops = device();
+    const quiet = device();
+    seed([keeps, stops, quiet]);
+    await withHub(async (hub) => {
+      const pinging = await hub.attach(keeps);
+      const stopped = await hub.attach(stops);
+      // Never pings at all: only the transport tier governs it, as it does an
+      // extension build that sends no heartbeat.
+      const silent = await hub.attach(quiet);
+
+      const startedAt = Date.now();
+      pinging.send(pingFrame());
+      stopped.send(pingFrame());
+      const timer = setInterval(() => {
+        if (pinging.socket.readyState === WebSocket.OPEN) pinging.send(pingFrame());
+      }, 100);
+      try {
+        // The one that pinged once and stopped is terminated, which shows the
+        // phone's ping arms the application tier.
+        const reaped = await stopped.whenClosed(5_000);
+        assert.equal(reaped.code, 1006);
+        assert.ok(Date.now() - startedAt >= HEARTBEAT_TIMEOUT_MS);
+        while (Date.now() - startedAt < HEARTBEAT_TIMEOUT_MS * 3) await delay(50);
+      } finally {
+        clearInterval(timer);
+      }
+
+      const attached = hub.phones().map((entry) => entry.installInstanceId);
+      assert.deepEqual(attached, [keeps.deviceId, quiet.deviceId]);
+      assert.equal(pinging.socket.readyState, WebSocket.OPEN);
+      assert.equal(silent.socket.readyState, WebSocket.OPEN);
+    }, { extensionPingIntervalMs: 250, extensionHeartbeatTimeoutMs: HEARTBEAT_TIMEOUT_MS });
+  });
+
+  test('the phone\'s envelope ping from an extension socket gets no mcp:pong', async () => {
+    seed();
+    await withHub(async (hub) => {
+      const extension = await hub.attachExtension(ORIGIN_A, INSTALL_A);
+      const slot = slotOf(hub.bridge, hub.browsers()[0].key);
+
+      extension.send(pingFrame());
+      await extension.settle();
+      assert.equal(extension.frames.some((frame) => frame.type === 'mcp:pong'), false);
+      assert.equal(slot.heartbeatCount, 0);
+
+      // Its own strict form is answered as it always was.
+      extension.send({ type: 'mcp:ping', ts: Date.now() });
+      const pong = await extension.take((frame) => frame.type === 'mcp:pong');
+      assert.deepEqual(Object.keys(pong).sort(), ['ts', 'type']);
+      assert.equal(slot.heartbeatCount, 1);
+    });
+  });
+
+  test('an ext: frame from a phone is dropped: no answer, no close, no change', async () => {
+    const record = device();
+    const { sessionSecret } = seed([record]);
+    await withHub(async (hub) => {
+      // Offered the extension subprotocol and the pairing code as well, which
+      // is everything an extension proves itself with. It is still a phone.
+      const phone = hub.dial(record.deviceId, [FSB_EXT_PROTOCOL, `fsb-auth.${sessionSecret}`]);
+      assert.equal(await phone.opened, true);
+      phone.send(authFrame(record));
+      await phone.settle();
+      const before = hub.bridge.browserRoster;
+      assert.equal(before?.length, 1);
+      assert.equal(before?.[0].kind, 'android');
+
+      phone.send({ id: 'ext-1', type: 'ext:request', method: 'bridge.auth-status', payload: {} });
+      phone.send({ id: 'ext-2', type: 'ext:request', method: 'agent.spawn', payload: { prompt: 'x' } });
+      phone.send({ id: 'ext-3', type: 'ext:event', event: 'anything', payload: {} });
+      phone.send({ id: 'ext-4', type: 'ext:response', payload: {} });
+      phone.socket.send('not json');
+      phone.socket.send('null');
+      phone.send({ id: 'x', type: 'relay:hello', instanceId: 'not-a-relay' });
+      phone.send({ id: 'y', type: 'agent:register', payload: {} });
+      await phone.settle();
+
+      assert.deepEqual(phone.frames, []);
+      assert.equal(phone.socket.readyState, WebSocket.OPEN);
+      assert.deepEqual(hub.bridge.browserRoster, before);
+      assert.equal(hub.bridge.topology.relayCount, 0);
+      // The pairing was not bound to a phone, and the phone was never its holder.
+      assert.equal(readBridgeAuthState()?.allowedExtensionOrigin, null);
+    });
+  });
+
+  test('mcp:extension-state and mcp:browser-state from a phone change nothing about it', async () => {
+    const record = device();
+    seed([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const [before] = hub.phones();
+      assert.equal(before.windows, null);
+      assert.equal(before.focusedAt, null);
+      const slot = slotOf(hub.bridge, before.key);
+
+      phone.send({ ...stateFrame(EXTENSION_A, INSTALL_A), normalWindowCount: 5, focusedAt: Date.now() });
+      phone.send({ type: 'mcp:browser-state', focusedAt: Date.now() });
+      await phone.settle();
+
+      // Not only hidden from the roster: the frames never reached the slot.
+      assert.equal(slot.attachment, null);
+      assert.equal(slot.focusedAt, null);
+      const [after] = hub.phones();
+      assert.deepEqual(after, before);
+      assert.equal(after.windows, null);
+      assert.equal(after.focusedAt, null);
+      assert.equal(after.extensionId, null);
+      assert.equal(after.installInstanceId, record.deviceId);
+      assert.deepEqual(phone.frames, []);
+      assert.equal(hub.bridge.topology.extensionAttachment, null);
+    });
+  });
+
+  test('a phone\'s mcp:result for a call that was asked of a browser does not settle it', async () => {
+    const record = device();
+    seed([record]);
+    await withHub(async (hub) => {
+      const extension = await hub.attachExtension(ORIGIN_A, INSTALL_A);
+      const phone = await hub.attach(record);
+
+      let settled = false;
+      const call = hub.bridge.sendAndWait({ type: 'mcp:get-tabs', payload: {} }, { timeout: 2_000 }).finally(() => {
+        settled = true;
+      });
+      call.catch(() => {});
+      // A call that names no browser goes to the browser, not the phone.
+      const frame = await extension.take((candidate) => candidate.type === 'mcp:get-tabs');
+
+      phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true, from: 'phone' } });
+      phone.send({ id: frame.id, type: 'mcp:error', payload: { success: false, from: 'phone' } });
+      await phone.settle();
+      assert.equal(settled, false);
+      assert.equal(phone.frames.some((candidate) => candidate.type === 'mcp:get-tabs'), false);
+
+      extension.send({ id: frame.id, type: 'mcp:result', payload: { success: true, from: 'extension' } });
+      assert.deepEqual(await call, { success: true, from: 'extension' });
+    });
+  });
+
+  test('only the phone that was asked can answer, with progress and then a result', async () => {
+    const one = device();
+    const two = device();
+    seed([one, two]);
+    await withHub(async (hub) => {
+      const asked = await hub.attach(one);
+      const other = await hub.attach(two);
+      const askedKey = hub.phones().find((entry) => entry.installInstanceId === one.deviceId)?.key as string;
+
+      const progress: Frame[] = [];
+      let settled = false;
+      const call = hub.bridge.sendAndWait(
+        { type: 'mcp:get-tabs', payload: {}, browser: askedKey },
+        { timeout: 2_000, onProgress: (frame) => progress.push(frame.payload) },
+      ).finally(() => {
+        settled = true;
+      });
+      call.catch(() => {});
+      const frame = await asked.take((candidate) => candidate.type === 'mcp:get-tabs');
+
+      other.send({ id: frame.id, type: 'mcp:progress', payload: { from: 'other' } });
+      other.send({ id: frame.id, type: 'mcp:result', payload: { success: true, from: 'other' } });
+      await other.settle();
+      assert.equal(settled, false);
+      assert.deepEqual(progress, []);
+      assert.equal(other.frames.some((candidate) => candidate.type === 'mcp:get-tabs'), false);
+
+      asked.send({ id: frame.id, type: 'mcp:progress', payload: { from: 'asked', progress: 50 } });
+      asked.send({ id: frame.id, type: 'mcp:result', payload: { success: true, from: 'asked' } });
+      assert.deepEqual(await call, { success: true, from: 'asked' });
+      assert.deepEqual(progress, [{ from: 'asked', progress: 50 }]);
+
+      // An error frame from the phone that was asked ends the call too.
+      const failing = hub.bridge.sendAndWait(
+        { type: 'mcp:get-tabs', payload: {}, browser: askedKey },
+        { timeout: 2_000 },
+      );
+      failing.catch(() => {});
+      const second = await asked.take((candidate) => candidate.type === 'mcp:get-tabs');
+      asked.send({ id: second.id, type: 'mcp:error', payload: { success: false, errorCode: 'not-ready' } });
+      assert.deepEqual(await failing, { success: false, errorCode: 'not-ready' });
+    });
+  });
+
+  test('with only a phone attached the hub refuses a call that names no browser and sends nothing', async () => {
+    const record = device();
+    seed([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const [entry] = hub.phones();
+
+      await assert.rejects(
+        hub.bridge.sendAndWait({ type: 'mcp:get-tabs', payload: {} }, { timeout: 2_000 }),
+        (error: unknown) => {
+          const refused = error as BrowserNotConnectedError;
+          assert.equal(refused.code, 'BROWSER_NOT_CONNECTED');
+          assert.equal(refused.browser, null);
+          assert.deepEqual(refused.connectedBrowsers, [entry.key]);
+          return true;
+        },
+      );
+      await phone.settle();
+      assert.deepEqual(phone.frames, []);
+      assert.equal(hub.bridge.isIdle(), true);
+    });
+  });
+
+  test('a pinned extension attaching does not close a phone', async () => {
+    const record = device();
+    const { sessionSecret } = seed([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const [before] = hub.phones();
+
+      const paired = await hub.attachExtension(ORIGIN_A, INSTALL_A, sessionSecret);
+      await phone.settle();
+
+      // The extension is now the pinned one, and the phone is where it was.
+      assert.equal(readBridgeAuthState()?.allowedExtensionOrigin, ORIGIN_A);
+      assert.equal(hub.browsers().length, 1);
+      assert.equal(hub.browsers()[0].authorized, true);
+      assert.deepEqual(hub.phones(), [before]);
+      assert.equal(phone.socket.readyState, WebSocket.OPEN);
+      assert.equal(paired.socket.readyState, WebSocket.OPEN);
+      assert.deepEqual(phone.frames, []);
+      assert.deepEqual(hub.bridge.refusedBrowsers, []);
+    });
+  });
+
+  test('with a pinned extension attached a phone attaches and a new one pairs, and the extension stays', async () => {
+    const record = device();
+    const { sessionSecret } = seed([record]);
+    await withHub(async (hub) => {
+      const paired = await hub.attachExtension(ORIGIN_A, INSTALL_A, sessionSecret);
+      assert.equal(readBridgeAuthState()?.allowedExtensionOrigin, ORIGIN_A);
+      const [chrome] = hub.browsers();
+
+      const phone = await hub.attach(record);
+      const issued = issuePairingToken({ now: Date.now(), dial: `ws://127.0.0.1:${hub.port}` });
+      const pairing = hub.dial(null);
+      assert.equal(await pairing.opened, true);
+      pairing.send(pairFrame(issued.token));
+      await pairing.take((frame) => frame.type === 'device:paired');
+      await paired.settle();
+
+      assert.equal(hub.phones().length, 2);
+      assert.deepEqual(hub.browsers(), [chrome]);
+      assert.equal(paired.socket.readyState, WebSocket.OPEN);
+      assert.equal(phone.socket.readyState, WebSocket.OPEN);
+      assert.equal(readBridgeAuthState()?.allowedExtensionOrigin, ORIGIN_A);
+      assert.deepEqual(hub.bridge.refusedBrowsers, []);
+      // A call that names no browser still goes to the extension.
+      const call = hub.bridge.sendAndWait({ type: 'mcp:get-tabs', payload: {} }, { timeout: 2_000 });
+      call.catch(() => {});
+      const frame = await paired.take((candidate) => candidate.type === 'mcp:get-tabs');
+      paired.send({ id: frame.id, type: 'mcp:result', payload: { success: true } });
+      assert.deepEqual(await call, { success: true });
+    });
+  });
+
+  test('an extension outside the pin is closed exactly as on a hub with no phone', async () => {
+    interface Outcome {
+      outsiderClose: { code: number; reason: string };
+      refused: Array<{ kind: string; reason: string; extensionId: unknown }>;
+      browsers: Array<{ kind: string; extensionId: string | null; authorized: boolean }>;
+      lateUpgradeOpened: boolean;
+      lastDisconnectReason: string | null;
+    }
+    const run = async (withPhone: boolean): Promise<Outcome> => {
+      const record = device();
+      const { sessionSecret } = seed([record]);
+      let outcome: Outcome | null = null;
+      await withHub(async (hub) => {
+        const phone = withPhone ? await hub.attach(record) : null;
+        // Attached before anything is pinned, without the pairing code.
+        const outsider = await hub.attachExtension(ORIGIN_B, INSTALL_B);
+        // The paired one. Attaching it pins the bridge to its origin.
+        await hub.attachExtension(ORIGIN_A, INSTALL_A, sessionSecret);
+        const outsiderClose = await outsider.whenClosed();
+
+        // From now on the upgrade gate turns that origin away.
+        const late = hub.dialExtension(ORIGIN_B);
+        const lateUpgradeOpened = await late.opened;
+
+        if (phone) {
+          await phone.settle();
+          assert.equal(hub.phones().length, 1);
+          assert.equal(hub.phones()[0].installInstanceId, record.deviceId);
+          assert.equal(phone.socket.readyState, WebSocket.OPEN);
+          assert.deepEqual(phone.frames, []);
+        } else {
+          assert.equal(hub.phones().length, 0);
+        }
+        outcome = {
+          outsiderClose,
+          refused: hub.bridge.refusedBrowsers.map(({ kind, reason, extensionId }) => ({ kind, reason, extensionId })),
+          browsers: hub.browsers().map(({ kind, extensionId, authorized }) => ({ kind, extensionId, authorized })),
+          lateUpgradeOpened,
+          lastDisconnectReason: hub.bridge.topology.lastDisconnectReason,
+        };
+      });
+      assert.ok(outcome);
+      return outcome;
+    };
+
+    const stock = await run(false);
+    assert.deepEqual(stock, {
+      outsiderClose: { code: 1008, reason: 'Bridge pairing is bound to another browser' },
+      refused: [{ kind: 'chrome', reason: 'extension_origin_pin_mismatch', extensionId: EXTENSION_B }],
+      browsers: [{ kind: 'chrome', extensionId: EXTENSION_A, authorized: true }],
+      lateUpgradeOpened: false,
+      lastDisconnectReason: 'extension_origin_pin_mismatch',
+    });
+    assert.deepEqual(await run(true), stock);
+  });
+
+  test('with only a phone attached an extension attaches as on an empty hub', async () => {
+    const record = device();
+    seed([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+
+      // No pairing code: on a hub that held another extension this would be
+      // refused as another_extension_attached. A phone is not one.
+      const extension = await hub.attachExtension(ORIGIN_A, INSTALL_A);
+      assert.deepEqual(hub.bridge.refusedBrowsers, []);
+      assert.equal(hub.browsers().length, 1);
+      assert.equal(hub.browsers()[0].extensionId, EXTENSION_A);
+      assert.equal(hub.phones().length, 1);
+      assert.equal(extension.socket.readyState, WebSocket.OPEN);
+      assert.equal(phone.socket.readyState, WebSocket.OPEN);
+
+      // The rule itself is as it was: a second extension id is still turned away.
+      const second = hub.dialExtension(ORIGIN_B);
+      assert.equal(await second.opened, true);
+      second.send(stateFrame(EXTENSION_B, INSTALL_B));
+      assert.deepEqual(await second.whenClosed(), { code: 1008, reason: 'Another extension is attached' });
+      assert.deepEqual(
+        hub.bridge.refusedBrowsers.map(({ kind, reason, extensionId }) => ({ kind, reason, extensionId })),
+        [{ kind: 'chrome', reason: 'another_extension_attached', extensionId: EXTENSION_B }],
+      );
+      assert.equal(hub.browsers().length, 1);
+      assert.equal(hub.phones().length, 1);
+      assert.equal(phone.socket.readyState, WebSocket.OPEN);
     });
   });
 });

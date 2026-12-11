@@ -1761,6 +1761,10 @@ export class WebSocketBridge {
     const pinnedOrigin = this.acceptedSocketMetadata.get(paired.socket)?.browserOrigin ?? null;
     for (const other of [...this.slots.values()]) {
       if (other === paired) continue;
+      // The pin says which browser extension owns the bridge. A phone is not
+      // an extension and proved its own secret, so it is outside the pin: it
+      // has no browser Origin to compare, and is not closed for lacking one.
+      if (other.kind === 'android') continue;
       const origin = this.acceptedSocketMetadata.get(other.socket)?.browserOrigin ?? null;
       if (origin === pinnedOrigin) continue;
       other.closeCause = 'extension_origin_pin_mismatch';
@@ -2089,11 +2093,53 @@ export class WebSocketBridge {
   }
 
   /**
-   * Everything an attached phone sends comes here and nowhere else, so a
-   * phone's frame never reaches the extension handler by default.
+   * Everything an attached phone sends comes here first, and only what is
+   * named here goes any further. A phone is an untrusted peer with no
+   * extension authority, so this is a list of what it may say:
+   *
+   *   - its own heartbeat. The app sends an envelope, {id, type: 'mcp:ping',
+   *     payload}, not the {type, ts, nonce?} frame of an extension. That
+   *     strict form (_parseHeartbeatPing) stays the browsers' alone, and is
+   *     not a heartbeat when a phone sends it;
+   *   - an answer to a request. The extension handler routes it by its own
+   *     rule: only the browser that was asked may answer.
+   *
+   * Anything else is dropped: no reply, no close, no state change. So an
+   * ext: frame and a state frame from a phone never reach that handler.
    */
-  private _handlePhoneMessage(_ws: WsWebSocket, _raw: string): void {
-    // Nothing is accepted from a phone yet: no reply, no close, no state change.
+  private _handlePhoneMessage(ws: WsWebSocket, raw: string): void {
+    let type: unknown;
+    let heartbeat = false;
+    try {
+      const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+      type = parsed.type;
+      const payload = parsed.payload;
+      heartbeat = type === 'mcp:ping'
+        && typeof parsed.id === 'string'
+        && payload !== null && typeof payload === 'object' && !Array.isArray(payload);
+    } catch {
+      return;
+    }
+
+    if (heartbeat) {
+      const heartbeatAt = Date.now();
+      // As for a browser: a socket just replaced is still answered, but must
+      // not refresh the slot its successor holds.
+      const pinged = this._slotOf(ws);
+      if (pinged) {
+        pinged.lastHeartbeatAt = heartbeatAt;
+        pinged.heartbeatCount += 1;
+      }
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'mcp:pong', ts: heartbeatAt }));
+      }
+      return;
+    }
+
+    if (type === 'mcp:result' || type === 'mcp:error' || type === 'mcp:progress') {
+      this._handleExtensionMessage(ws, raw);
+    }
   }
 
   private _registerRelayClient(ws: WsWebSocket, hello: RelayHello): void {
