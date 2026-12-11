@@ -457,10 +457,11 @@ class PhoneAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         if (::observationHandler.isInitialized) observationHandler.removeCallbacksAndMessages(null)
         observationThread.quitSafely()
+        // Halting first makes the last recording write at once, so it is done before the thread stops.
+        // Before the socket closes: shutting down a live session closes the recording through onDisconnected.
+        if (stillThread.isAlive) stills.halt()
         bridge.shutDown()
         vault.disconnect()
-        // Halting first makes the last recording write at once, so it is done before the thread stops.
-        if (stillThread.isAlive) stills.halt()
         recorder.close("partial_task")
         if (stillThread.isAlive) stillThread.quitSafely()
         capabilities.disconnect()

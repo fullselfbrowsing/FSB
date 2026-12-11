@@ -319,4 +319,20 @@ class SessionRecordingTest {
         assertNull(recording.activeId)
         assertFalse(root().exists())
     }
+
+    @Test fun theServiceHaltsStillsBeforeItClosesTheSocket() {
+        // Closing a live socket closes the recording. Halted first, its last write is not left delayed
+        // past the still thread's end.
+        val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt").readText()
+        for (start in listOf("override fun onDestroy()", "internal fun stopAgent(")) {
+            val body = service.substringAfter(start).substringBefore("\n    }\n")
+            val halt = body.indexOf("stills.halt()")
+            assertTrue(start, halt >= 0 && body.indexOf("bridge.shutDown()") > halt)
+        }
+    }
+
+    private fun repoFile(relative: String): File {
+        val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
+        return File(root, relative)
+    }
 }
