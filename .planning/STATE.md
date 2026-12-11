@@ -5,14 +5,14 @@ milestone_name: Whole architecture
 current_phase: 10
 current_phase_name: One server
 status: executing
-stopped_at: Completed 10-02-PLAN.md
-last_updated: "2026-12-11T23:07:38.025Z"
-last_activity: 2026-12-11 -- Completed 10-02-PLAN.md
+stopped_at: Completed 10-03-PLAN.md
+last_updated: "2026-12-11T23:56:33.160Z"
+last_activity: 2026-12-11 -- Completed 10-03-PLAN.md
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 36
-  completed_plans: 32
+  completed_plans: 33
   percent: 80
 ---
 
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 10 (One server) — EXECUTING
-Plan: 3 of 6
+Plan: 4 of 6
 Status: Ready to execute
-Last activity: 2026-12-11 -- Completed 10-02-PLAN.md
-Progress: [█████████░] 89%
+Last activity: 2026-12-11 -- Completed 10-03-PLAN.md
+Progress: [█████████░] 92%
 
 **Current Phase:** 10
 **Current Phase Name:** One server
@@ -69,6 +69,7 @@ Progress: [█████████░] 89%
 | Phase 08 P03 | 9min | 3 tasks | 7 files |
 | Phase 10 P01 | 30min | 4 tasks | 108 files |
 | Phase 10 P02 | 37min | 3 tasks | 6 files |
+| Phase 10 P03 | 46min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -86,6 +87,10 @@ Progress: [█████████░] 89%
 - [Phase 10]: Plan 10-02: an authenticated phone socket is a slot of kind android in upstream's slots map, created only by _attachDevice in bridge.ts. It is never the default target, may send only answers and its own ping, and sits outside the extension pin. Sending to it is plan 10-03.
 - [Phase 10]: A phone holds one of upstream's 16 browser slots. A phone that holds no slot is turned away with 1013 when slots plus extensions not yet named reach 16, the count the extension gate uses, so the hub never holds more browsers than a relay's roster lists.
 - [Phase 10]: After plan 10-02 the vendored suite is 110 entries, 98 pass, 12 fail, all on the planned red list in 10-02-SUMMARY.md. It still needs --test-force-exit until plan 10-03. OS-SLOT and OS-DIFF stay open: plans 10-03 to 10-06 share them.
+- [Phase 10]: Plan 10-03: every frame on its way to a phone passes one step in bridge.ts (_preparePhoneSend): the binding is re-read, the payload is narrowed, and the server stamps the device. The bridge answers agent:register for a phone itself, claims the agent against the cap, and the phone is never sent that frame. Claims end when the slot closes.
+- [Phase 10]: A phone on this process's Wi-Fi listener is listed and reached in every bridge mode: hub, relay of any hub, disconnected, attached before connect resolves, and after a promotion with no extension. Known limits: a call in flight to it is rejected when the hub connection drops or the process leaves hub mode, and behind a hub that sends no roster the roster is that phone alone.
+- [Phase 10]: A phone's answer is routed only when a recorded route names that phone for that id, in every mode, and a hub frame cannot settle a call to a phone its relay holds. bridge.ts differs from upstream 0.95.0 by 14 changed lines.
+- [Phase 10]: After plan 10-03 the vendored suite is 156 entries, 150 pass, 6 fail, all closed by plan 10-04 and named in 10-03-SUMMARY.md. It returns without --test-force-exit. OS-SLOT, OS-RELAY, and OS-DIFF stay unchecked: OS-RELAY holds at the bridge level, no later plan lists it, and it needs checking off once plans 10-04 and 10-05 give it a tool-level path.
 
 ### Roadmap Evolution
 
@@ -114,6 +119,6 @@ The signed release candidate in .context/release/ predates Phase 8 and needs a r
 
 ## Session Continuity
 
-Last session: 2026-12-11T23:07:38.020Z
-Stopped at: Completed 10-02-PLAN.md
+Last session: 2026-12-11T23:56:24.985Z
+Stopped at: Completed 10-03-PLAN.md
 Resume file: None

@@ -317,7 +317,7 @@ Placeholder. Session playback is built in another workspace (bilbao) and arrives
   7. runtime.ts, tools/manual.ts, and tools/read-only.ts differ from upstream by a few lines at most.
   8. If no phone is available for the by-hand check, that gap is logged in android/DEVICE-GAP.md and the automated checks still pass.
 
-**Plans:** 2/6 plans executed
+**Plans:** 3/6 plans executed
 
 Plans:
 **Wave 1**
@@ -330,7 +330,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 10-03-PLAN.md — Sends to a phone with the bridge answering agent:register, the phone through a relay, and a local phone reachable in every bridge mode
+- [x] 10-03-PLAN.md — Sends to a phone with the bridge answering agent:register, the phone through a relay, and a local phone reachable in every bridge mode
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -363,7 +363,7 @@ RD-LONGACTION and RD-FCM stay open and are not in this phase. Session playback (
 | 7. Distribution record | 2/2 | Complete | 2026-12-11 |
 | 8. Wi-Fi pairing | 3/3 | Complete    | 2026-12-11 |
 | 9. Session playback | - | Other workspace | - |
-| 10. One server | 2/6 | In Progress | - |
+| 10. One server | 3/6 | In Progress | - |
 
 Split work, not a second mapping: The separate listener for TS-LAN is proven in Phase 2; that ID closes in Phase 8, when the listener starts in production and the phone dials it. TS-REPO closes in Phase 2 and is re-checked in Phase 1 and Phase 7. The server half of TS-QR and TS-NEARBY is proven in Phase 2; those IDs close in Phase 3. TOOL-A16, TOOL-A17, and TOOL-A18 close in Phase 4 and stay unadvertised in Phase 3. RD-DESIGN closes in Phase 3; later surfaces reuse those tokens.
 
