@@ -35,7 +35,7 @@ Progress: [██████████] 100%
 
 **Current Phase:** 8
 **Current Phase Name:** Wi-Fi pairing
-**Total Phases:** 8
+**Total Phases:** 10
 
 ## Performance Metrics
 
@@ -83,6 +83,8 @@ Progress: [██████████] 100%
 
 - Phase 8 added: Wi-Fi pairing. Closes TS-LAN with a TLS listener the phone pins by certificate fingerprint, a Wi-Fi QR from pair --phone, and the Android allowlist for a private wss:// dial.
 - Phase 8 decisions (2026-12-11): the Wi-Fi listener is on port 7227, because 7226 is the server's own HTTP and native host port. The certificate comes from an encoder in the vendored server, with no new dependency. When the computer's address changes the phone asks for a fresh code; there is no discovery.
+- Phase 9 is session playback. It is built in another workspace (bilbao) and is a placeholder in this branch's roadmap. Do not plan or execute it here.
+- Phase 10 added: One server. The vendored server moves to upstream 0.95.0, a paired phone becomes a third browser kind (android) chosen with the browser argument, the running server takes no phone flag, and pair_phone shows the pairing QR as an image in chat.
 
 ### Pending Todos
 

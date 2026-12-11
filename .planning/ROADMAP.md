@@ -25,6 +25,8 @@ Granularity is standard. Mode is mvp. Execution is sequential and YOLO: log a mi
 - [x] **Phase 6: Capabilities, replay, classifier** - Intents, signed replay, and a classifier that can unbind (completed 2026-12-11)
 - [x] **Phase 7: Distribution record** - Signed APK, ADB as the documented default, Play left as a written decision (completed 2026-12-11)
 - [x] **Phase 8: Wi-Fi pairing** - Pair and drive a phone on the same Wi-Fi with no cable, over a pinned TLS listener (completed 2026-12-11)
+- [ ] **Phase 9: Session playback** - Placeholder. Built in another workspace (bilbao); not planned or executed here
+- [ ] **Phase 10: One server** - One MCP server where a paired phone is another browser, on the vendored server moved to upstream 0.95.0
 
 ## Phase Details
 
@@ -294,9 +296,40 @@ Plans:
 
 Relay fallback when Wi-Fi fails, automatic discovery after an address change, and a cable-free first install are not in this phase.
 
+### Phase 9: Session playback
+
+Placeholder. Session playback is built in another workspace (bilbao) and arrives here by merge. Do not plan or execute it from this branch.
+
+### Phase 10: One server
+
+**Goal:** One MCP server. The vendored server moves to upstream 0.95.0, a paired phone is a third browser kind (android) beside chrome and safari, the agent picks it with the same browser argument, and an agent can pair a phone from chat by showing the QR as an image. The --phone flag is only for install and pairing.
+**Mode:** mvp
+**Depends on**: Phase 8
+**Requirements**: OS-BASE, OS-NOFLAG, OS-SLOT, OS-LIST, OS-REFUSE, OS-ADAPT, OS-PAIR, OS-LAN-START, OS-RELAY, OS-DIFF, OS-PHONE
+**Success Criteria** (what must be TRUE):
+
+  1. vendor/fsb/mcp is upstream 0.95.0 at 1a9abc52db57d1365b9d6318aa908f20d24afc82, recorded in vendor/fsb/UPSTREAM.md, plus the phone work, and the stock browser tests of that version still pass.
+  2. The running server takes no phone flag. stdio --phone is accepted and ignored with one stderr line. install --phone and pair --phone still work.
+  3. An authenticated phone socket is a slot of kind android. list_browsers lists it, browser: "android" or its key routes a session to it, later calls in that session stay on it, and a phone is never the default target.
+  4. A browser-only tool called on a phone is refused with TOOL_NOT_ON_PHONE and nothing is sent. The extra back tool is gone.
+  5. pair_phone returns the QR as a PNG image block, the path of a saved PNG, and a text QR. The code works once, lasts 60 seconds, and a second code voids the first.
+  6. A second server process lists and reaches the phone through the hub, and a phone attached to this process is still reachable when a stock FSB server owns port 7225.
+  7. runtime.ts, tools/manual.ts, and tools/read-only.ts differ from upstream by a few lines at most.
+  8. If no phone is available for the by-hand check, that gap is logged in android/DEVICE-GAP.md and the automated checks still pass.
+
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run /gsd-plan-phase 10 to break down)
+
+**Research:** skip — the owner-approved plan and its research file name the files, the routing model, and the tests.
+
+RD-LONGACTION and RD-FCM stay open and are not in this phase. Session playback (Phase 9) removes get_session_replay and replay_session; this phase builds nothing new on those two tools.
+
 ## Coverage
 
-129/129 v1 requirements mapped to exactly one phase. Unmapped: 0. No v2. Phase 8 was added after the integration audit to close TS-LAN.
+140/140 v1 requirements mapped to exactly one phase. Unmapped: 0. No v2. Phase 8 was added after the integration audit to close TS-LAN. Phase 10 was added on 2026-12-11 with eleven OS requirements for the one-server work.
 
 | Phase | Count | Closes |
 |-------|------:|--------|
@@ -308,6 +341,8 @@ Relay fallback when Wi-Fi fails, automatic discovery after an address change, an
 | 6. Capabilities, replay, classifier | 2/2 | Complete | 2026-12-11 |
 | 7. Distribution record | 2/2 | Complete | 2026-12-11 |
 | 8. Wi-Fi pairing | 3/3 | Complete    | 2026-12-11 |
+| 9. Session playback | - | Other workspace | - |
+| 10. One server | 0/0 | Not planned | - |
 
 Split work, not a second mapping: The separate listener for TS-LAN is proven in Phase 2; that ID closes in Phase 8, when the listener starts in production and the phone dials it. TS-REPO closes in Phase 2 and is re-checked in Phase 1 and Phase 7. The server half of TS-QR and TS-NEARBY is proven in Phase 2; those IDs close in Phase 3. TOOL-A16, TOOL-A17, and TOOL-A18 close in Phase 4 and stay unadvertised in Phase 3. RD-DESIGN closes in Phase 3; later surfaces reuse those tokens.
 
@@ -318,7 +353,7 @@ The GSD integration audit reopened Phase 2 for the cable-free LAN entry point an
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10. Phase 9 is built in another workspace, so Phase 10 runs here straight after Phase 8.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -330,3 +365,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 6. Capabilities, replay, classifier | 2/2 | Complete | 2026-12-11 |
 | 7. Distribution record | 2/2 | Complete | 2026-12-11 |
 | 8. Wi-Fi pairing | 0/3 | Planned | - |
+| 9. Session playback | - | Other workspace | - |
+| 10. One server | 0/0 | Not planned | - |
