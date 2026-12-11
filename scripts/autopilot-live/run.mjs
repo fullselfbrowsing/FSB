@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 
 // Runs autopilot tasks on the real extension in a throwaway Chrome profile,
-// on either loop, against free OpenRouter models through free-proxy.mjs.
+// against free OpenRouter models through free-proxy.mjs. The old loop is gone
+// from extension/, so `--loops legacy` needs --extension-src of a tree that
+// still has ai/agent-loop.js (a `git archive` of a067da0a7, say).
 // Stage 2 and stage 3 of the harness rewrite use it
 // (.planning/research/autopilot-harness/BASELINE-PROTOCOL.md).
 //
@@ -12,7 +14,8 @@
 // - starts Chrome with a temporary profile and loads the copy over CDP
 //   (Extensions.loadUnpacked). The user's own Chrome is never touched;
 // - stores the provider settings in that profile with a dummy key (the proxy
-//   holds the real one) and picks the loop per run with fsbLoopEngine;
+//   holds the real one) and sets fsbLoopEngine per run, which only a tree
+//   with the old loop reads;
 // - starts each task the way the side panel does (handleStartAutomation),
 //   waits for the terminal message, then records it, every lifecycle message
 //   for the session, the proxy's calls for the run, the session's log
@@ -22,7 +25,7 @@
 //
 //   node scripts/autopilot-live/run.mjs --tasks scripts/autopilot-live/tasks.json \
 //     --proxy-port 18777 --model nvidia/nemotron-3-ultra-550b-a55b:free \
-//     --out .context/live/batch-1 [--loops next,legacy] [--repeat 3] [--only id,id]
+//     --out .context/live/batch-1 [--loops next] [--repeat 3] [--only id,id]
 //     [--headful] [--max-iterations 30] [--detach-worker] [--extension-src <dir>] [--commit <sha>]
 //
 // --detach-worker (next loop only) leaves the worker without a debugger while
@@ -61,7 +64,7 @@ export function prepareExtension(targetDir, proxyPort, sourceDir = join(ROOT, 'e
     writeFileSync(path, source.split(from).join(to));
     return count;
   };
-  // Chrome is MCP-only until the autopilot returns; a tree where it is back needs no patch.
+  // Chrome ships with the autopilot on; an older tree that ran MCP-only gets it turned on.
   if (!readFileSync(join(targetDir, 'utils/platform-adapter.js'), 'utf8').includes('var CHROME_BUILT_IN_AI = true;')) {
     patch('utils/platform-adapter.js', 'var CHROME_BUILT_IN_AI = false;', 'var CHROME_BUILT_IN_AI = true;');
   }
@@ -385,7 +388,7 @@ function shuffle(list, seed) {
 async function main() {
   const tasks = JSON.parse(readFileSync(resolve(arg('tasks', 'scripts/autopilot-live/tasks.json')), 'utf8')).tasks;
   const only = arg('only', '') ? arg('only', '').split(',') : null;
-  const loops = arg('loops', 'next,legacy').split(',');
+  const loops = arg('loops', 'next').split(',');
   const repeat = Number(arg('repeat', 1));
   const model = arg('model', 'nvidia/nemotron-3-ultra-550b-a55b:free');
   if (!model.endsWith(':free')) throw new Error('only free models (":free") may be used');
@@ -398,6 +401,9 @@ async function main() {
   // --extension-src loads a pinned copy (for example a `git archive` of the batch's
   // commit), so the working tree can change while a long batch runs.
   const extensionSrc = resolve(arg('extension-src', join(ROOT, 'extension')));
+  if (loops.includes('legacy') && !existsSync(join(extensionSrc, 'ai/agent-loop.js'))) {
+    throw new Error(`${extensionSrc} has no old loop (ai/agent-loop.js); pass --extension-src of a tree from a067da0a7 or earlier`);
+  }
   mkdirSync(outDir, { recursive: true });
   const status = await (await fetch(`http://127.0.0.1:${proxyPort}/__status`)).json();
   console.log('proxy', JSON.stringify(status));
