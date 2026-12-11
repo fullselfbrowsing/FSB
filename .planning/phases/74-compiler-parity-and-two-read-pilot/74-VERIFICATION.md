@@ -22,5 +22,6 @@ The runner opens disposable Chrome and waits for the operator to sign in directl
 |---|---|
 | Asana projects | `--asana-pilot <numeric-workspace-gid>` |
 | Jira Cloud issues | `--jira-pilot <https://tenant.atlassian.net>` |
+| Bitbucket code search hotfix | `--bitbucket-pilot <local JSON file>` |
 
-The selected workspace needs two visible projects or issues. Run the script from an interactive terminal when live verification resumes. Both pilots retain legacy handlers for rollback.
+The selected workspace needs two visible projects or issues. The Bitbucket hotfix check reads `workspace` and `search_query` from a private local JSON file and requires matches in two distinct file paths. It verifies both page-two parameters on the existing handler route. The recipe pilot still needs Jira or Asana. Run the script from an interactive terminal when live verification resumes. Both pilots retain legacy handlers for rollback.

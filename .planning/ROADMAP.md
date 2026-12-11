@@ -11,7 +11,7 @@
 
 ## Current Milestone: v1.4.0 Verified App APIs
 
-Make direct reads reliable enough to advertise from evidence. Build the recipe path and move cohorts that pass automated parity. Record the live pilot and cohort checks in a follow-up verification pass.
+Make direct reads reliable enough to advertise from evidence. Build the recipe path and move cohorts that pass automated parity. Run the live pilot, account checks, and recurring smoke in the final verification pass.
 
 ## Phases
 
@@ -101,10 +101,10 @@ Make direct reads reliable enough to advertise from evidence. Build the recipe p
 | 72. Chrome smoke and hotfix evidence | 3/3 | Complete |
 | 73. Recipe runtime and typed outcomes | 3/3 | Complete |
 | 74. Compiler parity and two-read pilot | 2/2 | Signed-in pilot deferred |
-| 75. Catalog migration and P0 repairs | 1/1 | Initial cohorts and confirmed repairs implemented, remaining contracts and live checks open |
+| 75. Catalog migration and P0 repairs | 1/1 | 278 read recipes across 26 cohorts, audit follow-up and final live checks open |
 | 76. Opt-in observation and drift recovery | 1/1 | Offline acceptance criteria passed |
-| 77. Account-backed reads and browser fallback | 1/1 | Account-backed cohorts and fallback implemented, remaining contracts and live checks open |
+| 77. Account-backed reads and browser fallback | 1/1 | 147 recipe-bound page actions and visible-page fallback, live checks deferred |
 | 78. Recurring smoke and spec checks | 1/1 | Conformance in CI, public smoke awaiting opt-in |
-| 79. Handler retirement and final coverage audit | 1/1 | Audit implemented, coverage and retirement gates open |
+| 79. Handler retirement and final coverage audit | 1/1 | Coverage audit reports 655 more replacements needed, live verification and retirement deferred |
 
 **Coverage** 21 of 21 requirements mapped.

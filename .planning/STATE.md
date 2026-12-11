@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.4.0
 milestone_name: Verified App APIs
 status: verifying
-last_updated: "2026-12-10T21:23:07.562Z"
-last_activity: 2026-12-10
+last_updated: "2026-12-11T08:41:10.642Z"
+last_activity: 2026-12-11
 progress:
   total_phases: 8
   completed_phases: 3
@@ -30,9 +30,9 @@ progress:
 Phase: 79 of 79 — Handler retirement and final coverage audit
 Plan: 79-01
 Status: Initial implementation and local validation recorded. Browser tests deferred by request.
-Last activity: 2026-12-10 — Integrated six recipe cohorts, conformance checks, and retirement audit
+Last activity: 2026-12-11 — Expanded recipes to 26 cohorts and added operation-level migration dispositions
 
-The migration audit reports 56 fixture-parity routes among 1,166 baseline reads, with a target of 933. Legacy handlers remain available. The live pagination pilot, transport checks, and broader catalog migration are open.
+The migration audit reports 278 fixture-parity routes among 1,166 baseline reads, with 655 more needed to reach 933. It identifies 205 request candidates needing contract review and 637 reads needing a different binding. Final live evidence and retirement remain open.
 
 ## Milestone Continuity
 
@@ -422,8 +422,8 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 
 ## Session Continuity
 
-Last session: 2026-12-10
-Stopped at: Phase 79 audit with initial recipe cohorts implemented and browser verification deferred
+Last session: 2026-12-11
+Stopped at: Phase 79 audit with 278 reads migrated and the final browser pass deferred
 Resume file: None
 
 ## Next Actions

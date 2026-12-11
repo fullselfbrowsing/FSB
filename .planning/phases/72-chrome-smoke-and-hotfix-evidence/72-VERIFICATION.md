@@ -17,4 +17,4 @@ score: 3/3 requirements addressed
 - Stack Overflow `get_answer` returned `fallback-required` in Chrome. The public answer read has no passing browser evidence.
 - Signed-in checks in the smoke inventory are pending an authorized session for the candidate build. This includes Supabase's source schema, Sentry workflows, Bitbucket and Jira page two, Instacart order details, and Datadog filters.
 
-The Phase 74 account-backed pilot requires a passing signed-in Chrome result before migration proceeds.
+The signed-in pagination check belongs to the final browser verification pass. Migration uses offline parity in the meantime.

@@ -4,7 +4,7 @@
 
 <domain>
 
-Generate recipe candidates offline and validate two migrations through the normal router. Activation for the rest of the catalog depends on public and account-backed browser results.
+Generate recipe candidates offline and validate two migrations through the normal router. Fixture parity supports the implementation. Browser evidence is collected in the final verification pass.
 
 </domain>
 
