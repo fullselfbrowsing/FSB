@@ -141,8 +141,13 @@ function echoServer(prefix) {
   passAssertEqual(report.mcpFirstPollAfterReopen, 'pollempty',
     'the new port\'s first poll is not the old connection\'s queued `closed`');
   passAssert(same(report.mcpAfterReopen, ['mcp:after-reopen']), 'and the new connection round-trips');
-  passAssert(mcp.seen.byConnection[1] && same(mcp.seen.byConnection[1], ['after-reopen']),
+  passAssert(mcp.seen.byConnection[1] && mcp.seen.byConnection[1][0] === 'after-reopen',
     'on the second connection');
+
+  console.log('\n=== 7. incoming messages above 1 MiB reach native chunking ===');
+  passAssert(report.largePayloadMatches === true, '1.1 MB message reassembles byte-for-byte');
+  passAssert(report.largePayloadChunks > 1, 'the oversized message arrives as multiple native chunks');
+  passAssert(same(report.mcpAfterLarge, ['mcp:after-large']), 'the same socket still round-trips afterwards');
 
   console.log('\n---');
   console.log('passed:', passed, 'failed:', failed);

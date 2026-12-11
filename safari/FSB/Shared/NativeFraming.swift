@@ -22,6 +22,9 @@ enum NativeFraming {
     /// re-advertised to the extension in the `opened` frame.
     static let defaultMaxFrameBytes = 512 * 1024
     static let maxReassemblyBytes = 32 * 1024 * 1024
+    // Reassembly counts base64 bytes. Bound the raw WebSocket message so its
+    // encoded chunks fit that budget on the extension side.
+    static let maxWebSocketMessageBytes = maxReassemblyBytes / 4 * 3
     /// Measured from the LAST chunk, not the first. The extension posts every
     /// chunk of a message back-to-back in one loop (send() in
     /// ws/mcp-native-transport.js), so a gap this long means one was lost. It

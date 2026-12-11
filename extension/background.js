@@ -19855,6 +19855,18 @@ async function executeCDPToolDirectUnlocked(request, tabId) {
     }
   }
 
+  // MCP calls this handler directly, bypassing ai/tool-executor.js. Keep the
+  // Safari route here too, inside the lease and after the extension-page guard.
+  const platform = globalThis.FsbPlatform;
+  const domVerb = platform?.caps?.trustedInput === false
+    ? platform.CDP_DOM_FALLBACKS?.[verb]
+    : null;
+  if (domVerb) {
+    return sendMessageWithRetry(tabId, {
+      action: 'executeAction', tool: domVerb, params: params || {}
+    });
+  }
+
   // Attach only after the caller owns the per-tab lease. Internal warm
   // attachments may be released, but external debugger owners are preserved.
   async function attachDebugger() {

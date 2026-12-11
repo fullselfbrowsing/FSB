@@ -108,6 +108,9 @@ final class MCPSocketSession: NSObject, URLSessionWebSocketDelegate {
         var request = URLRequest(url: url)
         if let origin { request.setValue(origin, forHTTPHeaderField: "Origin") }
         let task = session.webSocketTask(with: request)
+        // URLSession defaults to 1 MiB and rejects larger requests before the
+        // coordinator can split them into native-message chunks.
+        task.maximumMessageSize = NativeFraming.maxWebSocketMessageBytes
         self.task = task
         task.resume()
         pump()

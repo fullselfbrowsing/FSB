@@ -90,6 +90,29 @@ report["mcpFirstPollAfterReopen"] = firstPoll?["t"] as? String ?? "timeout"
 mcp.handleFrame(["v": NativeFraming.protocolVersion, "t": "frame", "seq": 4, "data": "after-reopen"])
 report["mcpAfterReopen"] = poll(mcp)
 
+// A message larger than URLSession's default 1 MiB must reach the native
+// chunking layer and reassemble byte-for-byte, without replacing the socket.
+let largePayload = String(repeating: "x", count: 1_100_000)
+mcp.handleFrame(["v": NativeFraming.protocolVersion, "t": "frame", "data": largePayload])
+var largeBuffers: [String: NativeFraming.ChunkBuffer] = [:]
+var largeResult: String?
+var chunkCount = 0
+for _ in 0..<10 {
+    guard let reply = waitFor({ done in mcp.handlePoll(waitMs: 1000) { done($0) } }) else { break }
+    if (reply["t"] as? String) == "closed" { break }
+    if (reply["t"] as? String) == "chunk" {
+        chunkCount += 1
+        if case .complete(let text) = NativeFraming.ingest(reply, into: &largeBuffers) {
+            largeResult = text
+            break
+        }
+    }
+}
+report["largePayloadMatches"] = largeResult == "mcp:" + largePayload
+report["largePayloadChunks"] = chunkCount
+mcp.handleFrame(["v": NativeFraming.protocolVersion, "t": "frame", "data": "after-large"])
+report["mcpAfterLarge"] = poll(mcp)
+
 mcp.handleClose(code: 1000, reason: "harness_done")
 relay.handleClose(code: 1000, reason: "harness_done")
 
