@@ -2,7 +2,7 @@
 
 Status: shipped on main
 
-**Off in Chrome while FSB runs MCP-only** ([decision 0029](../decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). The manifest declares no `side_panel`, the worker turns off open-on-click on every start, and clicking the toolbar icon opens the [control panel](control-panel.md) instead. The rest of this page describes the panel as it returns with the built-in autopilot.
+**Back on in Chrome with the rewritten autopilot** ([decision 0034](../decisions/0034-autopilot-back-on-in-chrome.md), which supersedes [0029](../decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). The manifest declares `side_panel` again and the worker sets open-on-click on every start. Wherever FSB runs MCP-only (Safari, or Chrome with `CHROME_BUILT_IN_AI` off), there is no panel and the toolbar icon opens the [control panel](control-panel.md).
 
 ## What it is
 

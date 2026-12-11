@@ -248,9 +248,9 @@ Rules: `@design-system/foundations/voice-and-copy.md`.
 FSB has no component library. The design tool's prototyping kit lives in `design-system/components/` for canvases only. `@design-system/components/README.md` maps each prototype to the shipped CSS class or Angular template and lists where they differ. The surfaces are documented one page each:
 
 - [showcase](design-system/surfaces/showcase.md)
-- [side panel](design-system/surfaces/side-panel.md), off in Chrome while FSB runs MCP-only ([decision 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md))
-- [popup](design-system/surfaces/popup.md), unreachable while FSB runs MCP-only
-- [control panel](design-system/surfaces/control-panel.md), which the toolbar icon opens while FSB runs MCP-only
+- [side panel](design-system/surfaces/side-panel.md), which the toolbar icon opens in Chrome ([decision 0034](design-system/decisions/0034-autopilot-back-on-in-chrome.md))
+- [popup](design-system/surfaces/popup.md)
+- [control panel](design-system/surfaces/control-panel.md), which the toolbar icon opens instead wherever FSB runs MCP-only (Safari)
 - [onboarding](design-system/surfaces/onboarding.md)
 - [overlays](design-system/surfaces/overlays.md)
 - [vault](design-system/surfaces/vault.md); its sheet asks for the fields a sign-in page shows, and only those a saved login lacks ([decision 0031](design-system/decisions/0031-login-fields-beyond-the-password.md))

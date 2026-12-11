@@ -1,6 +1,6 @@
 # 0029. Chrome runs MCP-only until the rewritten autopilot ships
 
-- Status: Accepted
+- Status: Superseded by 0034
 - Date: 2026-12-04
 
 ## Context and problem statement

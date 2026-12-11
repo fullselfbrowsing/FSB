@@ -7,7 +7,7 @@ Status: shipped on main
 The control panel is the extension's options page: provider setup, settings, the FSB vault ([vault.md](vault.md)), memory (past sessions, their recordings and learned memories), logs, help and a usage dashboard.
 
 - **Entry.** [`manifest.json`](../../extension/manifest.json) `options_page` points at [`control_panel.html`](../../extension/ui/control_panel.html).
-  - While FSB runs MCP-only ([decision 0029](../decisions/0029-chrome-mcp-only-until-autopilot-returns.md)), clicking the toolbar icon focuses the control panel tab, or opens one in that window (`FsbPlatform.openControlPanel()`).
+  - Wherever FSB runs MCP-only (Safari, or Chrome with `CHROME_BUILT_IN_AI` off; decisions [0029](../decisions/0029-chrome-mcp-only-until-autopilot-returns.md) and [0034](../decisions/0034-autopilot-back-on-in-chrome.md)), clicking the toolbar icon focuses the control panel tab, or opens one in that window (`FsbPlatform.openControlPanel()`). In Chrome as shipped it opens the [side panel](side-panel.md).
   - The settings buttons in the [side panel](side-panel.md) and [popup](popup.md) call `chrome.runtime.openOptionsPage()`.
   - [`sidepanel.js`](../../extension/ui/sidepanel.js) `openControlPanelSection()` opens one section by hash.
   - [`options.js`](../../extension/ui/options.js) `initializeSections()` reads `location.hash`, and `switchSection()` writes it back.

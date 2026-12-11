@@ -1,8 +1,13 @@
-// Chrome runs MCP-only while FsbPlatform.caps.builtInAI is false
-// (extension/utils/platform-adapter.js): no side panel, no popup chat and no
-// built-in autopilot, run_task included. The toolbar opens the Control Panel,
-// replay_session starts without the side panel's approval card, and an older
-// MCP server's card fill is approved in the Control Panel.
+// FSB runs MCP-only wherever FsbPlatform.caps.builtInAI is false
+// (extension/utils/platform-adapter.js): Safari always, and Chrome when
+// CHROME_BUILT_IN_AI is set to false (decision 0029; Chrome ships with it on
+// again since decision 0034). MCP-only means no side panel, no popup chat and
+// no built-in autopilot, run_task included. The toolbar opens the Control
+// Panel, replay_session starts without the side panel's approval card, and an
+// older MCP server's card fill is approved in the Control Panel.
+//
+// Unless a test says otherwise, "Chrome" below is Chrome with the switch off:
+// context() loads the adapter with CHROME_BUILT_IN_AI forced to false.
 //
 // Every gate is a guard that does nothing where FsbPlatform is undefined, so
 // the existing side panel and autopilot suites keep exercising those paths.
@@ -22,13 +27,16 @@ const test = require('node:test');
 const ROOT = path.join(__dirname, '..');
 const source = file => fs.readFileSync(path.join(ROOT, 'extension', file), 'utf8');
 function evaluate(ctx, file) { vm.runInContext(source(file), ctx, { filename: file }); }
-function context(chrome = {}, platform = 'chrome', extra = {}) {
+const SHIPPED_SWITCH = '\n  var CHROME_BUILT_IN_AI = true;\n';
+function context(chrome = {}, platform = 'chrome', extra = {}, { builtInAI = false } = {}) {
   const ctx = vm.createContext({
     chrome, __FSB_FORCE_PLATFORM__: platform, setTimeout, clearTimeout, setImmediate,
     URL, crypto: webcrypto, console, TextEncoder, TextDecoder, ...extra
   });
   ctx.self = ctx;
-  evaluate(ctx, 'utils/platform-adapter.js');
+  const adapter = source('utils/platform-adapter.js');
+  assert.ok(adapter.includes(SHIPPED_SWITCH), 'the adapter ships with the switch on');
+  vm.runInContext(adapter.replace(SHIPPED_SWITCH, '\n  var CHROME_BUILT_IN_AI = ' + builtInAI + ';\n'), ctx, { filename: 'utils/platform-adapter.js' });
   return ctx;
 }
 // A top-level declaration ends at the first line that starts with "}".
@@ -42,7 +50,12 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const background = source('background.js');
 const dispatcher = source('ws/mcp-tool-dispatcher.js');
 
-test('the switch is off on Chrome, and Safari never has built-in AI', () => {
+test('the switch is on in Chrome, off it refuses, and Safari never has built-in AI', () => {
+  const shipped = context({}, 'chrome', {}, { builtInAI: true });
+  assert.equal(shipped.FsbPlatform.id, 'chrome');
+  assert.equal(shipped.FsbPlatform.caps.builtInAI, true, 'Chrome ships with the built-in AI on');
+  assert.equal(shipped.FsbPlatform.isUnavailableSetting('apiKey'), false, 'and every setting editable');
+
   const chrome = context();
   assert.equal(chrome.FsbPlatform.id, 'chrome');
   assert.equal(chrome.FsbPlatform.caps.builtInAI, false);
@@ -59,7 +72,7 @@ test('the switch is off on Chrome, and Safari never has built-in AI', () => {
   assert.match(safari.FsbPlatform.aiUnavailable().error, /^Safari has no built-in Autopilot/);
 
   const adapter = source('utils/platform-adapter.js');
-  assert.match(adapter, /\n  var CHROME_BUILT_IN_AI = false;\n/, 'one constant turns the built-in AI back on');
+  assert.match(adapter, /\n  var CHROME_BUILT_IN_AI = true;\n/, 'one constant turns the built-in AI off again');
   assert.ok(!/\.storage\b/.test(adapter), 'the adapter never touches chrome.storage');
 });
 
@@ -76,10 +89,11 @@ test('only settings the built-in AI reads become read-only', () => {
   }
 });
 
-test('the manifest declares no side panel but keeps the APIs the worker still needs', () => {
+test('the manifest declares the side panel and the APIs the worker needs', () => {
   const manifest = JSON.parse(source('manifest.json'));
-  assert.equal(manifest.side_panel, undefined, 'Chrome lists no FSB side panel');
-  assert.equal(manifest.action.default_popup, undefined);
+  // Switching Chrome to MCP-only again also removes this entry (decision 0029).
+  assert.deepEqual(manifest.side_panel, { default_path: 'ui/sidepanel.html' }, 'Chrome lists the FSB side panel');
+  assert.equal(manifest.action.default_popup, undefined, 'the toolbar icon opens the side panel, not a popup');
   // sidePanel: the worker turns off the open-on-click setting Chrome saved for
   // earlier versions. offscreen: the Lattice host seals and verifies replays.
   assert.ok(manifest.permissions.includes('sidePanel'));
@@ -180,7 +194,7 @@ test('Incognito and regular clicks share the regular panel, including with only 
   assert.deepEqual(focused, [2, 2]);
 });
 
-test('every worker start turns off the side panel and its open-on-click', async () => {
+test('every worker start sets the side panel and its open-on-click to the switch', async () => {
   const calls = [];
   const ctx = context({
     sidePanel: {
@@ -192,6 +206,13 @@ test('every worker start turns off the side panel and its open-on-click', async 
   vm.runInContext(cut(background, 'async function fsbApplySidePanelAvailability() {'), ctx);
   await ctx.fsbApplySidePanelAvailability();
   assert.deepEqual(calls, [['behavior', false], ['options', false]]);
+  // With the switch on, as Chrome ships, every start turns them back on.
+  calls.length = 0;
+  const on = context({ sidePanel: ctx.chrome.sidePanel }, 'chrome', {}, { builtInAI: true });
+  on.automationLogger = { debug() {} };
+  vm.runInContext(cut(background, 'async function fsbApplySidePanelAvailability() {'), on);
+  await on.fsbApplySidePanelAvailability();
+  assert.deepEqual(calls, [['behavior', true], ['options', true]]);
   assert.ok(background.includes('\nfsbApplySidePanelAvailability();\n'), 'it runs at every worker start');
   const installed = background.slice(background.indexOf('chrome.runtime.onInstalled.addListener('));
   assert.ok(installed.includes('await fsbApplySidePanelAvailability();'), 'and again on install and update');

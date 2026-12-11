@@ -16,13 +16,13 @@
   // ---------------------------------------------------------------------------
   // The switch
   //
-  // Chrome runs MCP-only for now: no side panel, no popup chat and no built-in
-  // autopilot (run_task included), until the rewritten autopilot ships. To turn
-  // them back on, set this to true AND restore "side_panel" in manifest.json;
-  // background.js then sets the toolbar icon to open the side panel again.
-  // See design-system/decisions (Chrome MCP-only until the autopilot returns).
+  // On: Chrome has the side panel, the popup chat and the built-in autopilot
+  // (run_task included), now that the rewritten autopilot has shipped. To run
+  // Chrome MCP-only again, set this to false AND remove "side_panel" from
+  // manifest.json; background.js then points the toolbar icon at the Control
+  // Panel. See design-system/decisions (0029, then 0034). Safari is always off.
   // ---------------------------------------------------------------------------
-  var CHROME_BUILT_IN_AI = false;
+  var CHROME_BUILT_IN_AI = true;
 
   function api(scope) {
     var g = scope || globalScope;

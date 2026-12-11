@@ -43,6 +43,9 @@
       "128": "assets/icon128.png"
     }
   },
+  "side_panel": {
+    "default_path": "ui/sidepanel.html"
+  },
   "options_page": "ui/control_panel.html",
   "web_accessible_resources": [
     {
