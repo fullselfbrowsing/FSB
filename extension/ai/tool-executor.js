@@ -427,9 +427,9 @@ async function executeContentTool(tool, params, tabId) {
 
     // Normalize content script response into structured result.
     // Read-only tools (read_page, get_text, get_attribute, read_sheet) must
-    // report hadEffect=false even on success -- otherwise they reset
-    // stuck detection (see ai/agent-loop.js detectStuck) and the agent
-    // can loop indefinitely on read/narrate patterns without ever acting.
+    // report hadEffect=false even on success -- otherwise the autopilot reads
+    // them as a confirmed effect and clears its repeat counter (see count in
+    // ai/agent-loop-next.js), and MCP clients see an effect that never happened.
     const success = response && response.success !== false;
     const hadEffect = success && tool._readOnly !== true;
     return makeResult({
@@ -493,8 +493,8 @@ async function executeCdpTool(tool, params, tabId, cdpHandler) {
   }
 
   try {
-    // scroll_at asks where the wheel tick left the view; stuck detection uses
-    // it to tell a tick that moved something from one that did not.
+    // scroll_at asks where the wheel tick left the view, so the caller can
+    // tell a tick that moved something from one that did not.
     const cdpParams = tool._cdpVerb === 'cdpScrollAt'
       ? Object.assign({}, params, { reportPosition: true })
       : params;

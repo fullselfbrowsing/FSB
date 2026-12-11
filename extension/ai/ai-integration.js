@@ -4183,7 +4183,7 @@ CAPTCHA present: ${domState.captchaPresent || false}`;
         const requestBody = await this.provider.buildRequest(prompt, {});
         // AL-13/XS-06 fix: Ensure max_tokens is set to prevent xAI defaulting to
         // a tight internal limit (~87 tokens/iter) that truncates tool responses.
-        // The tool_use path (agent-loop.js callProviderWithTools) sets max_tokens: 4096.
+        // The tool_use path (loop-provider.js callProviderWithTools) sets max_tokens: 4096.
         // The CLI path must match to prevent truncated responses.
         if (!requestBody.max_tokens) {
           requestBody.max_tokens = 4096;
@@ -4245,7 +4245,7 @@ CAPTCHA present: ${domState.captchaPresent || false}`;
         { role: 'user', content: userPrompt }
       ],
       temperature: 0.1,
-      // Phase 183: Aligned with agent-loop.js callProviderWithTools (4096 for xAI compatibility)
+      // Phase 183: Aligned with loop-provider.js callProviderWithTools (4096 for xAI compatibility)
       max_tokens: 4096
     };
     

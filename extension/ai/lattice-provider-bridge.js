@@ -4,9 +4,9 @@
  * SW-side counterpart to the offscreen `lattice-provider-execute` handler
  * shipped in Plan 06-01 (extension/offscreen/lattice-host.js). This module
  * wraps chrome.runtime.sendMessage to that handler and unwraps the response
- * envelope into the legacy raw HTTP body shape that
- * extension/ai/agent-loop.js's downstream consumers in tool-use-adapter.js
- * expect (per RESEARCH Section 2).
+ * envelope into the legacy raw HTTP body shape that the autopilot's
+ * consumers in tool-use-adapter.js expect (extension/ai/loop-provider.js
+ * calls it; per RESEARCH Section 2).
  *
  * Locked decisions (CONTEXT.md):
  *   Q1: handler uses return true + sendResponse (request-response); bridge
