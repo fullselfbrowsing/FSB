@@ -8,7 +8,8 @@
     "cdp": "https://developer.chrome.com/blog/remote-debugging-port",
     "fuse": "https://github.com/fusengine/fuse-browser/blob/main/ROADMAP.md",
     "banner": "https://github.com/BannerBye/BannerBye/blob/HEAD/src/lib/cmp/trustarc.ts",
-    "webbrain": "https://github.com/webbrain-one/webbrain/pull/67"
+    "webbrain": "https://github.com/webbrain-one/webbrain/pull/67",
+    "hermes": "https://github.com/ivcained/surp-router/blob/a9cc408f1e55cbeab14d469c16c1de6e135f5ccb/features_page.py#L228-L231"
   },
   "permissions": [
     "activeTab",

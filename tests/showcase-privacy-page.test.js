@@ -45,12 +45,22 @@ test('the short current policy has navigable sections and stable public bookmark
   assert.ok(history);
   const body = html.slice(0, history.index);
   const wordCount = prose(body.replace(/<!--[\s\S]*?-->/g, '')).split(/\s+/).length;
-  assert.ok(wordCount >= 800 && wordCount <= 1200, 'current policy length: ' + wordCount);
+  // Include the distinct diagnostics retention and hosting disclosure in the current policy.
+  assert.ok(wordCount >= 800 && wordCount <= 1300, 'current policy length: ' + wordCount);
   assert.match(html, /class="privacy-callout"[^>]*>\s*<h2[^>]*>TL;DR<\/h2>\s*<p[^>]*i18n="@@privacy\.current\.overview"/);
   assert.match(current('overview'), /encrypted vault stays in your browser/i);
   assert.match(current('overview'), /never uploads your browsing history or saved session logs to its servers/i);
   assert.match(current('overview'), /provider or connected agent.*screenshots/i);
   assert.match(current('overview'), /by default.*Advanced Settings/);
+});
+
+test('failure diagnostics disclose scope, controls, retention and the hosting boundary', () => {
+  const counts = live.get('privacy.failures.counts');
+  assert.match(counts, /on by default.*Advanced Settings.*usage reporting also stops diagnostics/);
+  assert.match(counts, /daily counts for 90 days/);
+  assert.match(counts, /excludes.*tool inputs.*raw errors and identifiers/);
+  assert.match(live.get('privacy.failures.hosting'), /Fly\.io.*client IP addresses.*sampled troubleshooting traces for up to 60 days/);
+  assert.match(html, /href="https:\/\/fly\.io\/legal\/security-questionnaire\/"/);
 });
 
 test('task data, memory, and microphone disclosures name the recipients', () => {
@@ -108,7 +118,9 @@ test('usage reports disclose the installation ID, coarse region, public totals, 
     assert.ok(excluded.includes(field), 'Missing usage exclusion: ' + field);
   }
   assert.match(current('region'), /IP address.*city, state or province, and country.*DB-IP.*hash salted daily.*discards the address.*five installations/);
-  assert.match(current('retention'), /7 days.*365 days.*indefinitely/);
+  assert.match(current('retention'), /Raw events expire after 7 days\./);
+  assert.match(current('retention'), /daily totals for each installation.*approximate region.*indefinitely unless you request erasure/i);
+  assert.match(current('retention'), /Public totals across installations are kept indefinitely/);
   assert.match(current('optout'), /Control Panel.*Advanced Settings.*Send anonymous usage data/);
   assert.match(current('erase'), /Chrome DevTools.*local storage.*fsbInstallUuid.*<your-uuid>/);
   const command = [...live].find(([id]) => id.startsWith('PRIVACY_TELEMETRY_ERASE_CURL'))[1]
@@ -147,9 +159,13 @@ const snapshot = messages(november).filter(([id]) => id !== 'privacy.archive.nov
 const hashes = {
   es: '1026b1b1e75fa8bd2ef00ddc4664fb389f70f70b950322b074845ceed09aec90',
   de: 'e5d22ba39ac857a7ee9731e037da1c74fa5da17125ff272c4b3f7484ac7eebf4',
+  fr: '03b6b6d054eb8020fce55ff3ae8f666302219dd6b1cd837dcc4e77620c7dab1b',
   'pt-BR': '2cf4d927f65e650a59cdb93b3e25417c03f21e033c076f626ed4b0521cb2ae17',
   id: '027dd7e4409492123e26fc73d189430dbf51742113772223760b918a2e3ff29c',
+  vi: '21f8a8126a9ea829bc9130d6e63af7ec89a4f9c4d41f8c14e1c73b795d2a4674',
   ru: '2af21b34942ab74bc7b64f93ec4498889c55d2d51a07bcf3586c9dcc8b920a88',
+  he: '3abdc8d3668d741bca294500792e54bbc1868221396f2bd9d64f3c5296481cd3',
+  ar: '6d0419e6b17e9681d5324757b54bf3b6ca4a56ba63d6cdc1b52563cb7e713481',
   ja: 'aec9ba28d6676289e5fdf73f3b1d090b31286b7cf7bfc12375454d3efc7d6f99',
   ko: 'e9eb633a4a4e2e3da751e47c3fe9313a629e0524fd022d9aa4d2688b128f0a13',
   'zh-CN': '674dd17e5ded6770fc04a6728e6bc8d8e2689128f8d4e2093c4b994a351cbbce',

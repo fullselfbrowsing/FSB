@@ -225,7 +225,8 @@
     var title = (history && history.task) || say('unknownTask');
     var live = row.status === store.STATUS_RECORDING;
     var link = card.link;
-    link.href = 'recording-player.html?session=' + encodeURIComponent(row.historySessionId);
+    // Picking a card is a request to watch it, so the next session starts playing.
+    link.href = 'recording-player.html?session=' + encodeURIComponent(row.historySessionId) + '&autoplay=1';
     link.textContent = link.title = title;
     link.setAttribute('aria-describedby', card.duration.id + ' ' + card.meta.id + (row.truncated ? ' ' + card.cut.id : ''));
     card.duration.textContent = live ? say('recording') : lib.clock(lib.recordingDuration(row));

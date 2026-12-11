@@ -9,6 +9,7 @@ export interface MCPMessage {
 }
 
 export type MCPMessageType =
+  | 'mcp:task-accounting'
   | 'mcp:start-automation'    // Autopilot: run a task
   | 'mcp:stop-automation'     // Cancel running task
   | 'mcp:get-status'          // Query task status

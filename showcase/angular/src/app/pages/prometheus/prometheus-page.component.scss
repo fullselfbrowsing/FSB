@@ -87,6 +87,11 @@
   line-height: 1;
 }
 
+/* The PM mark is a logo: its letters keep their order on a right-to-left page. */
+:host-context([dir='rtl']) .pr-mark {
+  direction: ltr;
+}
+
 .letters {
   align-items: baseline;
   display: flex;
@@ -124,6 +129,11 @@
 .pr-arrow {
   font-size: 1.05em;
   line-height: 1;
+}
+
+/* "Back" points against the line of reading, so right on a right-to-left page. */
+:host-context([dir='rtl']) .pr-arrow {
+  transform: scaleX(-1);
 }
 
 .pr-ghlink {
@@ -309,6 +319,12 @@
   justify-content: center;
   margin: 50px 0 0;
   width: 100%;
+}
+
+/* Days : hours : minutes : seconds is a clock reading, and clocks read left to right on
+   a right-to-left page too. */
+:host-context([dir='rtl']) .pr-count {
+  direction: ltr;
 }
 
 .pr-unit {
@@ -546,7 +562,7 @@
     align-items: flex-start;
     font-size: 0.8rem;
     padding: 0 8px;
-    text-align: left;
+    text-align: start;
   }
 
   .pr-footnote {

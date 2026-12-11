@@ -445,7 +445,7 @@ body {
   line-height: 1.3;
 }
 
-.rp-duration { right: var(--fsb-space-1); bottom: var(--fsb-space-1); font-variant-numeric: tabular-nums; }
+.rp-duration { inset-inline-end: var(--fsb-space-1); bottom: var(--fsb-space-1); font-variant-numeric: tabular-nums; }
 .rp-duration.is-live::before {
   content: '';
   display: inline-block;
@@ -456,7 +456,7 @@ body {
   background: var(--fsb-primary);
   vertical-align: middle;
 }
-.rp-cut { left: var(--fsb-space-1); top: var(--fsb-space-1); }
+.rp-cut { inset-inline-start: var(--fsb-space-1); top: var(--fsb-space-1); }
 .rp-cut[hidden] { display: none; }
 .rp-session-title {
   color: inherit;
@@ -541,8 +541,8 @@ body {
 }
 .rp-player:fullscreen .rp-tabs {
   top: var(--fsb-space-3);
-  left: var(--fsb-space-3);
-  right: calc(44px + var(--fsb-space-6));
+  inset-inline-start: var(--fsb-space-3);
+  inset-inline-end: calc(44px + var(--fsb-space-6));
   max-height: 40%;
   overflow-y: auto;
 }
@@ -577,7 +577,7 @@ body {
 .rp-player:fullscreen .rp-speed:focus-visible,
 .rp-player:fullscreen .rp-btn:focus-visible,
 .rp-player:fullscreen .rp-chip:focus-visible { outline: 2px solid var(--fsb-primary); outline-offset: -2px; }
-.rp-player:fullscreen .rp-fs-top { display: inline-flex; position: absolute; top: 6px; right: 6px; }
+.rp-player:fullscreen .rp-fs-top { display: inline-flex; position: absolute; top: 6px; inset-inline-end: 6px; }
 .rp-player:fullscreen .rp-fs-top::before {
   border: 0;
   background: color-mix(in srgb, var(--fsb-surface-ink) 60%, transparent);
@@ -653,6 +653,16 @@ body {
   .rp-speed-control { justify-self: end; }
   .rp-player:fullscreen { --rp-bar-height: calc(88px + var(--fsb-space-5)); }
 }
+
+/* Right to left (Hebrew). The page mirrors, but the transport bar keeps
+   media order: play, seek and the action ticks run left to right, as in
+   any media player (the ticks are placed with style.left). Site names and
+   tool names read left to right; the agent's caption takes the direction
+   of its own script. The full-screen card stands in for FSB's status
+   pill, which keeps its corner in every language, so it stays physical. */
+[dir="rtl"] .rp-transport { direction: ltr; }
+[dir="rtl"] :is(.rp-poster-site, .rp-meta-site, .rp-caption-tool) { direction: ltr; unicode-bidi: isolate; }
+[dir="rtl"] :is(.rp-caption-text, .rp-fs-detail) { unicode-bidi: plaintext; }
 
 @media (prefers-reduced-motion: reduce) {
   .rp-switch-track,

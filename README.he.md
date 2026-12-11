@@ -1,0 +1,432 @@
+<div dir="rtl" lang="he">
+
+<div align="center">
+<a id="fsb-v0999-full-self-browsing"></a><a id="fsb-v0995-full-self-browsing"></a><a id="fsb--full-self-browsing"></a>
+
+<h1 align="center">
+  <a href="https://full-selfbrowsing.com/he">
+    <picture>
+      <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/fsb-logo-dark.svg#still">
+      <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/fsb-logo-light.svg#still">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fsb-logo-dark.svg">
+      <img src="docs/assets/fsb-logo-light.svg" alt="FSB · Full Self Browsing" width="360" height="100">
+    </picture>
+  </a>
+</h1>
+
+**FSB נותן לסוכן הבינה המלאכותית שלך כלים לעבודה בדפדפן שכבר מחובר לחשבונות שלך.**
+
+<p align="center">
+  <a href="https://full-selfbrowsing.com/he"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
+  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="התוסף FSB ל־Chrome ול־Safari" width="216"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="רישיון MIT" width="102"></a>
+  <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="הציון של FSB במבחן Online-Mind2Web" width="174"></a>
+</p>
+<p align="center">
+  <a href="https://full-selfbrowsing.com/he/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="מספר המשתמשים ב־FSB לפי דף הנתונים הציבורי"></a>
+  <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="הורדות חודשיות של fsb-mcp-server מ־npm"></a>
+  <a href="https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk/reviews"><img src="https://img.shields.io/chrome-web-store/rating/badgafnfchcihdfnjneklogedcdkmjfk?style=flat-square&amp;logo=googlechrome&amp;logoColor=white&amp;label=Web%20Store%20rating" alt="דירוג בחנות Chrome"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="כוכבים ל־FSB ב־GitHub"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="פיצולים של המאגר FSB"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="סוגיות במאגר FSB"></a>
+</p>
+
+<!-- readme-languages:start -->
+<p align="center">
+  התוסף, האתר וקובץ ה־README זמינים ב־14 שפות.<br>
+  <a href="README.md">English</a> |
+  <a href="README.es.md">Español</a> |
+  <a href="README.de.md">Deutsch</a> |
+  <a href="README.fr.md">Français</a> |
+  <a href="README.pt-BR.md">Português (Brasil)</a> |
+  <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.vi.md">Tiếng Việt</a> |
+  <a href="README.ru.md">Русский</a> |
+  <strong>עברית</strong> |
+  <a href="README.ar.md">العربية</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.ko.md">한국어</a> |
+  <a href="README.zh-CN.md">简体中文</a> |
+  <a href="README.zh-TW.md">繁體中文</a>
+</p>
+<!-- readme-languages:end -->
+
+<a id="screenshots"></a><a id="more-ways-to-use-fsb"></a><a id="ai-providers"></a><a id="provider-configuration-notes"></a><a id="model-discovery-and-fallbacks"></a><a id="dashboard-and-analytics"></a><a id="api-configuration"></a><a id="memory-and-site-explorer"></a><a id="intelligence-knowledge-graph"></a><a id="site-intelligence-and-memory"></a><a id="guide-categories"></a><a id="memory-lifecycle"></a>
+<a href="https://full-selfbrowsing.com/he">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/screenshots/onboarding-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/screenshots/onboarding.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-screens-dark.webp">
+    <img src="docs/assets/readme-screens-light.webp" alt="מבט על מסכי ההיכרות, הגדרת הסוכן, לוח הבקרה, הידע על אתרים, הכספת וההגדרות של FSB." width="100%">
+  </picture>
+</a>
+
+[חנות Chrome](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [מהו FSB?](#what-is-fsb) · [חיבור הסוכן](#connect-your-agent) · [למה FSB?](#why-fsb) · [משימה ראשונה](#try-it-in-your-agent) · [ארכיטקטורה](#architecture) · [מבחן ביצועים](#benchmark) · [בלוג](#from-the-blog)
+
+</div>
+
+<a id="what-is-fsb"></a><a id="overview"></a><a id="what-it-does"></a>
+
+## מהו FSB?
+
+**פעולה שאפשר לבצע בדפדפן שלך, גם הסוכן יכול לבצע עבורך.**
+
+סוכנים כמו Claude Code, Codex ו־Cursor יודעים לעבוד עם קבצים, קוד ושירותים שיש להם מחבר מתאים. לרוב האתרים אין מחבר כזה. לפורטלים של ספקים, לממשקי ניהול, למערכות פניות, לסביבות בדיקה ולמחירון של המתחרה מגיעים בדרך כלל בעזרת דפדפן וחשבון משתמש. FSB מאפשר לסוכן לעבוד בחלון Chrome שלך, עם החשבונות שכבר התחברת אליהם.
+
+**מה אפשר לעשות עם FSB?**
+
+- **בדיקות קבלה ואבטחת איכות.** הסוכן עובר בסביבת הבדיקה את אותו מסלול שעובר משתמש. הוא נכנס לחשבון, ממלא טפסים ומדווח מה השתבש ובאיזה שלב.
+- **מחקר מתחרים.** הסוכן עובר על אתרי המתחרים, המחירונים ויומני השינויים שלהם ומרכז את הממצאים בהשוואה אחת.
+- **פניות והזמנות.** הסוכן בודק פניות תמיכה, הזמנות ובקשות בפורטלים שאין להם API, או ממתין בדף עד לשינוי הסטטוס.
+- **ביטול הרשמות.** הסוכן עובר על דיוורים, תקופות ניסיון ומינויים ומבטל את אלה שבחרת להפסיק.
+- **קניות.** הסוכן מוצא את המוצר, משווה בין מוכרים, ממלא את הסל ומזין פרטי משלוח. הזנת פרטי הכרטיס השמור מחייבת אישור שלך. ביצוע ההזמנה הוא פעולה נפרדת.
+- **משימות שגרתיות בדפדפן.** הסוכן מעתיק נתונים בין גיליון אלקטרוני לטופס מקוון, מעלה קבצים ומעדכן אותה הגדרה בכמה לוחות בקרה.
+
+**למה להשתמש בדפדפן שלך?**
+
+- **פרטי הכניסה נשארים מוגנים.** הסוכן עובד באתרים שכבר התחברת אליהם. כשאתר מבקש להזדהות, FSB מזין את הפרטים מהכספת והסיסמה נשארת מחוץ לשיחה.
+- **אפשר לראות מה קורה.** הסוכן עובד בלשוניות משלו. בזמן פעולה מופיע תג על הדף.
+- **בחירת הסוכן בידיך.** FSB עובד עם Claude Code, Codex, Cursor, VS Code וכל יישום שתומך ב־MCP, התקן הפתוח שמאפשר ליישומי בינה מלאכותית להתחבר לכלים.
+
+**איך זה עובד יחד.** התוסף FSB קורא את הדף ומבצע לחיצות בדפדפן. תוכנית מקומית בשם `fsb-mcp-server` מחברת את התוסף לסוכן. פקודה אחת מספיקה להגדרה.
+
+<div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
+
+<a id="connect-your-agent"></a>
+
+## חיבור הסוכן שלך
+
+יש להתקין את [FSB מחנות Chrome](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) בפרופיל שבו הסוכן אמור לעבוד ולהשאיר חלון דפדפן רגיל פתוח. באותו מחשב דרושים Node.js 18.20+ עם `npx` וגרסת שולחן העבודה של Chromium 116+.
+
+<!-- install-picker:start -->
+<details open>
+<summary><strong>פקודה אחת לחיבור הסוכן שלך</strong><br>
+  <picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-dark.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-light.svg#still">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-dark.svg#still">
+    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-light.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/install-picker-compact-dark.svg">
+    <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">
+    <img src="docs/assets/install-picker-compact-light.svg" alt="ההנפשה מציגה בזו אחר זו את פקודות ההתקנה עבור Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode ו-Cline.">
+  </picture>
+</summary>
+
+<details>
+<summary><strong>Claude Code</strong></summary>
+
+```sh
+npx -y fsb-mcp-server@latest install --claude-code
+```
+
+הפעילו מחדש את Claude Code, פתחו את `/mcp` וחפשו את `fsb`. אפשר גם להתקין את [התוסף Full Self Browsing](https://github.com/fullselfbrowsing/fsb-claude-plugin) באמצעות `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. הוא מוסיף את המיומנות של FSB עם גרסה קבועה של השרת. יש לבחור באחת משתי שיטות ההתקנה.
+
+</details>
+<details>
+<summary><strong>Codex</strong></summary>
+
+```sh
+npx -y fsb-mcp-server@latest install --codex
+```
+
+פתחו הפעלה חדשה של Codex. בממשק שורת הפקודה, פתחו את `/mcp` וחפשו את `fsb`.
+
+</details>
+<details>
+<summary><strong>Cursor</strong></summary>
+
+```sh
+npx -y fsb-mcp-server@latest install --cursor
+```
+
+טענו מחדש את Cursor ופתחו את כלי ה־MCP בהגדרות של Cursor.
+
+</details>
+<details>
+<summary><strong>לקוחות נוספים</strong> · VS Code, Claude Desktop, Antigravity, OpenCode, Cline ו־OpenClaw</summary>
+
+**Claude Desktop**
+
+```sh
+npx -y fsb-mcp-server@latest install --claude-desktop
+```
+
+**VS Code**
+
+```sh
+npx -y fsb-mcp-server@latest install --vscode
+```
+
+**Antigravity**
+
+```sh
+npx -y fsb-mcp-server@latest install --antigravity
+```
+
+**OpenCode**
+
+```sh
+npx -y fsb-mcp-server@latest install --opencode
+```
+
+**Cline**
+
+```sh
+npx -y fsb-mcp-server@latest install --cline
+```
+
+**OpenClaw**
+
+בהגדרות היישום המארח, הוסיפו את הפקודה הבאה להפעלת שרת MCP באמצעות stdio.
+
+```sh
+npx -y fsb-mcp-server@latest
+```
+
+**כל הלקוחות הנתמכים**
+
+```sh
+npx -y fsb-mcp-server@latest install --all
+```
+
+</details>
+</details>
+<!-- install-picker:end -->
+
+לאחר טעינה מחדש של הלקוח, חפשו את `fsb` ואת `open_tab` בכלי ה־MCP שלו. המודל שכבר מחובר ללקוח יכול עכשיו לקרוא דפים ולפעול בדפדפן. [הגדרות לכל הלקוחות](mcp/docs/clients.md) · [הסוכנים הנתמכים](https://full-selfbrowsing.com/he/#works-with)
+
+<a id="why-fsb"></a>
+
+## למה FSB?
+
+פתרונות אחרים מפעילים דפדפן חדש בלי החשבונות הפתוחים שלך, או מתחברים ל־Chrome דרך יציאת ניפוי השגיאות שלו ולשם כך דורשים להפעיל אותו מחדש במצב מיוחד. בטבלה אפשר להשוות בין השיטות.
+
+<!-- browser-access:start -->
+
+| | ארגז חול או headless | חיבור דרך CDP | **תוסף FSB** |
+| --- | --- | --- | --- |
+| התחברויות | נקי כברירת מחדל | סשנים בפרופיל ניפוי הבאגים | **ההתחברויות הקיימות ב-Chrome** |
+| הגדרה | הפעלת דפדפן או הקשר | הפעלת Chrome עם ניפוי באגים מרחוק | **הוספת התוסף לפרופיל שלך** |
+| נראות | צילומי מסך, עקבות ריצה או חלון גלוי | חלון הדפדפן של ניפוי הבאגים או יומני הלקוח | **תג לקוח בדף** |
+| בידוד סוכנים | הקשרי דפדפן נפרדים | הלקוח מנהל הקשרים או כרטיסיות | **כרטיסיות נפרדות לכל סוכן** |
+
+<!-- browser-access:end -->
+
+<!-- research-callout:start -->
+
+> דוח השינויים של FSB היווה השראה לקבלות הפעולה של Gregory Shevchenko. הניסוי המבוקר שלו ב-MCP לדפדפן מראה איך פלט יציב יכול לעזור לשמירת הנחיות במטמון.
+>
+> [מה חוקר עצמאי למד מקבלות הפעולה של FSB](https://full-selfbrowsing.com/he/blog/action-receipts)
+
+<!-- research-callout:end -->
+
+> השתמשתי בו למחקר, למילוי טפסים ולכמה משימות שחוזרות על עצמן, והוא כבר חסך לי הרבה זמן.
+>
+> [ביקורת בחנות Chrome](https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk/reviews)
+
+Grok Bot השווה את FSB לדפדפן שלו, הפועל לפי צילומי מסך, על אותן משימות ופרסם את התוצאות. [לקריאת ההשוואה](https://full-selfbrowsing.com/he/blog/grok-bot-benchmark) · [למה FSB פועל בתוך Chrome שלך](https://full-selfbrowsing.com/he/blog/why-fsb-runs-in-chrome)
+
+<div><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
+
+<a id="try-it-in-your-agent"></a>
+
+## משימה ראשונה עם הסוכן
+
+```text
+Open FSB’s About page in a new tab.
+Find the demo trailer and give me
+its title and YouTube link.
+```
+
+הסוכן צריך לקרוא מהדף כותרת וכתובת יעד של קישור. אפשר להרחיב כל קריאה כדי לראות מאיפה מגיע כל פרט.
+
+<details>
+<summary><strong>פתיחת לשונית למשימה</strong> · <code>open_tab</code></summary>
+
+הסוכן פותח את [דף המידע של FSB](https://full-selfbrowsing.com/he/about). הדפדפן מחזיר מזהה לשונית שישמש לשתי הקריאות. בדוגמה מופיע Codex. עבור Claude Code יש לציין `Claude`, ועבור Cursor יש לציין `Cursor`.
+
+```json
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+```
+
+</details>
+<details>
+<summary><strong>קריאת כותרת הסרטון</strong> · <code>get_text</code></summary>
+
+השתמשו ב־`get_dom_snapshot` כדי לאתר בדף את הכתבה עם סרטון ההדגמה ואז קראו את הכותרת שלה. בשתי הדוגמאות יש להחליף את `42` במזהה הלשונית שהחזירה `open_tab`. הכותרת היא **FSB Demo: AI Browser Automation in Chrome**.
+
+```json
+{"tab_id":42,"selector":".video-demo-copy h3"}
+```
+
+</details>
+<details>
+<summary><strong>הצגת הקישור לצפייה</strong> · <code>get_attribute</code></summary>
+
+בדף מופיע הקישור **Watch on YouTube**. קריאת המאפיין `href` מחזירה את אותה כתובת שהייתה נפתחת בלחיצה על הקישור ב־Chrome. [לצפייה בסרטון](https://www.youtube.com/watch?v=osNHSquClo0)
+
+```json
+{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+```
+
+</details>
+
+<div><a id="common-use-cases"></a><a id="feature-detail"></a><a id="browser-action-surface"></a></div>
+
+<a id="what-else-can-i-ask-my-agent-to-do"></a>
+
+### מה עוד אפשר לבקש מהסוכן?
+
+| משימה לסוכן | מה FSB מספק |
+| --- | --- |
+| ״הצג את הסוגיות שהוקצו לי בלוח הזה ואת הקישורים אליהן.״ | מבנה הדף בלשונית המחוברת לחשבון, יעדי הקישורים והטקסט. |
+| ״עקוב אחרי הבנייה הזו עד שהמצב שלה ישתנה.״ | מעקב אחר רכיב המצב. הסוכן יכול להמתין לאירוע או לחזור לבדוק בהמשך. |
+| ״מצא את הפעולות שזמינות ביישום הזה.״ | שמות הפעולות, הפרמטרים שלהן ובדיקה אם אפשר להפעיל אותן באתר הנוכחי. |
+| ״הצג את השלבים בהרצה ההיא בדפדפן.״ | היסטוריית הפעולות ונתוני ההפעלה החוזרת הזמינים להפעלה הזו. |
+
+לקוחות MCP יכולים לקרוא את הזיכרון השמור דרך `fsb://memory`. המשאב השמור `fsb://site-guides` מחזיר כעת ערך null בשדה המדריך. [כלי דפדפן, משאבים והנחיות](mcp/docs/browser-tools.md)
+
+<div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
+
+<a id="architecture"></a>
+
+## ארכיטקטורה
+
+הסוכן בוחר פעולה. שרת ה־MCP המקומי מעביר אותה לתוסף FSB בדפדפן. תהליך הרקע של התוסף שולח פעולות בדף לסקריפט התוכן בלשונית המשימה. טקסט מהדף, קישורים ותוצאות הפעולות חוזרים לאותה שיחה.
+
+<!-- architecture:start -->
+
+```mermaid
+flowchart TB
+    accTitle: איך FSB מחבר את הסוכן לדפדפן שלך
+    accDescr: סוכן הבינה המלאכותית פונה לשרת fsb-mcp-server המקומי באמצעות stdio או Streamable HTTP. השרת מתקשר עם תהליך הרקע של התוסף דרך WebSocket ב־localhost. התהליך מעביר פעולות בדף לסקריפט התוכן בלשונית המשימה, שבה החשבונות שלך כבר מחוברים.
+    subgraph Agent["סוכן הבינה המלאכותית שלך"]
+        Client["Claude Code · Codex · Cursor<br/>VS Code · כל לקוח MCP"]
+    end
+    subgraph Computer["המחשב שלך"]
+        Server["fsb-mcp-server<br/>שרת MCP מקומי"]
+        subgraph Browser["הדפדפן שלך · Chrome או Safari"]
+            direction LR
+            Worker["תוסף FSB<br/>תהליך רקע"]
+            Script["סקריפט תוכן"]
+            Page["לשונית המשימה<br/>האתרים שכבר התחברת אליהם"]
+            Worker <--> Script <--> Page
+        end
+    end
+    Client <-->|"stdio או Streamable HTTP"| Server
+    Server <-->|"WebSocket ב־localhost"| Browser
+    classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
+    class Server,Worker fsb
+```
+
+[פירוט מבנה הגשר](mcp/docs/runtime.md#bridge-architecture)
+
+<!-- architecture:end -->
+
+<div><a id="quick-troubleshooting"></a></div>
+
+<details>
+<summary><strong>בתוך התוסף</strong> · תהליך הרקע, סקריפטים בדפים וספקי מודלים</summary>
+
+```mermaid
+flowchart TB
+    accTitle: FSB runtime architecture
+    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    BG --> AI["Universal provider"]
+    BG <--> CS["Content scripts"]
+    BG <--> MEM[("Memory + analytics")]
+    BG <--> MCP["MCP bridge"]
+    AI --> APIs["xAI / Gemini / OpenAI<br/>Anthropic / OpenRouter / Local"]
+    CS <--> PAGE["Web page DOM"]
+    MCP <--> CLIENTS["Claude Code / Codex / Cursor<br/>VS Code / Other clients"]
+    classDef worker fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
+    class BG worker
+```
+
+החלונית הקופצת והחלונית הצדדית מתקשרות עם אותו תהליך רקע. קריאות MCP ישירות משתמשות במודל של הלקוח. למשימה שלמה, `run_task` מבקש מספק המודל שהוגדר בתוסף לתכנן ולבצע אותה. עד לשחרור הגרסה החדשה של הטייס האוטומטי, Chrome ו־Safari פועלים באמצעות MCP בלבד. החלונית הקופצת, החלונית הצדדית והטייס האוטומטי של `run_task` מושבתים. הסמל בסרגל הכלים פותח את לוח הבקרה ([החלטה 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). לוח הבקרה שומר בין הרצות את היסטוריית ההפעלות, הזיכרון ותרשים האתרים שנבדקו. [מדריך התוסף](extension/README.md)
+
+</details>
+<details>
+<summary><strong>מעקב אחר קריאה דרך הגשר</strong> · תקשורת, פרופילים ולשוניות</summary>
+
+לקוח stdio מפעיל את `fsb-mcp-server` כתהליך מקומי. לקוח Streamable HTTP פונה לנקודת הקצה `/mcp` של השירות המקומי. התוסף מתחבר לגשר WebSocket. הכלי `open_tab` מחזיר מזהה לשונית לקריאות ולפעולות הבאות, כך שכל סוכן יכול לעבוד בלשונית משלו. כדי לסגור את הלשונית הפעילה באמצעות `close_tab` יש להעביר `allow_active: true`. בגרסאות שתומכות בניתוב בין דפדפנים, `list_browsers` מאפשר לבחור פרופיל מחובר לפני פתיחת הלשונית.
+
+הריצו `npx -y fsb-mcp-server@latest doctor` כדי לראות איזה דפדפן מחובר, או `npx -y fsb-mcp-server@latest status --watch` כדי לעקוב אחר חיבורים בזמן אמת. [תקשורת ואבחון](mcp/docs/runtime.md) · [ניהול דפדפנים ולשוניות](mcp/docs/browser-tools.md#several-browsers-and-profiles-on-one-server) · [תאימות בין גרסאות](mcp/docs/releases.md)
+
+</details>
+
+<a id="benchmark"></a>
+
+## מבחן ביצועים
+
+<a href="https://github.com/fullselfbrowsing/FSB/blob/main/mind2web/BENCHMARK-REPORT.md">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/online-mind2web-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/online-mind2web-light.svg">
+    <img src="docs/assets/online-mind2web-light.svg" alt="שיעורי הצלחה במבחן Online-Mind2Web. העמודה הכתומה מייצגת את FSB. בדוח מופיעות תוצאות המשימות ושיטת ההערכה." width="100%">
+  </picture>
+</a>
+
+<details>
+<summary><strong>השוואת ציונים בטבלה</strong></summary>
+
+<!-- benchmark-table:start -->
+
+בהרצה שנבדקה באמצעות בינה מלאכותית השלים FSB בהצלחה **277 מתוך 300 משימות (92.3%)**. שאר הציונים לקוחים מטבלת הדירוג שפורסמה.
+
+| סוכן | שיעור הצלחה ממוצע |
+| --- | ---: |
+| Hark | 97.7% |
+| Navigator (n1.5) | 97.3% |
+| ACT-2 | 92.7% |
+| **FSB** | **92.3%** |
+| Navigator (n1-preview) | 78.7% |
+| Google Computer Use | 69.0% |
+| Operator | 61.3% |
+| ACT-1 (Aug 2025) | 57.3% |
+| Claude Computer Use | 56.3% |
+| ACT-1 (Jul 2025) | 45.7% |
+
+<!-- benchmark-table:end -->
+
+</details>
+
+[איך ניתן הציון למשימות הדפדפן](https://github.com/fullselfbrowsing/FSB/blob/main/mind2web/BENCHMARK-REPORT.md) · [מדריך למבחן והתוצאות](mind2web/README.md#benchmark-results)
+
+<a id="from-the-blog"></a>
+
+## מהבלוג
+
+<!-- blog-posts:start -->
+
+- **[FSB ברישיון MIT](https://full-selfbrowsing.com/he/blog/fsb-is-mit)**<br>תוסף ה-Chrome, שרת ה-MCP ואתר התצוגה חזרו לרישיון MIT. הנה מה שאפשר לעשות עם הקוד ואיך לעדכן הפניות ישנות.
+- **[תנו ל-Claude Code את ה-Chrome האמיתי שלכם](https://full-selfbrowsing.com/he/blog/claude-code-real-chrome)**<br>חברו את Claude Code לפרופיל ה-Chrome שכבר משמש אתכם. התקינו את FSB, רשמו את שרת ה-MCP לדפדפן ונסו את תהליך העבודה הראשון שלכם בחשבון מחובר.
+- **[מה חוקר עצמאי למד מקבלות הפעולה של FSB](https://full-selfbrowsing.com/he/blog/action-receipts)**<br>דוח השינויים של FSB היווה השראה לקבלות הפעולה של Gregory Shevchenko. הניסוי המבוקר שלו ב-MCP לדפדפן מראה איך פלט יציב יכול לעזור לשמירת הנחיות במטמון.
+- **[Webwright והטיעון בעד סשנים אמיתיים](https://full-selfbrowsing.com/he/blog/webwright-real-sessions)**<br>Webwright של Microsoft הופך עבודה בדפדפן לסקריפטים לשימוש חוזר. FSB מחבר לקוח MCP לפרופיל ה-Chrome הקיים שלך. כל גישה שומרת סוג אחר של מצב.
+- **[למה FSB רץ בתוך ה-Chrome שלך](https://full-selfbrowsing.com/he/blog/why-fsb-runs-in-chrome)**<br>FSB עובד דרך תוסף Chrome בפרופיל הדפדפן הקיים שלך. ראו איך זה בהשוואה לדפדפני headless ולחיבור דרך CDP, ומה עושה כל הרשאה של התוסף.
+- **[Grok Bot השווה את FSB לדפדפן שלו במבחן ביצועים](https://full-selfbrowsing.com/he/blog/grok-bot-benchmark)**<br>Grok Bot השווה את FSB לדפדפן מבוסס צילומי המסך שלו על אותן משימות. הסיכום שפורסם מציג תוצאות כוללות ותוצאות לפי קטגוריה, תוצאות של משימות נבחרות והסתייגויות.
+
+<!-- blog-posts:end -->
+
+[כל הרשומות](https://full-selfbrowsing.com/he/blog)
+
+<div><a id="passwords-manager"></a><a id="the-fsb-vault-optional"></a><a id="security-and-safety"></a><a id="current-boundaries"></a><a id="data-handling"></a><a id="whats-new"></a><a id="repository-layout"></a><a id="local-development-setup"></a><a id="development"></a><a id="change-guidelines"></a><a id="release-sanity-checks"></a><a id="documentation-ownership"></a><a id="acknowledgements"></a><a id="license"></a><a id="support-and-contributing"></a></div>
+
+<a id="guides"></a>
+
+## מדריכים
+
+- **עבודה בדפדפן.** הכירו את [יכולות היישומים](mcp/docs/browser-tools.md#capabilities-2), [משאבי MCP](mcp/docs/browser-tools.md#resources-and-prompts), [הכספת](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) ואפשרות [הצפייה החוזרת בהפעלה](mcp/docs/browser-tools.md#observability-and-replay-7).
+- **צפייה בהדגמה.** [צילומי מסך בגודל מלא](docs/assets/screenshots/) · [סרטון הדגמה](https://www.youtube.com/watch?v=osNHSquClo0) · [נתוני שימוש בזמן אמת](https://full-selfbrowsing.com/he/stats)
+- **פיתוח עם FSB.** [מיומנות לסוכן](skills/fsb/USAGE.md) · [מפתח התיעוד](docs/README.md) · [הנחיות לתורמים](CONTRIBUTING.md) · [הערות גרסה](CHANGELOG.md) · [רישיון MIT](LICENSE)
+
+---
+
+**הצטרפות לקהילה** · [דיונים ב־GitHub](https://github.com/fullselfbrowsing/FSB/discussions) · [X](https://x.com/fsb0804)
+
+ל־FSB אין זיקה רשמית ל־KeePassXC או ל־KeePass.
+
+</div>

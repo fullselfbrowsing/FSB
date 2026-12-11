@@ -79,7 +79,7 @@ async function run() {
       assert.equal(out.isError, true);
       const text = out.content[0].text;
       assert.match(text, /^Detected: FSB vault/);
-      assert.ok(!/Page navigation|Refresh page state/.test(text), text);
+      assert.ok(!/Page navigation|Detected: Page state|Refresh page state/.test(text), text);
       assert.ok(text.includes(error), 'keeps the extension\'s reason');
       assert.match(code === 'vault_unlock_throttled' || code === 'vault_bad_pin' || code === 'payments_disabled' || code === 'payment_not_approved'
         ? nextAction(text) : text, advice);
@@ -202,12 +202,13 @@ async function run() {
     }).content[0].text;
     assert.match(text, /^Detected: FSB vault/);
     assert.match(nextAction(text), /Wait for the user to answer FSB on the page/);
-    assert.ok(!/Page navigation|Refresh page state/.test(text) && nextAction(text).endsWith(NEVER_IN_CHAT), text);
+    assert.ok(!/Page navigation|Detected: Page state|Refresh page state/.test(text) && nextAction(text).endsWith(NEVER_IN_CHAT), text);
     assert.deepEqual(tail(text), { errorCode: 'vault_sheet_open' });
   });
-  await check('non-vault errors keep their old wording', () => {
+  // The catch-all is labelled "Page state" since fsb-mcp-server 1.0.0.
+  await check('non-vault errors keep the catch-all wording', () => {
     const text = mapFSBError({ success: false, error: 'Something odd happened' }).content[0].text;
-    assert.match(text, /^Detected: Page navigation/);
+    assert.match(text, /^Detected: Page state/);
     assert.ok(!text.includes(NEVER_IN_CHAT));
   });
 

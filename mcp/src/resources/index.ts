@@ -106,7 +106,7 @@ export function registerResources(
     {
       title: 'Site Guides',
       description:
-        'All FSB site guide definitions with selectors and workflows for supported websites. Read this to use optimized selectors for known sites.',
+        'Reserved site guide resource. The extension currently returns a null guide.',
       mimeType: 'application/json',
     },
     async (uri) => {

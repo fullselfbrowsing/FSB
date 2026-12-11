@@ -111,4 +111,21 @@ else process.exit(1);
   const incomplete = spawnSync(process.execPath,
     [path.join(pkg, 'build/index.js'), 'install', '--claude-code', '--no-native-host'], { cwd: fixture, env, encoding: 'utf8' });
   assert.match(incomplete.stdout, /claude plugin install full-self-browsing --marketplace fullselfbrowsing\/fsb-claude-plugin/);
+
+  // Every other agent with a skills folder gets the plain skill from the same
+  // packaged copy. USERPROFILE keeps the run inside the fixture on Windows,
+  // where Node reads the home directory from it and never from HOME.
+  fs.mkdirSync(path.join(fixture, '.codex'), { recursive: true });
+  const agentSkill = path.join(fixture, '.agents/skills/fsb');
+  const codex = spawnSync(process.execPath,
+    [path.join(pkg, 'build/index.js'), 'install', '--codex', '--no-native-host'],
+    { cwd: fixture, env: { ...env, USERPROFILE: fixture }, encoding: 'utf8' });
+  assert.equal(codex.status, 0, codex.stdout + codex.stderr);
+  assert.match(codex.stdout, /Installed the FSB skill for Codex CLI/);
+  for (const name of docs) {
+    assert.deepEqual(fs.readFileSync(path.join(agentSkill, name)), fs.readFileSync(path.join(bundle, name)), name);
+  }
+  for (const name of manifests) {
+    assert.equal(fs.existsSync(path.join(agentSkill, name)), false, 'the plain skill carries no plugin file: ' + name);
+  }
 };

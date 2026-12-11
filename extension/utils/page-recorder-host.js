@@ -73,6 +73,8 @@
   var _pendingStarts = new Set();
   var _firstBatchWaiters = new Map(); // tabId -> Set of pending callbacks
   var _creating = new Map(); // correlation -> in-flight ensureRecording
+  var enterprise;
+  var captureEpoch = 0;
   var _enabled = true;
   var _mcpHistory = true;
   var _restorePromise = null;
@@ -104,6 +106,7 @@
     if (_restorePromise) return _restorePromise;
     _restorePromise = (async function () {
       var bootAt = now();
+      if (enterprise) await enterprise.ready;
       try {
         var api = chromeApi();
         if (api && api.storage && api.storage.session) {
@@ -117,12 +120,12 @@
           closeAbandonedLive(bootAt);
         }
         if (api && api.storage && api.storage.local) {
-          var settings = await api.storage.local.get([ENABLED_KEY, MCP_HISTORY_KEY]);
+          var settings = enterprise ? enterprise.current.values : await api.storage.local.get([ENABLED_KEY, MCP_HISTORY_KEY]);
           _enabled = !(settings && settings[ENABLED_KEY] === false);
           _mcpHistory = !(settings && settings[MCP_HISTORY_KEY] === false);
           // The worker may have stopped before an opt-out was mirrored to
           // session storage. Retire those tracks before a later opt-in.
-          if (!_enabled) await setEnabled(false);
+          if (!_enabled) await setEnabled(false, enterprise?.current.enabled ? 'enterprise-mode' : 'recording-disabled');
           else if (!_mcpHistory) await setMcpHistory(false);
         }
       } catch (error) {
@@ -298,7 +301,7 @@
   }
 
   function recordingEnabled(driver) {
-    return _enabled && (driver === 'autopilot' || _mcpHistory);
+    return !enterprise?.current?.enabled && _enabled && (driver === 'autopilot' || _mcpHistory);
   }
 
   function trackIsCurrent(rec, track) {
@@ -409,7 +412,7 @@
       // A recording closed because its history row rolled over stays closed:
       // reopening it would keep the old row's link and roll over again.
       if (reuse && !reuse.truncated && reuse.status === store().STATUS_FINISHED &&
-          reuse.endReason !== ROLLED_OVER &&
+          reuse.endReason !== ROLLED_OVER && reuse.endReason !== 'enterprise-mode' &&
           now() - (reuse.endedAt || 0) < REJOIN_WINDOW_MS) {
         row = await store().reopenRecording(reuse.id);
       }
@@ -518,6 +521,8 @@
     for (var i = 0; i < tabIds.length; i++) {
       var tabId = Number(tabIds[i]);
       if (_state.tabs[tabId] && _state.tabs[tabId].correlation === rec.correlation) {
+        var port = _ports.get(tabId);
+        if (port && (reason === 'enterprise-mode' || reason === 'recording-disabled')) port.stopped = true;
         sendToTab(tabId, { type: 'stop', reason: reason || 'finished' });
         delete _state.tabs[tabId];
       }
@@ -667,6 +672,7 @@
       tabId: tabId,
       documentId: sender.documentId || null,
       connectedTrack: connectedTrack && connectedTrack.track,
+      captureEpoch: captureEpoch,
       order: ++nextPortOrder,
       disconnected: false,
       recordingId: null,
@@ -692,6 +698,11 @@
     var m = message || {};
     try {
       await restored();
+      if (entry.stopped || entry.captureEpoch !== captureEpoch || enterprise?.current?.enabled) {
+        entry.stopped = true;
+        sendToPort(entry, { type: 'stop', reason: 'recording-disabled' });
+        return;
+      }
       switch (m.type) {
         case 'hello': await onHello(entry, m); break;
         case 'batch': await onBatch(entry, m); break;
@@ -898,8 +909,10 @@
 
   async function noteActionEnd(input) {
     var info = input || {};
+    var epoch = captureEpoch;
     try {
       await restored();
+      if (epoch !== captureEpoch || enterprise?.current?.enabled) return;
       if (!Number.isFinite(info.tabId)) return;
       if (!_enabled || (info.driver !== 'autopilot' && info.agentId && !_mcpHistory)) return;
       var correlation = correlationFor(info);
@@ -1045,13 +1058,13 @@
     }
   }
 
-  async function setEnabled(enabled) {
+  async function setEnabled(enabled, reason = 'recording-disabled') {
     _enabled = enabled !== false;
     if (_enabled) return;
-    cancelStarts(function () { return true; }, 'recording-disabled');
+    cancelStarts(function () { return true; }, reason);
     // Turning recording off stops every live recording and keeps what exists.
     var finishing = Object.values(_state.recordings).map(function (rec) {
-      return finalizeRecording(rec, 'recording-disabled');
+      return finalizeRecording(rec, reason);
     });
     await Promise.all([persistNow()].concat(finishing));
   }
@@ -1122,10 +1135,10 @@
 
   function onStorageChanged(changes, area) {
     if (area !== 'local' || !changes) return;
-    if (changes[ENABLED_KEY]) {
+    if (!enterprise && changes[ENABLED_KEY]) {
       restored().then(function () { return setEnabled(changes[ENABLED_KEY].newValue !== false); });
     }
-    if (changes[MCP_HISTORY_KEY]) {
+    if (!enterprise && changes[MCP_HISTORY_KEY]) {
       var mcpHistoryChange = changes[MCP_HISTORY_KEY];
       restored().then(function () { return setMcpHistory(mcpHistoryChange.newValue !== false); })
         .catch(function (error) { warn('MCP recording switch follow failed', error); });
@@ -1151,6 +1164,23 @@
     var api = chromeApi();
     if (!api || !api.runtime) return;
     _initialized = true;
+    enterprise = globalScope.FsbEnterpriseMode;
+    var policyChanges = restored();
+    enterprise?.subscribe(function (state, previous) {
+      if (state.enabled !== Boolean(previous?.enabled)) {
+        // Retire disconnected ports too: their message queues can outlive the tab.
+        captureEpoch++;
+        _pendingEnds.clear();
+      }
+      if (!previous) return;
+      var pageChanged = previous.values[ENABLED_KEY] !== state.values[ENABLED_KEY];
+      var mcpChanged = previous.values[MCP_HISTORY_KEY] !== state.values[MCP_HISTORY_KEY];
+      if (!pageChanged && !mcpChanged) return;
+      policyChanges = policyChanges.then(async function () {
+        if (pageChanged) await setEnabled(state.values[ENABLED_KEY], state.enabled ? 'enterprise-mode' : 'recording-disabled');
+        if (mcpChanged) await setMcpHistory(state.values[MCP_HISTORY_KEY]);
+      }).catch(function (error) { warn('recording policy update failed', error); });
+    });
     try { api.runtime.onConnect.addListener(onConnect); } catch (error) { warn('onConnect unavailable', error); }
     try { api.webNavigation.onCommitted.addListener(onCommitted); } catch (error) { warn('webNavigation unavailable', error); }
     try { api.tabs.onRemoved.addListener(onTabRemoved); } catch (error) { warn('tabs.onRemoved unavailable', error); }

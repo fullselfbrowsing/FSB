@@ -200,6 +200,11 @@
   line-height: 1;
 }
 
+/* The mark is a logo: its C and ring keep their order on a right-to-left page. */
+:host-context([dir='rtl']) .con-mark {
+  direction: ltr;
+}
+
 .con-mark .c {
   font-weight: 100;
 }
@@ -454,7 +459,7 @@
 }
 
 .con-vs-row > div + div {
-  border-left: 1px solid rgba(255, 255, 255, 0.07);
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.07);
   color: #f7ede9;
 }
 
@@ -762,7 +767,7 @@
   font-family: var(--font-mono);
   font-size: 0.74rem;
   font-weight: 600;
-  text-align: right;
+  text-align: end;
 }
 
 .con-int {
@@ -906,7 +911,7 @@
   font-size: 0.72rem;
   font-weight: 700;
   gap: 6px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .con-drow {
@@ -941,7 +946,7 @@
   color: rgba(247, 237, 233, 0.85);
   font-family: var(--font-mono);
   font-size: 0.74rem;
-  text-align: right;
+  text-align: end;
   word-break: break-all;
 }
 
@@ -1198,7 +1203,7 @@
   }
 
   .con-vs-row > div + div {
-    border-left: none;
+    border-inline-start: none;
     border-top: 1px solid rgba(255, 255, 255, 0.07);
   }
 
@@ -1300,11 +1305,17 @@
     background: linear-gradient(to right, transparent, rgba(255, 107, 53, 0.96));
     content: '';
     height: 100%;
+    inset-inline-end: 0;
     pointer-events: none;
     position: absolute;
-    right: 0;
     top: 0;
     width: 36px;
+  }
+
+  /* The links overflow toward the reading end, so the fade sits on the left of a
+     right-to-left page. */
+  :host-context([dir='rtl']) .con-subnav::after {
+    transform: scaleX(-1);
   }
 
   .con-subnav-inner {
@@ -1405,7 +1416,7 @@
   }
 
   .con-dtop .st {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 
   .con-drow {
@@ -1415,7 +1426,7 @@
   }
 
   .con-drow .v {
-    text-align: left;
+    text-align: start;
   }
 
   .con-cbhead {

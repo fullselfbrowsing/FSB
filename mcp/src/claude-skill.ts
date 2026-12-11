@@ -1,12 +1,8 @@
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
-import {
-  existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync,
-  rmdirSync, unlinkSync, writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, rmdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
+import { pluginManifest, readJson, receiptName, syncSkillFiles, type SkillMode } from './skill-files.js';
 
 // The Full Self Browsing plugin, from its own marketplace repository and as the
 // skills-dir bundle this installer writes. Both carry the same plugin name.
@@ -14,22 +10,11 @@ const pluginName = 'full-self-browsing';
 const marketplaceId = pluginName + '@full-self-browsing';
 const marketplaceSource = 'fullselfbrowsing/fsb-claude-plugin';
 const skillsDirId = pluginName + '@skills-dir';
-const bundle = fileURLToPath(new URL('./skills/fsb/', import.meta.url));
-const manifest = '.claude-plugin/plugin.json';
-const receiptName = '.fsb-install.json';
+const manifest = pluginManifest;
 const standaloneArgs = ['-y', 'fsb-mcp-server@latest'];
 
 function profile(env: NodeJS.ProcessEnv = process.env) {
   return resolve(env.CLAUDE_CONFIG_DIR?.trim() || join(homedir(), '.claude'));
-}
-
-function readJson(file: string) {
-  try {
-    return JSON.parse(readFileSync(file, 'utf8'));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
-    throw new Error('Could not read ' + file, { cause: error });
-  }
 }
 
 interface MarketplaceInstall {
@@ -52,110 +37,9 @@ export function claudeBundleInUse(env: NodeJS.ProcessEnv): boolean {
   return existsSync(join(root, 'skills', 'fsb', '.mcp.json')) || marketplaceInstalls(root).length > 0;
 }
 
-function stat(file: string) {
-  return lstatSync(file, { throwIfNoEntry: false });
-}
-
-function assertDirectory(dir: string) {
-  const entry = stat(dir);
-  if (entry && !entry.isDirectory()) throw new Error('Expected a directory at ' + dir);
-}
-
-function digest(data: Buffer) {
-  return createHash('sha256').update(data).digest('hex');
-}
-
-function atomicWrite(file: string, bytes: Buffer | string) {
-  const temp = file + '.' + randomUUID() + '.tmp';
-  try {
-    writeFileSync(temp, bytes, { flag: 'wx', mode: 0o600 });
-    renameSync(temp, file);
-  } finally {
-    if (existsSync(temp)) unlinkSync(temp);
-  }
-}
-
-function removeEmpty(dir: string) {
-  try {
-    rmdirSync(dir);
-  } catch (error) {
-    if (!['ENOENT', 'ENOTEMPTY', 'EEXIST'].includes((error as NodeJS.ErrnoException).code || '')) throw error;
-  }
-}
-
-type SkillMode = 'bundle' | 'guide' | 'remove';
-
+// The profile's skills folder holds the bundle or the plain skill.
 function syncFiles(root: string, mode: SkillMode, preview: boolean) {
-  const skills = join(root, 'skills');
-  const target = join(skills, 'fsb');
-  const receiptFile = join(target, receiptName);
-  if (mode === 'remove' && !stat(receiptFile)) return;
-  for (const dir of [skills, target, join(target, 'references'), join(target, '.claude-plugin'),
-    join(target, 'skills'), join(target, 'skills', 'fsb'), join(target, 'skills', 'fsb', 'references')]) assertDirectory(dir);
-  const receiptStat = stat(receiptFile);
-  if (receiptStat && !receiptStat.isFile()) throw new Error('Expected a regular file at ' + receiptFile);
-  const record = readJson(receiptFile);
-  if (receiptStat && (record.schema !== 1 || !record.files || typeof record.files !== 'object' || Array.isArray(record.files))) {
-    throw new Error('Unrecognized FSB install receipt at ' + receiptFile);
-  }
-  const owned: Record<string, string> = { ...record.files };
-  const docs = mode === 'remove' ? [] : ['SKILL.md', 'USAGE.md',
-    ...readdirSync(join(bundle, 'references')).filter(file => file.endsWith('.md')).map(file => 'references/' + file)];
-  // Activate a new plugin only after its skill and server definition are in place.
-  // A root SKILL.md is independently loaded as a personal skill even when a
-  // marketplace plugin shadows this one. Nest the docs so Claude owns both
-  // skill and server under the same plugin identity in either install order.
-  const files = mode === 'bundle' ? [...docs.map(name => 'skills/fsb/' + name), '.mcp.json', manifest] : docs;
-  const desired = new Set(files);
-  for (const name of new Set([...files, ...Object.keys(owned)])) {
-    const sourceName = name.replace(/^skills\/fsb\//, '');
-    const isDoc = ['SKILL.md', 'USAGE.md'].includes(sourceName) || /^references\/[\w.-]+\.md$/.test(sourceName);
-    if (!isDoc && name !== '.mcp.json' && name !== manifest) throw new Error('Invalid file in FSB install receipt');
-    const path = join(target, name);
-    const current = stat(path);
-    const hash = current?.isFile() ? digest(readFileSync(path)) : undefined;
-    const previous = owned[name];
-    const next = desired.has(name) ? readFileSync(join(bundle, sourceName)) : null;
-    if (current && (!current.isFile() || !previous || hash !== previous)) {
-      if (!next || hash !== digest(next)) {
-        console.log('  Kept existing or edited file ' + path);
-        if (next && (name === manifest || name === '.mcp.json')) {
-          throw new Error('Move the existing plugin configuration aside before installing the FSB bundle.');
-        }
-      }
-      continue; // Identical files supplied by the user remain theirs.
-    }
-    if (next && hash !== digest(next)) {
-      console.log('  ' + (preview ? 'Would write ' : 'Writing ') + path);
-      if (!preview) {
-        mkdirSync(dirname(path), { recursive: true });
-        atomicWrite(path, next);
-      }
-      owned[name] = digest(next);
-    } else if (!next) {
-      if (current) {
-        console.log('  ' + (preview ? 'Would remove ' : 'Removing ') + path);
-        if (!preview) unlinkSync(path);
-      }
-      delete owned[name];
-    } else {
-      continue;
-    }
-    // Persist each completed step so a failed install can resume safely.
-    if (!preview) {
-      atomicWrite(receiptFile, JSON.stringify({ schema: 1, files: owned }, null, 2) + '\n');
-    }
-  }
-  if (!preview && mode === 'remove') {
-    // Edited files are now personal files.
-    if (stat(receiptFile)) unlinkSync(receiptFile);
-    removeEmpty(join(target, 'skills', 'fsb', 'references'));
-    removeEmpty(join(target, 'skills', 'fsb'));
-    removeEmpty(join(target, 'skills'));
-    removeEmpty(join(target, '.claude-plugin'));
-    removeEmpty(join(target, 'references'));
-    removeEmpty(target);
-  }
+  syncSkillFiles(join(root, 'skills'), mode, preview);
 }
 
 export function isClaudeFsbServer(name: string, entry: unknown): boolean {
@@ -209,6 +93,12 @@ function claude(args: string[]): SpawnSyncReturns<string> {
 function claudeMissing(result: SpawnSyncReturns<string>): boolean {
   return (result.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT'
     || (process.platform === 'win32' && result.status === 9009);
+}
+
+/** Whether the Claude Code CLI answers on this machine: how an install that names no agent finds it. */
+export function claudeCodeDetected(): boolean {
+  const probe = claude(['--version']);
+  return !probe.error && probe.status === 0;
 }
 
 interface ClaudeChange {

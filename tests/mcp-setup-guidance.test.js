@@ -44,8 +44,8 @@ const requiredSetupLines = [
     needles: ['mcp.json', '"servers"', '"type": "stdio"'],
   },
   {
-    label: 'Cursor documents ~/.cursor/mcp.json and a restart or reload step',
-    needles: ['~/.cursor/mcp.json', 'restart'],
+    label: 'Grok Build (formerly Cursor) documents ~/.cursor/mcp.json and a restart or reload step',
+    needles: ['Grok Build (formerly Cursor)', '~/.cursor/mcp.json', 'restart'],
   },
   {
     label: 'Antigravity documents the current and older config files and the Manage MCP Servers refresh',
@@ -58,6 +58,10 @@ const requiredSetupLines = [
   {
     label: 'OpenCode includes the manual mcp.local snippet',
     needles: ['OpenCode', '"mcp"', '"type": "local"', '"command": ["npx", "-y", "fsb-mcp-server@latest"]'],
+  },
+  {
+    label: 'T3 Code documents its settings file, T3CODE_HOME and Settings > Tools',
+    needles: ['T3 Code', '~/.t3/userdata/settings.json', 'T3CODE_HOME', 'Settings > Tools'],
   },
   {
     label: 'Goose pins its split YAML package argument to npm latest',
@@ -79,6 +83,8 @@ const requiredSetupLines = [
 
 const requiredReadmeMarkers = [
   'OpenCode',
+  'T3 Code',
+  'T3CODE_HOME',
   'OpenClaw',
   'status --watch',
   'doctor',
@@ -113,6 +119,27 @@ function run() {
     0,
     'setup output contains no unpinned MCP package invocation',
   );
+
+  // The install link format takes one server's config, base64-encoded, with the
+  // name in its own parameter. Plain JSON wrapped in the name does not decode.
+  console.log('\n--- Grok Build (formerly Cursor) install link ---');
+  const deeplink = output.match(/cursor:\/\/anysphere\.cursor-deeplink\/mcp\/install\?\S+/u)?.[0];
+  assert(Boolean(deeplink), 'setup prints the install link');
+  if (deeplink) {
+    const link = new URL(deeplink);
+    assertEqual(link.searchParams.get('name'), 'fsb', 'the install link names the server');
+    let config = null;
+    try {
+      config = JSON.parse(Buffer.from(link.searchParams.get('config') || '', 'base64').toString('utf8'));
+    } catch (_error) {
+      config = null;
+    }
+    assertEqual(
+      JSON.stringify(config),
+      JSON.stringify({ command: 'npx', args: ['-y', 'fsb-mcp-server@latest'] }),
+      'the install link carries the server config alone, base64-encoded',
+    );
+  }
 
   console.log('\n--- readme parity ---');
   const clientGuide = fs.readFileSync(path.join(repoRoot, 'mcp/docs/clients.md'), 'utf8');

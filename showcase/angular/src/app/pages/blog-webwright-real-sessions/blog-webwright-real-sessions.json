@@ -6,7 +6,9 @@
     "coverage": "https://ai-engineering-trend.medium.com/microsoft-open-sources-webwright-browser-agents-finally-escape-the-guess-the-next-click-dead-end-f80c236c9da4",
     "project": "https://github.com/microsoft/CUAWright",
     "license": "https://github.com/microsoft/CUAWright/blob/main/LICENSE",
-    "fsb": "https://github.com/fullselfbrowsing/FSB/blob/79e3da0fe/mcp/README.md#architecture"
+    "fsb": "https://github.com/fullselfbrowsing/FSB/blob/79e3da0fe/mcp/README.md#architecture",
+    "ownershipRelease": "https://github.com/fullselfbrowsing/FSB/releases/tag/mcp-v0.8.0",
+    "playwrightRequest": "https://github.com/microsoft/playwright-mcp/issues/1804#issuecomment-6488281152"
   },
   "rows": [
     "browser",

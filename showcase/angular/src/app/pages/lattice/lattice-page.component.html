@@ -350,15 +350,9 @@
             <h4 i18n="@@lattice.footer.pages.title">Pages</h4>
             <a routerLink="/" i18n="@@lattice.footer.pages.home">Home</a>
             <a routerLink="/about" i18n="@@lattice.footer.pages.about">About</a>
+            <a routerLink="/blog" i18n="@@shell.footer.col.blog.title">Blog</a>
             <a routerLink="/privacy" i18n="@@lattice.footer.pages.privacy">Privacy</a>
             <a routerLink="/support" i18n="@@lattice.footer.pages.support">Support</a>
-          </div>
-          <div class="footer-column">
-            <h4 i18n="@@shell.footer.col.blog.title">Blog</h4>
-            @for (post of footerPosts; track post.path) {
-              <a [routerLink]="post.path">{{ post.shortLabel() }}</a>
-            }
-            <a routerLink="/blog" i18n="@@shell.footer.blog.all">All posts</a>
           </div>
           <div class="footer-column">
             <h4 i18n="@@lattice.footer.project.title">Project</h4>

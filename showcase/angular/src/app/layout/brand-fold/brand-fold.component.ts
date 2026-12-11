@@ -5,9 +5,12 @@ import {
   HostListener,
   OnDestroy,
   afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
+  input,
+  linkedSignal,
   signal,
 } from '@angular/core';
 
@@ -35,7 +38,7 @@ const HOLD_MS = 2200;
    document.fonts.ready resolves before the faces in use have loaded. */
 const LATE_MEASURE_MS = 700;
 
-/* The Home brand in the nav: "Full Self-Browsing" folding into the FSB mark.
+/* On depth pages, the navigation link folds "Full Self-Browsing" into the FSB mark.
    The name shows on the intro plane for HOLD_MS, then folds; leaving the intro folds
    it at once, coming back opens it for another hold, and hovering the logo (or
    reaching it with the keyboard) opens it while the pointer or focus is there.
@@ -67,18 +70,18 @@ export class BrandFoldComponent implements OnDestroy {
   private readonly doc = inject(DOCUMENT);
   private readonly depth = inject(DepthStateService);
 
+  readonly page = input.required<string>({ alias: 'appBrandFold' });
   readonly name = 'Full Self-Browsing';
   readonly words = WORDS;
 
   private readonly hover = signal(false);
-  /* null until the browser starts the first hold: prerender keeps the whole name. */
-  private readonly hold = signal<boolean | null>(null);
+  private readonly keyboardFocus = signal(false);
+  private readonly introPage = computed(() => (this.depth.active() ?? 0) === 0 ? this.page() : null);
+  private readonly hold = linkedSignal(() => this.introPage() !== null);
   private readonly moved$ = signal(false);
-  readonly full = computed(() => ((this.depth.active() ?? 0) === 0 && this.hold() !== false) || this.hover());
+  readonly full = computed(() => this.hold() || this.hover() || this.keyboardFocus());
   readonly moved = this.moved$.asReadonly();
 
-  private plane = 0;
-  private holdTimer?: ReturnType<typeof setTimeout>;
   private measureTimer?: ReturnType<typeof setTimeout>;
   private dy = 0;
   private live = false;
@@ -87,17 +90,14 @@ export class BrandFoldComponent implements OnDestroy {
     effect(() => {
       if (!this.full()) this.moved$.set(true);
     });
-    effect(() => {
-      const next = this.depth.active() ?? 0;
-      const was = this.plane;
-      this.plane = next;
-      if (!this.live) return;
-      if (next === 0 && was !== 0) this.startHold();
-      else if (next !== 0) this.endHold();
+    afterRenderEffect((onCleanup) => {
+      // The shell persists across routes. Each page's intro gets its own hold.
+      if (this.introPage() === null) return;
+      const timer = setTimeout(() => this.hold.set(false), HOLD_MS);
+      onCleanup(() => clearTimeout(timer));
     });
     afterNextRender(() => {
       this.live = true;
-      this.startHold();
       this.measure();
       this.doc.fonts?.ready.then(() => this.measure()).catch(() => undefined);
       this.measureTimer = setTimeout(() => this.measure(), LATE_MEASURE_MS);
@@ -105,7 +105,6 @@ export class BrandFoldComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.holdTimer) clearTimeout(this.holdTimer);
     if (this.measureTimer) clearTimeout(this.measureTimer);
   }
 
@@ -115,7 +114,6 @@ export class BrandFoldComponent implements OnDestroy {
   }
 
   @HostListener('mouseleave')
-  @HostListener('blur')
   onLeave(): void {
     this.hover.set(false);
   }
@@ -123,7 +121,12 @@ export class BrandFoldComponent implements OnDestroy {
   /* Keyboard focus only: a click also focuses the link, and that focus outlives the pointer. */
   @HostListener('focus')
   onFocus(): void {
-    if (this.host.nativeElement.matches?.(':focus-visible')) this.hover.set(true);
+    this.keyboardFocus.set(this.host.nativeElement.matches(':focus-visible'));
+  }
+
+  @HostListener('blur')
+  onBlur(): void {
+    this.keyboardFocus.set(false);
   }
 
   @HostListener('window:resize')
@@ -133,18 +136,6 @@ export class BrandFoldComponent implements OnDestroy {
 
   isGradient(word: BrandWord, index: number): boolean {
     return index < word.gradient;
-  }
-
-  private startHold(): void {
-    if (this.holdTimer) clearTimeout(this.holdTimer);
-    this.hold.set(true);
-    this.holdTimer = setTimeout(() => this.hold.set(false), HOLD_MS);
-  }
-
-  private endHold(): void {
-    if (this.holdTimer) clearTimeout(this.holdTimer);
-    this.holdTimer = undefined;
-    this.hold.set(false);
   }
 
   /* Natural widths of every tail and of both layers of every initial, the gradient

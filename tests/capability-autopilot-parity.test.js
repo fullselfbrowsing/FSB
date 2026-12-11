@@ -41,8 +41,9 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 // tests/capability-mcp-surface.test.js:58-59 / tool-definitions-parity.test.js:52.
 // The two out-of-registry capability tools must NOT have moved this.
 // Rolled in 0.9.99: the drag, drag_variable_speed, client and task-outcome descriptions dropped CAPTCHA and retired visual-session wording.
+// The site guide and memory descriptions now reflect the empty lookup.
 const EXPECTED_NON_TRIGGER_REGISTRY_HASH =
-  '172306938aa28968c5e6ace992011e2c53cc82694625969b2a8f3c576aa91846';
+  '5a568167503d9c1ec86c5448f71799ad40240103ae18375d6c2a25e588ae94d1';
 
 // The four trigger tools sit IN TOOL_REGISTRY but are excluded from the frozen
 // non-trigger baseline (mirrors capability-mcp-surface.test.js:63).

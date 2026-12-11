@@ -1,19 +1,29 @@
-// Draw the README wordmark, install picker and connection diagram from the showcase assets.
+// Draw the README wordmark, badges, install picker and connection diagram from the showcase
+// assets, and fill the shared blocks of the root README in each of its languages.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { ROOT, fsbScore, loadBenchmark, wordmark } from './build-benchmark-assets.mjs';
+import { ROOT, fsbScore, loadBenchmark, wordmark, wordmarkPaths } from './build-benchmark-assets.mjs';
+import {
+  LOCALES, architectureDiagram, blogCards, browserAccessTable, languageRow, listOf, percent as localPercent,
+  readmeCopy, readmePath, researchCallout,
+} from './readme-locales.mjs';
 
 const read = path => readFileSync(join(ROOT, path), 'utf8');
 const palette = read('design-system/tokens/colors.css');
 const definitions = block => Object.fromEntries([...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(m => [m[1], m[2]]));
-const dark = definitions(palette.match(/:root\s*\{([^}]+)}/)[1]);
-const light = { ...dark, ...definitions(palette.match(/\[data-theme="light"\]\s*\{([^}]+)}/)[1]) };
+const themed = css => {
+  const base = definitions(css.match(/:root\s*\{([^}]+)}/)[1]);
+  return { dark: base, light: { ...base, ...definitions(css.match(/\[data-theme="light"\]\s*\{([^}]+)}/)[1]) } };
+};
+const { dark, light } = themed(palette);
+const effects = themed(read('design-system/tokens/effects.css'));
 const widget = JSON.parse(read('showcase/angular/src/app/pages/home/install-widget.json'));
 const pixels = JSON.parse(read('showcase/angular/src/app/components/pixel-loader/pixel-sequence.json'));
 const featured = ['claude-code', 'codex', 'cursor'].map(id => widget.clients.find(client => client.id === id));
 const benchmark = loadBenchmark();
 const score = `${fsbScore(benchmark).toFixed(1)}%`;
 const mono = "'SF Mono',Monaco,Consolas,monospace";
+const fontMono = read('design-system/tokens/fonts.css').match(/--font-mono:\s*([^;]+);/)[1];
 const sans = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif";
 
 function update(relativePath, contents) {
@@ -35,21 +45,72 @@ function image(width, height, title, desc, body) {
 </svg>\n`;
 }
 
-// The home header transitions the B's dash, fill and stroke when the name folds.
-// An SVG image has no Angular host state. Play those same three property tracks on load.
-const foldStyle = read('showcase/angular/src/app/layout/brand-fold/brand-fold.component.scss');
-const traceRule = foldStyle.match(/^\.fsbx-bp\s*\{([^}]+)\}/m)[1].trim()
-  .replace('transition:', 'animation: soften 165ms ease-out,');
+// SVG images cannot run the showcase component. Use its intro hold and B outline timings
+// and draw the completed mark as the default frame for static and reduced-motion readers.
+const foldComponent = 'showcase/angular/src/app/layout/brand-fold/brand-fold.component';
+const holdMs = Number(read(foldComponent + '.ts').match(/const HOLD_MS = (\d+);/)[1]);
+const bTransitions = read(foldComponent + '.scss').match(/^\.fsbx-bp\s*\{[^}]*transition: ([^;]+);/m)[1];
+const bAnimations = bTransitions.replace(/ (\d+)ms(?=,|$)/g, ' calc(var(--hold) + $1ms) backwards');
+
 function logo(ink) {
-  return image(208, 104, 'FSB', 'Full Self Browsing', `
-    <style>@media (prefers-reduced-motion: no-preference) {
-      path[pathLength] { color: ${ink}; ${traceRule} animation-fill-mode: forwards, both, forwards, both; }
-      @keyframes soften { from { fill-opacity: 1 } to { fill-opacity: .3 } }
-      @keyframes stroke-dashoffset { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
-      @keyframes fill-opacity { from { fill-opacity: .3 } to { fill-opacity: 1 } }
-      @keyframes stroke-opacity { from { stroke-opacity: 1 } to { stroke-opacity: 0 } }
-    }</style>
-    ${wordmark(0, 94, 120, ink, true)}`);
+  // Coordinates are in 100px type units. Pin each text run's advance so the word
+  // boundaries line up with the three paths even when the system font changes.
+  const paths = wordmarkPaths(-86, 36, 100, true);
+  const words = [
+    { initial: 'F', openX: -427, markX: -86, advance: 55, tail: 'ull', tailWidth: 110 },
+    { initial: 'S', openX: -242, markX: -39.1, advance: 64, tail: 'elf', tailWidth: 120 },
+    { initial: 'B', openX: -14, markX: 24.4, advance: 65, tail: 'rowsing', tailWidth: 374 },
+  ];
+  const groups = words.map(({ initial, openX, markX, advance, tail, tailWidth }, i) => {
+    const key = initial.toLowerCase();
+    const color = initial === 'S' ? 'url(#self)' : ink;
+    return `<g class="word" style="--offset:${openX - markX}px">
+      <g transform="translate(${markX} 36)">
+        <g class="initial-${key}" opacity="0" fill="${color}"><text${initial === 'S' ? ' id="initial-s"' : ''} textLength="${advance}" lengthAdjust="spacingAndGlyphs">${initial}</text></g>
+        ${initial === 'S' ? '<use href="#initial-s" class="sweep" opacity="0"/>' : ''}
+        <g transform="translate(${advance} 0)"><g class="tail" opacity="0">
+          <text textLength="${tailWidth}" lengthAdjust="spacingAndGlyphs" fill="${color}">${tail}</text>
+          ${initial === 'S' ? '<text x="120" textLength="44" lengthAdjust="spacingAndGlyphs">-</text>' : ''}
+        </g></g>
+      </g>
+      <g class="mark-${key}">${paths[i]}</g>
+      ${initial === 'F' ? `<g transform="translate(${markX} -36)"><rect class="scan" x="-3" width="60" height="4" rx="2" fill="${dark.primary}" opacity="0"/></g>` : ''}
+    </g>`.replace(/^ +\n/gm, '');
+  });
+  return image(360, 100, 'Full Self-Browsing', 'Full Self-Browsing folds into the FSB wordmark.', `
+    <defs><linearGradient id="self" x2="1" y2="1"><stop stop-color="${dark.primary}"/><stop offset="1" stop-color="${dark['primary-tint']}"/></linearGradient></defs>
+    <style>
+      @media (prefers-reduced-motion: no-preference) {
+        svg { --hold: ${holdMs}ms }
+        .fold { animation: grow 302ms ease-in-out calc(var(--hold) + 145ms) backwards }
+        .word { animation: converge 330ms cubic-bezier(.7,0,.2,1) calc(var(--hold) + 28ms) backwards }
+        .tail { animation: tuck 220ms ease-in var(--hold) backwards }
+        .initial-f { animation: wipe-out 248ms ease-in-out calc(var(--hold) + 165ms) backwards }
+        .mark-f { animation: wipe-in 248ms ease-in-out calc(var(--hold) + 165ms) backwards }
+        .scan { animation: scan 248ms ease-in-out calc(var(--hold) + 165ms) backwards }
+        .initial-s { animation: fade-out 121ms ease calc(var(--hold) + 286ms) backwards }
+        .sweep { transform-box: fill-box; animation: sweep-in 209ms ease-in-out calc(var(--hold) + 77ms) backwards, fade-out 121ms ease calc(var(--hold) + 286ms) forwards }
+        .mark-s { transform-box: fill-box; transform-origin: 50% 80%; animation: settle 231ms cubic-bezier(.2,1.5,.4,1) calc(var(--hold) + 286ms) backwards }
+        .initial-b { animation: fade-out 165ms ease calc(var(--hold) + 138ms) backwards }
+        .mark-b path { stroke: ${ink}; stroke-width: 4; stroke-linejoin: round; stroke-dasharray: 1; stroke-opacity: 0; animation: ${bAnimations} }
+        .initial-f, .mark-f { transform-box: fill-box }
+        @keyframes grow { from { transform: scale(.39) } to { transform: scale(1) } }
+        @keyframes converge { from { transform: translateX(var(--offset)) } to { transform: translateX(0) } }
+        @keyframes tuck { from { opacity: 1; transform: scaleX(1) } to { opacity: 0; transform: scaleX(0) } }
+        @keyframes wipe-out { from { opacity: 1; clip-path: inset(0) } to { opacity: 1; clip-path: inset(100% 0 0) } }
+        @keyframes wipe-in { from { clip-path: inset(0 0 100%) } to { clip-path: inset(0) } }
+        @keyframes sweep-in { from { opacity: 1; clip-path: inset(0 0 0 100%) } to { opacity: 1; clip-path: inset(0) } }
+        @keyframes scan { 0% { opacity: 0; transform: translateY(0) } 18%,82% { opacity: 1 } 100% { opacity: 0; transform: translateY(72px) } }
+        @keyframes fade-out { from { opacity: 1 } to { opacity: 0 } }
+        @keyframes settle { from { opacity: 0; transform: scale(.9) } to { opacity: 1; transform: scale(1) } }
+        @keyframes stroke-dashoffset { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+        @keyframes fill-opacity { from { fill-opacity: 0 } to { fill-opacity: 1 } }
+        @keyframes stroke-opacity { from { stroke-opacity: 1 } to { stroke-opacity: 0 } }
+      }
+    </style>
+    <g transform="translate(180 50)" fill="${ink}" font-family="${sans}" font-size="100" font-weight="800" aria-hidden="true">
+      <g class="fold">${groups.join('\n      ')}</g>
+    </g>`);
 }
 
 function symbol(id, path) {
@@ -58,83 +119,138 @@ function symbol(id, path) {
   const body = svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>')).trim();
   return `<symbol id="${id}" viewBox="${viewBox}" fill="currentColor">${body}</symbol>`;
 }
-const providers = featured.map(c => symbol(c.id, `showcase/assets/providers/${c.logo}`)).join('\n');
+const logoId = client => `logo-${client.logo.replace(/\.svg$/, '')}`;
+const logos = clients => [...new Map(clients.map(c => [logoId(c), c])).values()]
+  .map(c => symbol(logoId(c), `showcase/assets/providers/${c.logo}`)).join('\n');
 const browser = symbol('chrome', 'docs/assets/fa-chrome.svg');
 const percent = (time, duration) => `${Number((100 * time / duration).toFixed(3))}%`;
+const ms = time => `${Number(time.toFixed(1))}ms`;
+// A CSS shadow token as an SVG drop shadow: blur radius = 2 × standard deviation.
+function dropShadow(token) {
+  const [, dx, dy, blur, r, g, b, a] = token.match(/^(-?[\d.]+)(?:px)? (-?[\d.]+)(?:px)? ([\d.]+)px rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/);
+  return `<feDropShadow in="SourceGraphic" dx="${dx}" dy="${dy}" stdDeviation="${blur / 2}" flood-color="rgb(${r},${g},${b})" flood-opacity="${a}"/>`;
+}
+// A seeded generator keeps the scramble frames identical from build to build, so --check holds.
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
+// PixelLoaderComponent spells F, S and B forever, turning its sweep through eight directions,
+// one per letter. These mirror its DIRECTIONS, in order. After 24 letters the pairing repeats,
+// so one 24-letter CSS loop plays the component's sequence without end.
 function pixelLoader(theme) {
-  const {letters, revealMs, holdMs, exitMs, blankMs, stagger} = pixels;
+  const { letters, revealMs, holdMs, exitMs, blankMs, stagger } = pixels;
+  const rows = letters[0].length, cols = letters[0][0].length;
+  const down = r => r / (rows - 1), across = c => c / (cols - 1);
+  const directions = [
+    r => down(r), (r, c) => across(c), r => 1 - down(r), (r, c) => 1 - across(c),
+    (r, c) => (down(r) + across(c)) / 2, (r, c) => (down(r) + 1 - across(c)) / 2,
+    (r, c) => (2 - down(r) - across(c)) / 2, (r, c) => (1 - down(r) + across(c)) / 2,
+  ];
+  const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  const cycle = letters.length * directions.length / gcd(letters.length, directions.length);
   const period = revealMs + holdMs + exitMs + blankMs;
-  const duration = letters.length * period + revealMs;
+  const duration = cycle * period;
   const faint = theme === 'dark' ? .18 : .13;
   const rules = [], dots = [];
-  // The first three sweeps in PixelLoaderComponent run down, across and up.
-  // Play F, S and B, then leave a lit F beside the command picker.
-  for (const [row, line] of letters[0].entries()) {
-    for (let col = 0; col < line.length; col++) {
-      const id = `dot-${row}-${col}`;
-      const resting = line[col] === '#' ? 1 : faint;
-      const frames = new Map([[0, faint]]);
-      for (const [i, letter] of [...letters, letters[0]].entries()) {
-        if (letter[row][col] !== '#') continue;
-        const down = row / (letter.length - 1), across = col / (line.length - 1);
-        const offset = [down, across, 1 - down, 1 - across][i] * stagger;
-        const start = i * period;
-        frames.set(start + revealMs * offset, faint);
-        frames.set(start + revealMs * (1 - stagger + offset), 1);
-        if (i < letters.length) {
-          frames.set(start + revealMs + holdMs + exitMs * offset, 1);
-          frames.set(start + revealMs + holdMs + exitMs * (1 - stagger + offset), faint);
-        }
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const lit = [], dim = [0, duration];
+      for (let i = 0; i < cycle; i++) {
+        if (letters[i % letters.length][row][col] !== '#') continue;
+        const offset = directions[i % directions.length](row, col) * stagger, start = i * period;
+        dim.push(start + revealMs * offset, start + revealMs + holdMs + exitMs * (1 - stagger + offset));
+        lit.push(start + revealMs * (1 - stagger + offset), start + revealMs + holdMs + exitMs * offset);
       }
-      frames.set(duration, resting);
-      const stops = [...frames].map(([time, opacity]) => `${percent(time, duration)}{opacity:${opacity};transform:scale(${opacity === 1 ? 1 : .82})}`).join('');
-      rules.push(`.${id}{animation:${id} ${duration}ms ease-in-out both}@keyframes ${id}{${stops}}`);
-      dots.push(`<rect class="${id}" x="${col * 5}" y="${row * 5}" width="4" height="4" rx=".35" opacity="${resting}"/>`);
+      const id = `d${row}${col}`;
+      // The reduced-motion frame is a lit F, the letter the component starts on.
+      const resting = letters[0][row][col] === '#' ? 1 : faint;
+      if (lit.length) {
+        const stops = list => [...new Set(list.map(time => percent(time, duration)))].join(',');
+        rules.push(`.${id}{animation:${id} ${duration}ms ease-in-out infinite}@keyframes ${id}{${stops(dim)}{opacity:${faint};transform:scale(.82)}${stops(lit)}{opacity:1;transform:none}}`);
+      }
+      dots.push(`<rect class="${id}${resting === 1 ? '' : ' dim'}" x="${col * 5}" y="${row * 5}" width="4" height="4" rx=".35" opacity="${resting}"/>`);
     }
   }
   return { rules: rules.join('\n'), dots: dots.join('') };
 }
 
+// The showcase install bar on the home page, frame for frame: every client in turn, the flag
+// scrambling into the next one, and the mark glitching before its logo swaps.
+// Each client holds for rotationMs, and its last transitionMs carry the change to the next.
 function installPicker(t, theme, compact) {
-  const {rotationMs, transitionMs, command} = widget;
-  const duration = (featured.length - 1) * rotationMs + transitionMs;
-  const loader = pixelLoader(theme);
-  const flags = [], rules = [];
-  for (const [i, client] of featured.entries()) {
-    const start = i * rotationMs, end = start + rotationMs;
-    const frames = new Map([[0, i === 0 ? 1 : 0]]);
-    if (i > 0) { frames.set(start, 0); frames.set(start + transitionMs, 1); }
-    if (i < featured.length - 1) { frames.set(end, 1); frames.set(end + transitionMs, 0); }
-    frames.set(duration, i === featured.length - 1 ? 1 : 0);
-    const stops = [...frames].map(([time, opacity]) => `${percent(time, duration)} { opacity: ${opacity} }`).join('');
-    rules.push(`.client-${i} { animation: client-${i} ${duration}ms ease-in-out both } @keyframes client-${i} { ${stops} }`);
-    const x = compact ? 164 : 103 + command.length * 9.1 + 10, y = compact ? 62 : 43;
-    const reveal = `flag-${i}`;
-    if (i > 0) rules.push(`#${reveal} rect { transform-origin: ${x}px 0; animation: uncover ${transitionMs}ms steps(${client.flag.length}) ${start}ms backwards }`);
-    flags.push(`<clipPath id="${reveal}"><rect x="${x}" y="${y - 19}" width="146" height="27"/></clipPath>
-      <g class="client-${i}" opacity="${i === 0 ? 1 : 0}"><use href="#${client.id}" x="${compact ? 55 : 63}" y="${compact ? 26 : 23}" width="26" height="26"/>
-        <text class="flag" x="${x}" y="${y}" clip-path="url(#${reveal})">${client.flag}</text></g>`);
+  const { rotationMs, transitionMs, command, clients } = widget;
+  const loop = clients.length * rotationMs;
+  const size = compact ? 12 : 15.2, advance = size * .6;
+  const margin = 16, box = 44, glyph = 22;
+  const barX = margin + box + (compact ? 12 : 16), barH = compact ? 60 : 56;
+  const glyphX = barX + (compact ? 14 : 18), textX = glyphX + glyph + (compact ? 8 : 12);
+  const baseW = command.length * advance;
+  const longest = Math.max(...clients.map(c => c.flag.length)) * advance;
+  const flagX = compact ? textX : textX + baseW + 8;
+  const barW = (compact ? Math.max(baseW, longest) : baseW + 8 + longest) + (textX - barX) + 18;
+  const width = Math.ceil(barX + barW + margin), height = barH + 2 * margin, middle = margin + barH / 2;
+  const line = size * 1.3 + 2;
+  const baseY = compact ? middle - line / 2 + size * .35 : middle + size * .35;
+  const flagY = compact ? baseY + line : baseY;
+  const delay = start => start ? ` style="animation-delay:${ms(start - loop)}"` : '';
+
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789-_/';
+  const frameCount = 16, frameMs = transitionMs / frameCount;
+  const marks = [], flags = [];
+  for (const [i, client] of clients.entries()) {
+    const start = i * rotationMs;
+    marks.push(`<g class="mark"${delay(start)}${i ? ' opacity="0"' : ''}><use href="#${logoId(client)}" width="${glyph}" height="${glyph}"/></g>`);
+    flags.push(`<text class="rest"${delay(start)}${i ? ' opacity="0"' : ''}>${client.flag}</text>`);
+    // HomePageComponent.scramble(): letters lock in from the left over the first 82% of the change.
+    const target = clients[(i + 1) % clients.length].flag, random = seeded(i + 1);
+    for (let f = 0; f < frameCount; f++) {
+      const elapsed = f * frameMs;
+      const text = [...target].map((char, n) => elapsed >= (n + 1) / target.length * transitionMs * .82
+        ? char : alphabet[Math.floor(random() * alphabet.length)]).join('');
+      flags.push(`<text class="frame"${delay(start + rotationMs - transitionMs + elapsed)} opacity="0">${text}</text>`);
+    }
   }
-  const width = compact ? 356 : 592, height = compact ? 84 : 70;
-  const base = compact ? command.slice(0, command.lastIndexOf(' ')) : command;
-  return image(width, height, 'Works with all of them', 'Choose Claude Code, Codex, Cursor or another MCP client. Open the picker for the install commands.', `
-    <style>text { font: 15px ${mono}; fill: currentColor } .flag { fill: ${theme === 'light' ? `color-mix(in srgb, ${t.primary} 52%, ${t['text-primary']})` : t.primary} } .dots rect { transform-box: fill-box; transform-origin: center }
+  const hold = rotationMs - transitionMs;
+  const at = time => percent(time, loop);
+  const loader = pixelLoader(theme);
+  const fx = effects[theme];
+  const names = listOf('en', clients.map(c => c.name));
+  return image(width, height, 'One command. Pick your agent.', `${command}, with the flag for ${names} in turn.`, `
+    <style>text { font: ${size}px ${fontMono}; fill: ${t['text-primary']} } .flag text { fill: ${t.primary}; font-weight: 600 }
+      .mark, .dots rect { transform-box: fill-box; transform-origin: center } .dim { transform: scale(.82) }
       @media (prefers-reduced-motion: no-preference) {
-        ${loader.rules}\n${rules.join('\n')}
-        @keyframes uncover { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+        .rest { animation: rest ${loop}ms step-end infinite }
+        .frame { animation: frame ${loop}ms step-end infinite }
+        .mark { animation: mark ${loop}ms steps(12, end) infinite }
+        @keyframes rest { 0% { opacity: 1 } ${at(hold)}, 100% { opacity: 0 } }
+        @keyframes frame { 0% { opacity: 1 } ${at(frameMs)}, 100% { opacity: 0 } }
+        @keyframes mark { 0%, ${at(hold)} { opacity: 1; transform: none }
+          ${at(hold + transitionMs * .3)} { opacity: .45; transform: translate(-1px, 1px) scale(.9) }
+          ${at(hold + transitionMs * .6)} { opacity: .6; transform: translate(-1px, -1px) scale(.92) }
+          ${at(rotationMs - 1)} { opacity: 1; transform: none } ${at(rotationMs)}, 100% { opacity: 0; transform: none } }
+        ${loader.rules}
       }</style>
-    <defs>${providers}</defs>
-    <g class="dots" transform="translate(11 ${compact ? 29 : 23})" fill="${t.primary}">${loader.dots}</g>
-    <rect x="40" y="3" width="${width - 43}" height="${height - 6}" rx="14" fill="${t['bg-elevated']}" stroke="${t['border-hover']}"/>
-    <g color="${t['text-primary']}"><text x="${compact ? 92 : 103}" y="${compact ? 34 : 43}">${base}</text>${compact ? '<text x="92" y="62">install</text>' : ''}</g>
-    <g color="${t.primary}">${flags.join('\n')}</g>`);
+    <defs>${logos(clients)}
+      <filter id="lift" x="-10%" y="-60%" width="120%" height="220%">${dropShadow(fx['shadow-md'])}${dropShadow(`0 0 30px ${t['primary-faint']}`)}</filter>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.4"/><feComponentTransfer><feFuncA type="linear" slope=".55"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    <rect x="${margin + .5}" y="${middle - box / 2 + .5}" width="${box - 1}" height="${box - 1}" rx="8" fill="${t['bg-body']}" stroke="${t['border-color']}"/>
+    <g class="dots" transform="translate(${margin + 15} ${middle - 12})" fill="${t.primary}" filter="url(#glow)">${loader.dots}</g>
+    <rect x="${barX + .5}" y="${margin + .5}" width="${Number((barW - 1).toFixed(1))}" height="${barH - 1}" rx="14" fill="${t['bg-body']}" stroke="${t['border-color']}" filter="url(#lift)"/>
+    <g transform="translate(${glyphX} ${middle - glyph / 2})" color="${t.primary}">${marks.join('')}</g>
+    <text x="${textX}" y="${Number(baseY.toFixed(1))}" textLength="${Number(baseW.toFixed(1))}" lengthAdjust="spacing">${command}</text>
+    <g class="flag" transform="translate(${Number(flagX.toFixed(1))} ${Number(flagY.toFixed(1))})">${flags.join('\n')}</g>`);
 }
 
 function connection(t, compact) {
   const width = compact ? 352 : 760, height = compact ? 374 : 207;
   const nodes = [
-    { name: 'MCP client', role: 'Chooses the tool', icon: featured.map((c, i) => `<use href="#${c.id}" x="${i * 30 - 40}" y="-11" width="21" height="21"/>`).join('') },
+    { name: 'MCP client', role: 'Chooses the tool', icon: featured.map((c, i) => `<use href="#${logoId(c)}" x="${i * 30 - 40}" y="-11" width="21" height="21"/>`).join('') },
     { name: 'Local MCP server', role: 'Routes the call', icon: wordmark(-25, 11, 30, t['text-primary']) },
     { name: 'Browser extension', role: 'Worker → task tab', icon: '<use href="#chrome" x="-14" y="-14" width="28" height="28"/>' },
   ];
@@ -150,7 +266,7 @@ function connection(t, compact) {
       <text class="protocol" x="${compact ? x + 13 : x + 77}" y="${compact ? y + 35 : y - 12}">${transport}</text>`;
   }).join('\n');
   return image(width, height, 'How an agent works in your browser', 'The MCP client sends a tool over stdio. The local server routes it over WebSocket to the extension. The worker dispatches the call to the task tab, then returns the result to the client.', `
-    <defs>${providers}${browser}
+    <defs>${logos(featured)}${browser}
       <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L8 4L0 8Z" fill="${t.primary}"/></marker></defs>
     <style>text {font-family:${sans};fill:${t['text-primary']};text-anchor:${compact ? 'start' : 'middle'}}
       .node {font-size:18px;font-weight:650}.role,.protocol,.return {fill:${t['text-secondary']}}
@@ -188,12 +304,9 @@ function stillSources(name) {
   }));
 }
 
-function pickerMarkup() {
-  const instructions = {
-    'claude-code': 'Restart Claude Code, open `/mcp`, and look for `fsb`. Or install the [Full Self Browsing plugin](https://github.com/fullselfbrowsing/fsb-claude-plugin), which adds the FSB skill with a pinned server: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Use one or the other.',
-    codex: 'Start a fresh Codex session. In the CLI, open `/mcp` and find `fsb`.',
-    cursor: 'Reload Cursor and open MCP tools in Cursor Settings.',
-  };
+function pickerMarkup(locale, copy) {
+  const alt = copy.pickerAlt.replace('{clients}', listOf(locale, widget.clients.map(client => client.name)));
+  const instructions = { 'claude-code': copy.claudeCode, codex: copy.codex, cursor: copy.cursor };
   const block = command => ['```sh', command, '```'].join('\n');
   const choice = client => [
     '<details>', `<summary><strong>${client.name}</strong></summary>`, '',
@@ -202,27 +315,25 @@ function pickerMarkup() {
   const others = widget.clients.filter(client => !featured.includes(client)).map(client =>
     `**${client.name}**\n\n${block(`${widget.command} ${client.flag}`)}`);
   return [
-    '<details open>', '<summary><strong>Choose your client</strong><br>', '  <picture>', ...stillSources('install-picker'),
+    '<details open>', `<summary><strong>${copy.installLabel}</strong><br>`, '  <picture>', ...stillSources('install-picker'),
     '    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/install-picker-compact-dark.svg">',
     '    <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">',
     '    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">',
     '    <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">',
-    '    <img src="docs/assets/install-picker-compact-light.svg" alt="The install command cycles through Claude Code, Codex, and Cursor.">',
+    `    <img src="docs/assets/install-picker-compact-light.svg" alt="${alt}">`,
     '  </picture>', '</summary>', '', ...featured.map(choice), '<details>',
-    '<summary><strong>More clients</strong> · VS Code, Claude Desktop, Antigravity, OpenCode, Cline, and OpenClaw</summary>', '',
+    `<summary>${copy.moreClients}</summary>`, '',
     others.join('\n\n'), '', '**OpenClaw**', '',
-    'Add the following as a stdio MCP server command in your host configuration.', '',
-    block('npx -y fsb-mcp-server@latest'), '', '**All supported clients**', '', block(`${widget.command} --all`), '',
+    copy.openClaw, '', block('npx -y fsb-mcp-server@latest'), '', `**${copy.allClients}**`, '', block(`${widget.command} --all`), '',
     '</details>', '</details>',
   ].join('\n');
 }
 
-for (const file of ['README.md', 'mcp/README.md']) {
-  const doc = read(file);
-  const region = /<!-- install-picker:start -->[\s\S]*?<!-- install-picker:end -->/;
-  if (!region.test(doc)) throw new Error(`${file} is missing its install picker markers`);
-  const current = doc.replace(region, `<!-- install-picker:start -->\n${pickerMarkup()}\n<!-- install-picker:end -->`);
-  if (current !== doc) update(file, current);
+// Fill a marker region, keeping everything outside it as written.
+function fill(file, doc, name, body, gap = '\n') {
+  const region = new RegExp(`<!-- ${name}:start -->\\n[\\s\\S]*?<!-- ${name}:end -->`);
+  if (!region.test(doc)) throw new Error(`${file} is missing its ${name} markers`);
+  return doc.replace(region, () => `<!-- ${name}:start -->${gap}${body}${gap}<!-- ${name}:end -->`);
 }
 
 const valueWidth = 24 + score.length * 8.65;
@@ -232,19 +343,50 @@ save('online-mind2web-badge', `<svg xmlns="http://www.w3.org/2000/svg" width="${
   <g text-anchor="middle" font-family="Verdana,Geneva,sans-serif" font-size="10"><text x="71.5" y="17.5" fill="#fff" textLength="118">ONLINE-MIND2WEB</text><text x="${143 + valueWidth / 2}" y="17.5" fill="${light['text-primary']}" font-weight="bold" textLength="${valueWidth - 24}">${score}</text></g>
 </svg>\n`);
 
+// One badge for both stores' builds: the Chrome and Safari marks from the showcase's brand font.
+const browsers = [['chrome', 'CHROME'], ['safari', 'SAFARI']];
+const storeLabel = 96, storeValue = 10 + browsers.length * (12 + 5 + 50) + (browsers.length - 1) * 12 + 10;
+save('extension-badge', `<svg xmlns="http://www.w3.org/2000/svg" width="${storeLabel + storeValue}" height="28" role="img" aria-label="Extension: Chrome and Safari">
+  <title>Extension: Chrome and Safari</title>
+  <defs>${browsers.map(([id]) => symbol(id, `docs/assets/fa-${id}.svg`)).join('')}</defs>
+  <g shape-rendering="crispEdges"><rect width="${storeLabel}" height="28" fill="#555"/><rect x="${storeLabel}" width="${storeValue}" height="28" fill="${dark.success}"/></g>
+  <g font-family="Verdana,Geneva,sans-serif" font-size="10" fill="${light['text-primary']}"><text x="${storeLabel / 2}" y="17.5" fill="#fff" text-anchor="middle" textLength="71">EXTENSION</text>
+    ${browsers.map(([id, name], i) => {
+      const x = storeLabel + 10 + i * (12 + 5 + 50 + 12);
+      return `<use href="#${id}" x="${x}" y="8" width="12" height="12" color="${light['text-primary']}"/><text x="${x + 17}" y="17.5" font-weight="bold" textLength="50">${name}</text>`;
+    }).join('\n    ')}</g>
+</svg>\n`);
+
 // GitHub readers can open a text equivalent of the chart without leaving the README.
-const table = [
-  `FSB completed **${benchmark.fsb.passed} of ${benchmark.fsb.total} tasks (${score})** in the AI-reviewed run. The other scores come from the published leaderboard.`,
-  '',
-  '| Agent | Average success rate |',
-  '| --- | ---: |',
-  ...benchmark.leaderboard.map(row => {
-    const value = `${row.score.toFixed(1)}%`;
-    return row.fsb ? `| **${row.name}** | **${value}** |` : `| ${row.name} | ${value} |`;
-  }),
-].join('\n');
-const readme = read('README.md');
-const region = /<!-- benchmark-table:start -->\n[\s\S]*?<!-- benchmark-table:end -->/;
-if (!region.test(readme)) throw new Error('README.md is missing its benchmark table markers');
-const withTable = readme.replace(region, `<!-- benchmark-table:start -->\n\n${table}\n\n<!-- benchmark-table:end -->`);
-if (readme !== withTable) update('README.md', withTable);
+function benchmarkTable(locale, copy) {
+  const result = copy.benchmarkResult.replace('{passed}', benchmark.fsb.passed).replace('{total}', benchmark.fsb.total)
+    .replace('{score}', localPercent(locale, fsbScore(benchmark)));
+  return [
+    result,
+    '',
+    `| ${copy.agentColumn} | ${copy.scoreColumn} |`,
+    '| --- | ---: |',
+    ...benchmark.leaderboard.map(row => {
+      const value = localPercent(locale, row.score);
+      return row.fsb ? `| **${row.name}** | **${value}** |` : `| ${row.name} | ${value} |`;
+    }),
+  ].join('\n');
+}
+
+// The root README and its translations share one skeleton. The npm README carries only the picker.
+const packageReadme = read('mcp/README.md');
+const packagePicker = fill('mcp/README.md', packageReadme, 'install-picker', pickerMarkup('en', readmeCopy('en')));
+if (packagePicker !== packageReadme) update('mcp/README.md', packagePicker);
+for (const locale of LOCALES) {
+  const file = readmePath(locale);
+  const copy = readmeCopy(locale);
+  const doc = read(file);
+  let next = fill(file, doc, 'readme-languages', languageRow(locale, copy));
+  next = fill(file, next, 'install-picker', pickerMarkup(locale, copy));
+  next = fill(file, next, 'browser-access', browserAccessTable(locale), '\n\n');
+  next = fill(file, next, 'research-callout', researchCallout(locale), '\n\n');
+  next = fill(file, next, 'architecture', architectureDiagram(locale, copy), '\n\n');
+  next = fill(file, next, 'benchmark-table', benchmarkTable(locale, copy), '\n\n');
+  next = fill(file, next, 'blog-posts', blogCards(locale), '\n\n');
+  if (next !== doc) update(file, next);
+}

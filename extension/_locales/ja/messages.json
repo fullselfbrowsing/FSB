@@ -901,6 +901,18 @@
   "panel_552aa7152b": {
     "message": "各操作が何を変えたかを短い差分で返すため、AI がページを読み直す必要がありません。既定でオンです。"
   },
+  "panel_15d535c04f": {
+    "message": "バックグラウンドのタブ"
+  },
+  "panel_0affbc6d3d": {
+    "message": "表示していないエージェントのタブ"
+  },
+  "panel_1f63fab2a0": {
+    "message": "エージェントのタブをバックグラウンドでも動かし続ける（推奨）"
+  },
+  "panel_003cd9bd6c": {
+    "message": "Chrome は表示されていないタブの描画を止めるため、ページの内容が欠けたり、クリックやキー入力が失われたりします。オンにすると、FSB はエージェントが作業しているタブを前面に出さずに描画し続けるよう Chrome に求めます。エージェントの最後の操作から数分たつと、タブは再び休止します。既定でオンです。"
+  },
   "panel_bb0522a484": {
     "message": "既定は 30 日です。範囲は 1 から 365 日です。期限切れの MCP 再生セッションだけを自動削除し、オートパイロットの履歴はこの設定では削りません。"
   },
@@ -1276,53 +1288,29 @@
   "panel_01c470e51f": {
     "message": "セットアップをやり直す"
   },
-  "panel_c205924de0": {
-    "message": "ドキュメント"
-  },
-  "panel_ed16cec106": {
-    "message": "リポジトリを見る"
-  },
   "panel_4c4a152a2b": {
     "message": "サポートと FAQ"
   },
   "panel_7302582a6f": {
     "message": "サポートを開く"
   },
-  "panel_d4a48a753a": {
-    "message": "MCP の設定"
-  },
-  "panel_2df575344e": {
-    "message": "MCP ガイドを見る"
+  "panel_83831f9af8": {
+    "message": "ポリシーを読む"
   },
   "panel_506ff39462": {
     "message": "プライバシーポリシー"
   },
-  "panel_377733b622": {
-    "message": "プライバシーポリシーを見る"
-  },
   "panel_666067dd37": {
     "message": "課題"
-  },
-  "panel_cf82dd02e8": {
-    "message": "課題を見る"
   },
   "panel_bc47da663d": {
     "message": "ソースコード"
   },
-  "panel_6209d4d395": {
-    "message": "GitHub を見る"
-  },
   "panel_bd4702c187": {
     "message": "リリースノート"
   },
-  "panel_1705ccc5a5": {
-    "message": "リリースを見る"
-  },
   "panel_c011d6097b": {
     "message": "ライセンス"
-  },
-  "panel_b392d33f2e": {
-    "message": "ライセンスを見る"
   },
   "panel_a4b17bc7db": {
     "message": "保存していない変更があります"
@@ -1405,14 +1393,8 @@
   "panel_32623395c6": {
     "message": "オンボーディングをやり直して、プロバイダーまたは MCP の設定を変更します"
   },
-  "panel_db4cec18bf": {
-    "message": "FSB の完全なドキュメントとセットアップガイド"
-  },
   "panel_63dfe63d28": {
     "message": "FAQ を見て、よくある接続の問題を直します"
-  },
-  "panel_d2286811e6": {
-    "message": "Claude Code や Cursor などの MCP クライアントを接続し、doctor コマンドで確認します"
   },
   "panel_71b36c0b35": {
     "message": "FSB がデータと保存をどう扱うかを読みます"
@@ -1431,6 +1413,42 @@
   },
   "panel_e235f8135c": {
     "message": "ほかの FSB ユーザーと一緒に更新をフォローします"
+  },
+  "panel_9859597853": {
+    "message": "プロジェクト"
+  },
+  "panel_979d6300fd": {
+    "message": "研究"
+  },
+  "panel_300e7d63cd": {
+    "message": "私たちが開発しているほかのプロジェクトを見る"
+  },
+  "panel_b4a7365740": {
+    "message": "統計"
+  },
+  "panel_a2672a6987": {
+    "message": "導入、利用状況、リポジトリのライブ数値"
+  },
+  "panel_9a2d108247": {
+    "message": "AI リクエストを複数のプロバイダーに振り分け、ツールを実行します"
+  },
+  "panel_c635cf9f35": {
+    "message": "Web アプリがエージェント向けに公開する、型付きで同意確認済みのアクション"
+  },
+  "panel_f6e47d47e7": {
+    "message": "動画ではなく DOM スナップショットからライブタブをミラーリングします"
+  },
+  "panel_b878484501": {
+    "message": "AI エージェントのためのネイティブブラウザ"
+  },
+  "panel_8c6bc09953": {
+    "message": "ブログ"
+  },
+  "panel_3a2e5c2c34": {
+    "message": "すべての記事"
+  },
+  "panel_599b4731f7": {
+    "message": "独立研究"
   },
   "panel_53e5555e9a": {
     "message": "秘密を含む項目と機密入力を秘匿したうえで、再生データをローカルに保存します。通常の入力テキストと操作結果は再生に使えます。MCP クライアントは、秘密を含まない完了、部分、失敗の要約を渡してローカルのタスクメモリを保存できます。別の AI プロバイダー呼び出しは行いません。オフにすると今後の MCP 記録が止まり、開いている記録は保存されます。既存の MCP 再生履歴は最新 50 セッションまで保持し、設定した保持期間を超えるセッションは残しません。オートパイロットの履歴には影響しません。"
@@ -4429,6 +4447,9 @@
   "panel_e159b06187": {
     "message": "一時停止中"
   },
+  "panel_3c86be3eae": {
+    "message": "一時的に利用できません"
+  },
   "panel_ca18449697": {
     "message": "利用できません"
   },
@@ -5754,5 +5775,94 @@
   },
   "panel_892fbc4ebe": {
     "message": "答えを表示"
+  },
+  "enterprise_mode": {
+    "message": "エンタープライズモード"
+  },
+  "enterprise_mode_description": {
+    "message": "使用状況のテレメトリ、再生用の MCP セッション記録、ページの記録をオフにします。"
+  },
+  "enterprise_managed": {
+    "message": "組織が管理しています"
+  },
+  "enterprise_controlled": {
+    "message": "エンタープライズモードで制御されています"
+  },
+  "panel_12c2018e38": {
+    "message": "FSB 検証済み"
+  },
+  "panel_5c8b0cdc7b": {
+    "message": "$COUNT$件のサイトで実力を発揮した FSB。難なくこなしたタスクをご覧ください。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ae5bd31ce2": {
+    "message": "カテゴリー別のサイト"
+  },
+  "panel_bfa0623ae6": {
+    "message": "完了したベンチマークタスク"
+  },
+  "panel_97ba775a38": {
+    "message": "記録済みのセッション"
+  },
+  "panel_2e49fab45f": {
+    "message": "既存のメールスレッドを読む。"
+  },
+  "panel_512ab3c6b9": {
+    "message": "教育"
+  },
+  "panel_55898449eb": {
+    "message": "健康"
+  },
+  "panel_76f5ad6722": {
+    "message": "住宅"
+  },
+  "panel_fe54207009": {
+    "message": "一覧の項目を読む。"
+  },
+  "panel_cd60494763": {
+    "message": "ホテルの詳細を読む。"
+  },
+  "panel_f3693b399e": {
+    "message": "客室料金を確認する。"
+  },
+  "panel_a5ed45a8cc": {
+    "message": "検索結果を読む。"
+  },
+  "panel_263c1682d2": {
+    "message": "参考資料を読む。"
+  },
+  "panel_f754e3f733": {
+    "message": "フォームの入力欄を確認する。"
+  },
+  "panel_9c3f2ba299": {
+    "message": "ページの操作項目を確認する。"
+  },
+  "panel_26aaee2073": {
+    "message": "対話型のサンプルを確認する。"
+  },
+  "panel_75b9c5d5df": {
+    "message": "エディターの内容を読む。"
+  },
+  "panel_fffd352ba5": {
+    "message": "計算結果を確認する。"
+  },
+  "panel_07a1f278b0": {
+    "message": "3Dモデルを確認する。"
+  },
+  "failure_diagnostics_label": {
+    "message": "失敗の診断情報を共有"
+  },
+  "failure_diagnostics_description": {
+    "message": "失敗した操作の件数と原因を共有して、FSB の改善にご協力ください。閲覧履歴、会話の記録、ツールへの入力はレポートに含まれません。"
+  },
+  "failure_diagnostics_master": {
+    "message": "使用状況の送信がオフのため無効です"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "グローバルプライバシーコントロールにより無効です"
   }
 }

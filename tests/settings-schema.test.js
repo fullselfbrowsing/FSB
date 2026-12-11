@@ -5,7 +5,7 @@
  * extension/config/config.js): the single source of truth for MCP settings
  * reads and writes (D-08).
  *
- * Covers the 34-key contract (D-09), secret masking (D-10), origin-only
+ * Covers the 36-key contract (D-09), secret masking (D-10), origin-only
  * endpoint reads (D-11), the oneway safety switches, the unset value of an
  * enum (fsbUiLocale 'auto'), effective defaults and read purity (D-12), strict
  * value-free parsing (D-04, D-14), the test-only fixture factory (D-17) and
@@ -63,8 +63,8 @@ function throwsTypeError(fn) {
 
 // ---------------------------------------------------------------------------
 // The SETTINGS CONTRACT (D-09 order: the saveSettings object order, then the
-// other control-panel writers: autoAnalyzeMemories, fsbTelemetryOptOut and the
-// interface language).
+// other control-panel writers: autoAnalyzeMemories, fsbTelemetryOptOut, background
+// rendering, the pill position and the interface language).
 // ---------------------------------------------------------------------------
 const PROVIDER_IDS = ['xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom'];
 const EXPECTED_ENTRIES = [
@@ -100,10 +100,12 @@ const EXPECTED_ENTRIES = [
   { key: 'fsbPageRecordingEnabled', type: 'boolean', cls: 'oneway', default: true, safe: true },
   { key: 'autoAnalyzeMemories', type: 'boolean', cls: 'writable', default: true },
   { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
+  { key: 'fsbFailureDiagnosticsOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
+  { key: 'fsbBackgroundRenderingEnabled', type: 'boolean', cls: 'writable', default: true },
   { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'top-right',
     values: ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] },
   { key: 'fsbUiLocale', type: 'enum', cls: 'writable', default: 'auto',
-    values: ['auto', 'en', 'es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' },
+    values: ['auto', 'en', 'es', 'de', 'fr', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' },
 ];
 const EXPECTED_KEYS = EXPECTED_ENTRIES.map((entry) => entry.key);
 const SECRET_KEYS = ['apiKey', 'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'openrouterApiKey', 'customApiKey'];
@@ -117,6 +119,7 @@ const ONEWAY_SAFE = {
   fsbMcpSessionRetentionDays: 'raise',
   fsbPageRecordingEnabled: true,
   fsbTelemetryOptOut: true,
+  fsbFailureDiagnosticsOptOut: true,
 };
 const ONEWAY_KEYS = Object.keys(ONEWAY_SAFE);
 const EXPECTED_READ_ONLY = EXPECTED_KEYS.filter((key) => SECRET_KEYS.includes(key) || ENDPOINT_KEYS.includes(key));
@@ -187,17 +190,16 @@ for (const name of ['create', 'originOnly', 'safeKeyLabel']) {
   check(typeof schema[name] === 'function', `static ${name} is a function`);
 }
 
-// Pill placement adds fsbPillPosition. captchaSolverEnabled and captchaApiKey
-// went with the 2Captcha solver (34).
-console.log('\n--- the 34-key contract (D-09) ---');
-checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 34 contract keys in order');
-check(schema.keys().length === 34, 'there are exactly 34 keys');
+// Failure diagnostics adds a separate switch that an MCP caller may only turn off.
+console.log('\n--- the 36-key contract (D-09) ---');
+checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 36 contract keys in order');
+check(schema.keys().length === 36, 'there are exactly 36 keys');
 checkDeep(schema.readOnlyKeys(), EXPECTED_READ_ONLY, 'readOnlyKeys() lists the 6 secrets and 2 endpoints in entry order');
 check(schema.readOnlyKeys().length === 8, 'there are exactly 8 read-only keys');
-check(schema.keys().filter((key) => schema.isWritable(key)).length === 26, '26 keys are writable (6 of them oneway)');
+check(schema.keys().filter((key) => schema.isWritable(key)).length === 28, '28 keys are writable (7 of them oneway)');
 checkDeep(schema.entries.filter((entry) => entry.cls === 'oneway').map((entry) => entry.key), ONEWAY_KEYS,
-  'the oneway class holds exactly the six safety switches, in entry order');
-check(schema.entries.length === 34, 'entries holds 34 entries');
+  'the oneway class holds exactly the seven safety switches, in entry order');
+check(schema.entries.length === 36, 'entries holds 36 entries');
 EXPECTED_ENTRIES.forEach((expected, index) => {
   const entry = schema.entries[index];
   checkDeep({ ...entry }, expected, `entry ${index + 1} ${expected.key} matches the contract`);
@@ -256,10 +258,10 @@ check(throwsTypeError(() => { schema.entries.push({ key: 'x' }); }), 'pushing in
 check(throwsTypeError(() => { schema.entries[0].key = 'hijacked'; }), 'renaming a production entry throws in strict mode');
 check(throwsTypeError(() => { schema.get('sttProvider').values.push('other'); }), 'extending an enum throws in strict mode');
 check(throwsTypeError(() => { schema.CODES.UNKNOWN_KEY = 'x'; }), 'CODES cannot be rewritten');
-check(schema.keys().length === 34 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
+check(schema.keys().length === 36 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
 const keysCopy = schema.keys();
 keysCopy.push('extra');
-check(schema.keys().length === 34, 'keys() returns a fresh array each call');
+check(schema.keys().length === 36, 'keys() returns a fresh array each call');
 
 console.log('\n--- get / isWritable / safeKeyLabel ---');
 check(schema.get('apiKey') === schema.entries[4], 'get(apiKey) returns its entry');
@@ -432,8 +434,8 @@ check(schema.describe('fsbMcpSessionRetentionDays', {}, {}).range.min === 30, 'a
 check(schema.describe('fsbMcpSessionRetentionDays', { fsbMcpSessionRetentionDays: 900 }, {}).range.min === 365,
   'an out-of-bounds stored retention never widens the range past the maximum');
 checkDeep(schema.describe('fsbUiLocale', {}, {}),
-  { key: 'fsbUiLocale', value: 'auto', type: 'enum', writable: true, values: ['auto', 'en', 'es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'] },
-  'describe(fsbUiLocale) lists auto and the eight interface languages');
+  { key: 'fsbUiLocale', value: 'auto', type: 'enum', writable: true, values: ['auto', 'en', 'es', 'de', 'fr', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'] },
+  'describe(fsbUiLocale) lists auto and the fourteen interface languages');
 check(schema.projectValue('fsbUiLocale', { fsbUiLocale: 'de' }, {}) === 'de', 'a stored interface language is read as-is');
 check(schema.projectValue('fsbUiLocale', { fsbUiLocale: 'xx' }, {}) === 'auto',
   'a stored value that is not one of its languages reads as auto, as ui-locale.js treats it');
@@ -552,9 +554,9 @@ const fixture = schema.create([
 check(fixture !== schema, 'create returns a new instance');
 check(Object.isFrozen(fixture) && Object.isFrozen(fixture.entries), 'the fixture instance and its entries are frozen');
 check(fixture.keys().includes(FIXTURE_KEY), 'the fixture schema lists the fixture key');
-check(fixture.keys().length === 35, 'the fixture schema has 35 keys');
+check(fixture.keys().length === 37, 'the fixture schema has 37 keys');
 check(!schema.keys().includes(FIXTURE_KEY) && schema.get(FIXTURE_KEY) === null, 'the production schema does not see the fixture key');
-check(schema.keys().length === 34, 'the production schema still has 34 keys');
+check(schema.keys().length === 36, 'the production schema still has 36 keys');
 check(fixture.isWritable(FIXTURE_KEY) === true, 'the fixture key is writable');
 check(fixture.projectAll({}, {}).settings[FIXTURE_KEY] === false, 'the fixture key reads its default');
 check(fixture.projectAll({ [FIXTURE_KEY]: true }, {}).settings[FIXTURE_KEY] === true, 'the fixture key reads a stored value');
@@ -598,7 +600,7 @@ const BAD_ENTRIES = [
 for (const [label, entries] of BAD_ENTRIES) {
   check(throwsTypeError(() => schema.create(entries)), `create rejects ${label}`);
 }
-check(schema.keys().length === 34, 'rejected create calls leave the production schema untouched');
+check(schema.keys().length === 36, 'rejected create calls leave the production schema untouched');
 
 console.log('\n--- config.js scope safety ---');
 const topLevel = CONFIG_SOURCE.split('\n').filter((line) => /^(const|let|class|function|var) /.test(line));
@@ -644,7 +646,7 @@ try {
   swError = err;
 }
 check(swError === null, `config.js loads in an SW-like scope${swError ? ` (${swError.message})` : ''}`);
-check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 34, 'the SW scope exposes self.FsbSettingsSchema');
+check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 36, 'the SW scope exposes self.FsbSettingsSchema');
 check(vm.runInContext('typeof FsbAgentCapRecommendation === "undefined" && typeof FsbDelegationProviders === "undefined"', swContext),
   'config.js does not need the SW-only globals at load');
 check(chromeCalls === 1, 'loading config.js makes only the Config cache listener chrome call');
@@ -1240,8 +1242,8 @@ runSection('planWrite: an enum unset value removes the key (fsbUiLocale auto)', 
     'planWrite(fsbUiLocale, auto) also clears a stored value that is not a language');
   expectPlanOk(plan('fsbUiLocale', 'de', { fsbUiLocale: 'de' }),
     { key: 'fsbUiLocale', value: 'de', previous: 'de', patch: {}, changed: [] }, 're-stating the stored language is a no-op');
-  const bad = expectPlanFail(plan('fsbUiLocale', 'fr', {}), 'SETTING_VALUE_INVALID', 'planWrite(fsbUiLocale, fr)');
-  check(endsWith(bad.error, ' Allowed: auto, en, es, de, pt-BR, id, ru, ja, ko, zh-CN, zh-TW.'), 'an unknown language lists the allowed values');
+  const bad = expectPlanFail(plan('fsbUiLocale', 'it', {}), 'SETTING_VALUE_INVALID', 'planWrite(fsbUiLocale, it)');
+  check(endsWith(bad.error, ' Allowed: auto, en, es, de, fr, pt-BR, id, vi, ru, he, ar, ja, ko, zh-CN, zh-TW.'), 'an unknown language lists the allowed values');
   check(planSuccesses.filter((result) => Array.isArray(result.remove)).every((result) => result.key === 'fsbUiLocale'
     && result.remove.every((key) => key === 'fsbUiLocale')), 'only fsbUiLocale ever plans a removal, and only of itself');
 });
@@ -1573,8 +1575,12 @@ const COMPUTED_KEY_WRITERS = {
 const WRITER_EXCLUSIONS = {
   fsbThemePreference: 'a mirror of each page’s localStorage theme for the toolbar icon; every page copies its own value back on load',
   fsbConsentPolicies: 'capability consent: an agent must never grant itself consent',
+  fsbEnterpriseMode: 'only the employee or Chrome managed policy can change Enterprise mode',
   fsbAuditLog: 'the capability audit trail',
   fsbDiscoveryCache: 'model discovery results; writing it would let a client add model ids modelName then accepts',
+  fsbUsageReportingSince: 'the first reportable time after a privacy preference changed',
+  fsbTelemetryQueue: 'unsent usage reports discarded when the reporting window closes',
+  fsbFailureDiagnosticsConsentGeneration: 'local reporting window for failure counts',
   fsbUsageData: 'usage analytics the dashboard charts',
   fsbCurrentModel: 'usage analytics the dashboard charts',
   fsb_memories: 'saved memories and their index',
@@ -1642,7 +1648,7 @@ function scanStorageWriters(fileEntries) {
       sites.push({ where, area: call.area, op: call.op, keys: out.keys, unresolved: out.unresolved });
     }
     // Every other `.storage` token: reads, listeners, guards and alias lines only.
-    for (const m of src.matchAll(/\.storage\b(?:\??\.(local|sync|session))?(\??\.[A-Za-z]+)?/g)) {
+    for (const m of src.matchAll(/\.storage\b(?:\??\.(local|sync|session|managed))?(\??\.[A-Za-z]+)?/g)) {
       const after = src.slice(m.index + m[0].length);
       const before = src.slice(0, m.index).replace(/[\w$.?]+$/, '').trimEnd();
       const op = (m[2] || '').replace('?', '');
@@ -1698,8 +1704,9 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   const report = coverageReport(scan);
   const writerFiles = new Set(scan.sites.map((site) => site.where.split(':')[0]));
   // The panel and live pill share an immediate writer in utils/pill-position.js.
-  check(scan.sites.length === 33 && writerFiles.size === 13,
-    `the panel's scripts hold 33 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
+  // The background rendering and Enterprise mode switches each save as they change.
+  check(scan.sites.length === 35 && writerFiles.size === 13,
+    `the panel's scripts hold 35 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
   check(report.unresolved.length === 0, `every write has resolvable keys (unresolved: ${report.unresolved.join(' | ') || 'none'})`);
   check(scan.strays.length === 0, `every other .storage token is a read, listener, guard or alias (strays: ${scan.strays.join(' | ') || 'none'})`);
   check(report.unclassified.length === 0, `every written key is a schema key or an exclusion (unclassified: ${report.unclassified.join(', ') || 'none'})`);
@@ -1710,7 +1717,8 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   check(Object.values(WRITER_EXCLUSIONS).every((reason) => typeof reason === 'string' && reason.length >= 12), 'every exclusion states a reason');
   checkDeep([...(report.written.get('fsbUiLocale') || [])].map((where) => where.split(':')[0]),
     ['extension/utils/ui-locale.js', 'extension/utils/ui-locale.js'], 'fsbUiLocale is found through the ui-locale.js storage alias (set and remove)');
-  check((report.written.get('fsbTelemetryOptOut') || []).length === 2, 'fsbTelemetryOptOut is found in install-identity.js and install-identity-ui.js');
+  check((report.written.get('fsbTelemetryOptOut') || []).length === 1, 'the master switch uses the identity writer to reset its reporting window');
+  check((report.written.get('fsbFailureDiagnosticsOptOut') || []).length === 1, 'the diagnostics switch writes the child preference');
   for (const key of ['enableLogin', 'enableSavedPayments']) {
     checkDeep((report.written.get(key) || []).map((where) => where.split(':')[0]), ['extension/ui/vault-page.js'],
       `${key} is found only in the Vault page's saveSwitch, through its computed key`);

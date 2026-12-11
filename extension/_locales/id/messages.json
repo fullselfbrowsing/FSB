@@ -901,6 +901,18 @@
   "panel_552aa7152b": {
     "message": "Mengembalikan ringkasan perubahan tiap tindakan sehingga AI tidak perlu membaca ulang halaman. Aktif secara bawaan."
   },
+  "panel_15d535c04f": {
+    "message": "Tab latar belakang"
+  },
+  "panel_0affbc6d3d": {
+    "message": "Tab agen yang tidak sedang Anda lihat"
+  },
+  "panel_1f63fab2a0": {
+    "message": "Biarkan tab agen tetap bekerja di latar belakang (disarankan)"
+  },
+  "panel_003cd9bd6c": {
+    "message": "Chrome berhenti menggambar tab yang tidak sedang Anda lihat, sehingga halamannya bisa melewatkan konten serta klik dan ketikan. Jika opsi ini aktif, FSB meminta Chrome untuk terus menggambar tab tempat agen bekerja, tanpa membawanya ke depan. Tab kembali beristirahat beberapa menit setelah tindakan terakhir agen. Aktif secara bawaan."
+  },
   "panel_bb0522a484": {
     "message": "Bawaan 30. Rentang 1 hingga 365 hari. Setelan ini otomatis menghapus sesi putar ulang MCP yang kedaluwarsa saja. Riwayat Pilot otomatis selalu dipertahankan oleh setelan ini."
   },
@@ -1276,53 +1288,29 @@
   "panel_01c470e51f": {
     "message": "Ulangi penyiapan"
   },
-  "panel_c205924de0": {
-    "message": "Dokumentasi"
-  },
-  "panel_ed16cec106": {
-    "message": "Lihat repositori"
-  },
   "panel_4c4a152a2b": {
     "message": "Bantuan dan FAQ"
   },
   "panel_7302582a6f": {
     "message": "Buka bantuan"
   },
-  "panel_d4a48a753a": {
-    "message": "Penyiapan MCP"
-  },
-  "panel_2df575344e": {
-    "message": "Lihat panduan MCP"
+  "panel_83831f9af8": {
+    "message": "Baca kebijakan"
   },
   "panel_506ff39462": {
     "message": "Kebijakan privasi"
   },
-  "panel_377733b622": {
-    "message": "Lihat kebijakan privasi"
-  },
   "panel_666067dd37": {
     "message": "Masalah"
-  },
-  "panel_cf82dd02e8": {
-    "message": "Lihat laporan masalah"
   },
   "panel_bc47da663d": {
     "message": "Kode sumber"
   },
-  "panel_6209d4d395": {
-    "message": "Lihat di GitHub"
-  },
   "panel_bd4702c187": {
     "message": "Catatan rilis"
   },
-  "panel_1705ccc5a5": {
-    "message": "Lihat rilis"
-  },
   "panel_c011d6097b": {
     "message": "Lisensi"
-  },
-  "panel_b392d33f2e": {
-    "message": "Lihat lisensi"
   },
   "panel_a4b17bc7db": {
     "message": "Ada perubahan yang belum Anda simpan"
@@ -1405,14 +1393,8 @@
   "panel_32623395c6": {
     "message": "Jalankan kembali panduan penyiapan untuk mengganti penyedia atau pengaturan MCP"
   },
-  "panel_db4cec18bf": {
-    "message": "Dokumentasi lengkap dan panduan penyiapan untuk FSB"
-  },
   "panel_63dfe63d28": {
     "message": "Lihat FAQ dan atasi masalah koneksi umum"
-  },
-  "panel_d2286811e6": {
-    "message": "Hubungkan klien MCP seperti Claude Code dan Cursor, lalu lakukan verifikasi dengan perintah doctor"
   },
   "panel_71b36c0b35": {
     "message": "Baca cara FSB menangani dan menyimpan data"
@@ -1431,6 +1413,42 @@
   },
   "panel_e235f8135c": {
     "message": "Bergabunglah dengan pengguna FSB lain dan ikuti kabar terbaru"
+  },
+  "panel_9859597853": {
+    "message": "Proyek"
+  },
+  "panel_979d6300fd": {
+    "message": "Riset"
+  },
+  "panel_300e7d63cd": {
+    "message": "Jelajahi proyek lain yang sedang kami bangun"
+  },
+  "panel_b4a7365740": {
+    "message": "Statistik"
+  },
+  "panel_a2672a6987": {
+    "message": "Angka adopsi, penggunaan, dan repositori secara langsung"
+  },
+  "panel_9a2d108247": {
+    "message": "Merutekan permintaan AI ke berbagai penyedia dan menjalankan alat"
+  },
+  "panel_c635cf9f35": {
+    "message": "Aksi bertipe dengan pemeriksaan persetujuan yang diterbitkan aplikasi web untuk agen"
+  },
+  "panel_f6e47d47e7": {
+    "message": "Mencerminkan tab secara langsung dari snapshot DOM, bukan video"
+  },
+  "panel_b878484501": {
+    "message": "Browser native yang dibuat untuk agen AI"
+  },
+  "panel_8c6bc09953": {
+    "message": "Blog"
+  },
+  "panel_3a2e5c2c34": {
+    "message": "Semua artikel"
+  },
+  "panel_599b4731f7": {
+    "message": "Riset independen"
   },
   "panel_53e5555e9a": {
     "message": "Menyimpan data putar ulang secara lokal sambil menyamarkan kolom yang berisi rahasia dan input sensitif. Teks biasa yang diketik dan hasil tindakan tetap tersedia untuk putar ulang. Klien MCP dapat menyimpan memori tugas lokal dengan memberikan ringkasan bebas rahasia tentang hasil yang selesai, sebagian, atau gagal. Tidak ada panggilan terpisah ke penyedia AI. Menonaktifkan fitur ini menghentikan perekaman MCP berikutnya dan menyimpan rekaman yang sedang berjalan. Riwayat putar ulang MCP yang ada menyimpan hingga 50 sesi terbaru, dan setiap sesi dihapus setelah melewati masa simpan yang ditetapkan. Riwayat Pilot otomatis tidak terpengaruh."
@@ -4429,6 +4447,9 @@
   "panel_e159b06187": {
     "message": "Dijeda"
   },
+  "panel_3c86be3eae": {
+    "message": "Untuk sementara tidak tersedia"
+  },
   "panel_ca18449697": {
     "message": "Tidak tersedia"
   },
@@ -5754,5 +5775,94 @@
   },
   "panel_892fbc4ebe": {
     "message": "Tampilkan jawaban"
+  },
+  "enterprise_mode": {
+    "message": "Mode perusahaan"
+  },
+  "enterprise_mode_description": {
+    "message": "Nonaktifkan telemetri penggunaan, perekaman sesi MCP untuk pemutaran ulang, dan perekaman halaman."
+  },
+  "enterprise_managed": {
+    "message": "Dikelola oleh organisasi Anda"
+  },
+  "enterprise_controlled": {
+    "message": "Dikendalikan oleh mode perusahaan"
+  },
+  "panel_12c2018e38": {
+    "message": "Diverifikasi oleh FSB"
+  },
+  "panel_5c8b0cdc7b": {
+    "message": "FSB telah teruji di $COUNT$ situs. Lihat tugas yang berhasil diselesaikannya tanpa ragu.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ae5bd31ce2": {
+    "message": "Situs menurut kategori"
+  },
+  "panel_bfa0623ae6": {
+    "message": "Tugas tolok ukur yang selesai"
+  },
+  "panel_97ba775a38": {
+    "message": "Sesi yang direkam"
+  },
+  "panel_2e49fab45f": {
+    "message": "Membaca percakapan email yang sudah ada."
+  },
+  "panel_512ab3c6b9": {
+    "message": "Pendidikan"
+  },
+  "panel_55898449eb": {
+    "message": "Kesehatan"
+  },
+  "panel_76f5ad6722": {
+    "message": "Perumahan"
+  },
+  "panel_fe54207009": {
+    "message": "Membaca entri dalam daftar."
+  },
+  "panel_cd60494763": {
+    "message": "Membaca detail hotel."
+  },
+  "panel_f3693b399e": {
+    "message": "Membaca tarif kamar."
+  },
+  "panel_a5ed45a8cc": {
+    "message": "Membaca hasil pencarian."
+  },
+  "panel_263c1682d2": {
+    "message": "Membaca bahan referensi."
+  },
+  "panel_f754e3f733": {
+    "message": "Memeriksa kolom formulir."
+  },
+  "panel_9c3f2ba299": {
+    "message": "Memeriksa kontrol halaman."
+  },
+  "panel_26aaee2073": {
+    "message": "Memeriksa contoh interaktif."
+  },
+  "panel_75b9c5d5df": {
+    "message": "Membaca isi editor."
+  },
+  "panel_fffd352ba5": {
+    "message": "Membaca hasil perhitungan."
+  },
+  "panel_07a1f278b0": {
+    "message": "Memeriksa model 3D."
+  },
+  "failure_diagnostics_label": {
+    "message": "Bagikan diagnostik kegagalan"
+  },
+  "failure_diagnostics_description": {
+    "message": "Bantu kami meningkatkan FSB dengan membagikan jumlah tindakan yang gagal dan penyebabnya. Laporan ini tidak menyertakan riwayat penelusuran, transkrip, atau masukan alat."
+  },
+  "failure_diagnostics_master": {
+    "message": "Nonaktif selama pelaporan penggunaan dimatikan"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "Dinonaktifkan oleh Kontrol Privasi Global"
   }
 }

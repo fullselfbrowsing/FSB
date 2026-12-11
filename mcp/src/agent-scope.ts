@@ -106,6 +106,14 @@ export class AgentScope {
     this.browserKey = browserKey;
   }
 
+  private readonly accountingAgent = randomUUID();
+
+  accountingIdentity(): { accountingAgent: string; accountingDelegation?: string } {
+    const root = this.parent ?? this;
+    return { accountingAgent:root.accountingAgent,
+      ...(this.environment.FSB_DELEGATION_ID ? { accountingDelegation:this.environment.FSB_DELEGATION_ID } : {}) };
+  }
+
   setClientInfoSupplier(supplier: ClientInfoSupplier): void {
     this.clientInfoSupplier = supplier;
   }

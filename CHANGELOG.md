@@ -1,8 +1,40 @@
 # Changelog
 
-All notable changes to the FSB product (Chrome extension + showcase site) are documented in this file. Entries are organized by FSB milestone. The extension version is `0.9.99`; milestone versions such as `v0.11.0` and `v0.12.0` are the meaningful release units.
+All notable changes to the FSB product (Chrome extension + showcase site) are documented in this file. Entries are organized by FSB milestone. The extension version is `1.0.0`; milestone versions such as `v0.11.0` and `v0.12.0` are the meaningful release units.
 
 The independently published `fsb-mcp-server` npm package keeps its own semver changelog in [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md).
+
+## Unreleased
+
+- **Failure diagnostics.** Advanced Settings now offers **Share failure diagnostics**, enabled on new installs and upgrades when usage reporting is enabled. Failure reports contain grouped counts and fixed categories. Browsing history, transcripts, tool inputs and identifiers are excluded. Turning off either switch clears pending diagnostics. Enterprise Mode and Global Privacy Control suppress them automatically.
+- **Usage reporting.** Re-enabling usage reporting starts a fresh reporting window. Activity from the disabled interval stays out of later reports.
+
+## v1.0.0 — Background Tabs — 2026-12-09
+
+The extension, showcase, skill, documentation, and store metadata align at `1.0.0`. The independently versioned `fsb-mcp-server` advances to `1.0.0`, which gives refusals advice that fits them and lets a client mark the tool calls of one task; see [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md#v1.0.0). Its tool schemas are unchanged. The extension asks for no new permissions: the visibility lease runs on the debugger session FSB already holds for each agent tab.
+
+### Added
+
+- **Vietnamese.** Choose Tiếng Việt in the Chrome extension or on the showcase at `/vi/`; both now offer the same fourteen languages. The copy follows Chrome's own Vietnamese: it addresses the reader as bạn, names Cài đặt, thẻ, bảng điều khiển bên and Tiện ích as Chrome does, and places tone marks as Chrome does (hoá, xoá, tuỳ). Numbers in prose use a decimal comma and a thousands dot (92,3%). Browsers set to vi or vi-VN get it. The vault also recognises Vietnamese sign-in labels such as Tên đăng nhập, Mật khẩu, Mã khách hàng and Mã PIN, with or without tone marks.
+- **Arabic, right to left.** Choose العربية in the Chrome extension or on the showcase at `/ar/`; both offer the same languages. The copy is Modern Standard Arabic and follows Chrome's own Arabic: علامة التبويب, اللوحة الجانبية, الإضافات and الإعدادات, Arabic punctuation (، ؛ ؟) and Western digits. Arabic pages use the right-to-left layout built for Hebrew. In technical text set in monospace, Arabic letters take a proportional system Arabic font while code keeps the monospace stack, so Arabic no longer renders stretched. Browsers set to any regional Arabic (ar-EG, ar-SA and so on) get it. The vault also recognises Arabic sign-in labels such as اسم المستخدم, كلمة المرور, رقم العميل and الرقم السري, whether or not the site writes hamza and vowel marks.
+- **French.** Choose Français in the Chrome extension or on the showcase at `/fr/`; both offer the same languages. The copy follows Chrome's own French: it says vous, names Paramètres, onglet and panneau latéral as Chrome does, and puts a no-break space before : ; ! and ?. Browsers set to Canadian, Belgian or Swiss French get it too. The vault also recognises French sign-in labels such as Nom d'utilisateur, Mot de passe, Numéro client and Code confidentiel.
+- **Hebrew, right to left.** Choose עברית in the Chrome extension or on the showcase at `/he/`; both offer the same languages. Hebrew pages lay out from the right: the side panel, popup, Control Panel, onboarding and vault pages and the showcase mirror their layout, arrows and chevrons, while code, commands, URLs and keys stay left to right. Browsers that send the retired code `iw` get Hebrew too. On other sites the status pill and vault prompts keep their frame and set only their text from the right, and a right-to-left website no longer reverses the pill's frame. The vault also recognises Hebrew sign-in labels such as שם משתמש, סיסמה, מספר זהות and מיקוד.
+- **Agents keep working in background tabs.** Chrome stops drawing a tab that is not in front, so its page left content out, waited out readiness checks, timed out screenshots, and dropped native clicks and keystrokes. FSB now asks Chrome to keep drawing each tab an agent works in, without bringing it forward, so readiness checks, screenshots and native input behave as they do in a front tab. A tab rests again 3 minutes after the agent's last action and comes back on the next one. **Keep agent tabs working in the background** in Advanced Settings turns this off; it is on by default, with copy in every extension language.
+
+### Changed
+
+- The Claude Code and Grok Bot plugins launch `fsb-mcp-server@1.0.0`; they previously pinned 0.95.0.
+
+### Changed
+
+- **Page recordings store repeated HTML and CSS once.** The long strings in a recording's snapshots, such as the page markup and the stylesheets every keyframe repeats, are cut into pieces kept in a new `parts` store, each piece once per recording, so a recording of a page that changes little between keyframes takes a fraction of the space. A recording's Size, its cap and the storage budget all count what is stored. Recordings made earlier play as they are. The page recordings database moves to version 3, which older builds cannot open.
+
+### Fixed
+
+- **Hidden tabs no longer hang actions.** Readiness checks, scrolling and the screenshot settle no longer wait for frames a hidden tab never draws. When an element cannot render because the whole tab is hidden (the setting is off, or Chrome cannot draw the tab), the action fails with the typed `TAB_HIDDEN` code and the advice to bring the tab forward with `switch_tab`, instead of a generic visibility failure.
+- **Loading tabs report where they are going.** `navigate`, `open_tab` and `switch_tab` report a tab that is still loading by the URL it is loading, with an empty title and `status: "loading"`, rather than the page it is leaving.
+- **`hover` opens CSS hover menus.** It now moves the real pointer, so `:hover` styles and menus respond, and falls back to synthetic mouse events with a warning where the native pointer is unavailable. When a later action's element check fails, FSB first moves away a pointer that `hover` left parked and checks again.
+- **Screenshots can hide the glow and badge again.** The viewport glow and the trigger badge no longer force their own styles with `!important` inside their shadow roots, so a capture can hide them again.
 
 ## v0.9.99 — While We Were Here — 2026-11-26
 

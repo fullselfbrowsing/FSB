@@ -70,7 +70,7 @@
 
 .privacy-content ul {
   margin-bottom: 16px;
-  padding-left: 0;
+  padding-inline-start: 0;
   list-style: none;
 }
 
@@ -78,7 +78,7 @@
   font-size: 0.95rem;
   color: var(--text-secondary);
   line-height: 1.8;
-  padding-left: 20px;
+  padding-inline-start: 20px;
   position: relative;
   margin-bottom: 6px;
 }
@@ -86,7 +86,7 @@
 .privacy-content ul li::before {
   content: '';
   position: absolute;
-  left: 4px;
+  inset-inline-start: 4px;
   top: 11px;
   width: 5px;
   height: 5px;
@@ -202,6 +202,15 @@
 
 .policy-version[open] summary::before {
   transform: rotate(90deg);
+}
+
+/* Closed, the marker points along the line of reading: left on a right-to-left page. */
+:host-context([dir='rtl']) .policy-version summary::before {
+  transform: scaleX(-1);
+}
+
+:host-context([dir='rtl']) .policy-version[open] summary::before {
+  transform: scaleX(-1) rotate(90deg);
 }
 
 .policy-version-date {

@@ -223,7 +223,7 @@ body {
 .sidebar-overlay {
   position: fixed;
   top: 0;
-  left: 0;
+  inset-inline-start: 0;
   width: 100%;
   height: 100vh;
   background: rgba(0, 0, 0, 0.5);
@@ -317,7 +317,7 @@ body {
 /* Floating Sidebar */
 .dashboard-sidebar {
   position: fixed;
-  left: 10px;
+  inset-inline-start: 10px;
   top: var(--space-lg);
   bottom: var(--space-lg);
   width: var(--dashboard-sidebar-width);
@@ -405,7 +405,7 @@ body {
    icon rail on hover to reveal the item's text label. */
 .nav-item > span {
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 0;
   height: 46px;
   z-index: 1;
@@ -452,7 +452,7 @@ body {
   padding: 3px 6px;
   vertical-align: middle;
   text-indent: 0;
-  margin-left: 5px;
+  margin-inline-start: 5px;
   letter-spacing: 0.06em;
   border-radius: 999px;
 }
@@ -465,7 +465,7 @@ body {
   overflow-x: hidden;
   overscroll-behavior: contain;
   padding: var(--space-lg);
-  margin-left: calc(var(--dashboard-sidebar-width) + 26px) !important;
+  margin-inline-start: calc(var(--dashboard-sidebar-width) + 26px) !important;
   padding-left: 16px;
   padding-right: 16px;
   transition: margin-left var(--transition-base);
@@ -475,7 +475,7 @@ body {
 
 @media (max-width: 640px) {
   .dashboard-content {
-    margin-left: calc(var(--dashboard-sidebar-width) + 12px) !important;
+    margin-inline-start: calc(var(--dashboard-sidebar-width) + 12px) !important;
     padding-left: 10px;
     padding-right: 10px;
   }
@@ -594,7 +594,7 @@ textarea.form-input {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239a8678' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 14px center;
-  padding-right: 40px;
+  padding-inline-end: 40px;
 }
 
 .form-select:focus {
@@ -609,7 +609,7 @@ textarea.form-input {
   padding: 8px 12px;
   font-size: 0.9em;
   background-position: right 10px center;
-  padding-right: 32px;
+  padding-inline-end: 32px;
 }
 
 .form-secondary-btn {
@@ -1329,6 +1329,31 @@ textarea.form-input {
   line-height: 1.4;
 }
 
+/* Keep the native Enterprise mode switch keyboard-accessible. */
+.adv-group .enterprise-toggle {
+  position: relative;
+  min-height: 44px;
+  min-width: 44px;
+  align-items: center;
+}
+.modern-toggle.enterprise-toggle input {
+  display: block;
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.enterprise-toggle input:focus-visible + .toggle-track {
+  outline: 2px solid var(--fsb-text-primary);
+  outline-offset: 3px;
+  box-shadow: var(--fsb-focus-ring);
+}
+.enterprise-status:not([hidden]) { display: block; }
+.adv-group .enterprise-status[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .enterprise-toggle, .enterprise-toggle .toggle-track, .enterprise-toggle .toggle-thumb { transition: none; }
+}
+
 /* Dark theme adjustments */
 [data-theme="dark"] .settings-card {
   background: var(--bg-primary);
@@ -1450,7 +1475,7 @@ textarea.form-input {
 
 /* A status pill (pending requests) sits under the title, not beside it. */
 .adv-group .settings-card-header > .sync-status-pill {
-  margin-left: calc(var(--dashboard-icon-box-size) + var(--fsb-space-3));
+  margin-inline-start: calc(var(--dashboard-icon-box-size) + var(--fsb-space-3));
 }
 
 .adv-group .settings-card-title h3 {
@@ -1469,7 +1494,7 @@ textarea.form-input {
 
 .adv-group > .settings-card--stack .settings-card-content,
 .adv-group > .builtin-ai-off > .settings-card--stack .settings-card-content {
-  padding-left: calc(var(--dashboard-icon-box-size) + var(--fsb-space-3));
+  padding-inline-start: calc(var(--dashboard-icon-box-size) + var(--fsb-space-3));
 }
 
 /* Rows: label and help on the left, the control at the end of the row. */
@@ -1502,7 +1527,7 @@ textarea.form-input {
 
 /* A menu opens from the end of its row and fits its longest option. */
 .adv-group .fsb-select__menu {
-  left: auto;
+  inset-inline-start: auto;
   min-width: 100%;
   width: max-content;
   max-width: min(24rem, 80vw);
@@ -1659,7 +1684,7 @@ textarea.form-input {
   gap: var(--fsb-space-3);
   padding: var(--fsb-space-1) 0;
   font-family: var(--font-system);
-  text-align: left;
+  text-align: start;
 }
 
 .adv-group .session-empty-state i {
@@ -1686,7 +1711,7 @@ textarea.form-input {
   }
 
   .adv-group .settings-card-content {
-    padding-left: calc(var(--dashboard-icon-box-size) + var(--fsb-space-3));
+    padding-inline-start: calc(var(--dashboard-icon-box-size) + var(--fsb-space-3));
   }
 }
 
@@ -1699,7 +1724,7 @@ textarea.form-input {
   .adv-group .settings-card-content,
   .adv-group > .settings-card--stack .settings-card-content,
   .adv-group > .builtin-ai-off > .settings-card--stack .settings-card-content {
-    padding-left: 0;
+    padding-inline-start: 0;
   }
 
   .adv-group .adv-inline {
@@ -1802,20 +1827,20 @@ textarea.form-input {
   display: flex;
   gap: var(--space-md);
   padding: var(--space-xs) 0;
-  border-left: 3px solid transparent;
-  padding-left: var(--space-md);
+  border-inline-start: 3px solid transparent;
+  padding-inline-start: var(--space-md);
 }
 
 .log-entry.info {
-  border-left-color: var(--info-color);
+  border-inline-start-color: var(--info-color);
 }
 
 .log-entry.warn {
-  border-left-color: var(--warning-color);
+  border-inline-start-color: var(--warning-color);
 }
 
 .log-entry.error {
-  border-left-color: var(--error-color);
+  border-inline-start-color: var(--error-color);
 }
 
 .log-time {
@@ -1849,13 +1874,13 @@ textarea.form-input {
 #auditLogTable .log-entry {
   display: table-row;
   padding: 0;
-  border-left: none;
+  border-inline-start: none;
 }
 
 #auditLogTable th,
 #auditLogTable td {
   padding: var(--space-sm) var(--space-md);
-  text-align: left;
+  text-align: start;
   border-bottom: 1px solid var(--border-color);
   vertical-align: top;
   white-space: normal;
@@ -1881,99 +1906,328 @@ textarea.form-input {
   border-bottom: none;
 }
 
-/* Help Grid: masonry via column-count so the taller Community card doesn't force
-   every card in its row to stretch to match it. Cards are shrunk (narrower column
-   + tighter padding/icon/type) so more columns fit and descriptions wrap at
-   different lengths per card -- that's what produces a visible staggered masonry
-   rather than a uniform-height grid. */
-.help-grid {
-  display: block;
-  column-count: 3;
-  column-gap: var(--space-xl);
+/* Help: four start-here cards, then project resources and blog posts.
+   Each card and each row is one link,
+   so the hover state sits on what is clickable and every target is at least
+   44px tall. Column counts follow the section's own width, not the window's,
+   and only ever halve: four cards become two, never three and an orphan. */
+#help {
+  container: help / inline-size;
+}
+
+.help-start {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-lg);
+  margin-bottom: var(--space-lg);
 }
 
 .help-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-md);
+  padding: var(--space-lg);
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  padding: 0.85rem;
-  text-align: center;
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
-  transition: all var(--transition-base);
-  break-inside: avoid;
-  margin-bottom: var(--space-xl);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--transition-base), box-shadow var(--transition-base);
 }
 
 .help-card:hover {
-  box-shadow: var(--shadow-md);
   border-color: var(--border-hover);
+  box-shadow: var(--shadow-md);
+}
+
+.help-card:focus-visible,
+.help-row:focus-visible {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: var(--fsb-focus-ring);
 }
 
 .help-icon {
-  width: 2.15rem;
-  height: 2.15rem;
-  margin: 0 auto 0.7rem;
-  background: var(--bg-accent);
-  border-radius: var(--radius-xl);
+  width: var(--dashboard-help-icon-size);
+  height: var(--dashboard-help-icon-size);
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: var(--radius-lg);
+  background: var(--bg-accent);
+  color: var(--primary-color);
+  font-size: var(--dashboard-help-icon-glyph-size);
 }
 
-.help-icon i {
-  font-size: 1rem;
-  color: var(--primary-color);
+/* The description takes the spare height, so the links line up along the
+   bottom of a row of cards whose descriptions wrap differently. */
+.help-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: var(--space-xs);
 }
 
 .help-card h3 {
-  font-size: 0.88rem;
+  font-size: var(--dashboard-heading-sm);
   font-weight: 600;
   color: var(--text-primary);
-  margin-bottom: 0.35rem;
 }
 
 .help-card p {
-  color: var(--text-secondary);
-  margin-bottom: 0.7rem;
+  flex: 1;
+  font-size: var(--dashboard-body-md);
   line-height: 1.5;
-  font-size: 0.78rem;
+  color: var(--text-secondary);
 }
 
-.help-card .help-links-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-lg);
-  flex-wrap: wrap;
-}
-
-.help-link {
+.help-card-cta {
   display: inline-flex;
   align-items: center;
   gap: var(--space-sm);
-  color: var(--primary-color);
+  margin-top: var(--space-sm);
+  font-size: var(--dashboard-body-md);
   font-weight: 600;
-  text-decoration: none;
+  color: var(--primary-color);
   transition: color var(--transition-fast);
 }
 
-.help-card .help-link {
-  font-size: 0.82rem;
+.help-card-cta i {
+  font-size: var(--dashboard-body-sm);
 }
 
-.help-link:hover {
+.help-card:hover .help-card-cta {
   color: var(--primary-hover);
 }
 
-/* Native grid-lanes fallback (masonry via grid where supported) */
-@supports (display: grid-lanes) {
-  .help-grid {
-    display: grid-lanes;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-xl);
+[dir="rtl"] .help-flip-rtl {
+  transform: scaleX(-1);
+}
+
+.help-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.help-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.help-blog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.help-blog .help-rows {
+  margin-top: var(--space-xs);
+}
+
+@container help (max-width: 60rem) {
+  .help-start {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .help-card {
-    margin-bottom: 0;
+}
+
+@container help (max-width: 36rem) {
+  .help-start,
+  .help-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.help-group {
+  padding: var(--space-lg);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+}
+
+.help-group-title {
+  font-size: var(--dashboard-heading-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.help-group-sub {
+  margin-top: var(--space-xs);
+  font-size: var(--dashboard-body-sm);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* Rows reach a little past the group's padding, so the hover wash has the
+   same inset as the text inside it. */
+.help-rows {
+  list-style: none;
+  margin-top: var(--space-md);
+  margin-inline: calc(var(--space-sm) * -1);
+}
+
+.help-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-height: 44px;
+  padding: var(--space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+a.help-row:hover {
+  background: var(--bg-secondary);
+}
+
+.help-row[aria-disabled="true"] {
+  color: var(--text-muted);
+  filter: grayscale(1);
+}
+
+.help-row[aria-disabled="true"] :is(.help-row-label, .help-row-icon) {
+  color: inherit;
+}
+
+.help-row-icon {
+  width: 1.25rem;
+  flex-shrink: 0;
+  text-align: center;
+  color: var(--primary-color);
+}
+
+/* Research rows show each project's own mark in a small tile. Lattice and
+   Concierge are their published SVGs (extension/assets/research/), drawn in
+   currentColor through a mask so they follow the theme; Prometheus is its
+   thin-P, heavy-M lettering in Poppins, as on its app icon. */
+.help-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  color: var(--primary-color);
+  font-size: var(--dashboard-body-md);
+}
+
+.help-logo-art {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+.help-logo-art--lattice {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--text-primary);
+  -webkit-mask-image: url('../assets/research/lattice-mark.svg');
+  mask-image: url('../assets/research/lattice-mark.svg');
+}
+
+.help-logo-art--concierge {
+  width: 1.75rem;
+  -webkit-mask-image: url('../assets/research/concierge-mark.svg');
+  mask-image: url('../assets/research/concierge-mark.svg');
+}
+
+.help-phantom-mirror {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.help-phantom-replica {
+  color: var(--text-muted);
+}
+
+/* The packet travels from the source tab to the mirror on the showcase's one-second cycle. */
+@keyframes help-phantom-transfer {
+  0%, 8% { opacity: 0; transform: translate(-4px, 8px); }
+  18% { opacity: 1; }
+  38% { opacity: 1; transform: translate(4px, -8px); }
+  46%, 100% { opacity: 0; transform: translate(4px, -8px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .help-row:is(:hover, :focus-visible) .help-phantom-packet {
+    animation: help-phantom-transfer 1s ease-in-out infinite;
+  }
+}
+
+/* The letters are a logo: they keep their order on a right-to-left page. */
+.help-logo--prometheus {
+  direction: ltr;
+  color: var(--text-primary);
+  font-family: "Poppins", var(--font-system); /* design-literal-ok: the Prometheus mark is set in Poppins, self-hosted at the top of this file */
+  font-size: var(--dashboard-body-lg);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.help-logo-thin {
+  font-weight: 100;
+}
+
+.help-logo-heavy {
+  font-weight: 900;
+}
+
+.help-row-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.help-row-label {
+  font-size: var(--dashboard-body-md);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.help-row-desc {
+  font-size: var(--dashboard-body-sm);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.help-row-go {
+  flex-shrink: 0;
+  font-size: var(--dashboard-body-sm);
+  color: var(--text-muted);
+  transition: color var(--transition-fast);
+}
+
+.help-row:hover .help-row-go {
+  color: var(--primary-color);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help-card,
+  .help-card-cta,
+  .help-row,
+  .help-row-go {
+    transition: none;
   }
 }
 
@@ -2238,7 +2492,7 @@ textarea.form-input {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239a8678' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 14px center;
-  padding-right: 40px;
+  padding-inline-end: 40px;
 }
 
 .chart-container {
@@ -2289,7 +2543,7 @@ textarea.form-input {
 .status-toast {
   position: fixed;
   top: var(--space-xl);
-  right: var(--space-xl);
+  inset-inline-end: var(--space-xl);
   padding: var(--space-lg);
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
@@ -2365,14 +2619,10 @@ textarea.form-input {
   }
   
   .dashboard-content {
-    margin-left: 0;
+    margin-inline-start: 0;
     padding: var(--space-lg);
   }
   
-  
-  .help-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 768px) {
@@ -2448,12 +2698,13 @@ textarea.form-input {
     min-height: 0;
     overflow: visible;
     padding: 0;
-    margin-left: 0 !important;
+    margin-inline-start: 0 !important;
   }
   
   .form-card,
   .logs-card,
-  .help-card {
+  .help-card,
+  .help-group {
     box-shadow: none;
     border: 1px solid #000;
     break-inside: avoid;
@@ -2487,6 +2738,12 @@ textarea.form-input {
   font-weight: 600;
   color: var(--text-primary);
   margin-bottom: var(--space-sm);
+}
+
+.memory-graph-section .verified-mark {
+  margin-inline-start: 0.3em;
+  font-size: 0.8em;
+  color: var(--fsb-primary);
 }
 
 .session-history-section .section-header p,
@@ -2664,7 +2921,7 @@ textarea.form-input {
 
 .session-item-status {
   flex-shrink: 0;
-  margin-left: var(--space-md);
+  margin-inline-start: var(--space-md);
 }
 
 .session-status-badge {
@@ -2703,13 +2960,13 @@ textarea.form-input {
 .session-item-actions {
   display: flex;
   gap: var(--space-sm);
-  margin-left: var(--space-md);
+  margin-inline-start: var(--space-md);
   opacity: 0;
   transition: opacity var(--transition-fast);
 }
 
 .session-item--recorded :is(.session-item-actions, .session-item-status) {
-  margin-left: 0;
+  margin-inline-start: 0;
 }
 
 /* The row buttons also show while one has keyboard focus. */
@@ -3110,11 +3367,11 @@ textarea.form-input {
   }
 
   .session-item-status {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 
   .session-item-actions {
-    margin-left: 0;
+    margin-inline-start: 0;
     opacity: 1;
   }
 
@@ -3175,7 +3432,7 @@ textarea.form-input {
   background: var(--fsb-warning);
   color: white;
   vertical-align: middle;
-  margin-left: 4px;
+  margin-inline-start: 4px;
 }
 
 /* Dark ink keeps the label readable on the softer dark amber (design-system/decisions/0015). */
@@ -3230,7 +3487,7 @@ textarea.form-input {
    ========================================== */
 #vault [hidden] { display: none !important; }
 #vault .save-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; transform: none; }
-#vault .settings-card-header .sync-status-pill { margin-left: auto; flex: none; }
+#vault .settings-card-header .sync-status-pill { margin-inline-start: auto; flex: none; }
 /* Every control on the page is at least 44px square. */
 #vault :is(.save-btn, .test-btn, .detail-btn, .pin-length-btn, .vault-link) { min-height: 44px; }
 #vault :is(.credential-action-btn, .credential-modal-close, .input-btn) { min-width: 44px; min-height: 44px; }
@@ -3268,7 +3525,7 @@ textarea.form-input {
 /* A login row with secret more fields: its Show links take a line of their
    own, lined up under the title (past the 40px icon and the row's gap). */
 .credential-card.has-extras { flex-wrap: wrap; row-gap: 0; }
-.vault-extra-shows { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 0 var(--space-md); padding-left: calc(40px + var(--space-md)); }
+.vault-extra-shows { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 0 var(--space-md); padding-inline-start: calc(40px + var(--space-md)); }
 .vault-extra-shows .vault-link { padding: 0; }
 .vault-error { margin: 0; font-size: 0.875rem; font-weight: 500; color: var(--error-color); }
 .vault-notice { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; padding: var(--space-md); border-radius: var(--radius-md); background: color-mix(in srgb, var(--fsb-warning) 8%, transparent); border: 1px solid color-mix(in srgb, var(--fsb-warning) 18%, transparent); }
@@ -3288,7 +3545,7 @@ textarea.form-input {
 .vault-tools { display: flex; align-items: center; gap: var(--space-md); flex-wrap: wrap; margin-bottom: var(--space-sm); }
 .vault-tools .credentials-toolbar { flex: 1 1 auto; margin: 0; }
 .vault-tools .site-graph-detail-toggle { flex: none; }
-.vault-tools .detail-btn .n { margin-left: var(--space-sm); opacity: 0.75; }
+.vault-tools .detail-btn .n { margin-inline-start: var(--space-sm); opacity: 0.75; }
 .vault-tools .detail-btn .n:empty { display: none; }
 #vault .credential-card-info { flex: 1 1 auto; min-width: 0; }
 #vault .credential-card:focus-within .credential-card-actions { opacity: 1; }
@@ -3305,7 +3562,7 @@ textarea.form-input {
 /* import and export (ui/vault-page.js, through vault/vault-io-page.js) */
 .vault-io-modal-content { max-width: 560px; }
 .vault-io-stage { display: flex; flex-direction: column; gap: var(--space-md); }
-.vault-io-sub { display: flex; flex-direction: column; gap: var(--space-sm); padding-left: var(--space-lg); }
+.vault-io-sub { display: flex; flex-direction: column; gap: var(--space-sm); padding-inline-start: var(--space-lg); }
 .vault-file-row { display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }
 .vault-file-name { margin: 0; font-size: 0.85rem; color: var(--text-secondary); overflow-wrap: anywhere; }
 .vault-file-name:empty { display: none; }
@@ -3313,7 +3570,7 @@ textarea.form-input {
 .vault-preview p { margin: 0; }
 .vault-groups { display: flex; flex-direction: column; max-height: 288px; overflow-y: auto; padding: var(--space-xs) var(--space-sm); border: 1px solid var(--border-color); border-radius: var(--radius-md); }
 .vault-groups:empty { display: none; }
-.vault-group-row { padding-left: calc(var(--vault-depth, 0) * var(--space-lg)); }
+.vault-group-row { padding-inline-start: calc(var(--vault-depth, 0) * var(--space-lg)); }
 .vault-group-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .vault-group-row .n { flex: none; font-size: 0.8rem; color: var(--text-secondary); }
 .vault-group-row input:disabled + .vault-group-name { color: var(--text-secondary); }
@@ -3405,7 +3662,7 @@ textarea.form-input {
 
 .credentials-search-wrapper i {
   position: absolute;
-  left: 12px;
+  inset-inline-start: 12px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--text-muted);
@@ -3413,7 +3670,7 @@ textarea.form-input {
 }
 
 .credentials-search-wrapper .form-input {
-  padding-left: 36px;
+  padding-inline-start: 36px;
 }
 
 /* Credentials list */
@@ -4229,7 +4486,7 @@ textarea.form-input {
 }
 
 .agent-conn-status {
-  margin-left: auto;
+  margin-inline-start: auto;
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -4326,11 +4583,11 @@ textarea.form-input {
 /* The first link after the buttons is pushed to the trailing edge; any further
    link trails it at a fixed gap rather than fighting for the same auto margin. */
 .agent-conn-actions .agent-conn-link:not(:first-child) {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .agent-conn-actions .agent-conn-link + .agent-conn-link {
-  margin-left: 18px;
+  margin-inline-start: 18px;
 }
 
 .agent-conn-link:hover {
@@ -4349,7 +4606,7 @@ textarea.form-input {
 
   .agent-conn-actions .agent-conn-link:not(:first-child),
   .agent-conn-actions .agent-conn-link + .agent-conn-link {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 }
 
@@ -4373,7 +4630,7 @@ textarea.form-input {
   border-radius: 8px;
   margin-bottom: 8px;
   font-size: 0.83em;
-  border-left: 3px solid;
+  border-inline-start: 3px solid;
 }
 
 .history-entry.success {
@@ -4487,12 +4744,12 @@ textarea.form-input {
 .history-replay-fail {
   font-size: 0.8em;
   color: var(--fsb-warning);
-  margin-left: 4px;
+  margin-inline-start: 4px;
 }
 
 /* Server Connection */
 .connection-status {
-  margin-left: 8px;
+  margin-inline-start: 8px;
   font-size: 0.85em;
 }
 
@@ -4633,7 +4890,7 @@ textarea.form-input {
 
 .memory-detail-panel .detail-list {
   list-style: disc inside;
-  padding-left: 8px;
+  padding-inline-start: 8px;
   margin: 4px 0 0 0;
   line-height: 1.6;
 }
@@ -4786,7 +5043,7 @@ textarea.form-input {
 }
 
 .memory-item .detail-toggle-icon {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 0.8em;
   color: var(--text-muted);
   transition: transform 0.2s;
@@ -4840,7 +5097,7 @@ textarea.form-input {
 .overflow-dropdown {
   display: none;
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   top: 100%;
   margin-top: 4px;
   background: var(--card-bg);
@@ -4868,7 +5125,7 @@ textarea.form-input {
   color: var(--text-primary);
   font-size: 0.9em;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
 }
 
 .overflow-item:hover {
@@ -4954,7 +5211,7 @@ textarea.form-input {
 }
 
 .cost-card-period {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 0.8em;
   font-weight: 400;
   color: var(--text-secondary);
@@ -4985,7 +5242,7 @@ textarea.form-input {
 }
 
 /* ==========================================
-   Memory Tab: Built-in Site Knowledge Graph
+   Memory Tab: Tested Sites
    ========================================== */
 
 /* The showcase About page graph (see memoryGraph in options.js): a highlight
@@ -5023,6 +5280,14 @@ textarea.form-input {
 .memory-graph-toolbar .detail-btn:focus-visible {
   outline: 2px solid var(--primary-color);
   outline-offset: -2px;
+}
+
+#memoryGraphEvidence:not([hidden]) {
+  display: block;
+  margin-block: var(--space-sm) var(--space-md);
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  color: var(--fsb-text-secondary);
 }
 
 .memory-graph-wrap {
@@ -5064,7 +5329,7 @@ textarea.form-input {
 
 .memory-graph-hint {
   position: absolute;
-  right: var(--space-md);
+  inset-inline-end: var(--space-md);
   bottom: var(--space-md);
   display: inline-flex;
   align-items: center;
@@ -5355,7 +5620,7 @@ textarea.form-input {
   font-size: 0.8125rem;
   font-weight: 600;
   margin-top: var(--space-xs);
-  text-align: right;
+  text-align: end;
 }
 
 .compliance-pct.compliance-high { color: var(--success-color); }
@@ -5428,14 +5693,14 @@ textarea.form-input {
 
 .token-row .token-count {
   color: var(--text-secondary);
-  text-align: right;
+  text-align: end;
   font-family: var(--fsb-font-mono);
   font-size: 0.8125rem;
 }
 
 .token-row .reduction-pct {
   font-weight: 600;
-  text-align: right;
+  text-align: end;
 }
 
 /* Reduction Bar */
@@ -5769,8 +6034,8 @@ textarea.form-input {
 }
 .model-combobox__option.is-selected::after {
   content: "\2713"; /* check mark */
-  float: right;
-  margin-left: 8px;
+  float: inline-end;
+  margin-inline-start: 8px;
   color: var(--primary-color);
 }
 
@@ -5875,7 +6140,7 @@ textarea.form-input {
   font-size: 0.92rem;
   font-family: inherit;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
 }
 
@@ -6181,3 +6446,80 @@ html, body {
   font-size: 0.8125rem;
 }
 .pill-position-error { color: var(--fsb-danger); }
+
+/* ==========================================
+   Right to left (Hebrew)
+   ========================================== */
+
+/* On narrow screens the sidebar slides in from the right edge. */
+@media (max-width: 1024px) {
+  [dir="rtl"] .dashboard-sidebar:not(.show) {
+    transform: translateX(100%);
+  }
+}
+
+/* The toast slides in from the left edge (narrow screens drop it from the
+   top instead). */
+@media (width > 768px) {
+  [dir="rtl"] .status-toast:not(.show) {
+    transform: translateX(calc(-100% - var(--space-xl)));
+  }
+}
+
+/* A select's chevron sits at the end of the field. */
+[dir="rtl"] :is(.form-select, .chart-select) {
+  background-position: left 14px center;
+}
+
+[dir="rtl"] .form-select.small {
+  background-position: left 10px center;
+}
+
+/* Keys, passwords, addresses, user names, numbers, model ids, PINs, logs and
+   shown secrets read left to right. The key and model fields keep their
+   left-to-right padding, with their button on the right. */
+[dir="rtl"] :is(
+  .input-with-button .form-input,
+  input[type="password"],
+  input[inputmode="numeric"],
+  #lmstudioBaseUrl,
+  #customEndpoint,
+  #credModalDomain,
+  #credModalUsername,
+  .model-combobox__input,
+  .model-combobox__option,
+  .pin-input-container,
+  .vault-passphrase,
+  #vault .vault-secret
+) {
+  direction: ltr;
+}
+
+[dir="rtl"] :is(#logsDisplay, .session-logs-content, .debug-output pre, .diff-display, .step-detail) {
+  direction: ltr;
+  text-align: left;
+}
+
+[dir="rtl"] :is(.step-detail code, .memory-detail-panel .detail-code) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* A card line (dots, the last 4 and the expiry) has no letters to set its
+   direction, so right to left would reverse it: it, and a login's user name,
+   read left to right at the line start. */
+[dir="rtl"] #vault .credential-card-username {
+  direction: ltr;
+  text-align: right;
+}
+
+/* The pill position picker is a map of the screen's corners, which stay
+   where they are in every language. */
+[dir="rtl"] .pill-position-browser {
+  direction: ltr;
+}
+
+/* An open memory row turns its mirrored chevron to point down. */
+[dir="rtl"] .memory-item.detail-expanded .detail-toggle-icon {
+  transform: scaleX(-1) rotate(90deg);
+}

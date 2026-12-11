@@ -1,6 +1,6 @@
 # FSB guides
 
-FSB connects an AI agent to the browser profile you use. Start with the [agent setup guide](../README.md#connect-your-agent), then follow the guide for your task.
+FSB connects an AI agent to the browser profile you use. Start with the [agent setup guide](../README.md#connect-your-agent), then follow the guide for your task. The README is also in [Español](../README.es.md), [Deutsch](../README.de.md), [Português (Brasil)](../README.pt-BR.md), [Bahasa Indonesia](../README.id.md), [Русский](../README.ru.md), [日本語](../README.ja.md), [한국어](../README.ko.md), [简体中文](../README.zh-CN.md) and [繁體中文](../README.zh-TW.md).
 
 | I want to… | Guide |
 | --- | --- |

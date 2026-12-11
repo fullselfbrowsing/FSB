@@ -2,7 +2,6 @@ import { Component, ElementRef, HostListener, OnDestroy, OnInit, inject } from '
 import { Location } from '@angular/common';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
-import { FOOTER_POSTS } from '../../core/blog/blog-posts';
 import { APP_VERSION } from '../../core/seo/version';
 import { ThemeService } from '../../core/theme.service';
 import { BrandFoldComponent } from '../brand-fold/brand-fold.component';
@@ -45,7 +44,6 @@ export class ShowcaseShellComponent implements OnInit, OnDestroy {
   private routeSub?: Subscription;
 
   readonly appVersion = APP_VERSION;
-  readonly footerPosts = FOOTER_POSTS;
   mobileMenuOpen = false;
   navScrolled = false;
   initialNavigationComplete = this.router.navigated;

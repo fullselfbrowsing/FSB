@@ -241,14 +241,12 @@ test('recording playback recovers once per keyframe during forward clock updates
   }
 });
 
-test('recording playback advances while a stylesheet is pending, failed, or superseded', { skip: !chrome }, async t => {
-  const sheets = new Map();
+// Serves the extension's UI files over HTTP so the player page runs with real
+// IndexedDB. `route` can answer a request first by returning true.
+async function serveExtensionUi(t, route = () => false) {
   const server = createServer((req, res) => {
     const { pathname } = new URL(req.url, 'http://localhost');
-    if (pathname.startsWith('/held-')) {
-      sheets.set(pathname, res);
-      return;
-    }
+    if (route(pathname, res)) return;
     if (/^\/(?:ui|shared|utils|dist\/ui)\/[\w.-]+\.(?:js|css|html)$/.test(pathname)) {
       const file = new URL('../extension' + pathname, import.meta.url);
       if (existsSync(file)) {
@@ -261,7 +259,17 @@ test('recording playback advances while a stylesheet is pending, failed, or supe
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
-  const url = 'http://127.0.0.1:' + server.address().port + '/ui/recording-player.html?session=held';
+  return 'http://127.0.0.1:' + server.address().port;
+}
+
+test('recording playback advances while a stylesheet is pending, failed, or superseded', { skip: !chrome }, async t => {
+  const sheets = new Map();
+  const origin = await serveExtensionUi(t, (pathname, res) => {
+    if (!pathname.startsWith('/held-')) return false;
+    sheets.set(pathname, res);
+    return true;
+  });
+  const url = origin + '/ui/recording-player.html?session=held';
   const fixture = await openFixture('recording-player', url);
   const read = expression => evaluate(fixture.ws, expression);
   async function until(expression) {
@@ -325,6 +333,209 @@ test('recording playback advances while a stylesheet is pending, failed, or supe
     }
   } finally {
     for (const response of sheets.values()) if (!response.writableEnded) response.end();
+    await fixture.close();
+  }
+});
+
+// Real IndexedDB: two keyframes that repeat a 100 KB stylesheet and all but one
+// line of 300 KB of markup keep those strings in the parts store, once each,
+// and play back whole. A database an older build left at version 2 still plays.
+test('recording playback reads keyframes from the parts store, and recordings stored before it', { skip: !chrome }, async t => {
+  const origin = await serveExtensionUi(t, (pathname, res) => {
+    if (pathname !== '/blank') return false;
+    res.setHeader('Content-Type', 'text/html');
+    res.end('<main></main>');
+    return true;
+  });
+  const fixture = await openFixture('recording-player', origin + '/ui/recording-player.html?session=parts');
+  const read = expression => evaluate(fixture.ws, expression);
+  async function until(expression) {
+    for (let i = 0; i < 120; i++) {
+      // A navigation can take the page's context away between two checks.
+      if (await read(expression).catch(() => false)) return;
+      await sleep(50);
+    }
+    assert.fail('Timed out waiting for ' + expression);
+  }
+  async function playerReady(session) {
+    await until(`new URLSearchParams(location.search).get('session') === '${session}' &&
+      document.querySelector('#rpPlay')?.disabled === false`);
+    await read(`window.scrub = ms => { rpScrub.value = ms; rpScrub.dispatchEvent(new Event('input')); };
+      window.mirror = () => document.querySelector('.rp-track:not([hidden]) iframe')?.contentDocument;`);
+  }
+  // Two batches, one keyframe each, the way the recorder sends them.
+  async function seed() {
+    const store = FsbPageRecordingStore;
+    const { SNAPSHOT, MUTATIONS, SCROLL } = FsbRecordingPlayerKit.STREAM;
+    let css = '';
+    for (let i = 0; css.length < 100000; i++) css += '.rule-' + i + ' { margin: ' + (i % 17) + 'px }\n';
+    css += 'main { color: rgb(9, 8, 7) }';
+    let rows = '';
+    for (let i = 0; rows.length < 300000; i++) rows += 'Row ' + i + ' of the recorded page\n';
+    const fillers = [rows, rows.replace('Row 5000 ', 'Row 5000 (edited) ')];
+    await store.createRecording({ id: 'parts', historySessionId: 'parts', startedAt: 0 });
+    await store.upsertTrack('parts', { trackId: 'A', startedAt: 0 });
+    const raw = [];
+    const bytes = [];
+    for (const i of [0, 1]) {
+      const base = { streamSessionId: 'A', snapshotId: i + 1 };
+      const events = [
+        { t: i * 10000, type: SNAPSHOT, payload: {
+          ...base, viewportWidth: 800, viewportHeight: 500, nodeIds: ['target', 'filler', 'end'],
+          html: '<main>Keyframe ' + i + '</main><pre hidden>' + fillers[i] + '</pre><b>End ' + i + '</b>',
+          styleSources: [{ sourceId: 'sheet', scope: { kind: 'document' }, order: 0, cssText: css }]
+        } },
+        { t: i * 10000 + 300, type: MUTATIONS, payload: {
+          ...base, mutations: [{ op: 'text', nid: 'target', text: 'Updated ' + i }]
+        } }
+      ];
+      if (i) events.push({ t: 20000, type: SCROLL, payload: { ...base, scrollX: 0, scrollY: 0 } });
+      raw.push(JSON.stringify(events).length);
+      const result = await store.appendChunks('parts', [{ trackId: 'A', segment: 0, seq: i, keyframe: true, events }]);
+      bytes.push(result.bytes);
+    }
+    await store.finishRecording('parts', 20000);
+    localStorage.setItem('fsb-player-speed', '1');
+    return { raw, bytes, fillers: fillers.map(text => text.length) };
+  }
+  // Reads the rows as stored, past the store's own code.
+  async function stored() {
+    const done = request => new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const db = await done(indexedDB.open('fsb-page-recordings'));
+    try {
+      const names = ['recordings', 'chunks', 'parts'];
+      const tx = db.transaction(names, 'readonly');
+      const [recordings, chunks, parts] = await Promise.all(names.map(name => done(tx.objectStore(name).getAll())));
+      const ids = value => Array.isArray(value?.$fsbParts) ? value.$fsbParts : null;
+      return {
+        version: db.version,
+        recordings: recordings.map(row => ({ id: row.id, bytes: row.bytes, rawBytes: row.rawBytes ?? null })),
+        chunks: chunks.map(row => {
+          const payload = row.events[0].payload;
+          return { enc: row.enc ?? null, html: ids(payload.html), htmlType: typeof payload.html,
+            css: ids(payload.styleSources?.[0]?.cssText) };
+        }),
+        parts: parts.map(part => part.id)
+      };
+    } finally {
+      db.close();
+    }
+  }
+  // What an older build left behind: the version 2 stores and one recording
+  // whose rows hold their strings whole.
+  async function legacy(stream) {
+    const done = request => new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const request = indexedDB.open('fsb-page-recordings', 2);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      const recordings = db.createObjectStore('recordings', { keyPath: 'id' });
+      recordings.createIndex('byHistorySessionId', 'historySessionId');
+      recordings.createIndex('byCorrelation', 'correlation');
+      recordings.createIndex('byStatus', 'status');
+      recordings.createIndex('byEndedAt', 'endedAt');
+      const chunks = db.createObjectStore('chunks', { keyPath: ['recordingId', 'trackId', 'segment', 'seq'] });
+      chunks.createIndex('byRecording', 'recordingId');
+      chunks.createIndex('byKeyframe', ['recordingId', 'trackId', 'keyframeAt']);
+      db.createObjectStore('markers', { keyPath: ['recordingId', 't', 'mid'] }).createIndex('byRecording', 'recordingId');
+      db.createObjectStore('meta', { keyPath: 'key' });
+      db.createObjectStore('posters');
+    };
+    const db = await done(request);
+    const filler = 'A line from an older build\n'.repeat(600);
+    const base = { streamSessionId: 'L', snapshotId: 1 };
+    const events = [
+      { t: 0, type: stream.SNAPSHOT, payload: {
+        ...base, viewportWidth: 800, viewportHeight: 500, nodeIds: ['target', 'filler'],
+        html: '<main>Legacy page</main><pre hidden>' + filler + '</pre>'
+      } },
+      { t: 300, type: stream.MUTATIONS, payload: { ...base, mutations: [{ op: 'text', nid: 'target', text: 'Legacy updated' }] } },
+      { t: 5000, type: stream.SCROLL, payload: { ...base, scrollX: 0, scrollY: 0 } }
+    ];
+    const bytes = JSON.stringify(events).length;
+    const tx = db.transaction(['recordings', 'chunks', 'meta'], 'readwrite');
+    tx.objectStore('recordings').put({
+      id: 'legacy', correlation: '', driver: 'mcp', agentId: null, recordingRunId: null, historySessionId: 'legacy',
+      status: 'finished', truncated: false, startedAt: 0, endedAt: 5000, updatedAt: 5000, bytes, chunkCount: 1,
+      markerCount: 0, posterFrameKey: ['legacy', 'A', 0, 0],
+      tracks: { A: { trackId: 'A', tabId: null, logicalTab: null, startedAt: 0, endedAt: 5000, segments: 0 } }
+    });
+    tx.objectStore('chunks').put({
+      recordingId: 'legacy', trackId: 'A', segment: 0, seq: 0, t0: 0, t1: 5000, keyframe: true, keyframeAt: 0, bytes, events
+    });
+    tx.objectStore('meta').put({ key: 'totalBytes', value: bytes });
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+    return { bytes, filler: filler.length };
+  }
+  try {
+    const seeded = await read('(' + seed + ')()');
+    const before = await read('(' + stored + ')()');
+    assert.equal(before.version, 3);
+    assert.deepEqual(before.recordings, [{ id: 'parts', bytes: seeded.bytes[1], rawBytes: seeded.raw[0] + seeded.raw[1] }]);
+    assert.deepEqual(before.chunks.map(chunk => chunk.enc), [1, 1]);
+    for (const chunk of before.chunks) {
+      assert.ok(chunk.html?.length > 1 && chunk.css?.length > 1, 'the markup and the stylesheet are stored as parts');
+    }
+    assert.deepEqual(before.chunks[1].css, before.chunks[0].css, 'the second keyframe names the stylesheet parts the first stored');
+    const named = new Set(before.chunks.flatMap(chunk => chunk.html.concat(chunk.css)));
+    assert.deepEqual(before.parts.slice().sort(), [...named].sort(), 'every part a keyframe names is stored, once');
+    assert.ok(seeded.bytes[1] - seeded.bytes[0] < seeded.raw[1] / 5, 'the second keyframe is charged for what it adds');
+
+    await cdp(fixture.ws, 'Page.reload');
+    await playerReady('parts');
+    for (const i of [0, 1]) {
+      await read('scrub(' + i * 10000 + '); rpPlay.click()');
+      await until(`mirror()?.querySelector('main')?.textContent === 'Updated ${i}' && Number(rpScrub.value) > ${i * 10000 + 300}`);
+      await read('rpPlay.click()');
+      const view = await read(`(() => {
+        const doc = mirror();
+        const text = doc.querySelector('pre').textContent;
+        return { color: doc.defaultView.getComputedStyle(doc.querySelector('main')).color, length: text.length,
+          edited: text.includes('Row 5000 (edited) '), end: doc.querySelector('b').textContent };
+      })()`);
+      assert.deepEqual(view, { color: 'rgb(9, 8, 7)', length: seeded.fillers[i], edited: i === 1, end: 'End ' + i });
+    }
+
+    await read("FsbPageRecordingStore.deleteRecordings(['parts']).then(() => true)");
+    const after = await read('(' + stored + ')()');
+    assert.deepEqual([after.recordings.length, after.chunks.length, after.parts.length], [0, 0, 0],
+      'deleting the recording removed its parts');
+
+    const stream = await read('FsbRecordingPlayerKit.STREAM');
+    // The store closes its own connection when the database is deleted.
+    await read(`new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase('fsb-page-recordings');
+      request.onsuccess = () => resolve(true);
+      request.onerror = () => reject(request.error);
+    })`);
+    await cdp(fixture.ws, 'Page.navigate', { url: origin + '/blank' });
+    await until("location.pathname === '/blank' && document.readyState === 'complete'");
+    const old = await read('(' + legacy + ')(' + JSON.stringify(stream) + ')');
+    await cdp(fixture.ws, 'Page.navigate', { url: origin + '/ui/recording-player.html?session=legacy' });
+    await playerReady('legacy');
+    await read('scrub(0)');
+    await until("mirror()?.querySelector('main')?.textContent === 'Legacy page'");
+    await read('rpPlay.click()');
+    await until("mirror()?.querySelector('main')?.textContent === 'Legacy updated' && Number(rpScrub.value) > 300");
+    await read('rpPlay.click()');
+    assert.equal(await read("mirror().querySelector('pre').textContent.length"), old.filler);
+    const upgraded = await read('(' + stored + ')()');
+    assert.deepEqual(upgraded, {
+      version: 3,
+      recordings: [{ id: 'legacy', bytes: old.bytes, rawBytes: null }],
+      chunks: [{ enc: null, html: null, htmlType: 'string', css: null }],
+      parts: []
+    });
+  } finally {
     await fixture.close();
   }
 });
@@ -624,6 +835,71 @@ test('Enter/Tab consumption, empty rich text, and refused editor CDP preserve tr
       assert.equal(results.editor.cdpRequests, 1);
     } finally { await close(); }
   });
+
+// The page's keyboard requests run through the shipped KeyboardEmulator, whose
+// debugger commands go to this page, so the keys Chrome delivers are the
+// emulator's own. Only a trusted Enter submits a plain form.
+test('a plain form submits on press_enter and on press_key Enter', { skip: !chrome }, async () => {
+  const { ws, close } = await openFixture('enter-forms.html');
+  const require = createRequire(import.meta.url);
+  const emulatorPath = require.resolve('../extension/utils/keyboard-emulator.js');
+  const previousChrome = globalThis.chrome;
+  globalThis.chrome = { debugger: {
+    async attach() {}, async detach() {},
+    sendCommand: (_target, method, params) => cdp(ws, method, params)
+  } };
+  delete require.cache[emulatorPath];
+  const emulator = new (require(emulatorPath).KeyboardEmulator)();
+  const onBinding = async event => {
+    const message = JSON.parse(event.data);
+    if (message.method !== 'Runtime.bindingCalled' || message.params.name !== '__fsbKeyboard') return;
+    const { id, request } = JSON.parse(message.params.payload);
+    const result = request.action === 'keyboardDebuggerAction' && request.method === 'pressKey'
+      ? await emulator.pressKey(1, request.key, request.modifiers || {})
+      : { success: false, error: 'unexpected request' };
+    await evaluate(ws, `__fsbKeyboardReply(${id}, ${JSON.stringify({ success: result.success, result, error: result.error })})`);
+  };
+  ws.addEventListener('message', onBinding);
+  try {
+    await cdp(ws, 'Runtime.addBinding', { name: '__fsbKeyboard' });
+    const results = await evaluate(ws, `(async () => {
+      const pending = new Map();
+      let next = 0;
+      window.__fsbKeyboardReply = (id, response) => { pending.get(id)(response); pending.delete(id); };
+      const bridge = { runtime: { sendMessage: request => new Promise(resolve => {
+        const id = ++next; pending.set(id, resolve); __fsbKeyboard(JSON.stringify({ id, request }));
+      }) } };
+      const settle = () => new Promise(resolve => setTimeout(resolve, 300));
+      const out = {};
+      window.chrome = Object.assign(window.chrome || {}, bridge);
+      out.pressEnter = await FSB.tools.pressEnter({ selector: '#enter-field' });
+      await settle();
+      document.getElementById('key-field').focus();
+      out.pressKey = await FSB.tools.keyPress({ key: 'Enter', useDebuggerAPI: true });
+      await settle();
+      // Without the debugger path, Enter is simulated and the form stays unsent.
+      window.chrome = Object.assign(window.chrome, { runtime: {} });
+      out.simulated = await FSB.tools.pressEnter({ selector: '#plain-field' });
+      await settle();
+      out.submits = { ...window.submits };
+      return out;
+    })()`);
+    assert.equal(results.pressEnter.success, true, JSON.stringify(results.pressEnter));
+    assert.equal(results.pressEnter.isInsideForm, true);
+    assert.equal(results.pressEnter.warning, undefined);
+    assert.equal(results.pressKey.success, true, JSON.stringify(results.pressKey));
+    assert.equal(results.pressKey.method, 'debuggerAPI');
+    assert.deepEqual(results.submits, { 'enter-form': 1, 'key-form': 1, 'plain-form': 0 });
+    assert.equal(results.simulated.success, false);
+    assert.equal(results.simulated.outcome, 'unknown');
+    assert.match(results.simulated.warning, /simulated key event/);
+  } finally {
+    ws.removeEventListener('message', onBinding);
+    globalThis.chrome = previousChrome;
+    delete require.cache[emulatorPath];
+    await close();
+  }
+});
 
 test('shadow clicks pass real readiness and post-click failures never invite another click',
   { skip: !chrome }, async () => {
@@ -940,9 +1216,44 @@ test('drag_drop sees every kind of move, including inside shadow roots',
         on(targetList.querySelector('#three'), 'dragover', allow);
         on(targetList.querySelector('#three'), 'drop', () => later(() => targetList.append(document.createElement('i'))));
         out.shadowTargetSiblings = result(await drag('#card', 'flat-list >>> #three'));
+
+        // Columns that trade their content on drop and stay where they are, as on
+        // the-internet's drag_and_drop page. Agents often name the visible header.
+        const columns = () => {
+          stage('<div id="column-a" class="column" draggable="true"><header>A</header></div>' +
+            '<div id="column-b" class="column" draggable="true"><header>B</header></div>');
+          let picked = null;
+          for (const column of document.querySelectorAll('.column')) {
+            on(column, 'dragstart', event => { picked = column; event.dataTransfer.setData('text/html', column.innerHTML); });
+            on(column, 'dragover', allow);
+            on(column, 'drop', event => {
+              if (picked === column) return;
+              picked.innerHTML = column.innerHTML;
+              column.innerHTML = event.dataTransfer.getData('text/html');
+            });
+          }
+        };
+        const heads = () => [...document.querySelectorAll('.column header')].map(head => head.textContent).join('');
+        columns();
+        out.swap = { ...result(await drag('#column-a', '#column-b')), heads: heads() };
+        columns();
+        out.swapByHeader = { ...result(await drag('#column-a header', '#column-b')), heads: heads() };
+
+        stage('<div id="from" draggable="true" style="position:absolute;left:0;top:0;width:80px;height:40px">Task</div>' +
+          '<div id="to" style="position:absolute;left:0;top:100px;width:80px;height:40px"></div>');
+        on($('#to'), 'dragover', allow);
+        on($('#to'), 'drop', () => { $('#to').textContent = $('#from').textContent; $('#from').textContent = ''; });
+        out.handOver = { ...result(await drag('#from', '#to')), texts: [$('#from').textContent, $('#to').textContent] };
       `);
       assert.equal(results.parent.cardIn, 'items');
       assert.equal(results.ancestorMoved.cardIn, 'items');
+      assert.equal(results.swap.heads, 'BA', 'the columns traded their headers');
+      assert.equal(results.swapByHeader.heads, 'BA');
+      assert.deepEqual(results.handOver.texts, ['', 'Task']);
+      for (const name of ['swap', 'swapByHeader', 'handOver']) {
+        assert.equal(results[name].hadEffect, true, name);
+        assert.equal(results[name].seen.drop, 1, `${name} drops once`);
+      }
       for (const [name, value] of Object.entries(results)) {
         assert.equal(value.success, true, `${name}: ${value.error}`);
         assert.equal(value.method, 'html5_drag', name);
@@ -1052,6 +1363,18 @@ test('drag_drop never claims a move it did not see, and never invites a repeat o
         own.querySelector('#one').draggable = true;
         on($('#drop'), 'drop', () => { own.querySelector('#three').dataset.dropped = 'true'; });
         reacted.sourceShadow = result(await drag('flat-list >>> #one', '#drop'));
+        // None of these is a swap: one end changes, one end holds the other, or only
+        // flags change on both ends.
+        stage(source + '<div id="drop" ondragover="event.preventDefault()"></div>');
+        on($('#drop'), 'drop', () => { $('#drag').textContent = 'Picked'; });
+        reacted.sourceOnly = result(await drag('#drag', '#drop'));
+        stage('<div id="drop" ondragover="event.preventDefault()"><div id="drag" draggable="true">Drag</div><p id="note"></p></div>');
+        on($('#drop'), 'drop', () => { $('#drag').textContent = 'Dropped'; $('#note').textContent = 'Already in this column'; });
+        reacted.nested = result(await drag('#drag', '#drop'));
+        stage('<div id="a"><div id="drag" draggable="true" aria-grabbed="true">Drag</div></div>' +
+          '<div id="drop" aria-dropeffect="move" ondragover="event.preventDefault()"></div>');
+        on($('#drop'), 'drop', () => { $('#drag').setAttribute('aria-grabbed', 'false'); $('#drop').setAttribute('aria-dropeffect', 'none'); });
+        reacted.flagsOnly = result(await drag('#drag', '#drop'));
 
         stage(source + '<div id="drop" ondragover="event.preventDefault()" ondrop="event.preventDefault();window.drops++">Drop</div>');
         unknown.memoryOnly = result(await drag('#drag', '#drop'));

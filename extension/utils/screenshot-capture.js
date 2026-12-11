@@ -243,7 +243,13 @@
         new Promise((resolve) => setTimeout(resolve, 1500))
       ]);
     }
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    // A hidden page gets no animation frames, so a timer stands in for them.
+    await new Promise((resolve) => {
+      let settled = false;
+      const done = () => { if (!settled) { settled = true; resolve(); } };
+      requestAnimationFrame(() => requestAnimationFrame(done));
+      setTimeout(done, document.visibilityState === 'hidden' ? 50 : 500);
+    });
     if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
     return true;
   }
@@ -307,8 +313,7 @@
     };
   }
 
-  function within(inner, outer) {
-    const epsilon = 0.01;
+  function within(inner, outer, epsilon = 0.01) {
     return inner.x >= outer.x - epsilon
       && inner.y >= outer.y - epsilon
       && inner.x + inner.width <= outer.x + outer.width + epsilon
@@ -358,7 +363,10 @@
       const code = params.mode === 'element' ? 'SCREENSHOT_TARGET_NOT_FOUND' : 'SCREENSHOT_REGION_OUT_OF_BOUNDS';
       fail(code, 'The selected screenshot rectangle has no capturable area.');
     }
-    if (!within(rect, bounds)) {
+    // The viewport is what the page shows, so it can always be captured. At a 2x display
+    // scale Chromium scrolls in half CSS pixels and can report an offset half a pixel
+    // past the rounded content size, which the strict comparison would refuse.
+    if (!within(rect, bounds, params.mode === 'viewport' ? 1 : 0.01)) {
       fail('SCREENSHOT_REGION_OUT_OF_BOUNDS', 'The selected screenshot rectangle is outside the requested viewport or page.');
     }
     return rect;
@@ -500,6 +508,10 @@
         throw error;
       }
 
+      // An agent's tab is captured under the visibility lease, with frames
+      // running, so a background tab yields the same picture as a front one.
+      await root.FsbVisibilityLease?.touch(targetTabId);
+
       // Every step from here waits on the page. One shared deadline turns a
       // hung page into a typed error while this capture still owns the lease.
       expiry = new Promise((_, reject) => {
@@ -616,20 +628,25 @@
       assertSize(Math.ceil(rect.width * scaleFactor), Math.ceil(rect.height * scaleFactor));
 
       let captured = null;
-      for (let attempt = 1; ; attempt += 1) {
-        captured = await bounded(debuggerApi.sendCommand({ tabId: targetTabId }, 'Page.captureScreenshot', {
-          format: 'png',
-          fromSurface: true,
-          captureBeyondViewport: params.mode !== 'viewport',
-          clip: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, scale: 1 }
-        }));
-        if (!(await filledValuesSlipped())) break;
-        if (attempt >= SECRET_CAPTURE_ATTEMPTS) {
-          fail('SCREENSHOT_CAPTURE_FAILED', 'The page kept showing a value FSB filled in fields it could not hide in time, so FSB returned no screenshot.',
-            { retryable: true });
+      // A hidden tab stalls every second capture of a page that is not
+      // animating, so frames are kept coming for as long as the capture takes.
+      const withFrames = root.FsbVisibilityLease?.withFrames || ((_tabId, work) => work());
+      await withFrames(targetTabId, async () => {
+        for (let attempt = 1; ; attempt += 1) {
+          captured = await bounded(debuggerApi.sendCommand({ tabId: targetTabId }, 'Page.captureScreenshot', {
+            format: 'png',
+            fromSurface: true,
+            captureBeyondViewport: params.mode !== 'viewport',
+            clip: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, scale: 1 }
+          }));
+          if (!(await filledValuesSlipped())) break;
+          if (attempt >= SECRET_CAPTURE_ATTEMPTS) {
+            fail('SCREENSHOT_CAPTURE_FAILED', 'The page kept showing a value FSB filled in fields it could not hide in time, so FSB returned no screenshot.',
+              { retryable: true });
+          }
+          await maskFilledValues();
         }
-        await maskFilledValues();
-      }
+      });
       const imageData = captured && captured.data;
       const bytes = decodeBase64(imageData);
       const output = pngDimensions(bytes);

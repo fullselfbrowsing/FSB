@@ -24,7 +24,7 @@ const css = read('extension/ui/recording-player.css');
 const hostJs = read('extension/utils/page-recorder-host.js');
 const contentJs = read('extension/content/page-recorder.js');
 const sidepanelJs = read('extension/ui/sidepanel.js');
-const LOCALES = ['en', 'es', 'de', 'pt_BR', 'id', 'ru', 'ja', 'ko', 'zh_CN', 'zh_TW'];
+const LOCALES = ['en', 'es', 'de', 'fr', 'pt_BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh_CN', 'zh_TW'];
 const catalogs = Object.fromEntries(LOCALES.map((loc) => [loc, JSON.parse(read('extension/_locales/' + loc + '/messages.json'))]));
 const copyKey = (english) => 'copy_' + crypto.createHash('sha256').update(english).digest('hex').slice(0, 10);
 
@@ -258,7 +258,8 @@ test('the speed picker restores a supported preference and changes the running p
 test('posters and controls work offline and every new label is translated', () => {
   assert.doesNotMatch(html, /(?:src|href)="https?:/);
   assert.match(pageJs, /fa-solid fa-globe/);
-  assert.match(pageJs, /link\.href = 'recording-player\.html\?session=' \+ encodeURIComponent\(row\.historySessionId\)/);
+  // Rail cards open the next session already playing (autoplay=1).
+  assert.match(pageJs, /link\.href = 'recording-player\.html\?session=' \+ encodeURIComponent\(row\.historySessionId\) \+ '&autoplay=1';/);
   for (const english of ['Full screen', 'Exit full screen', 'Other sessions', 'No other sessions have a recording yet.',
     'Show more', 'Recording', 'Expires $WHEN$', 'Expires soon', 'Autopilot', 'Show FSB overlays']) {
     const key = copyKey(english);

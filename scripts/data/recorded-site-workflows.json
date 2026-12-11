@@ -1,0 +1,153 @@
+{
+  "Career & Job Search": [
+    {"host": "linkedin.com", "exampleKey": "inspectControls", "subject": "Jobs"}
+  ],
+  "Coding Platforms": [
+    {"host": "api.slack.com", "exampleKey": "inspectControls", "subject": "OAuth & Permissions"},
+    {"host": "brightdata.com", "exampleKey": "inspectControls", "subject": "Datasets"},
+    {"host": "console.cloud.google.com", "exampleKey": "inspectControls", "subject": "Cloud Run"},
+    {"host": "cursor.com", "exampleKey": "inspectControls", "subject": "Marketplace"},
+    {"host": "discord.com", "exampleKey": "inspectControls", "subject": "Discord Developer Portal"},
+    {"host": "docs.liteapi.travel", "exampleKey": "readReference", "subject": "Rate and Hotel Query Guide"},
+    {"host": "docs.python.org", "exampleKey": "readReference", "subject": "The Python standard library"},
+    {"host": "docs.tomtom.com", "exampleKey": "readReference", "subject": "Map Display API"},
+    {"host": "f-droid.org", "exampleKey": "readListing", "subject": "F-Droid"},
+    {"host": "figma.com", "exampleKey": "inspectControls", "subject": "Share"},
+    {"host": "formy-project.herokuapp.com", "exampleKey": "inspectForm", "subject": "Complete Web Form"},
+    {"host": "gitfly.ai", "exampleKey": "inspectControls", "subject": "Deployment needs attention"},
+    {"host": "here.com", "exampleKey": "readReference", "subject": "HERE Base Plan"},
+    {"host": "httpbin.org", "exampleKey": "inspectForm", "subject": "Customer name"},
+    {"host": "hub.evenrealities.com", "exampleKey": "inspectControls", "subject": "Upload package"},
+    {"host": "jsonplaceholder.typicode.com", "exampleKey": "readReference", "subject": "Guide"},
+    {"host": "npmjs.com", "exampleKey": "readListing"},
+    {"host": "nuget.org", "exampleKey": "readResults", "subject": "Nuke.GlobalTool"},
+    {"host": "opencode.ai", "exampleKey": "readReference", "subject": "OpenCode"},
+    {"host": "openrouter.ai", "exampleKey": "inspectControls", "subject": "Models"},
+    {"host": "play.tailwindcss.com", "exampleKey": "inspectEditor", "subject": "Tailwind Play"},
+    {"host": "practice.expandtesting.com", "exampleKey": "inspectForm", "subject": "Form Validation"},
+    {"host": "qavbox.github.io", "exampleKey": "inspectForm", "subject": "Full Name"},
+    {"host": "quotes.toscrape.com", "exampleKey": "readListing", "subject": "Quotes to Scrape"},
+    {"host": "react.carbondesignsystem.com", "exampleKey": "inspectExample", "subject": "Accordion - Skeleton"},
+    {"host": "stackblitz.com", "exampleKey": "inspectEditor", "subject": "React"},
+    {"host": "the-internet.herokuapp.com", "exampleKey": "inspectExample", "subject": "Please select an option"},
+    {"host": "us.cloud.langfuse.com", "exampleKey": "inspectControls", "subject": "Tracing"},
+    {"host": "w3schools.com", "exampleKey": "inspectExample", "subject": "Tryit Editor"},
+    {"host": "webscraper.io", "exampleKey": "readListing", "subject": "Web Scraper Test Sites"},
+    {"host": "x.ai", "exampleKey": "inspectForm", "subject": "Marketplace"}
+  ],
+  "E-Commerce & Shopping": [
+    {"host": "books.toscrape.com", "exampleKey": "readListing", "subject": "Sequential Art"},
+    {"host": "cvs.com", "exampleKey": "readListing", "subject": "CVS Pharmacy"},
+    {"host": "finder.porsche.com", "exampleKey": "readListing", "subject": "Porsche 911"},
+    {"host": "macyswineshop.com", "exampleKey": "readListing", "subject": "Red Wine"},
+    {"host": "michaels.com", "exampleKey": "readListing"},
+    {"host": "speedo.com", "exampleKey": "readListing"},
+    {"host": "wineaccess.com", "exampleKey": "inspectForm", "subject": "Food Pairing"}
+  ],
+  "Education": [
+    {"host": "classes.berkeley.edu", "exampleKey": "inspectForm", "subject": "UCB Class Search"},
+    {"host": "falstad.com", "exampleKey": "inspectExample", "subject": "Square Wave Generator"},
+    {"host": "monkeytype.com", "exampleKey": "inspectExample"},
+    {"host": "nces.ed.gov", "exampleKey": "inspectForm", "subject": "Search for Public Schools"},
+    {"host": "rcsb.org", "exampleKey": "inspectModel", "subject": "4HHB"},
+    {"host": "scholar.google.com", "exampleKey": "readReference", "subject": "h5-index"},
+    {"host": "training.knowbe4.com", "exampleKey": "inspectControls", "subject": "Training Badges"},
+    {"host": "zenodo.org", "exampleKey": "inspectControls", "subject": "Uploads"}
+  ],
+  "Email Platforms": [
+    {"host": "app.sendgrid.com", "exampleKey": "inspectControls", "subject": "Email API"},
+    {"host": "mail.google.com", "exampleKey": "readThread"}
+  ],
+  "Finance & Trading": [
+    {"host": "cboe.com", "exampleKey": "readReference", "subject": "Our Markets"}
+  ],
+  "Health": [
+    {"host": "cancer.gov", "exampleKey": "readReference", "subject": "HPV and Cancer"},
+    {"host": "medlineplus.gov", "exampleKey": "readResults", "subject": "Macitentan"},
+    {"host": "pubmed.ncbi.nlm.nih.gov", "exampleKey": "readReference"}
+  ],
+  "Housing": [
+    {"host": "studenthousingworks.com", "exampleKey": "readListing", "subject": "View availability"}
+  ],
+  "Media": [
+    {"host": "musicbrainz.org", "exampleKey": "readListing", "subject": "Portishead"},
+    {"host": "news.ycombinator.com", "exampleKey": "readListing", "subject": "Hacker News"},
+    {"host": "reddit.com", "exampleKey": "inspectControls", "subject": "Create post"},
+    {"host": "x.com", "exampleKey": "inspectControls", "subject": "Explore"}
+  ],
+  "Reference": [
+    {"host": "airquality.weather.gov", "exampleKey": "inspectControls", "subject": "GIS Overlays"},
+    {"host": "bing.com", "exampleKey": "readResults"},
+    {"host": "canada.ca", "exampleKey": "readReference", "subject": "Benefits"},
+    {"host": "corporate.target.com", "exampleKey": "inspectControls", "subject": "News & Features"},
+    {"host": "data.gov.uk", "exampleKey": "readResults", "subject": "National Data Library"},
+    {"host": "duckduckgo.com", "exampleKey": "readResults"},
+    {"host": "en.wikipedia.org", "exampleKey": "readReference", "subject": "Animation"},
+    {"host": "find-and-update.company-information.service.gov.uk", "exampleKey": "readResults", "subject": "Find and update company information"},
+    {"host": "fueleconomy.gov", "exampleKey": "inspectForm", "subject": "Find and Compare Cars"},
+    {"host": "leginfo.legislature.ca.gov", "exampleKey": "readReference"},
+    {"host": "legislation.gov.uk", "exampleKey": "readReference"},
+    {"host": "microsoft.com", "exampleKey": "readReference", "subject": "Microsoft Product Terms"},
+    {"host": "nidirect.gov.uk", "exampleKey": "readReference", "subject": "The photocard driving licence explained"},
+    {"host": "oig.justice.gov", "exampleKey": "readReference", "subject": "Office Directory"},
+    {"host": "ons.gov.uk", "exampleKey": "readResults", "subject": "Office for National Statistics"},
+    {"host": "search.yahoo.com", "exampleKey": "readResults"},
+    {"host": "simplemaps.com", "exampleKey": "readReference", "subject": "US Cities Database"},
+    {"host": "tesla.com", "exampleKey": "readReference", "subject": "Charging Badges"},
+    {"host": "usa.gov", "exampleKey": "readReference", "subject": "Government benefits"},
+    {"host": "webbook.nist.gov", "exampleKey": "inspectForm", "subject": "Chemical Name Search"}
+  ],
+  "Sports": [
+    {"host": "chess.com", "exampleKey": "inspectControls", "subject": "Resign"}
+  ],
+  "Travel & Booking": [
+    {"host": "agoda.com", "exampleKey": "inspectForm"},
+    {"host": "app.navan.com", "exampleKey": "inspectForm", "subject": "Book a Trip"},
+    {"host": "booking.com", "exampleKey": "readResults"},
+    {"host": "bookonline.com", "exampleKey": "readRate"},
+    {"host": "expedia.com", "exampleKey": "readRate"},
+    {"host": "flightradar24.com", "exampleKey": "inspectControls", "subject": "Live Flight Tracker"},
+    {"host": "guestreservations.com", "exampleKey": "readRate"},
+    {"host": "hilton.com", "exampleKey": "readHotel", "subject": "Hotel Amenities"},
+    {"host": "historicinnsofannapolis.com", "exampleKey": "readHotel", "subject": "Pet policy"},
+    {"host": "hotelcapstone.com", "exampleKey": "readHotel", "subject": "Amenities & FAQ"},
+    {"host": "hotelplanner.com", "exampleKey": "readHotel"},
+    {"host": "hotels.com", "exampleKey": "readResults", "subject": "New York, New York Hotel Search Results"},
+    {"host": "ihg.com", "exampleKey": "readHotel", "subject": "Holiday Inn Express Lorton"},
+    {"host": "kayak.com", "exampleKey": "inspectForm"},
+    {"host": "layla.ai", "exampleKey": "readResults"},
+    {"host": "mindtrip.ai", "exampleKey": "readResults"},
+    {"host": "motel6.com", "exampleKey": "readHotel", "subject": "Motel 6 Columbus, OH - West"},
+    {"host": "originhotel.com", "exampleKey": "readHotel", "subject": "Origin Hotel Lexington"},
+    {"host": "packages.booking.com", "exampleKey": "readResults"},
+    {"host": "priceline.com", "exampleKey": "readRate"},
+    {"host": "reservationdesk.com", "exampleKey": "readRate"},
+    {"host": "ryanair.com", "exampleKey": "inspectControls", "subject": "Fare Finder"},
+    {"host": "tripadvisor.com", "exampleKey": "readResults"},
+    {"host": "vegas.com", "exampleKey": "readHotel", "subject": "Caesars Palace"},
+    {"host": "voyza.com", "exampleKey": "readRate"}
+  ],
+  "Utilities": [
+    {"host": "analytics.google.com", "exampleKey": "inspectControls", "subject": "Reports"},
+    {"host": "app.slack.com", "exampleKey": "inspectControls", "subject": "Preferences"},
+    {"host": "attorneys.superlawyers.com", "exampleKey": "readResults"},
+    {"host": "calculator.net", "exampleKey": "readValue", "subject": "BMI Calculator"},
+    {"host": "chatgpt.com", "exampleKey": "inspectControls", "subject": "Projects"},
+    {"host": "clarity.microsoft.com", "exampleKey": "inspectControls", "subject": "Session Recordings"},
+    {"host": "claude.ai", "exampleKey": "inspectControls", "subject": "New task"},
+    {"host": "docs.google.com", "exampleKey": "inspectEditor", "subject": "Google Sheets"},
+    {"host": "drive.google.com", "exampleKey": "readResults", "subject": "Search results"},
+    {"host": "excalidraw.com", "exampleKey": "inspectControls", "subject": "Canvas"},
+    {"host": "full-selfbrowsing.com", "exampleKey": "inspectControls", "subject": "Dashboard"},
+    {"host": "gemini.google.com", "exampleKey": "inspectControls", "subject": "New chat"},
+    {"host": "grok.com", "exampleKey": "inspectControls", "subject": "New chat"},
+    {"host": "home.atlassian.com", "exampleKey": "inspectControls", "subject": "Your apps"},
+    {"host": "loom.com", "exampleKey": "inspectControls", "subject": "Library"},
+    {"host": "marketplace.akc.org", "exampleKey": "readListing"},
+    {"host": "notebook.google.com", "exampleKey": "inspectControls", "subject": "Add sources"},
+    {"host": "search.google.com", "exampleKey": "inspectControls", "subject": "URL Inspection"},
+    {"host": "statista.com", "exampleKey": "readReference", "subject": "Market Insights"},
+    {"host": "us.posthog.com", "exampleKey": "inspectControls", "subject": "Analytics"},
+    {"host": "wwwapps.ups.com", "exampleKey": "inspectForm", "subject": "Calculate Time and Cost"}
+  ]
+}

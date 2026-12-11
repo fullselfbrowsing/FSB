@@ -1,4 +1,4 @@
-# FSB multi-agent contract (current as of v0.9.99)
+# FSB multi-agent contract (current as of v1.0.0)
 
 ## Identity and ownership
 
@@ -26,7 +26,9 @@ it. A child tab opened by a link or script can inherit ownership and become sele
 After a click that opens a window, call `list_tabs`. Keep the explicit ID for each
 tab. NO_OWNED_TAB calls for a new tab. AMBIGUOUS_TAB calls for an explicit ID.
 
-Foreground input needs the active tab in the focused window. Tell the user before
+A tab renders in the background while `open_tab` and `switch_tab` report
+`rendersInBackground: true`; native input and capture then work where the tab is. Without
+it, native input and capture need the active tab in the focused window. Tell the user before
 bringing it forward. For example, in Codex with owned tab 42:
 
 ```json

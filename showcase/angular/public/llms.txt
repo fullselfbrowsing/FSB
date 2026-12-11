@@ -1,9 +1,9 @@
-<!-- generated 2026-12-07 by build-crawler-files.mjs; edit llms.source.md -->
+<!-- generated 2026-12-11 by build-crawler-files.mjs; edit llms.source.md -->
 # FSB (Full Self-Browsing)
 
 FSB gives your AI agent tools to work in the browser you’re already signed into. The client’s model chooses actions. A local MCP server passes calls to the extension, and the agent can read the results in the task tab.
 
-Source versions: FSB v0.9.99 (extension) with fsb-mcp-server 0.95.0. Check the [release guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) for the feature set that belongs to each release.
+Source versions: FSB v1.0.0 (extension) with fsb-mcp-server 1.0.0. Check the [release guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) for the feature set that belongs to each release.
 
 License: [MIT License](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE).
 
@@ -58,7 +58,7 @@ More demos on the YouTube channel:
 ### en
 
 - [Full Self-Browsing (FSB) | Chrome Browser Automation & MCP](https://full-selfbrowsing.com)
-- [About FSB | Browser demo, site memory and actions](https://full-selfbrowsing.com/about)
+- [About FSB | Browser demo, tested sites and actions](https://full-selfbrowsing.com/about)
 - [FSB Support | Chrome setup and MCP troubleshooting](https://full-selfbrowsing.com/support)
 - [Privacy Policy | FSB](https://full-selfbrowsing.com/privacy)
 - [FSB release notes | Chrome extension and MCP updates](https://full-selfbrowsing.com/release-notes)
@@ -78,7 +78,7 @@ More demos on the YouTube channel:
 ### es
 
 - [Full Self-Browsing (FSB) | Automatización del navegador Chrome y MCP](https://full-selfbrowsing.com/es)
-- [Acerca de FSB | Demo, memoria de sitios y acciones](https://full-selfbrowsing.com/es/about)
+- [Acerca de FSB – Demostración, sitios probados y acciones](https://full-selfbrowsing.com/es/about)
 - [Soporte de FSB | Configuración de Chrome y solución de problemas con MCP](https://full-selfbrowsing.com/es/support)
 - [Política de privacidad | FSB](https://full-selfbrowsing.com/es/privacy)
 - [Notas de versión de FSB | Novedades de la extensión de Chrome y MCP](https://full-selfbrowsing.com/es/release-notes)
@@ -98,7 +98,7 @@ More demos on the YouTube channel:
 ### de
 
 - [Full Self-Browsing (FSB) | Browserautomatisierung in Chrome und MCP](https://full-selfbrowsing.com/de)
-- [Über FSB | Browser-Demo, Website-Wissen und Aktionen](https://full-selfbrowsing.com/de/about)
+- [Über FSB – Browser-Demo, getestete Websites und Aktionen](https://full-selfbrowsing.com/de/about)
 - [FSB-Support | Chrome einrichten und MCP-Probleme lösen](https://full-selfbrowsing.com/de/support)
 - [Datenschutzerklärung | FSB](https://full-selfbrowsing.com/de/privacy)
 - [FSB-Versionshinweise | Updates für Chrome-Erweiterung und MCP](https://full-selfbrowsing.com/de/release-notes)
@@ -115,10 +115,30 @@ More demos on the YouTube channel:
 - [Warum FSB für die Browserautomatisierung eine Chrome-Erweiterung nutzt](https://full-selfbrowsing.com/de/blog/why-fsb-runs-in-chrome)
 - [Browser-Benchmark von Grok Bot | FSB und Screenshot-Automatisierung](https://full-selfbrowsing.com/de/blog/grok-bot-benchmark)
 
+### fr
+
+- [Full Self-Browsing (FSB) | Automatisation du navigateur Chrome et MCP](https://full-selfbrowsing.com/fr)
+- [À propos de FSB – Démo, sites testés et actions](https://full-selfbrowsing.com/fr/about)
+- [Assistance FSB | Configuration de Chrome et dépannage MCP](https://full-selfbrowsing.com/fr/support)
+- [Politique de confidentialité | FSB](https://full-selfbrowsing.com/fr/privacy)
+- [Notes de version de FSB | Mises à jour de l'extension Chrome et du MCP](https://full-selfbrowsing.com/fr/release-notes)
+- [Lattice | SDK d'exécution de capacités pour les applications d'IA](https://full-selfbrowsing.com/fr/lattice)
+- [Concierge | Consentement et actions signées pour les applications web](https://full-selfbrowsing.com/fr/concierge)
+- [PhantomStream | Mise en miroir de navigateur en direct avec le DOM](https://full-selfbrowsing.com/fr/phantom-stream)
+- [Prometheus | Construire un navigateur natif pour les agents IA](https://full-selfbrowsing.com/fr/prometheus)
+- [Plans de sites communautaires pour l'automatisation du navigateur | FSB](https://full-selfbrowsing.com/fr/sitemaps)
+- [Blog de FSB | Guides et recherches sur l'automatisation du navigateur](https://full-selfbrowsing.com/fr/blog)
+- [FSB et la licence MIT | Ce que vous pouvez réutiliser](https://full-selfbrowsing.com/fr/blog/fsb-is-mit)
+- [Connecter Claude Code à votre profil Chrome avec FSB](https://full-selfbrowsing.com/fr/blog/claude-code-real-chrome)
+- [Reçus d'action MCP pour navigateur et mise en cache des prompts | FSB](https://full-selfbrowsing.com/fr/blog/action-receipts)
+- [Webwright et FSB | Deux approches des sessions de navigateur](https://full-selfbrowsing.com/fr/blog/webwright-real-sessions)
+- [Pourquoi FSB utilise une extension Chrome pour l'automatisation du navigateur](https://full-selfbrowsing.com/fr/blog/why-fsb-runs-in-chrome)
+- [Benchmark de navigateur de Grok Bot | FSB et automatisation par captures d'écran](https://full-selfbrowsing.com/fr/blog/grok-bot-benchmark)
+
 ### pt-BR
 
 - [Full Self-Browsing (FSB) | Automação do navegador Chrome e MCP](https://full-selfbrowsing.com/pt-BR)
-- [Sobre o FSB | Demonstração no navegador, memória de sites e ações](https://full-selfbrowsing.com/pt-BR/about)
+- [Sobre o FSB – Demonstração, sites testados e ações](https://full-selfbrowsing.com/pt-BR/about)
 - [Suporte do FSB | Configuração no Chrome e solução de problemas com MCP](https://full-selfbrowsing.com/pt-BR/support)
 - [Política de privacidade | FSB](https://full-selfbrowsing.com/pt-BR/privacy)
 - [Notas de versão do FSB | Atualizações da extensão do Chrome e do MCP](https://full-selfbrowsing.com/pt-BR/release-notes)
@@ -138,7 +158,7 @@ More demos on the YouTube channel:
 ### id
 
 - [Full Self-Browsing (FSB) | Otomatisasi browser Chrome dan MCP](https://full-selfbrowsing.com/id)
-- [Tentang FSB | Demo browser, memori situs, dan tindakan](https://full-selfbrowsing.com/id/about)
+- [Tentang FSB – Demo browser, situs yang diuji, dan tindakan](https://full-selfbrowsing.com/id/about)
 - [Dukungan FSB | Penyiapan Chrome dan pemecahan masalah MCP](https://full-selfbrowsing.com/id/support)
 - [Kebijakan privasi | FSB](https://full-selfbrowsing.com/id/privacy)
 - [Catatan rilis FSB | Pembaruan ekstensi Chrome dan MCP](https://full-selfbrowsing.com/id/release-notes)
@@ -155,10 +175,30 @@ More demos on the YouTube channel:
 - [Alasan FSB memakai ekstensi Chrome untuk otomatisasi browser](https://full-selfbrowsing.com/id/blog/why-fsb-runs-in-chrome)
 - [Tolok ukur browser Grok Bot | FSB dan otomatisasi berbasis tangkapan layar](https://full-selfbrowsing.com/id/blog/grok-bot-benchmark)
 
+### vi
+
+- [Full Self-Browsing (FSB) | Tự động hoá trình duyệt Chrome và MCP](https://full-selfbrowsing.com/vi)
+- [Giới thiệu FSB – Bản trình diễn, trang web đã thử nghiệm và thao tác](https://full-selfbrowsing.com/vi/about)
+- [Hỗ trợ FSB | Thiết lập Chrome và khắc phục sự cố MCP](https://full-selfbrowsing.com/vi/support)
+- [Chính sách quyền riêng tư | FSB](https://full-selfbrowsing.com/vi/privacy)
+- [Ghi chú phát hành FSB | Bản cập nhật tiện ích Chrome và MCP](https://full-selfbrowsing.com/vi/release-notes)
+- [Lattice | SDK môi trường chạy theo khả năng cho ứng dụng AI](https://full-selfbrowsing.com/vi/lattice)
+- [Concierge | Sự đồng ý và thao tác đã ký cho ứng dụng web](https://full-selfbrowsing.com/vi/concierge)
+- [PhantomStream | Phản chiếu trình duyệt trực tiếp bằng DOM](https://full-selfbrowsing.com/vi/phantom-stream)
+- [Prometheus | Xây dựng trình duyệt gốc cho tác nhân AI](https://full-selfbrowsing.com/vi/prometheus)
+- [Sơ đồ trang web cộng đồng cho tự động hoá trình duyệt | FSB](https://full-selfbrowsing.com/vi/sitemaps)
+- [Blog FSB | Hướng dẫn và nghiên cứu về tự động hoá trình duyệt](https://full-selfbrowsing.com/vi/blog)
+- [FSB và giấy phép MIT | Những gì bạn có thể tái sử dụng](https://full-selfbrowsing.com/vi/blog/fsb-is-mit)
+- [Kết nối Claude Code với hồ sơ Chrome của bạn bằng FSB](https://full-selfbrowsing.com/vi/blog/claude-code-real-chrome)
+- [Biên nhận thao tác của MCP trình duyệt và bộ nhớ đệm câu lệnh | FSB](https://full-selfbrowsing.com/vi/blog/action-receipts)
+- [Webwright và FSB | Hai cách tiếp cận phiên trình duyệt](https://full-selfbrowsing.com/vi/blog/webwright-real-sessions)
+- [Vì sao FSB dùng tiện ích Chrome để tự động hoá trình duyệt](https://full-selfbrowsing.com/vi/blog/why-fsb-runs-in-chrome)
+- [Bộ đánh giá trình duyệt của Grok Bot | FSB và tự động hoá bằng ảnh chụp màn hình](https://full-selfbrowsing.com/vi/blog/grok-bot-benchmark)
+
 ### ru
 
 - [Full Self-Browsing (FSB) | Автоматизация браузера Chrome и MCP](https://full-selfbrowsing.com/ru)
-- [О FSB | Демонстрация в браузере, память о сайтах и действия](https://full-selfbrowsing.com/ru/about)
+- [О FSB – Демонстрация в браузере, проверенные сайты и действия](https://full-selfbrowsing.com/ru/about)
 - [Поддержка FSB | Настройка Chrome и решение проблем с MCP](https://full-selfbrowsing.com/ru/support)
 - [Политика конфиденциальности | FSB](https://full-selfbrowsing.com/ru/privacy)
 - [История версий FSB | Обновления расширения Chrome и MCP](https://full-selfbrowsing.com/ru/release-notes)
@@ -175,10 +215,50 @@ More demos on the YouTube channel:
 - [Почему FSB использует расширение Chrome для автоматизации браузера](https://full-selfbrowsing.com/ru/blog/why-fsb-runs-in-chrome)
 - [Тест Grok Bot | FSB и автоматизация браузера по скриншотам](https://full-selfbrowsing.com/ru/blog/grok-bot-benchmark)
 
+### he
+
+- [Full Self-Browsing (FSB) | אוטומציה לדפדפן Chrome ו-MCP](https://full-selfbrowsing.com/he)
+- [על FSB – הדגמה בדפדפן, אתרים שנבדקו ופעולות](https://full-selfbrowsing.com/he/about)
+- [תמיכה ב-FSB | הגדרה ב-Chrome ופתרון בעיות MCP](https://full-selfbrowsing.com/he/support)
+- [מדיניות הפרטיות | FSB](https://full-selfbrowsing.com/he/privacy)
+- [הערות גרסה של FSB | עדכוני תוסף Chrome ו-MCP](https://full-selfbrowsing.com/he/release-notes)
+- [Lattice | SDK לסביבת ריצה מבוססת יכולות לאפליקציות AI](https://full-selfbrowsing.com/he/lattice)
+- [Concierge | הסכמה ופעולות חתומות לאפליקציות ווב](https://full-selfbrowsing.com/he/concierge)
+- [PhantomStream | שיקוף דפדפן חי באמצעות ה-DOM](https://full-selfbrowsing.com/he/phantom-stream)
+- [Prometheus | בונים דפדפן נייטיב לסוכני AI](https://full-selfbrowsing.com/he/prometheus)
+- [מפות אתרים מהקהילה לאוטומציה של הדפדפן | FSB](https://full-selfbrowsing.com/he/sitemaps)
+- [הבלוג של FSB | מדריכים ומחקר על אוטומציה של הדפדפן](https://full-selfbrowsing.com/he/blog)
+- [FSB ורישיון MIT | במה מותר לעשות שימוש חוזר](https://full-selfbrowsing.com/he/blog/fsb-is-mit)
+- [חיבור Claude Code לפרופיל ה-Chrome שלך באמצעות FSB](https://full-selfbrowsing.com/he/blog/claude-code-real-chrome)
+- [קבלות פעולה של MCP לדפדפן ושמירת הנחיות במטמון | FSB](https://full-selfbrowsing.com/he/blog/action-receipts)
+- [Webwright ו-FSB | שתי גישות לסשנים בדפדפן](https://full-selfbrowsing.com/he/blog/webwright-real-sessions)
+- [למה FSB משתמש בתוסף Chrome לאוטומציה של הדפדפן](https://full-selfbrowsing.com/he/blog/why-fsb-runs-in-chrome)
+- [מבחן ביצועי הדפדפן של Grok Bot | FSB ואוטומציה מבוססת צילומי מסך](https://full-selfbrowsing.com/he/blog/grok-bot-benchmark)
+
+### ar
+
+- [Full Self-Browsing (FSB) | أتمتة متصفّح Chrome وMCP](https://full-selfbrowsing.com/ar)
+- [حول FSB – عرض توضيحي ومواقع مختبَرة وإجراءات](https://full-selfbrowsing.com/ar/about)
+- [دعم FSB | إعداد Chrome واستكشاف أخطاء MCP وإصلاحها](https://full-selfbrowsing.com/ar/support)
+- [سياسة الخصوصية | FSB](https://full-selfbrowsing.com/ar/privacy)
+- [ملاحظات إصدار FSB | تحديثات إضافة Chrome وMCP](https://full-selfbrowsing.com/ar/release-notes)
+- [Lattice | حزمة SDK لبيئة تشغيل القدرات في تطبيقات الذكاء الاصطناعي](https://full-selfbrowsing.com/ar/lattice)
+- [Concierge | الموافقة والإجراءات الموقَّعة لتطبيقات الويب](https://full-selfbrowsing.com/ar/concierge)
+- [PhantomStream | نسخ مطابق مباشر للمتصفّح باستخدام DOM](https://full-selfbrowsing.com/ar/phantom-stream)
+- [Prometheus | بناء متصفّح أصلي لوكلاء الذكاء الاصطناعي](https://full-selfbrowsing.com/ar/prometheus)
+- [خرائط مواقع من المجتمع لأتمتة المتصفّح | FSB](https://full-selfbrowsing.com/ar/sitemaps)
+- [مدونة FSB | أدلة وأبحاث حول أتمتة المتصفّح](https://full-selfbrowsing.com/ar/blog)
+- [FSB وترخيص MIT | ما يمكنك إعادة استخدامه](https://full-selfbrowsing.com/ar/blog/fsb-is-mit)
+- [ربط Claude Code بملفك الشخصي في Chrome باستخدام FSB](https://full-selfbrowsing.com/ar/blog/claude-code-real-chrome)
+- [إيصالات الإجراءات في خادم MCP للمتصفّح والتخزين المؤقت للطلبات | FSB](https://full-selfbrowsing.com/ar/blog/action-receipts)
+- [Webwright وFSB | نهجان لجلسات المتصفّح](https://full-selfbrowsing.com/ar/blog/webwright-real-sessions)
+- [لماذا يستخدم FSB إضافة Chrome لأتمتة المتصفّح](https://full-selfbrowsing.com/ar/blog/why-fsb-runs-in-chrome)
+- [اختبار Grok Bot المعياري للمتصفّح | FSB والأتمتة بلقطات الشاشة](https://full-selfbrowsing.com/ar/blog/grok-bot-benchmark)
+
 ### ja
 
 - [Full Self-Browsing (FSB) | Chrome ブラウザの自動化と MCP](https://full-selfbrowsing.com/ja)
-- [FSB の紹介 | ブラウザ操作のデモ、サイトの記憶とアクション](https://full-selfbrowsing.com/ja/about)
+- [FSB について – ブラウザーのデモ、検証済みサイト、操作](https://full-selfbrowsing.com/ja/about)
 - [FSB サポート | Chrome の設定と MCP のトラブルシューティング](https://full-selfbrowsing.com/ja/support)
 - [プライバシーポリシー | FSB](https://full-selfbrowsing.com/ja/privacy)
 - [FSB リリースノート | Chrome 拡張機能と MCP の更新履歴](https://full-selfbrowsing.com/ja/release-notes)
@@ -198,7 +278,7 @@ More demos on the YouTube channel:
 ### ko
 
 - [Full Self-Browsing (FSB) | Chrome 브라우저 자동화와 MCP](https://full-selfbrowsing.com/ko)
-- [FSB 소개 | 브라우저 데모, 사이트 메모리와 작업](https://full-selfbrowsing.com/ko/about)
+- [FSB 소개 – 브라우저 데모, 테스트한 사이트 및 작업](https://full-selfbrowsing.com/ko/about)
 - [FSB 지원 | Chrome 설정 및 MCP 문제 해결](https://full-selfbrowsing.com/ko/support)
 - [개인정보처리방침 | FSB](https://full-selfbrowsing.com/ko/privacy)
 - [FSB 릴리스 노트 | Chrome 확장 프로그램 및 MCP 업데이트](https://full-selfbrowsing.com/ko/release-notes)
@@ -218,7 +298,7 @@ More demos on the YouTube channel:
 ### zh-CN
 
 - [Full Self-Browsing (FSB) | Chrome 浏览器自动化与 MCP](https://full-selfbrowsing.com/zh-CN)
-- [了解 FSB | 浏览器操作演示、站点记忆与可用动作](https://full-selfbrowsing.com/zh-CN/about)
+- [关于 FSB – 浏览器演示、已测试的网站和操作](https://full-selfbrowsing.com/zh-CN/about)
 - [FSB 支持 | Chrome 设置与 MCP 故障排查](https://full-selfbrowsing.com/zh-CN/support)
 - [隐私政策 | FSB](https://full-selfbrowsing.com/zh-CN/privacy)
 - [FSB 版本说明 | Chrome 扩展与 MCP 更新](https://full-selfbrowsing.com/zh-CN/release-notes)
@@ -238,7 +318,7 @@ More demos on the YouTube channel:
 ### zh-TW
 
 - [Full Self-Browsing (FSB) | Chrome 瀏覽器自動化與 MCP](https://full-selfbrowsing.com/zh-TW)
-- [認識 FSB | 瀏覽器示範、網站記憶與操作功能](https://full-selfbrowsing.com/zh-TW/about)
+- [關於 FSB – 瀏覽器示範、已測試的網站與操作](https://full-selfbrowsing.com/zh-TW/about)
 - [FSB 支援 | Chrome 設定與 MCP 疑難排解](https://full-selfbrowsing.com/zh-TW/support)
 - [隱私政策 | FSB](https://full-selfbrowsing.com/zh-TW/privacy)
 - [FSB 版本資訊 | Chrome 擴充功能與 MCP 更新](https://full-selfbrowsing.com/zh-TW/release-notes)

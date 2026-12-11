@@ -169,7 +169,8 @@ There are three palettes, each tied to where it ships ([decision 0002](design-sy
 ## Typography
 
 - **System stack** for every readable word.
-- **Poppins 100 and 900** only in the wordmark. The GitHub and npm READMEs center the version-free mark and draw on the showcase’s pixel loader and browser connection diagram. [README wordmark and motion](design-system/decisions/0025-readme-wordmark-and-showcase-motion.md)
+- **Poppins 100 and 900** only in the wordmark. The GitHub and npm READMEs fold the full name into the centered mark once on load. [README logo fold](design-system/decisions/0042-readme-logo-fold.md) They also draw on the showcase’s pixel loader and browser connection diagram. [README wordmark and motion](design-system/decisions/0025-readme-wordmark-and-showcase-motion.md) The repository README adds a language row, rotating product screens, a Chrome and Safari badge, and a Mermaid architecture chart in place of the drawn diagram. [README languages, screens and badges](design-system/decisions/0038-readme-languages-rotating-screens-and-live-badges.md)
+- The showcase navigation on Home, About, Privacy and Support folds Full Self-Browsing into the FSB wordmark. [Depth navigation logo](design-system/decisions/0041-depth-navigation-brand-fold.md)
 - **The platform monospace stack** (`--font-mono`: SF Mono, Monaco, Cascadia Code and on) for code, selectors, tool names, version tags and eyebrows, marked `translate="no"`. No web font; Chrome on a Mac draws it in Monaco ([decision 0012](design-system/decisions/0012-platform-mono-for-technical-text.md)).
 - **Site headings** are 700 and fluid; pages that track them use -0.02em (home, about and support do not):
 
@@ -190,6 +191,7 @@ Rules: `@design-system/foundations/typography.md`.
 - **Sections.** 80px apart; 48px on phones.
 - **Nav.** 64px tall; 56px on phones.
 - **Spacing.** A 4px grid: 4, 8, 12, 16, 20, 24, 32, 48.
+- **Reading direction.** Hebrew and Arabic pages run right to left. Layout that follows reading direction uses logical properties (`margin-inline-start`, `text-align: start`), forward and back arrows mirror, and code, URLs and keys stay left to right. Overlays on other sites keep their frame and turn only their text ([decision 0037](design-system/decisions/0037-hebrew-and-right-to-left-layout.md), [0035](design-system/decisions/0035-arabic.md)).
 - **Side panel.** It holds at 350px and 500px wide.
 - **Depth pages** (home, about, privacy, support) are fixed 3D stages. On phones:
   - on home, about and support, every plane fits one screen (privacy stays a scrolling document);
@@ -222,6 +224,7 @@ Rules: `@design-system/foundations/elevation.md`.
 - **Hover:** cards lift 4px, buttons 2px. No bounce, spring or scale-in.
 - **Reduced motion:** honour `prefers-reduced-motion` everywhere.
 - **Plan motion toward the end state.** When someone names the parts of a motion that feel wrong, every part they name goes.
+- **Pointer motion is a hint.** Parallax and tilt that follow the pointer stay within about 10px and 1.5°. A hover that dims its neighbours keeps them readable: opacity .7 or higher, never blur.
 - **Showcase keyframes:** prefix the names per page. Never put an `animation` in an Angular inline style; it silently does nothing.
 
 Rules: `@design-system/foundations/motion.md`.
@@ -237,6 +240,7 @@ Font Awesome 6.6 Free; showcase glyphs go through the self-hosted subset (`node 
 - **Casing:** sentence case everywhere. Uppercase only for eyebrows, footer column titles and the `recommended` flag.
 - **Feedback:** a toast confirms an action with no visible trace. Errors appear inline, next to their control.
 - **Numbers:** never type a version, a tool count or a benchmark figure into a page by hand.
+- The tested sites graph on the showcase and in Memory names sites where FSB completed a reviewed benchmark task or a documented session workflow. Each site includes an example. [Tested sites](design-system/decisions/0039-tested-sites.md)
 - **Other apps' names:** on web-page surfaces the vault is the "FSB vault". KeePassXC and KeePass appear in plain text only, as the file format ("a KeePass database") or as apps that open or make the file, never as a brand of FSB's vault and never as a logo, icon or colour. Buttons name the file type (`.kdbx`) ([decision 0019](design-system/decisions/0019-name-keepass-as-a-format.md)).
 - **Extension copy** goes through `extension/_locales` (checked by `scripts/verify-extension-copy.mjs`).
 - **Showcase copy** carries Angular i18n markers (checked by `lint:i18n`). Terms that stay English are listed in `showcase/angular/src/locale/DO-NOT-TRANSLATE.md`.

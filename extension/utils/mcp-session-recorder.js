@@ -205,7 +205,11 @@
   // same-ms births within THIS recorder get last+1. Cross-engine same-ms
   // collision accepted per locked design.
   var _lastGeneratedSessionTs = 0;
+  var enterprise = globalThis.FsbEnterpriseMode;
   var _recordingEnabled = true;
+  function replayAllowed() {
+    return _recordingEnabled && (!enterprise || enterprise.current?.values.fsbMcpSessionRecordingEnabled === true);
+  }
   var _retentionDays = FSB_MCP_RETENTION_DEFAULT_DAYS;
   var _recorderBackend = FSB_MCP_RECORDER_BACKEND_JOURNAL;
   var _initializationPromise = Promise.resolve();
@@ -975,7 +979,7 @@
   }
 
   function _legacyCanRetainRawEntry(entry) {
-    if (!_recordingEnabled || !entry || typeof entry !== 'object' || entry.tool === 'run_task') return false;
+    if (!replayAllowed() || !entry || typeof entry !== 'object' || entry.tool === 'run_task') return false;
     var payload = entry.requestPayload && typeof entry.requestPayload === 'object'
       ? entry.requestPayload
       : {};
@@ -1016,18 +1020,18 @@
     }
   }
 
-  async function _applyRecordingPolicy(enabled, retentionDays, flushOnDisable, recorderBackend) {
+  async function _applyRecordingPolicy(enabled, retentionDays, flushOnDisable, recorderBackend, reason) {
     var wasEnabled = _recordingEnabled;
     _recordingEnabled = enabled !== false;
     _retentionDays = clampRetentionDays(retentionDays);
     if (recorderBackend === FSB_MCP_RECORDER_BACKEND_LEGACY || recorderBackend === FSB_MCP_RECORDER_BACKEND_JOURNAL) {
       _recorderBackend = recorderBackend;
     }
-    if (flushOnDisable && wasEnabled && !_recordingEnabled) {
+    if (flushOnDisable && !_recordingEnabled && (wasEnabled || reason === 'enterprise_mode')) {
       _closeAllOpenSessions('recording_disabled');
       var journal = _getJournal();
       if (journal && typeof journal.degradeOpenRuns === 'function') {
-        await journal.degradeOpenRuns('recording_disabled');
+        await journal.degradeOpenRuns(reason || 'recording_disabled');
       }
     }
     _scheduleRetentionAlarm();
@@ -1760,14 +1764,14 @@
   function recordTaskOutcome(input) {
     try {
       if (!input || typeof input !== 'object') return;
-      if (!_recordingEnabled) return;
+      if (!replayAllowed()) return;
       var inputPayload = input.payload && typeof input.payload === 'object' ? input.payload : {};
       if (typeof inputPayload.agentId !== 'string' || !inputPayload.agentId) return;
       var snapshot = _snapshotTaskOutcome(input);
       _enqueueRecorderMutation(async function () {
         // Startup initialization may load a persisted opt-out after the
         // fire-and-forget caller passes the fast-path check above.
-        if (!_recordingEnabled) return { stored: false, reason: 'recording_disabled' };
+        if (!replayAllowed()) return { stored: false, reason: 'recording_disabled' };
         var outcome = _normalizeTaskOutcome(snapshot);
         if (!outcome) return { stored: false, reason: 'invalid_outcome' };
         var journal = _getJournal();
@@ -1781,6 +1785,7 @@
             useJournal = await journal.hasCorrelation(snapshot.agentId, snapshot.recordingRunId);
           }
         }
+        if (!replayAllowed()) return { stored: false, reason: 'recording_disabled' };
         if (useJournal && typeof journal.recordTaskOutcome === 'function') {
           var payload = input.payload && typeof input.payload === 'object' ? input.payload : {};
           var journalEntry = _snapshotJournalEntry({
@@ -2057,7 +2062,7 @@
   function _recordDispatchNow(entry) {
     try {
       if (!entry || typeof entry !== 'object') return;
-      if (!_recordingEnabled) return;
+      if (!replayAllowed()) return;
       var payload = (entry.requestPayload && typeof entry.requestPayload === 'object')
         ? entry.requestPayload
         : {};
@@ -2230,9 +2235,10 @@
 
   function recordDispatch(entry) {
     try {
+      if (enterprise?.current?.enabled) return;
       if (!entry || typeof entry !== 'object') return;
       _enqueueRecorderMutation(async function () {
-        if (!_recordingEnabled || entry.tool === 'run_task') return;
+        if (!replayAllowed() || entry.tool === 'run_task') return;
         var payload = entry.requestPayload && typeof entry.requestPayload === 'object'
           ? entry.requestPayload
           : {};
@@ -2272,7 +2278,7 @@
               }
               if (duplicate) return;
             }
-            await journal.recordDispatch(_snapshotJournalEntry(entry));
+            if (replayAllowed()) await journal.recordDispatch(_snapshotJournalEntry(entry));
           }
           return;
         }
@@ -2302,9 +2308,10 @@
   }
 
   function beginCall(identity, leaseMs) {
+    if (enterprise?.current?.enabled) return Promise.resolve({ accepted: false, reason: 'recording_disabled' });
     var snapshot = _snapshotCallIdentity(identity);
     return _enqueueRecorderMutation(async function () {
-      if (!_recordingEnabled) return { accepted: false, reason: 'recording_disabled' };
+      if (!replayAllowed()) return { accepted: false, reason: 'recording_disabled' };
       var journal = _getJournal();
       if (!journal || typeof journal.beginCall !== 'function' ||
           typeof journal.validRunSidecar !== 'function' ||
@@ -2315,6 +2322,7 @@
       if (!useJournal && typeof journal.hasCorrelation === 'function') {
         useJournal = await journal.hasCorrelation(snapshot.agentId, snapshot.recordingRunId);
       }
+      if (!replayAllowed()) return { accepted: false, reason: 'recording_disabled' };
       if (!useJournal) return { accepted: false, reason: 'legacy_backend' };
       return journal.beginCall(snapshot, leaseMs);
     });
@@ -2423,7 +2431,9 @@
   }
 
   async function _initializeRecorder() {
+    if (enterprise) await enterprise.ready;
     await _loadRecordingPolicy();
+    if (enterprise) _recordingEnabled = enterprise.current.values.fsbMcpSessionRecordingEnabled;
     var journal = _getJournal();
     if (journal && typeof journal.initialize === 'function') {
       await journal.initialize(_retentionDays).catch(function () { /* v2 failures surface per session */ });
@@ -2431,8 +2441,11 @@
     await _scrubPersistedMcpData();
     await _restoreMemoryCandidates();
     await _restoreFromBuffer();
-    if (!_recordingEnabled) {
+    if (!replayAllowed()) {
       _closeAllOpenSessions('recording_disabled');
+      if (enterprise?.current.enabled && journal && typeof journal.degradeOpenRuns === 'function') {
+        await journal.degradeOpenRuns('enterprise_mode');
+      }
     }
     _scheduleRetentionAlarm();
     await _requestRetentionPrune();
@@ -2443,15 +2456,24 @@
   }
 
   function _registerStorageListener() {
+    enterprise?.subscribe(function (state, previous) {
+      var enabled = state.values.fsbMcpSessionRecordingEnabled;
+      if (!previous) return;
+      var enteringEnterprise = state.enabled && !previous.enabled;
+      if (!enteringEnterprise && enabled === previous.values.fsbMcpSessionRecordingEnabled) return;
+      _enqueueRecorderMutation(function () {
+        return _applyRecordingPolicy(enabled, _retentionDays, true, _recorderBackend, state.enabled ? 'enterprise_mode' : undefined);
+      });
+    });
     var c = _getChrome();
     if (!c || !c.storage || !c.storage.onChanged ||
         typeof c.storage.onChanged.addListener !== 'function') return;
     c.storage.onChanged.addListener(function (changes, areaName) {
       if (areaName !== 'local' || !changes) return;
-      if (!changes[FSB_MCP_RECORDING_ENABLED_KEY] && !changes[FSB_MCP_RETENTION_DAYS_KEY] &&
+      if ((enterprise || !changes[FSB_MCP_RECORDING_ENABLED_KEY]) && !changes[FSB_MCP_RETENTION_DAYS_KEY] &&
           !changes[FSB_MCP_RECORDER_BACKEND_KEY]) return;
 
-      var hasEnabledChange = !!changes[FSB_MCP_RECORDING_ENABLED_KEY];
+      var hasEnabledChange = !enterprise && !!changes[FSB_MCP_RECORDING_ENABLED_KEY];
       var hasRetentionChange = !!changes[FSB_MCP_RETENTION_DAYS_KEY];
       var hasBackendChange = !!changes[FSB_MCP_RECORDER_BACKEND_KEY];
       var changedEnabled = hasEnabledChange

@@ -123,7 +123,7 @@ async function ensureCoordinatesVisible(docX, docY, width, height) {
     window.scrollTo({
       left: Math.max(0, docX - window.innerWidth / 2 + width / 2),
       top: Math.max(0, docY - window.innerHeight / 2 + height / 2),
-      behavior: 'smooth'
+      behavior: typeof FSB.scrollBehavior === 'function' ? FSB.scrollBehavior() : 'smooth'
     });
 
     // Wait for scroll animation to complete
@@ -1665,6 +1665,58 @@ function detectSiteSearchInput() {
   return null;
 }
 
+const SIMULATED_ENTER_WARNING = 'Enter was sent as a simulated key event, which pages can ignore: a form does not submit on it.';
+
+// The element holds the focus, looking through open shadow roots.
+function holdsFocus(element) {
+  let active = document.activeElement;
+  while (active && active !== element && active.shadowRoot && active.shadowRoot.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  return active === element;
+}
+
+/**
+ * Press Enter on a focused element as a person would. Only a trusted Enter
+ * submits a form implicitly or activates the focused control, so the key goes
+ * through the debugger, as press_key sends it. Where that cannot happen (no
+ * extension messaging, a subframe, an element that cannot take the focus, or
+ * a background tab whose page FSB does not keep visible), one simulated Enter
+ * is sent instead and the result carries a warning. The caller focuses the
+ * element first.
+ *
+ * @returns {Promise<Object>} { trusted, warning? } once Enter was sent, or
+ *   { unknown } holding a result to return as it is: the key may or may not
+ *   have reached the page.
+ */
+async function sendEnterKey(element) {
+  const simulate = (warning) => {
+    element.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true
+    }));
+    element.dispatchEvent(new KeyboardEvent('keyup', {
+      key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true
+    }));
+    return { trusted: false, warning };
+  };
+  let topFrame = false;
+  try { topFrame = window.top === window; } catch (_) { topFrame = false; }
+  const canSendTrusted = topFrame && holdsFocus(element)
+    && typeof chrome !== 'undefined' && !!chrome.runtime && typeof chrome.runtime.sendMessage === 'function'
+    && typeof tools !== 'undefined' && typeof tools.keyPress === 'function';
+  if (!canSendTrusted) return simulate(SIMULATED_ENTER_WARNING);
+  const result = await tools.keyPress({ key: 'Enter', useDebuggerAPI: true });
+  if (result && result.success === true) {
+    // When the debugger refused, keyPress already sent the simulated events.
+    return result.method === 'debuggerAPI' ? { trusted: true } : { trusted: false, warning: SIMULATED_ENTER_WARNING };
+  }
+  if (result && (result.outcome === 'unknown' || result.mayHaveExecuted === true)) return { unknown: result };
+  if (result && result.code === 'TAB_NOT_FOREGROUND') {
+    return simulate(`${SIMULATED_ENTER_WARNING} ${result.error || ''}`.trim());
+  }
+  return simulate(SIMULATED_ENTER_WARNING);
+}
+
 // Google Sheets signed-in-tab UI transport. Pure range/value shaping lives in
 // FsbGoogleSheetsUi; these helpers own only the fixed, trusted page gestures.
 const sheetsUi = globalThis.FsbGoogleSheetsUi || null;
@@ -2283,7 +2335,10 @@ const tools = {
     const element = document.querySelector(selector);
     if (!element) return { success: false, error: `Element not found: ${selector}` };
     const position = params.position || 'center';
-    element.scrollIntoView({ behavior: 'smooth', block: position === 'center' ? 'center' : 'start' });
+    element.scrollIntoView({
+      behavior: typeof FSB.scrollBehavior === 'function' ? FSB.scrollBehavior() : 'smooth',
+      block: position === 'center' ? 'center' : 'start'
+    });
     await waitForStability('scroll');
     const rect = element.getBoundingClientRect();
     const inViewport = rect.top >= 0 && rect.bottom <= window.innerHeight;
@@ -3789,28 +3844,33 @@ const tools = {
 
         const isInsideForm = !!element.closest('form');
         const preState = captureActionState(element, 'pressEnter');
+        const preUrl = window.location.href;
+        const preValue = typeof element.value === 'string' ? element.value : '';
+        let submitSeen = false;
+        const noteSubmit = () => { submitSeen = true; };
+        document.addEventListener('submit', noteSubmit, true);
 
-        element.focus();
-
-        const enterDownEvent = new KeyboardEvent('keydown', {
-          key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-          bubbles: true, cancelable: true
-        });
-        element.dispatchEvent(enterDownEvent);
-
-        const enterUpEvent = new KeyboardEvent('keyup', {
-          key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-          bubbles: true, cancelable: true
-        });
-        element.dispatchEvent(enterUpEvent);
-
-        await waitForPageStability({ maxWait: 2000, stableTime: 300 });
+        let enter;
+        try {
+          element.focus();
+          enter = await sendEnterKey(element);
+          if (!enter.unknown) await waitForPageStability({ maxWait: 2000, stableTime: 300 });
+        } finally {
+          document.removeEventListener('submit', noteSubmit, true);
+        }
+        if (enter.unknown) return enter.unknown;
+        const warning = enter.warning ? { warning: enter.warning } : {};
 
         const postState = captureActionState(element, 'pressEnter');
         const verification = verifyActionEffect(preState, postState, 'pressEnter');
         lastVerification = verification;
 
-        if (!verification.verified && isInsideForm) {
+        // Inside a form only the form's own signs confirm the Enter: a submit
+        // event, a new URL, the field gone from the page, or its value
+        // cleared. Focus moving, or the page changing somewhere else, does not.
+        const submitted = submitSeen || window.location.href !== preUrl || !element.isConnected
+          || (preValue !== '' && element.value === '');
+        if (isInsideForm && !submitted) {
           return {
             success: false,
             outcome: 'unknown',
@@ -3819,9 +3879,11 @@ const tools = {
             selector: currentSelector,
             hadEffect: false,
             error: 'Enter was dispatched but submission could not be confirmed. Inspect the page before retrying.',
-            verification
+            verification,
+            ...warning
           };
         }
+        const hadEffect = isInsideForm || verification.verified;
 
         actionRecorder.record(null, 'pressEnter', params, {
           selectorTried: params.selector,
@@ -3831,7 +3893,7 @@ const tools = {
           coordinatesUsed: null,
           coordinateSource: null,
           success: true,
-          hadEffect: verification.verified,
+          hadEffect,
           effectDetails: verification.changes,
           duration: Date.now() - startTime
         });
@@ -3842,13 +3904,14 @@ const tools = {
           selector: currentSelector,
           selectorIndex: selectorIndex,
           usedFallback: selectorIndex > 0,
-          hadEffect: verification.verified,
+          hadEffect,
           isInsideForm: isInsideForm,
           verification: {
             verified: verification.verified,
             reason: verification.reason,
             changes: verification.changes
-          }
+          },
+          ...warning
         };
       } catch (error) {
         lastAttemptError = error.message;
@@ -3986,21 +4049,46 @@ const tools = {
       // Wait 200ms for autocomplete to populate
       await new Promise(resolve => setTimeout(resolve, 200));
 
+      // Some pages swap their search box for a new one once it takes the
+      // focus (Wikipedia mounts its typeahead box that way) and move the focus
+      // to the new box. Find the box again, and put the query in it when the
+      // page did not carry the query over.
+      let field = searchInput;
+      if (searchInput.isConnected === false) {
+        const replacement = detectSiteSearchInput();
+        if (replacement && replacement.element !== searchInput) {
+          field = replacement.element;
+          if (field.value !== params.query) {
+            field.value = params.query;
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          field.focus();
+        }
+      }
+
       // Capture pre-submit state for verifying effect
       const preUrl = window.location.href;
 
-      // Submit via Enter keydown + keyup
-      const enterDown = new KeyboardEvent('keydown', {
-        key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-        bubbles: true, cancelable: true
-      });
-      const enterUp = new KeyboardEvent('keyup', {
-        key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-        bubbles: true, cancelable: true
-      });
+      // Submit with Enter, pressed as a person presses it where the page
+      // allows (sendEnterKey); without that helper, one simulated Enter.
       submissionAttempted = true;
-      searchInput.dispatchEvent(enterDown);
-      searchInput.dispatchEvent(enterUp);
+      let warning = {};
+      if (typeof sendEnterKey === 'function') {
+        const enter = await sendEnterKey(field);
+        if (enter.unknown) {
+          return { ...enter.unknown, query: params.query, searchInputSelector: matchedSelector, tier };
+        }
+        if (enter.warning) warning = { warning: enter.warning };
+      } else {
+        field.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
+          bubbles: true, cancelable: true
+        }));
+        field.dispatchEvent(new KeyboardEvent('keyup', {
+          key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
+          bubbles: true, cancelable: true
+        }));
+      }
 
       // Wait for page stability after submit
       await waitForPageStability({ maxWait: 3000, stableTime: 500 });
@@ -4008,7 +4096,7 @@ const tools = {
       if (window.location.href === preUrl) {
         return { success: false, outcome: 'unknown', mayHaveExecuted: true,
           error: 'Search submission may have executed. Inspect the page before retrying.',
-          query: params.query, searchInputSelector: matchedSelector, tier };
+          query: params.query, searchInputSelector: matchedSelector, tier, ...warning };
       }
 
       return {
@@ -4017,7 +4105,8 @@ const tools = {
         method: 'site-search',
         searchInputSelector: matchedSelector,
         tier,
-        url: window.location.href
+        url: window.location.href,
+        ...warning
       };
     } catch (error) {
       if (submissionAttempted) {
@@ -4429,13 +4518,15 @@ const tools = {
 
     target.focus();
 
+    // Handlers that still read keyCode see Enter's.
+    const legacyCode = key === 'Enter' ? { keyCode: 13, which: 13 } : {};
     const keyEvent = new KeyboardEvent('keydown', {
-      key, code: key, ctrlKey, shiftKey, altKey, metaKey, bubbles: true, cancelable: true
+      key, code: key, ...legacyCode, ctrlKey, shiftKey, altKey, metaKey, bubbles: true, cancelable: true
     });
     target.dispatchEvent(keyEvent);
 
     const keyUpEvent = new KeyboardEvent('keyup', {
-      key, code: key, ctrlKey, shiftKey, altKey, metaKey, bubbles: true, cancelable: true
+      key, code: key, ...legacyCode, ctrlKey, shiftKey, altKey, metaKey, bubbles: true, cancelable: true
     });
     target.dispatchEvent(keyUpEvent);
 
@@ -4817,11 +4908,41 @@ const tools = {
     }
 
     const rect = element.getBoundingClientRect();
-    element.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true, view: window, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
-    element.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, cancelable: true, view: window, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    // CSS :hover follows only real pointer input, so the pointer moves onto the
+    // element through the debugger. Its coordinates belong to the top frame's
+    // viewport, so inside a frame, or when native input is unavailable, the
+    // element gets mouse events instead.
+    let method = 'synthetic_events';
+    let nativeUnavailable = 'the element is inside a frame';
+    if (window === window.top) {
+      try {
+        const moved = await chrome.runtime.sendMessage({ action: 'cdpMouseMove', x, y });
+        if (moved && moved.success) {
+          method = 'native_pointer';
+          FSB.hoverParkedOn = element;
+        } else {
+          nativeUnavailable = (moved && moved.error) || 'no response from the background';
+        }
+      } catch (error) {
+        nativeUnavailable = error.message;
+      }
+    }
+    if (method === 'synthetic_events') {
+      element.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y }));
+      element.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y }));
+    }
+    const hoverApplied = element.matches(':hover');
 
-    actionRecorder.record(null, 'hover', params, { selectorTried: params.selector, selectorUsed: params.selector, elementFound: true, elementDetails: captureElementDetails(element), success: true, hadEffect: true, duration: Date.now() - startTime });
-    return { success: true, hovering: params.selector, scrolled: readiness.scrolled };
+    actionRecorder.record(null, 'hover', params, { selectorTried: params.selector, selectorUsed: params.selector, elementFound: true, elementDetails: captureElementDetails(element), success: true, hadEffect: true, effectDetails: { method, hoverApplied }, duration: Date.now() - startTime });
+    const result = { success: true, hovering: params.selector, scrolled: readiness.scrolled, method };
+    if (!hoverApplied) {
+      result.warning = method === 'native_pointer'
+        ? 'The pointer is on the element, but the page reports no :hover state for it. Another element may be on top of it.'
+        : `Hover was simulated with mouse events because native input was unavailable (${nativeUnavailable}), so CSS :hover styles, such as menus that open on hover, do not apply.`;
+    }
+    return result;
   },
 
   // Select dropdown option with verification
@@ -5236,6 +5357,12 @@ const tools = {
       };
     }
 
+    // Whether node is element or inside it, across shadow roots
+    const within = (node, element) => {
+      for (let n = node; n; n = n.parentNode || n.host) if (n === element) return true;
+      return false;
+    };
+
     function sourceMoved(before, after) {
       // Source moved to another parent, even if no count changed
       if (before.sourceParent !== after.sourceParent) return true;
@@ -5315,11 +5442,19 @@ const tools = {
           if (dropAllowed) {
             // Handlers run inside dispatchEvent, so changes read this early came from
             // the drop rather than the page's own timers. Class and style changes are
-            // usually hover cleanup, so they prove nothing.
+            // usually hover cleanup, so they prove nothing. A page that swaps or hands
+            // over content changes what both ends hold and moves neither. That counts
+            // only when neither end holds the other, and only for content, because
+            // pages reset aria and data flags on both ends when a drag ends.
             let pageChanged = false;
+            const ends = within(tracked, target) || within(target, tracked) ? [] : [tracked, target];
+            const changedEnds = new Set();
             const noteChanges = (records) => {
-              pageChanged ||= records.some(record => record.type !== 'attributes' ||
-                !['class', 'style'].includes(record.attributeName));
+              for (const record of records) {
+                const content = record.type !== 'attributes';
+                if (content || !['class', 'style'].includes(record.attributeName)) pageChanged = true;
+                if (content) for (const end of ends) if (within(record.target, end)) changedEnds.add(end);
+              }
             };
             const watcher = new MutationObserver(noteChanges);
             for (const root of new Set([document, source.getRootNode(), target.getRootNode()])) {
@@ -5337,6 +5472,7 @@ const tools = {
 
             const after = snapshotState();
             if (detectChange(before, after)) return html5Moved();
+            if (explicitDrag && changedEnds.size === 2) return html5Moved();
             if (explicitDrag && pageChanged) {
               logger.log('info', 'dragdrop delivered: page reacted without moving the element', { sessionId: FSB.sessionId, method: 'html5_drag' });
               return {
@@ -5797,6 +5933,38 @@ const tools = {
       method
     };
   };
+
+  /**
+   * A native hover leaves the pointer on the element it hovered, as a user's
+   * would, so a menu that opens on hover stays open for a click inside it. When
+   * such a menu covers the target of a later action, readiness calls this to
+   * move the pointer to a corner of the viewport outside the hovered element.
+   * @returns {Promise<boolean>} Whether the pointer moved
+   */
+  async function releaseParkedPointer() {
+    const parked = FSB.hoverParkedOn;
+    if (!parked) return false;
+    FSB.hoverParkedOn = null;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const corners = [[2, height - 2], [2, 2], [width - 2, height - 2], [width - 2, 2]];
+    const resting = corners.find(([x, y]) => {
+      const hit = FSB.pageElementFromPoint(x, y);
+      if (!hit) return true;
+      if (hit === parked || parked.contains(hit)) return false;
+      return !(hit.closest && hit.closest('[data-fsb-overlay]'));
+    });
+    if (!resting) return false;
+    try {
+      const moved = await chrome.runtime.sendMessage({ action: 'cdpMouseMove', x: resting[0], y: resting[1] });
+      if (!moved || !moved.success) return false;
+    } catch (_error) {
+      return false;
+    }
+    // A menu that closes on mouseleave often waits a moment before it does.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return true;
+  }
 
   tools.cdpClickAt = async (params) => {
     const { x, y, shiftKey, ctrlKey, altKey } = params;
@@ -6485,6 +6653,7 @@ const tools = {
   };
 
   FSB.clickAtCoordinates = clickAtCoordinates;
+  FSB.releaseParkedPointer = releaseParkedPointer;
   FSB.captureActionState = captureActionState;
   FSB.EXPECTED_EFFECTS = EXPECTED_EFFECTS;
   FSB.detectChanges = detectChanges;

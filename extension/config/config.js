@@ -380,9 +380,10 @@ if (typeof module !== 'undefined' && module.exports) {
   var SAFE_RAISE = 'raise';
 
   // D-09 inventory: saveSettings' object order (options.js), then the other
-  // control-panel writers (autoAnalyzeMemories, fsbTelemetryOptOut and the
-  // interface language). Defaults are the effective ones the consuming code
-  // uses (D-12); Config.defaults above stays unchanged.
+  // control-panel writers (autoAnalyzeMemories, fsbTelemetryOptOut, background
+  // rendering, the pill position and the interface language). Defaults are the
+  // effective ones the consuming code uses (D-12); Config.defaults above stays
+  // unchanged.
   var PRODUCTION_ENTRIES = [
     { key: 'providerKind', type: 'enum', cls: 'writable', default: 'api', values: ['api', 'agent'], group: 'provider' },
     { key: 'agentProviderId', type: 'string', cls: 'writable', default: '', maxLength: 64, group: 'provider' },
@@ -428,13 +429,17 @@ if (typeof module !== 'undefined' && module.exports) {
     { key: 'autoAnalyzeMemories', type: 'boolean', cls: 'writable', default: true },
     // MCP may opt out of telemetry but never opt the user back in.
     { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
+    { key: 'fsbFailureDiagnosticsOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
+    // Keeps the tabs an agent works in rendering while hidden
+    // (utils/visibility-lease.js). Saved the moment its switch changes.
+    { key: 'fsbBackgroundRenderingEnabled', type: 'boolean', cls: 'writable', default: true },
     { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'top-right',
       values: ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] },
     // The interface language (utils/ui-locale.js). 'auto' follows the browser
     // and is stored as no key at all, so writing it removes the key. Keep the
     // list in step with PUBLIC_LOCALES there (a parity test pins it).
     { key: 'fsbUiLocale', type: 'enum', cls: 'writable', default: 'auto',
-      values: ['auto', 'en', 'es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' }
+      values: ['auto', 'en', 'es', 'de', 'fr', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' }
   ];
 
   function hasOwn(obj, key) {

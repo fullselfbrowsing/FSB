@@ -1,3 +1,4 @@
+import { withTaskContext } from '../task-accounting.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 /**
@@ -197,6 +198,10 @@ export function annotateTools(server: McpServer): void {
     const original = methods[method];
     if (typeof original !== 'function') continue;
     methods[method] = function annotatedRegistration(...args: unknown[]): unknown {
+      const handler = args.at(-1);
+      if (typeof args[0] === 'string' && typeof handler === 'function') {
+        args[args.length - 1] = withTaskContext(args[0], handler as RegistrationMethod);
+      }
       const handle = (original as RegistrationMethod).apply(server, args);
       applyAnnotations(args[0], handle);
       return handle;

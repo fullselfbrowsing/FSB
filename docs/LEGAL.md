@@ -22,6 +22,26 @@ FSB runs browser tools in the profile you choose. Site permissions, consent sett
   recipes (a future capability) must pass cryptographic signature verification
   before they can bind to a credentialed call.
 
+## Enterprise mode
+
+In Advanced Settings → Consent & Audit, an employee can turn on **Enterprise mode** to stop FSB usage reports, automatic MCP session replay and page recording. It defaults to off. Enabling it stops active recordings and discards unsent usage reports. Existing recordings follow their usual retention policy. Turning it off restores the employee’s saved preferences, and reporting resumes only for subsequent activity. MCP settings reads show the effective values. Agents cannot change the preset or its locked settings.
+
+IT can set the extension’s boolean Chrome policy `EnterpriseMode` through its browser management system. For example, in a managed Chrome policy file on Linux, replace the placeholder with the ID of the deployed FSB extension. Chrome reads these files from `/etc/opt/chrome/policies/managed/`. [Chromium deployment reference](https://www.chromium.org/administrators/configuring-policy-for-extensions/)
+
+```json
+{
+  "3rdparty": {
+    "extensions": {
+      "<FSB extension ID>": {
+        "EnterpriseMode": true
+      }
+    }
+  }
+}
+```
+
+Reload policies in `chrome://policy` and check the FSB extension’s entry. In an open control panel, **Managed by your organization** identifies enforced settings. Setting the policy to `false` locks the preset off and uses the employee’s individual privacy preferences. Removing the policy restores their own Enterprise mode choice.
+
 ## Consent Model
 
 Consent is enforced at a single dispatch chokepoint (one gate, both front doors),

@@ -33,6 +33,7 @@
 'use strict';
 
 const express = require('express');
+const taskTokens = require('../telemetry/task-tokens');
 const crypto = require('crypto');
 const activeTracker = require('../telemetry/active-tracker');
 const {
@@ -192,14 +193,14 @@ function buildHeadlineJson(queries, nowMs = Date.now()) {
     active_history_complete: false,
     active_metric_semantics: 'reported_registry_count_v2',
     users_365d: rows.users_365d,
-    // Deprecated compatibility alias. Per-install rollups are retained for
-    // 365 days, so this is not a lifetime distinct-user count.
+    // Deprecated alias for users_365d.
     total_users: rows.total_users,
     agent_days_lifetime: rows.agent_days_lifetime,
     // Deprecated compatibility alias. It stays null because pre-v2 history is
     // corrupt and anonymous snapshots cannot count distinct lifetime agents.
     total_agents_lifetime: rows.total_agents_lifetime,
     agent_days_since_active_v2: rows.agent_days_since_active_v2,
+    session_tokens: taskTokens.headline(queries.db, nowMs),
     tokens_total_lifetime: rows.tokens_total_lifetime,
     tokens_24h: rows.tokens_24h,
     popular_mcp_clients,
@@ -224,6 +225,8 @@ function buildHeadlineJson(queries, nowMs = Date.now()) {
 function buildSeriesJson(queries) {
   const generatedAtMs = Date.now();
   const rows = queries.getPublicSeriesRows(generatedAtMs);
+  const sessionSeries = taskTokens.series(queries.db, generatedAtMs);
+  const taskDays = new Map(sessionSeries.map(p => [p.day_utc,p.session_tokens]));
   const mapRow = (r) => {
     const uniqueInstalls = Number(r.unique_installs) || 0;
     const reportingInstalls = Number(r.trusted_active_installs) || 0;
@@ -234,6 +237,7 @@ function buildSeriesJson(queries) {
     return {
       day_utc: r.day_utc,
       unique_installs: uniqueInstalls,
+      session_tokens: taskDays.get(r.day_utc) ?? 0,
       tokens: (r.tokens_in_sum || 0) + (r.tokens_out_sum || 0),
       // Deprecated ambiguous field. A daily sum of per-install maxima is not
       // concurrency, so consumers must use the explicitly named v2 field.
@@ -252,6 +256,7 @@ function buildSeriesJson(queries) {
     active_history_since: rows.active_history_since,
     active_history_complete: false,
     active_metric_semantics: 'sum_of_per_install_daily_peaks',
+    session_series: sessionSeries,
     d30:  rows.d30.map(mapRow),
     d90:  rows.d90.map(mapRow),
     d365: rows.d365.map(mapRow),
