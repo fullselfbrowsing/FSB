@@ -372,6 +372,37 @@ function run() {
     assert(!fs.existsSync(clineSkill), 'uninstall --cline removes the Cline skill');
   });
 
+  // Antigravity keeps its configs in ~/.gemini, the folder that holds Gemini
+  // CLI's settings.json, so that folder alone must not count as Gemini CLI.
+  console.log('\n--- Antigravity alone is not Gemini CLI ---');
+  withTempHome('mcp-install-antigravity-not-gemini', (fixture) => {
+    const env = emptyPath(fixture);
+    const geminiSettings = path.join(fixture.home, '.gemini', 'settings.json');
+    fs.mkdirSync(path.join(fixture.home, '.gemini', 'antigravity'), { recursive: true });
+
+    const preview = runCli(['install', '--dry-run'], fixture, { env });
+    const previewOutput = `${preview.stdout}${preview.stderr}`;
+    assertIncludes(previewOutput, 'Detected 1 agent: Antigravity\n', 'a bare install detects Antigravity alone');
+    assertNotIncludes(previewOutput, '[DRY RUN] Gemini CLI', 'a bare install does not preview Gemini CLI');
+
+    const list = runCli(['install', '--list'], fixture, { env });
+    assert(/--gemini\s+Gemini CLI\s+not detected/u.test(list.stdout), 'install --list shows Gemini CLI as not detected');
+
+    const result = runCli(['install'], fixture, { env });
+    const output = `${result.stdout}${result.stderr}`;
+    assertEqual(result.status, 0, 'a bare install with Antigravity alone exits cleanly');
+    assertIncludes(output, 'FSB is set up in 1 of 1 detected agent.', 'a bare install sets up Antigravity alone');
+    assert(fs.existsSync(path.join(fixture.home, '.gemini', 'antigravity', 'mcp_config.json')),
+      'a bare install writes the Antigravity config');
+    assert(!fs.existsSync(geminiSettings), 'a bare install creates no Gemini CLI settings.json');
+    assert(!fs.existsSync(path.join(fixture.home, '.agents')), 'a bare install writes no shared skill for Gemini CLI');
+
+    writeText(geminiSettings, '{}\n');
+    const withGemini = runCli(['install', '--dry-run'], fixture, { env });
+    assertIncludes(`${withGemini.stdout}${withGemini.stderr}`, 'Detected 2 agents: Antigravity, Gemini CLI',
+      'Gemini CLI counts once its settings.json exists');
+  });
+
   console.log('\n--- a named client gets the skill; edited files stay ---');
   withTempHome('mcp-install-skill-edited', (fixture) => {
     const skillFile = path.join(sharedSkill(fixture), 'SKILL.md');

@@ -30,7 +30,7 @@ Instruction-only or UI-driven targets include JetBrains, ChatGPT, Claude.ai, and
 
 ### Install with no flag
 
-`npx -y fsb-mcp-server@latest install` names no platform, so it goes to every agent the installer detects on the machine. A file-based agent counts as detected when its config file, or the folder that holds it, exists. Claude Code counts when its `claude` command answers. The run lists what it found, writes each config, and ends with one summary and the agents it did not find. To set up an agent it did not detect, name its flag. When it detects none, it sets up the native helper and prints the usage.
+`npx -y fsb-mcp-server@latest install` names no platform, so it goes to every agent the installer detects on the machine. A file-based agent counts as detected when its config file, or the folder that holds it, exists. Gemini CLI counts only when `~/.gemini/settings.json` exists, because Antigravity keeps its configs in `~/.gemini` too. Claude Code counts when its `claude` command answers. The run lists what it found, writes each config, and ends with one summary and the agents it did not find. To set up an agent it did not detect, name its flag. When it detects none, it sets up the native helper and prints the usage.
 
 `--all` differs in two ways: it also tries Claude Code when the `claude` command is missing, and it prints a line for each platform it skips.
 

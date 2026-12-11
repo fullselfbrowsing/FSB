@@ -44,6 +44,12 @@ export interface PlatformConfig {
    * takes skills by upload only.
    */
   skillsDir?: string;
+  /**
+   * Detect the client by its config file alone. Set when the folder that
+   * holds the file is shared with another client, so the folder existing
+   * says nothing about this one.
+   */
+  detectByFileOnly?: boolean;
 }
 
 /** Structured target resolution returned to the installer */
@@ -255,6 +261,9 @@ export const PLATFORMS: PlatformRegistry = {
     installMode: 'file',
     mergeStrategy: 'object-map',
     skillsDir: SHARED_SKILLS_DIR,
+    // ~/.gemini also holds Antigravity's configs, so only settings.json itself
+    // shows that Gemini CLI is installed.
+    detectByFileOnly: true,
   },
 
   'continue': {
@@ -527,14 +536,18 @@ export function getPlatformTargetCandidates(platformKey: string, platform: Platf
   ];
 }
 
-function findDetectedCandidate(candidates: PlatformTargetCandidate[]): PlatformTargetCandidate | undefined {
+function findDetectedCandidate(
+  candidates: PlatformTargetCandidate[],
+  fileOnly: boolean = false,
+): PlatformTargetCandidate | undefined {
   return candidates.find((candidate) => existsSync(candidate.configPath))
-    ?? candidates.find((candidate) => existsSync(dirname(candidate.configPath)));
+    ?? (fileOnly ? undefined : candidates.find((candidate) => existsSync(dirname(candidate.configPath))));
 }
 
 /**
  * Resolve the best config target for a platform on the current OS.
- * Prefers an existing config file first, then an existing parent directory,
+ * Prefers an existing config file first, then an existing parent directory
+ * (unless the platform is detected by its config file only),
  * consulting fallback candidates only when no other candidate is detected,
  * and finally falls back to the default documented path for dry-run/help output.
  *
@@ -559,8 +572,9 @@ export function resolvePlatformTarget(platformKey: string): PlatformTarget {
     };
   }
 
-  const detected = findDetectedCandidate(candidates.filter((candidate) => !candidate.fallback))
-    ?? findDetectedCandidate(candidates.filter((candidate) => candidate.fallback));
+  const fileOnly = platform.detectByFileOnly === true;
+  const detected = findDetectedCandidate(candidates.filter((candidate) => !candidate.fallback), fileOnly)
+    ?? findDetectedCandidate(candidates.filter((candidate) => candidate.fallback), fileOnly);
   const target = detected ?? candidates[0];
   return {
     platformKey,

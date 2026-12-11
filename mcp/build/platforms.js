@@ -180,6 +180,9 @@ export const PLATFORMS = {
         installMode: 'file',
         mergeStrategy: 'object-map',
         skillsDir: SHARED_SKILLS_DIR,
+        // ~/.gemini also holds Antigravity's configs, so only settings.json itself
+        // shows that Gemini CLI is installed.
+        detectByFileOnly: true,
     },
     'continue': {
         displayName: 'Continue',
@@ -426,13 +429,14 @@ export function getPlatformTargetCandidates(platformKey, platform) {
         },
     ];
 }
-function findDetectedCandidate(candidates) {
+function findDetectedCandidate(candidates, fileOnly = false) {
     return candidates.find((candidate) => existsSync(candidate.configPath))
-        ?? candidates.find((candidate) => existsSync(dirname(candidate.configPath)));
+        ?? (fileOnly ? undefined : candidates.find((candidate) => existsSync(dirname(candidate.configPath))));
 }
 /**
  * Resolve the best config target for a platform on the current OS.
- * Prefers an existing config file first, then an existing parent directory,
+ * Prefers an existing config file first, then an existing parent directory
+ * (unless the platform is detected by its config file only),
  * consulting fallback candidates only when no other candidate is detected,
  * and finally falls back to the default documented path for dry-run/help output.
  *
@@ -455,8 +459,9 @@ export function resolvePlatformTarget(platformKey) {
             detected: false,
         };
     }
-    const detected = findDetectedCandidate(candidates.filter((candidate) => !candidate.fallback))
-        ?? findDetectedCandidate(candidates.filter((candidate) => candidate.fallback));
+    const fileOnly = platform.detectByFileOnly === true;
+    const detected = findDetectedCandidate(candidates.filter((candidate) => !candidate.fallback), fileOnly)
+        ?? findDetectedCandidate(candidates.filter((candidate) => candidate.fallback), fileOnly);
     const target = detected ?? candidates[0];
     return {
         platformKey,
