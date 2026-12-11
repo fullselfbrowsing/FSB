@@ -930,6 +930,38 @@ test('a click on a tab with an open dialog is refused, and nothing reaches the p
   assert.deepEqual(bridge.recorded, [], 'nothing ran, so nothing is recorded');
 });
 
+test('set_attribute refuses an open dialog before probing vault fields and preserves protection afterward', async () => {
+  const b = makeBrowser();
+  const bridge = loadBridge(b);
+  const probes = [];
+  const protectedField = { success: false, errorCode: 'vault_field_protected' };
+  bridge.context.fsbSecretRegistry = {
+    scrub: (_tabId, value) => value,
+    async attributeWriteRefusal(tabId, selector, attribute) {
+      probes.push({ tabId, selector, attribute });
+      // The real probe injects a script, which cannot answer while a dialog
+      // blocks the page. Throw here so a regression fails without hanging.
+      assert.equal(b.watch.current(tabId), null, 'do not probe a dialog-blocked page');
+      return protectedField;
+    },
+  };
+  b.openDialog('alert', 'Saved.');
+  for (const attribute of ['type', 'style', 'value']) {
+    const result = await bridge.call('set_attribute', { selector: '#field', attribute, value: 'changed' });
+    assert.equal(result.success, false);
+    assert.equal(result.errorCode, 'DIALOG_OPEN');
+  }
+  assert.deepEqual(probes, []);
+  assert.deepEqual(b.calls.sent, []);
+  assert.deepEqual(b.calls.scripts, []);
+
+  b.chrome.debugger.onEvent.emit({ tabId: 7 }, 'Page.javascriptDialogClosed', { result: true });
+  const result = await bridge.call('set_attribute', { selector: '#field', attribute: 'value', value: 'changed' });
+  assert.deepEqual(result, protectedField);
+  assert.deepEqual(probes, [{ tabId: 7, selector: '#field', attribute: 'value' }]);
+  assert.deepEqual(b.calls.sent, [], 'a protected field still cannot be changed');
+});
+
 test('press_key Enter answers a confirm, and nothing reaches the page', async () => {
   const b = makeBrowser();
   const bridge = loadBridge(b);

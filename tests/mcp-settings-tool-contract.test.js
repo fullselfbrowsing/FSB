@@ -458,7 +458,7 @@ async function partContract() {
     check(notFound.startsWith('Detected: Settings\n') && !notFound.includes('Page navigation') && !notFound.includes('Detected: Page state') && !notFound.includes('Refresh page state'),
       "a SETTING_UNKNOWN_KEY sentence containing 'not found' is not element_not_found");
 
-    // The catch-all is labelled "Page state" since fsb-mcp-server 0.95.1;
+    // The catch-all is labelled "Page state" since fsb-mcp-server 1.0.0;
     // "Page navigation" is kept for navigation failures.
     const element = mcp.mapFSBError({ success: false, error: 'Element not found' });
     check(element.isError === true

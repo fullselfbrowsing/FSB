@@ -2,11 +2,11 @@
 
 All notable changes to `fsb-mcp-server` are documented in this file. Each entry corresponds to a published npm release; FSB extension milestones map to MCP package versions in the entry header.
 
-<a id="v0.95.1"></a>
+<a id="v1.0.0"></a>
 
-## 0.95.1 (2026-12-09)
+## 1.0.0 (2026-12-11)
 
-Patch release in which refusals carry advice that fits them, released alongside FSB extension 1.0.0.
+Major release in which refusals carry advice that fits them, a client can mark which tool calls belong to one task, and the site guide tool is retired, released alongside FSB extension 1.0.0. Nothing breaks for clients: tool names and arguments are as in 0.95.0. The jump from 0.95.0 is a numbering choice that matches the extension: versions still compare part by part, so every 0.x helper counts as older and is refreshed.
 
 ### Fixed
 
@@ -19,16 +19,19 @@ Patch release in which refusals carry advice that fits them, released alongside 
 
 - **`TAB_HIDDEN`.** When the extension finds an element unrendered because its whole tab is hidden, the refusal reads "Detected: Tab visibility" and says to bring the tab forward with `switch_tab` and `active: true`. Reading the page again does not change it.
 - **`DIALOG_OPEN`.** A call refused while a JavaScript dialog is open on the tab reads "Detected: Page dialog", with how to answer the dialog: `press_key` Enter accepts it, `press_key` Escape dismisses it, and `insert_text` fills a prompt before Enter. The dialog's own text never decides the label.
+- **Task accounting.** A client that tracks a whole task can send an ID of up to 128 characters in a tool call's `_meta["fsb/task-id"]`; the SDK's related-task ID is read the same way. After its final response, the client can send `notifications/fsb/task-completed` with that `task_id`, `all_tools_observed`, `non_fsb_tool_count` and, optionally, the task's token `usage`. Both are optional and live outside the tool arguments, so the model sends nothing new. The server keeps each call's task ID with that call alone, adds accounting fields to its bridge messages (`accountingAgent`, `accountingTool`, and, when they apply, `accountingTask`, `accountingDelegation` and `accountingCall`) and forwards a completion to the extension as `mcp:task-accounting`. The server sends nothing over the network itself. FSB extension 1.0.0 uses these to build task reports, which it sends only while usage reporting is on. [scripts/session-tokens/README.md](https://github.com/fullselfbrowsing/FSB/blob/main/scripts/session-tokens/README.md) describes the notification.
 
 ### Changed
 
 - **The catch-all reads "Page state".** A refusal without a label of its own read "Detected: Page navigation", which pointed at navigation after a stale selector or a blocked script. It now reads "Detected: Page state". "Page navigation" stays with a URL that did not load, a history step with no page to go to, and a missing active tab.
+- **Site guides are reserved.** `get_site_guide` and the `fsb://site-guides` resource return a null guide for every domain, and their descriptions say so. `search_memory` no longer points to `get_site_guide`. The tool keeps its name and arguments.
 
 ### Compatibility and update
 
-- Tool schemas, server identity, capabilities, bridge contracts and dependency versions are unchanged. Only the text of error results changes.
+- Tool names, tool arguments, server identity and dependency versions are unchanged. The bridge gains one message type, `mcp:task-accounting`, and the accounting fields above on the messages the server already sends.
 - FSB extension 0.9.99 already sends the `close_tab`, history and `RECIPE_*` codes, so its refusals get the new labels with this server's own advice. The advice that names a site, a consent setting or the history step comes from FSB extension 1.0.0, as do `TAB_HIDDEN` refusals.
-- Merging this release into `main` automatically publishes `fsb-mcp-server@0.95.1` and creates the `mcp-v0.95.1` GitHub release. Later main pushes skip publication when the MCP version is already on npm; explicit MCP release tags remain supported.
+- FSB extension 0.9.99 ignores the accounting fields and refuses `mcp:task-accounting` as an unknown message type. The server sends that message only when a client sends `notifications/fsb/task-completed`.
+- Merging this release into `main` automatically publishes `fsb-mcp-server@1.0.0` and creates the `mcp-v1.0.0` GitHub release. Later main pushes skip publication when the MCP version is already on npm; explicit MCP release tags remain supported.
 
 <a id="v0.95.0"></a>
 
