@@ -306,6 +306,9 @@ calling a required-reason API the manifest does not declare.
 Click FSB in Safari’s toolbar to open its Control Panel. Click again to focus that tab.
 Use the MCP setup in onboarding to connect an external agent. Browser actions, logs,
 recordings, consent, the vault, and basic site exploration are available in Safari.
+Safari has no offscreen document, so the page that lists recordings draws their
+thumbnails itself. If Safari will not let a thumbnail be saved, the page draws it
+again on each visit.
 Built-in AI settings appear disabled, and the API Configuration tab is hidden: its
 keys only serve built-in AI. Safari rejects Autopilot tasks, including
 `run_task`, with `capability_unavailable`. Use direct MCP tools such as `open_tab`,

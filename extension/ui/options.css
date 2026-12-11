@@ -2841,7 +2841,7 @@ a.help-row:hover {
   visibility: visible;
 }
 
-.session-recording-mirror img {
+.session-recording-mirror :is(img, canvas) {
   display: block;
   width: 100%;
   height: 100%;

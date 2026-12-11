@@ -20994,8 +20994,8 @@ async function ensureLatticeOffscreen() {
 globalThis.ensureLatticeOffscreen = ensureLatticeOffscreen;
 
 async function prepareRecordingPoster(recordingId) {
-  // Safari has no offscreen document to draw posters in, and the page shows
-  // the card without one when the answer is not true.
+  // Safari has no offscreen document, so its pages draw their own posters
+  // (ui/recording-preview.js) and this answers false.
   if (!chrome.offscreen) return false;
   await ensureLatticeOffscreen();
   return chrome.runtime.sendMessage({ target: 'recording-poster-offscreen', recordingId });
