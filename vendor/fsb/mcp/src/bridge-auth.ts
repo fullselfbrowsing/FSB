@@ -32,30 +32,12 @@ const STATE_KEYS = [
   'version',
 ];
 
-const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
-const OPTIONAL_STATE_KEYS = ['devices', 'pairingTokens', 'fsbAgentCap'] as const;
-
-export interface DeviceRecord {
-  deviceId: string;
-  secret: string;
-  expiresAt?: number | null;
-}
-
-export interface PairingTokenRecord {
-  token: string;
-  exp: number;
-  dial: string;
-}
-
 export interface BridgeAuthState {
   version: 1;
   allowedExtensionOrigin: string | null;
   sessionSecret: string;
   sessionId: string;
   rotatedAt: number;
-  devices?: DeviceRecord[];
-  pairingTokens?: PairingTokenRecord[];
-  fsbAgentCap?: number;
 }
 
 function isExactExtensionOrigin(value: unknown): value is string {
@@ -71,55 +53,11 @@ function isValidSessionSecret(value: unknown): value is string {
   }
 }
 
-function isDeviceRecord(value: unknown): value is DeviceRecord {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const record = value as Record<string, unknown>;
-  const keys = Object.keys(record);
-  if (keys.some((key) => key !== 'deviceId' && key !== 'secret' && key !== 'expiresAt')) return false;
-  if (typeof record.deviceId !== 'string' || !DEVICE_ID_PATTERN.test(record.deviceId)) return false;
-  if (!isValidSessionSecret(record.secret)) return false;
-  if (record.expiresAt !== undefined && record.expiresAt !== null) {
-    if (
-      typeof record.expiresAt !== 'number'
-      || !Number.isSafeInteger(record.expiresAt)
-      || record.expiresAt < 0
-    ) {
-      return false;
-    }
-  }
-  return true;
-}
-
-function isPairingTokenRecord(value: unknown): value is PairingTokenRecord {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const record = value as Record<string, unknown>;
-  const keys = Object.keys(record);
-  if (keys.some((key) => key !== 'token' && key !== 'exp' && key !== 'dial')) return false;
-  if (typeof record.token !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(record.token)) return false;
-  if (typeof record.exp !== 'number' || !Number.isSafeInteger(record.exp) || record.exp < 0) return false;
-  if (typeof record.dial !== 'string' || record.dial.length === 0 || record.dial.length > 300) return false;
-  return true;
-}
-
 function isBridgeAuthState(value: unknown): value is BridgeAuthState {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const state = value as Record<string, unknown>;
   const keys = Object.keys(state).sort();
-  if (!STATE_KEYS.every((key) => keys.includes(key))) return false;
-  const extras = keys.filter((key) => !STATE_KEYS.includes(key));
-  if (extras.some((key) => !OPTIONAL_STATE_KEYS.includes(key as typeof OPTIONAL_STATE_KEYS[number]))) {
-    return false;
-  }
-  if (Object.prototype.hasOwnProperty.call(state, 'devices')) {
-    if (!Array.isArray(state.devices) || !state.devices.every(isDeviceRecord)) return false;
-  }
-  if (Object.prototype.hasOwnProperty.call(state, 'pairingTokens')) {
-    if (!Array.isArray(state.pairingTokens) || !state.pairingTokens.every(isPairingTokenRecord)) return false;
-  }
-  if (Object.prototype.hasOwnProperty.call(state, 'fsbAgentCap')) {
-    if (typeof state.fsbAgentCap !== 'number' || !Number.isFinite(state.fsbAgentCap)) return false;
-  }
-  if (typeof state.allowedExtensionOrigin === 'string' && state.allowedExtensionOrigin.startsWith('fsb-device:')) {
+  if (keys.length !== STATE_KEYS.length || keys.some((key, index) => key !== STATE_KEYS[index])) {
     return false;
   }
 
@@ -131,19 +69,6 @@ function isBridgeAuthState(value: unknown): value is BridgeAuthState {
     && typeof state.rotatedAt === 'number'
     && Number.isSafeInteger(state.rotatedAt)
     && state.rotatedAt >= 0;
-}
-
-function preservedDevices(existing: BridgeAuthState | null): Pick<BridgeAuthState, 'devices' | 'pairingTokens' | 'fsbAgentCap'> {
-  return {
-    ...(existing?.devices ? { devices: existing.devices } : {}),
-    ...(existing?.pairingTokens ? { pairingTokens: existing.pairingTokens } : {}),
-    ...(typeof existing?.fsbAgentCap === 'number' ? { fsbAgentCap: existing.fsbAgentCap } : {}),
-  };
-}
-
-export function saveBridgeAuthState(state: BridgeAuthState, path = getBridgeAuthPath()): void {
-  pinSession(state);
-  writeBridgeAuthState(path, state);
 }
 
 function assertWritableTarget(path: string): void {
@@ -204,86 +129,12 @@ export function getBridgeAuthPath(homeDir = homedir()): string {
   return join(homeDir, '.fsb', 'bridge-auth.json');
 }
 
-const localDevices: DeviceRecord[] = [];
-const localTokens: PairingTokenRecord[] = [];
-let localSession: {
-  sessionSecret: string;
-  sessionId: string;
-  allowedExtensionOrigin: string | null;
-} | null = null;
-
-function pinSession(state: BridgeAuthState): void {
-  localSession = {
-    sessionSecret: state.sessionSecret,
-    sessionId: state.sessionId,
-    allowedExtensionOrigin: state.allowedExtensionOrigin,
-  };
-}
-
-export function rememberLocalDevice(record: DeviceRecord): void {
-  const index = localDevices.findIndex((entry) => entry.deviceId === record.deviceId);
-  if (index >= 0) localDevices[index] = record;
-  else localDevices.push(record);
-}
-
-export function rememberLocalToken(record: PairingTokenRecord): void {
-  if (!localTokens.some((entry) => entry.token === record.token)) localTokens.push(record);
-}
-
-export function forgetLocalToken(token: string): void {
-  const index = localTokens.findIndex((entry) => entry.token === token);
-  if (index >= 0) localTokens.splice(index, 1);
-}
-
-function withLocalRecords(state: BridgeAuthState): BridgeAuthState {
-  const pinned = localSession
-    ? {
-      ...state,
-      sessionSecret: localSession.sessionSecret,
-      sessionId: localSession.sessionId,
-      allowedExtensionOrigin: localSession.allowedExtensionOrigin,
-    }
-    : state;
-  if (!localSession) pinSession(pinned);
-  const fileHasDevices = Array.isArray(pinned.devices);
-  const devices = [...(pinned.devices ?? [])];
-  if (!fileHasDevices) {
-    for (const record of localDevices) {
-      if (!devices.some((entry) => entry.deviceId === record.deviceId)) devices.push(record);
-    }
-  } else {
-    for (let index = localDevices.length - 1; index >= 0; index -= 1) {
-      if (!devices.some((entry) => entry.deviceId === localDevices[index].deviceId)) {
-        localDevices.splice(index, 1);
-      }
-    }
-  }
-  const fileHasTokens = Array.isArray(state.pairingTokens);
-  const pairingTokens = [...(state.pairingTokens ?? [])];
-  if (!fileHasTokens) {
-    for (const record of localTokens) {
-      if (!pairingTokens.some((entry) => entry.token === record.token)) pairingTokens.push(record);
-    }
-  } else {
-    for (let index = localTokens.length - 1; index >= 0; index -= 1) {
-      if (!pairingTokens.some((entry) => entry.token === localTokens[index].token)) {
-        localTokens.splice(index, 1);
-      }
-    }
-  }
-  return {
-    ...pinned,
-    ...(devices.length > 0 ? { devices } : {}),
-    ...(pairingTokens.length > 0 ? { pairingTokens } : {}),
-  };
-}
-
 export function readBridgeAuthState(path = getBridgeAuthPath()): BridgeAuthState | null {
   try {
     const target = lstatSync(path);
     if (target.isSymbolicLink() || !target.isFile()) return null;
     const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
-    return isBridgeAuthState(parsed) ? withLocalRecords(parsed) : null;
+    return isBridgeAuthState(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -300,9 +151,7 @@ export function rotateBridgeSessionSecret(
     sessionSecret: randomBytes(32).toString('base64url'),
     sessionId: randomBytes(16).toString('base64url'),
     rotatedAt: now,
-    ...preservedDevices(existing),
   };
-  pinSession(state);
   writeBridgeAuthState(path, state);
   return state;
 }
@@ -311,7 +160,7 @@ export function bindAllowedExtensionOrigin(
   origin: string,
   path = getBridgeAuthPath(),
 ): BridgeAuthState {
-  if (origin.startsWith('fsb-device:') || !isExactExtensionOrigin(origin)) {
+  if (!isExactExtensionOrigin(origin)) {
     throw new Error('Bridge pairing mismatch');
   }
   const state = readBridgeAuthState(path);
@@ -324,7 +173,6 @@ export function bindAllowedExtensionOrigin(
   }
 
   const boundState: BridgeAuthState = { ...state, allowedExtensionOrigin: origin };
-  pinSession(boundState);
   writeBridgeAuthState(path, boundState);
   return boundState;
 }
@@ -333,16 +181,13 @@ export function resetBridgePairing(
   path = getBridgeAuthPath(),
   now = Date.now(),
 ): BridgeAuthState {
-  const existing = readBridgeAuthState(path);
   const state: BridgeAuthState = {
     version: 1,
     allowedExtensionOrigin: null,
     sessionSecret: randomBytes(32).toString('base64url'),
     sessionId: randomBytes(16).toString('base64url'),
     rotatedAt: now,
-    ...preservedDevices(existing),
   };
-  pinSession(state);
   writeBridgeAuthState(path, state);
   return state;
 }

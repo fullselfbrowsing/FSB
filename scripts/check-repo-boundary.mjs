@@ -138,8 +138,8 @@ function check(root) {
       pkg = null;
     }
     if (!pkg || pkg.private !== true) reasons.push('vendor/fsb/mcp/package.json: private is not true');
-    if (pkg?.dependencies?.['@modelcontextprotocol/sdk'] !== '1.29.0') {
-      reasons.push('vendor/fsb/mcp/package.json: SDK dependency is not 1.29.0');
+    if (pkg?.dependencies?.['@modelcontextprotocol/sdk'] !== '1.32.2') {
+      reasons.push('vendor/fsb/mcp/package.json: SDK dependency is not 1.32.2');
     }
   }
 
@@ -168,7 +168,7 @@ function writeCleanFixture(root) {
   );
   writeFileSync(join(root, 'vendor', 'fsb', 'mcp', 'package.json'), `${JSON.stringify({
     private: true,
-    dependencies: { '@modelcontextprotocol/sdk': '1.29.0' },
+    dependencies: { '@modelcontextprotocol/sdk': '1.32.2' },
     repository: { type: 'git', url: 'https://github.com/fullselfbrowsing/FSB.git' },
   }, null, 2)}\n`);
   writeFileSync(join(root, '.git', 'config'), [

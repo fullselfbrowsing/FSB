@@ -5,9 +5,8 @@ import path from 'node:path';
 
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 const CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
-const SCREENSHOT_NAME = /^fsb-screenshot-[0-9]+-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(png|jpg)$/i;
+const SCREENSHOT_NAME = /^fsb-screenshot-[0-9]+-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.png$/i;
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
 
 export type ScreenshotWriteResult = {
   filePath: string | null;
@@ -28,24 +27,16 @@ type ScreenshotStoreOptions = {
   ) => Promise<void>;
 };
 
-function decodeImageBase64(data: string): { bytes: Buffer; extension: 'png' | 'jpg' } {
+function decodePngBase64(data: string): Buffer {
   if (typeof data !== 'string' || data.length === 0 || data.length % 4 !== 0
       || !/^[A-Za-z0-9+/]*={0,2}$/.test(data)) {
     throw new Error('Screenshot payload is not valid base64');
   }
   const bytes = Buffer.from(data, 'base64');
-  if (bytes.length >= PNG_SIGNATURE.length && bytes.subarray(0, 8).equals(PNG_SIGNATURE)) {
-    return { bytes, extension: 'png' };
+  if (bytes.length < PNG_SIGNATURE.length || !bytes.subarray(0, 8).equals(PNG_SIGNATURE)) {
+    throw new Error('Screenshot payload is not a PNG');
   }
-  if (bytes.length >= JPEG_SIGNATURE.length && bytes.subarray(0, 3).equals(JPEG_SIGNATURE)) {
-    return { bytes, extension: 'jpg' };
-  }
-  throw new Error('Screenshot payload is not a PNG or JPEG');
-}
-
-function hasImageSignature(bytes: Buffer): boolean {
-  if (bytes.length >= PNG_SIGNATURE.length && bytes.subarray(0, 8).equals(PNG_SIGNATURE)) return true;
-  return bytes.length >= JPEG_SIGNATURE.length && bytes.subarray(0, 3).equals(JPEG_SIGNATURE);
+  return bytes;
 }
 
 export function createScreenshotStore(options: ScreenshotStoreOptions = {}) {
@@ -109,9 +100,9 @@ export function createScreenshotStore(options: ScreenshotStoreOptions = {}) {
         return null;
       }
 
-      const signature = Buffer.alloc(8);
+      const signature = Buffer.alloc(PNG_SIGNATURE.length);
       const { bytesRead } = await handle.read(signature, 0, signature.length, 0);
-      if (!hasImageSignature(signature.subarray(0, bytesRead))) return null;
+      if (bytesRead !== PNG_SIGNATURE.length || !signature.equals(PNG_SIGNATURE)) return null;
       return canonicalPath;
     } catch (_error) {
       return null;
@@ -126,11 +117,10 @@ export function createScreenshotStore(options: ScreenshotStoreOptions = {}) {
     let handle: Awaited<ReturnType<typeof fs.open>> | null = null;
     let createdPath: string | null = null;
     try {
-      const decoded = decodeImageBase64(imageData);
-      const bytes = decoded.bytes;
+      const bytes = decodePngBase64(imageData);
       await cleanup();
       await ensurePrivateDirectory();
-      const filename = `fsb-screenshot-${now()}-${uuid()}.${decoded.extension}`;
+      const filename = `fsb-screenshot-${now()}-${uuid()}.png`;
       const filePath = path.join(directory, filename);
       createdPath = filePath;
       handle = await fs.open(filePath, 'wx', 0o600);

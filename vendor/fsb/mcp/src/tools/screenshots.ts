@@ -6,6 +6,7 @@ import { sendAgentScopedBridgeMessage } from '../agent-bridge.js';
 import { mapFSBError } from '../errors.js';
 import { screenshotStore } from '../screenshot-store.js';
 import { getToolByName, jsonSchemaToZod } from './schema-bridge.js';
+import { isReadOnlyTool } from './annotations.js';
 
 type ScreenshotMetadata = Record<string, unknown> & {
   warnings?: Array<Record<string, unknown>>;
@@ -73,18 +74,12 @@ export function registerScreenshotTools(
           agentScope,
           'mcp:capture-screenshot',
           params,
-          { timeout: 45_000, targetTabId },
+          { timeout: 45_000, targetTabId, readsOnly: isReadOnlyTool(tool.name) },
         );
         if (result.success !== true) return mapScreenshotError(result);
 
-        const imageData = typeof result.image_data === 'string' && result.image_data
-          ? result.image_data
-          : (typeof result.image === 'string' ? result.image : '');
-        const mimeType = result.mime_type === 'image/png' || result.mime_type === 'image/jpeg'
-          ? result.mime_type
-          : result.mimeType === 'image/jpeg' || result.mimeType === 'image/png'
-            ? result.mimeType
-            : null;
+        const imageData = typeof result.image_data === 'string' ? result.image_data : '';
+        const mimeType = result.mime_type === 'image/png' ? 'image/png' : null;
         if (!imageData || !mimeType) {
           return mapScreenshotError({
             success: false,

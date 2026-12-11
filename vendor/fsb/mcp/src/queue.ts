@@ -55,6 +55,8 @@ export class TaskQueue {
     'list_agents',
     'get_agent_stats',
     'get_agent_history',
+    // Answered from the hub's own roster; it changes nothing in any browser.
+    'list_browsers',
   ]);
 
   /**
@@ -66,10 +68,6 @@ export class TaskQueue {
       return fn();
     }
 
-    return this.enqueueMutation(fn);
-  }
-
-  enqueueMutation<T>(fn: () => Promise<T>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       this.queue.push({
         execute: fn as () => Promise<unknown>,

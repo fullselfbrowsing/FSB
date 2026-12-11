@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { fileURLToPath } from 'node:url';
+import { BrowserStdioTransport } from './stdio-transport.js';
 import { createRuntime } from './runtime.js';
 import {
   collectBridgeDiagnostics,
@@ -17,7 +18,12 @@ import {
   FSB_EXTENSION_BRIDGE_URL,
   FSB_MCP_VERSION,
 } from './version.js';
-import { getSetupSections, runInstall, runUninstall } from './install.js';
+import {
+  getSetupSections,
+  runInstall,
+  runUninstall,
+  startNativeHostAutoRefresh,
+} from './install.js';
 import {
   createProductionNativeHostCliOperations,
   inspectProductionNativeHost,
@@ -108,6 +114,12 @@ function readNumberFlag(flags: Record<string, FlagValue>, name: string, fallback
   return fallback;
 }
 
+/** The browser `status` or `doctor` should ask, when one is named. */
+function readBrowserFlag(flags: Record<string, FlagValue>): string | null {
+  const name = readStringFlag(flags, 'browser', '').trim().toLowerCase();
+  return name ? name : null;
+}
+
 function isJson(flags: Record<string, FlagValue>): boolean {
   return flags.json === true;
 }
@@ -120,34 +132,26 @@ Usage:
   fsb-mcp-server stdio              Start the stdio MCP server
   fsb-mcp-server serve              Start a local Streamable HTTP MCP server
   fsb-mcp-server pair [--reset]     Diagnostic/backward-compatible bridge credential command
-  fsb-mcp-server --phone [--no-lan] Start the stdio MCP server for a phone. Listens for the phone on Wi-Fi port 7227 unless --no-lan is given.
-  fsb-mcp-server pair --phone [--host <ipv4>] [--usb]
-                                 Print a 60-second pairing QR for a phone on the same Wi-Fi.
-                                 --usb prints the USB code instead (adb reverse tcp:7225).
   fsb-mcp-server status             Show bridge and extension status
   fsb-mcp-server doctor             Diagnose the primary MCP failure layer
   fsb-mcp-server setup              Print install snippets for common MCP clients
   fsb-mcp-server wait-for-extension Wait until the extension connects
   fsb-mcp-server install             Install FSB to an MCP client config (21 platforms)
-  fsb-mcp-server install --phone [--serial <id>] [--apk <path>] [--usb] [--host <ipv4>]
-                                 Install the phone APK, reverse tcp:7225, and print a 60-second QR.
-                                 A connected phone gets a Wi-Fi code. An emulator, or --usb, gets the cable code.
-                                 Open App info and tap Allow restricted settings. Restricted Settings still requires that tap.
   fsb-mcp-server install --list      Show all platforms with detection status
   fsb-mcp-server uninstall           Remove FSB from an MCP client config
   fsb-mcp-server install --native-host [--browser <chrome|edge|brave|chromium>] [--extension-id <id>] Install the selected browser native messaging host
   fsb-mcp-server uninstall --native-host [--browser <chrome|edge|brave|chromium>] Remove the selected browser native messaging host
 
 Options:
-  --host <host>       HTTP listen host for \`serve\` (default: ${DEFAULT_HTTP_HOST}).
-                      With \`pair --phone\` or \`install --phone\`: this computer's private IPv4 address, when the wrong one is picked.
-  --usb               With \`pair --phone\` or \`install --phone\`: pair over the USB cable instead of Wi-Fi
-  --no-lan            With \`--phone\`: do not open the Wi-Fi listener
+  --host <host>       HTTP listen host for \`serve\` (default: ${DEFAULT_HTTP_HOST})
   --port <port>       HTTP listen port for \`serve\` (default: ${DEFAULT_HTTP_PORT})
   --timeout <ms>      Wait timeout for diagnostics / wait-for-extension
   --watch             Continuously refresh \`status\`
   --interval <ms>     Poll interval for \`status --watch\` (default: 1000)
   --json              Emit machine-readable JSON for status or doctor
+  --browser <name>    With several browsers attached, the one \`status\` or
+                      \`doctor\` asks: a name they list (chrome-4187c196),
+                      or chrome / safari (default: where unnamed calls go)
 `);
 }
 
@@ -254,6 +258,38 @@ function formatExtensionAttachment(diagnostics: DiagnosticsSnapshot): string[] {
   ];
 }
 
+const BROWSER_REFUSAL_TEXT: Record<string, string> = {
+  extension_origin_pin_mismatch:
+    'bridge pairing is bound to another extension. Cure: npx -y fsb-mcp-server@latest pair --reset',
+  browser_limit_reached: 'too many browsers are attached',
+  another_extension_attached:
+    'another extension ID is attached, and one is served at a time. Close the browser running the other build, or disable FSB there',
+};
+
+/** Every attached browser, and any that tried to attach and was turned away. */
+function formatBrowsers(diagnostics: DiagnosticsSnapshot): string[] {
+  const topology = diagnostics.bridgeTopology;
+  const lines: string[] = [];
+  const browsers = Array.isArray(topology?.browsers) ? topology.browsers : [];
+  // One line per browser: each Chrome profile is its own, and the name at the
+  // start is what --browser, FSB_BROWSER and the `browser` argument take.
+  for (const browser of browsers) {
+    const facts = [
+      browser.extensionVersion ? `extension ${browser.extensionVersion}` : 'extension version unknown',
+      ...(typeof browser.windows === 'number'
+        ? [`${browser.windows} ${browser.windows === 1 ? 'window' : 'windows'}`]
+        : []),
+      browser.authorized ? 'paired' : 'unpaired',
+    ];
+    lines.push(`Browser ${browser.key}: ${facts.join(', ')}`);
+  }
+  for (const refusal of Array.isArray(topology?.refusedBrowsers) ? topology.refusedBrowsers : []) {
+    const who = refusal.extensionId ? `${refusal.kind} extension ${refusal.extensionId}` : refusal.kind;
+    lines.push(`Browser not attached: ${who} (${BROWSER_REFUSAL_TEXT[refusal.reason] ?? refusal.reason})`);
+  }
+  return lines;
+}
+
 function formatFieldLines(fields: Array<[string, string]>): string[] {
   return fields.map(([label, value]) => `${label}: ${value}`);
 }
@@ -272,13 +308,16 @@ export function formatStatus(diagnostics: DiagnosticsSnapshot): string {
     `Next action: ${diagnostics.nextAction}`,
   ];
 
-  if (diagnostics.extensionConfig) {
+  if (diagnostics.builtInAI === false) {
+    lines.push('Extension mode: MCP-only');
+  } else if (diagnostics.extensionConfig) {
     const provider = diagnostics.extensionConfig.modelProvider ?? 'unknown';
     const model = diagnostics.extensionConfig.modelName ?? 'unknown';
     lines.push(`Extension model: ${provider} / ${model}`);
   }
 
   lines.push(...formatExtensionAttachment(diagnostics));
+  lines.push(...formatBrowsers(diagnostics));
 
   if (diagnostics.tabsSummary) {
     lines.push(`Open tabs: ${diagnostics.tabsSummary.totalTabs}`);
@@ -309,6 +348,7 @@ export function formatWatchSnapshot(diagnostics: DiagnosticsSnapshot): string {
   }
 
   lines.push(...formatExtensionAttachment(diagnostics));
+  lines.push(...formatBrowsers(diagnostics));
 
   if (diagnostics.probeNotes && diagnostics.probeNotes.length > 0) {
     lines.push(`Note: ${diagnostics.probeNotes[0].message}`);
@@ -325,6 +365,7 @@ export function formatDoctor(diagnostics: DiagnosticsSnapshot): string {
     `Next action: ${diagnostics.nextAction}`,
     ...formatFieldLines(buildCompactStatusFields(diagnostics)),
     ...formatExtensionAttachment(diagnostics),
+    ...formatBrowsers(diagnostics),
   ];
 
   if (diagnostics.activeTab.url) {
@@ -403,31 +444,26 @@ function printSetup(): void {
   console.log(lines.join('\n'));
 }
 
-async function runStdioServer(flags: Record<string, FlagValue> = {}): Promise<void> {
-  const runtime = createRuntime({ phone: flags.phone === true });
-  const transport = new StdioServerTransport();
+async function runStdioServer(): Promise<void> {
+  // A stdio server lives only as long as its MCP client, so it gives way to
+  // the long-lived local service on DEFAULT_HTTP_PORT: it joins that
+  // service's hub as a relay, and hands the hub port over when asked.
+  const runtime = createRuntime({
+    bridge: new WebSocketBridge({ daemonHealthPort: DEFAULT_HTTP_PORT }),
+  });
+  const transport = new BrowserStdioTransport();
   await runtime.server.connect(transport);
 
-  try {
-    await runtime.bridge.connect();
-    void pushMcpClientInventory(runtime.bridge);
-  } catch (err: unknown) {
-    console.error('[FSB MCP] WebSocket bridge failed to start (running in disconnected mode):', err);
-  }
-
-  console.error(`[FSB MCP] Server started (stdio + WebSocket bridge in ${runtime.bridge.currentMode} mode)`);
-
-  // A phone on the same Wi-Fi dials a separate TLS listener. The hub above
-  // stays on loopback.
-  let lan: { close(): Promise<void> } | null = null;
-  if (flags.phone === true && flags['no-lan'] !== true) {
-    const { startPhoneLan } = await import('./phone/lan-start.js');
-    lan = startPhoneLan(runtime.bridge);
-  }
+  // Keep an installed local helper current. The check runs in a detached
+  // process that writes nothing to this server's stdio, and it starts on the
+  // next turn of the event loop so an initialize request already waiting on
+  // stdin is answered first.
+  setImmediate(() => {
+    startNativeHostAutoRefresh({ entryPath: fileURLToPath(import.meta.url) });
+  });
 
   const shutdown = (): void => {
     console.error('[FSB MCP] Shutting down...');
-    void lan?.close().catch(() => {});
     runtime.bridge.disconnect();
     process.exit(0);
   };
@@ -441,6 +477,17 @@ async function runStdioServer(flags: Record<string, FlagValue> = {}): Promise<vo
     console.error('[FSB MCP] stdin closed by the host; shutting down.');
     shutdown();
   });
+
+  try {
+    await runtime.bridge.connect();
+    void pushMcpClientInventory(runtime.bridge);
+  } catch (err: unknown) {
+    console.error('[FSB MCP] WebSocket bridge failed to start (running in disconnected mode):', err);
+  } finally {
+    transport.finishBridgeStartup();
+  }
+
+  console.error(`[FSB MCP] Server started (stdio + WebSocket bridge in ${runtime.bridge.currentMode} mode)`);
 }
 
 async function runHttpMode(flags: Record<string, FlagValue>): Promise<void> {
@@ -461,68 +508,7 @@ async function runHttpMode(flags: Record<string, FlagValue>): Promise<void> {
   console.error(`[FSB MCP] Extension bridge mode: ${lifecycle.bridge.currentMode}`);
 }
 
-async function runPhonePair(flags: Record<string, FlagValue>): Promise<void> {
-  const { issuePairingToken, renderTerminal } = await import('./phone/pair-qr.js');
-  const window = process.stdout.isTTY
-    ? { rows: process.stdout.rows, columns: process.stdout.columns }
-    : {};
-  const print = (qr: string): void => {
-    process.stdout.write(qr.endsWith('\n') ? qr : `${qr}\n`);
-  };
-
-  if (flags.usb === true) {
-    const payload = issuePairingToken({ now: Date.now(), dial: 'ws://127.0.0.1:7225' });
-    const qr = await renderTerminal(payload, window);
-    process.stdout.write('FSB device pairing over USB. This code expires in 60 seconds and works once.\n');
-    print(qr);
-    return;
-  }
-
-  // The address is settled before anything is written, so a refused --host
-  // leaves no token and no identity file behind.
-  const { resolveLanAddress } = await import('./phone/lan-address.js');
-  const resolved = await resolveLanAddress(flags.host);
-  if (!resolved.ok) {
-    console.error(resolved.reason === 'host-not-private'
-      ? '--host must be this computer\'s private IPv4 address on the Wi-Fi, for example 192.168.1.23.'
-      : 'No Wi-Fi or local network address was found on this computer. Pass --host <ipv4>, or pair over the cable with --usb.');
-    process.exitCode = 1;
-    return;
-  }
-
-  const { loadOrCreateLanIdentity } = await import('./phone/lan-identity.js');
-  const { LAN_PORT, probeListener } = await import('./phone/lan-start.js');
-  let fingerprint: string;
-  try {
-    fingerprint = loadOrCreateLanIdentity().fingerprint;
-  } catch {
-    console.error('The Wi-Fi identity file under ~/.fsb could not be read or created. Pair over the cable with --usb.');
-    process.exitCode = 1;
-    return;
-  }
-  const listening = probeListener(LAN_PORT);
-  const payload = issuePairingToken({
-    now: Date.now(),
-    dial: `wss://${resolved.address}:${LAN_PORT}`,
-    purpose: 'fsb-device-lan',
-    fp: fingerprint,
-  });
-  const qr = await renderTerminal(payload, window);
-  process.stdout.write('FSB device pairing over Wi-Fi. This code expires in 60 seconds and works once.\n');
-  print(qr);
-  process.stdout.write(`This computer: ${resolved.address}, port ${LAN_PORT}.\n`);
-  process.stdout.write('The phone must be on the same Wi-Fi network as this computer.\n');
-  if (!(await listening)) {
-    process.stdout.write(`Nothing is listening on port ${LAN_PORT}. Start the MCP server with --phone before scanning.\n`);
-  }
-}
-
-export async function runPair(flags: Record<string, FlagValue>): Promise<void> {
-  if (flags.phone === true) {
-    await runPhonePair(flags);
-    return;
-  }
-
+export function runPair(flags: Record<string, FlagValue>): void {
   let state = readBridgeAuthState();
   if (!state) {
     console.error('No current bridge session. Start `fsb-mcp-server serve` first.');
@@ -568,6 +554,7 @@ async function runStatus(flags: Record<string, FlagValue>): Promise<void> {
       waitForExtensionMs,
       includeConfig: true,
       includeTabs: true,
+      browser: readBrowserFlag(flags),
       onUpdate: (diagnostics) => {
         if (isJson(flags)) {
           process.stdout.write(`${JSON.stringify(diagnostics)}\n`);
@@ -586,6 +573,7 @@ async function runStatus(flags: Record<string, FlagValue>): Promise<void> {
     waitForExtensionMs,
     includeConfig: true,
     includeTabs: true,
+    browser: readBrowserFlag(flags),
   }, productionNativeHostDiagnostics);
 
   if (isJson(flags)) {
@@ -601,6 +589,7 @@ async function runDoctor(flags: Record<string, FlagValue>): Promise<void> {
     waitForExtensionMs: readNumberFlag(flags, 'timeout', 2500),
     includeConfig: true,
     includeTabs: true,
+    browser: readBrowserFlag(flags),
   }, productionNativeHostDiagnostics);
 
   if (isJson(flags)) {
@@ -641,7 +630,7 @@ async function main(): Promise<void> {
 
   switch (command) {
     case 'stdio':
-      await runStdioServer(flags);
+      await runStdioServer();
       return;
     case 'serve':
     case 'http':
@@ -654,7 +643,7 @@ async function main(): Promise<void> {
       await runDoctor(flags);
       return;
     case 'pair':
-      await runPair(flags);
+      runPair(flags);
       return;
     case 'setup':
       printSetup();
@@ -666,17 +655,6 @@ async function main(): Promise<void> {
       printHelp();
       return;
     case 'install':
-      if (flags.phone === true) {
-        const { installPhone } = await import('./phone/install-phone.js');
-        const code = await installPhone({
-          serial: typeof flags.serial === 'string' ? flags.serial : undefined,
-          apk: typeof flags.apk === 'string' ? flags.apk : undefined,
-          usb: flags.usb === true,
-          host: flags.host,
-        });
-        if (code !== 0) process.exitCode = code;
-        return;
-      }
       await runInstall(flags, productionNativeHostCliOperations);
       return;
     case 'uninstall':
