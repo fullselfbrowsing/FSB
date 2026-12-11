@@ -2,12 +2,12 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Whole architecture
-current_phase: 8
-current_phase_name: Wi-Fi pairing
+current_phase: 10
+current_phase_name: One server
 status: executing
 stopped_at: Phase 8 complete; v1.0 audit gaps remain open
-last_updated: "2026-12-11T19:01:04.986Z"
-last_activity: 2026-12-11 -- Phase 10 planning complete
+last_updated: "2026-12-11T19:01:26.206Z"
+last_activity: 2026-12-11 -- Phase 10 execution started
 progress:
   total_phases: 10
   completed_phases: 8
@@ -23,18 +23,18 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-01)
 
 **Core value:** A coding agent completes a real cross-app task on the user's own Android phone over the existing FSB MCP contract, with the accessibility tree as the snapshot and the agent's round trip as the slow part.
-**Current focus:** Open v1.0 audit gaps (see .planning/v1.0-MILESTONE-AUDIT.md)
+**Current focus:** Phase 10 — One server
 
 ## Current Position
 
-Phase: 8 (Wi-Fi pairing) — COMPLETE
-Plan: 3 of 3
-Status: Ready to execute
-Last activity: 2026-12-11 -- Phase 10 planning complete
+Phase: 10 (One server) — EXECUTING
+Plan: 1 of 6
+Status: Executing Phase 10
+Last activity: 2026-12-11 -- Phase 10 execution started
 Progress: [██████████] 100%
 
-**Current Phase:** 8
-**Current Phase Name:** Wi-Fi pairing
+**Current Phase:** 10
+**Current Phase Name:** One server
 **Total Phases:** 10
 
 ## Performance Metrics
