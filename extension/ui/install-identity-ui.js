@@ -11,6 +11,7 @@
     const diagnostics = document.getElementById(DIAGNOSTICS);
     if (!policy || !enterprise || !usage || !diagnostics) return;
     const saving = new Set();
+    let renderedEnterpriseState;
 
     function showStatus(input, key, fallback) {
       const note = document.getElementById(input.id + 'Status');
@@ -20,6 +21,9 @@
     }
 
     function render(state) {
+      const enterpriseChanged = renderedEnterpriseState !== state.enabled;
+      renderedEnterpriseState = state.enabled;
+      const touched = new Set(globalThis.FSBSettingsSync?.inspect().touched || []);
       enterprise.checked = state.enabled;
       enterprise.disabled = state.managed || saving.has(enterprise);
       showStatus(enterprise, state.managed && 'enterprise_managed', 'Managed by your organization');
@@ -29,7 +33,11 @@
         const blockedByUsage = key === DIAGNOSTICS && state.values.fsbTelemetryOptOut;
         const blockedByGpc = key === DIAGNOSTICS && globalThis.navigator?.globalPrivacyControl === true;
         input.disabled = state.enabled || blockedByUsage || blockedByGpc || saving.has(input);
-        input.checked = key === USAGE || key === DIAGNOSTICS ? !value : value;
+        if (key === USAGE || key === DIAGNOSTICS) input.checked = !value;
+        // Recording controls use Save. Unrelated privacy updates must keep
+        // their draft values; entering or leaving Enterprise mode applies
+        // the effective policy preferences instead.
+        else if (state.enabled || enterpriseChanged || !touched.has(key)) input.checked = value;
         if (state.enabled && state.managed) showStatus(input, 'enterprise_managed', 'Managed by your organization');
         else if (state.enabled) showStatus(input, 'enterprise_controlled', 'Controlled by Enterprise mode');
         else if (blockedByGpc) showStatus(input, 'failure_diagnostics_gpc', 'Disabled by Global Privacy Control');
