@@ -167,6 +167,28 @@ function walk(dir, base, out = []) {
   return out;
 }
 
+// Safari reports runtime.getURL() with an uppercase installation UUID but
+// sender.origin with a lowercase UUID. Change only the generated Safari vault;
+// Chrome's source and exact origin comparisons remain untouched. Fail the build
+// if the upstream guard changes, rather than silently shipping an unfixed guard.
+export function transformVaultService(source) {
+  const guard = `    const ownOrigin = ownBase.replace(/\\/$/, '');
+    if (url.protocol + '//' + url.host !== ownOrigin) return null;
+    if (typeof sender.origin === 'string' && sender.origin !== ownOrigin) return null;`;
+  if (source.split(guard).length !== 2) {
+    throw new Error('build-safari: expected exactly one vault origin guard; review the Safari host normalization');
+  }
+  return source.replace(guard, `    // Safari-only build: normalize the installation host, never the page path.
+    const normalizeOrigin = (value) => value.replace(
+      /^(safari-web-extension:\\/\\/)([^/:?#@]+)$/,
+      (_match, scheme, host) => scheme + host.toLowerCase()
+    );
+    const ownOrigin = normalizeOrigin(ownBase.replace(/\\/$/, ''));
+    if (url.username || url.password) return null;
+    if (normalizeOrigin(url.protocol + '//' + url.host) !== ownOrigin) return null;
+    if (typeof sender.origin === 'string' && normalizeOrigin(sender.origin) !== ownOrigin) return null;`);
+}
+
 export function buildSafari(opts = {}) {
   const src = opts.root ? resolve(ROOT, opts.root) : EXT_ROOT;
   const out = opts.out ? resolve(ROOT, opts.out) : join(ROOT, 'build', 'safari');
@@ -212,6 +234,8 @@ export function buildSafari(opts = {}) {
           { label: 'utils/native-file-reader.js -- defines FsbNativeFileReader, used by\n// executeUploadFile() when caps.cdp is false.', src: fileReaderSrc }
         ]
       }));
+    } else if (rel === 'vault/vault-service.js') {
+      writeFileSync(to, transformVaultService(readFileSync(from, 'utf8')));
     } else {
       copyFileSync(from, to);
     }
@@ -236,7 +260,7 @@ export function buildSafari(opts = {}) {
     strippedPermissions: PERMISSIONS_DROP,
     addedPermissions: PERMISSIONS_ADD,
     excluded: EXCLUDE,
-    transformedFiles: ['manifest.json', 'background.js'],
+    transformedFiles: ['manifest.json', 'background.js', 'vault/vault-service.js'],
     fileCount: copied
   }, null, 2) + '\n');
 

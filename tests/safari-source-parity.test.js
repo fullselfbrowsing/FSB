@@ -26,7 +26,9 @@ const ROOT = path.join(__dirname, '..');
 const EXT = path.join(ROOT, 'extension');
 
 // The ONLY files allowed to differ from extension/.
-const TRANSFORMED = ['manifest.json', 'background.js'];
+// Safari's mixed-case installation host needs normalization in the generated
+// vault guard. Keep the Chrome source unchanged and audit this exception below.
+const TRANSFORMED = ['manifest.json', 'background.js', 'vault/vault-service.js'];
 // Files that exist only in the build output.
 const GENERATED = ['BUILD-INFO.json'];
 
@@ -130,6 +132,13 @@ const REQUIRED_REASON_APIS = {
 
     console.log('\n=== 2. exclusions are exactly what the build script declares ===');
     const info = JSON.parse(fs.readFileSync(path.join(tmp, 'BUILD-INFO.json'), 'utf8'));
+    passAssertEqual(JSON.stringify(info.transformedFiles), JSON.stringify(TRANSFORMED),
+      'BUILD-INFO declares every permitted transform');
+    const sourceVault = fs.readFileSync(path.join(EXT, 'vault/vault-service.js'), 'utf8');
+    await require('./helpers/safari-vault-checks')(tmp, mod.transformVaultService, sourceVault);
+    passAssert(true, 'generated Safari vault: mixed-case sender, trust boundaries, setup, unlock, persistence and fill');
+    passAssertEqual(fs.readFileSync(path.join(EXT, 'vault/vault-service.js'), 'utf8'), sourceVault,
+      'building Safari leaves Chrome vault source byte-identical');
     const builtSet = new Set(builtFiles);
     const missing = srcFiles.filter((f) => !builtSet.has(f));
     const declared = new Set(info.excluded);

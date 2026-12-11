@@ -26,8 +26,12 @@ of preference:
 3. **Build-output transform** — `scripts/build-safari.mjs`, never on `extension/`.
 
 `tests/safari-source-parity.test.js` enforces this: every emitted file must be
-byte-identical to its `extension/` counterpart except `manifest.json` and
-`background.js`.
+byte-identical to its `extension/` counterpart except `manifest.json`,
+`background.js`, and the origin guard in `vault/vault-service.js`. Safari gives
+`runtime.getURL()` an uppercase installation UUID while `sender.origin` uses
+lowercase. The generated vault normalizes only that host, preserving the
+extension ID, page path and top-frame checks. The transform refuses to build if
+the shared guard changes; Chrome's vault source remains untouched.
 
 ## Layout
 
