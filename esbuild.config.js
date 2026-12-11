@@ -101,7 +101,7 @@ const LATTICE_BUFFER_BANNER = [
 
 /**
  * Fresh plugin instance per build: esbuild mutates plugin state during a
- * build, so the ESM and IIFE Lattice entries must not share one object.
+ * build, so no two entries may share one object.
  */
 function stubNodeBuiltinsPlugin() {
   return {
@@ -144,32 +144,6 @@ const ENTRIES = [
     sourcemap: 'external',
     platform: 'browser',
     target: ['chrome120'],
-    bundle: true,
-    legalComments: 'none',
-    allowOverwrite: true,
-    banner: { js: LATTICE_BUFFER_BANNER },
-    plugins: [stubNodeBuiltinsPlugin()],
-  },
-  {
-    // Safari port: the SAME Lattice host, bundled as IIFE instead of ESM.
-    //
-    // MV3 forbids importScripts() inside a "type":"module" service worker, and
-    // background.js has 305 such call sites, so the SW can never be a module.
-    // Chrome sidesteps this with an offscreen document (which CAN use
-    // <script type="module">); Safari has no chrome.offscreen at all. The
-    // bundle was verified to need no DOM -- zero createObjectURL / Blob /
-    // window. / document.createElement / localStorage / Worker / indexedDB /
-    // XMLHttpRequest hits across 413 KB -- so IIFE loaded into the SW suffices.
-    //
-    // The ESM entry above STAYS: Chrome still ships it, and
-    // tests/lattice-provider-bridge-smoke.test.js reads the ESM source.
-    name: 'offscreen-lattice-host-iife',
-    entryPoints: [path.join(SRC_ROOT, 'offscreen', 'lattice-host.js')],
-    outfile: path.join(OUT_ROOT, 'offscreen', 'lattice-host.iife.js'),
-    format: 'iife',
-    sourcemap: false,
-    platform: 'browser',
-    target: ['safari18'],
     bundle: true,
     legalComments: 'none',
     allowOverwrite: true,

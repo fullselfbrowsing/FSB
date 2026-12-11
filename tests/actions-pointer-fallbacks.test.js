@@ -42,6 +42,19 @@ if (i0 < 0 || i1 < 0) {
 }
 const BLOCK = SRC.slice(i0, i1);
 
+// keyPress lives in the tools literal, not the fallback block, but its
+// untrusted fallback is what press_key runs on Safari and it calls the
+// block's key helpers. It is extracted verbatim too and wired in next to them.
+const KP_START = '  keyPress: async (params) => {';
+const KP_END = '  // Press a sequence of keys';
+const k0 = SRC.indexOf(KP_START);
+const k1 = SRC.indexOf(KP_END, k0);
+if (k0 < 0 || k1 < 0) {
+  console.error('FAIL: could not locate keyPress in actions.js');
+  process.exit(1);
+}
+const KEYPRESS = 'const __kp = {\n' + SRC.slice(k0, k1) + '};\ntools.keyPress = __kp.keyPress;\n';
+
 // --- DOM stub ---------------------------------------------------------------
 function makeEl(tag, opts = {}) {
   const el = {
@@ -78,7 +91,7 @@ function makeEl(tag, opts = {}) {
 }
 
 function buildEnv({ hit, scroller, active, execOk = true, pageScroller, tabbables = [], overflow, fsb }) {
-  const calls = { exec: [], stability: [] };
+  const calls = { exec: [], stability: [], debugger: [] };
   class Ev {
     constructor(type, init) {
       this.type = type;
@@ -122,14 +135,25 @@ function buildEnv({ hit, scroller, active, execOk = true, pageScroller, tabbable
     setTimeout: (fn) => fn(),
     Math, Object, Promise, JSON, String, Number, Array
   };
+  // keyPress asks the background for a debugger key press first. Safari has
+  // no chrome.debugger, so that always fails and keyPress falls back.
+  const chrome = {
+    runtime: {
+      sendMessage: async (msg) => {
+        calls.debugger.push(msg);
+        return { success: false, error: 'chrome.debugger unavailable' };
+      }
+    }
+  };
+  const logger = { logRecovery() {}, warn() {} };
   const fn = new Function(
     'tools', 'window', 'document', 'MouseEvent', 'PointerEvent', 'WheelEvent',
-    'DragEvent', 'Event', 'DataTransfer', 'FSB', 'waitForStability',
-    BLOCK + '\nreturn tools;'
+    'DragEvent', 'Event', 'DataTransfer', 'FSB', 'waitForStability', 'chrome', 'logger',
+    BLOCK + '\n' + KEYPRESS + '\nreturn tools;'
   );
   const tools = fn(
     sandbox.tools, sandbox.window, sandbox.document, Ev, Ev, Ev, Ev, Ev,
-    sandbox.DataTransfer, sandbox.FSB, sandbox.waitForStability
+    sandbox.DataTransfer, sandbox.FSB, sandbox.waitForStability, chrome, logger
   );
   return { tools, calls, doc, win };
 }
@@ -514,6 +538,24 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
     const r = await tools.domInsertTextAt({ text: 'x' });
     passAssert(r.success === false && /No focused element/.test(r.error), 'no target -> failure');
   }
+  {
+    // document.activeElement stops at a shadow host; the field that has the
+    // focus is inside its shadow root.
+    const inner = makeEl('input', { value: '' });
+    const host = makeEl('div', { shadowRoot: { activeElement: inner } });
+    const { tools, calls } = buildEnv({ hit: null, active: host });
+    const r = await tools.domInsertTextAt({ text: 'hi' });
+    passAssert(r.success === true, 'no selector: a field focused inside a shadow root takes the text');
+    passAssert(calls.exec.some((c) => c[0] === 'insertText' && c[1] === 'hi') && inner.focused === 1,
+      'and the text goes into that inner field, not the host');
+  }
+  {
+    const host = makeEl('div', { shadowRoot: { activeElement: null } });
+    const { tools, calls } = buildEnv({ hit: null, active: host });
+    const r = await tools.domInsertTextAt({ text: 'hi' });
+    passAssert(r.success === false && /not editable/.test(r.error) && calls.exec.length === 0,
+      'a shadow host with nothing focused inside is still refused');
+  }
 
   console.log('\n=== 7b. pointerClickAt moves focus the way a real mousedown does ===');
   {
@@ -572,18 +614,28 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
       'a disabled control is skipped for its focusable ancestor');
   }
 
-  console.log('\n=== 7c. domKeyPress ===');
+  console.log('\n=== 7c. keyPress untrusted fallback (press_key on Safari) ===');
   {
     const env = {};
     const input = focusableEl(env, 'input', { type: 'text' });
     Object.assign(env, buildEnv({ hit: input, active: input }));
-    const r = await env.tools.domKeyPress({ key: 'Backspace', code: 'Backspace' });
-    passAssert(r.success === true && r.trusted === false && r.degraded === true, 'succeeds, untrusted, degraded');
-    passAssertEqual(r.method, 'domKeyEvents', 'method reported');
+    const r = await env.tools.keyPress({ key: 'Backspace' });
+    passAssertEqual(env.calls.debugger.length, 1, 'asks for a debugger key press first');
+    passAssert(r.success === true && r.trusted === false && r.degraded === true && DEGRADED_NOTE.test(r.cdpError),
+      'falls back: succeeds, untrusted, degraded with the debugger error');
+    passAssertEqual(r.method, 'domEvents', 'method reported');
     passAssertEqual(input.events.join(','), 'keydown,keyup', 'keydown then keyup on the focused element');
     passAssertEqual(JSON.stringify(env.calls.exec), '[["delete",null]]', 'Backspace deletes when the page leaves it alone');
     passAssertEqual(r.defaultAction, 'delete', 'reports the default action it performed');
-    passAssertEqual(env.calls.stability[0], 'type_keystroke', 'waits with the keystroke stability profile');
+  }
+  {
+    // Internal callers (pressKeySequence, sendSpecialKey) skip the debugger.
+    const env = {};
+    const input = focusableEl(env, 'input', { type: 'text' });
+    Object.assign(env, buildEnv({ hit: input, active: input }));
+    const r = await env.tools.keyPress({ key: 'Backspace', useDebuggerAPI: false });
+    passAssert(env.calls.debugger.length === 0 && r.degraded === undefined && r.defaultAction === 'delete',
+      'without the debugger attempt the default action still runs, and nothing is marked degraded');
   }
   {
     const env = {};
@@ -594,7 +646,7 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
       return realDispatch.call(input, e);
     };
     Object.assign(env, buildEnv({ hit: input, active: input }));
-    const r = await env.tools.domKeyPress({ key: 'Backspace' });
+    const r = await env.tools.keyPress({ key: 'Backspace' });
     passAssert(env.calls.exec.length === 0 && r.defaultAction === null,
       'a page that handles the keydown itself gets no second, emulated delete');
   }
@@ -602,7 +654,7 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
     const env = {};
     const input = focusableEl(env, 'input', { type: 'text' });
     Object.assign(env, buildEnv({ hit: input, active: input }));
-    const r = await env.tools.domKeyPress({ key: 'Delete' });
+    const r = await env.tools.keyPress({ key: 'Delete' });
     passAssertEqual(JSON.stringify(env.calls.exec), '[["forwardDelete",null]]', 'Delete deletes forward');
     passAssertEqual(r.defaultAction, 'forwardDelete', 'reported');
   }
@@ -610,57 +662,103 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
     const env = {};
     const input = focusableEl(env, 'input', { type: 'text', readOnly: true });
     Object.assign(env, buildEnv({ hit: input, active: input }));
-    const r = await env.tools.domKeyPress({ key: 'Backspace' });
+    const r = await env.tools.keyPress({ key: 'Backspace' });
     passAssert(env.calls.exec.length === 0 && r.defaultAction === null, 'a read-only field is not edited');
   }
   {
     const env = {};
     const input = focusableEl(env, 'input', { type: 'text' });
     Object.assign(env, buildEnv({ hit: input, active: input }));
-    const r = await env.tools.domKeyPress({ key: 'Backspace', ctrlKey: true });
+    const r = await env.tools.keyPress({ key: 'Backspace', ctrlKey: true });
     passAssert(env.calls.exec.length === 0 && r.defaultAction === null,
       'a modified key is left to the page (no guessing at shortcuts)');
   }
   {
+    // A selector naming something that cannot take focus must not delete
+    // text in the field that still has it.
+    const env = {};
+    const field = focusableEl(env, 'input', { type: 'text' });
+    const plain = makeEl('div');
+    Object.assign(env, buildEnv({ hit: plain, active: field }));
+    const r = await env.tools.keyPress({ key: 'Backspace', selector: '#plain' });
+    passAssert(env.calls.exec.length === 0 && r.defaultAction === null && plain.events.includes('keydown'),
+      'keys aimed at an unfocusable node reach it but edit nothing elsewhere');
+  }
+  {
+    // A simulated Enter never submits: sendEnterKey and the editing contract
+    // report that instead of guessing.
     const env = {};
     let submitted = 0;
     const form = { requestSubmit: () => { submitted += 1; } };
     const input = focusableEl(env, 'input', { type: 'search', form });
     Object.assign(env, buildEnv({ hit: input, active: input }));
-    const r = await env.tools.domKeyPress({ key: 'Enter' });
-    passAssertEqual(submitted, 1, 'Enter in a form field submits through requestSubmit()');
-    passAssertEqual(r.defaultAction, 'submit', 'reported');
+    const r = await env.tools.keyPress({ key: 'Enter' });
+    passAssert(submitted === 0 && env.calls.exec.length === 0 && r.defaultAction === null,
+      'Enter in a form field does not submit the form');
+    passAssertEqual(input.events.join(','), 'keydown,keyup', 'but the page still sees the key');
   }
   {
     const env = {};
     const area = focusableEl(env, 'textarea');
     Object.assign(env, buildEnv({ hit: area, active: area }));
-    const r = await env.tools.domKeyPress({ key: 'Enter' });
-    passAssertEqual(JSON.stringify(env.calls.exec), '[["insertText","\\n"]]', 'Enter in a textarea inserts a newline');
-    passAssertEqual(r.defaultAction, 'newline', 'reported');
+    const r = await env.tools.keyPress({ key: 'Enter' });
+    passAssert(env.calls.exec.length === 0 && r.defaultAction === null, 'Enter in a textarea inserts nothing');
   }
   {
     const env = {};
     const first = focusableEl(env, 'input', { type: 'text' });
     const second = focusableEl(env, 'button');
     Object.assign(env, buildEnv({ hit: first, active: first, tabbables: [first, second] }));
-    const r = await env.tools.domKeyPress({ key: 'Tab' });
+    const r = await env.tools.keyPress({ key: 'Tab' });
     passAssert(env.doc.activeElement === second, 'Tab focuses the next tabbable element');
     passAssertEqual(r.defaultAction, 'focus-next', 'reported');
     passAssert(first.events.includes('keydown') && !first.events.includes('keyup') && second.events.includes('keyup'),
       'the keyup lands on the newly focused element, as with a real press');
-    const back = await env.tools.domKeyPress({ key: 'Tab', shiftKey: true });
+    const back = await env.tools.keyPress({ key: 'Tab', shiftKey: true });
     passAssert(env.doc.activeElement === first && back.defaultAction === 'focus-previous', 'Shift+Tab goes back');
+  }
+  // A field inside an open shadow root: document.activeElement reports the
+  // host, and the host's shadow root reports the field.
+  function shadowField(env, opts = {}) {
+    const host = focusableEl(env, 'div', { tabIndex: opts.hostTabIndex !== undefined ? opts.hostTabIndex : -1 });
+    const inner = focusableEl(env, 'input', { type: 'text' });
+    host.shadowRoot = { activeElement: null };
+    inner.parentNode = { nodeType: 11, host };
+    inner.focus = function () {
+      inner.focused += 1;
+      host.shadowRoot.activeElement = inner;
+      env.doc.activeElement = host;
+    };
+    return { host, inner };
+  }
+  {
+    const env = {};
+    const { host, inner } = shadowField(env);
+    Object.assign(env, buildEnv({ hit: null }));
+    inner.focus();
+    const r = await env.tools.keyPress({ key: 'Backspace' });
+    passAssertEqual(JSON.stringify(env.calls.exec), '[["delete",null]]', 'Backspace edits a field focused inside a shadow root');
+    passAssert(inner.events.includes('keydown') && !host.events.includes('keydown') && r.defaultAction === 'delete',
+      'the keydown is dispatched on that inner field');
+  }
+  {
+    const env = {};
+    const { host, inner } = shadowField(env, { hostTabIndex: 0 });
+    const before = focusableEl(env, 'button');
+    const after = focusableEl(env, 'button');
+    Object.assign(env, buildEnv({ hit: null, tabbables: [before, host, after] }));
+    inner.focus();
+    const r = await env.tools.keyPress({ key: 'Tab' });
+    passAssert(env.doc.activeElement === after && r.defaultAction === 'focus-next',
+      'Tab from inside a shadow root moves past its host, not back to the start');
   }
   {
     const env = {};
     const input = focusableEl(env, 'input', { type: 'text' });
     Object.assign(env, buildEnv({ hit: input, active: input }));
-    const r = await env.tools.domKeyPress({ key: 'ArrowLeft' });
+    const r = await env.tools.keyPress({ key: 'ArrowLeft' });
     passAssert(r.success === true && r.defaultAction === null && env.calls.exec.length === 0,
       'arrow keys reach page listeners but are not emulated');
-    const missing = await env.tools.domKeyPress({});
-    passAssert(missing.success === false && /key required/.test(missing.error), 'a missing key is rejected');
   }
   // Pages that test e.keyCode === 13 or e.which === 27 ignore a synthetic key
   // that carries 0, so each press brings its legacy code.
@@ -679,7 +777,7 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
     for (const key of ['Enter', 'Escape', 'Tab', 'Backspace', 'ArrowDown', 'a', '7', 'F5', 'Dead']) {
       el.seen.length = 0;
       env.doc.activeElement = el;
-      await env.tools.domKeyPress({ key });
+      await env.tools.keyPress({ key });
       codes[key] = el.seen.map((e) => e.keyCode + '/' + e.which).join(' ');
     }
     passAssertEqual(codes.Enter, '13/13 13/13', 'Enter keydown and keyup carry keyCode and which 13');
@@ -704,15 +802,14 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
       preventDefault() {}
     }
     env.win.KeyboardEvent = StrictKeyboardEvent;
-    await env.tools.domKeyPress({ key: 'Enter' });
+    await env.tools.keyPress({ key: 'Enter' });
     passAssertEqual(el.seen.map((e) => e.keyCode + '/' + e.which).join(' '), '13/13 13/13',
       'the code is pinned on the event when the constructor drops it');
   }
 
   console.log('\n=== 8. every fallback reports untrusted ===');
   for (const name of ['pointerClickAt', 'pointerDoubleClickAt', 'pointerClickAndHoldAt',
-                      'pointerDrag', 'pointerDragVariableSpeed', 'wheelScrollAt', 'domInsertTextAt',
-                      'domKeyPress']) {
+                      'pointerDrag', 'pointerDragVariableSpeed', 'wheelScrollAt', 'domInsertTextAt']) {
     passAssert(BLOCK.includes('tools.' + name) || BLOCK.includes(name), `${name} present in shipped block`);
   }
   passAssert(!/trusted:\s*true/.test(BLOCK), 'no fallback ever claims trusted:true');

@@ -5098,12 +5098,6 @@ const contentScriptPorts = new Map();
 // restart empties the set, which simply falls back to probing.
 const contentScriptAbsentTabs = new Set();
 
-// For a caller that has just had no answer from a tab's content script: there
-// is none there, so the next injection can skip its probes.
-function fsbNoteContentScriptAbsent(tabId) {
-  if (Number.isFinite(tabId)) contentScriptAbsentTabs.add(tabId);
-}
-
 // Listen for persistent port connections from content scripts
 chrome.runtime.onConnect.addListener((port) => {
   armMcpBridge('runtime.onConnect');

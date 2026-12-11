@@ -4511,24 +4511,44 @@ const tools = {
       }
     }
 
-    const target = selector ? document.querySelector(selector) : document.activeElement;
+    const target = selector
+      ? document.querySelector(selector)
+      : (_fsbDeepActiveElement() || document.activeElement);
     if (!target) {
       return { success: false, error: 'No target element' };
     }
 
     target.focus();
 
-    // Handlers that still read keyCode see Enter's.
-    const legacyCode = key === 'Enter' ? { keyCode: 13, which: 13 } : {};
-    const keyEvent = new KeyboardEvent('keydown', {
-      key, code: key, ...legacyCode, ctrlKey, shiftKey, altKey, metaKey, bubbles: true, cancelable: true
-    });
+    // The default action applies only where the key lands: the target, or a
+    // field inside it that took the focus. A selector naming a node that
+    // cannot take focus must not delete text in some other field.
+    const focused = _fsbDeepActiveElement();
+    let focusInTarget = false;
+    for (let node = focused; node && !focusInTarget; node = _fsbComposedParent(node)) {
+      focusInTarget = node === target;
+    }
+
+    // Legacy keyCode/which ride along for handlers that still read them.
+    const keyInit = { key, code: key, ctrlKey, shiftKey, altKey, metaKey, bubbles: true, cancelable: true, composed: true };
+    const keyEvent = _fsbKeyEvent('keydown', keyInit);
     target.dispatchEvent(keyEvent);
 
-    const keyUpEvent = new KeyboardEvent('keyup', {
-      key, code: key, ...legacyCode, ctrlKey, shiftKey, altKey, metaKey, bubbles: true, cancelable: true
-    });
-    target.dispatchEvent(keyUpEvent);
+    // Untrusted key events do nothing by themselves, so Backspace, Delete and
+    // Tab are carried out here when the page left them alone. Enter is not.
+    let defaultAction = null;
+    if (focusInTarget && !keyEvent.defaultPrevented && !ctrlKey && !metaKey && !altKey) {
+      try {
+        defaultAction = _fsbKeyDefaultAction(key, focused, { shiftKey });
+      } catch (_e) {
+        defaultAction = null;
+      }
+    }
+
+    // After Tab the keyup belongs to the newly focused element, as with a real press.
+    const movedFocus = defaultAction === 'focus-next' || defaultAction === 'focus-previous';
+    const upTarget = movedFocus ? (_fsbDeepActiveElement() || target) : target;
+    upTarget.dispatchEvent(_fsbKeyEvent('keyup', keyInit));
 
     // Synthetic KeyboardEvents are untrusted (isTrusted:false) and are a NO-OP inside
     // cross-origin iframes (e.g. the Stripe CVC frame). Surface honest signals so the
@@ -4549,6 +4569,7 @@ const tools = {
       key,
       method: 'domEvents',
       trusted: false,
+      defaultAction,
       target: selector || 'activeElement',
       modifiers: { ctrlKey, shiftKey, altKey, metaKey }
     };
@@ -6097,6 +6118,18 @@ const tools = {
     return Object.assign({}, base, { trusted: false, degraded: true, cdpError: FSB_UNTRUSTED_NOTE });
   }
 
+  // The element that really holds focus. document.activeElement stops at a
+  // shadow host, so the walk steps into open shadow roots the way holdsFocus
+  // does. Null when nothing past the page itself is focused.
+  function _fsbDeepActiveElement() {
+    let active = document.activeElement;
+    while (active && active.shadowRoot && active.shadowRoot.activeElement) {
+      active = active.shadowRoot.activeElement;
+    }
+    if (!active || active === document.body || active === document.documentElement) return null;
+    return active;
+  }
+
   function _fsbCheckPoint(x, y) {
     if (typeof x !== 'number' || typeof y !== 'number') {
       return 'x and y coordinates required (viewport-relative numbers)';
@@ -6489,8 +6522,8 @@ const tools = {
       el = FSB.elementCache.get(params.selector) || document.querySelector(params.selector);
       if (!el) return { success: false, error: `Element not found: ${params.selector}` };
     } else {
-      el = document.activeElement;
-      if (!el || el === document.body || el === document.documentElement) {
+      el = _fsbDeepActiveElement();
+      if (!el) {
         return { success: false, error: 'No focused element and no selector provided' };
       }
     }
@@ -6571,34 +6604,28 @@ const tools = {
       && (typeof el.getClientRects !== 'function' || el.getClientRects().length > 0));
   }
 
-  // What the browser would do for a key the page left alone. Untrusted key
-  // events have no default action, so Backspace in a text field deletes
-  // nothing unless it is done here. Arrow keys are left out: moving a caret by
-  // hand behaves differently in every kind of control.
+  // What the browser would do for a key the page left alone, for keyPress's
+  // untrusted fallback. Untrusted key events have no default action, so
+  // Backspace in a text field deletes nothing unless it is done here. Enter is
+  // left out on purpose: a simulated Enter never submits a form or inserts a
+  // line, and sendEnterKey reports that rather than guessing. Arrow keys are
+  // left out too: moving a caret by hand behaves differently in every kind of
+  // control.
   function _fsbKeyDefaultAction(key, el, mods) {
     if (key === 'Backspace' || key === 'Delete') {
       if (!_fsbIsEditable(el)) return null;
       const command = key === 'Backspace' ? 'delete' : 'forwardDelete';
       return document.execCommand(command, false, null) ? command : null;
     }
-    if (key === 'Enter') {
-      if (!_fsbIsEditable(el)) return null;
-      if (el.tagName === 'INPUT') {
-        // Submitting through requestSubmit() runs the form's submit handlers,
-        // which is how single-page apps send a search or a message.
-        if (!el.form || typeof el.form.requestSubmit !== 'function') return null;
-        el.form.requestSubmit();
-        return 'submit';
-      }
-      const inserted = el.tagName === 'TEXTAREA'
-        ? document.execCommand('insertText', false, '\n')
-        : document.execCommand(mods.shiftKey ? 'insertLineBreak' : 'insertParagraph', false, null);
-      return inserted ? 'newline' : null;
-    }
     if (key === 'Tab') {
       const list = _fsbTabbables();
       if (list.length === 0) return null;
-      const at = list.indexOf(el);
+      // Focus inside a shadow root is not in the page's list; its place in the
+      // order is the nearest host that is.
+      let at = list.indexOf(el);
+      for (let node = el && _fsbComposedParent(el); at < 0 && node; node = _fsbComposedParent(node)) {
+        at = list.indexOf(node);
+      }
       const next = mods.shiftKey
         ? list[(at <= 0 ? list.length : at) - 1]
         : list[(at + 1) % list.length];
@@ -6608,9 +6635,6 @@ const tools = {
     return null;
   }
 
-  // One key press on whatever holds focus, as keydown then keyup. Printable
-  // text goes through domInsertTextAt instead; this is for editing keys,
-  // Escape, and shortcuts that pages handle in their own keydown listeners.
   // Legacy keyCode/which values. A synthetic KeyboardEvent carries 0 unless it
   // is given one, and pages still test e.keyCode === 13 or e.which === 27.
   const FSB_LEGACY_KEY_CODES = {
@@ -6621,6 +6645,7 @@ const tools = {
   };
 
   function _fsbLegacyKeyCode(key) {
+    if (typeof key !== 'string') return 0;
     if (Object.prototype.hasOwnProperty.call(FSB_LEGACY_KEY_CODES, key)) return FSB_LEGACY_KEY_CODES[key];
     const fn = /^F([1-9]|1[0-2])$/.exec(key);
     if (fn) return 111 + Number(fn[1]);
@@ -6628,59 +6653,20 @@ const tools = {
     return 0;
   }
 
-  tools.domKeyPress = async (params) => {
-    const key = typeof params.key === 'string' ? params.key : '';
-    if (!key) return { success: false, error: 'key required' };
-    const mods = _fsbMods(params);
-    const KeyEvent = window.KeyboardEvent;
-    const keyCode = _fsbLegacyKeyCode(key);
-    const init = Object.assign({
-      key,
-      code: typeof params.code === 'string' && params.code ? params.code : key,
-      keyCode,
-      which: keyCode,
-      bubbles: true,
-      cancelable: true,
-      composed: true
-    }, mods);
-    // An engine that ignores the legacy members of the init dictionary still
-    // reports 0, so the value is pinned on the event itself.
-    const keyEvent = (type) => {
-      const event = new KeyEvent(type, init);
-      if (keyCode && event.keyCode !== keyCode) {
-        try {
-          Object.defineProperty(event, 'keyCode', { get: () => keyCode });
-          Object.defineProperty(event, 'which', { get: () => keyCode });
-        } catch (_e) { /* the event keeps its own values */ }
-      }
-      return event;
-    };
-
-    const target = document.activeElement || document.body;
-    const down = keyEvent('keydown');
-    target.dispatchEvent(down);
-
-    let defaultAction = null;
-    if (!down.defaultPrevented && !mods.ctrlKey && !mods.metaKey && !mods.altKey) {
+  // A synthetic KeyboardEvent for keyPress's fallback, carrying the legacy
+  // keyCode/which. An engine that ignores those members of the init
+  // dictionary still reports 0, so the value is pinned on the event itself.
+  function _fsbKeyEvent(type, init) {
+    const keyCode = _fsbLegacyKeyCode(init.key);
+    const event = new window.KeyboardEvent(type, Object.assign({}, init, { keyCode, which: keyCode }));
+    if (keyCode && event.keyCode !== keyCode) {
       try {
-        defaultAction = _fsbKeyDefaultAction(key, target, mods);
-      } catch (_e) {
-        defaultAction = null;
-      }
+        Object.defineProperty(event, 'keyCode', { get: () => keyCode });
+        Object.defineProperty(event, 'which', { get: () => keyCode });
+      } catch (_e) { /* the event keeps its own values */ }
     }
-    // After Tab the keyup belongs to the newly focused element, as with a real press.
-    (document.activeElement || document.body).dispatchEvent(keyEvent('keyup'));
-    await waitForStability('type_keystroke');
-
-    return _fsbDegraded({
-      success: true,
-      method: 'domKeyEvents',
-      key,
-      defaultAction,
-      target: _fsbDescribe(target),
-      modifiers: mods
-    });
-  };
+    return event;
+  }
 
   // =========================================================================
   // SAFARI upload_file: set a real File on an <input type="file"> from bytes.
