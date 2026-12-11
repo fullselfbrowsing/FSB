@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "cockroachdb.get_cluster_usage",
+  "origin": "https://cockroachlabs.cloud",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "cluster_id": {
+        "type": "string",
+        "description": "Cluster UUID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "cluster_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "cockroachdb",
+    "action": "get_cluster_usage"
+  }
+}

@@ -668,12 +668,20 @@
     // The credentialed execution primitive re-asserts the ACTIVE-TAB origin-pin
     // BEFORE any side effect (the second pin point). The router passes the resolved
     // tabId through unchanged -- it never re-targets.
-    var observer = global.FsbCapabilityObservation;
-    var out = observer
-      ? await observer.run(recipe, ctx && ctx.origin, interpreted.spec, function (spec) {
-        return primitive.executeBoundSpec(spec, ctx && ctx.tabId);
-      })
-      : await primitive.executeBoundSpec(interpreted.spec, ctx && ctx.tabId);
+    var out;
+    if (interpreted.pageRead) {
+      if (typeof primitive.executeBoundPageRead !== 'function') {
+        return _err('RECIPE_DOM_FALLBACK_PENDING', { slug: slug, reason: 'page-read-primitive-unavailable', fellBackToDom: true });
+      }
+      out = await primitive.executeBoundPageRead(interpreted.pageRead, ctx && ctx.tabId);
+    } else {
+      var observer = global.FsbCapabilityObservation;
+      out = observer
+        ? await observer.run(recipe, ctx && ctx.origin, interpreted.spec, function (spec) {
+          return primitive.executeBoundSpec(spec, ctx && ctx.tabId);
+        })
+        : await primitive.executeBoundSpec(interpreted.spec, ctx && ctx.tabId);
+    }
     if (reviewedPostRead && out && out.projectionMiss) {
       return _err('RECIPE_RESPONSE_SHAPE_INVALID', { slug: slug });
     }

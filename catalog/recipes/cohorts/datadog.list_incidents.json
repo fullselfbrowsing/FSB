@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.list_incidents",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v2/incidents",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Results per page",
+        "default": 25
+      },
+      "page_offset": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Offset",
+        "default": 0
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "page[size]": "{{page_size}}",
+      "page[offset]": "{{page_offset}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+}

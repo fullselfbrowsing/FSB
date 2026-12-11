@@ -311,6 +311,33 @@
         }
       }
     },
+    "target.get_product": {
+      "reason": "This operation uses FSB’s local public-page parser.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/target.js"
+        }
+      }
+    },
+    "target.search_products": {
+      "reason": "This operation uses FSB’s local public-page parser.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/target.js"
+        }
+      }
+    },
+    "threads.get_thread": {
+      "reason": "The direct post route has no supported contract. FSB provides the unavailable outcome.",
+      "changes": {
+        "provenance": {
+          "source": "fsb",
+          "sourcePath": "catalog/handlers/threads.js"
+        }
+      }
+    },
     "ubereats.get_menu": {
       "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
       "changes": {

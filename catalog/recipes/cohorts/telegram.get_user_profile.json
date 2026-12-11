@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 3,
+  "id": "telegram.get_user_profile",
+  "origin": "https://web.telegram.org",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "user_id": {
+        "type": "number"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "user_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "telegram",
+    "action": "get_user_profile"
+  }
+}

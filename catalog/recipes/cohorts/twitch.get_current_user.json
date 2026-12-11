@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "twitch.get_current_user",
+  "origin": "https://www.twitch.tv",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "twitch",
+    "action": "get_current_user"
+  }
+}

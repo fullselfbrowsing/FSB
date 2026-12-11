@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "azure.list_tenants",
+  "origin": "https://portal.azure.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "azure",
+    "action": "list_tenants"
+  }
+}

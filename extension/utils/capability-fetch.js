@@ -1696,7 +1696,10 @@
           });
           if (!out || out.success !== true) { return out; }
           data = supabaseObject(out.data);
-          return { success: true, status: out.status, data: { logs: supabaseList(data.result) } };
+          if (!Array.isArray(data.result) || data.error != null || (Array.isArray(data.errors) && data.errors.length)) {
+            return typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'supabase-log-response-shape' });
+          }
+          return { success: true, status: out.status, data: { logs: data.result } };
         }
         if (action === 'get_performance_advisors') {
           out = await supabaseApi('/projects/' + supabaseSegment(args.ref) + '/advisors/performance');

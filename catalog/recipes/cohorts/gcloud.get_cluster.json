@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "gcloud.get_cluster",
+  "origin": "https://console.cloud.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "location": {
+        "type": "string"
+      },
+      "cluster_name": {
+        "type": "string"
+      },
+      "project_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "location",
+      "cluster_name"
+    ]
+  },
+  "pageRead": {
+    "namespace": "gcloud",
+    "action": "get_cluster"
+  }
+}

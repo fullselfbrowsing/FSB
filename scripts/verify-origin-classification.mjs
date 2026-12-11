@@ -198,8 +198,8 @@ const HEAD_APP_MAP = {
   },
   FsbHandlerThreads: {
     app: 'threads',
-    fallbackBaseUrl: 'https://www.threads.net',
-    relativeRuntimeBaseUrl: '/'
+    fallbackBaseUrl: 'https://www.threads.com',
+    inertHandlerFile: 'threads.js'
   },
   FsbHandlerStackoverflow: {
     app: 'stackoverflow',
@@ -226,7 +226,7 @@ const HEAD_APP_MAP = {
     fallbackBaseUrl: 'https://dash.cloudflare.com'
   },
   FsbHandlerTerraform: { app: 'terraform-cloud', fallbackBaseUrl: 'https://app.terraform.io' },
-  FsbHandlerTwilio: { app: 'twilio', fallbackBaseUrl: 'https://www.twilio.com' },
+  FsbHandlerTwilio: { app: 'twilio', fallbackBaseUrl: 'https://console.twilio.com', inertHandlerFile: 'twilio.js' },
   FsbHandlerTumblr: {
     app: 'tumblr',
     fallbackBaseUrl: 'https://www.tumblr.com',
@@ -2782,19 +2782,6 @@ function readSameOriginPageReadHead(mapping) {
 }
 
 const REVIEWED_SAME_ORIGIN_RELATIVE_HEADS = {
-  threads: {
-    handlerFile: 'threads.js',
-    origin: 'https://www.threads.net',
-    base: '/',
-    required: [
-      /function\s+getSpec\s*\(/,
-      /url\s*:\s*ORIGIN\s*\+\s*path/,
-      /\/threads\//,
-      /executeBoundSpec/,
-      /authStrategy\s*:\s*['"]same-origin-cookie['"]/,
-      /global\.FsbHandlerThreads\s*=\s*handlers/
-    ]
-  },
   grafana: {
     handlerFile: 'grafana.js',
     origin: 'https://grafana.com',

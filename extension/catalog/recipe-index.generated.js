@@ -8,6 +8,40 @@
   "recipes": [
     {
       "schemaVersion": 3,
+      "id": "airbnb.get_listing_from_page",
+      "origin": "https://www.airbnb.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "airbnb",
+        "action": "get_listing_from_page"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "airbnb.get_search_results",
+      "origin": "https://www.airbnb.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "airbnb",
+        "action": "get_search_results"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "asana.get_current_user",
       "origin": "https://app.asana.com",
       "endpoint": "/api/1.0/users/me",
@@ -547,6 +581,4338 @@
     },
     {
       "schemaVersion": 3,
+      "id": "azure.get_current_user",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.get_deployment",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID (GUID)"
+          },
+          "resource_group_name": {
+            "type": "string",
+            "description": "Resource group name"
+          },
+          "deployment_name": {
+            "type": "string",
+            "description": "Deployment name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subscription_id",
+          "resource_group_name",
+          "deployment_name"
+        ]
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "get_deployment"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.get_policy_assignment",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID (GUID)"
+          },
+          "policy_assignment_name": {
+            "type": "string",
+            "description": "Policy assignment name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subscription_id",
+          "policy_assignment_name"
+        ]
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "get_policy_assignment"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.get_resource_group",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID (GUID)"
+          },
+          "resource_group_name": {
+            "type": "string",
+            "description": "Resource group name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subscription_id",
+          "resource_group_name"
+        ]
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "get_resource_group"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.get_resource",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "resource_id": {
+            "type": "string",
+            "description": "Full Azure resource ID"
+          },
+          "api_version": {
+            "type": "string",
+            "description": "API version for the resource provider"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "resource_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "get_resource"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.get_subscription",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID (GUID)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subscription_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "get_subscription"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.list_activity_logs",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID (GUID)"
+          },
+          "filter": {
+            "type": "string",
+            "description": "OData filter expression"
+          },
+          "select": {
+            "type": "string",
+            "description": "Comma-separated list of fields to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subscription_id",
+          "filter"
+        ]
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_activity_logs"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.list_deployments",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID (GUID)"
+          },
+          "resource_group_name": {
+            "type": "string",
+            "description": "Resource group name"
+          },
+          "filter": {
+            "type": "string",
+            "description": "OData filter expression"
+          },
+          "top": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Maximum number of results to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subscription_id",
+          "resource_group_name"
+        ]
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_deployments"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.list_locations",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_locations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.list_locks",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID (GUID)"
+          },
+          "resource_group_name": {
+            "type": "string",
+            "description": "Optional resource group scope"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subscription_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_locks"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.list_policy_assignments",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID (GUID)"
+          },
+          "filter": {
+            "type": "string",
+            "description": "OData filter expression"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subscription_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_policy_assignments"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.list_resource_groups",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID (GUID)"
+          },
+          "filter": {
+            "type": "string",
+            "description": "OData filter expression"
+          },
+          "top": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Maximum number of results to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subscription_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_resource_groups"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.list_resource_providers",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID (GUID)"
+          },
+          "top": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Maximum number of results to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subscription_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_resource_providers"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.list_resources",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID (GUID)"
+          },
+          "resource_group_name": {
+            "type": "string",
+            "description": "Optional resource group scope"
+          },
+          "filter": {
+            "type": "string",
+            "description": "OData filter expression"
+          },
+          "top": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Maximum number of results to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subscription_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_resources"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.list_role_assignments",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID (GUID)"
+          },
+          "filter": {
+            "type": "string",
+            "description": "OData filter expression"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subscription_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_role_assignments"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.list_subscription_locations",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID (GUID)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subscription_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_subscription_locations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.list_subscriptions",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_subscriptions"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.list_tags",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "description": "Subscription ID (GUID)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subscription_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_tags"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "azure.list_tenants",
+      "origin": "https://portal.azure.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_tenants"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bitbucket.get_commit",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/commit/{{commit_hash}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "repo_slug": {
+            "type": "string",
+            "description": "Repository slug"
+          },
+          "commit_hash": {
+            "type": "string",
+            "description": "Full or short commit SHA"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace",
+          "repo_slug",
+          "commit_hash"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && (contains(keys(@), 'uuid') || contains(keys(@), 'slug') || contains(keys(@), 'name') || contains(keys(@), 'id') || contains(keys(@), 'hash') || contains(keys(@), 'type'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bitbucket.get_pipeline",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pipelines/{{pipeline_uuid}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "repo_slug": {
+            "type": "string",
+            "description": "Repository slug"
+          },
+          "pipeline_uuid": {
+            "type": "string",
+            "description": "Pipeline UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace",
+          "repo_slug",
+          "pipeline_uuid"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && (contains(keys(@), 'uuid') || contains(keys(@), 'slug') || contains(keys(@), 'name') || contains(keys(@), 'id') || contains(keys(@), 'hash') || contains(keys(@), 'type'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bitbucket.get_pull_request",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pullrequests/{{pull_request_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "repo_slug": {
+            "type": "string",
+            "description": "Repository slug"
+          },
+          "pull_request_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Pull request ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace",
+          "repo_slug",
+          "pull_request_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && (contains(keys(@), 'uuid') || contains(keys(@), 'slug') || contains(keys(@), 'name') || contains(keys(@), 'id') || contains(keys(@), 'hash') || contains(keys(@), 'type'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bitbucket.get_repository",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "repo_slug": {
+            "type": "string",
+            "description": "Repository slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace",
+          "repo_slug"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && (contains(keys(@), 'uuid') || contains(keys(@), 'slug') || contains(keys(@), 'name') || contains(keys(@), 'id') || contains(keys(@), 'hash') || contains(keys(@), 'type'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bitbucket.get_user_profile",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/user",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && (contains(keys(@), 'uuid') || contains(keys(@), 'slug') || contains(keys(@), 'name') || contains(keys(@), 'id') || contains(keys(@), 'hash') || contains(keys(@), 'type'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bitbucket.list_branches",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/refs/branches",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "repo_slug": {
+            "type": "string",
+            "description": "Repository slug"
+          },
+          "query": {
+            "type": "string",
+            "description": "Filter branches by name (Bitbucket query language)"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination (default 1)"
+          },
+          "pagelen": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Number of results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace",
+          "repo_slug"
+        ]
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "pagelen": "{{pagelen?}}",
+          "q": "{{query?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && type(values) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bitbucket.list_commits",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/commits",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "repo_slug": {
+            "type": "string",
+            "description": "Repository slug"
+          },
+          "branch": {
+            "type": "string",
+            "description": "Branch or tag name to filter commits by"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination (default 1)"
+          },
+          "pagelen": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Number of results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace",
+          "repo_slug"
+        ]
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "pagelen": "{{pagelen?}}",
+          "include": "{{branch?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && type(values) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bitbucket.list_pipeline_steps",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pipelines/{{pipeline_uuid}}/steps/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "repo_slug": {
+            "type": "string",
+            "description": "Repository slug"
+          },
+          "pipeline_uuid": {
+            "type": "string",
+            "description": "Pipeline UUID"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination (default 1)"
+          },
+          "pagelen": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Number of results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace",
+          "repo_slug",
+          "pipeline_uuid"
+        ]
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "pagelen": "{{pagelen?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && type(values) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bitbucket.list_pipelines",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pipelines/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "repo_slug": {
+            "type": "string",
+            "description": "Repository slug"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort field"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination (default 1)"
+          },
+          "pagelen": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Number of results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace",
+          "repo_slug"
+        ]
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "pagelen": "{{pagelen?}}",
+          "sort": "{{sort?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && type(values) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bitbucket.list_pr_comments",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pullrequests/{{pull_request_id}}/comments",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "repo_slug": {
+            "type": "string",
+            "description": "Repository slug"
+          },
+          "pull_request_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Pull request ID"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination (default 1)"
+          },
+          "pagelen": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Number of results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace",
+          "repo_slug",
+          "pull_request_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "pagelen": "{{pagelen?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && type(values) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bitbucket.list_pull_requests",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pullrequests",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "repo_slug": {
+            "type": "string",
+            "description": "Repository slug"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "MERGED",
+              "DECLINED",
+              "SUPERSEDED"
+            ],
+            "description": "Pull request state filter (default OPEN)"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination (default 1)"
+          },
+          "pagelen": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Number of results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace",
+          "repo_slug"
+        ]
+      },
+      "request": {
+        "query": {
+          "state": "{{state?}}",
+          "page": "{{page?}}",
+          "pagelen": "{{pagelen?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && type(values) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bitbucket.list_repositories",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "query": {
+            "type": "string",
+            "description": "Bitbucket query language filter"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination (default 1)"
+          },
+          "pagelen": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Number of results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace"
+        ]
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "pagelen": "{{pagelen?}}",
+          "q": "{{query?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && type(values) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bitbucket.list_tags",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/refs/tags",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "repo_slug": {
+            "type": "string",
+            "description": "Repository slug"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination (default 1)"
+          },
+          "pagelen": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Number of results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace",
+          "repo_slug"
+        ]
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "pagelen": "{{pagelen?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && type(values) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bitbucket.list_workspace_members",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/workspaces/{{workspace}}/members",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination (default 1)"
+          },
+          "pagelen": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Number of results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace"
+        ]
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "pagelen": "{{pagelen?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && type(values) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.get_context",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/context/{{context_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "context_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "context_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'id') || contains(keys(@), 'login') || contains(keys(@), 'slug'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.get_current_user",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/me",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'id') || contains(keys(@), 'login') || contains(keys(@), 'slug'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.get_pipeline_config",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/pipeline/{{pipeline_id}}/config",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "pipeline_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pipeline_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.get_pipeline",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/pipeline/{{pipeline_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "pipeline_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pipeline_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'id') || contains(keys(@), 'login') || contains(keys(@), 'slug'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.get_workflow",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/workflow/{{workflow_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workflow_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workflow_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'id') || contains(keys(@), 'login') || contains(keys(@), 'slug'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickhouse.get_organization",
+      "origin": "https://console.clickhouse.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "get_organization"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickhouse.get_private_endpoint_config",
+      "origin": "https://console.clickhouse.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "description": "Service UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "service_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "get_private_endpoint_config"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickhouse.get_scaling_limits",
+      "origin": "https://console.clickhouse.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string",
+            "description": "Cloud region ID (e.g., \"gcp-us-east1\", \"aws-us-east-1\")"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "region"
+        ]
+      },
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "get_scaling_limits"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickhouse.get_service",
+      "origin": "https://console.clickhouse.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "description": "Service UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "service_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "get_service"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickhouse.get_status",
+      "origin": "https://console.clickhouse.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "get_status"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickhouse.list_backups",
+      "origin": "https://console.clickhouse.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "description": "Service UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "service_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "list_backups"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickhouse.list_organization_members",
+      "origin": "https://console.clickhouse.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "list_organization_members"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickhouse.list_services",
+      "origin": "https://console.clickhouse.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "list_services"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickhouse.query_metrics",
+      "origin": "https://console.clickhouse.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "description": "Service UUID"
+          },
+          "metric_type": {
+            "type": "string",
+            "enum": [
+              "ALLOCATED_MEMORY",
+              "CPU_USAGE",
+              "MEMORY_USAGE",
+              "QUERIES_PER_SECOND"
+            ],
+            "description": "Metric type to query"
+          },
+          "time_period": {
+            "type": "string",
+            "enum": [
+              "LAST_HOUR",
+              "LAST_DAY",
+              "LAST_WEEK",
+              "LAST_MONTH"
+            ],
+            "description": "Time period (default LAST_HOUR)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "service_id",
+          "metric_type"
+        ]
+      },
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "query_metrics"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cockroachdb.get_cluster_usage",
+      "origin": "https://cockroachlabs.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "cluster_id": {
+            "type": "string",
+            "description": "Cluster UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cluster_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "get_cluster_usage"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cockroachdb.get_cluster",
+      "origin": "https://cockroachlabs.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "cluster_id": {
+            "type": "string",
+            "description": "Cluster UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cluster_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "get_cluster"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cockroachdb.get_credit_trial_status",
+      "origin": "https://cockroachlabs.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "get_credit_trial_status"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cockroachdb.get_networking_config",
+      "origin": "https://cockroachlabs.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "cluster_id": {
+            "type": "string",
+            "description": "Cluster UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cluster_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "get_networking_config"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cockroachdb.get_organization",
+      "origin": "https://cockroachlabs.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "get_organization"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cockroachdb.get_resource_count",
+      "origin": "https://cockroachlabs.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "get_resource_count"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cockroachdb.get_user_profile",
+      "origin": "https://cockroachlabs.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "get_user_profile"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cockroachdb.list_cluster_nodes",
+      "origin": "https://cockroachlabs.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "cluster_id": {
+            "type": "string",
+            "description": "Cluster UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cluster_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "list_cluster_nodes"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cockroachdb.list_clusters",
+      "origin": "https://cockroachlabs.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "list_clusters"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cockroachdb.list_database_names",
+      "origin": "https://cockroachlabs.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "cluster_id": {
+            "type": "string",
+            "description": "Cluster UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cluster_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "list_database_names"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cockroachdb.list_database_users",
+      "origin": "https://cockroachlabs.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "cluster_id": {
+            "type": "string",
+            "description": "Cluster UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cluster_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "list_database_users"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cockroachdb.list_invoices",
+      "origin": "https://cockroachlabs.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "list_invoices"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cockroachdb.list_org_users",
+      "origin": "https://cockroachlabs.cloud",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "list_org_users"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "confluence.get_space",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/wiki/api/v2/spaces/{{space_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "space_id": {
+            "type": "string",
+            "description": "Confluence space ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "space_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && (contains(keys(@), 'id') || contains(keys(@), 'key') || contains(keys(@), 'name'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "confluence.list_comments",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/wiki/api/v2/pages/{{page_id}}/footer-comments",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "description": "Confluence page ID"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "default": 25
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          },
+          "body_format": {
+            "type": "string",
+            "description": "Body format: storage or atlas_doc_format",
+            "default": "storage"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "cursor": "{{cursor?}}",
+          "body-format": "{{body_format}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "confluence.list_inline_comments",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/wiki/api/v2/pages/{{page_id}}/inline-comments",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "description": "Confluence page ID"
+          },
+          "resolution_status": {
+            "type": "string",
+            "description": "Resolution status filter"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "default": 25
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          },
+          "body_format": {
+            "type": "string",
+            "description": "Body format: storage or atlas_doc_format",
+            "default": "storage"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "cursor": "{{cursor?}}",
+          "body-format": "{{body_format}}",
+          "resolution-status": "{{resolution_status?}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "confluence.list_labels",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/wiki/api/v2/pages/{{page_id}}/labels",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "description": "Confluence page ID"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "default": 25
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "cursor": "{{cursor?}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "confluence.list_page_attachments",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/wiki/api/v2/pages/{{page_id}}/attachments",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "description": "Confluence page ID"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "default": 25
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "cursor": "{{cursor?}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "confluence.list_page_versions",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/wiki/api/v2/pages/{{page_id}}/versions",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "description": "Confluence page ID"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "default": 25
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "cursor": "{{cursor?}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "confluence.list_spaces",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/wiki/api/v2/spaces",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "default": 25
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "cursor": "{{cursor?}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "confluence.search",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/wiki/rest/api/search",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "cql": {
+            "type": "string",
+            "description": "Confluence Query Language query"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "default": 25
+          },
+          "start": {
+            "type": "number",
+            "description": "Start index for pagination",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cql"
+        ]
+      },
+      "request": {
+        "query": {
+          "cql": "{{cql}}",
+          "limit": "{{limit}}",
+          "start": "{{start}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_dashboard",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/dashboard/{{dashboard_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "dashboard_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Dashboard ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "dashboard_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_downtime",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v2/downtime/{{downtime_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "downtime_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Downtime ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "downtime_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_host_info",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/hosts",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "hostname": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Host name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "hostname"
+        ]
+      },
+      "request": {
+        "query": {
+          "filter": "{{hostname}}",
+          "count": "1"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'host_list')) || type(host_list) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_host_totals",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/hosts/totals",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_incident",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v2/incidents/{{incident_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Incident ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "incident_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_metric_metadata",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/metrics/{{metric_name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "metric_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Metric name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "metric_name"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_monitor",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/monitor/{{monitor_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "monitor_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Monitor ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "monitor_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_notebook",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/notebooks/{{notebook_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "notebook_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Notebook ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "notebook_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_org_config",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v2/org_configs/{{config_name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "config_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Configuration name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "config_name"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_permissions",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v2/permissions",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_service_definition",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v2/services/definitions/{{service_name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "service_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Service name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "service_name"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_slo_history",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/slo/{{slo_id}}/history",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "slo_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "SLO ID"
+          },
+          "from_ts": {
+            "type": "number",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Start timestamp in epoch seconds"
+          },
+          "to_ts": {
+            "type": "number",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "End timestamp in epoch seconds"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "slo_id",
+          "from_ts",
+          "to_ts"
+        ]
+      },
+      "request": {
+        "query": {
+          "from_ts": "{{from_ts}}",
+          "to_ts": "{{to_ts}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_slo",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/slo/{{slo_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "slo_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "SLO ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "slo_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_synthetics_results",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/synthetics/tests/{{public_id}}/results",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "public_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Synthetic test public ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "public_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'results')) || type(results) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_synthetics_test",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/synthetics/tests/{{public_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "public_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Synthetic test public ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "public_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_usage_summary",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/usage/summary",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "start_month": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Start month ISO timestamp"
+          },
+          "end_month": {
+            "type": "string",
+            "minLength": 1,
+            "description": "End month ISO timestamp"
+          },
+          "include_org_details": {
+            "type": "boolean",
+            "description": "Include child org details"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "start_month"
+        ]
+      },
+      "request": {
+        "query": {
+          "start_month": "{{start_month}}",
+          "end_month": "{{end_month?}}",
+          "include_org_details": "{{include_org_details?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_user",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v2/users/{{user_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "User ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "user_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.list_dashboards",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/dashboard",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "filter_shared": {
+            "type": "boolean",
+            "description": "Filter to shared dashboards"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "filter[shared]": "{{filter_shared?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'dashboards')) || type(dashboards) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.list_host_tags",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/tags/hosts/{{host_name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "host_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Host name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "host_name"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'tags')) || type(tags) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.list_hosts",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/hosts",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Host filter"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Number of hosts",
+            "default": 100
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset",
+            "default": 0
+          },
+          "sort_field": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Sort field"
+          },
+          "sort_dir": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "count": "{{count}}",
+          "start": "{{start}}",
+          "filter": "{{filter?}}",
+          "sort_field": "{{sort_field?}}",
+          "sort_dir": "{{sort_dir?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'host_list')) || type(host_list) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.list_incidents",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v2/incidents",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page",
+            "default": 25
+          },
+          "page_offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset",
+            "default": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page[size]": "{{page_size}}",
+          "page[offset]": "{{page_offset}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.list_monitors",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/monitor",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tags": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated tags"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Page number",
+            "default": 0
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page",
+            "default": 50
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page": "{{page}}",
+          "page_size": "{{per_page}}",
+          "tags": "{{tags?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.list_notebooks",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/notebooks",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Notebook search query"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page",
+            "default": 25
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset",
+            "default": 0
+          },
+          "sort_field": {
+            "type": "string",
+            "enum": [
+              "modified",
+              "name"
+            ],
+            "default": "modified"
+          },
+          "sort_dir": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "count": "{{count}}",
+          "start": "{{start}}",
+          "sort_field": "{{sort_field}}",
+          "sort_dir": "{{sort_dir}}",
+          "query": "{{query?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.list_services",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v2/services/definitions",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page",
+            "default": 25
+          },
+          "page_number": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Page number",
+            "default": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page[size]": "{{page_size}}",
+          "page[number]": "{{page_number}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.list_slo_corrections",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/slo/correction",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.list_slos",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/slo",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tags": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated tags"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum results",
+            "default": 25
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset",
+            "default": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "offset": "{{offset}}",
+          "tags_query": "{{tags?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.list_synthetics_tests",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/synthetics/tests",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page",
+            "default": 25
+          },
+          "page_number": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Page number",
+            "default": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page_size": "{{page_size}}",
+          "page_number": "{{page_number}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'tests')) || type(tests) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.list_teams",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v2/team",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page",
+            "default": 25
+          },
+          "page_number": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Page number",
+            "default": 0
+          },
+          "filter": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Team name filter"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page[size]": "{{page_size}}",
+          "page[number]": "{{page_number}}",
+          "filter[keyword]": "{{filter?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.list_users",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v2/users",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "string",
+            "minLength": 1,
+            "description": "User filter"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page",
+            "default": 25
+          },
+          "page_number": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Page number",
+            "default": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page[size]": "{{page_size}}",
+          "page[number]": "{{page_number}}",
+          "filter": "{{filter?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.query_metrics",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/query",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Metric query"
+          },
+          "from": {
+            "type": "number",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Start timestamp in epoch seconds"
+          },
+          "to": {
+            "type": "number",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "End timestamp in epoch seconds"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query",
+          "from",
+          "to"
+        ]
+      },
+      "request": {
+        "query": {
+          "from": "{{from}}",
+          "to": "{{to}}",
+          "query": "{{query}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'series')) || type(series) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.search_monitors",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/monitor/search",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Monitor search query"
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page",
+            "default": 25
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Page number",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "query": "{{query}}",
+          "per_page": "{{per_page}}",
+          "page": "{{page}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'monitors')) || type(monitors) == 'array' || type(monitors) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.search_notebooks",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/notebooks",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Notebook search query"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum results",
+            "default": 25
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "query": "{{query}}",
+          "count": "{{count}}",
+          "sort_field": "modified",
+          "sort_dir": "desc"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.search_slos",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/slo",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "SLO search query"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum results",
+            "default": 25
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "query": "{{query}}",
+          "limit": "{{limit}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcal.get_calendar",
+      "origin": "https://calendar.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "calendar_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "calendar_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "get_calendar"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcal.get_colors",
+      "origin": "https://calendar.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "get_colors"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcal.get_event",
+      "origin": "https://calendar.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "calendar_id": {
+            "type": "string"
+          },
+          "event_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "event_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "get_event"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcal.get_setting",
+      "origin": "https://calendar.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "setting_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "setting_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "get_setting"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcal.list_calendars",
+      "origin": "https://calendar.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "show_hidden": {
+            "type": "boolean"
+          },
+          "show_deleted": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "list_calendars"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcal.list_event_instances",
+      "origin": "https://calendar.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "calendar_id": {
+            "type": "string"
+          },
+          "event_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "time_min": {
+            "type": "string"
+          },
+          "time_max": {
+            "type": "string"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2500
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "event_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "list_event_instances"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcal.list_events",
+      "origin": "https://calendar.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "calendar_id": {
+            "type": "string"
+          },
+          "time_min": {
+            "type": "string"
+          },
+          "time_max": {
+            "type": "string"
+          },
+          "q": {
+            "type": "string"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2500
+          },
+          "page_token": {
+            "type": "string"
+          },
+          "single_events": {
+            "type": "boolean"
+          },
+          "order_by": {
+            "type": "string",
+            "enum": [
+              "startTime",
+              "updated"
+            ]
+          },
+          "show_deleted": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "list_events"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcal.list_settings",
+      "origin": "https://calendar.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "list_settings"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcal.search_events",
+      "origin": "https://calendar.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 1
+          },
+          "time_min": {
+            "type": "string"
+          },
+          "time_max": {
+            "type": "string"
+          },
+          "max_results_per_calendar": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 250
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "q"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "search_events"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.get_billing_info",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_billing_info"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.get_bucket",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "bucket_name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "bucket_name"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_bucket"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.get_cloud_run_service",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string"
+          },
+          "service_name": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "location",
+          "service_name"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_cloud_run_service"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.get_cluster",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string"
+          },
+          "cluster_name": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "location",
+          "cluster_name"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_cluster"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.get_current_project",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_current_project"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.get_function",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string"
+          },
+          "function_name": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "location",
+          "function_name"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_function"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.get_instance",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string"
+          },
+          "instance_name": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "zone",
+          "instance_name"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_instance"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.get_project",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_project"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.get_sql_instance",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "instance_name": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "instance_name"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_sql_instance"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.list_billing_accounts",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max results per page"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_billing_accounts"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.list_buckets",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Max results"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_buckets"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.list_cloud_run_services",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max results per page"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_cloud_run_services"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.list_clusters",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_clusters"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.list_disks",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Max results"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_disks"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.list_enabled_services",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max results per page"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_enabled_services"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.list_firewalls",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Max results"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_firewalls"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.list_functions",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max results per page"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_functions"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.list_iam_roles",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max results per page"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_iam_roles"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.list_instances",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Max results"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_instances"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.list_networks",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Max results"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_networks"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.list_objects",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "bucket_name": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "delimiter": {
+            "type": "string"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Max results"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "bucket_name"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_objects"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.list_projects",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max results per page"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_projects"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.list_service_accounts",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max results per page"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_service_accounts"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gcloud.list_sql_instances",
+      "origin": "https://console.cloud.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Max results"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_sql_instances"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gitlab.get_file_content",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}/repository/files/{{file_path}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "file_path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ref": {
+            "type": "string",
+            "default": "HEAD"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project",
+          "file_path"
+        ]
+      },
+      "request": {
+        "query": {
+          "ref": "{{ref}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'file_path') || contains(keys(@), 'content'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "gitlab.get_merge_request",
       "origin": "https://gitlab.com",
       "endpoint": "/api/v4/projects/{{project}}/merge_requests/{{merge_request_iid}}",
@@ -1056,6 +5422,784 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "glama.get_chat_session",
+      "origin": "https://glama.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "uid": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Chat session UID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "uid"
+        ]
+      },
+      "pageRead": {
+        "namespace": "glama",
+        "action": "get_chat_session"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "glama.get_current_user",
+      "origin": "https://glama.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "glama",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "glama.get_server_score",
+      "origin": "https://glama.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Owner/namespace slug of the server"
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Server slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "namespace",
+          "slug"
+        ]
+      },
+      "pageRead": {
+        "namespace": "glama",
+        "action": "get_server_score"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "glama.get_server",
+      "origin": "https://glama.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Owner/namespace slug of the server"
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Server slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "namespace",
+          "slug"
+        ]
+      },
+      "pageRead": {
+        "namespace": "glama",
+        "action": "get_server"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "glama.list_available_models",
+      "origin": "https://glama.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_available_models"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "glama.list_gateway_models",
+      "origin": "https://glama.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_gateway_models"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "glama.list_mcp_clients",
+      "origin": "https://glama.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_mcp_clients"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "glama.list_popular_servers",
+      "origin": "https://glama.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "sort": {
+            "type": "string",
+            "enum": [
+              "popularity:desc",
+              "recently-added:desc",
+              "name:asc"
+            ],
+            "description": "Sort order for the listing"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_popular_servers"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "glama.list_projects",
+      "origin": "https://glama.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_projects"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "glama.list_recent_chats",
+      "origin": "https://glama.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_recent_chats"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "glama.list_server_categories",
+      "origin": "https://glama.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_server_categories"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "glama.list_server_tools",
+      "origin": "https://glama.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Owner/namespace slug of the server"
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Server slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "namespace",
+          "slug"
+        ]
+      },
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_server_tools"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "glama.list_servers_by_category",
+      "origin": "https://glama.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Category slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "slug"
+        ]
+      },
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_servers_by_category"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "glama.search_servers",
+      "origin": "https://glama.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query to find MCP servers"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "search-relevance:desc",
+              "popularity:desc",
+              "recently-added:desc",
+              "name:asc"
+            ],
+            "description": "Sort order for results"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "q"
+        ]
+      },
+      "pageRead": {
+        "namespace": "glama",
+        "action": "search_servers"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "glama.search_tools",
+      "origin": "https://glama.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query to find MCP tools"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "q"
+        ]
+      },
+      "pageRead": {
+        "namespace": "glama",
+        "action": "search_tools"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gmaps.get_current_view",
+      "origin": "https://www.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "get_current_view"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gmaps.get_directions_info",
+      "origin": "https://www.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "get_directions_info"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "jira.get_issue",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "issue_key": {
+            "type": "string",
+            "description": "Issue key or issue ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "issue_key"
+        ]
+      },
+      "request": {
+        "query": {
+          "fields": "summary,status,assignee,priority,issuetype,created,updated,project,description,labels,reporter"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(errorMessages) != 'array' && (type(errors) != 'object' || length(keys(errors)) == `0`) && (contains(keys(@), 'id') || contains(keys(@), 'key')) && type(fields) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "jira.get_myself",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/rest/api/3/myself",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(errorMessages) != 'array' && (type(errors) != 'object' || length(keys(errors)) == `0`) && (contains(keys(@), 'accountId') || contains(keys(@), 'displayName'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "jira.get_project",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/rest/api/3/project/{{project_key}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_key": {
+            "type": "string",
+            "description": "Project key or project ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project_key"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(errorMessages) != 'array' && (type(errors) != 'object' || length(keys(errors)) == `0`) && (contains(keys(@), 'id') || contains(keys(@), 'key') || contains(keys(@), 'name'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "jira.get_transitions",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}/transitions",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "issue_key": {
+            "type": "string",
+            "description": "Issue key or issue ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "issue_key"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(errorMessages) != 'array' && (type(errors) != 'object' || length(keys(errors)) == `0`) && type(transitions) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "jira.list_boards",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/rest/agile/1.0/board",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_key": {
+            "type": "string",
+            "description": "Project key filter"
+          },
+          "type": {
+            "type": "string",
+            "description": "Board type filter"
+          },
+          "max_results": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "default": 50
+          },
+          "start_at": {
+            "type": "number",
+            "description": "Index of the first result for pagination",
+            "default": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "projectKeyOrId": "{{project_key?}}",
+          "type": "{{type?}}",
+          "maxResults": "{{max_results}}",
+          "startAt": "{{start_at}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(errorMessages) != 'array' && (type(errors) != 'object' || length(keys(errors)) == `0`) && type(values) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "jira.list_comments",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}/comment",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "issue_key": {
+            "type": "string",
+            "description": "Issue key or issue ID"
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Comment sort order",
+            "default": "-created"
+          },
+          "max_results": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "default": 20
+          },
+          "start_at": {
+            "type": "number",
+            "description": "Index of the first result for pagination",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "issue_key"
+        ]
+      },
+      "request": {
+        "query": {
+          "maxResults": "{{max_results}}",
+          "startAt": "{{start_at}}",
+          "orderBy": "{{order_by}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(errorMessages) != 'array' && (type(errors) != 'object' || length(keys(errors)) == `0`) && type(comments) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "jira.list_issue_types",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/rest/api/3/issuetype",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "jira.list_projects",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/rest/api/3/project/search",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Project search query"
+          },
+          "max_results": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "default": 20
+          },
+          "start_at": {
+            "type": "number",
+            "description": "Index of the first result for pagination",
+            "default": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "query": "{{query?}}",
+          "maxResults": "{{max_results}}",
+          "startAt": "{{start_at}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(errorMessages) != 'array' && (type(errors) != 'object' || length(keys(errors)) == `0`) && type(values) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "jira.list_sprints",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/rest/agile/1.0/board/{{board_id}}/sprint",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "number",
+            "description": "Board ID"
+          },
+          "state": {
+            "type": "string",
+            "description": "Sprint state filter"
+          },
+          "max_results": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "default": 50
+          },
+          "start_at": {
+            "type": "number",
+            "description": "Index of the first result for pagination",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "board_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "state": "{{state?}}",
+          "maxResults": "{{max_results}}",
+          "startAt": "{{start_at}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'object' && type(errorMessages) != 'array' && (type(errors) != 'object' || length(keys(errors)) == `0`) && type(values) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "jira.search_users",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/rest/api/3/user/search",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "User search query"
+          },
+          "max_results": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "default": 20
+          },
+          "start_at": {
+            "type": "number",
+            "description": "Index of the first result for pagination",
+            "default": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "query": "{{query?}}",
+          "maxResults": "{{max_results}}",
+          "startAt": "{{start_at}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "minimax.get_current_user",
+      "origin": "https://agent.minimax.io",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "minimax",
+        "action": "get_current_user"
+      }
     },
     {
       "schemaVersion": 3,
@@ -1574,6 +6718,1533 @@
       },
       "extract": "data",
       "expectedShape": "(type(actor.organization) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "steam.get_current_user",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "steam",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.generate_types",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project reference ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ref"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "generate_types"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.get_api_keys",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project reference ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ref"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_api_keys"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.get_function",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project reference ID"
+          },
+          "function_slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Function slug (URL-friendly name)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ref",
+          "function_slug"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_function"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.get_organization",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Organization slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "slug"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_organization"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.get_performance_advisors",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project reference ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ref"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_performance_advisors"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.get_postgrest_config",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project reference ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ref"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_postgrest_config"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.get_project_health",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project reference ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ref"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_project_health"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.get_project_logs",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project reference ID"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Log source to query: \"postgres\", \"auth\", \"storage\", \"realtime\", \"edge-functions\", or \"postgrest\""
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ref",
+          "source"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_project_logs"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.get_project",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project reference ID (e.g., \"abcdefghijklmnopqrst\")"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ref"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_project"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.get_security_advisors",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project reference ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ref"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_security_advisors"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.list_backups",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project reference ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ref"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_backups"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.list_buckets",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project reference ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ref"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_buckets"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.list_functions",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project reference ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ref"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_functions"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.list_migrations",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project reference ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ref"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_migrations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.list_organization_members",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Organization slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "slug"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_organization_members"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.list_organizations",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_organizations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.list_projects",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_projects"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.list_secrets",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project reference ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ref"
+        ]
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_secrets"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "supabase.list_sql_snippets",
+      "origin": "https://supabase.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_sql_snippets"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "telegram.get_chat_info",
+      "origin": "https://web.telegram.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "peer_id": {
+            "type": "number"
+          },
+          "is_channel": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "peer_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "get_chat_info"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "telegram.get_chat_members",
+      "origin": "https://web.telegram.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "peer_id": {
+            "type": "number"
+          },
+          "is_channel": {
+            "type": "boolean"
+          },
+          "query": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "peer_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "get_chat_members"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "telegram.get_conversation",
+      "origin": "https://web.telegram.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "peer_id": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "peer_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "get_conversation"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "telegram.get_current_user",
+      "origin": "https://web.telegram.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "telegram.get_messages",
+      "origin": "https://web.telegram.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "peer_id": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "peer_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "get_messages"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "telegram.get_user_profile",
+      "origin": "https://web.telegram.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "user_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "get_user_profile"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "telegram.get_user",
+      "origin": "https://web.telegram.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "user_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "get_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "telegram.list_contacts",
+      "origin": "https://web.telegram.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "list_contacts"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "telegram.list_conversations",
+      "origin": "https://web.telegram.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "folder_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "list_conversations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "telegram.resolve_username",
+      "origin": "https://web.telegram.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "username"
+        ]
+      },
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "resolve_username"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "telegram.search_contacts",
+      "origin": "https://web.telegram.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "search_contacts"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "telegram.search_messages",
+      "origin": "https://web.telegram.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "peer_id": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "search_messages"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "twitch.get_channel_emotes",
+      "origin": "https://www.twitch.tv",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Twitch login name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "login"
+        ]
+      },
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_channel_emotes"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "twitch.get_current_user",
+      "origin": "https://www.twitch.tv",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "twitch.get_game_clips",
+      "origin": "https://www.twitch.tv",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Game or category name"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "LAST_DAY",
+              "LAST_WEEK",
+              "LAST_MONTH",
+              "ALL_TIME"
+            ],
+            "description": "Clip time period"
+          },
+          "first": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Number of clips to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ]
+      },
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_game_clips"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "twitch.get_game",
+      "origin": "https://www.twitch.tv",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Game or category name"
+          },
+          "id": {
+            "type": "string",
+            "description": "Game or category ID"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_game"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "twitch.get_stream",
+      "origin": "https://www.twitch.tv",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Twitch login name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "login"
+        ]
+      },
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_stream"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "twitch.get_streams_by_game",
+      "origin": "https://www.twitch.tv",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Game or category name"
+          },
+          "id": {
+            "type": "string",
+            "description": "Game or category ID"
+          },
+          "first": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Number of streams to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_streams_by_game"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "twitch.get_top_games",
+      "origin": "https://www.twitch.tv",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "first": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Number of results to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_top_games"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "twitch.get_top_streams",
+      "origin": "https://www.twitch.tv",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "first": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Number of results to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_top_streams"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "twitch.get_user_clips",
+      "origin": "https://www.twitch.tv",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Broadcaster login name"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "LAST_DAY",
+              "LAST_WEEK",
+              "LAST_MONTH",
+              "ALL_TIME"
+            ],
+            "description": "Clip time period"
+          },
+          "first": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Number of clips to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "login"
+        ]
+      },
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_user_clips"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "twitch.get_user_profile",
+      "origin": "https://www.twitch.tv",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Twitch login name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "login"
+        ]
+      },
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_user_profile"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "twitch.get_user_videos",
+      "origin": "https://www.twitch.tv",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Broadcaster login name"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ARCHIVE",
+              "HIGHLIGHT",
+              "UPLOAD",
+              "PAST_PREMIERE"
+            ],
+            "description": "Video type filter"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "TIME",
+              "VIEWS"
+            ],
+            "description": "Sort order"
+          },
+          "first": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Number of videos to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "login"
+        ]
+      },
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_user_videos"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "twitch.get_video",
+      "origin": "https://www.twitch.tv",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Twitch entity ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_video"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "twitch.search_categories",
+      "origin": "https://www.twitch.tv",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query text"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "search_categories"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "twitch.search_channels",
+      "origin": "https://www.twitch.tv",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query text"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "search_channels"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "vercel.get_deployment",
+      "origin": "https://vercel.com",
+      "endpoint": "/api/v13/deployments/{{deployment_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "deployment_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deployment_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(error) != 'object' && type(error) != 'array' && (contains(keys(@), 'uid') || contains(keys(@), 'id') || contains(keys(@), 'name') || contains(keys(@), 'url'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "vercel.get_project",
+      "origin": "https://vercel.com",
+      "endpoint": "/api/v9/projects/{{project}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(error) != 'object' && type(error) != 'array' && (contains(keys(@), 'id') || contains(keys(@), 'name'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "vercel.list_domains",
+      "origin": "https://vercel.com",
+      "endpoint": "/api/v9/projects/{{project}}/domains",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(error) != 'object' && type(error) != 'array' && type(domains) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "vercel.list_teams",
+      "origin": "https://vercel.com",
+      "endpoint": "/api/v2/teams",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number"
+          },
+          "since": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "since": "{{since?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(error) != 'object' && type(error) != 'array' && type(teams) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "whatsapp.get_chat",
+      "origin": "https://web.whatsapp.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "chat_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "WhatsApp chat ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "chat_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "whatsapp",
+        "action": "get_chat"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "whatsapp.get_contact",
+      "origin": "https://web.whatsapp.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "contact_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "WhatsApp contact ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "contact_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "whatsapp",
+        "action": "get_contact"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "whatsapp.get_current_user",
+      "origin": "https://web.whatsapp.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "whatsapp",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "whatsapp.get_group_invite_link",
+      "origin": "https://web.whatsapp.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "chat_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "WhatsApp chat ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "chat_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "whatsapp",
+        "action": "get_group_invite_link"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "whatsapp.list_chats",
+      "origin": "https://web.whatsapp.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of chats to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "whatsapp",
+        "action": "list_chats"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "whatsapp.list_contacts",
+      "origin": "https://web.whatsapp.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Maximum number of contacts to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "whatsapp",
+        "action": "list_contacts"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "whatsapp.list_messages",
+      "origin": "https://web.whatsapp.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "chat_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "WhatsApp chat ID"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of messages to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "chat_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "whatsapp",
+        "action": "list_messages"
+      }
     },
     {
       "schemaVersion": 3,
@@ -85345,10 +92016,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/target/src/tools/get-product.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/target.js",
         "signals": {
           "transportHelper": null,
           "httpMethod": null,
@@ -85691,10 +92360,8 @@
       },
       "backing": "handler",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/target/src/tools/search-products.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/target.js",
         "signals": {
           "transportHelper": null,
           "httpMethod": null,
@@ -89457,10 +96124,8 @@
       },
       "backing": "dom",
       "provenance": {
-        "source": "opentabs",
-        "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-        "sourcePath": "plugins/threads/src/tools/get-thread.ts",
-        "license": "MIT",
+        "source": "fsb",
+        "sourcePath": "catalog/handlers/threads.js",
         "signals": {
           "transportHelper": "api",
           "httpMethod": "GET",
@@ -106626,6 +113291,7 @@
         "id": "gitlab-reads",
         "enabled": true,
         "operations": [
+          "gitlab.get_file_content",
           "gitlab.get_merge_request",
           "gitlab.get_project",
           "gitlab.list_branches",
@@ -106662,6 +113328,347 @@
         "enabled": true,
         "operations": [
           "newrelic.get_organization"
+        ]
+      },
+      {
+        "id": "bitbucket-reads",
+        "enabled": true,
+        "operations": [
+          "bitbucket.get_commit",
+          "bitbucket.get_pipeline",
+          "bitbucket.get_pull_request",
+          "bitbucket.get_repository",
+          "bitbucket.get_user_profile",
+          "bitbucket.list_branches",
+          "bitbucket.list_commits",
+          "bitbucket.list_pipeline_steps",
+          "bitbucket.list_pipelines",
+          "bitbucket.list_pr_comments",
+          "bitbucket.list_pull_requests",
+          "bitbucket.list_repositories",
+          "bitbucket.list_tags",
+          "bitbucket.list_workspace_members"
+        ]
+      },
+      {
+        "id": "circleci-reads",
+        "enabled": true,
+        "operations": [
+          "circleci.get_context",
+          "circleci.get_current_user",
+          "circleci.get_pipeline",
+          "circleci.get_pipeline_config",
+          "circleci.get_workflow"
+        ]
+      },
+      {
+        "id": "confluence-reads",
+        "enabled": true,
+        "operations": [
+          "confluence.get_space",
+          "confluence.list_comments",
+          "confluence.list_inline_comments",
+          "confluence.list_labels",
+          "confluence.list_page_attachments",
+          "confluence.list_page_versions",
+          "confluence.list_spaces",
+          "confluence.search"
+        ]
+      },
+      {
+        "id": "datadog-reads",
+        "enabled": true,
+        "operations": [
+          "datadog.get_dashboard",
+          "datadog.get_downtime",
+          "datadog.get_host_info",
+          "datadog.get_host_totals",
+          "datadog.get_incident",
+          "datadog.get_metric_metadata",
+          "datadog.get_monitor",
+          "datadog.get_notebook",
+          "datadog.get_org_config",
+          "datadog.get_permissions",
+          "datadog.get_service_definition",
+          "datadog.get_slo",
+          "datadog.get_slo_history",
+          "datadog.get_synthetics_results",
+          "datadog.get_synthetics_test",
+          "datadog.get_usage_summary",
+          "datadog.get_user",
+          "datadog.list_dashboards",
+          "datadog.list_host_tags",
+          "datadog.list_hosts",
+          "datadog.list_incidents",
+          "datadog.list_monitors",
+          "datadog.list_notebooks",
+          "datadog.list_services",
+          "datadog.list_slo_corrections",
+          "datadog.list_slos",
+          "datadog.list_synthetics_tests",
+          "datadog.list_teams",
+          "datadog.list_users",
+          "datadog.query_metrics",
+          "datadog.search_monitors",
+          "datadog.search_notebooks",
+          "datadog.search_slos"
+        ]
+      },
+      {
+        "id": "jira-reads",
+        "enabled": true,
+        "operations": [
+          "jira.get_issue",
+          "jira.get_myself",
+          "jira.get_project",
+          "jira.get_transitions",
+          "jira.list_boards",
+          "jira.list_comments",
+          "jira.list_issue_types",
+          "jira.list_projects",
+          "jira.list_sprints",
+          "jira.search_users"
+        ]
+      },
+      {
+        "id": "vercel-reads",
+        "enabled": true,
+        "operations": [
+          "vercel.get_deployment",
+          "vercel.get_project",
+          "vercel.list_domains",
+          "vercel.list_teams"
+        ]
+      },
+      {
+        "id": "azure-page-reads",
+        "enabled": true,
+        "operations": [
+          "azure.get_current_user",
+          "azure.get_deployment",
+          "azure.get_policy_assignment",
+          "azure.get_resource",
+          "azure.get_resource_group",
+          "azure.get_subscription",
+          "azure.list_activity_logs",
+          "azure.list_deployments",
+          "azure.list_locations",
+          "azure.list_locks",
+          "azure.list_policy_assignments",
+          "azure.list_resource_groups",
+          "azure.list_resource_providers",
+          "azure.list_resources",
+          "azure.list_role_assignments",
+          "azure.list_subscription_locations",
+          "azure.list_subscriptions",
+          "azure.list_tags",
+          "azure.list_tenants"
+        ]
+      },
+      {
+        "id": "clickhouse-page-reads",
+        "enabled": true,
+        "operations": [
+          "clickhouse.get_organization",
+          "clickhouse.get_private_endpoint_config",
+          "clickhouse.get_scaling_limits",
+          "clickhouse.get_service",
+          "clickhouse.get_status",
+          "clickhouse.list_backups",
+          "clickhouse.list_organization_members",
+          "clickhouse.list_services",
+          "clickhouse.query_metrics"
+        ]
+      },
+      {
+        "id": "cockroachdb-page-reads",
+        "enabled": true,
+        "operations": [
+          "cockroachdb.get_cluster",
+          "cockroachdb.get_cluster_usage",
+          "cockroachdb.get_credit_trial_status",
+          "cockroachdb.get_networking_config",
+          "cockroachdb.get_organization",
+          "cockroachdb.get_resource_count",
+          "cockroachdb.get_user_profile",
+          "cockroachdb.list_cluster_nodes",
+          "cockroachdb.list_clusters",
+          "cockroachdb.list_database_names",
+          "cockroachdb.list_database_users",
+          "cockroachdb.list_invoices",
+          "cockroachdb.list_org_users"
+        ]
+      },
+      {
+        "id": "gcal-page-reads",
+        "enabled": true,
+        "operations": [
+          "gcal.get_calendar",
+          "gcal.get_colors",
+          "gcal.get_event",
+          "gcal.get_setting",
+          "gcal.list_calendars",
+          "gcal.list_event_instances",
+          "gcal.list_events",
+          "gcal.list_settings",
+          "gcal.search_events"
+        ]
+      },
+      {
+        "id": "gcloud-page-reads",
+        "enabled": true,
+        "operations": [
+          "gcloud.get_billing_info",
+          "gcloud.get_bucket",
+          "gcloud.get_cloud_run_service",
+          "gcloud.get_cluster",
+          "gcloud.get_current_project",
+          "gcloud.get_function",
+          "gcloud.get_instance",
+          "gcloud.get_project",
+          "gcloud.get_sql_instance",
+          "gcloud.list_billing_accounts",
+          "gcloud.list_buckets",
+          "gcloud.list_cloud_run_services",
+          "gcloud.list_clusters",
+          "gcloud.list_disks",
+          "gcloud.list_enabled_services",
+          "gcloud.list_firewalls",
+          "gcloud.list_functions",
+          "gcloud.list_iam_roles",
+          "gcloud.list_instances",
+          "gcloud.list_networks",
+          "gcloud.list_objects",
+          "gcloud.list_projects",
+          "gcloud.list_service_accounts",
+          "gcloud.list_sql_instances"
+        ]
+      },
+      {
+        "id": "glama-page-reads",
+        "enabled": true,
+        "operations": [
+          "glama.get_chat_session",
+          "glama.get_current_user",
+          "glama.get_server",
+          "glama.get_server_score",
+          "glama.list_available_models",
+          "glama.list_gateway_models",
+          "glama.list_mcp_clients",
+          "glama.list_popular_servers",
+          "glama.list_projects",
+          "glama.list_recent_chats",
+          "glama.list_server_categories",
+          "glama.list_server_tools",
+          "glama.list_servers_by_category",
+          "glama.search_servers",
+          "glama.search_tools"
+        ]
+      },
+      {
+        "id": "supabase-page-reads",
+        "enabled": true,
+        "operations": [
+          "supabase.generate_types",
+          "supabase.get_api_keys",
+          "supabase.get_function",
+          "supabase.get_organization",
+          "supabase.get_performance_advisors",
+          "supabase.get_postgrest_config",
+          "supabase.get_project",
+          "supabase.get_project_health",
+          "supabase.get_project_logs",
+          "supabase.get_security_advisors",
+          "supabase.list_backups",
+          "supabase.list_buckets",
+          "supabase.list_functions",
+          "supabase.list_migrations",
+          "supabase.list_organization_members",
+          "supabase.list_organizations",
+          "supabase.list_projects",
+          "supabase.list_secrets",
+          "supabase.list_sql_snippets"
+        ]
+      },
+      {
+        "id": "telegram-page-reads",
+        "enabled": true,
+        "operations": [
+          "telegram.get_chat_info",
+          "telegram.get_chat_members",
+          "telegram.get_conversation",
+          "telegram.get_current_user",
+          "telegram.get_messages",
+          "telegram.get_user",
+          "telegram.get_user_profile",
+          "telegram.list_contacts",
+          "telegram.list_conversations",
+          "telegram.resolve_username",
+          "telegram.search_contacts",
+          "telegram.search_messages"
+        ]
+      },
+      {
+        "id": "airbnb-page-reads",
+        "enabled": true,
+        "operations": [
+          "airbnb.get_listing_from_page",
+          "airbnb.get_search_results"
+        ]
+      },
+      {
+        "id": "gmaps-page-reads",
+        "enabled": true,
+        "operations": [
+          "gmaps.get_current_view",
+          "gmaps.get_directions_info"
+        ]
+      },
+      {
+        "id": "minimax-page-reads",
+        "enabled": true,
+        "operations": [
+          "minimax.get_current_user"
+        ]
+      },
+      {
+        "id": "steam-page-reads",
+        "enabled": true,
+        "operations": [
+          "steam.get_current_user"
+        ]
+      },
+      {
+        "id": "twitch-page-reads",
+        "enabled": true,
+        "operations": [
+          "twitch.get_channel_emotes",
+          "twitch.get_current_user",
+          "twitch.get_game",
+          "twitch.get_game_clips",
+          "twitch.get_stream",
+          "twitch.get_streams_by_game",
+          "twitch.get_top_games",
+          "twitch.get_top_streams",
+          "twitch.get_user_clips",
+          "twitch.get_user_profile",
+          "twitch.get_user_videos",
+          "twitch.get_video",
+          "twitch.search_categories",
+          "twitch.search_channels"
+        ]
+      },
+      {
+        "id": "whatsapp-page-reads",
+        "enabled": true,
+        "operations": [
+          "whatsapp.get_chat",
+          "whatsapp.get_contact",
+          "whatsapp.get_current_user",
+          "whatsapp.get_group_invite_link",
+          "whatsapp.list_chats",
+          "whatsapp.list_contacts",
+          "whatsapp.list_messages"
         ]
       }
     ]

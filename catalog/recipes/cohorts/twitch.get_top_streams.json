@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 3,
+  "id": "twitch.get_top_streams",
+  "origin": "https://www.twitch.tv",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "first": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 25,
+        "description": "Number of results to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "twitch",
+    "action": "get_top_streams"
+  }
+}

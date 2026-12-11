@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.list_dashboards",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v1/dashboard",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "filter_shared": {
+        "type": "boolean",
+        "description": "Filter to shared dashboards"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "filter[shared]": "{{filter_shared?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'dashboards')) || type(dashboards) == 'array')) || `null`"
+}

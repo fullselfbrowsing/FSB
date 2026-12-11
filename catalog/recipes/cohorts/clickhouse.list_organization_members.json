@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "clickhouse.list_organization_members",
+  "origin": "https://console.clickhouse.cloud",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "clickhouse",
+    "action": "list_organization_members"
+  }
+}

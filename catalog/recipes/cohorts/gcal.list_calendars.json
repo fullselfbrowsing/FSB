@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 3,
+  "id": "gcal.list_calendars",
+  "origin": "https://calendar.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "show_hidden": {
+        "type": "boolean"
+      },
+      "show_deleted": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gcal",
+    "action": "list_calendars"
+  }
+}

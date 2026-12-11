@@ -55,13 +55,14 @@ function check(cond, msg) {
       supabaseReadyRows.length === 19 &&
       supabaseGuardedRows.length === 7 &&
       supabaseRows.every(function(row) {
+        const recipe = row.readiness === 't1-ready';
         return row.routeFeasibility === 'same-origin-proven' &&
-          row.resolvedTier === 'T1a' &&
-          row.proof === 'handler' &&
-          row.hasHandlerProof === true &&
-          row.hasRecipeProof === false;
+          row.resolvedTier === (recipe ? 'T1b' : 'T1a') &&
+          row.proof === (recipe ? 'recipe' : 'handler') &&
+          row.hasHandlerProof === !recipe &&
+          row.hasRecipeProof === recipe;
       }),
-    'Supabase rows are approved T1a page-read/guarded handlers, not pending Pattern-D candidates');
+    'Supabase keeps its approved page-read recipes and guarded handlers on reviewed routes');
 
   const patternDecision = gate.bridgeDecisionFor({ routeFeasibility: 'pattern-d-candidate' });
   check(patternDecision.executionEnabled === false &&

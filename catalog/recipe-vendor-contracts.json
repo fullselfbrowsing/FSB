@@ -35,9 +35,149 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/newrelic.js",
       "note": "The first-party browser GraphQL read has one pinned named query, with no caller-controlled query document or variables."
+    },
+    "bitbucket": {
+      "kind": "openapi",
+      "url": "https://dac-static.atlassian.com/cloud/bitbucket/swagger.v3.json",
+      "sha256": "d6c7edaee7091f1cf6212acf97a2f69a8869dafb3aee4c1785af66b221016065",
+      "reviewedSnapshot": "fetched 2026-12-01"
+    },
+    "circleci": {
+      "kind": "openapi",
+      "url": "https://circleci.com/docs/api/v2/openapi.json",
+      "sha256": "8af9fc7a38f97941fbbd6b0b9051ca099a12e09c7d5e968cfc73ffb5c18fb635",
+      "reviewedSnapshot": "Last-Modified 2026-12-01 (identical path set to https://circleci.com/api/v2/openapi.json)"
+    },
+    "confluence-v2": {
+      "kind": "openapi",
+      "url": "https://dac-static.atlassian.com/cloud/confluence/openapi-v2.v3.json",
+      "sha256": "40535e2a2c01547d53d824d68299098c9073e5bf7ed98a71634706759becfa31",
+      "reviewedSnapshot": "fetched 2026-12-01"
+    },
+    "confluence-v1": {
+      "kind": "openapi",
+      "url": "https://dac-static.atlassian.com/cloud/confluence/swagger.v3.json",
+      "sha256": "f80279e4beace901a20174044ff3dc1cf047ea9486c3dd6eff57e33e4161bf12",
+      "reviewedSnapshot": "fetched 2026-12-01"
+    },
+    "datadog-v1": {
+      "kind": "openapi",
+      "url": "https://raw.githubusercontent.com/DataDog/datadog-api-client-typescript/600fdb27515d2bb29def979da8bc9a461cdd6277/.generator/schemas/v1/openapi.yaml",
+      "sha256": "658a9e760eb327ffa54115d987d47eec16cb417b2201e6315e69b74c85a6a886",
+      "reviewedSnapshot": "commit 600fdb27515d; file last changed 2026-11-24"
+    },
+    "datadog-v2": {
+      "kind": "openapi",
+      "url": "https://raw.githubusercontent.com/DataDog/datadog-api-client-typescript/600fdb27515d2bb29def979da8bc9a461cdd6277/.generator/schemas/v2/openapi.yaml",
+      "sha256": "dd2e963ac44e0b166cc7546b929f20cd1b5a3521fda55e6fe509a764fe4b25b7",
+      "reviewedSnapshot": "commit 600fdb27515d, 2026-12-01"
+    },
+    "jira-software": {
+      "kind": "openapi",
+      "url": "https://dac-static.atlassian.com/cloud/jira/software/swagger.v3.json",
+      "sha256": "4e108d54b99064475c6ba0f986cce46dcace81336e034b58a5400b93174b927a",
+      "reviewedSnapshot": "fetched 2026-12-01"
+    },
+    "vercel": {
+      "kind": "openapi",
+      "url": "https://openapi.vercel.sh/",
+      "sha256": "810ae0f87b5f85d39cb9310c855b1e2743ec6990fab14e3b13a9e7f275b3b9fd",
+      "reviewedSnapshot": "Last-Modified 2026-12-01"
+    },
+    "azure-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/azure.js",
+      "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
+    },
+    "clickhouse-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/clickhouse.js",
+      "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
+    },
+    "cockroachdb-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/cockroachdb.js",
+      "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
+    },
+    "gcal-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/gcal.js",
+      "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
+    },
+    "gcloud-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/gcloud.js",
+      "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
+    },
+    "glama-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/glama.js",
+      "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
+    },
+    "supabase-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/supabase.js",
+      "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
+    },
+    "telegram-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/telegram.js",
+      "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
+    },
+    "airbnb-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/airbnb.js",
+      "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
+    },
+    "gmaps-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/gmaps.js",
+      "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
+    },
+    "minimax-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/minimax.js",
+      "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
+    },
+    "steam-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/steam.js",
+      "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
+    },
+    "twitch-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/twitch.js",
+      "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
+    },
+    "whatsapp-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/whatsapp.js",
+      "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
     }
   },
   "contracts": {
+    "airbnb.get_listing_from_page": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "airbnb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "airbnb",
+        "action": "get_listing_from_page"
+      }
+    },
+    "airbnb.get_search_results": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "airbnb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "airbnb",
+        "action": "get_search_results"
+      }
+    },
     "asana.get_current_user": {
       "origin": "https://app.asana.com",
       "method": "GET",
@@ -304,6 +444,1730 @@
         "text"
       ]
     },
+    "azure.get_current_user": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "get_current_user"
+      }
+    },
+    "azure.get_deployment": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "get_deployment"
+      }
+    },
+    "azure.get_policy_assignment": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "get_policy_assignment"
+      }
+    },
+    "azure.get_resource": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "get_resource"
+      }
+    },
+    "azure.get_resource_group": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "get_resource_group"
+      }
+    },
+    "azure.get_subscription": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "get_subscription"
+      }
+    },
+    "azure.list_activity_logs": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_activity_logs"
+      }
+    },
+    "azure.list_deployments": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_deployments"
+      }
+    },
+    "azure.list_locations": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_locations"
+      }
+    },
+    "azure.list_locks": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_locks"
+      }
+    },
+    "azure.list_policy_assignments": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_policy_assignments"
+      }
+    },
+    "azure.list_resource_groups": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_resource_groups"
+      }
+    },
+    "azure.list_resource_providers": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_resource_providers"
+      }
+    },
+    "azure.list_resources": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_resources"
+      }
+    },
+    "azure.list_role_assignments": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_role_assignments"
+      }
+    },
+    "azure.list_subscription_locations": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_subscription_locations"
+      }
+    },
+    "azure.list_subscriptions": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_subscriptions"
+      }
+    },
+    "azure.list_tags": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_tags"
+      }
+    },
+    "azure.list_tenants": {
+      "origin": "https://portal.azure.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "azure-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "azure",
+        "action": "list_tenants"
+      }
+    },
+    "bitbucket.get_commit": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/commit/{{commit_hash}}",
+      "source": "bitbucket",
+      "specPaths": [
+        "/repositories/{workspace}/{repo_slug}/commit/{commit}"
+      ],
+      "queryKeys": []
+    },
+    "bitbucket.get_pipeline": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pipelines/{{pipeline_uuid}}",
+      "source": "bitbucket",
+      "specPaths": [
+        "/repositories/{workspace}/{repo_slug}/pipelines/{pipeline_uuid}"
+      ],
+      "queryKeys": []
+    },
+    "bitbucket.get_pull_request": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pullrequests/{{pull_request_id}}",
+      "source": "bitbucket",
+      "specPaths": [
+        "/repositories/{workspace}/{repo_slug}/pullrequests/{pull_request_id}"
+      ],
+      "queryKeys": []
+    },
+    "bitbucket.get_repository": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}",
+      "source": "bitbucket",
+      "specPaths": [
+        "/repositories/{workspace}/{repo_slug}"
+      ],
+      "queryKeys": []
+    },
+    "bitbucket.get_user_profile": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/!api/2.0/user",
+      "source": "bitbucket",
+      "specPaths": [
+        "/user"
+      ],
+      "queryKeys": []
+    },
+    "bitbucket.list_branches": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/refs/branches",
+      "source": "bitbucket",
+      "specPaths": [
+        "/repositories/{workspace}/{repo_slug}/refs/branches"
+      ],
+      "queryKeys": [
+        "q",
+        "sort"
+      ],
+      "queryExceptions": {
+        "page": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination",
+        "pagelen": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination"
+      }
+    },
+    "bitbucket.list_commits": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/commits",
+      "source": "bitbucket",
+      "specPaths": [
+        "/repositories/{workspace}/{repo_slug}/commits"
+      ],
+      "queryKeys": [],
+      "queryExceptions": {
+        "page": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination",
+        "pagelen": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination",
+        "include": "The commit listing documents include as a query input. https://developer.atlassian.com/cloud/bitbucket/rest/api-group-commits/"
+      }
+    },
+    "bitbucket.list_pipeline_steps": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pipelines/{{pipeline_uuid}}/steps/",
+      "source": "bitbucket",
+      "specPaths": [
+        "/repositories/{workspace}/{repo_slug}/pipelines/{pipeline_uuid}/steps"
+      ],
+      "queryKeys": [],
+      "queryExceptions": {
+        "page": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination",
+        "pagelen": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination"
+      }
+    },
+    "bitbucket.list_pipelines": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pipelines/",
+      "source": "bitbucket",
+      "specPaths": [
+        "/repositories/{workspace}/{repo_slug}/pipelines"
+      ],
+      "queryKeys": [
+        "created_on",
+        "creator.uuid",
+        "page",
+        "pagelen",
+        "sort",
+        "status",
+        "target.branch",
+        "target.commit.hash",
+        "target.ref_name",
+        "target.ref_type",
+        "target.selector.pattern",
+        "target.selector.type",
+        "trigger_type"
+      ]
+    },
+    "bitbucket.list_pr_comments": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pullrequests/{{pull_request_id}}/comments",
+      "source": "bitbucket",
+      "specPaths": [
+        "/repositories/{workspace}/{repo_slug}/pullrequests/{pull_request_id}/comments"
+      ],
+      "queryKeys": [],
+      "queryExceptions": {
+        "page": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination",
+        "pagelen": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination"
+      }
+    },
+    "bitbucket.list_pull_requests": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pullrequests",
+      "source": "bitbucket",
+      "specPaths": [
+        "/repositories/{workspace}/{repo_slug}/pullrequests"
+      ],
+      "queryKeys": [
+        "state"
+      ],
+      "queryExceptions": {
+        "page": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination",
+        "pagelen": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination"
+      }
+    },
+    "bitbucket.list_repositories": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}",
+      "source": "bitbucket",
+      "specPaths": [
+        "/repositories/{workspace}"
+      ],
+      "queryKeys": [
+        "q",
+        "role",
+        "sort"
+      ],
+      "queryExceptions": {
+        "page": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination",
+        "pagelen": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination"
+      }
+    },
+    "bitbucket.list_tags": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/refs/tags",
+      "source": "bitbucket",
+      "specPaths": [
+        "/repositories/{workspace}/{repo_slug}/refs/tags"
+      ],
+      "queryKeys": [
+        "q",
+        "sort"
+      ],
+      "queryExceptions": {
+        "page": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination",
+        "pagelen": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination"
+      }
+    },
+    "bitbucket.list_workspace_members": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/!api/2.0/workspaces/{{workspace}}/members",
+      "source": "bitbucket",
+      "specPaths": [
+        "/workspaces/{workspace}/members"
+      ],
+      "queryKeys": [],
+      "queryExceptions": {
+        "page": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination",
+        "pagelen": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination"
+      }
+    },
+    "circleci.get_context": {
+      "origin": "https://app.circleci.com",
+      "method": "GET",
+      "endpoint": "/api/v2/context/{{context_id}}",
+      "source": "circleci",
+      "specPaths": [
+        "/context/{context_id}"
+      ],
+      "queryKeys": []
+    },
+    "circleci.get_current_user": {
+      "origin": "https://app.circleci.com",
+      "method": "GET",
+      "endpoint": "/api/v2/me",
+      "source": "circleci",
+      "specPaths": [
+        "/me"
+      ],
+      "queryKeys": []
+    },
+    "circleci.get_pipeline": {
+      "origin": "https://app.circleci.com",
+      "method": "GET",
+      "endpoint": "/api/v2/pipeline/{{pipeline_id}}",
+      "source": "circleci",
+      "specPaths": [
+        "/pipeline/{pipeline-id}"
+      ],
+      "queryKeys": []
+    },
+    "circleci.get_pipeline_config": {
+      "origin": "https://app.circleci.com",
+      "method": "GET",
+      "endpoint": "/api/v2/pipeline/{{pipeline_id}}/config",
+      "source": "circleci",
+      "specPaths": [
+        "/pipeline/{pipeline-id}/config"
+      ],
+      "queryKeys": []
+    },
+    "circleci.get_workflow": {
+      "origin": "https://app.circleci.com",
+      "method": "GET",
+      "endpoint": "/api/v2/workflow/{{workflow_id}}",
+      "source": "circleci",
+      "specPaths": [
+        "/workflow/{id}"
+      ],
+      "queryKeys": []
+    },
+    "clickhouse.get_organization": {
+      "origin": "https://console.clickhouse.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "clickhouse-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "get_organization"
+      }
+    },
+    "clickhouse.get_private_endpoint_config": {
+      "origin": "https://console.clickhouse.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "clickhouse-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "get_private_endpoint_config"
+      }
+    },
+    "clickhouse.get_scaling_limits": {
+      "origin": "https://console.clickhouse.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "clickhouse-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "get_scaling_limits"
+      }
+    },
+    "clickhouse.get_service": {
+      "origin": "https://console.clickhouse.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "clickhouse-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "get_service"
+      }
+    },
+    "clickhouse.get_status": {
+      "origin": "https://console.clickhouse.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "clickhouse-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "get_status"
+      }
+    },
+    "clickhouse.list_backups": {
+      "origin": "https://console.clickhouse.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "clickhouse-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "list_backups"
+      }
+    },
+    "clickhouse.list_organization_members": {
+      "origin": "https://console.clickhouse.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "clickhouse-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "list_organization_members"
+      }
+    },
+    "clickhouse.list_services": {
+      "origin": "https://console.clickhouse.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "clickhouse-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "list_services"
+      }
+    },
+    "clickhouse.query_metrics": {
+      "origin": "https://console.clickhouse.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "clickhouse-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "clickhouse",
+        "action": "query_metrics"
+      }
+    },
+    "cockroachdb.get_cluster": {
+      "origin": "https://cockroachlabs.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "cockroachdb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "get_cluster"
+      }
+    },
+    "cockroachdb.get_cluster_usage": {
+      "origin": "https://cockroachlabs.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "cockroachdb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "get_cluster_usage"
+      }
+    },
+    "cockroachdb.get_credit_trial_status": {
+      "origin": "https://cockroachlabs.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "cockroachdb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "get_credit_trial_status"
+      }
+    },
+    "cockroachdb.get_networking_config": {
+      "origin": "https://cockroachlabs.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "cockroachdb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "get_networking_config"
+      }
+    },
+    "cockroachdb.get_organization": {
+      "origin": "https://cockroachlabs.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "cockroachdb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "get_organization"
+      }
+    },
+    "cockroachdb.get_resource_count": {
+      "origin": "https://cockroachlabs.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "cockroachdb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "get_resource_count"
+      }
+    },
+    "cockroachdb.get_user_profile": {
+      "origin": "https://cockroachlabs.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "cockroachdb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "get_user_profile"
+      }
+    },
+    "cockroachdb.list_cluster_nodes": {
+      "origin": "https://cockroachlabs.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "cockroachdb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "list_cluster_nodes"
+      }
+    },
+    "cockroachdb.list_clusters": {
+      "origin": "https://cockroachlabs.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "cockroachdb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "list_clusters"
+      }
+    },
+    "cockroachdb.list_database_names": {
+      "origin": "https://cockroachlabs.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "cockroachdb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "list_database_names"
+      }
+    },
+    "cockroachdb.list_database_users": {
+      "origin": "https://cockroachlabs.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "cockroachdb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "list_database_users"
+      }
+    },
+    "cockroachdb.list_invoices": {
+      "origin": "https://cockroachlabs.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "cockroachdb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "list_invoices"
+      }
+    },
+    "cockroachdb.list_org_users": {
+      "origin": "https://cockroachlabs.cloud",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "cockroachdb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "cockroachdb",
+        "action": "list_org_users"
+      }
+    },
+    "confluence.get_space": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/wiki/api/v2/spaces/{{space_id}}",
+      "source": "confluence-v2",
+      "specPaths": [
+        "/spaces/{id}"
+      ],
+      "queryKeys": [
+        "description-format",
+        "include-icon",
+        "include-labels",
+        "include-operations",
+        "include-permissions",
+        "include-properties",
+        "include-role-assignments"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "confluence.list_comments": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/wiki/api/v2/pages/{{page_id}}/footer-comments",
+      "source": "confluence-v2",
+      "specPaths": [
+        "/pages/{id}/footer-comments"
+      ],
+      "queryKeys": [
+        "body-format",
+        "cursor",
+        "limit",
+        "sort",
+        "status"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "confluence.list_inline_comments": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/wiki/api/v2/pages/{{page_id}}/inline-comments",
+      "source": "confluence-v2",
+      "specPaths": [
+        "/pages/{id}/inline-comments"
+      ],
+      "queryKeys": [
+        "body-format",
+        "cursor",
+        "limit",
+        "resolution-status",
+        "sort",
+        "status"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "confluence.list_labels": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/wiki/api/v2/pages/{{page_id}}/labels",
+      "source": "confluence-v2",
+      "specPaths": [
+        "/pages/{id}/labels"
+      ],
+      "queryKeys": [
+        "cursor",
+        "limit",
+        "prefix",
+        "sort"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "confluence.list_page_attachments": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/wiki/api/v2/pages/{{page_id}}/attachments",
+      "source": "confluence-v2",
+      "specPaths": [
+        "/pages/{id}/attachments"
+      ],
+      "queryKeys": [
+        "cursor",
+        "filename",
+        "limit",
+        "mediaType",
+        "sort",
+        "status"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "confluence.list_page_versions": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/wiki/api/v2/pages/{{page_id}}/versions",
+      "source": "confluence-v2",
+      "specPaths": [
+        "/pages/{id}/versions"
+      ],
+      "queryKeys": [
+        "body-format",
+        "cursor",
+        "limit",
+        "sort"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "confluence.list_spaces": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/wiki/api/v2/spaces",
+      "source": "confluence-v2",
+      "specPaths": [
+        "/spaces"
+      ],
+      "queryKeys": [
+        "cursor",
+        "description-format",
+        "favorited-by",
+        "ids",
+        "include-icon",
+        "keys",
+        "labels",
+        "limit",
+        "not-favorited-by",
+        "sort",
+        "status",
+        "type"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "confluence.search": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/wiki/rest/api/search",
+      "source": "confluence-v1",
+      "specPaths": [
+        "/wiki/rest/api/search"
+      ],
+      "queryKeys": [
+        "_",
+        "cql",
+        "cqlcontext",
+        "cursor",
+        "excerpt",
+        "excludeCurrentSpaces",
+        "expand",
+        "includeArchivedSpaces",
+        "limit",
+        "next",
+        "prev",
+        "sitePermissionTypeFilter",
+        "start"
+      ],
+      "requiredQuery": [
+        "cql"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "datadog.get_dashboard": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/dashboard/{{dashboard_id}}",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/dashboard/{dashboard_id}"
+      ],
+      "queryKeys": []
+    },
+    "datadog.get_downtime": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v2/downtime/{{downtime_id}}",
+      "source": "datadog-v2",
+      "specPaths": [
+        "/api/v2/downtime/{downtime_id}"
+      ],
+      "queryKeys": [
+        "include",
+        "with_run_as"
+      ]
+    },
+    "datadog.get_host_info": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/hosts",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/hosts"
+      ],
+      "queryKeys": [
+        "count",
+        "filter",
+        "from",
+        "include_hosts_metadata",
+        "include_muted_hosts_data",
+        "sort_dir",
+        "sort_field",
+        "start"
+      ],
+      "fixedQuery": {
+        "count": "1"
+      }
+    },
+    "datadog.get_host_totals": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/hosts/totals",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/hosts/totals"
+      ],
+      "queryKeys": [
+        "from"
+      ]
+    },
+    "datadog.get_incident": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v2/incidents/{{incident_id}}",
+      "source": "datadog-v2",
+      "specPaths": [
+        "/api/v2/incidents/{incident_id}"
+      ],
+      "queryKeys": [
+        "include"
+      ]
+    },
+    "datadog.get_metric_metadata": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/metrics/{{metric_name}}",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/metrics/{metric_name}"
+      ],
+      "queryKeys": []
+    },
+    "datadog.get_monitor": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/monitor/{{monitor_id}}",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/monitor/{monitor_id}"
+      ],
+      "queryKeys": [
+        "group_states",
+        "with_assets",
+        "with_downtimes"
+      ]
+    },
+    "datadog.get_notebook": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/notebooks/{{notebook_id}}",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/notebooks/{notebook_id}"
+      ],
+      "queryKeys": []
+    },
+    "datadog.get_org_config": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v2/org_configs/{{config_name}}",
+      "source": "datadog-v2",
+      "specPaths": [
+        "/api/v2/org_configs/{org_config_name}"
+      ],
+      "queryKeys": []
+    },
+    "datadog.get_permissions": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v2/permissions",
+      "source": "datadog-v2",
+      "specPaths": [
+        "/api/v2/permissions"
+      ],
+      "queryKeys": [
+        "include_scopes"
+      ]
+    },
+    "datadog.get_service_definition": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v2/services/definitions/{{service_name}}",
+      "source": "datadog-v2",
+      "specPaths": [
+        "/api/v2/services/definitions/{service_name}"
+      ],
+      "queryKeys": [
+        "schema_version"
+      ]
+    },
+    "datadog.get_slo": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/slo/{{slo_id}}",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/slo/{slo_id}"
+      ],
+      "queryKeys": [
+        "with_configured_alert_ids"
+      ]
+    },
+    "datadog.get_slo_history": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/slo/{{slo_id}}/history",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/slo/{slo_id}/history"
+      ],
+      "queryKeys": [
+        "apply_correction",
+        "from_ts",
+        "target",
+        "to_ts"
+      ],
+      "requiredQuery": [
+        "from_ts",
+        "to_ts"
+      ]
+    },
+    "datadog.get_synthetics_results": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/synthetics/tests/{{public_id}}/results",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/synthetics/tests/{public_id}/results"
+      ],
+      "queryKeys": [
+        "from_ts",
+        "probe_dc",
+        "to_ts"
+      ]
+    },
+    "datadog.get_synthetics_test": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/synthetics/tests/{{public_id}}",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/synthetics/tests/{public_id}"
+      ],
+      "queryKeys": []
+    },
+    "datadog.get_usage_summary": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/usage/summary",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/usage/summary"
+      ],
+      "queryKeys": [
+        "end_month",
+        "include_connected_accounts",
+        "include_org_details",
+        "start_month"
+      ],
+      "requiredQuery": [
+        "start_month"
+      ]
+    },
+    "datadog.get_user": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v2/users/{{user_id}}",
+      "source": "datadog-v2",
+      "specPaths": [
+        "/api/v2/users/{user_id}"
+      ],
+      "queryKeys": []
+    },
+    "datadog.list_dashboards": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/dashboard",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/dashboard"
+      ],
+      "queryKeys": [
+        "count",
+        "filter[deleted]",
+        "filter[shared]",
+        "start"
+      ]
+    },
+    "datadog.list_host_tags": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/tags/hosts/{{host_name}}",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/tags/hosts/{host_name}"
+      ],
+      "queryKeys": [
+        "source"
+      ]
+    },
+    "datadog.list_hosts": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/hosts",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/hosts"
+      ],
+      "queryKeys": [
+        "count",
+        "filter",
+        "from",
+        "include_hosts_metadata",
+        "include_muted_hosts_data",
+        "sort_dir",
+        "sort_field",
+        "start"
+      ]
+    },
+    "datadog.list_incidents": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v2/incidents",
+      "source": "datadog-v2",
+      "specPaths": [
+        "/api/v2/incidents"
+      ],
+      "queryKeys": [
+        "include",
+        "page[offset]",
+        "page[size]"
+      ]
+    },
+    "datadog.list_monitors": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/monitor",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/monitor"
+      ],
+      "queryKeys": [
+        "group_states",
+        "id_offset",
+        "monitor_tags",
+        "name",
+        "page",
+        "page_size",
+        "tags",
+        "with_downtimes"
+      ]
+    },
+    "datadog.list_notebooks": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/notebooks",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/notebooks"
+      ],
+      "queryKeys": [
+        "author_handle",
+        "count",
+        "exclude_author_handle",
+        "include_cells",
+        "is_template",
+        "query",
+        "sort_dir",
+        "sort_field",
+        "start",
+        "type"
+      ]
+    },
+    "datadog.list_services": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v2/services/definitions",
+      "source": "datadog-v2",
+      "specPaths": [
+        "/api/v2/services/definitions"
+      ],
+      "queryKeys": [
+        "page[number]",
+        "page[size]",
+        "schema_version"
+      ]
+    },
+    "datadog.list_slo_corrections": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/slo/correction",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/slo/correction"
+      ],
+      "queryKeys": [
+        "limit",
+        "offset"
+      ]
+    },
+    "datadog.list_slos": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/slo",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/slo"
+      ],
+      "queryKeys": [
+        "ids",
+        "is_deleted",
+        "limit",
+        "metrics_query",
+        "offset",
+        "query",
+        "tags_query"
+      ]
+    },
+    "datadog.list_synthetics_tests": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/synthetics/tests",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/synthetics/tests"
+      ],
+      "queryKeys": [
+        "page_number",
+        "page_size"
+      ]
+    },
+    "datadog.list_teams": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v2/team",
+      "source": "datadog-v2",
+      "specPaths": [
+        "/api/v2/team"
+      ],
+      "queryKeys": [
+        "fields[team]",
+        "filter[keyword]",
+        "filter[me]",
+        "include",
+        "page[number]",
+        "page[size]",
+        "sort"
+      ]
+    },
+    "datadog.list_users": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v2/users",
+      "source": "datadog-v2",
+      "specPaths": [
+        "/api/v2/users"
+      ],
+      "queryKeys": [
+        "filter",
+        "filter[status]",
+        "page[number]",
+        "page[size]",
+        "sort",
+        "sort_dir"
+      ]
+    },
+    "datadog.query_metrics": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/query",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/query"
+      ],
+      "queryKeys": [
+        "from",
+        "query",
+        "to"
+      ],
+      "requiredQuery": [
+        "from",
+        "query",
+        "to"
+      ]
+    },
+    "datadog.search_monitors": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/monitor/search",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/monitor/search"
+      ],
+      "queryKeys": [
+        "page",
+        "per_page",
+        "query",
+        "sort"
+      ]
+    },
+    "datadog.search_notebooks": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/notebooks",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/notebooks"
+      ],
+      "queryKeys": [
+        "author_handle",
+        "count",
+        "exclude_author_handle",
+        "include_cells",
+        "is_template",
+        "query",
+        "sort_dir",
+        "sort_field",
+        "start",
+        "type"
+      ],
+      "fixedQuery": {
+        "sort_field": "modified",
+        "sort_dir": "desc"
+      }
+    },
+    "datadog.search_slos": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/slo",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/slo"
+      ],
+      "queryKeys": [
+        "ids",
+        "is_deleted",
+        "limit",
+        "metrics_query",
+        "offset",
+        "query",
+        "tags_query"
+      ]
+    },
+    "gcal.get_calendar": {
+      "origin": "https://calendar.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "get_calendar"
+      }
+    },
+    "gcal.get_colors": {
+      "origin": "https://calendar.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "get_colors"
+      }
+    },
+    "gcal.get_event": {
+      "origin": "https://calendar.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "get_event"
+      }
+    },
+    "gcal.get_setting": {
+      "origin": "https://calendar.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "get_setting"
+      }
+    },
+    "gcal.list_calendars": {
+      "origin": "https://calendar.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "list_calendars"
+      }
+    },
+    "gcal.list_event_instances": {
+      "origin": "https://calendar.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "list_event_instances"
+      }
+    },
+    "gcal.list_events": {
+      "origin": "https://calendar.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "list_events"
+      }
+    },
+    "gcal.list_settings": {
+      "origin": "https://calendar.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "list_settings"
+      }
+    },
+    "gcal.search_events": {
+      "origin": "https://calendar.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcal",
+        "action": "search_events"
+      }
+    },
+    "gcloud.get_billing_info": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_billing_info"
+      }
+    },
+    "gcloud.get_bucket": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_bucket"
+      }
+    },
+    "gcloud.get_cloud_run_service": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_cloud_run_service"
+      }
+    },
+    "gcloud.get_cluster": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_cluster"
+      }
+    },
+    "gcloud.get_current_project": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_current_project"
+      }
+    },
+    "gcloud.get_function": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_function"
+      }
+    },
+    "gcloud.get_instance": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_instance"
+      }
+    },
+    "gcloud.get_project": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_project"
+      }
+    },
+    "gcloud.get_sql_instance": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "get_sql_instance"
+      }
+    },
+    "gcloud.list_billing_accounts": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_billing_accounts"
+      }
+    },
+    "gcloud.list_buckets": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_buckets"
+      }
+    },
+    "gcloud.list_cloud_run_services": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_cloud_run_services"
+      }
+    },
+    "gcloud.list_clusters": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_clusters"
+      }
+    },
+    "gcloud.list_disks": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_disks"
+      }
+    },
+    "gcloud.list_enabled_services": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_enabled_services"
+      }
+    },
+    "gcloud.list_firewalls": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_firewalls"
+      }
+    },
+    "gcloud.list_functions": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_functions"
+      }
+    },
+    "gcloud.list_iam_roles": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_iam_roles"
+      }
+    },
+    "gcloud.list_instances": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_instances"
+      }
+    },
+    "gcloud.list_networks": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_networks"
+      }
+    },
+    "gcloud.list_objects": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_objects"
+      }
+    },
+    "gcloud.list_projects": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_projects"
+      }
+    },
+    "gcloud.list_service_accounts": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_service_accounts"
+      }
+    },
+    "gcloud.list_sql_instances": {
+      "origin": "https://console.cloud.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gcloud-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gcloud",
+        "action": "list_sql_instances"
+      }
+    },
+    "gitlab.get_file_content": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}/repository/files/{{file_path}}",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects/{id}/repository/files/{file_path}"
+      ],
+      "queryKeys": [
+        "ref"
+      ],
+      "requiredQuery": [
+        "ref"
+      ]
+    },
     "gitlab.get_merge_request": {
       "origin": "https://gitlab.com",
       "method": "GET",
@@ -544,6 +2408,350 @@
         "with_programming_language"
       ]
     },
+    "glama.get_chat_session": {
+      "origin": "https://glama.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "glama-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "glama",
+        "action": "get_chat_session"
+      }
+    },
+    "glama.get_current_user": {
+      "origin": "https://glama.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "glama-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "glama",
+        "action": "get_current_user"
+      }
+    },
+    "glama.get_server": {
+      "origin": "https://glama.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "glama-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "glama",
+        "action": "get_server"
+      }
+    },
+    "glama.get_server_score": {
+      "origin": "https://glama.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "glama-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "glama",
+        "action": "get_server_score"
+      }
+    },
+    "glama.list_available_models": {
+      "origin": "https://glama.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "glama-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_available_models"
+      }
+    },
+    "glama.list_gateway_models": {
+      "origin": "https://glama.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "glama-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_gateway_models"
+      }
+    },
+    "glama.list_mcp_clients": {
+      "origin": "https://glama.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "glama-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_mcp_clients"
+      }
+    },
+    "glama.list_popular_servers": {
+      "origin": "https://glama.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "glama-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_popular_servers"
+      }
+    },
+    "glama.list_projects": {
+      "origin": "https://glama.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "glama-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_projects"
+      }
+    },
+    "glama.list_recent_chats": {
+      "origin": "https://glama.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "glama-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_recent_chats"
+      }
+    },
+    "glama.list_server_categories": {
+      "origin": "https://glama.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "glama-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_server_categories"
+      }
+    },
+    "glama.list_server_tools": {
+      "origin": "https://glama.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "glama-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_server_tools"
+      }
+    },
+    "glama.list_servers_by_category": {
+      "origin": "https://glama.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "glama-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "glama",
+        "action": "list_servers_by_category"
+      }
+    },
+    "glama.search_servers": {
+      "origin": "https://glama.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "glama-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "glama",
+        "action": "search_servers"
+      }
+    },
+    "glama.search_tools": {
+      "origin": "https://glama.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "glama-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "glama",
+        "action": "search_tools"
+      }
+    },
+    "gmaps.get_current_view": {
+      "origin": "https://www.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gmaps-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "get_current_view"
+      }
+    },
+    "gmaps.get_directions_info": {
+      "origin": "https://www.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gmaps-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "get_directions_info"
+      }
+    },
+    "jira.get_issue": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}",
+      "source": "jira",
+      "specPaths": [
+        "/rest/api/3/issue/{issueIdOrKey}"
+      ],
+      "queryKeys": [
+        "expand",
+        "failFast",
+        "fields",
+        "fieldsByKeys",
+        "properties",
+        "updateHistory"
+      ],
+      "tenantFamily": "atlassian.net",
+      "fixedQuery": {
+        "fields": "summary,status,assignee,priority,issuetype,created,updated,project,description,labels,reporter"
+      }
+    },
+    "jira.get_myself": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/rest/api/3/myself",
+      "source": "jira",
+      "specPaths": [
+        "/rest/api/3/myself"
+      ],
+      "queryKeys": [
+        "expand"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "jira.get_project": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/rest/api/3/project/{{project_key}}",
+      "source": "jira",
+      "specPaths": [
+        "/rest/api/3/project/{projectIdOrKey}"
+      ],
+      "queryKeys": [
+        "expand",
+        "properties"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "jira.get_transitions": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}/transitions",
+      "source": "jira",
+      "specPaths": [
+        "/rest/api/3/issue/{issueIdOrKey}/transitions"
+      ],
+      "queryKeys": [
+        "expand",
+        "includeUnavailableTransitions",
+        "skipRemoteOnlyCondition",
+        "sortByOpsBarAndStatus",
+        "transitionId"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "jira.list_boards": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/rest/agile/1.0/board",
+      "source": "jira-software",
+      "specPaths": [
+        "/rest/agile/1.0/board"
+      ],
+      "queryKeys": [
+        "accountIdLocation",
+        "expand",
+        "filterId",
+        "includePrivate",
+        "maxResults",
+        "name",
+        "negateLocationFiltering",
+        "orderBy",
+        "projectKeyOrId",
+        "projectLocation",
+        "projectTypeLocation",
+        "startAt",
+        "type"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "jira.list_comments": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/rest/api/3/issue/{{issue_key}}/comment",
+      "source": "jira",
+      "specPaths": [
+        "/rest/api/3/issue/{issueIdOrKey}/comment"
+      ],
+      "queryKeys": [
+        "expand",
+        "maxResults",
+        "orderBy",
+        "startAt"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "jira.list_issue_types": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/rest/api/3/issuetype",
+      "source": "jira",
+      "specPaths": [
+        "/rest/api/3/issuetype"
+      ],
+      "queryKeys": [],
+      "tenantFamily": "atlassian.net"
+    },
+    "jira.list_projects": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/rest/api/3/project/search",
+      "source": "jira",
+      "specPaths": [
+        "/rest/api/3/project/search"
+      ],
+      "queryKeys": [
+        "action",
+        "categoryId",
+        "expand",
+        "id",
+        "keys",
+        "maxResults",
+        "orderBy",
+        "properties",
+        "propertyQuery",
+        "query",
+        "startAt",
+        "status",
+        "typeKey"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "jira.list_sprints": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/rest/agile/1.0/board/{{board_id}}/sprint",
+      "source": "jira-software",
+      "specPaths": [
+        "/rest/agile/1.0/board/{boardId}/sprint"
+      ],
+      "queryKeys": [
+        "maxResults",
+        "startAt",
+        "state"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
     "jira.search_issues": {
       "origin": "https://example.atlassian.net",
       "method": "GET",
@@ -563,7 +2771,37 @@
         "nextPageToken",
         "properties",
         "reconcileIssues"
-      ]
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "jira.search_users": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/rest/api/3/user/search",
+      "source": "jira",
+      "specPaths": [
+        "/rest/api/3/user/search"
+      ],
+      "queryKeys": [
+        "accountId",
+        "maxResults",
+        "property",
+        "query",
+        "startAt",
+        "username"
+      ],
+      "tenantFamily": "atlassian.net"
+    },
+    "minimax.get_current_user": {
+      "origin": "https://agent.minimax.io",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "minimax-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "minimax",
+        "action": "get_current_user"
+      }
     },
     "netlify.get_account": {
       "origin": "https://app.netlify.com",
@@ -767,6 +3005,655 @@
       "graphql": {
         "operationName": "NewRelicOrganization",
         "query": "query NewRelicOrganization { actor { organization { id name } } }"
+      }
+    },
+    "steam.get_current_user": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "steam-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "steam",
+        "action": "get_current_user"
+      }
+    },
+    "supabase.generate_types": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "generate_types"
+      }
+    },
+    "supabase.get_api_keys": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_api_keys"
+      }
+    },
+    "supabase.get_function": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_function"
+      }
+    },
+    "supabase.get_organization": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_organization"
+      }
+    },
+    "supabase.get_performance_advisors": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_performance_advisors"
+      }
+    },
+    "supabase.get_postgrest_config": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_postgrest_config"
+      }
+    },
+    "supabase.get_project": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_project"
+      }
+    },
+    "supabase.get_project_health": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_project_health"
+      }
+    },
+    "supabase.get_project_logs": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_project_logs"
+      }
+    },
+    "supabase.get_security_advisors": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "get_security_advisors"
+      }
+    },
+    "supabase.list_backups": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_backups"
+      }
+    },
+    "supabase.list_buckets": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_buckets"
+      }
+    },
+    "supabase.list_functions": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_functions"
+      }
+    },
+    "supabase.list_migrations": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_migrations"
+      }
+    },
+    "supabase.list_organization_members": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_organization_members"
+      }
+    },
+    "supabase.list_organizations": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_organizations"
+      }
+    },
+    "supabase.list_projects": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_projects"
+      }
+    },
+    "supabase.list_secrets": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_secrets"
+      }
+    },
+    "supabase.list_sql_snippets": {
+      "origin": "https://supabase.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "supabase-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "supabase",
+        "action": "list_sql_snippets"
+      }
+    },
+    "telegram.get_chat_info": {
+      "origin": "https://web.telegram.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "telegram-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "get_chat_info"
+      }
+    },
+    "telegram.get_chat_members": {
+      "origin": "https://web.telegram.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "telegram-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "get_chat_members"
+      }
+    },
+    "telegram.get_conversation": {
+      "origin": "https://web.telegram.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "telegram-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "get_conversation"
+      }
+    },
+    "telegram.get_current_user": {
+      "origin": "https://web.telegram.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "telegram-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "get_current_user"
+      }
+    },
+    "telegram.get_messages": {
+      "origin": "https://web.telegram.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "telegram-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "get_messages"
+      }
+    },
+    "telegram.get_user": {
+      "origin": "https://web.telegram.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "telegram-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "get_user"
+      }
+    },
+    "telegram.get_user_profile": {
+      "origin": "https://web.telegram.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "telegram-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "get_user_profile"
+      }
+    },
+    "telegram.list_contacts": {
+      "origin": "https://web.telegram.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "telegram-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "list_contacts"
+      }
+    },
+    "telegram.list_conversations": {
+      "origin": "https://web.telegram.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "telegram-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "list_conversations"
+      }
+    },
+    "telegram.resolve_username": {
+      "origin": "https://web.telegram.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "telegram-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "resolve_username"
+      }
+    },
+    "telegram.search_contacts": {
+      "origin": "https://web.telegram.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "telegram-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "search_contacts"
+      }
+    },
+    "telegram.search_messages": {
+      "origin": "https://web.telegram.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "telegram-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "telegram",
+        "action": "search_messages"
+      }
+    },
+    "twitch.get_channel_emotes": {
+      "origin": "https://www.twitch.tv",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "twitch-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_channel_emotes"
+      }
+    },
+    "twitch.get_current_user": {
+      "origin": "https://www.twitch.tv",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "twitch-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_current_user"
+      }
+    },
+    "twitch.get_game": {
+      "origin": "https://www.twitch.tv",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "twitch-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_game"
+      }
+    },
+    "twitch.get_game_clips": {
+      "origin": "https://www.twitch.tv",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "twitch-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_game_clips"
+      }
+    },
+    "twitch.get_stream": {
+      "origin": "https://www.twitch.tv",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "twitch-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_stream"
+      }
+    },
+    "twitch.get_streams_by_game": {
+      "origin": "https://www.twitch.tv",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "twitch-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_streams_by_game"
+      }
+    },
+    "twitch.get_top_games": {
+      "origin": "https://www.twitch.tv",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "twitch-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_top_games"
+      }
+    },
+    "twitch.get_top_streams": {
+      "origin": "https://www.twitch.tv",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "twitch-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_top_streams"
+      }
+    },
+    "twitch.get_user_clips": {
+      "origin": "https://www.twitch.tv",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "twitch-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_user_clips"
+      }
+    },
+    "twitch.get_user_profile": {
+      "origin": "https://www.twitch.tv",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "twitch-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_user_profile"
+      }
+    },
+    "twitch.get_user_videos": {
+      "origin": "https://www.twitch.tv",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "twitch-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_user_videos"
+      }
+    },
+    "twitch.get_video": {
+      "origin": "https://www.twitch.tv",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "twitch-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "get_video"
+      }
+    },
+    "twitch.search_categories": {
+      "origin": "https://www.twitch.tv",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "twitch-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "search_categories"
+      }
+    },
+    "twitch.search_channels": {
+      "origin": "https://www.twitch.tv",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "twitch-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "twitch",
+        "action": "search_channels"
+      }
+    },
+    "vercel.get_deployment": {
+      "origin": "https://vercel.com",
+      "method": "GET",
+      "endpoint": "/api/v13/deployments/{{deployment_id}}",
+      "source": "vercel",
+      "specPaths": [
+        "/v13/deployments/{idOrUrl}"
+      ],
+      "queryKeys": [
+        "slug",
+        "teamId",
+        "withGitRepoInfo"
+      ]
+    },
+    "vercel.get_project": {
+      "origin": "https://vercel.com",
+      "method": "GET",
+      "endpoint": "/api/v9/projects/{{project}}",
+      "source": "vercel",
+      "specPaths": [
+        "/v9/projects/{idOrName}"
+      ],
+      "queryKeys": [
+        "rollbackInfo",
+        "slug",
+        "teamId"
+      ]
+    },
+    "vercel.list_domains": {
+      "origin": "https://vercel.com",
+      "method": "GET",
+      "endpoint": "/api/v9/projects/{{project}}/domains",
+      "source": "vercel",
+      "specPaths": [
+        "/v9/projects/{idOrName}/domains"
+      ],
+      "queryKeys": [
+        "customEnvironmentId",
+        "gitBranch",
+        "limit",
+        "order",
+        "production",
+        "redirect",
+        "redirects",
+        "since",
+        "slug",
+        "target",
+        "teamId",
+        "until",
+        "verified"
+      ]
+    },
+    "vercel.list_teams": {
+      "origin": "https://vercel.com",
+      "method": "GET",
+      "endpoint": "/api/v2/teams",
+      "source": "vercel",
+      "specPaths": [
+        "/v2/teams"
+      ],
+      "queryKeys": [
+        "limit",
+        "since",
+        "until"
+      ]
+    },
+    "whatsapp.get_chat": {
+      "origin": "https://web.whatsapp.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "whatsapp-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "whatsapp",
+        "action": "get_chat"
+      }
+    },
+    "whatsapp.get_contact": {
+      "origin": "https://web.whatsapp.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "whatsapp-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "whatsapp",
+        "action": "get_contact"
+      }
+    },
+    "whatsapp.get_current_user": {
+      "origin": "https://web.whatsapp.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "whatsapp-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "whatsapp",
+        "action": "get_current_user"
+      }
+    },
+    "whatsapp.get_group_invite_link": {
+      "origin": "https://web.whatsapp.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "whatsapp-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "whatsapp",
+        "action": "get_group_invite_link"
+      }
+    },
+    "whatsapp.list_chats": {
+      "origin": "https://web.whatsapp.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "whatsapp-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "whatsapp",
+        "action": "list_chats"
+      }
+    },
+    "whatsapp.list_contacts": {
+      "origin": "https://web.whatsapp.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "whatsapp-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "whatsapp",
+        "action": "list_contacts"
+      }
+    },
+    "whatsapp.list_messages": {
+      "origin": "https://web.whatsapp.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "whatsapp-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "whatsapp",
+        "action": "list_messages"
       }
     },
     "wikipedia.compare_revisions": {

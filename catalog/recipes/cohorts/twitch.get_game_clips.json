@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 3,
+  "id": "twitch.get_game_clips",
+  "origin": "https://www.twitch.tv",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Game or category name"
+      },
+      "period": {
+        "type": "string",
+        "enum": [
+          "LAST_DAY",
+          "LAST_WEEK",
+          "LAST_MONTH",
+          "ALL_TIME"
+        ],
+        "description": "Clip time period"
+      },
+      "first": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 25,
+        "description": "Number of clips to return"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "name"
+    ]
+  },
+  "pageRead": {
+    "namespace": "twitch",
+    "action": "get_game_clips"
+  }
+}

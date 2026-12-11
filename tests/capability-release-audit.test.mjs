@@ -52,6 +52,8 @@ test('offline conformance detects vendor endpoint, query-name, and GraphQL chang
   const failures = verifyRecipeContracts([broken], descriptors, manifest, subset);
   assert.match(failures.join('\n'), /endpoint differs/);
   assert.match(failures.join('\n'), /query names differ/);
+  assert.match(verifyRecipeContracts([{ ...recipe, tenantFamily: undefined }], descriptors, manifest, subset).join('\n'),
+    /tenant.*differs/);
 
   const org = readJson('catalog/recipes/cohorts/newrelic.get_organization.json');
   const orgManifest = { cohorts: [{ id: 'approved-post', enabled: true, operations: [org.id] }] };
@@ -139,7 +141,7 @@ test('migration audit requires current build and recipe tier for retirement', ()
   const audit = buildMigrationAudit({
     baseline, manifest, readiness, verification, evidence, legacyHandlers: new Set(operations),
     inventory: { apps: [{ app: 'demo', services: ['example.com'] }], publicCases: [], accountCases: [] },
-    now: Date.parse(later)
+    compilerResults: [{ slug: 'demo.disabled', status: 'candidate' }], now: Date.parse(later)
   });
   assert.deepEqual(audit.operations.map(row => row.browserStatus), [
     'stale-evidence', 'pending-authorized-origin', 'verified', 'not-invocable',
@@ -148,6 +150,8 @@ test('migration audit requires current build and recipe tier for retirement', ()
   assert.deepEqual(audit.operations.filter(row => row.retirementEligible).map(row => row.slug), ['demo.active']);
   assert.equal(audit.totals.activeRecipesWithParity, 4);
   assert.equal(audit.totals.targetMet, false);
+  assert.equal(audit.totals.remainingToTarget, 1);
+  assert.equal(audit.operations.find(row => row.slug === 'demo.disabled').migrationStatus, 'rolled-back');
   assert.equal(audit.totals.repeatedVerifiedReadOperations, 1);
   assert.equal(audit.baseline.targetCount, 5);
   assert.equal(audit.totals.pendingAuthorizedReads, 2);

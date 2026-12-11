@@ -174,12 +174,16 @@ function makeCtx(responseForSpec) {
 
   const readiness = await import(pathToFileURL(REPORT_PATH).href);
   const report = readiness.reportReadiness(require(CATALOG_PATH));
+  const legacyReads = new Set([
+    'confluence.get_page', 'confluence.get_page_children', 'confluence.get_user_profile',
+    'confluence.list_comment_replies', 'confluence.list_pages'
+  ]);
   const readyFailures = READ_SLUGS.filter(function(slug) {
     const row = bySlug(report.rows, slug);
-    return !row || row.readiness !== 't1-ready' || row.resolvedTier !== 'T1a';
+    return !row || row.readiness !== 't1-ready' || row.resolvedTier !== (legacyReads.has(slug) ? 'T1a' : 'T1b');
   });
   check(readyFailures.length === 0,
-    'Confluence read rows resolve t1-ready T1a' +
+    'Confluence reads resolve with their expected handler or recipe tier' +
     (readyFailures.length ? ': ' + readyFailures.join(', ') : ''));
 
   const guardedFailures = GUARDED_SLUGS.filter(function(slug) {

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 3,
+  "id": "azure.list_resource_groups",
+  "origin": "https://portal.azure.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "subscription_id": {
+        "type": "string",
+        "description": "Subscription ID (GUID)"
+      },
+      "filter": {
+        "type": "string",
+        "description": "OData filter expression"
+      },
+      "top": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Maximum number of results to return"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "subscription_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "azure",
+    "action": "list_resource_groups"
+  }
+}

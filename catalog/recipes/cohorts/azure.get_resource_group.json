@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "azure.get_resource_group",
+  "origin": "https://portal.azure.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "subscription_id": {
+        "type": "string",
+        "description": "Subscription ID (GUID)"
+      },
+      "resource_group_name": {
+        "type": "string",
+        "description": "Resource group name"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "subscription_id",
+      "resource_group_name"
+    ]
+  },
+  "pageRead": {
+    "namespace": "azure",
+    "action": "get_resource_group"
+  }
+}

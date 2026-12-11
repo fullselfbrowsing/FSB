@@ -1,21 +1,9 @@
 (function (global) {
   'use strict';
 
-  /**
-   * Twilio Console guarded head.
-   *
-   * The only executable read here is the source-proven project-info probe at
-   * www.twilio.com/console/api/v2/projects/info. That response can include an
-   * credential carrier used by the vendored OpenTabs runtime for separate-origin
-   * REST replay; this handler deliberately drops that value and returns only
-   * account identity fields. REST reads that require Twilio product API origins
-   * remain in the discovery tail until a reviewed cross-origin bridge exists.
-   * Mutating/destructive rows are registered as guarded fail-closed handlers.
-   */
-
-  var TWILIO_ORIGIN = 'https://www.twilio.com';
-  var TWILIO_SERVICE = 'www.twilio.com';
-  var PROJECT_INFO_URL = TWILIO_ORIGIN + '/console/api/v2/projects/info';
+  // The Console requires a reviewed account read before transport can be enabled.
+  var TWILIO_ORIGIN = 'https://console.twilio.com';
+  var TWILIO_SERVICE = 'console.twilio.com';
 
   var EMPTY_PARAMS = { type: 'object', properties: {}, additionalProperties: false };
   var FRIENDLY_NAME_PARAMS = schema({
@@ -100,46 +88,13 @@
     });
   }
 
-  function buildProjectInfoSpec() {
-    return {
-      url: PROJECT_INFO_URL,
-      method: 'GET',
-      headers: { 'Accept': 'application/json' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: TWILIO_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function sanitizeProjectInfo(result) {
-    if (!result || result.success !== true) { return result; }
-    var data = result.data;
-    var sid = data && typeof data === 'object' && !Array.isArray(data)
-      ? (data.projectSid || data.accountSid || data.sid)
-      : '';
-    if (typeof sid !== 'string' || !sid) {
-      return fallback('twilio.get_current_user', 'twilio-project-info-shape-mismatch');
-    }
-    return {
-      success: true,
-      status: result.status,
-      data: {
-        accountSid: sid,
-        account: { sid: sid },
-        project: { sid: sid }
-      }
-    };
-  }
-
   function guarded(slug, sideEffectClass, params, reason) {
     return {
       tier: 'T1a',
       origin: TWILIO_ORIGIN,
       sideEffectClass: sideEffectClass,
       params: params,
-      async handle(args, ctx) {
+      async handle() {
         return fallback(slug, reason);
       }
     };
@@ -151,12 +106,9 @@
       origin: TWILIO_ORIGIN,
       sideEffectClass: 'read',
       params: EMPTY_PARAMS,
-      async handle(args, ctx) {
-        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-          return fallback('twilio.get_current_user', 'twilio-execute-bound-spec-unavailable');
-        }
-        var res = await ctx.executeBoundSpec(buildProjectInfoSpec(), ctx.tabId);
-        return sanitizeProjectInfo(res);
+      executionAvailable: false,
+      async handle() {
+        return fallback('twilio.get_current_user', 'twilio-console-read-transport-unconfirmed');
       }
     },
 

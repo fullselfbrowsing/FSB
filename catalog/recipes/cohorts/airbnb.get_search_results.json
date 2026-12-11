@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "airbnb.get_search_results",
+  "origin": "https://www.airbnb.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "airbnb",
+    "action": "get_search_results"
+  }
+}

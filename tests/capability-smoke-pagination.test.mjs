@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { paginationCase, runInWorker } from '../scripts/capability-smoke.mjs';
+import { bitbucketPaginationCase, paginationCase, runInWorker } from '../scripts/capability-smoke.mjs';
 
 const workspace = '1234567890123456789';
 const asana = paginationCase('--asana-pilot', workspace);
@@ -100,6 +100,28 @@ test('Jira continues to send the cursor as next_page_token and honors is_last', 
   const last = await simulateWorker(jira, [record('DEMO-1', cursor, true)]);
   assert.equal(last.verdict.outcome, 'second-page-unavailable');
   assert.equal(last.calls.length, 1);
+});
+
+test('Bitbucket preserves the query and sends both pagination values for a distinct second file', async () => {
+  const params = { workspace: 'fixture-team', search_query: 'private query' };
+  const entry = bitbucketPaginationCase(params);
+  assert.equal(entry.url, 'https://bitbucket.org');
+  assert.equal(bitbucketPaginationCase({ ...params, workspace: 'evil.example/team' }), null);
+  assert.equal(bitbucketPaginationCase({ ...params, next_cursor: cursor }), null);
+  const row = (path, fields) => ({
+    success: true, tier: 'T1a', data: { matched_files: [{ path }], ...fields }
+  });
+  const first = row('fixtures/one.js', { next_cursor: cursor, request_id: 'fixture-request', has_more: true });
+  const second = row('fixtures/two.js', { has_more: false });
+  const completed = await simulateWorker(entry, [first, second]);
+  assert.deepEqual(completed.verdict, { tier: 'T1a', outcome: 'pass' });
+  assert.deepEqual(completed.calls[1].params, {
+    ...params, pagelen: 1, request_id: 'fixture-request', next_cursor: cursor
+  });
+  assert.doesNotMatch(JSON.stringify(completed.verdict), /fixture|private|opaque/);
+  const missingPair = await simulateWorker(entry, [row('fixtures/one.js', { next_cursor: cursor, has_more: true })]);
+  assert.equal(missingPair.verdict.outcome, 'second-page-unavailable');
+  assert.equal(missingPair.calls.length, 1);
 });
 
 test('the CLI rejects a noninteractive Asana run without printing its workspace argument', () => {

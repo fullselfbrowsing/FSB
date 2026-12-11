@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 3,
+  "id": "clickhouse.query_metrics",
+  "origin": "https://console.clickhouse.cloud",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "service_id": {
+        "type": "string",
+        "description": "Service UUID"
+      },
+      "metric_type": {
+        "type": "string",
+        "enum": [
+          "ALLOCATED_MEMORY",
+          "CPU_USAGE",
+          "MEMORY_USAGE",
+          "QUERIES_PER_SECOND"
+        ],
+        "description": "Metric type to query"
+      },
+      "time_period": {
+        "type": "string",
+        "enum": [
+          "LAST_HOUR",
+          "LAST_DAY",
+          "LAST_WEEK",
+          "LAST_MONTH"
+        ],
+        "description": "Time period (default LAST_HOUR)"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "service_id",
+      "metric_type"
+    ]
+  },
+  "pageRead": {
+    "namespace": "clickhouse",
+    "action": "query_metrics"
+  }
+}

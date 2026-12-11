@@ -43,12 +43,23 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const reviewedException = evidence.kind === 'reviewed-handler'
       && /^catalog\/handlers\/[a-z0-9_-]+\.js$/.test(evidence.path) && typeof evidence.note === 'string' && evidence.note.trim();
     if (!pinnedSpec && !reviewedException) failures.push(slug + ': vendor source or reviewed exception is incomplete');
-    if (recipe.origin !== contract.origin || recipe.method !== contract.method || recipe.endpoint !== contract.endpoint) {
-      failures.push(slug + ': origin, method or endpoint differs from the reviewed route');
+    if (recipe.origin !== contract.origin || recipe.method !== contract.method || recipe.endpoint !== contract.endpoint
+      || recipe.tenantFamily !== contract.tenantFamily) {
+      failures.push(slug + ': origin, tenant, method or endpoint differs from the reviewed route');
+    }
+    if (!isDeepStrictEqual(recipe.pageRead, contract.pageRead) || (recipe.pageRead
+      && (!reviewedException || recipe.id !== recipe.pageRead.namespace + '.' + recipe.pageRead.action
+        || recipe.method !== 'GET' || recipe.authStrategy !== 'none' || recipe.request))) {
+      failures.push(slug + ': page read differs from the reviewed action');
     }
     const request = recipe.request || {};
     const query = request.query || {};
-    if (!Array.isArray(contract.queryKeys) || Object.keys(query).some(key => !contract.queryKeys.includes(key))
+    const exceptions = Object.entries(contract.queryExceptions || {});
+    if (exceptions.some(([key, reason]) => !Object.hasOwn(query, key) || typeof reason !== 'string' || !/https:\/\/\S+/.test(reason))) {
+      failures.push(slug + ': query exceptions need a used parameter and a documented reason');
+    }
+    if (!Array.isArray(contract.queryKeys) || Object.keys(query).some(key => !contract.queryKeys.includes(key)
+      && !Object.hasOwn(contract.queryExceptions || {}, key))
       || (contract.requiredQuery || []).some(key => !Object.hasOwn(query, key))) {
       failures.push(slug + ': query names differ from the reviewed contract');
     }

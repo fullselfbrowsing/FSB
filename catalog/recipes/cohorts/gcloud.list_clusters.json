@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "gcloud.list_clusters",
+  "origin": "https://console.cloud.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gcloud",
+    "action": "list_clusters"
+  }
+}

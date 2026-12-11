@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "twitch.search_categories",
+  "origin": "https://www.twitch.tv",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search query text"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "pageRead": {
+    "namespace": "twitch",
+    "action": "search_categories"
+  }
+}

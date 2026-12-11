@@ -231,6 +231,20 @@ function mockResponse(data, status) {
         && decodeURIComponent(edgeUrl).indexOf('edge_logs') === -1,
       'Supabase edge-functions logs read Edge Function console output (function_logs)');
 
+    const workingFetch = globalThis.fetch;
+    for (const body of [{ message: 'Log query failed' }, { result: [], error: 'Log query failed' }, { result: [] }]) {
+      globalThis.fetch = async () => mockResponse(body, 200);
+      const response = await fetchMod.capabilityPageReadInPage({
+        origin: 'https://supabase.com', namespace: 'supabase', action: 'get_project_logs',
+        args: { ref: 'abcdefghijklmnopqrst', source: 'postgres' },
+      });
+      check(Array.isArray(body.result) && !body.error
+        ? response.success === true && response.data.logs.length === 0
+        : response.success === false && response.code === 'RECIPE_RESPONSE_SHAPE_INVALID',
+      'Supabase distinguishes a valid empty log page from an HTTP 200 error');
+    }
+    globalThis.fetch = workingFetch;
+
     const fetchCountBeforeBadSource = fetchCalls.length;
     const badSource = await fetchMod.capabilityPageReadInPage({
       origin: 'https://supabase.com',
@@ -256,9 +270,9 @@ function mockResponse(data, status) {
   for (const slug of READ_SLUGS) {
     const row = bySlug(report.rows, slug);
     check(row && row.readiness === 't1-ready'
-        && row.resolvedTier === 'T1a'
-        && row.hasHandlerProof === true,
-      slug + ' is t1-ready with handler proof');
+        && row.resolvedTier === 'T1b'
+        && row.hasRecipeProof === true,
+      slug + ' is t1-ready with recipe proof');
   }
   for (const slug of GUARDED_SLUGS) {
     const row = bySlug(report.rows, slug);

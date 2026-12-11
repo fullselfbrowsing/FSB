@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.search_slos",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v1/slo",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "description": "SLO search query"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum results",
+        "default": 25
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "request": {
+    "query": {
+      "query": "{{query}}",
+      "limit": "{{limit}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+}

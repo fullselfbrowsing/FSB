@@ -133,7 +133,7 @@
   }
 
   function parseJsonText(text) {
-    var s = decodeEntities(text).trim();
+    var s = text.trim();
     if (!s || (s.charAt(0) !== '{' && s.charAt(0) !== '[')) { return null; }
     try { return JSON.parse(s); } catch (e) { return null; }
   }
@@ -365,7 +365,6 @@
         for (var i = 0; i < products.length; i++) {
           if (products[i].tcin === tcin) { found = products[i]; break; }
         }
-        if (!found && products.length) { found = products[0]; }
         if (!found) { return fallback('target.get_product', 'target-public-html-shape-mismatch'); }
         return {
           success: true,

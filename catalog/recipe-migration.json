@@ -55,6 +55,7 @@
       "id": "gitlab-reads",
       "enabled": true,
       "operations": [
+        "gitlab.get_file_content",
         "gitlab.get_merge_request",
         "gitlab.get_project",
         "gitlab.list_branches",
@@ -89,7 +90,350 @@
     {
       "id": "reviewed-post-reads",
       "enabled": true,
-      "operations": ["newrelic.get_organization"]
+      "operations": [
+        "newrelic.get_organization"
+      ]
+    },
+    {
+      "id": "bitbucket-reads",
+      "enabled": true,
+      "operations": [
+        "bitbucket.get_commit",
+        "bitbucket.get_pipeline",
+        "bitbucket.get_pull_request",
+        "bitbucket.get_repository",
+        "bitbucket.get_user_profile",
+        "bitbucket.list_branches",
+        "bitbucket.list_commits",
+        "bitbucket.list_pipeline_steps",
+        "bitbucket.list_pipelines",
+        "bitbucket.list_pr_comments",
+        "bitbucket.list_pull_requests",
+        "bitbucket.list_repositories",
+        "bitbucket.list_tags",
+        "bitbucket.list_workspace_members"
+      ]
+    },
+    {
+      "id": "circleci-reads",
+      "enabled": true,
+      "operations": [
+        "circleci.get_context",
+        "circleci.get_current_user",
+        "circleci.get_pipeline",
+        "circleci.get_pipeline_config",
+        "circleci.get_workflow"
+      ]
+    },
+    {
+      "id": "confluence-reads",
+      "enabled": true,
+      "operations": [
+        "confluence.get_space",
+        "confluence.list_comments",
+        "confluence.list_inline_comments",
+        "confluence.list_labels",
+        "confluence.list_page_attachments",
+        "confluence.list_page_versions",
+        "confluence.list_spaces",
+        "confluence.search"
+      ]
+    },
+    {
+      "id": "datadog-reads",
+      "enabled": true,
+      "operations": [
+        "datadog.get_dashboard",
+        "datadog.get_downtime",
+        "datadog.get_host_info",
+        "datadog.get_host_totals",
+        "datadog.get_incident",
+        "datadog.get_metric_metadata",
+        "datadog.get_monitor",
+        "datadog.get_notebook",
+        "datadog.get_org_config",
+        "datadog.get_permissions",
+        "datadog.get_service_definition",
+        "datadog.get_slo",
+        "datadog.get_slo_history",
+        "datadog.get_synthetics_results",
+        "datadog.get_synthetics_test",
+        "datadog.get_usage_summary",
+        "datadog.get_user",
+        "datadog.list_dashboards",
+        "datadog.list_host_tags",
+        "datadog.list_hosts",
+        "datadog.list_incidents",
+        "datadog.list_monitors",
+        "datadog.list_notebooks",
+        "datadog.list_services",
+        "datadog.list_slo_corrections",
+        "datadog.list_slos",
+        "datadog.list_synthetics_tests",
+        "datadog.list_teams",
+        "datadog.list_users",
+        "datadog.query_metrics",
+        "datadog.search_monitors",
+        "datadog.search_notebooks",
+        "datadog.search_slos"
+      ]
+    },
+    {
+      "id": "jira-reads",
+      "enabled": true,
+      "operations": [
+        "jira.get_issue",
+        "jira.get_myself",
+        "jira.get_project",
+        "jira.get_transitions",
+        "jira.list_boards",
+        "jira.list_comments",
+        "jira.list_issue_types",
+        "jira.list_projects",
+        "jira.list_sprints",
+        "jira.search_users"
+      ]
+    },
+    {
+      "id": "vercel-reads",
+      "enabled": true,
+      "operations": [
+        "vercel.get_deployment",
+        "vercel.get_project",
+        "vercel.list_domains",
+        "vercel.list_teams"
+      ]
+    },
+    {
+      "id": "azure-page-reads",
+      "enabled": true,
+      "operations": [
+        "azure.get_current_user",
+        "azure.get_deployment",
+        "azure.get_policy_assignment",
+        "azure.get_resource",
+        "azure.get_resource_group",
+        "azure.get_subscription",
+        "azure.list_activity_logs",
+        "azure.list_deployments",
+        "azure.list_locations",
+        "azure.list_locks",
+        "azure.list_policy_assignments",
+        "azure.list_resource_groups",
+        "azure.list_resource_providers",
+        "azure.list_resources",
+        "azure.list_role_assignments",
+        "azure.list_subscription_locations",
+        "azure.list_subscriptions",
+        "azure.list_tags",
+        "azure.list_tenants"
+      ]
+    },
+    {
+      "id": "clickhouse-page-reads",
+      "enabled": true,
+      "operations": [
+        "clickhouse.get_organization",
+        "clickhouse.get_private_endpoint_config",
+        "clickhouse.get_scaling_limits",
+        "clickhouse.get_service",
+        "clickhouse.get_status",
+        "clickhouse.list_backups",
+        "clickhouse.list_organization_members",
+        "clickhouse.list_services",
+        "clickhouse.query_metrics"
+      ]
+    },
+    {
+      "id": "cockroachdb-page-reads",
+      "enabled": true,
+      "operations": [
+        "cockroachdb.get_cluster",
+        "cockroachdb.get_cluster_usage",
+        "cockroachdb.get_credit_trial_status",
+        "cockroachdb.get_networking_config",
+        "cockroachdb.get_organization",
+        "cockroachdb.get_resource_count",
+        "cockroachdb.get_user_profile",
+        "cockroachdb.list_cluster_nodes",
+        "cockroachdb.list_clusters",
+        "cockroachdb.list_database_names",
+        "cockroachdb.list_database_users",
+        "cockroachdb.list_invoices",
+        "cockroachdb.list_org_users"
+      ]
+    },
+    {
+      "id": "gcal-page-reads",
+      "enabled": true,
+      "operations": [
+        "gcal.get_calendar",
+        "gcal.get_colors",
+        "gcal.get_event",
+        "gcal.get_setting",
+        "gcal.list_calendars",
+        "gcal.list_event_instances",
+        "gcal.list_events",
+        "gcal.list_settings",
+        "gcal.search_events"
+      ]
+    },
+    {
+      "id": "gcloud-page-reads",
+      "enabled": true,
+      "operations": [
+        "gcloud.get_billing_info",
+        "gcloud.get_bucket",
+        "gcloud.get_cloud_run_service",
+        "gcloud.get_cluster",
+        "gcloud.get_current_project",
+        "gcloud.get_function",
+        "gcloud.get_instance",
+        "gcloud.get_project",
+        "gcloud.get_sql_instance",
+        "gcloud.list_billing_accounts",
+        "gcloud.list_buckets",
+        "gcloud.list_cloud_run_services",
+        "gcloud.list_clusters",
+        "gcloud.list_disks",
+        "gcloud.list_enabled_services",
+        "gcloud.list_firewalls",
+        "gcloud.list_functions",
+        "gcloud.list_iam_roles",
+        "gcloud.list_instances",
+        "gcloud.list_networks",
+        "gcloud.list_objects",
+        "gcloud.list_projects",
+        "gcloud.list_service_accounts",
+        "gcloud.list_sql_instances"
+      ]
+    },
+    {
+      "id": "glama-page-reads",
+      "enabled": true,
+      "operations": [
+        "glama.get_chat_session",
+        "glama.get_current_user",
+        "glama.get_server",
+        "glama.get_server_score",
+        "glama.list_available_models",
+        "glama.list_gateway_models",
+        "glama.list_mcp_clients",
+        "glama.list_popular_servers",
+        "glama.list_projects",
+        "glama.list_recent_chats",
+        "glama.list_server_categories",
+        "glama.list_server_tools",
+        "glama.list_servers_by_category",
+        "glama.search_servers",
+        "glama.search_tools"
+      ]
+    },
+    {
+      "id": "supabase-page-reads",
+      "enabled": true,
+      "operations": [
+        "supabase.generate_types",
+        "supabase.get_api_keys",
+        "supabase.get_function",
+        "supabase.get_organization",
+        "supabase.get_performance_advisors",
+        "supabase.get_postgrest_config",
+        "supabase.get_project",
+        "supabase.get_project_health",
+        "supabase.get_project_logs",
+        "supabase.get_security_advisors",
+        "supabase.list_backups",
+        "supabase.list_buckets",
+        "supabase.list_functions",
+        "supabase.list_migrations",
+        "supabase.list_organization_members",
+        "supabase.list_organizations",
+        "supabase.list_projects",
+        "supabase.list_secrets",
+        "supabase.list_sql_snippets"
+      ]
+    },
+    {
+      "id": "telegram-page-reads",
+      "enabled": true,
+      "operations": [
+        "telegram.get_chat_info",
+        "telegram.get_chat_members",
+        "telegram.get_conversation",
+        "telegram.get_current_user",
+        "telegram.get_messages",
+        "telegram.get_user",
+        "telegram.get_user_profile",
+        "telegram.list_contacts",
+        "telegram.list_conversations",
+        "telegram.resolve_username",
+        "telegram.search_contacts",
+        "telegram.search_messages"
+      ]
+    },
+    {
+      "id": "airbnb-page-reads",
+      "enabled": true,
+      "operations": [
+        "airbnb.get_listing_from_page",
+        "airbnb.get_search_results"
+      ]
+    },
+    {
+      "id": "gmaps-page-reads",
+      "enabled": true,
+      "operations": [
+        "gmaps.get_current_view",
+        "gmaps.get_directions_info"
+      ]
+    },
+    {
+      "id": "minimax-page-reads",
+      "enabled": true,
+      "operations": [
+        "minimax.get_current_user"
+      ]
+    },
+    {
+      "id": "steam-page-reads",
+      "enabled": true,
+      "operations": [
+        "steam.get_current_user"
+      ]
+    },
+    {
+      "id": "twitch-page-reads",
+      "enabled": true,
+      "operations": [
+        "twitch.get_channel_emotes",
+        "twitch.get_current_user",
+        "twitch.get_game",
+        "twitch.get_game_clips",
+        "twitch.get_stream",
+        "twitch.get_streams_by_game",
+        "twitch.get_top_games",
+        "twitch.get_top_streams",
+        "twitch.get_user_clips",
+        "twitch.get_user_profile",
+        "twitch.get_user_videos",
+        "twitch.get_video",
+        "twitch.search_categories",
+        "twitch.search_channels"
+      ]
+    },
+    {
+      "id": "whatsapp-page-reads",
+      "enabled": true,
+      "operations": [
+        "whatsapp.get_chat",
+        "whatsapp.get_contact",
+        "whatsapp.get_current_user",
+        "whatsapp.get_group_invite_link",
+        "whatsapp.list_chats",
+        "whatsapp.list_contacts",
+        "whatsapp.list_messages"
+      ]
     }
   ]
 }

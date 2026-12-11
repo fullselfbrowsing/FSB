@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "jira.get_issue",
+  "origin": "https://example.atlassian.net",
+  "endpoint": "/rest/api/3/issue/{{issue_key}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "issue_key": {
+        "type": "string",
+        "description": "Issue key or issue ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "issue_key"
+    ]
+  },
+  "request": {
+    "query": {
+      "fields": "summary,status,assignee,priority,issuetype,created,updated,project,description,labels,reporter"
+    },
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "@",
+  "tenantFamily": "atlassian.net",
+  "expectedShape": "(type(@) == 'object' && type(errorMessages) != 'array' && (type(errors) != 'object' || length(keys(errors)) == `0`) && (contains(keys(@), 'id') || contains(keys(@), 'key')) && type(fields) == 'object') || `null`"
+}

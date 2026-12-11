@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.get_usage_summary",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v1/usage/summary",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "start_month": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Start month ISO timestamp"
+      },
+      "end_month": {
+        "type": "string",
+        "minLength": 1,
+        "description": "End month ISO timestamp"
+      },
+      "include_org_details": {
+        "type": "boolean",
+        "description": "Include child org details"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "start_month"
+    ]
+  },
+  "request": {
+    "query": {
+      "start_month": "{{start_month}}",
+      "end_month": "{{end_month?}}",
+      "include_org_details": "{{include_org_details?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+}

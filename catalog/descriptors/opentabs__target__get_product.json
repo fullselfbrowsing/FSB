@@ -27,10 +27,8 @@
   },
   "backing": "handler",
   "provenance": {
-    "source": "opentabs",
-    "sha": "4b17021637d2cac12b8d84d21c40e765aa7b85e9",
-    "sourcePath": "plugins/target/src/tools/get-product.ts",
-    "license": "MIT",
+    "source": "fsb",
+    "sourcePath": "catalog/handlers/target.js",
     "signals": {
       "transportHelper": null,
       "httpMethod": null,

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 3,
+  "id": "jira.list_comments",
+  "origin": "https://example.atlassian.net",
+  "endpoint": "/rest/api/3/issue/{{issue_key}}/comment",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "issue_key": {
+        "type": "string",
+        "description": "Issue key or issue ID"
+      },
+      "order_by": {
+        "type": "string",
+        "description": "Comment sort order",
+        "default": "-created"
+      },
+      "max_results": {
+        "type": "number",
+        "description": "Maximum number of results",
+        "default": 20
+      },
+      "start_at": {
+        "type": "number",
+        "description": "Index of the first result for pagination",
+        "default": 0
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "issue_key"
+    ]
+  },
+  "request": {
+    "query": {
+      "maxResults": "{{max_results}}",
+      "startAt": "{{start_at}}",
+      "orderBy": "{{order_by}}"
+    },
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "@",
+  "tenantFamily": "atlassian.net",
+  "expectedShape": "(type(@) == 'object' && type(errorMessages) != 'array' && (type(errors) != 'object' || length(keys(errors)) == `0`) && type(comments) == 'array') || `null`"
+}

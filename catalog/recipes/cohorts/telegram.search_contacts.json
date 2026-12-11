@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "telegram.search_contacts",
+  "origin": "https://web.telegram.org",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "pageRead": {
+    "namespace": "telegram",
+    "action": "search_contacts"
+  }
+}

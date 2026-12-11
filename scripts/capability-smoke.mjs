@@ -4,7 +4,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -21,7 +21,8 @@ let requestId = 0;
 const usage = [
   'Usage: node scripts/capability-smoke.mjs <local extension.zip> [case-id ...]',
   '       node scripts/capability-smoke.mjs <local extension.zip> --jira-pilot <https://tenant.atlassian.net>',
-  '       node scripts/capability-smoke.mjs <local extension.zip> --asana-pilot <workspace-gid>'
+  '       node scripts/capability-smoke.mjs <local extension.zip> --asana-pilot <workspace-gid>',
+  '       node scripts/capability-smoke.mjs <local extension.zip> --bitbucket-pilot <local JSON file>'
 ].join('\n');
 
 export function paginationCase(flag, value) {
@@ -47,6 +48,33 @@ export function paginationCase(flag, value) {
       signIn: 'Asana'
     };
   }
+  return null;
+}
+
+export function bitbucketPaginationCase(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length !== 2) return null;
+  const { workspace, search_query: query } = input;
+  if (typeof workspace !== 'string' || !/^[a-z0-9_-]{1,128}$/i.test(workspace)
+    || typeof query !== 'string' || !query.trim() || query.length > 1024) return null;
+  return {
+    id: 'bitbucket-pilot-pagination',
+    slug: 'bitbucket.search_code',
+    url: 'https://bitbucket.org',
+    params: { workspace, search_query: query, pagelen: 1 },
+    expect: { path: ['matched_files'], kind: 'nonempty-array' },
+    pagination: {
+      tier: 'T1a', cursorArg: 'next_cursor', cursorPath: ['data', 'next_cursor'],
+      pair: { arg: 'request_id', path: ['data', 'request_id'] }, moreFlag: 'has_more', recordKeys: ['path']
+    },
+    signIn: 'Bitbucket'
+  };
+}
+
+function readBitbucketCase(path) {
+  try {
+    const stat = statSync(path);
+    if (stat.isFile() && stat.size <= 8192) return bitbucketPaginationCase(JSON.parse(readFileSync(path, 'utf8')));
+  } catch { /* Report a fixed error without private arguments or filenames. */ }
   return null;
 }
 
@@ -140,13 +168,13 @@ export async function runInWorker(entry, deadline, selectedTabId) {
     return { outcome: 'origin-mismatch' };
   }
 
-  function expectedValue(result) {
-    let value = result.data;
-    for (const part of entry.expect.path) {
+  function valueAt(value, path) {
+    for (const part of path) {
       value = value != null && Object.hasOwn(value, part) ? value[part] : undefined;
     }
     return value;
   }
+  function expectedValue(result) { return valueAt(result.data, entry.expect.path); }
 
   function checkResult(result) {
     const tier = ['T0', 'T1a', 'T1b', 'T2', 'T3'].includes(result?.tier) ? result.tier : null;
@@ -207,23 +235,28 @@ export async function runInWorker(entry, deadline, selectedTabId) {
     const first = await invoke(entry.params);
     const firstCheck = checkResult(first);
     if (!entry.pagination || firstCheck.outcome !== 'pass') return firstCheck;
-    if (firstCheck.tier !== 'T1b') return { tier: firstCheck.tier, outcome: 'unexpected-route' };
-    const { cursorArg, lastFlag, recordKeys } = entry.pagination;
+    const { tier = 'T1b', cursorArg, cursorPath = ['nextCursor'], pair, lastFlag, moreFlag, recordKeys } = entry.pagination;
+    if (firstCheck.tier !== tier) return { tier: firstCheck.tier, outcome: 'unexpected-route' };
     const firstPage = expectedValue(first);
     if (first.projectionMiss || firstPage.length !== 1) {
       return { tier: firstCheck.tier, outcome: 'unexpected-page-result' };
     }
-    const cursor = first.nextCursor;
-    if (typeof cursor !== 'string' || !cursor || (lastFlag && first.data[lastFlag] === true)) {
+    const cursor = valueAt(first, cursorPath);
+    const companion = pair && valueAt(first, pair.path);
+    const validCursor = value => typeof value === 'string' && value.length > 0 && value.length <= 2048;
+    if (!validCursor(cursor) || (pair && !validCursor(companion))
+      || (lastFlag && first.data[lastFlag] === true) || (moreFlag && first.data[moreFlag] !== true)) {
       return { tier: firstCheck.tier, outcome: 'second-page-unavailable' };
     }
 
     // Both pages travel through the same production route. The cursor and record
     // identifiers stay in the extension worker and are never part of the verdict.
-    const second = await invoke({ ...entry.params, [cursorArg]: cursor });
+    const nextParams = { ...entry.params, [cursorArg]: cursor };
+    if (pair) nextParams[pair.arg] = companion;
+    const second = await invoke(nextParams);
     const secondCheck = checkResult(second);
     if (secondCheck.outcome !== 'pass') return secondCheck;
-    if (secondCheck.tier !== 'T1b') return { tier: secondCheck.tier, outcome: 'unexpected-route' };
+    if (secondCheck.tier !== tier) return { tier: secondCheck.tier, outcome: 'unexpected-route' };
     const secondPage = expectedValue(second);
     const firstRecord = firstPage[0];
     const secondRecord = secondPage[0];
@@ -354,13 +387,16 @@ async function main(args) {
   }
   const [packageArg, ...caseIds] = args;
   let cases;
-  if (caseIds[0] === '--jira-pilot' || caseIds[0] === '--asana-pilot') {
+  if (['--jira-pilot', '--asana-pilot', '--bitbucket-pilot'].includes(caseIds[0])) {
     const [flag, value] = caseIds;
-    const entry = caseIds.length === 2 && paginationCase(flag, value);
+    const entry = caseIds.length === 2 && (flag === '--bitbucket-pilot' ? readBitbucketCase(value) : paginationCase(flag, value));
     if (!entry) {
-      console.error(flag === '--jira-pilot'
-        ? 'Provide exactly one HTTPS Jira Cloud tenant origin for --jira-pilot.'
-        : 'Provide exactly one numeric Asana workspace GID for --asana-pilot.');
+      const messages = {
+        '--jira-pilot': 'Provide exactly one HTTPS Jira Cloud tenant origin for --jira-pilot.',
+        '--asana-pilot': 'Provide exactly one numeric Asana workspace GID for --asana-pilot.',
+        '--bitbucket-pilot': 'Provide a local JSON file with the workspace and search_query for --bitbucket-pilot.'
+      };
+      console.error(messages[flag]);
       process.exitCode = 2;
       return;
     }

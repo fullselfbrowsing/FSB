@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 3,
+  "id": "confluence.list_spaces",
+  "origin": "https://example.atlassian.net",
+  "endpoint": "/wiki/api/v2/spaces",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "number",
+        "description": "Maximum number of results",
+        "default": 25
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Pagination cursor"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "limit": "{{limit}}",
+      "cursor": "{{cursor?}}"
+    },
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "@",
+  "tenantFamily": "atlassian.net",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array') || `null`"
+}

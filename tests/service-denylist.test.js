@@ -265,7 +265,9 @@ function installChromeStorageStub() {
     'https://api.bsky.app',              // exact -- Bluesky AppView
     'https://public.api.bsky.app',       // exact -- cached public Bluesky AppView
     'https://mastodon.social',           // exact -- fediverse social
-    'https://www.threads.net'            // via https://*.threads.net (suffix; LOW-01) -- microblog social
+    'https://www.threads.net',
+    'https://threads.com',
+    'https://www.threads.com'
   ];
   for (const origin of sensitiveRoster) {
     const c = Denylist.classify(origin);

@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { runInThisContext } from 'node:vm';
 
 const root = new URL('../', import.meta.url);
@@ -32,7 +33,7 @@ function sampleParam(name, property, variant, slot) {
     return sample;
   }
   if (property.type === 'string' && !property.format && !property.pattern) {
-    const sample = 'probe-' + variant + '-' + name;
+    const sample = variant === 2 ? 'p/a &é% ' + name : 'probe-' + variant + '-' + name;
     if (property.maxLength && sample.length > property.maxLength) reject('unsupported-parameter');
     return sample.padEnd(property.minLength || sample.length, 'x');
   }
@@ -48,11 +49,15 @@ function sampleParam(name, property, variant, slot) {
 
 export function sampleReadArguments(params) {
   const names = Object.keys(params.properties);
-  const variants = [0, 1].map(variant => Object.fromEntries(names.map((name, slot) =>
-    [name, sampleParam(name, params.properties[name], variant, slot)])));
+  const sample = variant => Object.fromEntries(names.map((name, slot) => {
+    const property = params.properties[name];
+    const index = variant === 2 && (property.type !== 'string' || property.enum) ? 0 : variant;
+    return [name, sampleParam(name, property, index, slot)];
+  }));
+  const variants = [sample(0), sample(1)];
   const required = new Set(params.required || []);
   const requiredOnly = Object.fromEntries(Object.entries(variants[0]).filter(([name]) => required.has(name)));
-  return [...variants, requiredOnly];
+  return [...variants, requiredOnly, sample(2)];
 }
 
 async function capture(handler, args, origin) {
@@ -113,6 +118,7 @@ function addDefault(params, name, value) {
 export async function compileReadCandidate(slug, handler, options = {}) {
   try {
     if (handler.sideEffectClass !== 'read') reject('operation-is-not-a-read');
+    if (handler.executionAvailable === false) reject('handler-unavailable');
     const { origin = handler.origin, tenantFamily, expectedShape, extract = '@', pagination } = options;
     const params = structuredClone(handler.params || { type: 'object', properties: {} });
     if (params.type !== 'object' || !params.properties) reject('unsupported-parameter-schema');
@@ -124,8 +130,9 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     const required = new Set(params.required || []);
     const samples = sampleReadArguments(params);
     const args = samples.slice(0, 2);
-    const [first, second, omitted] = await Promise.all(samples.map(input => capture(handler, input, origin)));
-    if ([second, omitted].some(item => item.auth !== first.auth
+    const requests = await Promise.all(samples.map(input => capture(handler, input, origin)));
+    const [first, second, omitted] = requests;
+    if (requests.slice(1).some(item => item.auth !== first.auth
       || JSON.stringify(item.headers) !== JSON.stringify(first.headers))) reject('varying-transport');
 
     const used = new Set();
@@ -184,7 +191,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     for (const [i, sample] of samples.entries()) {
       const bound = interpretRecipe(recipe, sample, { trustedProvenance: 'bundled', tabOrigin: origin });
       if (!bound.success) reject('invalid-recipe');
-      if (bound.spec.url !== [first, second, omitted][i].url.href) reject('request-parity');
+      if (bound.spec.url !== requests[i].url.href) reject('request-parity');
     }
     return { slug, status: 'candidate', recipe };
   } catch (error) {
@@ -192,7 +199,46 @@ export async function compileReadCandidate(slug, handler, options = {}) {
   }
 }
 
-async function main(slugs) {
+export async function compilePageReadCandidate(slug, handler) {
+  try {
+    if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false) reject('operation-is-not-a-read');
+    const [namespace, action, extra] = slug.split('.');
+    if (!namespace || !action || extra) reject('unsupported-page-action');
+    const origin = handler.origin;
+    const params = structuredClone(handler.params || { type: 'object', properties: {} });
+    if (params.type !== 'object' || !params.properties || params.additionalProperties !== false) {
+      reject('unsupported-parameter-schema');
+    }
+    const recipe = {
+      schemaVersion: 3, id: slug, origin, endpoint: '/', method: 'GET', authStrategy: 'none',
+      params, pageRead: { namespace, action }
+    };
+    for (const args of sampleReadArguments(params)) {
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      if (!bound.success || !bound.pageRead) reject('invalid-page-recipe');
+      for (const fixture of [{ success: true, data: { fixture: true } }, { success: false, code: 'RECIPE_LOGGED_OUT' }]) {
+        let calls = 0;
+        const result = await handler.handle(args, {
+          origin, tabId: 1, url: origin + '/',
+          executeBoundSpec: async () => reject('mixed-page-read-transport'),
+          executeBoundPageRead: async (request, tabId) => {
+            calls++;
+            if (tabId !== 1 || !isDeepStrictEqual(structuredClone(request), structuredClone(bound.pageRead))) {
+              reject('page-read-request-parity');
+            }
+            return fixture;
+          }
+        });
+        if (calls !== 1 || !isDeepStrictEqual(fixture, result)) reject('page-read-result-parity');
+      }
+    }
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
+}
+
+export async function compileCatalogReads(slugs = []) {
   const entries = new Map();
   for (const file of readdirSync(new URL('catalog/handlers/', root)).sort()) {
     if (!/^[a-z0-9-]+\.js$/.test(file)) continue;
@@ -208,9 +254,9 @@ async function main(slugs) {
     results.push(handler ? await compileReadCandidate(slug, handler)
       : { slug, status: 'unsupported', reason: 'unknown-read-operation' });
   }
-  console.log(JSON.stringify(results, null, 2));
+  return results;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await main(process.argv.slice(2));
+  console.log(JSON.stringify(await compileCatalogReads(process.argv.slice(2)), null, 2));
 }

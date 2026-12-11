@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "telegram.list_contacts",
+  "origin": "https://web.telegram.org",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "telegram",
+    "action": "list_contacts"
+  }
+}

@@ -538,40 +538,6 @@ function defaultFacebookHtml(url) {
   return facebookHomePageHtml();
 }
 
-function threadsThreadPageHtml() {
-  return [
-    '<html><head>',
-    '<link rel="canonical" href="https://www.threads.net/threads/thread-test">',
-    '<meta property="og:title" content="FSB Test (@threads_user) on Threads">',
-    '<meta property="og:description" content="A public Threads post fixture">',
-    '<script type="application/ld+json">',
-    JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'SocialMediaPosting',
-      url: 'https://www.threads.net/threads/thread-test',
-      articleBody: 'A public Threads post fixture',
-      author: { '@type': 'Person', name: 'FSB Test', alternateName: '@threads_user' }
-    }),
-    '</script>',
-    '</head><body></body></html>'
-  ].join('');
-}
-
-function defaultThreadsData() {
-  return {
-    thread: {
-      id: 'thread-test',
-      text: 'A public Threads post fixture',
-      author: { username: 'threads_user' },
-      replies: [{
-        id: 'reply-test',
-        text: 'Fixture reply',
-        author: { username: 'reply_user' }
-      }]
-    }
-  };
-}
-
 function stackoverflowQuestionPageHtml() {
   return [
     '<html itemscope itemtype="https://schema.org/QAPage"><head>',
@@ -3107,7 +3073,6 @@ function makeCtx(origin, tabId, opts) {
         const isInstagramHtml = isInstagramOrigin && !isInstagramSearch;
         const isTiktokHtml = isGet && url.indexOf('https://www.tiktok.com') === 0;
         const isFacebookHtml = isGet && url.indexOf('https://www.facebook.com') === 0;
-        const isThreadsRead = isGet && url.indexOf('https://www.threads.net') === 0;
         const isStackoverflowHtml = isGet && url.indexOf('https://stackoverflow.com') === 0;
         const isRedditJson = isGet && url.indexOf('https://www.reddit.com') === 0;
         const isStripeOrigin = url.indexOf('https://dashboard.stripe.com') === 0;
@@ -3119,7 +3084,6 @@ function makeCtx(origin, tabId, opts) {
         const isCloudflareGraphql = spec && spec.method === 'POST' && url === 'https://dash.cloudflare.com/api/v4/graphql';
         const isCloudflareBootstrap = isGet && isCloudflareOrigin && !isCloudflareApi;
         const isCloudflareRead = isCloudflareBootstrap || isCloudflareApi || isCloudflareGraphql;
-        const isTwilioProjectInfo = isGet && url === 'https://www.twilio.com/console/api/v2/projects/info';
         const isTumblrOrigin = url.indexOf('https://www.tumblr.com') === 0;
         const isTumblrApi = isGet && url.indexOf('https://www.tumblr.com/api/v2') === 0;
         const isTumblrBootstrap = isGet && isTumblrOrigin && !isTumblrApi;
@@ -3176,7 +3140,7 @@ function makeCtx(origin, tabId, opts) {
         const isNotebooklmOrigin = url.indexOf('https://notebooklm.google.com') === 0;
         const isNotebooklmRpc = spec && spec.method === 'POST' && url.indexOf('https://notebooklm.google.com/_/LabsTailwindUi/data/batchexecute') === 0;
         const isNotebooklmRead = isNotebooklmOrigin && (isGet || isNotebooklmRpc);
-        const isProbe = isGet && !isGitlabRest && !isNetlifyRest && !isBitbucketRest && !isCircleciRest && !isVercelRest && !isRetoolRest && !isAsanaRest && !isShortcutRest && !isLeetcodeGraphql && !isWikipediaRead && !isHackernewsHtml && !isNpmSpiferack && !isYelpRead && !isTripadvisorRead && !isZillowSearch && !isRedfinRead && !isBskyAppView && !isXHtml && !isInstagramOrigin && !isTiktokHtml && !isFacebookHtml && !isThreadsRead && !isStackoverflowHtml && !isRedditJson && !isStripeRead && !isCloudflareRead && !isTwilioProjectInfo && !isTumblrRead && !isPricelineRead && !isExpediaRead && !isBookingRead && !isStubhubRead && !isMongodbRead && !isPinterestResource && !isStarbucksRead && !isMediumGraphql && !isDominosGraphql && !isChipotleServices && !isPandaExpressOlo && !isGrubhubApi && !isLucidRead && !isTargetHtml && !isWalmartHtml && !isCostcoEcom && !isInstacartGraphql && !isUbereatsApi && !isHomeDepotGraphql && !isHomeDepotBootstrap && !isDoorDashGraphql && !isChatgptSession && !isChatgptBackend && !isAmplitudeRead && !isNewrelicGraphql && !isPosthogRead && !isGrafanaApi && !isDiscordApi && !isNotebooklmRead;
+        const isProbe = isGet && !isGitlabRest && !isNetlifyRest && !isBitbucketRest && !isCircleciRest && !isVercelRest && !isRetoolRest && !isAsanaRest && !isShortcutRest && !isLeetcodeGraphql && !isWikipediaRead && !isHackernewsHtml && !isNpmSpiferack && !isYelpRead && !isTripadvisorRead && !isZillowSearch && !isRedfinRead && !isBskyAppView && !isXHtml && !isInstagramOrigin && !isTiktokHtml && !isFacebookHtml && !isStackoverflowHtml && !isRedditJson && !isStripeRead && !isCloudflareRead && !isTumblrRead && !isPricelineRead && !isExpediaRead && !isBookingRead && !isStubhubRead && !isMongodbRead && !isPinterestResource && !isStarbucksRead && !isMediumGraphql && !isDominosGraphql && !isChipotleServices && !isPandaExpressOlo && !isGrubhubApi && !isLucidRead && !isTargetHtml && !isWalmartHtml && !isCostcoEcom && !isInstacartGraphql && !isUbereatsApi && !isHomeDepotGraphql && !isHomeDepotBootstrap && !isDoorDashGraphql && !isChatgptSession && !isChatgptBackend && !isAmplitudeRead && !isNewrelicGraphql && !isPosthogRead && !isGrafanaApi && !isDiscordApi && !isNotebooklmRead;
         let text = null;
         if (isProbe && url.indexOf('app.slack.com') !== -1) {
           text = Object.prototype.hasOwnProperty.call(options, 'slackProbeText')
@@ -3674,15 +3638,6 @@ function makeCtx(origin, tabId, opts) {
           text = Object.prototype.hasOwnProperty.call(options, 'facebookText')
             ? options.facebookText
             : defaultFacebookHtml(url);
-        } else if (isThreadsRead) {
-          if (Object.prototype.hasOwnProperty.call(options, 'threadsText')) {
-            data = null;
-            text = options.threadsText;
-          } else {
-            data = Object.prototype.hasOwnProperty.call(options, 'threadsData')
-              ? options.threadsData
-              : defaultThreadsData();
-          }
         } else if (isInstagramSearch) {
           data = Object.prototype.hasOwnProperty.call(options, 'instagramData')
             ? options.instagramData
@@ -3741,10 +3696,6 @@ function makeCtx(origin, tabId, opts) {
               result_info: { page: 1, per_page: 20, count: 1, total_count: 1, total_pages: 1 }
             };
           }
-        } else if (isTwilioProjectInfo) {
-          data = Object.prototype.hasOwnProperty.call(options, 'twilioProjectInfoData')
-            ? options.twilioProjectInfoData
-            : { projectSid: 'ACtwiliofixture0000000000000000000000', authToken: 'SECRET_AUTH_TOKEN_SHOULD_NOT_LEAK' };
         } else if (isTumblrBootstrap) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'tumblrBootstrapText')
@@ -4092,8 +4043,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
     ['x', 'https://x.com', 'xText', 'get_user_profile', { screen_name: 'fsb_test' }],
     ['x', 'https://x.com', 'xText', 'get_tweet', { tweet_id: '1234567890' }],
     ['instagram', 'https://www.instagram.com', 'instagramText', 'get_user_profile', { username: 'fsb_test' }],
-    ['instagram', 'https://www.instagram.com', 'instagramText', 'get_post', { media_id: '1' }],
-    ['threads', 'https://www.threads.net', 'threadsText', 'get_thread', { thread_id: 'thread-test' }]
+    ['instagram', 'https://www.instagram.com', 'instagramText', 'get_post', { media_id: '1' }]
   ]) {
     const operation = app + '.' + action;
     const handler = require(path.join(HANDLERS_DIR, app + '.js'))[operation];
@@ -7219,15 +7169,15 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(threads['threads.get_thread']
       && threads['threads.get_thread'].tier === 'T1a'
       && threads['threads.get_thread'].sideEffectClass === 'read'
-      && threads['threads.get_thread'].origin === 'https://www.threads.net'
+      && threads['threads.get_thread'].origin === 'https://www.threads.com'
       && threads['threads.get_thread'].params
       && threads['threads.get_thread'].params.type === 'object'
       && typeof threads['threads.get_thread'].handle === 'function',
-      'threads.get_thread is a T1a READ entry pinned to www.threads.net');
+      'threads.get_thread is a T1a READ entry pinned to www.threads.com');
     check(threads['threads.create_thread']
       && threads['threads.create_thread'].tier === 'T1a'
       && threads['threads.create_thread'].sideEffectClass === 'write'
-      && threads['threads.create_thread'].origin === 'https://www.threads.net'
+      && threads['threads.create_thread'].origin === 'https://www.threads.com'
       && threads['threads.create_thread'].params
       && threads['threads.create_thread'].params.type === 'object'
       && typeof threads['threads.create_thread'].handle === 'function',
@@ -7241,43 +7191,15 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*\b(token|cookie|csrf|authorization|bearer)\b/i.test(threadsSrc),
       'threads.js does NOT console-log secret-bearing values');
 
-    const threadsJson = makeCtx('https://www.threads.net', 148);
-    const threadsJsonOut = await threads['threads.get_thread'].handle({ thread_id: 'thread-test' }, threadsJson.ctx);
-    check(threadsJson.calls.length === 1
-      && threadsJson.calls[0].spec.method === 'GET'
-      && threadsJson.calls[0].spec.url === 'https://www.threads.net/threads/thread-test'
-      && threadsJson.calls[0].spec.origin === 'https://www.threads.net'
-      && threadsJson.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && threadsJson.calls[0].spec.headers.Accept === 'application/json,text/html',
-      'threads.get_thread builds one same-origin thread GET spec');
-    check(threadsJsonOut && threadsJsonOut.success === true
-      && threadsJsonOut.data.thread.id === 'thread-test'
-      && threadsJsonOut.data.thread.text === 'A public Threads post fixture'
-      && threadsJsonOut.data.thread.author === 'threads_user'
-      && threadsJsonOut.data.thread.replies[0].id === 'reply-test'
-      && threadsJsonOut.data.thread.replies[0].author === 'reply_user',
-      'threads.get_thread normalizes public JSON thread and reply fields');
-
-    const threadsHtml = makeCtx('https://www.threads.net', 149, { threadsText: threadsThreadPageHtml() });
-    const threadsHtmlOut = await threads['threads.get_thread'].handle({ thread_id: 'thread-test' }, threadsHtml.ctx);
-    check(threadsHtmlOut && threadsHtmlOut.success === true
-      && threadsHtmlOut.data.thread.id === 'thread-test'
-      && threadsHtmlOut.data.thread.text === 'A public Threads post fixture'
-      && threadsHtmlOut.data.thread.author === 'threads_user',
-      'threads.get_thread parses public HTML metadata when JSON is unavailable');
-
-    const threadsBadShape = makeCtx('https://www.threads.net', 150, {
-      threadsText: '<html><head><title>Threads</title></head><body></body></html>'
-    });
-    const threadsBadShapeOut = await threads['threads.get_thread'].handle({ thread_id: 'thread-test' }, threadsBadShape.ctx);
-    check(threadsBadShapeOut && threadsBadShapeOut.success === false
-      && threadsBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && threadsBadShapeOut.reason === 'threads-shape-mismatch',
-      'threads.get_thread fails closed on missing public thread shape');
+    const threadsView = makeCtx('https://www.threads.com', 148);
+    const threadsOut = await threads['threads.get_thread'].handle({ thread_id: 'thread-test' }, threadsView.ctx);
+    check(threads['threads.get_thread'].executionAvailable === false && threadsView.calls.length === 0
+      && threadsOut.success === false && threadsOut.reason === 'threads-post-transport-unconfirmed',
+      'Threads leaves the unconfirmed post route unavailable before transport');
 
     const threadsGuardCalls = [];
     const threadsGuardCtx = {
-      origin: 'https://www.threads.net',
+      origin: 'https://www.threads.com',
       tabId: 151,
       async executeBoundSpec() { threadsGuardCalls.push('spec'); },
       async executeBoundPageRead() { threadsGuardCalls.push('page'); }
@@ -7817,13 +7739,13 @@ async function checkUnavailableCommerceReads(app, handlers) {
 
     check(tw['twilio.get_current_user'] && tw['twilio.get_current_user'].tier === 'T1a'
       && tw['twilio.get_current_user'].sideEffectClass === 'read'
-      && tw['twilio.get_current_user'].origin === 'https://www.twilio.com'
+      && tw['twilio.get_current_user'].origin === 'https://console.twilio.com'
       && typeof tw['twilio.get_current_user'].handle === 'function',
-      'twilio.get_current_user is a tier:T1a READ entry pinned to www.twilio.com');
+      'twilio.get_current_user is a tier:T1a READ entry pinned to console.twilio.com');
     check(twilioGuardedSlugs.every(function(slug) {
       return tw[slug] && tw[slug].tier === 'T1a'
         && (tw[slug].sideEffectClass === 'write' || tw[slug].sideEffectClass === 'destructive')
-        && tw[slug].origin === 'https://www.twilio.com'
+        && tw[slug].origin === 'https://console.twilio.com'
         && tw[slug].params
         && typeof tw[slug].handle === 'function';
     }), 'Twilio write/destructive descriptors are registered as guarded T1a entries');
@@ -7839,28 +7761,13 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*\b(authToken|token|cookie|authorization|basic)\b/i.test(twSrc),
       'twilio.js does NOT console-log a secret-bearing variable');
 
-    const twUser = makeCtx('https://www.twilio.com', 130);
+    const twUser = makeCtx('https://console.twilio.com', 130);
     const twUserOut = await tw['twilio.get_current_user'].handle({}, twUser.ctx);
-    check(twUser.calls.length === 1 && twUser.calls[0].spec.method === 'GET'
-      && twUser.calls[0].spec.url === 'https://www.twilio.com/console/api/v2/projects/info',
-      'twilio.get_current_user builds one source-proven project-info GET spec');
-    check(twUser.calls.length === 1
-      && twUser.calls[0].spec.origin === 'https://www.twilio.com'
-      && twUser.calls[0].spec.authStrategy === 'same-origin-cookie',
-      'twilio.get_current_user pins execution to www.twilio.com');
-    check(twUserOut && twUserOut.success === true
-      && twUserOut.data.accountSid === 'ACtwiliofixture0000000000000000000000'
-      && JSON.stringify(twUserOut).indexOf('SECRET_AUTH_TOKEN_SHOULD_NOT_LEAK') === -1,
-      'twilio.get_current_user sanitizes project info and does not return authToken');
+    check(tw['twilio.get_current_user'].executionAvailable === false && twUser.calls.length === 0
+      && twUserOut.success === false && twUserOut.reason === 'twilio-console-read-transport-unconfirmed',
+      'Twilio leaves the unconfirmed Console read unavailable before transport');
 
-    const twBadShape = makeCtx('https://www.twilio.com', 131, { twilioProjectInfoData: { authToken: 'SECRET_ONLY' } });
-    const twBadShapeOut = await tw['twilio.get_current_user'].handle({}, twBadShape.ctx);
-    check(twBadShapeOut && twBadShapeOut.success === false
-      && twBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && twBadShapeOut.reason === 'twilio-project-info-shape-mismatch',
-      'twilio.get_current_user rejects project-info bodies without an account SID');
-
-    const twWrite = makeCtx('https://www.twilio.com', 132);
+    const twWrite = makeCtx('https://console.twilio.com', 132);
     const twWriteOut = await tw['twilio.send_message'].handle({ to: '+15551234567', from: '+15557654321', body: 'hello' }, twWrite.ctx);
     check(twWrite.calls.length === 0
       && twWriteOut && twWriteOut.success === false
@@ -7870,7 +7777,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && twWriteOut.fellBackToDom === true,
       'twilio.send_message is guarded fail-closed and does not call executeBoundSpec');
 
-    const twDelete = makeCtx('https://www.twilio.com', 133);
+    const twDelete = makeCtx('https://console.twilio.com', 133);
     const twDeleteOut = await tw['twilio.delete_message'].handle({ sid: 'SMfixture' }, twDelete.ctx);
     check(twDelete.calls.length === 0
       && twDeleteOut && twDeleteOut.success === false
@@ -10277,6 +10184,17 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && tgtProductOut.data.product.description === 'Fixture product description'
       && tgtProductOut.data.product.bullet_descriptions[0] === 'Feature one',
       'target.get_product maps product detail fields and strips HTML');
+
+    const tgtOtherProduct = await tgt['target.get_product'].handle({ tcin: '00000001' }, tgtProduct.ctx);
+    check(tgtOtherProduct && tgtOtherProduct.success === false
+      && tgtOtherProduct.code === 'RECIPE_DOM_FALLBACK_PENDING',
+      'target.get_product rejects unrelated products on the requested item page');
+    const tgtQuotedTitle = makeCtx('https://www.target.com', 177, {
+      targetText: '<script type="application/json">{"tcin":"85978618","title":"Frame 8&quot; x 10&quot;"}</script>'
+    });
+    const tgtQuoteOut = await tgt['target.get_product'].handle({ tcin: '85978618' }, tgtQuotedTitle.ctx);
+    check(tgtQuoteOut && tgtQuoteOut.success === true && tgtQuoteOut.data.product.tcin === '85978618',
+      'target.get_product parses embedded JSON before decoding display entities');
 
     const tgtBadShape = makeCtx('https://www.target.com', 175, { targetText: '<html><body>No page data</body></html>' });
     const tgtBadShapeOut = await tgt['target.search_products'].handle({ keyword: 'missing' }, tgtBadShape.ctx);

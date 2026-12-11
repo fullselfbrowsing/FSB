@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "azure.list_locks",
+  "origin": "https://portal.azure.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "subscription_id": {
+        "type": "string",
+        "description": "Subscription ID (GUID)"
+      },
+      "resource_group_name": {
+        "type": "string",
+        "description": "Optional resource group scope"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "subscription_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "azure",
+    "action": "list_locks"
+  }
+}

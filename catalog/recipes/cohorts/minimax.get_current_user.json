@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "minimax.get_current_user",
+  "origin": "https://agent.minimax.io",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "minimax",
+    "action": "get_current_user"
+  }
+}

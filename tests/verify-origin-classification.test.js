@@ -127,8 +127,8 @@ function check(cond, msg) {
     '(a) FsbHandlerFacebook origin parsed as https://www.facebook.com');
   check(byGlobal.FsbHandlerStackoverflow === 'https://stackoverflow.com',
     '(a) FsbHandlerStackoverflow origin parsed as https://stackoverflow.com');
-  check(byGlobal.FsbHandlerTwilio === 'https://www.twilio.com',
-    '(a) FsbHandlerTwilio origin parsed as https://www.twilio.com');
+  check(byGlobal.FsbHandlerTwilio === 'https://console.twilio.com',
+    '(a) FsbHandlerTwilio origin parsed as https://console.twilio.com');
   check(byGlobal.FsbHandlerTumblr === 'https://www.tumblr.com',
     '(a) FsbHandlerTumblr origin parsed as https://www.tumblr.com');
   check(byGlobal.FsbHandlerPriceline === 'https://www.priceline.com',
@@ -621,9 +621,9 @@ function check(cond, msg) {
     && realStackoverflow.classification && realStackoverflow.classification.sameOrigin === true,
     '(b) the REAL Stack Overflow head uses the Stack Overflow-only public relative page-read proof and classifies same-origin');
   const realTwilio = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerTwilio') : null;
-  check(!!realTwilio && realTwilio.apiBaseUrl === 'https://www.twilio.com'
-    && realTwilio.classification && realTwilio.classification.sameOrigin === true,
-    '(b) the REAL Twilio head uses the first-party dashboard project-info base and classifies same-origin');
+  check(!!realTwilio && realTwilio.apiBaseUrl === 'https://console.twilio.com'
+    && realTwilio.classification && realTwilio.classification.reason.startsWith('INERT_HEAD_NO_EXECUTION'),
+    '(b) the REAL Twilio head uses an inert Console registration');
   const realTumblr = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerTumblr') : null;
   check(!!realTumblr && realTumblr.apiBaseUrl === 'https://www.tumblr.com/api/v2'
     && realTumblr.classification && realTumblr.classification.sameOrigin === true,

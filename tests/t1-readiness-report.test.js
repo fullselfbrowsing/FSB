@@ -1261,6 +1261,7 @@ function bySlug(rows, slug) {
   const steamGuardedRows = steamRows.filter(function(row) { return steamGuardedSlugs[row.slug]; });
   const steamReadyRows = steamRows.filter(function(row) { return !steamGuardedSlugs[row.slug]; });
   const steamStatusOffenders = steamRows.filter(function(row) {
+    const recipe = row.slug === 'steam.get_current_user';
     const expectedReadiness = steamGuardedSlugs[row.slug] ? 't1-guarded-fail-closed' : 't1-ready';
     const expectedAction = steamGuardedSlugs[row.slug]
       ? (row.sideEffectClass === 'read' ? 'live request-shape proof' : 'live mutation-body UAT')
@@ -1269,18 +1270,23 @@ function bySlug(rows, slug) {
       row.originClass !== 'sensitive' ||
       row.routeFeasibility !== 'same-origin-proven' ||
       row.nextAction !== expectedAction ||
-      row.resolvedTier !== 'T1a' ||
-      row.proof !== 'handler' ||
-      row.hasHandlerProof !== true ||
-      row.hasRecipeProof !== false;
+      row.resolvedTier !== (recipe ? 'T1b' : 'T1a') ||
+      row.proof !== (recipe ? 'recipe' : 'handler') ||
+      row.hasHandlerProof === recipe ||
+      row.hasRecipeProof !== recipe;
   });
   check(steamRows.length === 15 &&
       steamWriteRows.length === 6 &&
       steamGuardedRows.length === 6 &&
       steamReadyRows.length === 9 &&
       steamStatusOffenders.length === 0,
-    'Steam descriptors have sensitive-origin T1a handler proof with ready reads and guarded fail-closed writes/actions' +
+    'Steam routes have the expected sensitive-origin recipe or handler proof with guarded writes/actions' +
     (steamStatusOffenders.length ? ' -- ' + steamStatusOffenders.map(function(row) { return row.slug + ':' + row.readiness + '/' + row.originClass + '/' + row.proof; }).join(', ') : ''));
+  const unavailableReads = ['threads.get_thread', 'twilio.get_current_user'];
+  check(unavailableReads.every(function(slug) {
+    const row = report.rows.find(entry => entry.slug === slug);
+    return row && row.executionStatus === 'not-invocable' && row.nextAction === 'verify a supported execution route';
+  }), 'unavailable Threads and Twilio registrations do not advertise an executable route');
 
   const guarded = [
     'github.issues.create',

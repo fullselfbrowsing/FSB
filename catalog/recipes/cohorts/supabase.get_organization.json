@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "supabase.get_organization",
+  "origin": "https://supabase.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "slug": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Organization slug"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "slug"
+    ]
+  },
+  "pageRead": {
+    "namespace": "supabase",
+    "action": "get_organization"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "cockroachdb.get_resource_count",
+  "origin": "https://cockroachlabs.cloud",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "cockroachdb",
+    "action": "get_resource_count"
+  }
+}

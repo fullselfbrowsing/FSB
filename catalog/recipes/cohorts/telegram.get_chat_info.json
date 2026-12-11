@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "telegram.get_chat_info",
+  "origin": "https://web.telegram.org",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "peer_id": {
+        "type": "number"
+      },
+      "is_channel": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "peer_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "telegram",
+    "action": "get_chat_info"
+  }
+}

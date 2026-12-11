@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "gcloud.list_networks",
+  "origin": "https://console.cloud.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "string"
+      },
+      "max_results": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000,
+        "description": "Max results"
+      },
+      "page_token": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gcloud",
+    "action": "list_networks"
+  }
+}

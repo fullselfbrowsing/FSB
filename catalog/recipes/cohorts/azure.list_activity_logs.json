@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 3,
+  "id": "azure.list_activity_logs",
+  "origin": "https://portal.azure.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "subscription_id": {
+        "type": "string",
+        "description": "Subscription ID (GUID)"
+      },
+      "filter": {
+        "type": "string",
+        "description": "OData filter expression"
+      },
+      "select": {
+        "type": "string",
+        "description": "Comma-separated list of fields to return"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "subscription_id",
+      "filter"
+    ]
+  },
+  "pageRead": {
+    "namespace": "azure",
+    "action": "list_activity_logs"
+  }
+}

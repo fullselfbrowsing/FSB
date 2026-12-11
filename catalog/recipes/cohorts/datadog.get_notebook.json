@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.get_notebook",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v1/notebooks/{{notebook_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "notebook_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Notebook ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "notebook_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+}

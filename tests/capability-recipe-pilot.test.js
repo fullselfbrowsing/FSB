@@ -67,7 +67,8 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     assert.deepEqual(current, { ...previous, mode: 'same-origin' });
 
     const verdict = classifyRecipeBroken(migrated, recipe);
-    assert.equal(!verdict.code, legacy.success, recipe.id + ' response parity');
+    assert.equal(!verdict.code, legacy.success, recipe.id + ' response parity for ' + JSON.stringify(payload)
+      + ' (' + (legacy.reason || legacy.code || 'legacy success') + ', ' + (verdict.code || 'recipe success') + ')');
     if (legacy.success) {
       assert.equal(migrated.finalUrl, legacy.finalUrl);
       assert.equal(migrated.status, legacy.status);
@@ -92,6 +93,13 @@ test('both checked-in pilot recipes can be reproduced from the shipped handlers'
     assert.equal(result.status, 'candidate', result.reason);
     assert.deepEqual(result.recipe, recipe);
   }
+});
+
+test('the compiler rejects a segment binding that changes a slash-delimited project slug', async () => {
+  const { compileReadCandidate } = await compiler;
+  const handler = require('../catalog/handlers/circleci.js')['circleci.get_project'];
+  const result = await compileReadCandidate('circleci.get_project', handler);
+  assert.equal(result.reason, 'request-parity');
 });
 
 test('Wikipedia article sections preserve the escaped request and the full response', async () => {
@@ -175,6 +183,10 @@ test('reviewed cohorts preserve handler requests and results with optional input
         const error = await replayPair(recipe, handler, args, { ...payloads[0], error: { code: 'missingtitle' } });
         assert.equal(error.legacy.success, false, slug + ' rejects an error alongside otherwise valid data');
       }
+      if (recipe.tenantFamily) {
+        const tenant = 'https://other-fixture-team.atlassian.net';
+        await replayPair(recipe, handler, args, payloads[0], tenant);
+      }
     }
   }
 });
@@ -193,6 +205,59 @@ test('Asana project listing binds a first-page cursor on the next request', asyn
   });
   assert.equal(new URL(second.request.url).searchParams.get('offset'), first.migrated.nextCursor);
   assert.equal(second.migrated.nextCursor, null);
+});
+
+test('each page-read recipe preserves its existing bound action and result', async () => {
+  const { compilePageReadCandidate } = await compiler;
+  const { pageReadCohortCases } = await cohortGuide;
+  const migration = require('../catalog/recipe-migration.json');
+  const operations = new Set(migration.cohorts.flatMap(cohort => cohort.operations));
+  for (const { slug, handler } of pageReadCohortCases()) {
+    assert.ok(operations.has(slug));
+    const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
+    const result = await compilePageReadCandidate(slug, handler);
+    assert.equal(result.status, 'candidate', slug + ': ' + result.reason);
+    assert.deepEqual(result.recipe, recipe);
+  }
+});
+
+test('bundled page reads invoke only the reviewed action on the selected origin', async () => {
+  await compiler;
+  const recipe = require('../catalog/recipes/cohorts/glama.get_current_user.json');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  require('../catalog/handlers/glama.js');
+  catalog.seedHeadHandlers();
+  const original = { index: globalThis.FsbRecipeIndex, fetch: globalThis.FsbCapabilityFetch };
+  const opts = { trustedProvenance: 'bundled', tabOrigin: recipe.origin };
+  assert.equal(interpretRecipe(recipe, {}).code, 'RECIPE_SIGNATURE_INVALID');
+  assert.equal(interpretRecipe({ ...recipe, request: { query: {} } }, {}, opts).code, 'RECIPE_SCHEMA_INVALID');
+  const wrongAction = { ...recipe, pageRead: { namespace: 'glama', action: 'list_projects' } };
+  assert.equal(interpretRecipe(wrongAction, {}, opts).code, 'RECIPE_SCHEMA_INVALID');
+  try {
+    globalThis.FsbRecipeIndex = { migration: require('../catalog/recipe-migration.json'), recipes: [recipe] };
+    let calls = 0;
+    globalThis.FsbCapabilityFetch = {
+      executeBoundSpec: async () => assert.fail('Unexpected HTTP transport'),
+      executeBoundPageRead: async (request, tabId) => {
+        calls++;
+        assert.equal(tabId, 43);
+        assert.deepEqual(structuredClone(request), {
+          origin: recipe.origin, namespace: 'glama', action: 'get_current_user', args: {}
+        });
+        return { success: true, data: { user: { id: 'fixture' } } };
+      }
+    };
+    const { invoke } = require('../extension/utils/capability-router.js');
+    const reply = await invoke(recipe.id, {}, { origin: recipe.origin, tabId: 43 });
+    assert.deepEqual(reply, { success: true, tier: 'T1b', data: { user: { id: 'fixture' } } });
+    const wrongOrigin = await invoke(recipe.id, {}, { origin: 'https://other.example', tabId: 43 });
+    assert.equal(wrongOrigin.code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal(calls, 1);
+  } finally {
+    if (original.index === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = original.index;
+    globalThis.FsbCapabilityFetch = original.fetch;
+  }
 });
 
 test('reviewed New Relic POST is classified as a read and retains request and result parity', async () => {

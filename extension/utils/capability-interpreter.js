@@ -652,6 +652,19 @@
       }
     }
 
+    if (isV3 && recipe.pageRead) {
+      var pageRead = recipe.pageRead;
+      if (recipe.id !== pageRead.namespace + '.' + pageRead.action) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'page-read-operation' });
+      }
+      if (recipe.origin !== opts.tabOrigin) {
+        return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'page-read-origin' });
+      }
+      return {
+        success: true,
+        pageRead: { origin: recipe.origin, namespace: pageRead.namespace, action: pageRead.action, args: safeArgs }
+      };
+    }
     if (isV3) { return bindV3Request(recipe, safeArgs, authMod, opts); }
 
     // 3. Endpoint templating ({var} -> escaped validated args).

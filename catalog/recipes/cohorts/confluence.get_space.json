@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "confluence.get_space",
+  "origin": "https://example.atlassian.net",
+  "endpoint": "/wiki/api/v2/spaces/{{space_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "space_id": {
+        "type": "string",
+        "description": "Confluence space ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "space_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "@",
+  "tenantFamily": "atlassian.net",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && (contains(keys(@), 'id') || contains(keys(@), 'key') || contains(keys(@), 'name'))) || `null`"
+}

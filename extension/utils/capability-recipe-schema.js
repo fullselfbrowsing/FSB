@@ -199,6 +199,18 @@
       },
       method: { enum: ['GET', 'POST'] },
       authStrategy: { enum: ['none', 'same-origin-cookie'] },
+      pageRead: {
+        type: 'object',
+        required: ['namespace', 'action'],
+        additionalProperties: false,
+        properties: {
+          namespace: { enum: [
+            'airbnb', 'azure', 'clickhouse', 'cockroachdb', 'gcal', 'gcloud', 'glama',
+            'gmaps', 'minimax', 'steam', 'supabase', 'telegram', 'twitch', 'whatsapp'
+          ] },
+          action: parameterName
+        }
+      },
       params: {
         type: 'object',
         required: ['type', 'properties', 'additionalProperties'],
@@ -252,12 +264,20 @@
       maxBytes: { type: 'integer', minimum: 1024, maximum: 4194304 },
       timeoutMs: { type: 'integer', minimum: 100, maximum: 15000 }
     },
-    if: { properties: { method: { const: 'GET' } } },
-    then: {
-      properties: {
-        request: { not: { anyOf: [{ required: ['body'] }, { required: ['graphql'] }] } }
+    allOf: [
+      {
+        if: { properties: { method: { const: 'GET' } } },
+        then: { properties: { request: { not: { anyOf: [{ required: ['body'] }, { required: ['graphql'] }] } } } }
+      },
+      {
+        if: { required: ['pageRead'] },
+        then: {
+          properties: { method: { const: 'GET' }, endpoint: { const: '/' }, authStrategy: { const: 'none' } },
+          not: { anyOf: ['request', 'tenantFamily', 'pagination', 'extract', 'expectedShape', 'maxBytes', 'timeoutMs']
+            .map(function (key) { return { required: [key] }; }) }
+        }
       }
-    }
+    ]
   };
 
   // ---- Vendored-validator accessor ----------------------------------------

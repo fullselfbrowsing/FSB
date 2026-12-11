@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "telegram.resolve_username",
+  "origin": "https://web.telegram.org",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "username"
+    ]
+  },
+  "pageRead": {
+    "namespace": "telegram",
+    "action": "resolve_username"
+  }
+}

@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { buildReadVerification, readRecipeMigration } from './capability-readiness-metadata.mjs';
+import { compileCatalogReads } from './capability-recipe-compile.mjs';
 import { loadCatalog, reportReadiness } from './report-t1-readiness.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -51,11 +52,13 @@ function latestObservation(entries) {
 }
 
 export function buildMigrationAudit({
-  baseline, manifest, inventory, readiness, verification, evidence, legacyHandlers = new Set(), now = Date.now()
+  baseline, manifest, inventory, readiness, verification, evidence, compilerResults = [],
+  legacyHandlers = new Set(), now = Date.now()
 }) {
   validateBaseline(baseline);
   const eligible = new Set(baseline.operations);
   const cohorts = new Map(manifest.cohorts.flatMap(cohort => cohort.operations.map(slug => [slug, cohort])));
+  const compilerBySlug = new Map(compilerResults.map(result => [result.slug, result]));
   const verified = new Map(verification.reads.map(entry => [entry.slug, entry]));
   const publicOperations = new Set(inventory.publicCases.map(entry => entry.slug));
   const authorizedOperations = new Set(inventory.accountCases.map(entry => entry.slug));
@@ -90,6 +93,16 @@ export function buildMigrationAudit({
       browserStatus = 'pending-authorized-origin';
     } else browserStatus = 'pending-review';
 
+    const compilerResult = compilerBySlug.get(row.slug);
+    let migrationStatus;
+    if (!inBaseline) migrationStatus = 'outside-baseline';
+    else if (recipeActive && fixtureParity) migrationStatus = 'recipe-active';
+    else if (row.executionStatus === 'not-invocable') migrationStatus = 'unavailable';
+    else if (cohort?.enabled === false) migrationStatus = 'rolled-back';
+    else if (compilerResult?.status === 'candidate') migrationStatus = 'needs-contract-review';
+    else if (compilerResult?.status === 'unsupported') migrationStatus = 'needs-recipe-binding';
+    else migrationStatus = 'needs-compiler-review';
+
     return {
       slug: row.slug,
       app: row.app,
@@ -99,7 +112,8 @@ export function buildMigrationAudit({
       executionStatus: row.executionStatus,
       nextAction: row.nextAction ?? null,
       route: row.resolvedTier,
-      inBaseline, cohort: cohort?.id ?? null, fixtureParity, recipeActive, browserStatus,
+      inBaseline, cohort: cohort?.id ?? null, fixtureParity, recipeActive, browserStatus, migrationStatus,
+      compilerReason: compilerResult?.reason ?? null,
       latestBrowserObservation: observation,
       currentBrowserObservation: currentObservation,
       passingDates: dates,
@@ -129,6 +143,10 @@ export function buildMigrationAudit({
   });
   const activeCount = rows.filter(row => row.inBaseline && row.recipeActive && row.fixtureParity).length;
   const targetCount = Math.ceil(baseline.operations.length * baseline.minimumPercent / 100);
+  const migrationStatuses = {};
+  for (const row of rows) {
+    if (row.inBaseline) migrationStatuses[row.migrationStatus] = (migrationStatuses[row.migrationStatus] || 0) + 1;
+  }
   return {
     schemaVersion: 1,
     runtimeBuild: verification.build,
@@ -142,6 +160,8 @@ export function buildMigrationAudit({
     totals: {
       activeRecipesWithParity: activeCount,
       targetMet: activeCount >= targetCount,
+      remainingToTarget: Math.max(0, targetCount - activeCount),
+      migrationStatuses,
       verifiedReadOperations: rows.filter(row => row.browserStatus === 'verified').length,
       repeatedVerifiedReadOperations: rows.filter(row => row.passingDates.length >= 2).length,
       pendingAuthorizedReads: rows.filter(row => row.browserStatus === 'pending-authorized-origin').length,
@@ -153,7 +173,7 @@ export function buildMigrationAudit({
   };
 }
 
-function runAudit() {
+async function runAudit() {
   const manifest = readRecipeMigration(root);
   const catalog = loadCatalog();
   if (!isDeepStrictEqual(catalog.migration, manifest)) {
@@ -167,16 +187,20 @@ function runAudit() {
   }).map(row => row.slug));
   const evidence = readFileSync(join(root, 'catalog/capability-read-evidence.ndjson'), 'utf8')
     .split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
+  const baseline = readJson(join(root, 'catalog/recipe-migration-baseline.json'));
+  const selected = new Set(manifest.cohorts.flatMap(cohort => cohort.operations));
+  const backlog = baseline.operations.filter(slug => !selected.has(slug));
+  const compilerResults = backlog.length ? await compileCatalogReads(backlog) : [];
   return buildMigrationAudit({
-    baseline: readJson(join(root, 'catalog/recipe-migration-baseline.json')),
+    baseline,
     manifest,
     inventory: readJson(join(root, 'catalog/capability-smoke-inventory.json')),
     readiness,
     verification: buildReadVerification(root, catalog),
-    evidence, legacyHandlers
+    evidence, compilerResults, legacyHandlers
   });
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  console.log(JSON.stringify(runAudit(), null, 2));
+  console.log(JSON.stringify(await runAudit(), null, 2));
 }

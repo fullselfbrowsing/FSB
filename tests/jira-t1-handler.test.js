@@ -222,8 +222,8 @@ function makeCtx(responseForSpec) {
   const report = readiness.reportReadiness(require(CATALOG_PATH));
   const readyFailures = READ_SLUGS.filter(function(slug) {
     const row = bySlug(report.rows, slug);
-    // The two-page search pilot uses the bundled recipe. Other reads keep their handlers.
-    const expectedTier = slug === 'jira.search_issues' ? 'T1b' : 'T1a';
+    // The deprecated priority endpoint retains its existing handler.
+    const expectedTier = slug === 'jira.list_priorities' ? 'T1a' : 'T1b';
     return !row || row.readiness !== 't1-ready' || row.resolvedTier !== expectedTier;
   });
   check(readyFailures.length === 0,

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 3,
+  "id": "twitch.get_user_videos",
+  "origin": "https://www.twitch.tv",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "login": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Broadcaster login name"
+      },
+      "type": {
+        "type": "string",
+        "enum": [
+          "ARCHIVE",
+          "HIGHLIGHT",
+          "UPLOAD",
+          "PAST_PREMIERE"
+        ],
+        "description": "Video type filter"
+      },
+      "sort": {
+        "type": "string",
+        "enum": [
+          "TIME",
+          "VIEWS"
+        ],
+        "description": "Sort order"
+      },
+      "first": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 25,
+        "description": "Number of videos to return"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "login"
+    ]
+  },
+  "pageRead": {
+    "namespace": "twitch",
+    "action": "get_user_videos"
+  }
+}

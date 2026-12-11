@@ -279,6 +279,7 @@ function proofForResolved(resolved) {
 }
 
 function authPatternFor(desc, resolved, backing, proof) {
+  if (resolved?.recipe?.pageRead) return 'bound-page-read';
   if (resolved && resolved.recipe && resolved.recipe.authStrategy) return resolved.recipe.authStrategy;
   if (proof === 'handler') return 'bound-handler';
   if (backing === 'learn' || (resolved && resolved.tier === 'T2')) return 'network-capture';
@@ -327,7 +328,9 @@ function nextActionFor(row) {
   if (row.readiness === 't1-guarded-fail-closed') {
     return row.sideEffectClass === 'read' ? 'live request-shape proof' : 'live mutation-body UAT';
   }
-  if (row.readiness === 't1-ready') return 'already executable';
+  if (row.readiness === 't1-ready') {
+    return row.executionStatus === 'not-invocable' ? 'verify a supported execution route' : 'already executable';
+  }
   if (row.readiness === 'learn-pending') return 'learn via network capture';
   if (row.routeFeasibility === 'gapi-bridge-candidate') return 'GAPI bridge candidate';
   if (row.routeFeasibility === 'pattern-d-candidate') return 'Pattern-D candidate';
