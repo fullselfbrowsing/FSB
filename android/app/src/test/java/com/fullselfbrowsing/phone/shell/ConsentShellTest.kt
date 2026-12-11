@@ -118,6 +118,18 @@ class ConsentShellTest {
         assertFalse(manifest.contains("QUERY_" + "ALL_" + "PACKAGES"))
     }
 
+    @Test
+    fun cameraSettingsAreOpenedUnderTheSamePermissionFlagAsThePrompt() {
+        // App info's Permissions page is the permission controller, which would otherwise stop the agent.
+        val scan = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/PairScanActivity.kt").readText()
+        val opener = scan.substringAfter("private fun openCameraSettings()").substringBefore("\n    }\n")
+        val flag = opener.indexOf("awaitingCameraPermission = true")
+        val launch = opener.indexOf("ACTION_APPLICATION_DETAILS_SETTINGS")
+        assertTrue(flag >= 0 && launch > flag)
+        assertEquals(1, Regex("ACTION_APPLICATION_DETAILS_SETTINGS").findAll(scan).count())
+        assertTrue(scan.contains("if (needsSettings) openCameraSettings() else requestCamera()"))
+    }
+
     private fun repoFile(relative: String): File {
         val root = System.getProperty("fsb.repo.root")
             ?: error("fsb.repo.root is not set")

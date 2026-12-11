@@ -85,8 +85,7 @@ class PairScanActivity : ComponentActivity() {
                     if (!cameraGranted) {
                         val needsSettings = permissionResultReceived && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
                         Primary(if (needsSettings) "Open camera permission settings" else "Allow camera") {
-                            if (needsSettings) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-                            else requestCamera()
+                            if (needsSettings) openCameraSettings() else requestCamera()
                         }
                     }
                     Panel { Text("IN YOUR TERMINAL", fontFamily = mono); Text("fsb-mcp-server --phone", fontFamily = mono)
@@ -108,6 +107,20 @@ class PairScanActivity : ComponentActivity() {
         awaitingCameraPermission = true
         try {
             cameraPermission.launch(Manifest.permission.CAMERA)
+        } catch (error: RuntimeException) {
+            awaitingCameraPermission = false
+            throw error
+        }
+    }
+
+    /**
+     * App info leads to its Permissions page, which belongs to the permission controller. The flag covers that
+     * page as it covers the system prompt, and clears the same way: when this screen has focus again.
+     */
+    private fun openCameraSettings() {
+        awaitingCameraPermission = true
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         } catch (error: RuntimeException) {
             awaitingCameraPermission = false
             throw error
@@ -186,6 +199,11 @@ class PairScanActivity : ComponentActivity() {
         private const val CAMERA_RESULT = "camera-permission-result"
         private const val CAMERA_REQUEST = "requesting-camera"
         const val RESULT_QR = "fsb-pairing-code"
+        /**
+         * The camera permission is being asked for, in the system prompt or on the Permissions page in Settings.
+         * While set, the permission controller may come to the front without stopping the agent, and agent
+         * requests are refused because a device screen counts as visible.
+         */
         @Volatile internal var awaitingCameraPermission = false
             private set
         @Volatile internal var showing = false
