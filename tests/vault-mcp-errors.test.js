@@ -205,7 +205,7 @@ async function run() {
     assert.ok(!/Page navigation|Detected: Page state|Refresh page state/.test(text) && nextAction(text).endsWith(NEVER_IN_CHAT), text);
     assert.deepEqual(tail(text), { errorCode: 'vault_sheet_open' });
   });
-  // The catch-all is labelled "Page state" since fsb-mcp-server 0.95.1.
+  // The catch-all is labelled "Page state" since fsb-mcp-server 1.0.0.
   await check('non-vault errors keep the catch-all wording', () => {
     const text = mapFSBError({ success: false, error: 'Something odd happened' }).content[0].text;
     assert.match(text, /^Detected: Page state/);
