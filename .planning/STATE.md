@@ -5,14 +5,14 @@ milestone_name: Whole architecture
 current_phase: 10
 current_phase_name: One server
 status: executing
-stopped_at: Completed 10-01-PLAN.md
-last_updated: "2026-12-11T22:30:03.471Z"
-last_activity: 2026-12-11 -- Completed 10-01-PLAN.md
+stopped_at: Completed 10-02-PLAN.md
+last_updated: "2026-12-11T23:07:38.025Z"
+last_activity: 2026-12-11 -- Completed 10-02-PLAN.md
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 36
-  completed_plans: 31
+  completed_plans: 32
   percent: 80
 ---
 
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 10 (One server) — EXECUTING
-Plan: 2 of 6
+Plan: 3 of 6
 Status: Ready to execute
-Last activity: 2026-12-11 -- Completed 10-01-PLAN.md
-Progress: [█████████░] 86%
+Last activity: 2026-12-11 -- Completed 10-02-PLAN.md
+Progress: [█████████░] 89%
 
 **Current Phase:** 10
 **Current Phase Name:** One server
@@ -68,6 +68,7 @@ Progress: [█████████░] 86%
 | Phase 08 P02 | 10min | 3 tasks | 14 files |
 | Phase 08 P03 | 9min | 3 tasks | 7 files |
 | Phase 10 P01 | 30min | 4 tasks | 108 files |
+| Phase 10 P02 | 37min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -82,6 +83,9 @@ Progress: [█████████░] 86%
 - [Phase 10]: Plan 10-01: the vendored server is fsb-mcp-server 0.95.0 at 1a9abc52. The SDK pin the boundary check and the relay harness enforce is 1.32.2. bridge.ts is upstream text plus two stand-ins, and no phone can attach until plans 10-02 to 10-04 land.
 - [Phase 10]: Until plan 10-03 lands, run the vendored suite with --test-force-exit. A red test in lan-listener.test.ts leaves a hub open and the runner otherwise never returns. The red tests are listed by name in 10-01-SUMMARY.md.
 - [Phase 10]: OS-BASE and OS-DIFF stay open after plan 10-01. Later plans share both, and they are closed at the end of the phase.
+- [Phase 10]: Plan 10-02: an authenticated phone socket is a slot of kind android in upstream's slots map, created only by _attachDevice in bridge.ts. It is never the default target, may send only answers and its own ping, and sits outside the extension pin. Sending to it is plan 10-03.
+- [Phase 10]: A phone holds one of upstream's 16 browser slots. A phone that holds no slot is turned away with 1013 when slots plus extensions not yet named reach 16, the count the extension gate uses, so the hub never holds more browsers than a relay's roster lists.
+- [Phase 10]: After plan 10-02 the vendored suite is 110 entries, 98 pass, 12 fail, all on the planned red list in 10-02-SUMMARY.md. It still needs --test-force-exit until plan 10-03. OS-SLOT and OS-DIFF stay open: plans 10-03 to 10-06 share them.
 
 ### Roadmap Evolution
 
@@ -110,6 +114,6 @@ The signed release candidate in .context/release/ predates Phase 8 and needs a r
 
 ## Session Continuity
 
-Last session: 2026-12-11T22:30:03.467Z
-Stopped at: Completed 10-01-PLAN.md
+Last session: 2026-12-11T23:07:38.020Z
+Stopped at: Completed 10-02-PLAN.md
 Resume file: None
