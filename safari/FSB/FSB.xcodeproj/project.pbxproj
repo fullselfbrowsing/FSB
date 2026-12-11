@@ -19,7 +19,6 @@
 		2AB6AD6130383AC9003322C0 /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB6AD6030383AC9003322C0 /* SafariWebExtensionHandler.swift */; };
 		2AB6AD8130383AD4003322C0 /* BUILD-INFO.json in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD6D30383AD4003322C0 /* BUILD-INFO.json */; };
 		2AB6AD8230383AD4003322C0 /* ui in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD6E30383AD4003322C0 /* ui */; };
-		2AB6AD8330383AD4003322C0 /* site-guides in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD6F30383AD4003322C0 /* site-guides */; };
 		2AB6AD8430383AD4003322C0 /* test-data in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7030383AD4003322C0 /* test-data */; };
 		2AB6AD8530383AD4003322C0 /* background.js in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7130383AD4003322C0 /* background.js */; };
 		2AB6AD8630383AD4003322C0 /* dist in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7230383AD4003322C0 /* dist */; };
@@ -91,7 +90,6 @@
 		2AB6AD6230383AC9003322C0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		2AB6AD6D30383AD4003322C0 /* BUILD-INFO.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "BUILD-INFO.json"; path = "Resources/BUILD-INFO.json"; sourceTree = "<group>"; };
 		2AB6AD6E30383AD4003322C0 /* ui */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ui; path = Resources/ui; sourceTree = "<group>"; };
-		2AB6AD6F30383AD4003322C0 /* site-guides */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "site-guides"; path = "Resources/site-guides"; sourceTree = "<group>"; };
 		2AB6AD7030383AD4003322C0 /* test-data */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "test-data"; path = "Resources/test-data"; sourceTree = "<group>"; };
 		2AB6AD7130383AD4003322C0 /* background.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = background.js; path = Resources/background.js; sourceTree = "<group>"; };
 		2AB6AD7230383AD4003322C0 /* dist */ = {isa = PBXFileReference; lastKnownFileType = folder; name = dist; path = Resources/dist; sourceTree = "<group>"; };
@@ -208,7 +206,6 @@
 			children = (
 				2AB6AD6D30383AD4003322C0 /* BUILD-INFO.json */,
 				2AB6AD6E30383AD4003322C0 /* ui */,
-				2AB6AD6F30383AD4003322C0 /* site-guides */,
 				2AB6AD7030383AD4003322C0 /* test-data */,
 				2AB6AD7130383AD4003322C0 /* background.js */,
 				2AB6AD7230383AD4003322C0 /* dist */,
@@ -344,7 +341,6 @@
 				2AB6AD8C30383AD4003322C0 /* utils in Resources */,
 				2AB6AD8230383AD4003322C0 /* ui in Resources */,
 				2AB6AD9330383AD4003322C0 /* assets in Resources */,
-				2AB6AD8330383AD4003322C0 /* site-guides in Resources */,
 				2AB6AD8E30383AD4003322C0 /* README.md in Resources */,
 				2AB6AD9030383AD4003322C0 /* ai in Resources */,
 				2AB6AD9130383AD4003322C0 /* manifest.json in Resources */,

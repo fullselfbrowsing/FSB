@@ -1,4 +1,4 @@
-# 0036. The Mac app icon is the dark logo on Apple's tile, without its version tag
+# 0045. The Mac app icon is the dark logo on Apple's tile, without its version tag
 
 - Status: Accepted
 - Date: 2026-12-04

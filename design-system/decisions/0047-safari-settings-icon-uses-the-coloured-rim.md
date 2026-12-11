@@ -1,4 +1,4 @@
-# 0038. Safari Settings uses the icon with the coloured rim
+# 0047. Safari Settings uses the icon with the coloured rim
 
 - Status: Accepted
 - Date: 2026-12-11
@@ -8,7 +8,7 @@
 The user reported that FSB appears as a white square in Safari Settings >
 Extensions in the installed TestFlight build. Its manifest `icons` still points
 to the grayscale originals. The toolbar's separate `action.default_icon` already
-uses the rim from [0037](0037-safari-toolbar-icon-carries-its-colour-in-a-rim.md).
+uses the rim from [0046](0046-safari-toolbar-icon-carries-its-colour-in-a-rim.md).
 The earlier build comment and README incorrectly assumed Settings never tints
 the original icons.
 
@@ -23,7 +23,7 @@ the original icons.
 Apply the existing rim treatment to Safari's manifest `icons` at 16, 48 and
 128 pixels. Reuse the existing deterministic generator and its artwork; add
 the missing 128-pixel asset. The black tile, white lettering, corners and
-existing rim color remain the baseline from DESIGN.md and decision 0037.
+existing rim color remain the baseline from DESIGN.md and decision 0046.
 
 ## Consequences
 

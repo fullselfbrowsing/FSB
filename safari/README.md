@@ -187,7 +187,7 @@ the margin: the same color measures about 14% less on a wide-gamut display.
   `icon48.png` and `icon128.png`. 16/32 and 19/38 are the toolbar's 1x and 2x,
   depending on the macOS version. `icons` uses the same rimmed artwork at
   16, 48 and 128 pixels for Safari Settings > Extensions; grayscale originals
-  can be tinted into a solid square there too. See [decision 0038](../design-system/decisions/0038-safari-settings-icon-uses-the-coloured-rim.md).
+  can be tinted into a solid square there too. See [decision 0047](../design-system/decisions/0047-safari-settings-icon-uses-the-coloured-rim.md).
 - The animated toolbar draws Chrome's frames: the same tiles, corners, motions
   and theme choice, plus the black tile's lifted twin, shown only where FSB
   can't act (below). `utils/action-icon.js` adds the same rim (`TOOLBAR_RIM`)
@@ -264,7 +264,7 @@ tile, the events, and the clock kept across a swap.
 
 FSB.app's icon is what the Finder, the Dock and an App Store
 listing show. `node scripts/generate-safari-app-icons.mjs` writes it (`--check`
-reports drift), and [decision 0036](../design-system/decisions/0036-mac-app-icon-is-the-dark-logo-on-apples-tile.md)
+reports drift), and [decision 0045](../design-system/decisions/0045-mac-app-icon-is-the-dark-logo-on-apples-tile.md)
 records why it looks the way it does:
 
 - **The art** is the lockup from `extension/assets/fsb_logo_dark.png`, the
@@ -531,8 +531,7 @@ protocol (DOM.setFileInputFiles)", which is only true on Chrome. It is left
 alone on purpose — `tests/tool-definitions-parity.test.js` pins a SHA-256 over
 the whole registry, cross-checked against `mcp/ai/tool-definitions.cjs`, so
 editing the prose would break two files. The model learns the truth from the
-result anyway (`method: 'dom_set_file_input'`, `trusted: false`). The same stale
-prose appears in `extension/site-guides/utilities/file-upload.js`.
+result anyway (`method: 'dom_set_file_input'`, `trusted: false`).
 
 Granted folder paths are deliberately **not** sent back over the wire or written
 to any log or audit record — `executeUploadFile` keeps filesystem structure out

@@ -1,4 +1,4 @@
-# 0034. The toolbar icon follows the theme FSB's pages show
+# 0043. The toolbar icon follows the theme FSB's pages show
 
 - Status: Accepted
 - Date: 2026-12-02

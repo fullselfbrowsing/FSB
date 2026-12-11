@@ -14,7 +14,7 @@ Font Awesome 6.6 Free, provider marks as SVG, no emoji. See [0005](../decisions/
 
 - **Safari extension icons** use the existing colored rim in both `action.default_icon`
   and manifest `icons`. The Settings page must preserve the FSB lettering as the
-  toolbar does; see [0038](../decisions/0038-safari-settings-icon-uses-the-coloured-rim.md).
+  toolbar does; see [0047](../decisions/0047-safari-settings-icon-uses-the-coloured-rim.md).
 
 ## Tokens
 

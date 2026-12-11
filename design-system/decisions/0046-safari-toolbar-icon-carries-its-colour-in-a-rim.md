@@ -1,4 +1,4 @@
-# 0037. The Safari toolbar icon carries its colour in a rim
+# 0046. The Safari toolbar icon carries its colour in a rim
 
 - Status: Accepted
 - Date: 2026-12-02
