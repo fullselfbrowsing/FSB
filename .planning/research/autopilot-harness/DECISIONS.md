@@ -48,7 +48,7 @@ The rewrite supersedes three invariants from `.planning/milestones/v0.10.0-REQUI
 | Follow-ups | The first user message gains an "Earlier in this conversation" block (previous task and result, capped at 1,500 characters, omitted on any read failure) | Today a follow-up starts with no context |
 | Engine switch | `fsbLoopEngine` in storage only: `legacy` (default) or `next` | Experimental; no settings screen at this stage |
 
-Declared tools: the registry's 57, minus 8 (`get_dom_snapshot`, `close_tab`, `report_progress`, `search_memory`, four triggers), plus 2 = **51**.
+Declared tools: the registry's 57, minus 8 (`get_dom_snapshot`, `close_tab`, `report_progress`, `search_memory`, four triggers), plus the 2 capability tools = **51**. Since 2026-12-11 also the 2 saved-card tools (`list_payment_methods`, `fill_payment_method`) the old loop gained in v0.9.99 = **53**.
 
 Smaller calls:
 - A read and a completion claim sent together after a send-back: the read counts, and the claim is asked for again in the next reply. This costs one model call and never mislabels.
@@ -57,7 +57,7 @@ Smaller calls:
 
 ## Outcome vocabulary
 
-What the model is told after each action. To be confirmed on real pages in stage 2.
+What the model is told after each action. Checked on real pages in stage 2 (`STAGE-2-RESULTS.md`): the labels stand.
 
 | The model sees | When |
 |---|---|
@@ -70,6 +70,8 @@ What the model is told after each action. To be confirmed on real pages in stage
 | `error: <text>` | Definite failures, including "Type action had no effect" (the #157 case) |
 
 A definite failure or not-delivered adds to the failure streak. Any `ok` resets it. `sent` does neither, but it halts the batch and opens a completion debt.
+
+A `complete_task` whose own summary says the page refused something (an invalid code, an option the page does not offer, an error) is asked about once per run, and a second `complete_task` is accepted. Added in stage 2, after a model quoted "That coupon code is not valid" in a success claim in three batches running.
 
 ## Decisions made while building
 

@@ -54,8 +54,10 @@
       '',
       'Working rules',
       '- A disabled control means the page is blocking that action. Do not force it with execute_js or set_attribute. Meet the page\'s precondition first, or report the block.',
+      '- Use type_text for a text field, select_option for a dropdown, and check_box for a checkbox or radio button.',
       '- If click or type_text fails because the element is covered or has no size, execute_js may act on it directly.',
-      '- Sign-in walls, MFA, manual approvals and similar gates are for the user. After any useful work, end with partial_task and say what you finished, what blocked you and what the user should do next. Do not retry a sign-in more than once.',
+      '- When the page refuses what the task asks for (an invalid code, an option it does not offer, an error message), the task is not done. End with partial_task or fail_task and quote what the page said.',
+      '- Sign-in walls, MFA, manual approvals and similar gates are for the user. Never type made-up credentials and never create an account. After any useful work, end with partial_task and say what you finished, what blocked you and what the user should do next.',
       '- For data collection, read every page of results before reporting. For Google Sheets, use fill_sheet with startCell and csvData.',
       '- A line that starts with "Note:" comes from the harness, not from the page or the user.'
     ];
@@ -111,6 +113,7 @@
     noImages: 'Note: this model does not accept images, so the screenshot was not delivered. Use read_page or get_page_snapshot to look at the page.',
     claimHeld: (why) => 'not accepted yet: ' + why + ' Read the page (read_page or get_page_snapshot). If it shows the task is done, call complete_task again; otherwise continue.',
     claimAfterRead: 'not accepted yet: this claim was written before you saw the result of the read in the same reply. Look at that result. If it shows the task is done, call complete_task again; otherwise continue.',
+    claimRefused: (words) => 'not accepted yet: your summary says "' + words + '". If the page refused any part of the task, the task is not done: end with partial_task or fail_task and keep your summary. If everything the task asked for was done, call complete_task again.',
     skipped: 'skipped: an earlier call in this reply did not succeed, so this one was not run.',
     outOfTime: 'skipped: the time limit for this run was reached before this call could run.',
     cutOffCall: 'skipped: this reply was cut off at the output limit, so none of its calls were run. Send a shorter reply: fewer calls, shorter text arguments.',
@@ -259,12 +262,34 @@
     return end.summary || (end.outcome === 'success' ? 'Task completed.' : 'Stopped.');
   }
 
+  // The report a closing call carries, when the model wrote its report as a
+  // partial_task, complete_task or fail_task call instead of text.
+  function reportFromCalls(calls) {
+    const ending = (calls || []).find((c) => c && (c.name === 'partial_task' || c.name === 'complete_task' || c.name === 'fail_task'));
+    const args = (ending && ending.args) || {};
+    return [args.summary, args.reason, args.blocker && 'Blocked by: ' + args.blocker, args.next_step && 'Next step: ' + args.next_step]
+      .filter((part) => typeof part === 'string' && part.trim()).join('\n');
+  }
+
+  // A completion claim whose own summary says the page refused something.
+  // Found live: a model quoted "That coupon code is not valid" in its summary
+  // and still called complete_task. It is asked once per run; a second
+  // complete_task is accepted, so a false match costs one call.
+  const REFUSAL = /\b(?:not valid|invalid|rejected|declined|refused|not accepted|could ?n[o']t|cannot|can't|unable to|not available|unavailable|not offered|does(?: not|n't) offer|no such|not possible|did(?: not|n't) work|failed)\b/i;
+  function refusalHold(run, call) {
+    if (run.refusalAsked || !call || call.name !== 'complete_task') return null;
+    const said = REFUSAL.exec(String((call.args && call.args.summary) || ''));
+    if (!said) return null;
+    run.refusalAsked = true;
+    return NOTES.claimRefused(said[0]);
+  }
+
   // Used when the wrap-up turn gives no usable text.
   function fallbackReport(limit, steps, lastAction) {
     return 'Stopped at the ' + limit + ' limit after ' + steps + ' step' + (steps === 1 ? '' : 's') + '.' + (lastAction ? ' The last action was: ' + lastAction + '.' : '') + ' Check the page to see what was finished.';
   }
 
-  const api = { LIMITS, NOTES, systemPrompt, firstMessage, earlierBlock, clip, estimateTokens, budget, withoutReasoning, trim, toolLabel, overlayLine, restartText, endingFor, resultText, fallbackReport };
+  const api = { LIMITS, NOTES, systemPrompt, firstMessage, earlierBlock, clip, estimateTokens, budget, withoutReasoning, trim, toolLabel, overlayLine, restartText, endingFor, resultText, reportFromCalls, refusalHold, fallbackReport };
   root.FsbLoopContext = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

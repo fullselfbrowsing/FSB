@@ -248,6 +248,23 @@ scenario('a read and a claim sent together: the read counts, the claim is asked 
   t.eq([world.model.requests.length, only(t, world, id).result], [3, 'Saved, confirmed'], 'one more model call, then accepted');
 });
 
+// Found live: the model quoted the page's refusal in its summary and still called complete_task.
+scenario('a claim whose summary reports a refusal is asked about once', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(done('Applied WINTER25. The page said: That coupon code is not valid. The total is still $48.00.'),
+    turn('', [call('partial_task', { summary: 'WINTER25 was refused: That coupon code is not valid. The total is still $48.00.', blocker: 'The page does not accept the code' })]));
+  const refused = world.go({});
+  await world.run();
+  t.ok(/^not accepted yet: your summary says "not valid"\. If the page refused any part of the task, the task is not done/.test(answers(world, 1)[0]), 'the claim is held, quoting its words');
+  const end = only(t, world, refused);
+  t.eq([end.outcome, end.partial, /was refused/.test(end.result)], ['partial', true, true], 'the run ends partial with the model\'s report');
+  world.model.push(done('Deleted the three invalid rows.'), done('Deleted the three invalid rows.'));
+  const again = world.go({ sessionId: 'session_rows', task: 'Delete the invalid rows' });
+  await world.run();
+  t.ok(/^not accepted yet: your summary says "invalid"/.test(answers(world, 3)[0]), 'a summary that only sounds like a refusal is asked about too');
+  t.eq([world.model.requests.length, only(t, world, again).outcome, only(t, world, again).result], [4, 'success', 'Deleted the three invalid rows.'], 'the second claim is accepted: one call more');
+});
+
 scenario('"sent, no change seen" halts the rest of the reply', {}, async (t, world) => {
   const tab = world.addTab();
   tab.page.on.click = (params) => (params.selector === '#first' ? PAGE.noEffect() : { success: true, hadEffect: true });
@@ -394,6 +411,16 @@ scenario('a report with no text falls back to a plain summary', {}, async (t, wo
   await world.run();
   t.eq(world.actions().length, 1, 'tool calls in the report turn are not run');
   t.eq(only(t, world, id).result, 'Stopped at the step limit after 2 steps. The last action was: Clicking #one (ok · page changed). Check the page to see what was finished.', 'fallback text');
+});
+
+scenario('a report written as a closing call is kept, the call is not run', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [click('#one')]), turn('', [call('partial_task', { summary: 'Signed-in page not reached.', blocker: 'The account page needs a sign-in.', next_step: 'Sign in, then run it again.' })]));
+  const id = world.go({ maxIterations: 2 });
+  await world.run();
+  const end = only(t, world, id);
+  t.eq([end.outcome, end.reason], ['stopped', 'iteration_limit_exceeded'], 'still a stop at the limit');
+  t.eq(end.result, 'Signed-in page not reached.\nBlocked by: The account page needs a sign-in.\nNext step: Sign in, then run it again.', 'the call\'s own report is the result');
 });
 
 scenario('the time limit ends the run inside the limit, with a report', { local: { timeLimit: 1 } }, async (t, world) => {
@@ -637,24 +664,28 @@ scenario('the first request: a fixed system prompt, the task as the first user m
   for (const word of ['ok · page changed', 'ok · value set', 'ok · not checked', 'sent · no change seen', 'error: delivery unknown', 'error: not delivered']) t.ok(first.system.includes(word), 'the prompt explains "' + word + '"');
 });
 
-scenario('51 tools are declared, without the MCP-only fields', { checks: { system: false } }, async (t, world) => {
+scenario('53 tools are declared, without the MCP-only fields', { checks: { system: false } }, async (t, world) => {
   world.addTab();
   world.model.push(done(), done());
   world.go({});
   await world.run();
   const names = world.model.normalized()[0].toolNames;
-  t.eq(names.length, 51, 'the registry\'s 57, minus 8, plus 2');
+  t.eq(names.length, 53, 'the registry\'s 57, minus 8, plus the 2 card tools and the 2 capability tools');
+  t.eq(names.slice(-4, -2), ['list_payment_methods', 'fill_payment_method'], 'the two card tools come before the capability tools');
   t.eq(['get_dom_snapshot', 'close_tab', 'report_progress', 'search_memory', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'].filter((name) => names.includes(name)), [], 'the eight are not offered');
   t.eq(names.slice(-2), ['search_capabilities', 'invoke_capability'], 'the two capability tools come last');
   const tools = sent(world, 0);
   t.eq(['visual_reason', 'session_token', '"tab_id"', '"is_final"', 'TAB_NOT_OWNED', 'get_dom_snapshot'].filter((word) => tools.includes(word)), [], 'nothing meant for MCP callers is sent');
   t.eq(world.get('TOOL_REGISTRY').length, 57, 'the shared registry is untouched');
   t.eq(world.get('TOOL_REGISTRY').some((tool) => /capabilit/.test(tool.name)), false, 'and still has no capability tool');
+  // Found live: a model that quoted the page's refusal still closed with complete_task.
+  const refusal = 'end with partial_task or fail_task then, even if your summary reports the refusal.';
+  t.eq([tools.includes(refusal), world.get('TOOL_REGISTRY').find((tool) => tool.name === 'complete_task').description.includes(refusal)], [true, false], 'complete_task tells this loop\'s model that a refusal is not done; MCP callers\' text is unchanged');
   await world.chrome.storage.local.set({ fsbLoopCapabilityTools: false });
   world.go({ sessionId: 'session_plain', task: 'Second' });
   await world.run();
   const plain = world.model.normalized()[1];
-  t.eq([plain.toolNames.length, plain.toolNames.some((name) => /capabilit/.test(name)), /search_capabilities/.test(plain.system)], [49, false, false], 'the switch removes both tools and their prompt line');
+  t.eq([plain.toolNames.length, plain.toolNames.some((name) => /capabilit/.test(name)), /search_capabilities/.test(plain.system)], [51, false, false], 'the switch removes both tools and their prompt line');
 });
 
 scenario('request fields per provider', { wires: ['xai', 'anthropic', 'gemini', 'openai'] }, async (t, world) => {
@@ -764,7 +795,8 @@ scenario('old snapshots are shortened before page reads', {}, async (t, world) =
   await world.chrome.storage.local.set({ fsbDiscoveryCache: smallWindow(world, 32000) });
   const tab = world.addTab({ page: { snapshot: '# Page\n' + '- [e1] button "Go" '.repeat(700) + ' SNAPSHOT-TAIL' } });
   let reads = 0;
-  tab.page.on.readPage = () => { reads += 1; return { success: true, text: 'READ-' + reads + '-HEAD ' + 'lorem ipsum '.repeat(280) + ' READ-' + reads + '-TAIL' }; };
+  // Sized against the 32k window: 240 to 270 repeats pass. 280 stopped fitting when the two card tools joined the declared set.
+  tab.page.on.readPage = () => { reads += 1; return { success: true, text: 'READ-' + reads + '-HEAD ' + 'lorem ipsum '.repeat(260) + ' READ-' + reads + '-TAIL' }; };
   world.model.push(turn('', [call('read_page', {})]), turn('', [call('get_page_snapshot', {})]));
   for (let i = 0; i < 5; i += 1) world.model.push(turn('', [call('read_page', {})]));
   world.model.push(done());
@@ -913,6 +945,19 @@ scenario('after a navigation the page script is put back before the next call', 
   t.eq(answers(world, 1).map((text) => text.split('\n')[0]), ['ok · page changed', 'ok'], 'the read in the same reply reaches the new page');
 });
 
+// Found live on Wikipedia: a click on a search result moved the page, and the read after it was "not delivered".
+scenario('after a click that moves the page, the page script is put back before the next call', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://a.test/results' });
+  const ensured = [];
+  tab.page.on.click = (params, ctx) => { ctx.navigate('https://a.test/article'); ctx.tab.page.receiver = false; return { success: true, clicked: '#first' }; };
+  world.setGlobal('ensureContentScriptInjected', async (tabId, retries) => { ensured.push([tabId, retries]); await waitOnClock(world, 1500); world.page(tabId).receiver = true; return true; });
+  world.model.push(turn('', [click('#first'), call('read_page', {})]), done());
+  world.go({});
+  await world.run();
+  t.eq(ensured, [[tab.id, 1]], 'the injection routine is called once');
+  t.eq(answers(world, 1).map((text) => text.split('\n')[0]), ['ok · page changed', 'ok'], 'the read in the same reply reaches the new page');
+});
+
 scenario('an address change between steps is pointed out', {}, async (t, world) => {
   const tab = world.addTab({ url: 'https://a.test/form' });
   world.model.push(
@@ -941,6 +986,92 @@ scenario('capability calls reach the router', {}, async (t, world) => {
   t.eq(invoked[0], { slug: 'github.notifications.list', params: { all: false }, context: { origin: 'https://github.com', tabId: world.sessionsTab, url: 'https://github.com/notifications', source: 'autopilot' } }, 'the router got the slug, the params and the tab');
   t.ok(/^ok · not checked\n.*"unread":3/.test(answers(world, 2)[0]), 'a successful capability is "not checked" and returns its data');
   t.eq(answers(world, 3)[0], 'error: not delivered\nThis capability is not available right now (RECIPE_DOM_FALLBACK_PENDING). Do the same task with the page tools.', 'a typed fallback says to use the page');
+});
+
+scenario('an unset attribute says so and points to the snapshot', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.getAttribute = (p) => ({ success: true, attribute: p.attribute, value: p.attribute === 'href' ? '/next' : null });
+  world.model.push(turn('', [call('get_attribute', { selector: '#name', attribute: 'value' })]), turn('', [call('get_attribute', { selector: 'a', attribute: 'href' })]), turn('', [call('get_attribute', { selector: 'a', attribute: 'title' })]), done());
+  world.go({});
+  await world.run();
+  t.eq(answers(world, 1)[0], 'ok\nThe element has no "value" attribute. What a field holds now, and whether a box is ticked, is not an attribute: get_page_snapshot shows it.', 'a typed value is not an attribute');
+  t.eq(answers(world, 2)[0], 'ok\nvalue: /next', 'a set attribute reads back as its value');
+  t.eq(answers(world, 3)[0], 'ok\nThe element has no "title" attribute.', 'any other unset attribute is just unset');
+});
+
+// ---- what v0.9.99 gave the old loop -------------------------------------------------
+scenario('the saved-card tools reach the vault, tied to the run', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/checkout' });
+  const seen = [];
+  world.setGlobal('fsbVaultFill', {
+    listCards: async (input, hooks) => { seen.push(['list', input.tabId, input.sessionId, input.unlockInSidePanel, typeof (hooks && hooks.stillWanted)]); return { success: true, paymentMethods: [{ id: 'card_1', cardBrand: 'visa', last4: '4242' }] }; },
+    fillCardInTab: async (tabId, id, send, input, hooks) => { seen.push(['fill', tabId, id, input.sessionId, hooks.stillWanted()]); return { success: true, filled: ['cardNumber'], last4: '4242' }; }
+  });
+  world.model.push(turn('', [call('list_payment_methods', {})]), turn('', [call('fill_payment_method', { paymentMethodId: 'card_1' })]), done());
+  const id = world.go({});
+  await world.run();
+  t.eq(seen, [['list', tab.id, id, true, 'function'], ['fill', tab.id, 'card_1', id, true]], 'the vault gets the tab, the session and a live check that holds while the call is waited on');
+  t.ok(/^ok\n.*"card_1"/.test(answers(world, 1)[0]), 'the listed cards reach the model');
+  t.ok(/^ok/.test(answers(world, 2)[0]) && answers(world, 2)[0].includes('cardNumber'), 'the fill is reported');
+  t.eq(only(t, world, id).outcome, 'success', 'the run goes on to finish');
+});
+
+scenario('a card approval that comes after the loop stopped waiting fills nothing', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/checkout' });
+  let held = null;
+  let wantedLater = null;
+  // The side panel never answers: the fill waits on the user for good.
+  world.setGlobal('fsbVaultFill', { fillCardInTab: (tabId, id, send, input, hooks) => { held = hooks; return new Promise(() => {}); } });
+  tab.page.on.readPage = () => { wantedLater = held && held.stillWanted(); return { success: true, text: 'Checkout' }; };
+  world.model.push(turn('', [call('fill_payment_method', { paymentMethodId: 'card_1' })]), turn('', [call('read_page', {})]), done());
+  world.go({});
+  await world.run();
+  t.ok(/^error: delivery unknown/.test(answers(world, 1)[0]), 'the call is left at its time cap');
+  t.eq(wantedLater, false, 'while the run goes on, an approval that comes now is told the fill is no longer wanted');
+});
+
+scenario('filled secrets are hidden from results and from the request', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ page: { snapshot: '# Verify\n- [e1] textbox "Code" value "481516"' } });
+  const scrubbed = [];
+  const hide = (value) => JSON.parse(JSON.stringify(value).split('481516').join('[hidden]'));
+  world.setGlobal('fsbSecretRegistry', {
+    scrub: (tabId, value) => { scrubbed.push(tabId); return hide(value); },
+    scrubRequest: (body) => { scrubbed.push('request'); return hide(body); }
+  });
+  world.model.push(turn('', [call('get_page_snapshot', {})]), done());
+  world.go({ task: 'Check the code field' });
+  await world.run();
+  t.ok(answers(world, 1)[0].includes('value "[hidden]"'), 'a snapshot the loop reads itself is scrubbed for its tab');
+  t.eq(world.model.requests.some((r) => JSON.stringify(r.body).includes('481516')), false, 'the code never reaches the model');
+  t.ok(scrubbed.includes(tab.id), 'results are scrubbed for the tab the call ran on');
+  t.eq(scrubbed.filter((x) => x === 'request').length, world.model.requests.length, 'and every request once more as it leaves');
+});
+
+scenario('a sign-in on a login page comes before the model call, as a note', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://mail.test/login' });
+  const asked = [];
+  world.model.push(turn('', [click('#inbox')]), done());
+  const id = world.go({ options: { signInOnLoginPage: async (sessionId, session) => { asked.push([sessionId, session.tabId]); return asked.length === 1 ? 'FSB signed in to mail.test with a login saved in its vault.' : ''; } } });
+  await world.run();
+  t.eq(asked, [[id, tab.id], [id, tab.id]], 'checked before each model call');
+  t.ok(said(world, 0).includes('FSB signed in to mail.test with a login saved in its vault.'), 'the note is in the first request');
+  t.eq(occurrences(said(world, 1), 'FSB signed in'), 1, 'and said once');
+});
+
+scenario('each action is marked in the page recording, which ends with the run', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab();
+  const marks = [];
+  world.setGlobal('FsbPageRecorderHost', {
+    noteActionStart: async (input) => { marks.push(['start', input.driver, input.sessionId, input.tabId, input.tool]); },
+    noteActionEnd: async (input) => { marks.push(['end', input.tabId, input.tool, input.success]); },
+    finalizeAutopilotSession: async (sessionId) => { marks.push(['final', sessionId]); }
+  });
+  tab.page.on.click = PAGE.notFound;
+  world.model.push(turn('', [call('read_page', {}), click('#missing')]), done());
+  const id = world.go({});
+  await world.run();
+  t.eq(marks, [['start', 'autopilot', id, tab.id, 'read_page'], ['end', tab.id, 'read_page', true], ['start', 'autopilot', id, tab.id, 'click'], ['end', tab.id, 'click', false], ['final', id]], 'start and end per call, then the end of the recording');
+  t.ok(world.cleanups.length === 1 && world.cleanups[0].sessionId === id, 'the recording closes before the session is cleaned up');
 });
 
 scenario('a tab the run\'s own click opened is announced and can be entered', {}, async (t, world) => {
@@ -1068,6 +1199,10 @@ stopScenario('while a page loads', { tab: { page: { loadMs: 60000 } } }, (world)
 stopScenario('while waiting to retry', {}, (world) => {
   world.model.push(fail(429, 'rate limited'));
   return { at: 1000, reached: [] };
+});
+stopScenario('while the sign-in waits on the user', {}, (world) => {
+  world.model.push();
+  return { at: 1000, reached: [], spec: { options: { signInOnLoginPage: () => waitOnClock(world, 60000).then(() => 'FSB signed in') } } };
 });
 stopScenario('during the report', {}, (world) => {
   world.model.push(turn('', [click('#one')]), after(3000, say('The report')));
@@ -1422,6 +1557,15 @@ for (const event of ['unhandledRejection', 'uncaughtException']) {
   });
 }
 
+// A scenario that waits on something that never comes empties the event loop,
+// and node would end with code 0 before the last scenario ran.
+let finished = false;
+process.on('beforeExit', () => {
+  if (finished) return;
+  process.stdout.write('\n=== The suite ended before its last scenario finished: a scenario waited on something that never came ===\n');
+  process.exit(1);
+});
+
 (async () => {
   let passed = 0;
   let failed = 0;
@@ -1436,6 +1580,9 @@ for (const event of ['unhandledRejection', 'uncaughtException']) {
       }
     }
   }
-  process.stdout.write('\n=== Results: ' + passed + ' passed, ' + failed + ' failed (' + scenarios.length + ' scenarios; loaders: ' + loaders.join(', ') + '; drivers: ' + drivers.join(', ') + ') ===\n');
-  process.exit(failed === 0 ? 0 : 1);
+  finished = true;
+  // Exit once the output is written: to a pipe (the fault runner) writes are
+  // asynchronous on macOS, and a long failure report would be cut short.
+  process.stdout.write('\n=== Results: ' + passed + ' passed, ' + failed + ' failed (' + scenarios.length + ' scenarios; loaders: ' + loaders.join(', ') + '; drivers: ' + drivers.join(', ') + ') ===\n',
+    () => process.exit(failed === 0 ? 0 : 1));
 })();

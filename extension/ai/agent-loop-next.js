@@ -67,7 +67,7 @@
       deadline: now + settings.timeLimitMs - reserve,   // normal steps stop here; the report may run to hardDeadline
       resultChars: budget.resultChars, outputCap: settings.outputCap, tokenScale: 1,
       history: [], step: 0, shots: [], knownTabs: new Set(), notes: [],
-      failures: 0, tally: {}, debt: null, lastUrl: '', lastLine: '', persistedTab: session.tabId,
+      failures: 0, tally: {}, debt: null, refusalAsked: false, lastUrl: '', lastLine: '', persistedTab: session.tabId,
       usage: { input: 0, output: 0, cost: 0 }, tries: { rate: 0, network: 0 }, ended: false
     };
     run.stopped = () => controller.signal.aborted || session.status !== 'running' || options.activeSessions.get(sessionId) !== session;
@@ -160,6 +160,7 @@
       if (sent && typeof sent.catch === 'function') sent.catch(() => {});
     } catch (error) { log('warn', 'Next loop could not send its terminal message', { sessionId, error: error && error.message }); }
     await sleep(LIMITS.finalOverlayMs);   // let the final overlay state render before cleanup clears it
+    await Tools.endRecording(sessionId);   // after that final frame (cleanupSession repeats this)
     try { if (typeof options.cleanupSession === 'function') await options.cleanupSession(sessionId, end.keepOverlay ? { preserveFinalOverlay: true } : undefined); } catch (_error) { /* non-fatal */ }
     return false;
   }
@@ -293,7 +294,7 @@
     const asked = await ask(run);
     if (asked.stopped || run.stopped()) return false;
     if (asked.reply) Provider.recordUsage(run, asked.reply.usage);
-    const report = asked.reply ? asked.reply.text : '';
+    const report = asked.reply ? (asked.reply.text || Context.reportFromCalls(asked.reply.calls)) : '';
     log('info', 'Next loop reached its ' + limit + ' limit', { sessionId: run.sessionId, steps: run.step, modelReport: !!report });
     return finalize(run, { outcome: 'stopped', reason: REASONS[limit], summary: report || Context.fallbackReport(limit, run.step, run.session._lastActionSummary) });
   }
@@ -323,8 +324,8 @@
     for (const call of reply.calls) {
       if (halted) { results.push({ id: call.id, name: call.name, text: halted, isError: true }); continue; }
       if (Tools.isTerminal(call.name) && !call.argsParseError) {   // with broken arguments it is answered as an error below
-        // A completion claim written before the model saw the page is asked for again.
-        const held = call.name !== 'complete_task' ? null : (run.debt ? notes.claimHeld(run.debt) : (owed && paid ? notes.claimAfterRead : null));
+        // A completion claim written before the model saw the page, or one whose summary reports a refusal, is asked for again.
+        const held = call.name !== 'complete_task' ? null : (run.debt ? notes.claimHeld(run.debt) : (owed && paid ? notes.claimAfterRead : Context.refusalHold(run, call)));
         if (!held) { ending = Context.endingFor(call); break; }
         results.push({ id: call.id, name: call.name, text: held, isError: true });
         halted = notes.skipped;
@@ -352,6 +353,7 @@
     if (run.stopped()) return false;
     if (run.step + 1 >= run.settings.maxSteps) return wrapUp(run, 'step');   // the last step is the report
     await observe(run);
+    if (!(await Tools.signIn(run))) return false;
     fit(run);
     run.setInFlight({ phase: 'model' });
     overlay(run, 'thinking', run.lastLine || 'Planning the next step');

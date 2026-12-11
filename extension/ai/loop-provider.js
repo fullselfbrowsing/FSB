@@ -196,6 +196,17 @@
     return base.normalizeProviderChatRequest(providerKey, model, requestBody);
   }
 
+  // The request once more as it leaves, with every secret FSB filled in any
+  // tab hidden (vault/secret-registry.js). Tool schemas, roles, ids and tool
+  // names stay as they are.
+  // A scrub that throws stops the request: it is never sent unchecked.
+  function scrubRequest(body) {
+    const secrets = root.fsbSecretRegistry;
+    if (secrets && typeof secrets.scrubRequest === 'function') return secrets.scrubRequest(body);
+    if (secrets && typeof secrets.scrub === 'function') return secrets.scrub(null, body);
+    return body;
+  }
+
   /**
    * Send one request through the offscreen Lattice bridge.
    *
@@ -214,7 +225,7 @@
    * @returns {Promise<Object>} The provider's raw response body
    */
   async function callProviderWithTools(providerInstance, model, apiKey, messages, tools, providerKey, extra) {
-    const requestBody = buildRequestBody(model, messages, tools, providerKey, extra);
+    const requestBody = scrubRequest(buildRequestBody(model, messages, tools, providerKey, extra));
     const cfg = providerInstance.config || {};
     const settings = providerInstance.settings || {};
     const adaptive = base.calculateAdaptiveTimeout(requestBody, providerInstance.model, (extra && extra.attempt) || 0, providerKey);

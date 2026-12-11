@@ -27,7 +27,7 @@ const FAULTS = [
   { id: 'time-limit-not-checked', file: CORE, find: 'if (remainingMs <= 0) return { budget: true };', replace: 'void 0;' },
   { id: 'no-time-held-for-report', file: CORE, find: 'deadline: now + settings.timeLimitMs - reserve,', replace: 'deadline: now + settings.timeLimitMs,' },
   { id: 'report-keeps-step-deadline', file: CORE, find: 'run.deadline = run.hardDeadline;', replace: 'void 0;' },
-  { id: 'report-text-ignored', file: CORE, find: "const report = asked.reply ? asked.reply.text : '';", replace: "const report = '';" },
+  { id: 'report-text-ignored', file: CORE, find: "const report = asked.reply ? (asked.reply.text || Context.reportFromCalls(asked.reply.calls)) : '';", replace: "const report = '';" },
   { id: 'call-started-after-limit', file: CORE, find: 'if (Date.now() >= run.deadline) { halted = notes.outOfTime;', replace: 'if (false) { halted = notes.outOfTime;' },
   { id: 'model-timeout-not-clamped', file: PROVIDER, find: 'const timeoutMs = Math.min(adaptive, remaining);', replace: 'const timeoutMs = adaptive;' },
   { id: 'tool-wait-ignores-budget', file: TOOLS, find: 'Math.min(left, cap));', replace: 'Math.min(cap, cap));' },
@@ -54,7 +54,7 @@ const FAULTS = [
   { id: 'stuck-stop-returns', file: CORE, find: 'count(run, call, result.outcome);', replace: "count(run, call, result.outcome); if (run.failures >= 8) return finalize(run, { outcome: 'stopped', reason: 'stuck_failures', summary: 'stuck' });" },
   // ---- sent, no change seen ------------------------------------------------
   { id: 'claim-accepted-with-debt', file: CORE, find: '(run.debt ? notes.claimHeld(run.debt) :', replace: '(false ? notes.claimHeld(run.debt) :' },
-  { id: 'claim-beside-read-accepted', file: CORE, find: '(owed && paid ? notes.claimAfterRead : null)', replace: '(null)' },
+  { id: 'claim-beside-read-accepted', file: CORE, find: '(owed && paid ? notes.claimAfterRead : Context.refusalHold(run, call))', replace: '(Context.refusalHold(run, call))' },
   { id: 'partial-held-like-a-claim', file: CORE, find: "const held = call.name !== 'complete_task' ? null :", replace: 'const held = false ? null :' },
   { id: 'read-does-not-settle', file: CORE, find: '{ run.debt = null; paid = true; }', replace: '{ paid = true; }' },
   { id: 'sent-opens-no-debt', file: CORE, find: "if (kind === 'sent' || kind === 'unknown') run.debt =", replace: "if (kind === 'unknown') run.debt =" },
@@ -124,7 +124,7 @@ const FAULTS = [
   { id: 'unknown-tool-run', file: TOOLS, find: 'if (!run.declared.has(call.name)) return done(', replace: 'if (false) return done(' },
   { id: 'broken-arguments-run', file: TOOLS, find: 'if (call.argsParseError) return done(', replace: 'if (false) return done(' },
   { id: 'stop-does-not-end-wait', file: TOOLS, find: "run.signal.addEventListener('abort', onStop, { once: true });", replace: 'void 0;' },
-  { id: 'navigation-not-waited-out', file: TOOLS, find: 'if (raw && (NAVIGATION[call.name] || raw.navigationTriggered)) await settle(run, landed);', replace: 'void 0;' },
+  { id: 'navigation-not-waited-out', file: TOOLS, find: '      await settle(run, landed);\n      after = (await tabInfo(landed)) || after;', replace: '      void 0;' },
   { id: 'foreign-tab-allowed', file: TOOLS, find: "if (call.name === 'switch_tab' && !scope(run).has(Number(args.tabId))) {", replace: 'if (false) {' },
   { id: 'all-tabs-listed', file: TOOLS, find: '.filter((t) => allowed.has(t.id))', replace: '.filter(() => true)' },
   { id: 'run-stays-on-old-tab', file: TOOLS, find: 'session.tabId = target;   // settle() then makes sure the page script is there', replace: 'void 0;' },
@@ -155,7 +155,7 @@ const FAULTS = [
   { id: 'malformed-reply-accepted', file: CORE, find: 'if (reply.malformed) throw new Error(', replace: 'if (false) throw new Error(' },
   { id: 'prompt-block-not-a-refusal', file: PROVIDER, find: "(blocked ? 'SAFETY' : '')", replace: "('')" },
   { id: 'gemini-ids-repeat', file: PROVIDER, find: "c.id = 'gemini-call-' + (serial || 0) + '-' + i;", replace: 'void 0;' },
-  { id: 'prompt-names-undeclared-tool', file: CONTEXT, find: 'Do not retry a sign-in more than once.', replace: 'Use fill_credential at most once.' },
+  { id: 'prompt-names-undeclared-tool', file: CONTEXT, find: 'Never type made-up credentials and never create an account.', replace: 'Never type made-up credentials. Use fill_credential at most once.' },
   { id: 'screenshot-settles-debt', file: CORE, find: 'get_attribute: 1, read_sheet: 1 };', replace: 'get_attribute: 1, read_sheet: 1, capture_screenshot: 1 };' },
   { id: 'images-captured-after-rejection', file: TOOLS, find: "if (call.name === 'capture_screenshot' && run.noImages) return", replace: 'if (false) return' },
   { id: 'image-rejection-not-said', file: CORE, find: '.concat([Provider.userMessage(Context.NOTES.noImages)])', replace: '' },
@@ -192,7 +192,23 @@ const FAULTS = [
   { id: 'snapshot-not-found-by-agent', file: BRIDGE, find: "if (!snapshot && typeof store.hydrate === 'function') {", replace: 'if (false) {' },
   { id: 'heartbeat-lacks-action', file: BRIDGE, find: 'in_flight_action: (session && session._inFlightAction) || null,', replace: 'in_flight_action: null,' },
   { id: 'snapshot-lacks-agent', file: BRIDGE, find: "agent_id: snapshotAgentId,\n            status: 'in_progress',\n            started_at: heartbeatStartedAt,\n            last_heartbeat_at: heartbeatStartedAt,", replace: "status: 'in_progress',\n            started_at: heartbeatStartedAt,\n            last_heartbeat_at: heartbeatStartedAt," },
-  { id: 'reconnect-result-lacks-action', file: BRIDGE, find: 'in_flight_action: (snapshot && snapshot.in_flight_action) || null };', replace: 'in_flight_action: null };' }
+  { id: 'reconnect-result-lacks-action', file: BRIDGE, find: 'in_flight_action: (snapshot && snapshot.in_flight_action) || null };', replace: 'in_flight_action: null };' },
+  // ---- what v0.9.99 gave the old loop ---------------------------------------
+  { id: 'card-tools-not-declared', file: TOOLS, find: 'registry().concat(vaultTools()).filter(', replace: 'registry().filter(' },
+  { id: 'card-fill-outlives-the-wait', file: TOOLS, find: 'stillRunning: () => !run.stopped() && (!wanted || wanted()),', replace: 'stillRunning: () => !run.stopped(),' },
+  { id: 'card-tools-without-session', file: TOOLS, find: '      sessionId: run.sessionId\n    });', replace: '    });' },
+  { id: 'result-not-scrubbed-again', file: TOOLS, find: 'raw = scrub(tabId, raw);', replace: 'void 0;' },
+  { id: 'request-not-scrubbed', file: PROVIDER, find: 'const requestBody = scrubRequest(buildRequestBody(', replace: 'const requestBody = ((body) => body)(buildRequestBody(' },
+  { id: 'sign-in-skipped', file: CORE, find: 'if (!(await Tools.signIn(run))) return false;', replace: 'void 0;' },
+  { id: 'sign-in-note-dropped', file: TOOLS, find: "if (typeof left.value === 'string' && left.value) run.history.push(", replace: 'if (false) run.history.push(' },
+  { id: 'actions-not-recorded', file: TOOLS, find: 'const recording = await recordStart(run, call, tabId);', replace: 'const recording = false;' },
+  { id: 'unset-attribute-silent', file: TOOLS, find: "if (name === 'get_attribute') {", replace: 'if (false) {' },
+  { id: 'report-in-call-dropped', file: CORE, find: '(asked.reply.text || Context.reportFromCalls(asked.reply.calls))', replace: 'asked.reply.text' },
+  { id: 'recording-not-ended', file: CORE, find: 'await Tools.endRecording(sessionId);', replace: 'void 0;' },
+  { id: 'refusal-claim-not-held', file: CORE, find: 'notes.claimAfterRead : Context.refusalHold(run, call)));', replace: 'notes.claimAfterRead : null));' },
+  { id: 'refusal-held-every-time', file: CONTEXT, find: 'run.refusalAsked = true;', replace: 'void 0;' },
+  { id: 'moved-page-not-settled', file: TOOLS, find: '|| raw.navigationTriggered || movedHere ||', replace: '|| raw.navigationTriggered ||' },
+  { id: 'refusal-note-dropped', file: TOOLS, find: "(LOOP_NOTES[t.name] ? ' ' + LOOP_NOTES[t.name] : '')", replace: "''" }
 ];
 
 const overridesFor = (id) => runner.overridesFor(FAULTS, id);

@@ -15,6 +15,10 @@
   const Context = cjs ? cjs('./loop-context.js') : root.FsbLoopContext;
   const Provider = cjs ? cjs('./loop-provider.js') : root.FsbLoopProvider;
   const registry = () => (typeof TOOL_REGISTRY !== 'undefined' ? TOOL_REGISTRY : (defs ? defs.TOOL_REGISTRY : []));
+  // Autopilot's saved-card tools (list_payment_methods, fill_payment_method).
+  // They stay out of the shared registry so the MCP server never offers them;
+  // the executor routes both names to the vault.
+  const vaultTools = () => (typeof AUTOPILOT_VAULT_TOOLS !== 'undefined' ? AUTOPILOT_VAULT_TOOLS : ((defs && defs.AUTOPILOT_VAULT_TOOLS) || []));
   const screenshots = () => root.FsbScreenshotAttachments || (cjs ? cjs('./screenshot-attachments.js') : null);
 
   const LIMITS = {
@@ -23,6 +27,7 @@
     followMs: 5000,      // binding and preparing a tab the run moved to
     settlePollMs: 100,
     readyMs: 10000,      // injecting the page script after a navigation and waiting for it
+    recordingEndMs: 5000, // how long the end of a run waits for its page recording to close
     resultChars: 1500,   // generic result detail
     dataChars: 6000      // capability and sheet payloads
   };
@@ -56,6 +61,12 @@
     }
   ];
 
+  // A sentence added for this loop's model. On real pages a model that read the
+  // page's refusal correctly still closed with complete_task and quoted it.
+  const LOOP_NOTES = {
+    complete_task: 'Not when the page refused any part of the task (an invalid code, an option it does not offer, an error message): end with partial_task or fail_task then, even if your summary reports the refusal.'
+  };
+
   // Tool text as this loop's model should read it: no multi-agent tail, no
   // sentence about a field or tool the loop does not offer.
   const plainText = (text) => String(text || '')
@@ -67,11 +78,11 @@
 
   /**
    * The tools declared to the model: the registry minus NOT_DECLARED, without
-   * the MCP-only fields, plus the two capability tools unless switched off.
-   * 57 - 8 + 2 = 51.
+   * the MCP-only fields, then the two vault card tools, then the two
+   * capability tools unless switched off. 57 - 8 + 2 + 2 = 53.
    */
   function project(options) {
-    const tools = registry().filter((t) => NOT_DECLARED.indexOf(t.name) < 0).map((t) => {
+    const tools = registry().concat(vaultTools()).filter((t) => NOT_DECLARED.indexOf(t.name) < 0).map((t) => {
       const schema = t.inputSchema || { type: 'object', properties: {} };
       const properties = {};
       for (const key of Object.keys(schema.properties || {})) {
@@ -80,12 +91,13 @@
         properties[key] = field && typeof field.description === 'string' ? Object.assign({}, field, { description: plainText(field.description) }) : field;
       }
       const required = (schema.required || []).filter((key) => HIDDEN_FIELDS.indexOf(key) < 0);
-      return { name: t.name, description: plainText(t.description), inputSchema: Object.assign({}, schema, { properties, required }) };
+      const description = plainText(t.description) + (LOOP_NOTES[t.name] ? ' ' + LOOP_NOTES[t.name] : '');
+      return { name: t.name, description, inputSchema: Object.assign({}, schema, { properties, required }) };
     });
     return (options && options.capabilities === false) ? tools : tools.concat(CAPABILITY_TOOLS);
   }
 
-  const definition = (name) => registry().find((t) => t.name === name) || null;
+  const definition = (name) => registry().find((t) => t.name === name) || vaultTools().find((t) => t.name === name) || null;
   const isTerminal = (name) => TERMINAL[name] === 1;
   const isRead = (name) => { const def = definition(name); return name === 'search_capabilities' || !!(def && def._readOnly === true); };
 
@@ -223,6 +235,12 @@
       if (name === 'get_page_snapshot') return r.snapshot || '';
       if (name === 'get_text') return String(r.text || r.value || '');
       if (name === 'get_site_guide') return String(r.guidance || '');
+      // An unset attribute reads as null. What a field holds after typing, and
+      // whether a box is ticked, live on the element, not in its attributes.
+      if (name === 'get_attribute') {
+        if (r.value !== null && r.value !== undefined) return 'value: ' + Context.clip(String(r.value), LIMITS.resultChars);
+        return 'The element has no "' + r.attribute + '" attribute.' + (/^(value|checked|selected)$/i.test(String(r.attribute)) ? ' What a field holds now, and whether a box is ticked, is not an attribute: get_page_snapshot shows it.' : '');
+      }
       if (name === 'list_tabs') return (r.tabs || []).map((t) => 'tab ' + t.id + (t.current ? ' (current)' : '') + ': ' + (t.title || '') + ' ' + (t.url || '')).join('\n');
       if (name === 'capture_screenshot') return 'The screenshot is attached to this result.';
       if (name === 'type_text' && typeof r.actualValue === 'string') lines.push('field now holds: ' + JSON.stringify(Context.clip(r.actualValue, 200)));
@@ -243,6 +261,71 @@
       if (Object.keys(rest).length) lines.push(Context.clip(JSON.stringify(rest), big ? LIMITS.dataChars : LIMITS.resultChars));
     }
     return lines.join('\n');
+  }
+
+  // ---- secrets and page recording ------------------------------------------
+  /**
+   * A result with every secret FSB filled hidden (vault/secret-registry.js):
+   * a password, a one-time code, a card number. The executor already scrubs
+   * what it returns for its tab; this runs once more on what the loop is
+   * about to send, so results the loop answers itself (get_page_snapshot)
+   * are covered too.
+   */
+  function scrub(tabId, value) {
+    const secrets = root.fsbSecretRegistry;
+    // A scrub that throws ends the run on an error: the result is never sent unchecked.
+    return secrets && typeof secrets.scrub === 'function' ? secrets.scrub(typeof tabId === 'number' ? tabId : null, value) : value;
+  }
+
+  // Page recording marks each action on the tab it targets. The first action
+  // on a tab starts that tab's recording. Recording never blocks or fails a call.
+  function recordStart(run, call, tabId) {
+    const recorder = root.FsbPageRecorderHost;
+    if (!recorder || typeof recorder.noteActionStart !== 'function') return Promise.resolve(false);
+    return Promise.resolve().then(() => recorder.noteActionStart({
+      driver: 'autopilot', sessionId: run.sessionId, agentId: run.session.agentId || null, tabId,
+      actionId: call.id || null, tool: call.name, reason: call.name
+    })).then(() => true, () => true);
+  }
+
+  function recordEnd(run, call, tabId, raw) {
+    const recorder = root.FsbPageRecorderHost;
+    if (!recorder || typeof recorder.noteActionEnd !== 'function') return;
+    try {
+      Promise.resolve(recorder.noteActionEnd({
+        tabId, driver: 'autopilot', sessionId: run.sessionId, actionId: call.id || null, tool: call.name,
+        success: !(raw && raw.success === false)
+      })).catch(() => {});
+    } catch (_error) { /* best effort */ }
+  }
+
+  // The run's page recording ends when the run does.
+  async function endRecording(sessionId) {
+    const recorder = root.FsbPageRecorderHost;
+    if (!recorder || typeof recorder.finalizeAutopilotSession !== 'function') return;
+    let timer = null;
+    try {
+      await Promise.race([recorder.finalizeAutopilotSession(sessionId), new Promise((resolve) => { timer = setTimeout(resolve, LIMITS.recordingEndMs); })]);
+    } catch (_error) { /* best effort */ } finally { clearTimeout(timer); }
+  }
+
+  // ---- sign-in -----------------------------------------------------------
+  /**
+   * With Enable Auto-Login on, a login page is signed in to before the model
+   * is asked (background.js fsbAutopilotSignIn): a login saved in the FSB vault
+   * fills, or the side panel asks the user. The model gets a note when FSB
+   * signed in, never a secret. Resolves to false when the run stopped meanwhile.
+   */
+  async function signIn(run) {
+    const hook = run.options.signInOnLoginPage;
+    if (typeof hook !== 'function') return true;
+    const left = await bounded(run, () => hook(run.sessionId, run.session), LIMITS.callMs);
+    if (left.stopped || run.stopped()) return false;
+    if (left.error) {
+      try { automationLogger.warn('Sign-in step failed', { sessionId: run.sessionId, error: left.error.message || String(left.error) }); } catch (_error) { /* logging only */ }
+    }
+    if (typeof left.value === 'string' && left.value) run.history.push(Provider.userMessage(left.value));
+    return true;
   }
 
   // ---- dispatch ----------------------------------------------------------
@@ -283,7 +366,7 @@
   // The executor's own result shape, for calls the loop answers itself.
   const local = (success, result, error) => ({ success, hadEffect: false, error: error || null, navigationTriggered: false, result: result || null });
 
-  async function dispatch(run, call, tabId) {
+  async function dispatch(run, call, tabId, wanted) {
     const session = run.session;
     const args = call.args || {};
     if (call.name === 'get_page_snapshot') {
@@ -308,7 +391,11 @@
     const raw = await executor.executeTool(call.name, args, tabId, {
       animateActionIcon: session.animatedActionHighlights,
       cdpHandler: typeof cdp === 'function' ? (verb, params, id) => cdp({ tool: verb, params }, id) : null,
-      dataHandler: run.options.handleDataTool
+      dataHandler: run.options.handleDataTool,
+      // A card fill the user approves after the loop has moved on does nothing.
+      stillRunning: () => !run.stopped() && (!wanted || wanted()),
+      // Side-panel rows a tool posts (vault outcomes) name their session.
+      sessionId: run.sessionId
     });
     if (call.name === 'list_tabs' && raw && raw.result && Array.isArray(raw.result.tabs)) {
       const allowed = scope(run);
@@ -383,20 +470,35 @@
     const provenance = root.FsbAgentTabSpawnProvenance;
     const maySpawn = acts && session.agentId && def && (def._route === 'content' || def._route === 'cdp' || call.name === 'execute_js');
     const token = maySpawn && provenance && typeof provenance.begin === 'function' ? provenance.begin({ agentId: session.agentId, openerTabId: tabId }) : null;
+    const recording = await recordStart(run, call, tabId);
+    let waiting = true;   // false once the loop stops waiting on this call
     let left;
     try {
-      left = await bounded(run, () => dispatch(run, call, tabId), LIMITS.callMs);
+      left = await bounded(run, () => dispatch(run, call, tabId, () => waiting), LIMITS.callMs);
     } finally {
+      waiting = false;
       if (token && provenance && typeof provenance.end === 'function') provenance.end(token);
       if (acts) run.setInFlight(null);
     }
-    if (left.stopped) return done(OUTCOME.unknown, 'The run was stopped.', true);
+    if (left.stopped) {
+      if (recording) recordEnd(run, call, tabId, null);
+      return done(OUTCOME.unknown, 'The run was stopped.', true);
+    }
     let raw = left.error ? local(false, null, left.error.message || String(left.error)) : (left.value || null);
     if (call.name === 'capture_screenshot') raw = keepScreenshot(run, call, raw);
     await bounded(run, () => followTab(run, call, raw), LIMITS.followMs);
+    raw = scrub(tabId, raw);   // for the tab the call started on, as the old loop does
+    // The end is noted on the tab the call started on; open_tab and switch_tab have moved the run by now.
+    if (recording) recordEnd(run, call, tabId, raw);
     const landed = session.tabId;
-    if (raw && (NAVIGATION[call.name] || raw.navigationTriggered)) await settle(run, landed);
-    const after = await tabInfo(landed);
+    let after = await tabInfo(landed);
+    // Found live: a click moved the page without the executor seeing a navigation, and
+    // the read after it reached a new document that had no page script yet.
+    const movedHere = landed === tabId && !!(before && after && before.url && after.url && before.url !== after.url);
+    if (raw && (NAVIGATION[call.name] || raw.navigationTriggered || movedHere || (after && after.status === 'loading'))) {
+      await settle(run, landed);
+      after = (await tabInfo(landed)) || after;
+    }
     const facts = { left, urlBefore: before ? before.url : '', urlAfter: after ? after.url : '' };
     if (landed !== tabId) facts.urlBefore = '';
     // The page moved while the model was deciding, so it chose this call for another page.
@@ -411,7 +513,7 @@
     return done(outcome, movedBefore + detail(call.name, raw, outcome, facts));
   }
 
-  const api = { LIMITS, NOT_DECLARED, HIDDEN_FIELDS, CAPABILITY_TOOLS, OUTCOME, project, definition, isRead, isTerminal, bounded, pause, settle, scope, newTabs, tabInfo, classify, detail, execute };
+  const api = { LIMITS, NOT_DECLARED, HIDDEN_FIELDS, CAPABILITY_TOOLS, OUTCOME, project, definition, isRead, isTerminal, bounded, pause, settle, scope, newTabs, tabInfo, classify, detail, scrub, endRecording, signIn, execute };
   root.FsbLoopTools = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

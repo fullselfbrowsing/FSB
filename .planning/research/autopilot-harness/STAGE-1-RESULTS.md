@@ -11,7 +11,7 @@ To try it, from the service worker's console: `chrome.storage.local.set({ fsbLoo
 | File | Lines | Global | Holds |
 |---|---|---|---|
 | `extension/ai/agent-loop-next.js` | 438 | `FsbLoop` | The loop: steps, endings, the rules after "sent, no change seen", the two counters, retries, the two drivers |
-| `extension/ai/loop-tools.js` | 417 | `FsbLoopTools` | The 51-tool list, one bounded dispatch per call, the outcome classification, tab scope |
+| `extension/ai/loop-tools.js` | 417 | `FsbLoopTools` | The tool list (51 at stage 1, 53 since the v0.9.99 card tools), one bounded dispatch per call, the outcome classification, tab scope |
 | `extension/ai/loop-provider.js` | 376 | `FsbLoopProvider` | Run settings, the request for each wire shape, the reply reader, usage, screenshots |
 | `extension/ai/loop-context.js` | 270 | `FsbLoopContext` | The system prompt, notes, the size trim, ending, overlay and restart text |
 
@@ -34,7 +34,7 @@ Measured with `node scripts/check-provider-cache.mjs --dry-run`:
 | | Old loop | New loop |
 |---|---|---|
 | Fixed part of every request (system prompt and tools) | about 96 KB | about 45 KB |
-| Tools declared | 57 | 51 |
+| Tools declared | 57 (59 since v0.9.99) | 51 (53 since 2026-12-11) |
 | The task | In the system prompt, so the prompt differs per run | The first user message; the system prompt is the same for every run |
 | History | Last 12 messages plus an 8-line summary | Everything, shortened by size only when the context window requires it |
 | Each request extends the previous one | No | Yes, except across a trim |
@@ -132,3 +132,17 @@ Recorded 2026-12-11, when main (v0.9.99, #173) was merged into #166. v0.9.99 gav
 - **Page recording.** The old loop notes each action's start and end with `FsbPageRecorderHost` and finalizes the recording when the run ends. The new loop records nothing.
 
 v0.9.99 also made the old loop check that the run is still going after each wait, so a stop now holds (see the stage 0 record). The new loop already did.
+
+### Closed on 2026-12-11
+
+All four are in the new loop now, and one more the list above missed: the old loop also scrubs each outgoing request (`_al_scrubRequest`).
+
+| Gap | Where | Checked by |
+|---|---|---|
+| Second scrub | `loop-tools.js` `scrub`: every result once more for the tab the call started on, which also covers what the loop answers itself (`get_page_snapshot`, `get_site_guide`) and the vault tools, which the executor does not scrub | e2e "filled secrets are hidden from results and from the request"; faults `result-not-scrubbed-again`, `request-not-scrubbed` |
+| Request scrub | `loop-provider.js` `scrubRequest`, before the request goes to the bridge. A scrub that throws stops the request | the same scenario |
+| Card tools | `loop-tools.js` declares `AUTOPILOT_VAULT_TOOLS` after the registry tools (53 tools, 51 with the capability tools off). The executor gets `sessionId` and a `stillRunning` that also turns false once the loop stops waiting on the call, so an approval that comes after the 150-second call cap fills nothing | e2e "the saved-card tools reach the vault, tied to the run" and "a card approval that comes after the loop stopped waiting fills nothing"; faults `card-tools-not-declared`, `card-tools-without-session`, `card-fill-outlives-the-wait` |
+| Sign-in | `loop-tools.js` `signIn`, called before each model call as the old loop does, bounded like a tool call. Its note joins the history as a user turn | e2e "a sign-in on a login page comes before the model call, as a note" and the stop scenario "while the sign-in waits on the user"; faults `sign-in-skipped`, `sign-in-note-dropped` |
+| Page recording | `loop-tools.js` notes each call's start and end on the tab it started on; `agent-loop-next.js` finalizes the recording after the final overlay frame, waiting at most 5 seconds | e2e "each action is marked in the page recording, which ends with the run"; faults `actions-not-recorded`, `recording-not-ended` |
+
+The e2e suite also had a hole: a scenario that awaited something that never came emptied the event loop, and node ended with code 0 before the last scenario. It now fails with a message instead.
