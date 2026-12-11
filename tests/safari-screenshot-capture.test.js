@@ -250,6 +250,25 @@ function harness(opts = {}) {
   }
 
   console.log('\n---');
+  for (const hang of [undefined, 'capture']) {
+    const h = harness({ hang });
+    const executeScript = h.options.chrome.scripting.executeScript;
+    h.options.chrome.scripting.executeScript = (params) => params.func.name === 'overlayRemoveScript'
+      ? new Promise(() => {}) : executeScript(params);
+    let watchdog;
+    const result = await Promise.race([
+      engine.capture({}, 7, Object.assign(h.options, { deadlineMs: 80, visibleTabCaptureMs: 20 })),
+      new Promise((resolve) => { watchdog = setTimeout(() => resolve(null), 1000); })
+    ]);
+    clearTimeout(watchdog);
+    passAssert(result !== null, 'a stalled overlay restore cannot hold the result beyond the deadline');
+    passAssert(h.names().includes('viewportScript'), 'the capture reached the page before cleanup stalled');
+    if (hang === 'capture') {
+      passAssertEqual(result && result.code, 'SCREENSHOT_CAPTURE_FAILED', 'cleanup preserves the capture failure');
+    } else {
+      passAssert(result && result.success === true, 'cleanup preserves a successful capture');
+    }
+  }
   console.log('passed:', passed, 'failed:', failed);
   if (failed > 0) process.exit(1);
 })().catch((err) => {

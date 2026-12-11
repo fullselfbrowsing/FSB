@@ -6308,9 +6308,10 @@ const tools = {
     const el = _fsbHitTest(x, y);
     if (!el) return { success: false, error: `No element at (${x}, ${y})` };
 
-    _fsbDispatchSeq(el, ['pointerover', 'pointermove', 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'], x, y, { detail: 1 });
-    _fsbDispatchSeq(el, ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'], x, y, { detail: 2 });
-    _fsbDispatchSeq(el, ['dblclick'], x, y, { detail: 2 });
+    const mods = _fsbMods(params);
+    _fsbDispatchSeq(el, ['pointerover', 'pointermove', 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'], x, y, { ...mods, detail: 1 });
+    _fsbDispatchSeq(el, ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'], x, y, { ...mods, detail: 2 });
+    _fsbDispatchSeq(el, ['dblclick'], x, y, { ...mods, detail: 2 });
     await waitForStability('click');
     return _fsbDegraded({ success: true, method: 'domPointerEvents', x, y, target: _fsbDescribe(el) });
   };
@@ -6494,6 +6495,11 @@ const tools = {
       }
     }
 
+    // Refuse before changing focus or selection: the value fallback must not
+    // bypass a field's editing restrictions when execCommand refuses it.
+    if (!_fsbIsEditable(el) || (typeof el.matches === 'function' && el.matches(':disabled'))) {
+      return { success: false, error: 'Target is not editable', target: _fsbDescribe(el) };
+    }
     try { el.focus(); } catch (_e) { /* already focused or not focusable */ }
 
     const isFormField = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA';

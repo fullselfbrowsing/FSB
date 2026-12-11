@@ -384,6 +384,33 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
   }
 
   console.log('\n=== 7. domInsertTextAt ===');
+  for (const tag of ['input', 'textarea']) {
+    for (const restriction of ['readOnly', 'disabled', 'disabledFieldset']) {
+      for (const position of ['caret', 'end', 'replace_all']) {
+        const el = makeEl(tag, { value: 'locked' });
+        el[restriction] = true;
+        el.matches = (selector) => selector === ':disabled' && restriction === 'disabledFieldset';
+        const { tools, calls } = buildEnv({ hit: el, active: el, execOk: false });
+        const result = await tools.domInsertTextAt({ selector: '#locked', text: 'changed', position });
+        const label = `${tag} ${restriction} ${position}`;
+        passAssert(result.success === false, `${label}: refuses the edit`);
+        passAssertEqual(el.value, 'locked', `${label}: preserves the value`);
+        passAssert(el.focused === 0 && el.events.length === 0 && calls.exec.length === 0,
+          `${label}: does not focus, dispatch events or execute editing commands`);
+      }
+    }
+  }
+  for (const modifier of ['shiftKey', 'ctrlKey', 'altKey', 'metaKey']) {
+    const el = makeEl('button');
+    const seen = [];
+    el.dispatchEvent = (event) => { seen.push(event); return true; };
+    const { tools } = buildEnv({ hit: el });
+    await tools.pointerDoubleClickAt({ x: 10, y: 10, [modifier]: true });
+    passAssert(seen.every((event) => event[modifier] === true), `${modifier} reaches every double-click event`);
+    passAssertEqual(seen.filter((event) => event.type === 'click').map((event) => event.detail).join(','),
+      '1,2', 'modified double-click retains the click counts');
+    passAssert(seen.some((event) => event.type === 'dblclick' && event.detail === 2), 'modified dblclick is dispatched');
+  }
   {
     const el = makeEl('input', { value: 'old' });
     const { tools, calls } = buildEnv({ hit: el, active: el });
@@ -457,6 +484,7 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
   {
     const el = makeEl('div');
     const { tools, doc, win } = buildEnv({ hit: el, active: el });
+    el.isContentEditable = true;
     const log = [];
     doc.createRange = () => ({
       selectNodeContents: (n) => log.push(['contents', n === el]),
@@ -478,8 +506,8 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
     const el = makeEl('div');
     const { tools } = buildEnv({ hit: el, active: el, execOk: false });
     const r = await tools.domInsertTextAt({ text: 'x', selector: '#y' });
-    passAssert(r.success === false && /rejected/.test(r.error),
-      'non-form element with execCommand rejected -> honest failure, not a false success');
+    passAssert(r.success === false && /not editable/.test(r.error),
+      'non-editable element is refused before attempting insertion');
   }
   {
     const { tools } = buildEnv({ hit: null, active: null });

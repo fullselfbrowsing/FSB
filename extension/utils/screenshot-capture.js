@@ -691,13 +691,13 @@
     } finally {
       const unmask = mask.restore();
       if (!expiredError) await bounded(unmask).catch(() => {});
-      clearTimeout(deadlineTimer);
       if (overlayStyleId) {
         // A hung page holds the restore until it answers again, so past the
         // deadline it runs on its own instead of holding this capture open.
         const restore = executeScript(scripting, targetTabId, overlayRemoveScript, [overlayStyleId]).catch(() => {});
-        if (!expiredError) await restore;
+        if (!expiredError) await bounded(restore).catch(() => {});
       }
+      clearTimeout(deadlineTimer);
     }
   }
 
