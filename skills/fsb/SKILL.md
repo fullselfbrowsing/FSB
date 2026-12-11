@@ -55,7 +55,8 @@ Manual browser actions (`navigate`, `open_tab`, `click`, `type_text`, `execute_j
   Hermes, JetBrains, Kiro, Muse, OpenClaw, OpenCode, Perplexity, Roo Code, Xcode and Zed.
   A rejected label returns the accepted names. Hosts without a label of their own
   (Amp, BoltAI, Warp, Windsurf, Amazon Q, Kilo Code) use their model family's label, such as `Claude`, `Codex`, `Gemini` or `Grok`. "Claude Code" and "claude-code" are
-  rejected.
+  rejected. In T3 Code, use the label of the agent running the thread, such as `Codex` or
+  `Claude`.
 - `visual_reason`: a few words the user reads in the pill, such as "Opening the billing page".
 - Optional `is_final: true` on the last action of a task clears the pill at once; otherwise it
   fades 60 seconds after your last action.

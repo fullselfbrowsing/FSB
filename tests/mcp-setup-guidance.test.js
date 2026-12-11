@@ -60,6 +60,10 @@ const requiredSetupLines = [
     needles: ['OpenCode', '"mcp"', '"type": "local"', '"command": ["npx", "-y", "fsb-mcp-server@latest"]'],
   },
   {
+    label: 'T3 Code documents its settings file, T3CODE_HOME and Settings > Tools',
+    needles: ['T3 Code', '~/.t3/userdata/settings.json', 'T3CODE_HOME', 'Settings > Tools'],
+  },
+  {
     label: 'Goose pins its split YAML package argument to npm latest',
     needles: ['Goose (Block)', '- fsb-mcp-server@latest'],
   },
@@ -79,6 +83,8 @@ const requiredSetupLines = [
 
 const requiredReadmeMarkers = [
   'OpenCode',
+  'T3 Code',
+  'T3CODE_HOME',
   'OpenClaw',
   'status --watch',
   'doctor',

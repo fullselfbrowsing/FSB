@@ -23,6 +23,7 @@ Common file or CLI targets:
 | `--amp` | Amp |
 | `--boltai` | BoltAI |
 | `--opencode` | OpenCode |
+| `--t3-code` | T3 Code |
 
 Cursor is now called Grok Build. Its desktop app still reads `~/.cursor/mcp.json`, so the flag is still `--cursor`.
 
@@ -55,12 +56,12 @@ For the other agents, `install` places the plain skill folder, `fsb/`, in the us
 
 | Platform flags | Skills folder |
 |---|---|
-| `--cursor`, `--codex`, `--zed`, `--gemini`, `--goose`, `--opencode`, `--roo-code`, `--kilo-code`, `--amp` | `~/.agents/skills` |
+| `--cursor`, `--codex`, `--zed`, `--gemini`, `--goose`, `--opencode`, `--roo-code`, `--kilo-code`, `--amp`, `--t3-code` | `~/.agents/skills` |
 | `--cline` | `~/.cline/skills` |
 | `--vscode` | `~/.copilot/skills` |
 | `--antigravity` | `~/.gemini/config/skills` (`~/.gemini/antigravity/skills` for older releases) |
 
-One copy in `~/.agents/skills` serves every agent that reads that folder, so none of them lists the skill twice. Claude Desktop, Continue, Amazon Q, BoltAI and the instruction-only targets get the server alone: they have no documented user-level skills folder, or take skills by upload. `--no-skill` configures the server without writing the skill.
+One copy in `~/.agents/skills` serves every agent that reads that folder, so none of them lists the skill twice. T3 Code has no skills folder of its own: each agent it runs loads skills from its own folders, and Codex, Grok Build and OpenCode read `~/.agents/skills`. Claude Desktop, Continue, Amazon Q, BoltAI and the instruction-only targets get the server alone: they have no documented user-level skills folder, or take skills by upload. `--no-skill` configures the server without writing the skill.
 
 The installer records the files it wrote in `fsb/.fsb-install.json`. A reinstall replaces only those files, and leaves alone a file you edited and a folder another tool linked in. `uninstall --<platform>` removes the skill once no other agent that reads the same folder still has FSB, and keeps edited files.
 
@@ -77,7 +78,7 @@ command: npx
 args: -y fsb-mcp-server@latest
 ```
 
-For file-based targets, existing config files are parsed, updated, and serialized back in the platform's expected format: JSON, JSONC, TOML, or YAML. Cline entries also set `timeout: 1800`, and reinstalling keeps the `timeout`, `disabled`, and `autoApprove` settings Cline stores on the entry. For Claude Code, the installer places the skill and server definition in the active profile. With `--no-skill` it uses `claude mcp add --scope user` for the standalone server. For the other agents with a skills folder it writes the config entry and then the skill. For instruction-only targets, it prints steps instead of guessing at a private config path.
+For file-based targets, existing config files are parsed, updated, and serialized back in the platform's expected format: JSON, JSONC, TOML, or YAML. Cline entries also set `timeout: 1800`, and reinstalling keeps the `timeout`, `disabled`, and `autoApprove` settings Cline stores on the entry. T3 Code entries are written in the shape T3 Code saves them in, `{ "enabled": true, "transport": { "type": "stdio", ... } }`, so an install after T3 Code has rewritten the file finds nothing to change, and reinstalling keeps `"enabled": false` on a server switched off. For Claude Code, the installer places the skill and server definition in the active profile. With `--no-skill` it uses `claude mcp add --scope user` for the standalone server. For the other agents with a skills folder it writes the config entry and then the skill. For instruction-only targets, it prints steps instead of guessing at a private config path.
 
 Use `--dry-run` before `--all` when you want to see planned writes without changing files.
 
@@ -97,7 +98,7 @@ command = "npx"
 args = ["-y", "fsb-mcp-server@latest"]
 ```
 
-Claude Desktop, Grok Build (formerly Cursor, `~/.cursor/mcp.json`), and most JSON-based clients:
+Claude Desktop, Grok Build (formerly Cursor, `~/.cursor/mcp.json`), T3 Code, and most JSON-based clients:
 
 ```json
 {
@@ -115,6 +116,8 @@ Grok Build in the terminal (`grok`) also loads `~/.cursor/mcp.json` and `~/.clau
 ```bash
 grok mcp add fsb -- npx -y fsb-mcp-server@latest
 ```
+
+T3 Code gives the servers in its own list to every agent it runs. The list is the `mcpServers` object in `~/.t3/userdata/settings.json`, or in `userdata/settings.json` under `T3CODE_HOME` when that is set. The file also holds T3 Code's other settings, so add the `fsb` entry above to that object rather than replacing the file. **Settings > Tools** in T3 Code adds the same server, and its **Found in your agents** list can copy an `fsb` entry another agent already has.
 
 VS Code uses the `servers` root key and requires `type: "stdio"`:
 
@@ -144,7 +147,7 @@ Cline (`~/.cline/data/settings/cline_mcp_settings.json`) is shared by the Cline 
 }
 ```
 
-After editing config files, restart or reload the host client if tools do not appear. Claude Code is usually active immediately after `claude mcp add`; Grok Build (formerly Cursor), Claude Desktop, VS Code, and Antigravity often need a restart, refresh, or trust/start action in their MCP UI.
+After editing config files, restart or reload the host client if tools do not appear. Claude Code is usually active immediately after `claude mcp add`; Grok Build (formerly Cursor), Claude Desktop, VS Code, and Antigravity often need a restart, refresh, or trust/start action in their MCP UI. T3 Code reads its settings file as soon as it is saved, and agent sessions get FSB when they next start.
 ## OpenCode, OpenClaw, and other hosts
 
 For OpenCode, use `install --opencode` or add a local server entry:

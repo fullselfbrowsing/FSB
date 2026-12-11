@@ -53,6 +53,8 @@ function runCli(args, fixture, options = {}) {
     if (key.startsWith('FSB_NATIVE_HOST_') && !Object.hasOwn(options.env ?? {}, key)) delete env[key];
   }
   if (!Object.hasOwn(options.env ?? {}, 'CLAUDE_CONFIG_DIR')) delete env.CLAUDE_CONFIG_DIR;
+  // T3CODE_HOME moves T3 Code's settings out of the temporary home.
+  if (!Object.hasOwn(options.env ?? {}, 'T3CODE_HOME')) delete env.T3CODE_HOME;
   // A client install also publishes FSB's local helper, which packs this
   // package. Client tests write only the client config; the helper tests opt
   // in with `nativeHost: true`.
@@ -209,6 +211,7 @@ function run() {
       'Codex CLI',
       'Gemini CLI',
       'Continue',
+      'T3 Code',
     ];
 
     for (const host of requiredDryRunHosts) {
@@ -853,6 +856,169 @@ function run() {
     );
   });
 
+  // T3 Code gives the servers in its settings file to every agent it runs. It
+  // saves each server in its own shape whenever a setting changes, and runs on
+  // default settings when the file does not parse, so the installer writes
+  // that shape and never writes a file it could not read.
+  const t3SettingsPath = (base) => path.join(base, 'userdata', 'settings.json');
+  const t3ServerEntry = process.platform === 'win32'
+    ? { command: 'cmd', args: ['/c', 'npx', '-y', 'fsb-mcp-server@latest'] }
+    : { command: 'npx', args: ['-y', 'fsb-mcp-server@latest'] };
+  const t3StoredEntry = { enabled: true, transport: { type: 'stdio', ...t3ServerEntry, env: [] } };
+
+  console.log('\n--- t3 code install + uninstall round trip ---');
+  withTempHome('mcp-install-t3-code', (fixture) => {
+    const env = emptyPath(fixture);
+    const settingsPath = t3SettingsPath(path.join(fixture.home, '.t3'));
+    const playwright = {
+      enabled: true,
+      transport: { type: 'stdio', command: 'npx', args: ['@playwright/mcp@latest'], env: [] },
+    };
+    writeText(settingsPath, JSON.stringify({
+      disabledSkills: ['grill-me'],
+      mcpServers: { playwright },
+    }, null, 2) + '\n');
+
+    const list = runCli(['install', '--list'], fixture, { env });
+    assert(/--t3-code\s+T3 Code\s+detected, with the FSB skill/u.test(list.stdout),
+      'install --list shows T3 Code as detected and getting the skill');
+
+    const preview = runCli(['install', '--t3-code', '--dry-run'], fixture, { env });
+    const previewOutput = `${preview.stdout}${preview.stderr}`;
+    assertIncludes(previewOutput, 'Config: ' + settingsPath, 'the dry run previews the T3 Code settings file');
+    assertIncludes(previewOutput, '"transport": {', 'the dry run previews the entry in the shape T3 Code saves');
+
+    const installed = runCli(['install', '--t3-code'], fixture, { env });
+    const installOutput = `${installed.stdout}${installed.stderr}`;
+    const config = readJson(settingsPath);
+    assertEqual(installed.status, 0, 't3 code install exits cleanly');
+    assertIncludes(installOutput, 'Installed to T3 Code: ' + settingsPath, 't3 code install reports the settings file');
+    assertIncludes(installOutput, 'agent sessions get FSB when they next start', 't3 code install prints its next step');
+    assertEqual(JSON.stringify(config.mcpServers.fsb), JSON.stringify(t3StoredEntry),
+      't3 code install writes the entry in the shape T3 Code saves');
+    assertEqual(JSON.stringify(config.mcpServers.playwright), JSON.stringify(playwright),
+      't3 code install keeps the other servers');
+    assertEqual(JSON.stringify(config.disabledSkills), JSON.stringify(['grill-me']),
+      't3 code install keeps the other settings');
+    assertIncludes(installOutput, 'Installed the FSB skill for T3 Code: ' + sharedSkill(fixture),
+      't3 code install writes the skill to the shared folder');
+    assertSkillInstalled(sharedSkill(fixture), 'the T3 Code skill folder');
+
+    const again = runCli(['install', '--t3-code'], fixture, { env });
+    assertIncludes(`${again.stdout}${again.stderr}`, 'T3 Code already configured', 'a second t3 code install changes nothing');
+
+    // T3 Code rewrites the whole file whenever a setting changes.
+    const resaved = JSON.stringify({
+      mcpServers: {
+        playwright,
+        fsb: { transport: { env: [], args: t3ServerEntry.args, command: t3ServerEntry.command, type: 'stdio' }, enabled: true },
+      },
+      disabledSkills: ['grill-me'],
+    }, null, 2) + '\n';
+    writeText(settingsPath, resaved);
+    const afterResave = runCli(['install', '--t3-code'], fixture, { env });
+    assertIncludes(`${afterResave.stdout}${afterResave.stderr}`, 'T3 Code already configured',
+      'an install after T3 Code saved the file changes nothing');
+    assertEqual(readText(settingsPath), resaved, 'an install after T3 Code saved the file leaves its bytes alone');
+
+    const switchedOff = JSON.stringify({ mcpServers: { fsb: { ...t3StoredEntry, enabled: false } } }, null, 2) + '\n';
+    writeText(settingsPath, switchedOff);
+    const offAgain = runCli(['install', '--t3-code'], fixture, { env });
+    assertIncludes(`${offAgain.stdout}${offAgain.stderr}`, 'T3 Code already configured',
+      'a reinstall leaves a server switched off in T3 Code alone');
+    assertEqual(readText(settingsPath), switchedOff, 'a reinstall keeps "enabled": false');
+
+    writeText(settingsPath, JSON.stringify({
+      mcpServers: { fsb: { enabled: false, command: 'node', args: ['/old/fsb/build/index.js'] } },
+    }));
+    const stale = runCli(['install', '--t3-code'], fixture, { env });
+    assertIncludes(`${stale.stdout}${stale.stderr}`, 'Updated T3 Code', 'a stale T3 Code entry is updated');
+    assertEqual(JSON.stringify(readJson(settingsPath).mcpServers.fsb), JSON.stringify({ ...t3StoredEntry, enabled: false }),
+      'updating a stale entry replaces its command and keeps "enabled": false');
+
+    const withComments = [
+      '{',
+      '  // Servers for every agent',
+      '  "mcpServers": {',
+      '    "playwright": { "command": "npx", "args": ["@playwright/mcp@latest"] },',
+      '  },',
+      '}',
+      '',
+    ].join('\n');
+    writeText(settingsPath, withComments);
+    const commented = runCli(['install', '--t3-code'], fixture, { env });
+    assertIncludes(`${commented.stdout}${commented.stderr}`, 'Installed to T3 Code',
+      'a settings file with comments and trailing commas installs');
+    const rewritten = readJson(settingsPath);
+    assertEqual(JSON.stringify(rewritten.mcpServers.fsb), JSON.stringify(t3StoredEntry), 'the commented file gains the fsb entry');
+    assert(Object.hasOwn(rewritten.mcpServers, 'playwright'), 'the commented file keeps its other server');
+    assertEqual(readText(settingsPath + '.bak'), withComments, 'the original commented file stays in the backup');
+
+    const invalid = '{\n  "mcpServers": {\n    "playwright": { "command": "npx" \n';
+    writeText(settingsPath, invalid);
+    fs.rmSync(sharedSkill(fixture), { recursive: true, force: true });
+    const broken = runCli(['install', '--t3-code'], fixture, { env });
+    const brokenOutput = `${broken.stdout}${broken.stderr}`;
+    assertIncludes(brokenOutput, 'Failed to configure T3 Code', 'a settings file that does not parse fails the install');
+    assertEqual(readText(settingsPath), invalid, 'a settings file that does not parse is left byte for byte');
+    assert(!fs.existsSync(sharedSkill(fixture)), 'a failed T3 Code install writes no skill');
+
+    writeText(settingsPath, JSON.stringify({ disabledSkills: ['grill-me'], mcpServers: { playwright } }, null, 2) + '\n');
+    runCli(['install', '--t3-code'], fixture, { env });
+    const removed = runCli(['uninstall', '--t3-code'], fixture);
+    const removedOutput = `${removed.stdout}${removed.stderr}`;
+    const afterRemoval = readJson(settingsPath);
+    assertEqual(removed.status, 0, 't3 code uninstall exits cleanly');
+    assertIncludes(removedOutput, 'Removed from T3 Code', 't3 code uninstall reports the removal');
+    assert(!Object.hasOwn(afterRemoval.mcpServers, 'fsb'), 't3 code uninstall removes the fsb entry');
+    assertEqual(JSON.stringify(afterRemoval.mcpServers.playwright), JSON.stringify(playwright),
+      't3 code uninstall keeps the other servers');
+    assertEqual(JSON.stringify(afterRemoval.disabledSkills), JSON.stringify(['grill-me']),
+      't3 code uninstall keeps the other settings');
+    assertIncludes(removedOutput, 'Removed the FSB skill: ' + sharedSkill(fixture),
+      't3 code uninstall removes the skill once no other agent reading it has FSB');
+  });
+
+  console.log('\n--- a bare install finds T3 Code by its userdata folder ---');
+  withTempHome('mcp-install-t3-code-bare', (fixture) => {
+    const env = emptyPath(fixture);
+    const settingsPath = t3SettingsPath(path.join(fixture.home, '.t3'));
+    fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+
+    const preview = runCli(['install', '--dry-run'], fixture, { env });
+    const previewOutput = `${preview.stdout}${preview.stderr}`;
+    assertIncludes(previewOutput, 'Detected 1 agent: T3 Code\n', 'a bare install detects T3 Code by its userdata folder');
+    assertIncludes(previewOutput, '[DRY RUN] Would install the FSB skill for T3 Code: ' + sharedSkill(fixture),
+      'the dry run previews the T3 Code skill folder');
+
+    const result = runCli(['install'], fixture, { env });
+    assertIncludes(`${result.stdout}${result.stderr}`, 'FSB is set up in 1 of 1 detected agent.',
+      'a bare install sets up T3 Code');
+    assertEqual(JSON.stringify(readJson(settingsPath)), JSON.stringify({ mcpServers: { fsb: t3StoredEntry } }),
+      'a bare install creates the T3 Code settings file with the fsb entry alone');
+  });
+
+  console.log('\n--- T3CODE_HOME moves the T3 Code settings ---');
+  withTempHome('mcp-install-t3-code-home', (fixture) => {
+    const t3Home = path.join(fixture.root, 't3-home');
+    fs.mkdirSync(path.join(t3Home, 'userdata'), { recursive: true });
+
+    const installed = runCli(['install', '--t3-code'], fixture, { env: { T3CODE_HOME: `  ${t3Home}  ` } });
+    assertIncludes(`${installed.stdout}${installed.stderr}`, 'Installed to T3 Code: ' + t3SettingsPath(t3Home),
+      'T3CODE_HOME, trimmed, names the folder T3 Code keeps its settings in');
+    assertEqual(JSON.stringify(readJson(t3SettingsPath(t3Home)).mcpServers.fsb), JSON.stringify(t3StoredEntry),
+      'T3CODE_HOME receives the fsb entry');
+    assert(!fs.existsSync(path.join(fixture.home, '.t3')), 'T3CODE_HOME leaves ~/.t3 alone');
+
+    const tilde = runCli(['install', '--t3-code', '--dry-run'], fixture, { env: { T3CODE_HOME: '~/t3-custom' } });
+    assertIncludes(`${tilde.stdout}${tilde.stderr}`, t3SettingsPath(path.join(fixture.home, 't3-custom')),
+      'a T3CODE_HOME that starts with ~ is read from the home folder');
+
+    const blank = runCli(['install', '--t3-code', '--dry-run'], fixture, { env: { T3CODE_HOME: '   ' } });
+    assertIncludes(`${blank.stdout}${blank.stderr}`, t3SettingsPath(path.join(fixture.home, '.t3')),
+      'a blank T3CODE_HOME falls back to ~/.t3');
+  });
+
   if (!PRODUCTION_HELPER_RUNS) {
     console.log('\n--- native target isolation ---');
     console.log('  SKIP: a real helper install on Windows writes HKCU; it runs only on CI');
@@ -882,7 +1048,7 @@ function run() {
       );
       assertIncludes(
         helpOutput,
-        'fsb-mcp-server install             Install FSB to an MCP client config (21 platforms)',
+        'fsb-mcp-server install             Install FSB to an MCP client config (22 platforms)',
         'help preserves the legacy install line byte-for-byte',
       );
       assertIncludes(

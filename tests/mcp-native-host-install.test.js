@@ -2344,7 +2344,7 @@ function runCliScenario(fixture, scenario) {
   const environment = { ...process.env };
   delete environment.npm_execpath;
   for (const key of Object.keys(environment)) {
-    if (key.startsWith('FSB_') || key.startsWith('CLINE_') || key === 'CLAUDE_CONFIG_DIR') {
+    if (key.startsWith('FSB_') || key.startsWith('CLINE_') || key === 'CLAUDE_CONFIG_DIR' || key === 'T3CODE_HOME') {
       delete environment[key];
     }
   }
@@ -2630,7 +2630,7 @@ async function runCliRouting() {
       'bare uninstall, --list, dry runs, unknown flags and instructions-only runs never call native operations',
     );
   }
-  equal(Object.keys(platforms.PLATFORMS).length, 21, 'native host does not change the 21-client platform registry');
+  equal(Object.keys(platforms.PLATFORMS).length, 22, 'native host does not change the 22-client platform registry');
 
   // The background refresh a stdio server starts.
   {

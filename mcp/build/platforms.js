@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { FSB_SERVER_NAME } from './version.js';
 const home = homedir();
 // Helper for VS Code extension globalStorage paths
@@ -46,6 +46,26 @@ const CLINE_LEGACY_VSCODE_PATHS = vsCodeGlobalStorage('saoudrizwan.claude-dev', 
  * asks for 1800: the smallest preset in Cline's timeout picker above that.
  */
 export const CLINE_TIMEOUT_SECONDS = 1800;
+/**
+ * T3 Code keeps its settings in userdata/settings.json under ~/.t3, or under
+ * T3CODE_HOME when that is set. Its desktop app and its CLI share the folder.
+ * T3 trims the variable, expands a leading ~ and resolves the result, so this
+ * does the same.
+ */
+function t3CodeSettingsPaths() {
+    const override = process.env.T3CODE_HOME?.trim();
+    let baseDir = join(home, '.t3');
+    if (override) {
+        const expanded = override === '~'
+            ? home
+            : override.startsWith('~/') || override.startsWith('~\\')
+                ? join(home, override.slice(2))
+                : override;
+        baseDir = resolve(expanded);
+    }
+    const settingsPath = join(baseDir, 'userdata', 'settings.json');
+    return { darwin: settingsPath, win32: settingsPath, linux: settingsPath };
+}
 /**
  * Platform registry mapping all MCP-capable platforms to their
  * config file metadata. Each entry contains:
@@ -197,7 +217,7 @@ export const PLATFORMS = {
         installMode: 'file',
         mergeStrategy: 'named-array',
     },
-    // ── New file-based platforms (7) ────────────���────────────────────────
+    // ── New file-based platforms (8) ────────────���────────────────────────
     'roo-code': {
         displayName: 'Roo Code',
         flag: 'roo-code',
@@ -287,6 +307,22 @@ export const PLATFORMS = {
         mergeStrategy: 'object-map',
         skillsDir: SHARED_SKILLS_DIR,
     },
+    't3-code': {
+        displayName: 'T3 Code',
+        flag: 't3-code',
+        // T3 reads the file as lenient JSON, so a hand edit may hold comments or
+        // trailing commas. It writes the file back as plain JSON, as this does.
+        format: 'jsonc',
+        serverMapKey: 'mcpServers',
+        configPath: t3CodeSettingsPaths(),
+        installMode: 'file',
+        mergeStrategy: 'object-map',
+        // T3 Code has no skills folder of its own. Each agent it runs loads skills
+        // from its own folders, and most of them read ~/.agents/skills.
+        skillsDir: SHARED_SKILLS_DIR,
+        // "enabled": false switches a server off in T3 Code; a reinstall keeps it.
+        preservedEntryKeys: ['enabled'],
+    },
     // ── Instructions-only platforms (4) ─────────────��────────────────────
     'jetbrains': {
         displayName: 'JetBrains',
@@ -344,6 +380,7 @@ export function getServerEntry() {
  *   - cline: adds a request timeout in seconds (see CLINE_TIMEOUT_SECONDS)
  *   - goose: uses { name, type, cmd, args } for its extensions array
  *   - opencode: uses { type: "local", command: [...] } with command as array
+ *   - t3-code: uses { enabled, transport: { type: "stdio", command, args, env } }
  */
 export function getEntryForPlatform(platformKey) {
     const base = getServerEntry();
@@ -356,6 +393,11 @@ export function getEntryForPlatform(platformKey) {
             return { name: FSB_SERVER_NAME, type: 'stdio', cmd: base.command, args: base.args };
         case 'opencode':
             return { type: 'local', command: [base.command, ...base.args] };
+        case 't3-code':
+            // T3 Code reads { command, args } too, but saves every server in this
+            // shape whenever any setting changes. Writing that shape keeps a later
+            // install from reporting a change after T3 has saved the file.
+            return { enabled: true, transport: { type: 'stdio', command: base.command, args: base.args, env: [] } };
         default:
             return { ...base };
     }

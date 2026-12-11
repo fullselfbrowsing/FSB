@@ -1010,6 +1010,8 @@ export function getInstallNextStep(platformKey: string, variant: string | null =
       return 'Restart BoltAI after editing the MCP config.';
     case 'opencode':
       return 'Restart OpenCode after editing ~/.config/opencode/opencode.json.';
+    case 't3-code':
+      return 'T3 Code reads settings.json as soon as it is saved, and agent sessions get FSB when they next start. Settings > Tools lists it.';
     case 'jetbrains':
       return 'Restart the JetBrains IDE after adding the MCP server in settings.';
     case 'chatgpt':
@@ -1326,6 +1328,25 @@ export function getSetupSections(httpEndpoint: string, cursorDeeplink: string): 
         '  }',
         'Next step:',
         '  ' + getInstallNextStep('opencode'),
+      ],
+    },
+    {
+      title: 'T3 Code',
+      lines: [
+        'Config: ~/.t3/userdata/settings.json',
+        '  (T3CODE_HOME replaces ~/.t3 when it is set, as in T3 Code)',
+        'Add:',
+        '  {',
+        '    "mcpServers": {',
+        '      "fsb": {',
+        '        "command": "npx",',
+        '        "args": ["-y", "fsb-mcp-server@latest"]',
+        '      }',
+        '    }',
+        '  }',
+        'Or add it in Settings > Tools.',
+        'Next step:',
+        '  ' + getInstallNextStep('t3-code'),
       ],
     },
     {
