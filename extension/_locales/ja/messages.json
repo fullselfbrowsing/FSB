@@ -5788,11 +5788,11 @@
   "enterprise_controlled": {
     "message": "エンタープライズモードで制御されています"
   },
-  "panel_4445361473": {
-    "message": "FSB がタスクを完了したサイト"
+  "panel_12c2018e38": {
+    "message": "FSB 検証済み"
   },
-  "panel_b7f0fcd390": {
-    "message": "ベンチマークや記録済みのブラウジングセッションで FSB がタスクを完了したサイトを確認できます。"
+  "panel_776e35c5ed": {
+    "message": "これらのサイトで実力を発揮した FSB。難なくこなしたタスクをご覧ください。"
   },
   "panel_ae5bd31ce2": {
     "message": "カテゴリー別のサイト"

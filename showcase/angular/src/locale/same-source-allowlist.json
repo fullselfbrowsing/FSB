@@ -1783,11 +1783,6 @@
         "reason": "site is the standard French word for a website."
       },
       {
-        "id": "about.memory.stats.sites",
-        "sourceSha256": "9d7690937436d9e3bd5d93ac56f1fcd68c8afbe028983d140cbf93a79025e51e",
-        "reason": "site is the standard French word for a website."
-      },
-      {
         "id": "depth.rail.index",
         "sourceSha256": "39c3be1198a2fddf18d03608348d9cfaf8823d2dda4d5ff13fdb851bd15d29ea",
         "reason": "Index is spelled the same in French."
@@ -2122,11 +2117,6 @@
       {
         "id": "about.memory.graph.siteCount",
         "sourceSha256": "8eb2830471b723b336ba155502082164a345e3e08cbacb830dd0ae628446a841",
-        "reason": "established Portuguese plural for websites"
-      },
-      {
-        "id": "about.memory.stats.sites",
-        "sourceSha256": "9d7690937436d9e3bd5d93ac56f1fcd68c8afbe028983d140cbf93a79025e51e",
         "reason": "established Portuguese plural for websites"
       },
       {

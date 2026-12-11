@@ -1,9 +1,8 @@
 // Whole-task telemetry. Only numeric features and opaque correlation IDs reach storage.
 (() => {
   'use strict';
-  const KEY = 'fsbTaskAccountingV1';
-  const IDLE = 30 * 60_000;
-  const WEEK = 7 * 86400_000;
+  const storeFactory = globalThis.FsbTaskAccountingStore || require('./task-accounting-store');
+  const { IDLE, WEEK } = storeFactory;
   const valid = (n) => Number.isSafeInteger(n) && n >= 0;
   const clients = new Set([
     'Claude',
@@ -78,7 +77,8 @@
     };
   }
 
-  function create({ storage, model, enabled, now = Date.now, uuid = () => crypto.randomUUID() }) {
+  function create({ storage, model, enabled, now = Date.now, uuid = () => crypto.randomUUID(), indexedDB = globalThis.indexedDB }) {
+    const ledger = storeFactory.create(storage, indexedDB);
     let chain = Promise.resolve();
     let epoch = 0;
     let post = null;
@@ -95,7 +95,7 @@
       epoch++;
       post?.abort();
       liveCalls.clear();
-      return serialize(() => storage.remove(KEY));
+      return serialize(() => ledger.clear());
     }
 
     function close(t, at, usage) {
@@ -103,6 +103,7 @@
       if (t.report && !usage) {
         if (t.report.task_type === 'unknown' && t.kind !== 'unknown') {
           t.report = { ...t.report, task_type: t.kind };
+          t.revision = (t.revision || 0) + 1;
           t.pending = true;
         }
         return;
@@ -119,61 +120,64 @@
         task_type: t.kind,
         ...counts,
       };
+      t.revision = (t.revision || 0) + 1;
       t.pending = true;
     }
 
-    function sweep(state, at) {
-      for (const t of Object.values(state)) {
-        if (t.compact) continue;
-        for (const c of Object.values(t.calls)) {
-          if (c.open && c.worker !== worker && c.until <= at) {
-            c.open = false;
-            t.last = Math.max(t.last, c.until);
-          }
-        }
-        const open = Object.values(t.calls).some((c) => c.open);
-        if (!t.finished && !open && (t.closing || (!t.explicit && at - t.last >= IDLE))) close(t, t.last, null);
-        if ((t.finished || !open) && at - (t.finished ?? t.last) >= WEEK) {
-          if (!t.explicit || !t.finished) {
-            delete state[t.id];
-          } else {
-            // Explicit IDs can receive corrections long after their raw features expire.
-            const day = Math.floor(t.finished / 86400_000) * 86400_000;
-            state[t.id] = {
-              id: t.id,
-              scope: t.scope,
-              explicit: true,
-              client: t.client,
-              kind: t.kind,
-              finished: day,
-              compact: true,
-              report: { ...t.report, completed_minute: day },
-              pending: false,
-              ...(t.finalUsage ? { finalUsage: t.finalUsage, included: t.included } : {}),
-            };
-          }
+    async function maintain(records, t, at) {
+      if (t.compact) return t;
+      let changed = false;
+      for (const c of Object.values(t.calls)) {
+        if (c.open && c.worker !== worker && c.until <= at) {
+          c.open = false;
+          t.last = Math.max(t.last, c.until);
+          changed = true;
         }
       }
+      const open = Object.values(t.calls).some(c => c.open);
+      if (!t.finished && !open && (t.closing || (!t.explicit && at - t.last >= IDLE))) {
+        close(t, t.last, null);
+        changed = true;
+      }
+      if ((t.finished != null || !open) && at - (t.finished ?? t.last) >= WEEK) {
+        if (!t.explicit || !t.finished) {
+          await records.remove(t.id);
+          return null;
+        }
+        const day = Math.floor(t.finished / 86400_000) * 86400_000;
+        t = {
+          id: t.id, scope: t.scope, explicit: true, client: t.client, kind: t.kind,
+          finished: day, compact: true, revision: t.revision, pending: t.pending,
+          report: { ...t.report, completed_minute: day },
+          inclusiveUsage: t.inclusiveUsage, included: t.included
+        };
+        changed = true;
+      }
+      if (changed) await records.put(t);
+      return t;
     }
 
     function update(operation) {
       const generation = epoch;
       return serialize(async () => {
-        if (generation !== epoch || !(await enabled())) return;
-        const state = (await storage.get(KEY))[KEY] ?? {};
-        const at = now();
-        sweep(state, at);
-        const result = await operation(state, at);
-        if (generation === epoch && (await enabled())) await storage.set({ [KEY]: state });
-        return result;
+        if (!(await enabled()) || generation !== epoch) return;
+        return ledger.run(async records => {
+          if (generation !== epoch) return;
+          const value = await operation(records, now());
+          // Roll back a write that crossed an opt-out or identity reset.
+          if (generation !== epoch) throw new Error('Task accounting reset');
+          return value;
+        });
       });
     }
 
-    function task(state, scope, client, explicit, at) {
-      let t = Object.values(state).find((x) => x.scope === scope && (explicit || !x.finished));
+    async function task(records, scope, client, explicit, at) {
+      let t = await records.find(explicit ? 'scope' : 'activeScope', scope);
+      if (t) t = await maintain(records, t, at);
+      if (!explicit && t?.finished) t = null;
       if (!t) {
         const id = uuid();
-        t = state[id] = {
+        t = {
           id,
           scope,
           explicit,
@@ -194,18 +198,21 @@
     async function openDelegation(id, client, agentId) {
       const key = await digest('delegate:' + id);
       const alias = agentId && (await digest('agent:' + agentId));
-      return update((state, at) => {
-        const t = task(state, key, client, true, at);
+      return update(async (records, at) => {
+        const t = await task(records, key, client, true, at);
         if (alias) (t.aliases ??= {})[alias] = true;
+        await records.put(t);
       });
     }
 
     async function begin({ scope, explicit, client, callId, tool, args, lease }) {
       const [key, call] = await Promise.all([digest(scope), digest(callId)]);
-      return update((state, at) => {
-        const owner = Object.values(state).find((t) => t.aliases?.[key]);
-        const seen = Object.values(state).find((t) => (t.scope === key || t === owner) && t.calls?.[call]);
-        if (seen) {
+      return update(async (records, at) => {
+        const owner = await records.find('aliasKeys', key);
+        const scoped = owner?.scope || key;
+        const previousTask = await records.find('replayKeys', [scoped, call]);
+        const seen = previousTask && await maintain(records, previousTask, at);
+        if (seen?.calls?.[call]) {
           const previous = seen.calls[call];
           if (previous.retry && !seen.finished) {
             previous.open = true;
@@ -217,10 +224,11 @@
             previous.until = at + Math.max(60000, Number(lease) || 0);
             const key = seen.id + ':' + call;
             liveCalls.set(key, (liveCalls.get(key) ?? 0) + 1);
+            await records.put(seen);
           }
           return { id: seen.id, call };
         }
-        const t = owner ?? task(state, key, client, explicit, at);
+        const t = await task(records, scoped, client, !!owner || explicit, at);
         if (t.finished) return;
         // Older MCP hosts send dispatcher aliases such as getText and executeJS.
         const name = tool.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();
@@ -235,14 +243,15 @@
         liveCalls.set(t.id + ':' + call, 1);
         t.calls[call] = { open: true, worker, until: at + Math.max(60000, Number(lease) || 0) };
         t.last = at;
+        await records.put(t);
         return { id: t.id, call };
       });
     }
 
     function end(handle, result, terminal = false) {
       if (!handle) return;
-      return update((state, at) => {
-        const t = state[handle.id];
+      return update(async (records, at) => {
+        const t = await records.get(handle.id);
         const c = t?.calls?.[handle.call];
         if (!c?.open || t.finished) return;
         const key = t.id + ':' + handle.call;
@@ -261,6 +270,7 @@
           t.features[5] += Math.max(0, at - t.activeSince) / 1000;
           if (t.closing) close(t, at, null);
         }
+        await records.put(t);
       });
     }
 
@@ -269,37 +279,34 @@
       const scope = await digest('autopilot:' + sid);
       const id = await digest(String(data?.id || data?.responseId || iteration));
       const counts = normalize(provider, data?.usage ?? data?.usageMetadata);
-      return update((state, at) => {
-        const t = task(state, scope, 'Autopilot', true, at);
+      return update(async (records, at) => {
+        const t = await task(records, scope, 'Autopilot', true, at);
         if (t.finished) return;
         t.kind = 'fsb_only';
         t.last = at;
         t.iterations[iteration] = true;
         if (counts) t.responses[id] = counts;
         else t.incomplete = true;
+        await records.put(t);
       });
     }
 
     async function finishAutopilot(sid, iterations) {
       const scope = await digest('autopilot:' + sid);
-      return update((state, at) => {
-        const t = Object.values(state).find((x) => x.scope === scope);
+      return update(async (records, at) => {
+        const t = await records.find('scope', scope);
         if (!t || t.finished) return;
         const counts = Object.values(t.responses);
         const complete = counts.length && !t.incomplete && Object.keys(t.iterations).length === iterations;
-        close(
-          t,
-          at,
-          complete
-            ? {
-                tokens: counts.reduce((n, r) => n + r.tokens, 0),
-                cached: counts.every((r) => r.cached !== null)
-                  ? counts.reduce((n, r) => n + r.cached, 0)
-                  : null,
-              }
-            : null
-        );
-        settleMeasurements(state, at);
+        if (complete) {
+          t.inclusiveUsage = {
+            tokens: counts.reduce((n, r) => n + r.tokens, 0),
+            cached: counts.every(r => r.cached !== null) ? counts.reduce((n, r) => n + r.cached, 0) : null
+          };
+        }
+        close(t, at, t.inclusiveUsage);
+        await records.put(t);
+        if (complete) await settleWaitingParents(records, t.scope, at);
       });
     }
 
@@ -308,45 +315,57 @@
     async function complete(scope, evidence, usage, includedChildren = []) {
       const key = await digest(scope);
       const children = await Promise.all([...new Set(includedChildren)].map(digest));
-      return update((state, at) => {
-        const t = Object.values(state).find((x) => x.scope === key);
-        if (!t || t.report?.source === 'measured') return;
-        const measured =
-          usage &&
-          valid(usage.tokens) &&
+      return update(async (records, at) => {
+        const t = await records.find('scope', key);
+        if (!t) return;
+        const measured = usage && valid(usage.tokens) &&
           (usage.cached === null || (valid(usage.cached) && usage.cached <= usage.tokens));
+        if (t.report?.source === 'measured') {
+          // V1 retained only the exclusive contribution. A replayed provider
+          // total can supply the missing inclusive usage without another upload.
+          if (measured && !t.inclusiveUsage) {
+            t.inclusiveUsage = { tokens: usage.tokens, cached: usage.cached };
+            await records.put(t);
+            await settleWaitingParents(records, key, at);
+          }
+          return;
+        }
         if (['fsb_only', 'mixed'].includes(evidence)) t.kind = evidence;
-        if (measured) {
-          t.finalUsage = { tokens: usage.tokens, cached: usage.cached };
+        if (measured && !t.inclusiveUsage) {
+          t.inclusiveUsage = { tokens: usage.tokens, cached: usage.cached };
           t.included = children;
         }
         close(t, at, null);
-        settleMeasurements(state, at);
+        await settleMeasurement(records, t, at);
+        await records.put(t);
+        if (t.inclusiveUsage) await settleWaitingParents(records, key, at);
       });
     }
 
-    function settleMeasurements(state, at) {
-      const tasks = Object.values(state);
-      // A child final may arrive after its parent or a nested delegated run.
-      let changed;
-      do {
-        changed = false;
-        for (const t of tasks) {
-          if (!t.finalUsage) continue;
-          const children = t.included.map((key) => tasks.find((c) => c.scope === key)?.report);
-          if (children.some((c) => c?.source !== 'measured')) continue;
-          const tokens = t.finalUsage.tokens - children.reduce((n, c) => n + c.tokens, 0);
-          const cached =
-            t.finalUsage.cached === null || children.some((c) => c.cached === null)
-              ? null
-              : t.finalUsage.cached - children.reduce((n, c) => n + c.cached, 0);
-          delete t.finalUsage;
-          delete t.included;
-          if (!valid(tokens) || (cached !== null && (!valid(cached) || cached > tokens))) continue;
-          close(t, at, { tokens, cached });
-          changed = true;
+    async function settleMeasurement(records, t, at) {
+      if (!t.inclusiveUsage || !t.included) return false;
+      const children = await Promise.all(t.included.map(scope => records.find('scope', scope)));
+      if (children.some(child => !child?.inclusiveUsage)) return false;
+      const total = t.inclusiveUsage;
+      const tokens = total.tokens - children.reduce((n, child) => n + child.inclusiveUsage.tokens, 0);
+      const cached = total.cached === null || children.some(child => child.inclusiveUsage.cached === null)
+        ? null : total.cached - children.reduce((n, child) => n + child.inclusiveUsage.cached, 0);
+      if (!valid(tokens) || (cached !== null && (!valid(cached) || cached > tokens))) return false;
+      delete t.included;
+      close(t, at, { tokens, cached });
+      return true;
+    }
+
+    async function settleWaitingParents(records, scope, at) {
+      const ready = [scope];
+      while (ready.length) {
+        for (const parent of await records.list('included', ready.pop())) {
+          if (await settleMeasurement(records, parent, at)) {
+            await records.put(parent);
+            ready.push(parent.scope);
+          }
         }
-      } while (changed);
+      }
     }
 
     async function flush(install, endpoint, fetchFn) {
@@ -355,13 +374,12 @@
       const controller = new AbortController();
       post = controller;
       try {
-        const batch = await update((state) =>
-          Object.values(state)
-            .filter((t) => t.pending)
-            .slice(0, 25)
-            .map((t) => t.report)
-        );
-        for (const r of batch ?? []) {
+        const batch = await update(async (records, at) => {
+          for (const task of await records.due(at)) await maintain(records, task, at);
+          return records.list('queued', 1, 25);
+        });
+        for (const task of batch ?? []) {
+          const r = task.report;
           if (generation !== epoch || !(await enabled())) break;
           const res = await fetchFn(endpoint, {
             method: 'POST',
@@ -370,9 +388,12 @@
             body: JSON.stringify({ ...r, install_uuid: install }),
           });
           if (!res.ok && ![400, 422].includes(res.status)) break;
-          await update((state) => {
-            const t = state[r.task_id];
-            if (t?.report?.source === r.source && t.report.task_type === r.task_type) t.pending = false;
+          await update(async records => {
+            const t = await records.get(r.task_id);
+            if (t && t.revision === task.revision) {
+              t.pending = false;
+              await records.put(t);
+            }
           });
         }
       } catch {

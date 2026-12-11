@@ -143,17 +143,11 @@ test('a new route visit resets retained singleton snapshots to loading', () => {
   );
 });
 
-test('independent response ordering keeps a multi-source view honest', () => {
-  let states = initialStatsSourceStates();
-  states = updateStatsSourceState(states, 'fsb-headline', ready({ sentinel: 'headline first' }));
-  assert.equal(selectedStatsViewState('fsb-tokens', states, NOW).kind, 'loading');
-
-  states = updateStatsSourceState(states, 'fsb-series', {
-    kind: 'error', message: 'series failed later',
-  });
-  assert.deepEqual(selectedStatsViewState('fsb-tokens', states, NOW), {
-    kind: 'error', message: 'series failed later',
-  });
+test('Tokens renders its headline while the separate series loads or fails', () => {
+  let states = updateStatsSourceState(initialStatsSourceStates(), 'fsb-headline', ready({}));
+  assert.equal(selectedStatsViewState('fsb-tokens', states, NOW).kind, 'ready');
+  states = updateStatsSourceState(states, 'fsb-series', { kind: 'error', message: 'series unavailable' });
+  assert.equal(selectedStatsViewState('fsb-tokens', states, NOW).kind, 'ready');
 });
 
 test('Active now requires only the current request-time snapshot', () => {

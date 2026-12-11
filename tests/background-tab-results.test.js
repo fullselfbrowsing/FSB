@@ -52,6 +52,7 @@ global.chrome = {
     async query() { return [...tabs.values()].filter((tab) => tab.active); },
     async remove() {}
   },
+  windows: { async get() { return { focused: true, state: 'normal' }; } },
   storage: {
     local: { async get() { return {}; }, async set() {}, async remove() {} },
     session: { async get() { return {}; }, async set() {}, async remove() {} },
@@ -133,6 +134,24 @@ async function run() {
     check(result.foreground === true, `foreground is true (got ${JSON.stringify(result.foreground)})`);
     check(!('note' in result), 'no note that the page is hidden');
   }
+
+  const getWindow = chrome.windows.get;
+  for (const windowState of [{ focused: true, state: 'minimized' }, { focused: false, state: 'normal' }, { focused: true }, null]) {
+    chrome.windows.get = async () => {
+      if (!windowState) throw new Error('window closed');
+      return windowState;
+    };
+    for (const lease of [true, false]) {
+      const opened = await openTab({ active: true }, lease);
+      const switched = await dispatcher.dispatchMcpToolRoute({ tool: 'switch_tab',
+        params: { tabId: opened.tabId, agentId: 'agent_bg' }, payload: {} });
+      for (const result of [opened, switched]) {
+        check(result.foreground === false && result.rendersInBackground === lease && !!result.note === !lease,
+          'window focus and background rendering are reported independently');
+      }
+    }
+  }
+  chrome.windows.get = getWindow;
 
   console.log('\n--- a blank tab reports about:blank ---');
   {

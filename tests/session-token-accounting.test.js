@@ -1,5 +1,6 @@
 'use strict';
 
+require('fake-indexeddb/auto');
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { create, normalize } = require('../extension/utils/session-accounting');
@@ -7,6 +8,8 @@ require('../extension/utils/session-token-model');
 
 function fixture() {
   const db = {};
+  const indexedDB = new (require('fake-indexeddb').IDBFactory)();
+  const records = require('../extension/utils/task-accounting-store');
   const reports = new Map();
   let time = Date.now();
   let allowed = true;
@@ -19,13 +22,15 @@ function fixture() {
   };
   const worker = () =>
     create({
-      storage: store,
+      storage: store, indexedDB,
       model: globalThis.FsbSessionModel,
       enabled: async () => allowed,
       now: () => time,
     });
   return {
     worker,
+    records: records.create(store, indexedDB),
+    store, indexedDB,
     reports,
     db,
     advance: (ms) => {
@@ -160,7 +165,8 @@ test('Autopilot deduplicates responses and rejects incomplete coverage', async (
   await w.response('partial', 2, 'anthropic', data);
   await w.finishAutopilot('partial', 2);
   await f.flush(w);
-  const [complete, partial] = [...f.reports.values()];
+  const complete = [...f.reports.values()].find(r => r.source === 'measured');
+  const partial = [...f.reports.values()].find(r => r.source === 'estimated');
   assert.deepEqual(
     [complete.client, complete.task_type, complete.tokens, complete.cached],
     ['Autopilot', 'fsb_only', 24, 5]
@@ -199,7 +205,7 @@ test('explicit receipts retain their ID for late measurement after raw calls exp
   f.advance(8 * 86400000);
   const resumed = f.worker();
   await f.flush(resumed);
-  const state = f.db.fsbTaskAccountingV1[handle.id];
+  const state = await f.records.run(records => records.get(handle.id));
   assert.equal(state.calls, undefined);
   await resumed.complete('client:task', 'mixed', { tokens: 190, cached: null });
   await f.flush(resumed);
@@ -223,4 +229,152 @@ test('privacy resets abort a report in flight and clear pending retries', async 
   await worker.clear();
   await flushing;
   assert.deepEqual(f.db, {});
+});
+
+const DAY = 86400_000;
+const rawUsage = (tokens, cached) => ({ tokens, cached });
+
+test('nested contributions subtract direct inclusive usage across restarts and compaction', async () => {
+  for (const reverse of [false, true]) {
+    const f = fixture();
+    let worker = f.worker();
+    const ids = {};
+    const tasks = [
+      ['parent', rawUsage(100, 40), ['child', 'child']],
+      ['child', rawUsage(50, 19), ['grandchild']],
+      ['grandchild', rawUsage(20, 7), []],
+    ];
+    for (const [name] of tasks) {
+      const call = await f.begin(worker, name, name, true);
+      ids[name] = call.id;
+      await worker.end(call, {});
+      await worker.complete(name, 'mixed', null);
+    }
+    for (const [name, usage, children] of reverse ? tasks.slice().reverse() : tasks) {
+      await worker.complete(name, 'mixed', usage, children);
+      await worker.complete(name, 'mixed', usage, children);
+      f.advance(8 * DAY);
+      worker = f.worker();
+      await f.flush(worker);
+      if (!reverse && name === 'child') {
+        assert.equal(f.reports.get(ids.parent).tokens, 50);
+        assert.equal(f.reports.get(ids.parent).cached, 21);
+        assert.equal(f.reports.get(ids.child).source, 'estimated');
+      }
+    }
+    assert.deepEqual(tasks.map(([name]) => {
+      const { tokens, cached } = f.reports.get(ids[name]);
+      return [tokens, cached];
+    }), [[50, 21], [30, 12], [20, 7]]);
+  }
+});
+
+test('an upload acknowledges only its revision and a day-seven correction survives compaction', async () => {
+  const f = fixture(), w = f.worker();
+  const h = await f.begin(w, 'task', 'call', true);
+  await w.end(h, {});
+  await w.complete('task', 'unknown', null);
+  await f.flush(w);
+  assert.equal(f.reports.get(h.id).source, 'estimated');
+  f.advance(7 * DAY - 1000);
+  await w.complete('task', 'mixed', null);
+  let sent, acknowledge;
+  const sending = new Promise(resolve => { sent = resolve; });
+  const request = w.flush('install', 'test', async () => {
+    sent();
+    return new Promise(resolve => { acknowledge = () => resolve({ ok: true }); });
+  });
+  await sending;
+  await w.complete('task', 'mixed', rawUsage(300, null));
+  acknowledge();
+  await request;
+  f.advance(2000);
+  const uploads = [];
+  const restarted = f.worker();
+  for (let i = 0; i < 2; i++) {
+    await restarted.flush('install', 'test', async (_, init) => {
+      uploads.push(JSON.parse(init.body));
+      return { ok: true };
+    });
+  }
+  assert.deepEqual(uploads.map(r => [r.task_id, r.source, r.tokens]), [[h.id, 'measured', 300]]);
+});
+
+test('retrying legacy migration preserves committed records, IDs and pending delivery', async () => {
+  const f = fixture();
+  const id = crypto.randomUUID();
+  const scope = require('node:crypto').createHash('sha256').update('child').digest('hex');
+  const report = { task_id: id, source: 'measured', tokens: 12, cached: null, task_type: 'mixed' };
+  f.db.fsbTaskAccountingV1 = { [id]: { id, scope, explicit: true, compact: true,
+    client: 'Claude', finished: Date.now(), kind: 'mixed', pending: true, report } };
+  const remove = f.store.remove;
+  f.store.remove = async () => { throw new Error('interrupted after commit'); };
+  await assert.rejects(f.records.run(r => r.get(id)), /interrupted/);
+  assert.ok(f.db.fsbTaskAccountingV1);
+  f.db.fsbTaskAccountingV1[id].report.tokens = 999;
+  f.store.remove = remove;
+  const worker = f.worker();
+  await f.flush(worker);
+  assert.equal(f.reports.get(id).tokens, 12);
+  assert.deepEqual(f.db, {});
+
+  const parent = await f.begin(worker, 'parent', 'call', true);
+  await worker.end(parent, {});
+  await worker.complete('parent', 'mixed', rawUsage(50, null), ['child']);
+  await f.flush(worker);
+  assert.equal(f.reports.get(parent.id).source, 'estimated');
+  await worker.complete('child', 'mixed', rawUsage(20, null));
+  await f.flush(worker);
+  assert.equal(f.reports.get(parent.id).tokens, 30);
+  await worker.clear();
+  assert.equal(await f.records.run(r => r.get(id)), undefined);
+});
+
+test('erasure before first use clears legacy and indexed receipts without importing stale data', async () => {
+  const f = fixture();
+  f.db.fsbTaskAccountingV1 = { old: { id: 'old', scope: 'old', compact: true, pending: true } };
+  await f.worker().clear();
+  assert.deepEqual(f.db, {});
+  await f.flush(f.worker());
+  assert.equal(f.reports.size, 0);
+  assert.equal(await f.records.run(r => r.get('old')), undefined);
+});
+
+test('normal tool calls use indexed lookups and only write their own task', async t => {
+  const f = fixture(), worker = f.worker();
+  await f.records.run(async records => {
+    for (let i = 0; i < 100; i++) {
+      await records.put({ id: 'old' + i, scope: 'scope' + i, compact: true, finished: 1 });
+    }
+  });
+  const { IDBObjectStore, IDBIndex } = require('fake-indexeddb');
+  const methods = [];
+  for (const api of [IDBObjectStore, IDBIndex]) {
+    for (const name of ['getAll', 'getAllKeys', 'openCursor', 'get', 'put']) {
+      if (api.prototype[name]) methods.push([name, t.mock.method(api.prototype, name)]);
+    }
+  }
+  const h = await f.begin(worker, 'current', 'call');
+  await worker.end(h, {});
+  for (const [name, method] of methods) {
+    for (const { arguments: args, this: receiver } of method.mock.calls) {
+      if (receiver.name === 'meta') continue;
+      assert.ok(['get', 'put'].includes(name), 'unexpected unbounded read: ' + name);
+      if (name === 'put') assert.equal(args[0].id, h.id);
+      if (receiver.name === 'tasks' && name === 'get') assert.equal(args[0], h.id);
+    }
+  }
+});
+
+test('an aborted migration rolls back earlier records and leaves the legacy ledger available', async () => {
+  const f = fixture();
+  f.db.fsbTaskAccountingV1 = {
+    valid: { id: 'first', scope: 'first', explicit: true, compact: true },
+    incomplete: { scope: 'missing primary key' },
+  };
+  await assert.rejects(f.records.run(r => r.get('first')), { name: 'DataError' });
+  assert.ok(f.db.fsbTaskAccountingV1);
+  f.db.fsbTaskAccountingV1 = { corrected: { id: 'corrected', scope: 'second', compact: true } };
+  assert.equal(await f.records.run(r => r.get('first')), undefined);
+  assert.equal((await f.records.run(r => r.get('corrected'))).id, 'corrected');
 });

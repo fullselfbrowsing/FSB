@@ -38,6 +38,7 @@ for (const { website, task, reviewed_composite_credit } of verdicts) {
   sites.set(host, site);
 }
 const recorded = JSON.parse(readFileSync(file('scripts/data/recorded-site-workflows.json'), 'utf8'));
+const siteNames = JSON.parse(readFileSync(file('scripts/data/tested-site-names.json'), 'utf8'));
 const workflows = {
   readThread: 'Read an existing email conversation.',
   readListing: 'Read a listing.',
@@ -80,14 +81,19 @@ const categories = Object.entries(groups).map(([name, domains], index) => {
     members.set(host, benchmark?.passed ? benchmark : session);
   }
 
-  for (const host of members.keys()) {
+  const groupSites = [];
+  for (const [host, site] of members) {
     if (claimed.has(host)) throw new Error('Site in multiple categories: ' + host);
     claimed.add(host);
+    groupSites.push({ host, displayName: siteNames[host], ...site });
   }
-  return { name, color, colorDark, sites: Array.from(members.values()).sort((a, b) => a.host.localeCompare(b.host, 'en')) };
+  return { name, color, colorDark, sites: groupSites.sort((a, b) => a.host.localeCompare(b.host, 'en')) };
 });
 for (const site of sites.values()) {
   if (site.passed && !claimed.has(site.host)) throw new Error('Assign a category to ' + site.host);
+}
+for (const host of Object.keys(siteNames)) {
+  if (!claimed.has(host)) throw new Error('Display name for an unknown site: ' + host);
 }
 
 const snapshot = JSON.stringify(categories, null, 2) + '\n';

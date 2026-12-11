@@ -163,6 +163,9 @@ function runHousekeeperTick(db, queries, nowMs = Date.now()) {
     // Step 1: 7-day raw-event retention.
     queries.deleteOldEvents.run(nowMs - SEVEN_DAYS_MS);
     require('./task-tokens').prune(db, nowMs);
+    db.prepare(`DELETE FROM telemetry_rollups_daily
+      WHERE day_utc < (SELECT indefinite_from FROM telemetry_rollup_policy WHERE id = 1)
+        AND day_utc < ?`).run(dayUtcKey(nowMs - 364 * ONE_DAY_MS));
 
     // Steps 2 and 3: recompute rollups + globals for today and yesterday.
     for (const dayOffset of [0, 1]) {

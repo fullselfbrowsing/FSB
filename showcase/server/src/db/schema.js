@@ -300,7 +300,13 @@ function initializeDatabase(db) {
     CREATE INDEX IF NOT EXISTS idx_telemetry_events_labeled_ts
       ON telemetry_events(ts_minute, mcp_client, install_uuid) WHERE mcp_client <> 'unknown';
 
-    -- telemetry_rollups_daily: per-install daily aggregates kept indefinitely unless erased by installation ID.
+    -- Existing daily rows keep the expiry promised when collected. The first
+    -- whole UTC day after migration starts the new policy, including on restart.
+    CREATE TABLE IF NOT EXISTS telemetry_rollup_policy (
+      id INTEGER PRIMARY KEY CHECK(id = 1), indefinite_from TEXT NOT NULL
+    );
+    INSERT OR IGNORE INTO telemetry_rollup_policy VALUES (1, date('now', '+1 day'));
+
     -- region / geo_kind are the install's latest coarse location for that UTC day
     -- (anonymous: city/state/country label + address family, never an IP).
     CREATE TABLE IF NOT EXISTS telemetry_rollups_daily (

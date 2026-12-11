@@ -1349,14 +1349,21 @@ function sanitizeTab(tab) {
   };
 }
 
-// Says whether the tab is the selected tab of its window, and whether FSB
-// keeps its page rendering anyway. A tab that is neither has a hidden page.
-function describeTabVisibility(tab) {
-  const foreground = tab?.active === true;
+// Native input requires either a visibility lease or the active tab of the focused window.
+async function describeTabVisibility(tab) {
+  let foreground = false;
+  if (tab?.active && Number.isInteger(tab.windowId)) {
+    try {
+      const win = await chrome.windows.get(tab.windowId);
+      foreground = win.focused === true && typeof win.state === 'string' && win.state !== 'minimized';
+    } catch (_) { /* Window state can change while selecting a tab. */ }
+  }
   const rendersInBackground = globalThis.FsbVisibilityLease?.isHeld?.(tab?.id) === true;
   const described = { foreground, rendersInBackground };
   if (!foreground && !rendersInBackground) {
-    described.note = 'This tab is in the background and its page is hidden: content that renders only while visible will be missing, and screenshots and native input need switch_tab with active:true.';
+    described.note = tab?.active
+      ? 'Foreground access is unconfirmed. Use switch_tab with active:true for native input and capture.'
+      : 'This tab is in the background and its page is hidden: content that renders only while visible will be missing, and screenshots and native input need switch_tab with active:true.';
   }
   return described;
 }
@@ -2253,13 +2260,13 @@ async function handleOpenTabRoute({ params }) {
     // is preserved byte-for-byte.
     const { tab, bindResult } = await createMcpControlledTab({ tool: 'open_tab', url: params.url || 'about:blank', active: params.active === true, agentId });
     if (bindResult?.success === false) return bindResult;
-    const activated = !!(tab && Number.isFinite(tab.id)) && await activateSidePanelAgentTab(agentId, tab.id);
+    if (Number.isFinite(tab?.id)) await activateSidePanelAgentTab(agentId, tab.id);
+    const current = await _safeGetTab(tab?.id);
     const extra = (bindResult && bindResult.ownershipToken)
       ? { ownershipToken: bindResult.ownershipToken }
       : {};
-    // A side-panel agent's tab is brought to the front once it exists; say so.
-    const visibility = describeTabVisibility(activated ? { ...tab, active: true } : tab);
-    return attachOpenTabChangeReport(sanitizeSingleTab('open_tab', tab, { ...visibility, ...extra }), params);
+    const visibility = await describeTabVisibility(current || { id: tab?.id });
+    return attachOpenTabChangeReport(sanitizeSingleTab('open_tab', current || tab, { ...visibility, ...extra }), params);
   } catch (error) {
     return createMcpRouteError('open_tab', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) });
   }
@@ -2360,7 +2367,7 @@ async function handleSwitchTabRoute({ params }) {
     const extra = (bindResult && bindResult.ownershipToken)
       ? { ownershipToken: bindResult.ownershipToken }
       : {};
-    return sanitizeSingleTab('switch_tab', tab, { tabId: params.tabId, previousTabId, ...describeTabVisibility(tab), ...extra });
+    return sanitizeSingleTab('switch_tab', tab, { tabId: params.tabId, previousTabId, ...await describeTabVisibility(tab), ...extra });
   } catch (error) {
     return createMcpRouteError('switch_tab', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error), tabId: params.tabId });
   }

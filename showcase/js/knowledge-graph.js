@@ -87,7 +87,7 @@ const KnowledgeGraph = (function () {
       nodes.push({
         id: catId,
         label: localizedCatName,
-        fullLabel: [localizedCatName].concat(sites.map(function (site) { return site.host + ' ' + searchableExample(site); })).join(' '),
+        fullLabel: [localizedCatName].concat(sites.map(siteSearchText)).join(' '),
         depth: 1,
         type: 'site',
         isCat: true,
@@ -124,8 +124,8 @@ const KnowledgeGraph = (function () {
 
         nodes.push({
           id: 'site:' + ci + ':' + si,
-          label: site.host,
-          fullLabel: [site.host, localizedCatName, searchableExample(site)].join(' '),
+          label: siteLabel(site),
+          fullLabel: siteSearchText(site),
           depth: 2,
           type: 'site',
           color: category.color,
@@ -779,8 +779,12 @@ const KnowledgeGraph = (function () {
     return site.exampleKey ? graphCopy(site.exampleKey, 0, site.example) : site.example;
   }
 
-  function searchableExample(site) {
-    return site.subject ? exampleText(site) + ' ' + site.subject : exampleText(site);
+  function siteLabel(site) {
+    return site.displayName || site.host;
+  }
+
+  function siteSearchText(site) {
+    return [site.displayName, site.host, exampleText(site), site.subject].join(' ');
   }
 
   function evidenceHtml(site) {
@@ -789,7 +793,11 @@ const KnowledgeGraph = (function () {
       : graphCopy('session', 0, 'Recorded session');
     // Benchmark task prompts are quoted in their original language.
     var lang = site.attempted ? ' lang="en"' : '';
-    return '<strong dir="ltr">' + escapeHtml(site.host) + '</strong> · ' + escapeHtml(source)
+    var label = siteLabel(site);
+    var heading = label.toLowerCase() === site.host
+      ? '<strong dir="ltr">' + escapeHtml(site.host) + '</strong>'
+      : '<strong dir="auto">' + escapeHtml(label) + '</strong><br><bdi dir="ltr">' + escapeHtml(site.host) + '</bdi>';
+    return heading + ' · ' + escapeHtml(source)
       + '<br><span' + lang + ' dir="auto">' + escapeHtml(exampleText(site)) + '</span>'
       + (site.subject ? ' · <span lang="en" dir="auto">' + escapeHtml(site.subject) + '</span>' : '');
   }
@@ -799,9 +807,11 @@ const KnowledgeGraph = (function () {
     var q = state.highlightQuery.toLowerCase();
     var sites = (window.FSB_TESTED_SITES || []).flatMap(function (group) { return group.sites; });
     var matches = q ? sites.filter(function (site) {
-      return site.host.includes(q) || searchableExample(site).toLowerCase().includes(q);
+      return siteSearchText(site).toLowerCase().includes(q);
     }) : [];
-    var site = matches.find(function (site) { return site.host === q; }) || (matches.length === 1 && matches[0]);
+    var site = matches.find(function (site) { return site.host === q; })
+      || matches.find(function (site) { return siteLabel(site).toLowerCase() === q; })
+      || (matches.length === 1 && matches[0]);
     state.evidenceOutput.innerHTML = site ? evidenceHtml(site) : '';
     state.evidenceOutput.hidden = !site;
   }
@@ -914,10 +924,11 @@ const KnowledgeGraph = (function () {
     };
 
     if (opts.siteList) {
-      var hosts = (window.FSB_TESTED_SITES || []).flatMap(function (category) {
-        return category.sites.map(function (site) { return site.host; });
-      });
-      opts.siteList.replaceChildren(...hosts.sort().map(function (host) { return new Option(host); }));
+      var sites = (window.FSB_TESTED_SITES || []).flatMap(function (category) { return category.sites; });
+      sites.sort(function (a, b) { return siteLabel(a).localeCompare(siteLabel(b)); });
+      opts.siteList.replaceChildren(...sites.map(function (site) {
+        return new Option(site.host, siteLabel(site));
+      }));
     }
     _state = state;
     container._knowledgeGraphState = state;

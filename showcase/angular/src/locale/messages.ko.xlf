@@ -675,19 +675,23 @@
         </context-group>
       </trans-unit>
       <trans-unit id="about.coverage.title" datatype="html">
-        <source>Where FSB has worked</source>
-        <target state="translated">FSB가 작업을 완료한 사이트</target>
+        <source>FSB Verified</source>
+        <target state="translated">FSB 검증 완료</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">45,46</context>
+          <context context-type="linenumber">46</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">349</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.coverage.subtitle" datatype="html">
-        <source>Explore sites where FSB completed tasks in benchmarks and recorded browsing sessions.</source>
-        <target state="translated">벤치마크와 녹화된 브라우징 세션에서 FSB가 작업을 완료한 사이트를 살펴보세요.</target>
+        <source>Battle-tested on these sites. Explore the tasks FSB handled without flinching.</source>
+        <target state="translated">이 사이트들에서 FSB의 실력을 검증했습니다. FSB가 거뜬히 해낸 작업을 살펴보세요.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">46,48</context>
+          <context context-type="linenumber">47</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.coverage.categories" datatype="html">
@@ -832,18 +836,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">44</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.coverage.sitesTitle" datatype="html">
-        <source>Tested sites</source>
-        <target state="translated">테스트한 사이트</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">71,73</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">346</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.coverage.results" datatype="html">
@@ -1654,22 +1646,6 @@
           <context context-type="linenumber">97</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.stats.sites" datatype="html">
-        <source>Sites</source>
-        <target state="translated">사이트</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">166</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.stats.categories" datatype="html">
-        <source>Categories</source>
-        <target state="translated">카테고리</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">167</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.schema.trailer.name" datatype="html">
         <source>FSB Demo: AI Browser Automation in Chrome</source>
         <target state="translated">FSB 데모: Chrome에서 AI 브라우저 자동화</target>
@@ -1712,14 +1688,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">412</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.depth.rail.siteGraph" datatype="html">
-        <source>Site graph</source>
-        <target state="translated">사이트 그래프</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">414</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.depth.rail.actionLibrary" datatype="html">

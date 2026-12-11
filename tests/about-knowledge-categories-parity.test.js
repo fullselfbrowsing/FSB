@@ -17,6 +17,8 @@ assert.deepEqual(JSON.parse(JSON.stringify(context.window.FSB_TESTED_SITES)), ca
 
 const sites = categories.flatMap(category => category.sites);
 assert.equal(new Set(sites.map(site => site.host)).size, sites.length);
+assert.equal(new Set(sites.map(site => (site.displayName || site.host).toLowerCase())).size, sites.length,
+  'Autocomplete needs distinct names for services that share a brand');
 assert.ok(sites.every(site => site.example && (site.passed === undefined || site.passed > 0 && site.passed <= site.attempted)));
 // A session can demonstrate one workflow even when no benchmark task earned credit.
 const recorded = Object.values(JSON.parse(read('scripts/data/recorded-site-workflows.json'))).flat();

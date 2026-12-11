@@ -104,3 +104,43 @@ test('HTTP ingest, erasure and both public windows reconcile across late correct
   assert.equal(db.prepare('SELECT count(*) AS n FROM task_token_ip_daily').get().n, 0);
   assert.equal(serverTasks.headline(db, Date.now()).cumulative.tokens, 190);
 });
+
+test('release verifier accepts independently cached snapshots across the first receipt', async t => {
+  const { promisify } = require('node:util');
+  const execFile = promisify(require('node:child_process').execFile);
+  const app = express();
+  const db = new Database(':memory:');
+  initializeDatabase(db);
+  const now = Date.now();
+  const empty = serverTasks.headline(db, now);
+  const receipt = {
+    version: 1, install_uuid: randomUUID(), task_id: randomUUID(), client: 'Claude', task_type: 'mixed',
+    source: 'measured', tokens: 30, cached: 10, low: null, high: null, estimator_version: null,
+    completed_minute: Math.floor(now / 60000) * 60000,
+  };
+  serverTasks.record(db, receipt, 'test', now);
+  const first = serverTasks.headline(db, now);
+  db.close();
+  let headline = empty;
+  let series = first.d30;
+  app.get('/api/public-stats/global', (_, res) => res.json({
+    session_tokens: headline, tokens_total_lifetime: 0, tokens_24h: 0
+  }));
+  app.get('/api/public-stats/global/series', (_, res) => res.json({ session_series: series }));
+  const server = await new Promise(resolve => {
+    const http = app.listen(0, '127.0.0.1', () => resolve(http));
+  });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const verify = (...args) => execFile(process.execPath, [
+    require.resolve('../scripts/session-tokens/verify.mjs'), 'http://127.0.0.1:' + server.address().port, ...args
+  ]);
+  await verify('--server-ready');
+  await assert.rejects(verify(), { code: 2 });
+  headline = first;
+  series = [];
+  await verify();
+  series = [{ ...first.d30[0], session_tokens: 20 }];
+  await verify('--server-ready');
+  headline = { ...first, d30: series };
+  await assert.rejects(verify('--server-ready'), { code: 1 });
+});

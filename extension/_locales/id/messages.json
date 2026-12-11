@@ -5788,11 +5788,11 @@
   "enterprise_controlled": {
     "message": "Dikendalikan oleh mode perusahaan"
   },
-  "panel_4445361473": {
-    "message": "Situs tempat FSB berhasil menjalankan tugas"
+  "panel_12c2018e38": {
+    "message": "Diverifikasi oleh FSB"
   },
-  "panel_b7f0fcd390": {
-    "message": "Jelajahi situs tempat FSB menyelesaikan tugas dalam uji tolok ukur dan sesi penjelajahan yang direkam."
+  "panel_776e35c5ed": {
+    "message": "FSB telah teruji di situs-situs ini. Lihat tugas yang berhasil diselesaikannya tanpa ragu."
   },
   "panel_ae5bd31ce2": {
     "message": "Situs menurut kategori"

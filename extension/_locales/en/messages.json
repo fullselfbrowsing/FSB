@@ -5788,11 +5788,11 @@
   "enterprise_controlled": {
     "message": "Controlled by Enterprise mode"
   },
-  "panel_4445361473": {
-    "message": "Where FSB has worked"
+  "panel_12c2018e38": {
+    "message": "FSB Verified"
   },
-  "panel_b7f0fcd390": {
-    "message": "Explore sites where FSB completed tasks in benchmarks and recorded browsing sessions."
+  "panel_776e35c5ed": {
+    "message": "Battle-tested on these sites. Explore the tasks FSB handled without flinching."
   },
   "panel_ae5bd31ce2": {
     "message": "Sites by category"

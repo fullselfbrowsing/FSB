@@ -6,7 +6,7 @@
  *   - Session History lives in Memory, ahead of the memory list. A row whose
  *     session has a page recording shows a compact preview and recording
  *     details. Watch starts the look-only player in its own tab.
- *   - "Where FSB has worked" draws the showcase About page graph from
+ *   - "FSB Verified" draws the showcase About page graph from
  *     byte-identical copies of its renderer and data snapshot, with a
  *     highlight search, an Overview/Expanded toggle (44px, focus visible), a
  *     hint, and a category legend in the colours the canvas draws. Drag,
@@ -524,6 +524,7 @@ async function main() {
     };
     const container = { clientWidth: 900, clientHeight: 480, appendChild() {}, closest: () => null, getBoundingClientRect: box };
     const sandbox = {
+      Option: class { constructor(text, value) { this.text = text; this.value = value; } },
       document: {
         hidden: false,
         documentElement: { getAttribute: () => 'light' },
@@ -550,13 +551,23 @@ async function main() {
     };
 
     const evidenceOutput = {};
-    kg.render(container, { detailLevel: 'simple', evidenceOutput });
+    const siteList = { replaceChildren(...options) { this.options = options; } };
+    kg.render(container, { detailLevel: 'simple', evidenceOutput, siteList });
     const state = container._knowledgeGraphState;
+    check(siteList.options.some(option => option.value === 'Gmail' && option.text === 'mail.google.com'),
+      'autocomplete pairs a selectable service name with its full hostname');
     check(drawn === 1 && state && state.running, 'render draws its first frame at once');
     kg.pause();
     flush();
     check(drawn === 1 && queue.size === 0, 'a paused graph draws nothing on its own');
     kg.highlight('git');
+    kg.highlight('gMaIl');
+    check(!evidenceOutput.hidden && evidenceOutput.innerHTML.includes('mail.google.com')
+      && state.nodes.some(node => node.isCat && node.fullLabel.includes('Gmail')),
+      'a service name finds the hostname and its category in Overview');
+    kg.highlight('google');
+    check(!evidenceOutput.hidden && evidenceOutput.innerHTML.includes('<bdi dir="ltr">google.com</bdi>'),
+      'an exact service name wins when other services share the brand');
     kg.highlight('mail.google.com');
     check(!evidenceOutput.hidden && evidenceOutput.innerHTML.includes('Recorded session')
       && evidenceOutput.innerHTML.includes('Read an existing email conversation.'), 'search exposes recorded session evidence');
@@ -596,6 +607,11 @@ async function main() {
       'Expanded while paused takes its fitted zoom at once and asks for one frame');
     flush();
     check(drawn === 5, 'and draws it');
+    const gmail = state.projected.find(point => point.node.evidence?.host === 'mail.google.com');
+    check(gmail?.node.label === 'Gmail', 'Expanded labels the Gmail node with its service name');
+    handlers.mousemove({ clientX: gmail.x, clientY: gmail.y });
+    check(state.tooltip.style.display === 'block' && state.tooltip.innerHTML.includes('mail.google.com')
+      && state.tooltip.innerHTML.includes('Read an existing email conversation.'), 'hover reveals the domain and task evidence');
     kg.resume();
     check(Math.abs(state.zoom - fit) < 1e-9 && fit < 0.82,
       'resuming in Expanded keeps the fitted zoom instead of the closer default (' + fit.toFixed(3) + ')');
@@ -603,6 +619,13 @@ async function main() {
     check(state.zoom === fit && state.zoomAnimId !== null, 'while running, a detail switch animates its zoom');
     kg.destroy(container);
     check(queue.size === 0, 'destroy cancels every pending frame');
+
+    sandbox.FSB_TESTED_SITES = [{ name: 'Utilities', sites: [{ host: 'example.org', example: 'Example task.' }] }];
+    kg.render(container, { detailLevel: 'full', evidenceOutput, siteList });
+    kg.highlight('example.org');
+    check(container._knowledgeGraphState.nodes.some(node => node.label === 'example.org')
+      && siteList.options[0].value === 'example.org' && !evidenceOutput.hidden, 'sites without a known name use their hostname');
+    kg.destroy(container);
   }
 
   const wrapper = sliceTopLevel(options, 'function initializeSectionRefresh() {');

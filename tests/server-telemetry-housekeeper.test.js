@@ -118,10 +118,7 @@ check('the >7d event is gone', oldStill === 0, `got ${oldStill}`);
 const historicalRollup = db.prepare(
   'SELECT tokens_in, tokens_out, max_active_agents, event_count, region FROM telemetry_rollups_daily WHERE day_utc = ?'
 ).get(HISTORICAL_DAY);
-check('per-install totals and region survive housekeeping years after collection',
-  historicalRollup && historicalRollup.tokens_in === 80 && historicalRollup.tokens_out === 23
-    && historicalRollup.max_active_agents === 5 && historicalRollup.event_count === 2 && historicalRollup.region === 'US-NY',
-  `got ${JSON.stringify(historicalRollup)}`);
+check('historical per-install rows expire under their original retention policy', !historicalRollup);
 for (const day of [FIRST_REPORTING_DAY, HISTORICAL_DAY]) {
   const legacyGlobal = db.prepare(
     'SELECT agents_active_sum FROM telemetry_global_aggregates WHERE day_utc = ?'
@@ -394,7 +391,39 @@ check('pre-v2 schema migration marks all historical active values untrusted',
     && migratedHeadline.agent_days_since_active_v2 === 0
     && migratedHeadline.active_history_since === null,
   `got ${JSON.stringify({ migratedEvent, migratedRollup, migratedGlobal, migratedHeadline })}`);
+// Reopen the database with the same persisted rows and advance the migration
+// clock. Initialization on a later UTC day must reuse the original cutoff.
+const cutoff = migrationDb.prepare('SELECT indefinite_from FROM telemetry_rollup_policy').pluck().get();
+const firstNewDay = Date.parse(cutoff);
+const lastOldDay = new Date(firstNewDay - ONE_DAY_MS).toISOString().slice(0, 10);
+for (const day of [lastOldDay, cutoff]) migratedQueries.upsertRollupDailyRow(UUID_A, day, 1, 0, 1, 1);
+const image = migrationDb.serialize();
 migrationDb.close();
+for (const restart of [false, true]) {
+  const reopened = new Database(image);
+  if (restart) {
+    const tomorrow = new Date(firstNewDay + ONE_DAY_MS).toISOString().slice(0, 10);
+    reopened.function('date', (base, offset) => {
+      if (base === 'now' && offset === '+1 day') return tomorrow;
+      throw new Error('Unexpected simulated date');
+    });
+    initializeDatabase(reopened);
+  }
+  const queries = new Queries(reopened);
+  const retained = day => !!reopened.prepare(
+    'SELECT 1 FROM telemetry_rollups_daily WHERE install_uuid=? AND day_utc=?'
+  ).get(UUID_A, day);
+  check('original migration cutoff persists', reopened.prepare(
+    'SELECT indefinite_from FROM telemetry_rollup_policy'
+  ).pluck().get() === cutoff);
+  runHousekeeperTick(reopened, queries, firstNewDay + 363 * ONE_DAY_MS);
+  check('last old-policy day survives through its 365th UTC day', retained(lastOldDay));
+  runHousekeeperTick(reopened, queries, firstNewDay + 364 * ONE_DAY_MS);
+  check('last old-policy day expires on schedule', !retained(lastOldDay));
+  runHousekeeperTick(reopened, queries, firstNewDay + 730 * ONE_DAY_MS);
+  check('first new-policy day survives beyond one year', retained(cutoff));
+  reopened.close();
+}
 
 db.close();
 

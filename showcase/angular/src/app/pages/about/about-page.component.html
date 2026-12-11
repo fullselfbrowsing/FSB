@@ -36,41 +36,15 @@
     </div>
   </div>
 
-  <!-- Memory -->
-  <div class="fsb-depth-layer" style="z-index: 58">
-    <div class="fsb-depth-fit">
-      <section class="memory-section section" id="memory" [attr.data-theme]="graphTheme">
-        <div class="container">
-          <div class="section-header reveal" data-di="0">
-            <h2 i18n="@@about.coverage.title">Where FSB has worked</h2>
-            <p i18n="@@about.coverage.subtitle">Explore sites where FSB completed tasks in benchmarks and recorded browsing sessions.</p>
-          </div>
-          <div class="mem-stats reveal">
-            @for (stat of memoryStats; track stat.label) {
-              <div class="mem-stat" [attr.data-di]="(30 + $index * 7) / 100">
-                <span class="mem-stat-value" [attr.translate]="'no'">{{ formatStatValue(stat.value) }}</span>
-                <span class="mem-stat-label">{{ stat.label }}</span>
-              </div>
-            }
-          </div>
-        </div>
-      </section>
-    </div>
-  </div>
-
-  <!-- Memory: the site graph -->
+  <!-- FSB Verified -->
   <div class="fsb-depth-layer" data-depth-rigid style="z-index: 57">
     <div class="fsb-depth-fit">
       <section class="memory-section section" id="site-graph" [attr.data-theme]="graphTheme">
         <div class="container">
-          <article class="sitemap-card reveal" data-di="0">
+          <article class="sitemap-card reveal" id="memory" data-di="0" aria-labelledby="verified-sites-title">
             <header class="sitemap-head">
-              <div class="sitemap-head-icon" aria-hidden="true"><i class="fa-solid fa-brain"></i></div>
-              <div class="sitemap-head-main">
-                <div class="sitemap-title-row">
-                  <h3 i18n="@@about.coverage.sitesTitle">Tested sites</h3>
-                </div>
-              </div>
+              <h2 id="verified-sites-title"><span i18n="@@about.coverage.title">FSB Verified</span><i class="fa-solid fa-circle-check verified-mark" aria-hidden="true"></i></h2>
+              <p i18n="@@about.coverage.subtitle">Battle-tested on these sites. Explore the tasks FSB handled without flinching.</p>
               <a class="sitemap-link" href="https://github.com/fullselfbrowsing/FSB/blob/main/mind2web/BENCHMARK-REPORT.md">
                 <span class="sitemap-link-main">
                   <span class="sitemap-link-title" i18n="@@about.coverage.results">Benchmark results</span>

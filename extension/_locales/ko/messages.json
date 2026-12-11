@@ -5788,11 +5788,11 @@
   "enterprise_controlled": {
     "message": "기업 모드에서 제어함"
   },
-  "panel_4445361473": {
-    "message": "FSB가 작업을 완료한 사이트"
+  "panel_12c2018e38": {
+    "message": "FSB 검증 완료"
   },
-  "panel_b7f0fcd390": {
-    "message": "벤치마크와 녹화된 브라우징 세션에서 FSB가 작업을 완료한 사이트를 살펴보세요."
+  "panel_776e35c5ed": {
+    "message": "이 사이트들에서 FSB의 실력을 검증했습니다. FSB가 거뜬히 해낸 작업을 살펴보세요."
   },
   "panel_ae5bd31ce2": {
     "message": "카테고리별 사이트"

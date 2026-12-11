@@ -222,8 +222,9 @@ Plaintext IP is **never** stored or logged. The ingest route
 three times — for the rate-limit HMAC hash, `deriveRegion(...)`, and
 `classifyIp(...)` — all **inline**, all discarding the plaintext immediately.
 The coarse place label (city at most) and address family (`geo_kind`) are kept
-on the raw event for 7 days. The install's daily rollup keeps both indefinitely
-unless the installation's data is erased. Only **k>=5-floored aggregates** are
+on the raw event for 7 days. Daily rollups through the UTC day of the retention
+migration expire after 365 days. Starting the following UTC day, the install's
+daily rollup keeps both indefinitely unless the installation's data is erased. Only **k>=5-floored aggregates** are
 ever published, each at the most specific level (city, then state, then country)
 that clears the floor. See
 `tests/server-no-ip-leak.test.js`.

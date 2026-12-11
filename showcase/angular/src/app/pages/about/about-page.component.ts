@@ -112,20 +112,6 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
   }));
   graphDetail: GraphDetail = 'simple';
   private graphQuery = '';
-  readonly memoryStats = [
-    { value: this.categories.reduce((total, group) => total + group.count, 0), label: $localize`:@@about.memory.stats.sites:Sites` },
-    { value: this.categories.length, label: $localize`:@@about.memory.stats.categories:Categories` },
-    { value: TESTED_SITES.reduce((total, group) => total + group.sites.reduce(
-        (sum, site) => sum + ('passed' in site ? (site.passed ?? 0) : 0), 0), 0), label: KNOWLEDGE_GRAPH_COPY.benchmarkTasks },
-  ];
-
-  formatStatValue(value: number): string {
-    try {
-      return new Intl.NumberFormat(this.localeId).format(value);
-    } catch {
-      return String(value);
-    }
-  }
 
   get graphTheme(): 'dark' | 'light' {
     return this.themeService.isDark() ? 'dark' : 'light';
@@ -354,16 +340,13 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 }
 
-/* Depth page: the planes of this page in order. The memory graph sits on the
-   fourth; the trailer shield waits this long for the pointer to settle. */
-const GRAPH_PLANE = 3;
+const GRAPH_PLANE = 2;
 const SHIELD_DWELL_MS = 450;
 const ABOUT_RAIL_ARIA = $localize`:@@about.depth.rail.aria:About FSB sections`;
 const ABOUT_RAIL_LABELS: readonly string[] = [
   $localize`:@@depth.rail.intro:Intro`,
   $localize`:@@about.depth.rail.demo:Demo`,
-  $localize`:@@about.coverage.sitesTitle:Tested sites`,
-  $localize`:@@about.depth.rail.siteGraph:Site graph`,
+  $localize`:@@about.coverage.title:FSB Verified`,
   $localize`:@@about.depth.rail.actionLibrary:Action library`,
   $localize`:@@about.depth.rail.moreActions:More actions`,
   $localize`:@@depth.rail.index:Index`,

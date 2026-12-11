@@ -2740,6 +2740,12 @@ a.help-row:hover {
   margin-bottom: var(--space-sm);
 }
 
+.memory-graph-section .verified-mark {
+  margin-inline-start: 0.3em;
+  font-size: 0.8em;
+  color: var(--fsb-primary);
+}
+
 .session-history-section .section-header p,
 .memory-list-section .section-header p,
 .memory-graph-section .section-header p {

@@ -5788,11 +5788,11 @@
   "enterprise_controlled": {
     "message": "Controlado por el modo de empresa"
   },
-  "panel_4445361473": {
-    "message": "Dónde ha funcionado FSB"
+  "panel_12c2018e38": {
+    "message": "Verificado por FSB"
   },
-  "panel_b7f0fcd390": {
-    "message": "Explora los sitios en los que FSB completó tareas en pruebas de rendimiento y sesiones de navegación grabadas."
+  "panel_776e35c5ed": {
+    "message": "FSB se puso a prueba en estos sitios. Descubre las tareas que resolvió sin inmutarse."
   },
   "panel_ae5bd31ce2": {
     "message": "Sitios por categoría"

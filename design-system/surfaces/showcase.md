@@ -6,7 +6,7 @@ The marketing, docs and research site: an Angular app under `showcase/angular`, 
 
 Home lists [supported agents](https://full-selfbrowsing.com/#works-with) and their install commands. The [first-task walkthrough](../../mcp/README.md#try-your-first-task) reads the trailer heading and watch URL from the About page.
 
-The About page and the extension Memory tab show the same tested sites, categories and task examples. [Tested sites decision](../decisions/0039-tested-sites.md)
+The About page and the extension Memory tab use the **FSB Verified** heading and checkmark for the same tested sites, categories and task examples. Expanded nodes use public service names. Hover or search to see the recorded hostname. [Site labels](../decisions/0040-tested-site-names.md) · [Tested sites](../decisions/0039-tested-sites.md)
 
 ## What it is
 
