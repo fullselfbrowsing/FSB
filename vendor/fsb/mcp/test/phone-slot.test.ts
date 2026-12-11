@@ -420,6 +420,39 @@ describe('phone slot entry', { concurrency: false }, () => {
     }, { handshakeTimeoutMs: 80 });
   });
 
+  test('an Origin that only looks like a device is refused at the upgrade', async () => {
+    const record = device();
+    seed([record]);
+    await withHub(async (hub) => {
+      const id = record.deviceId;
+      // A trailing space is not in this list: a header value is trimmed on the
+      // way in, so that Origin arrives well formed and is an ordinary candidate.
+      const origins = [
+        'fsb-device://short',
+        'fsb-device://',
+        `fsb-device://${id}/`,
+        `fsb-device://${id}/path`,
+        `fsb-device://${id}?x=1`,
+        `fsb-device://${id}#x`,
+        `fsb-device://${id}:7225`,
+        `fsb-device://user@${id}`,
+        `fsb-device://${id} x`,
+        `fsb-device:${id}`,
+        `FSB-DEVICE://${id}`,
+        `fsb-device://${'a'.repeat(65)}`,
+        `https://${id}`,
+      ];
+      for (const origin of origins) {
+        const socket = new WebSocket(`ws://127.0.0.1:${hub.port}`, [], { origin });
+        hub.track(socket);
+        assert.equal(await new Peer(socket).opened, false, origin);
+      }
+      assert.deepEqual(hub.bridge.browserRoster, []);
+      // None of them is listed as a browser that was turned away either.
+      assert.deepEqual(hub.bridge.refusedBrowsers, []);
+    });
+  });
+
   test('device:pair with a live code is answered with device:paired once, and the secret then authenticates', async () => {
     seed();
     await withHub(async (hub) => {
