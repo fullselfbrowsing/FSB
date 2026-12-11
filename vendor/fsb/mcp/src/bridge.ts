@@ -43,7 +43,9 @@ import {
   isBrowserKind,
   pickDefaultBrowser,
 } from './browser-routing.js';
-import { compareSecret, parseDeviceOrigin } from './phone/device-session.js';
+import { phoneWirePayload } from './phone/adapt.js';
+import { compareSecret, parseDeviceOrigin, stampDevice } from './phone/device-session.js';
+import { claimAgent, releaseAgent, type ClaimResult } from './phone/ownership-cap.js';
 import { consumePairingToken } from './phone/pair-qr.js';
 
 interface PendingRequest {
@@ -83,7 +85,24 @@ interface ExtensionSlot {
   // reached this process. 'usb' is the hub port, 'wifi' is the Wi-Fi listener.
   deviceId?: string;
   link?: 'usb' | 'wifi';
+  // A phone only: the agents registered against this slot. Each holds a place
+  // under the agent cap until the slot's socket closes.
+  agentIds?: Set<string>;
 }
+
+/**
+ * What becomes of a frame on its way to a phone (_preparePhoneSend).
+ *   send       -- `frame` is what to write to the phone's socket.
+ *   registered -- the frame was agent:register. The bridge answers it with
+ *                 this agent id and the phone is sent nothing.
+ *   cap        -- the frame was agent:register and the agent cap is reached.
+ *   unpaired   -- the phone's pairing has ended and its slot is being closed.
+ */
+type PhoneSend<T> =
+  | { outcome: 'send'; frame: T }
+  | { outcome: 'registered'; agentId: string }
+  | { outcome: 'cap'; claim: Extract<ClaimResult, { ok: false }> }
+  | { outcome: 'unpaired' };
 
 /**
  * An extension socket the hub has accepted but cannot name yet. Two profiles
@@ -698,8 +717,13 @@ export class WebSocketBridge {
       if (!slot) throw this._browserNotConnectedError(browser);
     }
 
+    // A phone is sent nothing until its pairing is checked, and a registration
+    // addressed to one is answered here and never sent (_preparePhoneSend).
+    const phoneSend = slot?.kind === 'android' ? this._prepareLocalPhoneSend(slot, body) : null;
+    if (phoneSend && 'answer' in phoneSend) return phoneSend.answer;
+
     const id = this.generateId();
-    const fullMsg: MCPMessage = { id, ...body };
+    const fullMsg: MCPMessage = { id, ...(phoneSend?.frame ?? body) };
     const timeoutMs = options?.timeout ?? 30_000;
 
     console.error(`[FSB Bridge ${this.instanceId}] >> Sending: ${msg.type} (id=${id}, mode=${this.mode}, timeout=${timeoutMs}ms)`);
@@ -2099,7 +2123,15 @@ export class WebSocketBridge {
       link,
     };
     this._registerExtensionClient(ws, named, null);
-    return this.slots.get(key)?.socket === ws;
+    const slot = this.slots.get(key);
+    if (slot?.socket !== ws) return false;
+    // Agents registered against this slot hold their place under the cap for
+    // as long as this socket is open, and no longer: also when the same
+    // device replaces it with a new socket, which is a new slot.
+    ws.on('close', () => {
+      this._releasePhoneClaims(slot);
+    });
+    return true;
   }
 
   /**
@@ -2150,6 +2182,120 @@ export class WebSocketBridge {
     if (type === 'mcp:result' || type === 'mcp:error' || type === 'mcp:progress') {
       this._handleExtensionMessage(ws, raw);
     }
+  }
+
+  /**
+   * Every frame on its way to a phone comes through here before anything is
+   * written or recorded: this process's own calls (sendAndWait) and the
+   * frames a relay forwards alike. `frame` is the message without the hub's
+   * `browser` routing field, which no phone is sent.
+   *
+   *   1. The pairing. A device whose binding has run out or has been removed
+   *      from bridge-auth.json is sent nothing more: its slot is closed.
+   *   2. agent:register. The bridge answers it and the phone never sees it.
+   *      The app has no handler for it, and a phone is not what says who an
+   *      agent is. The id is the caller's when it gave one, and is minted
+   *      here otherwise. It is claimed against the agent cap and remembered
+   *      against the slot.
+   *   3. Anything else is narrowed to what the phone's handler reads
+   *      (phoneWirePayload) and stamped with the slot's own device, in place
+   *      of any `device` the caller put at the top level or in the payload.
+   */
+  private _preparePhoneSend<T extends Record<string, unknown>>(slot: ExtensionSlot, frame: T): PhoneSend<T> {
+    const deviceId = slot.deviceId ?? '';
+    if (!this._deviceBindingLive(deviceId)) {
+      this._closeUnpairedPhone(slot);
+      return { outcome: 'unpaired' };
+    }
+
+    if (frame.type === 'agent:register') {
+      const payload = frame.payload;
+      const supplied = payload !== null && typeof payload === 'object' && !Array.isArray(payload)
+        ? (payload as Record<string, unknown>).agentId
+        : undefined;
+      const agentId = typeof supplied === 'string' && supplied.length > 0
+        ? supplied
+        : randomBytes(16).toString('hex');
+      // Claiming an id that is already claimed changes nothing, so the same
+      // agent registering again holds one place.
+      const claim = claimAgent(agentId);
+      if (!claim.ok) return { outcome: 'cap', claim };
+      (slot.agentIds ??= new Set()).add(agentId);
+      return { outcome: 'registered', agentId };
+    }
+
+    return {
+      outcome: 'send',
+      frame: stampDevice({ ...frame, payload: phoneWirePayload(frame.type, frame.payload) }, deviceId),
+    };
+  }
+
+  /** What the bridge answers agent:register with on a phone's behalf. */
+  private _phoneRegistration(agentId: string): Record<string, unknown> {
+    return { success: true, agentId, agentIdShort: agentId.slice(0, 8) };
+  }
+
+  /**
+   * The preparation step for a call this process makes itself. A refusal is
+   * thrown, as sendAndWait throws for a browser that is not attached. A
+   * registration comes back as the answer the call resolves with, and
+   * anything else as the frame to send.
+   */
+  private _prepareLocalPhoneSend<T extends Record<string, unknown>>(
+    slot: ExtensionSlot,
+    frame: T,
+  ): { frame: T } | { answer: Record<string, unknown> } {
+    const prepared = this._preparePhoneSend(slot, frame);
+    switch (prepared.outcome) {
+      case 'unpaired':
+        throw this._phoneUnpairedError(slot);
+      case 'cap':
+        throw Object.assign(new Error('AGENT_CAP_REACHED'), prepared.claim);
+      case 'registered':
+        return { answer: this._phoneRegistration(prepared.agentId) };
+      default:
+        return { frame: prepared.frame };
+    }
+  }
+
+  /**
+   * The error for a call to a phone whose pairing has ended. Its slot stays in
+   * the map until its socket has closed, and it is not listed as connected in
+   * the meantime: nothing more can be sent to it.
+   */
+  private _phoneUnpairedError(slot: ExtensionSlot): BrowserNotConnectedError {
+    const error = this._browserNotConnectedError(slot.key);
+    error.connectedBrowsers = error.connectedBrowsers.filter((key) => key !== slot.key);
+    return error;
+  }
+
+  /**
+   * Close a phone whose pairing has ended, as a socket that fails to
+   * authenticate is closed: 1008, and nothing sent. The slot's own close
+   * handler then fails what the phone was still holding and tells the relays.
+   */
+  private _closeUnpairedPhone(slot: ExtensionSlot): void {
+    this._releasePhoneClaims(slot);
+    if (slot.socket.readyState !== WebSocket.OPEN) return;
+    slot.closeCause = 'device_binding_ended';
+    console.error(`[FSB Bridge ${this.instanceId}] Closing ${slot.key}: its pairing has ended`);
+    slot.socket.close(1008, 'Pairing ended');
+  }
+
+  /**
+   * Give back every place under the agent cap that was claimed against a
+   * slot. The cap counts agents, not registrations, so an agent that another
+   * attached phone's slot also remembers keeps its place: the same agent on
+   * two phones, or one that registered again with the socket that has just
+   * replaced this one.
+   */
+  private _releasePhoneClaims(slot: ExtensionSlot): void {
+    if (!slot.agentIds) return;
+    const others = [...this.slots.values()].filter((other) => other !== slot);
+    for (const agentId of slot.agentIds) {
+      if (!others.some((other) => other.agentIds?.has(agentId))) releaseAgent(agentId);
+    }
+    slot.agentIds.clear();
   }
 
   private _registerRelayClient(ws: WsWebSocket, hello: RelayHello): void {

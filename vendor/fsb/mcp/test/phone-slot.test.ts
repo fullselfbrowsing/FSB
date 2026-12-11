@@ -10,10 +10,19 @@ import {
   saveBridgeAuthState,
   type DeviceRecord,
 } from '../src/bridge-auth.js';
-import { WebSocketBridge, type BrowserNotConnectedError, type WebSocketBridgeOptions } from '../src/bridge.js';
+import { AgentScope } from '../src/agent-scope.js';
+import {
+  WebSocketBridge,
+  bridgeDisconnectReason,
+  type BrowserNotConnectedError,
+  type WebSocketBridgeOptions,
+} from '../src/bridge.js';
 import { BROWSER_KEY_PATTERN, browserKeyCandidates } from '../src/browser-routing.js';
 import { LanListener } from '../src/lan-listener.js';
+import { isPhoneBrowser, phoneWirePayload } from '../src/phone/adapt.js';
+import { claimedAgentIds, resetAgentClaims, setAgentCap } from '../src/phone/ownership-cap.js';
 import { consumePairingToken, issuePairingToken } from '../src/phone/pair-qr.js';
+import type { PhoneTool } from '../src/phone/parity-tools.js';
 import type { BrowserRosterEntry } from '../src/types.js';
 
 // A paired phone as a slot of kind android in the hub's own slots map, shown
@@ -89,6 +98,44 @@ function stateFrame(extensionId: string, installInstanceId: string): Frame {
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Waits for something the hub does on its own time, such as handling a socket's close. */
+async function until(check: () => boolean, ms = 2_000): Promise<boolean> {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    if (check()) return true;
+    await delay(10);
+  }
+  return check();
+}
+
+/** Rewrites the stored phone bindings, as a removed pairing or a passed expiry leaves them. */
+function rewriteBindings(change: (devices: DeviceRecord[]) => DeviceRecord[]): void {
+  const state = readBridgeAuthState();
+  assert.ok(state);
+  saveBridgeAuthState({ ...state, devices: change(state.devices ?? []) });
+}
+
+function removeBinding(deviceId: string): void {
+  rewriteBindings((devices) => devices.filter((entry) => entry.deviceId !== deviceId));
+}
+
+function expireBinding(deviceId: string): void {
+  rewriteBindings((devices) => devices.map((entry) =>
+    entry.deviceId === deviceId ? { ...entry, expiresAt: Date.now() - 1 } : entry));
+}
+
+/** A fresh pairing file with these bindings, no agent claimed, and the agent cap set. */
+function seedForSends(devices: DeviceRecord[], cap = 8): void {
+  seed(devices);
+  resetAgentClaims();
+  setAgentCap(cap);
+}
+
+/** An agent id no other test uses, so a socket closing late in one test cannot release another's claim. */
+function mintAgentId(): string {
+  return `agent-${randomBytes(8).toString('hex')}`;
 }
 
 interface SlotView {
@@ -1200,5 +1247,473 @@ describe('phone frames, liveness, and the pin', { concurrency: false }, () => {
       assert.equal(hub.phones().length, 1);
       assert.equal(phone.socket.readyState, WebSocket.OPEN);
     });
+  });
+});
+
+describe('sends to a phone', { concurrency: false }, () => {
+  const CREDENTIAL_ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
+
+  function keyOf(hub: Hub, record: DeviceRecord): string {
+    const entry = hub.phones().find((candidate) => candidate.installInstanceId === record.deviceId);
+    assert.ok(entry, 'the phone is in the roster');
+    return entry.key;
+  }
+
+  function assertNotConnected(error: unknown, key: string): true {
+    const refused = error as BrowserNotConnectedError;
+    assert.equal(refused.message, 'browser_not_connected');
+    assert.equal(refused.code, 'BROWSER_NOT_CONNECTED');
+    assert.equal(refused.browser, key);
+    // The phone that is being closed is not offered as a browser to use instead.
+    assert.deepEqual(refused.connectedBrowsers, []);
+    return true;
+  }
+
+  test('a frame sent to a phone arrives with the server\'s device stamp and no browser field', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+
+      const call = hub.bridge.sendAndWait(
+        { type: 'mcp:get-tabs', payload: { windowId: 3 }, browser: key },
+        { timeout: 2_000 },
+      );
+      call.catch(() => {});
+      const frame = await phone.take((candidate) => candidate.type === 'mcp:get-tabs');
+      assert.deepEqual(Object.keys(frame).sort(), ['device', 'id', 'payload', 'type']);
+      assert.equal(frame.device, record.deviceId);
+      assert.equal(Object.prototype.hasOwnProperty.call(frame, 'browser'), false);
+      assert.deepEqual(frame.payload, { windowId: 3 });
+
+      phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true, tabs: [] } });
+      assert.deepEqual(await call, { success: true, tabs: [] });
+      assert.equal(hub.bridge.isIdle(), true);
+    });
+  });
+
+  test('a device the caller supplied, at the top level or in the payload, does not arrive', async () => {
+    const record = device();
+    const other = device();
+    seedForSends([record, other]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const bystander = await hub.attach(other);
+      const key = keyOf(hub, record);
+
+      const call = hub.bridge.sendAndWait(
+        {
+          type: 'mcp:get-tabs',
+          payload: { device: other.deviceId, windowId: 3 },
+          device: other.deviceId,
+          browser: key,
+        },
+        { timeout: 2_000 },
+      );
+      call.catch(() => {});
+      const frame = await phone.take((candidate) => candidate.type === 'mcp:get-tabs');
+      assert.equal(frame.device, record.deviceId);
+      assert.deepEqual(frame.payload, { windowId: 3 });
+      assert.equal(JSON.stringify(frame).includes(other.deviceId), false);
+
+      // The device a caller names steers nothing: the other phone is sent nothing.
+      await bystander.settle();
+      assert.deepEqual(bystander.frames, []);
+
+      phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true } });
+      assert.deepEqual(await call, { success: true });
+    });
+  });
+
+  test('once its binding is removed the next send closes the phone with 1008 and fails as BROWSER_NOT_CONNECTED', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+
+      // A call the phone is still holding when its pairing ends.
+      const held = hub.bridge.sendAndWait({ type: 'mcp:get-tabs', payload: {}, browser: key }, { timeout: 5_000 });
+      held.catch(() => {});
+      await phone.take((candidate) => candidate.type === 'mcp:get-tabs');
+      const before = phone.frames.length;
+
+      removeBinding(record.deviceId);
+      await assert.rejects(
+        hub.bridge.sendAndWait({ type: 'mcp:get-dom', payload: {}, browser: key }, { timeout: 2_000 }),
+        (error: unknown) => assertNotConnected(error, key),
+      );
+      // Asked again before the socket has finished closing: still refused, still nothing sent.
+      await assert.rejects(
+        hub.bridge.sendAndWait({ type: 'mcp:get-dom', payload: {}, browser: key }, { timeout: 2_000 }),
+        (error: unknown) => assertNotConnected(error, key),
+      );
+
+      assert.deepEqual(await phone.whenClosed(), { code: 1008, reason: 'Pairing ended' });
+      assert.equal(phone.frames.length, before, 'nothing was sent after the binding was removed');
+      assert.equal(await until(() => hub.phones().length === 0), true);
+      assert.equal(hub.bridge.isConnectedTo(key), false);
+      assert.equal(hub.bridge.topology.lastDisconnectReason, 'device_binding_ended');
+
+      // What the phone was holding fails as any browser's calls do when it goes away.
+      await assert.rejects(held, (error: unknown) => {
+        assert.equal((error as Error).message, 'Extension disconnected');
+        assert.equal(bridgeDisconnectReason(error), 'device_binding_ended');
+        return true;
+      });
+      assert.equal(hub.bridge.isIdle(), true);
+    });
+  });
+
+  test('once its binding has expired the next send closes the phone with 1008 and fails as BROWSER_NOT_CONNECTED', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+
+      expireBinding(record.deviceId);
+      await assert.rejects(
+        hub.bridge.sendAndWait({ type: 'mcp:get-tabs', payload: {}, browser: key }, { timeout: 2_000 }),
+        (error: unknown) => assertNotConnected(error, key),
+      );
+      assert.deepEqual(await phone.whenClosed(), { code: 1008, reason: 'Pairing ended' });
+      assert.deepEqual(phone.frames, []);
+      assert.equal(await until(() => hub.phones().length === 0), true);
+      assert.equal(hub.bridge.isIdle(), true);
+
+      // The secret no longer authenticates either: the phone has to pair again.
+      const again = hub.dial(record.deviceId);
+      assert.equal(await again.opened, true);
+      again.send(authFrame(record));
+      assert.equal((await again.whenClosed()).code, 1008);
+      assert.deepEqual(hub.phones(), []);
+    });
+  });
+
+  test('agent:register addressed to a phone is answered by the bridge and the phone is sent nothing', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+
+      const answer = await hub.bridge.sendAndWait(
+        { type: 'agent:register', payload: { clientInfo: { name: 'test' } }, browser: key },
+        { timeout: 10_000 },
+      );
+      // Nothing is left waiting: no pending entry, no timer, no route.
+      assert.equal(hub.bridge.isIdle(), true);
+
+      const agentId = answer.agentId as string;
+      assert.match(agentId, /^[0-9a-f]{32}$/);
+      assert.deepEqual(answer, { success: true, agentId, agentIdShort: agentId.slice(0, 8) });
+      assert.deepEqual(claimedAgentIds(), [agentId]);
+
+      await phone.settle();
+      assert.deepEqual(phone.frames, []);
+    });
+  });
+
+  test('a registration that names its agent is answered with that same id', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+      const agentId = mintAgentId();
+
+      const answer = await hub.bridge.sendAndWait(
+        { type: 'agent:register', payload: { agentId }, browser: key },
+        { timeout: 10_000 },
+      );
+      assert.deepEqual(answer, { success: true, agentId, agentIdShort: agentId.slice(0, 8) });
+      assert.deepEqual(claimedAgentIds(), [agentId]);
+
+      // An id that is not a usable string is not taken: one is minted instead.
+      for (const unusable of ['', 42, null, { id: 'x' }]) {
+        const minted = await hub.bridge.sendAndWait(
+          { type: 'agent:register', payload: { agentId: unusable }, browser: key },
+          { timeout: 10_000 },
+        );
+        assert.match(minted.agentId as string, /^[0-9a-f]{32}$/);
+      }
+      await phone.settle();
+      assert.deepEqual(phone.frames, []);
+    });
+  });
+
+  test('with a cap of one a second agent is refused with AGENT_CAP_REACHED and the phone is still sent nothing', async () => {
+    const record = device();
+    seedForSends([record], 1);
+    try {
+      await withHub(async (hub) => {
+        const phone = await hub.attach(record);
+        const key = keyOf(hub, record);
+        const first = mintAgentId();
+
+        const answer = await hub.bridge.sendAndWait(
+          { type: 'agent:register', payload: { agentId: first }, browser: key },
+          { timeout: 10_000 },
+        );
+        assert.equal(answer.success, true);
+
+        await assert.rejects(
+          hub.bridge.sendAndWait(
+            { type: 'agent:register', payload: { agentId: mintAgentId() }, browser: key },
+            { timeout: 10_000 },
+          ),
+          (error: unknown) => {
+            const refused = error as Error & { errorCode?: string; cap?: number; active?: number };
+            assert.equal(refused.message, 'AGENT_CAP_REACHED');
+            assert.equal(refused.errorCode, 'AGENT_CAP_REACHED');
+            assert.equal(refused.cap, 1);
+            assert.equal(refused.active, 1);
+            return true;
+          },
+        );
+        // A registration that mints its own id is one more agent, and is refused the same way.
+        await assert.rejects(
+          hub.bridge.sendAndWait({ type: 'agent:register', payload: {}, browser: key }, { timeout: 10_000 }),
+          { message: 'AGENT_CAP_REACHED' },
+        );
+        assert.deepEqual(claimedAgentIds(), [first]);
+        assert.equal(hub.bridge.isIdle(), true);
+
+        // The agent that holds the place may register again.
+        const repeat = await hub.bridge.sendAndWait(
+          { type: 'agent:register', payload: { agentId: first }, browser: key },
+          { timeout: 10_000 },
+        );
+        assert.equal(repeat.agentId, first);
+
+        await phone.settle();
+        assert.deepEqual(phone.frames, []);
+      });
+    } finally {
+      setAgentCap(8);
+    }
+  });
+
+  test('the same agent registering twice holds one place', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      await hub.attach(record);
+      const key = keyOf(hub, record);
+      const agentId = mintAgentId();
+
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const answer = await hub.bridge.sendAndWait(
+          { type: 'agent:register', payload: { agentId }, browser: key },
+          { timeout: 10_000 },
+        );
+        assert.equal(answer.agentId, agentId);
+      }
+      assert.deepEqual(claimedAgentIds(), [agentId]);
+    });
+  });
+
+  test('a session\'s scope for a phone registers through the bridge once', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+      const scope = new AgentScope({ environment: {} }).forBrowser(key);
+
+      const agentId = await scope.ensure(hub.bridge);
+      assert.equal(typeof agentId, 'string');
+      assert.ok(agentId.length > 0);
+      assert.equal(scope.current(), agentId);
+      assert.deepEqual(claimedAgentIds(), [agentId]);
+
+      // The scope keeps its id, so asking again registers nothing more.
+      assert.equal(await scope.ensure(hub.bridge), agentId);
+      assert.equal(claimedAgentIds().length, 1);
+      assert.equal(hub.bridge.isIdle(), true);
+
+      await phone.settle();
+      assert.deepEqual(phone.frames, []);
+    });
+  });
+
+  test('a phone that answers nothing does not hold a registration up', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      // This phone never answers a frame. A registration that went to it
+      // would wait out its ten seconds.
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+
+      const started = Date.now();
+      const answer = await hub.bridge.sendAndWait(
+        { type: 'agent:register', payload: {}, browser: key },
+        { timeout: 10_000 },
+      );
+      assert.ok(Date.now() - started < 1_000, 'the registration was answered at once');
+      assert.equal(answer.success, true);
+      assert.equal(typeof answer.agentId, 'string');
+      await phone.settle();
+      assert.deepEqual(phone.frames, []);
+    });
+  });
+
+  test('a registration after the binding is removed is refused and nothing stays claimed', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+
+      const earlier = await hub.bridge.sendAndWait(
+        { type: 'agent:register', payload: {}, browser: key },
+        { timeout: 10_000 },
+      );
+      assert.deepEqual(claimedAgentIds(), [earlier.agentId]);
+
+      removeBinding(record.deviceId);
+      await assert.rejects(
+        hub.bridge.sendAndWait(
+          { type: 'agent:register', payload: { agentId: mintAgentId() }, browser: key },
+          { timeout: 10_000 },
+        ),
+        (error: unknown) => assertNotConnected(error, key),
+      );
+      // The new agent was not claimed, and the one claimed earlier went with the pairing.
+      assert.deepEqual(claimedAgentIds(), []);
+      assert.equal((await phone.whenClosed()).code, 1008);
+      assert.deepEqual(phone.frames, []);
+      assert.equal(await until(() => hub.phones().length === 0), true);
+    });
+  });
+
+  test('claims end with the slot: when its socket closes, and when the same device replaces it', async () => {
+    const one = device();
+    const two = device();
+    seedForSends([one, two]);
+    await withHub(async (hub) => {
+      const first = await hub.attach(one);
+      const second = await hub.attach(two);
+      const firstKey = keyOf(hub, one);
+      const secondKey = keyOf(hub, two);
+      const register = (browser: string, agentId: string): Promise<Record<string, unknown>> =>
+        hub.bridge.sendAndWait({ type: 'agent:register', payload: { agentId }, browser }, { timeout: 10_000 });
+
+      const onlyFirst = mintAgentId();
+      const onBoth = mintAgentId();
+      await register(firstKey, onlyFirst);
+      await register(firstKey, onBoth);
+      await register(secondKey, onBoth);
+      assert.deepEqual(claimedAgentIds().sort(), [onlyFirst, onBoth].sort());
+
+      // The first phone goes. Its own agent's place is given back. The agent
+      // that is also registered against the second phone keeps its place.
+      first.socket.close();
+      await first.whenClosed();
+      assert.equal(await until(() => claimedAgentIds().length === 1), true);
+      assert.deepEqual(claimedAgentIds(), [onBoth]);
+
+      // The same device connecting again is a new slot with no agents of its own.
+      const replacement = await hub.attach(two);
+      await second.whenClosed();
+      assert.equal(await until(() => claimedAgentIds().length === 0), true);
+      assert.equal(hub.phones().length, 1);
+
+      replacement.socket.close();
+      await replacement.whenClosed();
+      assert.deepEqual(claimedAgentIds(), []);
+    });
+  });
+
+  test('a vault fill reaches the phone with the tool\'s own arguments and nothing the server added', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+
+      const call = hub.bridge.sendAndWait(
+        {
+          type: 'mcp:fill-credential',
+          payload: {
+            credential_id: CREDENTIAL_ID,
+            ref: 'e12',
+            agentId: 'agent-1',
+            recordingCallId: 'call-1',
+            connectionId: 'connection-1',
+          },
+          browser: key,
+        },
+        { timeout: 2_000 },
+      );
+      call.catch(() => {});
+      const frame = await phone.take((candidate) => candidate.type === 'mcp:fill-credential');
+      assert.deepEqual(frame.payload, { credential_id: CREDENTIAL_ID, ref: 'e12' });
+      assert.equal(frame.device, record.deviceId);
+
+      phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true } });
+      assert.deepEqual(await call, { success: true });
+    });
+  });
+
+  test('an action keeps the agent it was sent for', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+      const payload = { tool: 'click', params: { selector: 'e5' }, agentId: 'agent-1', recordingCallId: 'call-1' };
+
+      const call = hub.bridge.sendAndWait(
+        { type: 'mcp:execute-action', payload, browser: key },
+        { timeout: 2_000 },
+      );
+      call.catch(() => {});
+      const frame = await phone.take((candidate) => candidate.type === 'mcp:execute-action');
+      assert.deepEqual(frame.payload, payload);
+      assert.equal((frame.payload as Frame).agentId, 'agent-1');
+
+      phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true } });
+      assert.deepEqual(await call, { success: true });
+    });
+  });
+
+  test('narrowing keeps a mapped tool\'s declared arguments and leaves every other payload alone', () => {
+    assert.deepEqual(
+      phoneWirePayload('mcp:use-payment-method', { payment_method_id: CREDENTIAL_ID, ref: 'e3', agentId: 'a' }),
+      { payment_method_id: CREDENTIAL_ID, ref: 'e3' },
+    );
+    assert.deepEqual(phoneWirePayload('mcp:list-credentials', { agentId: 'a', ownershipToken: 't' }), {});
+    // A key that only an object's prototype has is not a declared argument.
+    assert.deepEqual(
+      phoneWirePayload('mcp:fill-credential', { ref: 'e1', constructor: 'x', toString: 'y' }),
+      { ref: 'e1' },
+    );
+
+    const untouched = { tool: 'click', agentId: 'a' };
+    assert.equal(phoneWirePayload('mcp:execute-action', untouched), untouched);
+    assert.equal(phoneWirePayload('agent:register', untouched), untouched);
+    assert.equal(phoneWirePayload(undefined, untouched), untouched);
+    for (const notAnObject of [null, undefined, 'text', 7, ['ref']]) {
+      assert.equal(phoneWirePayload('mcp:fill-credential', notAnObject), notAnObject);
+    }
+
+    // The list of tools is the only thing that decides: two tools served by
+    // one message type keep the arguments of both.
+    const tools: PhoneTool[] = [
+      { name: 'one', type: 'mcp:get-tabs', description: '', readOnly: true, inputSchema: { type: 'object', properties: { a: { type: 'string' } }, required: [] } },
+      { name: 'two', type: 'mcp:get-tabs', description: '', readOnly: true, inputSchema: { type: 'object', properties: { b: { type: 'string' } }, required: [] } },
+    ];
+    assert.deepEqual(phoneWirePayload('mcp:get-tabs', { a: 1, b: 2, c: 3 }, tools), { a: 1, b: 2 });
+    assert.deepEqual(phoneWirePayload('mcp:get-tabs', { a: 1, b: 2, c: 3 }), { a: 1, b: 2, c: 3 });
+
+    assert.equal(isPhoneBrowser('android-abcdefgh'), true);
+    assert.equal(isPhoneBrowser('chrome-abcdefgh'), false);
+    assert.equal(isPhoneBrowser('android'), false);
+    assert.equal(isPhoneBrowser(null), false);
+    assert.equal(isPhoneBrowser(42), false);
   });
 });
