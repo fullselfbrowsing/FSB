@@ -39,7 +39,6 @@ import test, { after } from 'node:test';
 import {
   REPO_ROOT,
   assertBuildFresh,
-  canonicalJson,
   createInProcessClient,
   makeMockAgentScope,
   makeStubBridge,
@@ -164,12 +163,15 @@ test('tools/list unchanged', async () => {
   const baseline = readBaselineFixture().tools.find((tool) => tool.name === 'run_task');
   assert.ok(current, 'run_task is listed');
   assert.ok(baseline, 'run_task is in the 8a058bdf fixture');
-  assert.equal(canonicalJson(projectShape(current)), canonicalJson(projectShape(baseline)),
-    'run_task keeps its 8a058bdf description-free shape');
-  assert.deepEqual(Object.keys(current.inputSchema.properties), ['task'], 'run_task has exactly one property, task');
+  // MCP 0.95.0 ships the historical shape with browser selection and tool annotations.
+  const released = projectShape(baseline);
+  released.title = 'Run Autopilot Task';
+  released.annotations = {
+    title: released.title, destructiveHint: true, idempotentHint: false, openWorldHint: true, readOnlyHint: false
+  };
+  released.inputSchema.properties.browser = { type: 'string' };
+  assert.deepEqual(projectShape(current), released, 'Fast Mode preserves the shipped run_task shape');
   assert.deepEqual(current.inputSchema.required, ['task'], 'run_task requires exactly task');
-  assert.deepEqual(Object.keys(baseline.inputSchema.properties), ['task']);
-  assert.deepEqual(baseline.inputSchema.required, ['task']);
   const fastNamed = tools.map((tool) => tool.name).filter((name) => /fast|jev/i.test(name));
   assert.deepEqual(fastNamed, [], 'no tool is named for fast mode or jev');
 });

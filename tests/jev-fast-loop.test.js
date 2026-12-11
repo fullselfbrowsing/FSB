@@ -18,7 +18,7 @@
  *     field), the run is identical to that golden, and no fast-path dependency
  *     (menu, snapshot, switch, clock, decide) is touched;
  *   - slice hashes: buildSystemPrompt, getPublicTools, checkSafetyBreakers and
- *     detectStuck are byte-identical to P68_START (68-SYNC-RECHECK.md item h);
+ *     detectStuck are byte-identical to the main baseline;
  *   - seam 1 guard shape: with the field absent the only new code before
  *     buildTurnMessages is a declaration, a falsy guard and one falsy test
  *     (no new await, no new return, no status read);
@@ -118,10 +118,11 @@ function metaKey(pagePath, role, name) {
   return 'jev:' + role + ':' + hash.toString(16).padStart(8, '0');
 }
 
-// 68-SYNC-RECHECK.md item h, copied as literals (this suite never reads .planning).
+// Main at 1a9abc52d ships the updated system prompt and public tool list.
+// Jev must preserve these functions on the normal loop.
 const SLICE_HASHES = Object.freeze({
-  buildSystemPrompt: 'f6d32b22c09f2461c51deae48470b87ae00024d7af9bce8908931b60cb94a7e0',
-  getPublicTools: 'fa75f080ceb92723ccac1b2d95ec8ff191d20ac6ee9bc59e5a68c1f2baa49706',
+  buildSystemPrompt: '8ed0a4ee2b5b947ba3a694ed9c8e93db8f2443b6a5189263b4114d350c1a1159',
+  getPublicTools: '00ce28861532aa4d52bf317177fe9b9954d9179ce1c3aa1933969ca17c9d3f47',
   checkSafetyBreakers: '8a74f88a3894fad05372592f88965d60ad218d023dc3330f320e2fcc1858374a',
   detectStuck: '4f51f466bef4d3036830cc39ba27669086889259958f3ad14ec0ae4af0027aea'
 });
@@ -277,7 +278,7 @@ function sliceHashCases() {
   for (const name of Object.keys(SLICE_HASHES)) {
     const slice = sliceFunction(agentLoopSource, name);
     const hash = slice ? crypto.createHash('sha256').update(slice, 'utf8').digest('hex') : null;
-    check(hash === SLICE_HASHES[name], 'slice hashes: ' + name + ' is byte-identical to P68_START (' + String(hash).slice(0, 12) + ')');
+    check(hash === SLICE_HASHES[name], 'slice hashes: ' + name + ' is byte-identical to the main baseline (' + String(hash).slice(0, 12) + ')');
   }
 }
 

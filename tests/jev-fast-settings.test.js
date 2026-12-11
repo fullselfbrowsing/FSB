@@ -222,10 +222,11 @@ function loadOptionsDefaultSettings() {
     'FsbSettingsSchema.get(fsbJevFastModeEnabled) is {key, type:boolean, cls:writable, default:false}');
   const keys = schema.keys();
   ok(keys[keys.length - 1] === KEY, 'fsbJevFastModeEnabled is the last schema entry');
-  ok(keys.length === 37, 'keys().length is 37 (got ' + keys.length + ')');
-  ok(keys.filter((k) => schema.isWritable(k)).length === 26, '26 keys are writable');
+  // Match the shipped settings schema, including its one-way writable keys.
+  ok(keys.length === 36, 'keys().length is 36 (got ' + keys.length + ')');
+  ok(keys.filter((k) => schema.isWritable(k)).length === 28, '28 keys are writable');
   ok(schema.isWritable(KEY) === true, 'fsbJevFastModeEnabled is writable over MCP');
-  ok(schema.readOnlyKeys().length === 11 && !schema.readOnlyKeys().includes(KEY), 'readOnlyKeys() stays at 11 and excludes the switch');
+  ok(schema.readOnlyKeys().length === 8 && !schema.readOnlyKeys().includes(KEY), 'readOnlyKeys() stays at 8 and excludes the switch');
   ok(sameJson(schema.parseValue(KEY, 'true'), { ok: true, value: true }), "parseValue(fsbJevFastModeEnabled, 'true') is {ok:true, value:true}");
   ok(sameJson(schema.parseValue(KEY, 'false'), { ok: true, value: false }), "parseValue(fsbJevFastModeEnabled, 'false') is {ok:true, value:false}");
   const yes = schema.parseValue(KEY, 'yes');
@@ -459,8 +460,8 @@ function loadOptionsDefaultSettings() {
   const cardBlock = cardRootIndex !== -1 && cardEndIndex > cardIdIndex
     ? PANEL_HTML.slice(cardRootIndex, cardEndIndex + CARD_END.length)
     : '';
-  ok(cardBlock.startsWith('<div class="settings-card" id="fsbJevFastModeCard">'),
-    'the card root is <div class="settings-card" id="fsbJevFastModeCard">');
+  ok(cardBlock.startsWith('<div class="settings-card" id="fsbJevFastModeCard" data-builtin-ai>'),
+    'the card root is <div class="settings-card" id="fsbJevFastModeCard" data-builtin-ai>');
   const checkbox = (cardBlock.match(/<input\b[^>]*\bid="fsbJevFastModeEnabled"[^>]*>/) || [''])[0];
   ok(checkbox === '<input type="checkbox" id="fsbJevFastModeEnabled">',
     'the card holds <input type="checkbox" id="fsbJevFastModeEnabled"> (got ' + JSON.stringify(checkbox) + ')');
@@ -480,7 +481,7 @@ function loadOptionsDefaultSettings() {
   ok(between !== '' && countOf(between, 'class="settings-card') === 0 && countOf(between, 'class="adv-sub"') === 0,
     'no other card or sub-header sits between Action Change Reports and the fast-mode card');
   const afterCard = cardEndIndex > 0 ? PANEL_HTML.slice(cardEndIndex + CARD_END.length) : '';
-  ok(/^\s*<div class="settings-card full-width" id="mcpSessionReplaySettings">/.test(afterCard),
+  ok(/^\s*<div class="settings-card" id="mcpSessionReplaySettings">/.test(afterCard),
     'the MCP Session Replay card follows the closing comment directly');
 
   ok(/<i class="fas fa-bolt"><\/i>/.test(cardBlock), 'the card icon is fas fa-bolt');

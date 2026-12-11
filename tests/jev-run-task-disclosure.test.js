@@ -88,10 +88,7 @@ function cardBlockOf(html) {
 
 /** The privacy fast-mode section, sliced as tests/showcase-privacy-page.test.js does (68-10). */
 function privacySectionOf(html) {
-  const anchor = html.indexOf('id="jev-fast-mode"');
-  const h2Start = anchor >= 0 ? html.lastIndexOf('<h2', anchor) : -1;
-  const nextH2 = anchor >= 0 ? html.indexOf('<h2', anchor) : -1;
-  return h2Start >= 0 && nextH2 > h2Start ? html.slice(h2Start, nextH2) : '';
+  return html.match(/<details id="jev-fast-mode">[\s\S]*?<\/details>/)?.[0] || '';
 }
 
 /** Visible text with the translate="no" spans unwrapped first, as the 68-10 alignment test reads it. */
@@ -166,10 +163,10 @@ function panelPatternsSelfTest() {
 
 function noPanelOnlyLimit() {
   section('no panel-only limit (D-23)');
-  check(CARD_BLOCK.startsWith('<div class="settings-card" id="fsbJevFastModeCard">') && CARD_TEXT.length > 0,
+  check(CARD_BLOCK.startsWith('<div class="settings-card" id="fsbJevFastModeCard" data-builtin-ai>') && CARD_TEXT.length > 0,
     'no panel-only limit: the card block is found (id="fsbJevFastModeCard" .. <!-- /fsbJevFastModeCard -->)');
-  check(/^<h2 (?:data-depth-anchor="\d+" )?id="jev-fast-mode"/.test(PRIVACY_SECTION) && PRIVACY_TEXT.length > 0,
-    'no panel-only limit: the privacy fast-mode section is found (h2 id="jev-fast-mode" up to the next h2)');
+  check(PRIVACY_SECTION.startsWith('<details id="jev-fast-mode">') && PRIVACY_TEXT.length > 0,
+    'no panel-only limit: the privacy fast-mode section is found (details id="jev-fast-mode")');
   for (const [label, text] of [['card', CARD_TEXT], ['privacy', PRIVACY_TEXT]]) {
     const sentences = sentencesOf(text);
     const limiting = [];

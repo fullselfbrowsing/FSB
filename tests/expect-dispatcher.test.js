@@ -6,7 +6,7 @@
  * Covers (MCP-02 / SC2 on the real dispatch path, MCP-04 / SC3 on the
  * extension side):
  *   - wrapWithChangeReport without expect is today's path: zero injections
- *     with the toggle off, the three MAIN-world harvest injections in order
+ *     with the toggle off, the three isolated-world harvest injections in order
  *     with it on, and never an expect_result key (D-17).
  *   - With expect on one of the 29 tools (wire verbs resolved first,
  *     RESEARCH Finding 9) the outcome is evaluated after execute() through an
@@ -42,8 +42,8 @@ const DEFS_PATH = path.join(ROOT, 'extension', 'ai', 'tool-definitions.js');
 const state = {
   seq: [],              // ordered call log: ['addListener', event] / ['execute'] / ['probe'] / ...
   scripting: [],        // { world, injectImmediately, func, tabId }
-  mainQueue: [],        // results for non-ISOLATED injections (FIFO)
-  probe: null,          // (cfg) => InjectionResult[] for ISOLATED injections
+  scriptResults: [],    // results for harvest and history injections (FIFO)
+  probe: null,          // (cfg) => InjectionResult[] for expectation probes
   tabs: null,           // (id) => tab | null
   tabsGetIds: [],
   goBackCalls: 0,
@@ -91,7 +91,7 @@ function holdingProbe(holds, documentId) {
 function resetState() {
   state.seq.length = 0;
   state.scripting.length = 0;
-  state.mainQueue.length = 0;
+  state.scriptResults.length = 0;
   state.probe = holdingProbe(true);
   state.tabs = (id) => ({ id, url: 'https://example.com/page', title: 'Example', status: 'complete' });
   state.tabsGetIds.length = 0;
@@ -129,12 +129,12 @@ global.chrome = {
         func: funcName,
         tabId: cfg.target && cfg.target.tabId
       });
-      if (cfg.world === 'ISOLATED') {
+      if (cfg.injectImmediately === true) {
         state.seq.push(['probe', funcName]);
         return state.probe(cfg);
       }
       state.seq.push(['inject', cfg.world || 'default', funcName]);
-      const next = state.mainQueue.shift();
+      const next = state.scriptResults.shift();
       return [{ result: next === undefined ? { ok: true } : next }];
     }
   },
@@ -156,7 +156,7 @@ function liveNavListeners() {
     + nav.onHistoryStateUpdated.listeners.size;
 }
 
-function probeCalls() { return state.scripting.filter((c) => c.world === 'ISOLATED'); }
+function probeCalls() { return state.scripting.filter((c) => c.func === '_fsbExpectProbeInPage'); }
 
 function counted(result, onCall) {
   const fn = async () => {
@@ -240,15 +240,15 @@ async function runTask1() {
     }
   });
 
-  await section('no expect: toggle on keeps the three MAIN harvest injections in order', async () => {
+  await section('no expect: toggle on keeps the three isolated-world harvest injections in order', async () => {
     dispatcher._setChangeReportsEnabledForTest(true);
-    state.mainQueue.push(HARVEST_START, true, HARVEST_STOP);
+    state.scriptResults.push(HARVEST_START, true, HARVEST_STOP);
     const exec = counted({ success: true, tool: 'click' });
     const resp = await dispatcher.wrapWithChangeReport({ toolName: 'click', tabId: 7, params: { selector: '#go' }, execute: exec });
     const worlds = state.scripting.map((c) => c.world + ':' + c.func);
     ok(JSON.stringify(worlds) === JSON.stringify([
-      'MAIN:_fsbHarvestStartInPage', 'MAIN:_fsbWaitStableInPage', 'MAIN:_fsbHarvestStopInPage'
-    ]), 'ON: exactly start, waitStable, stop, all in the MAIN world (got ' + worlds.join(', ') + ')');
+      'ISOLATED:_fsbHarvestStartInPage', 'ISOLATED:_fsbWaitStableInPage', 'ISOLATED:_fsbHarvestStopInPage'
+    ]), 'ON: exactly start, waitStable, stop, all in the ISOLATED world (got ' + worlds.join(', ') + ')');
     ok(resp && resp.change_report && !Object.prototype.hasOwnProperty.call(resp, 'expect_result'),
       'ON: change_report attached, no expect_result key');
     ok(exec.calls === 1, 'ON: execute() once');
@@ -317,7 +317,7 @@ async function runTask1() {
       'a tab-7 frame-0 commit lets the checks proceed (verified)');
     ok(liveNavListeners() === 0 && nav.onCommitted.removes === 1 && nav.onReferenceFragmentUpdated.removes === 1
       && nav.onHistoryStateUpdated.removes === 1, 'every commit listener is removed afterwards');
-    ok(state.scripting.every((c) => c.world === 'ISOLATED'), 'no harvest injection for refresh (skip list unchanged)');
+    ok(state.scripting.every((c) => c.func === '_fsbExpectProbeInPage'), 'no harvest injection for refresh (skip list unchanged)');
     ok(exec.calls === 1, 'execute() once');
   });
 
@@ -439,15 +439,15 @@ async function runTask1() {
 
   await section('expect on click with the toggle ON: harvest, then the probe', async () => {
     dispatcher._setChangeReportsEnabledForTest(true);
-    state.mainQueue.push(HARVEST_START, true, HARVEST_STOP);
+    state.scriptResults.push(HARVEST_START, true, HARVEST_STOP);
     const exec = counted({ success: true, tool: 'click' });
     const resp = await dispatcher.wrapWithChangeReport({
       toolName: 'click', tabId: 7, params: { selector: '#go' }, execute: exec, expect: { text_visible: 'Saved' }
     });
     const order = state.scripting.map((c) => c.world + ':' + c.func);
     ok(order.length >= 4 && JSON.stringify(order.slice(0, 4)) === JSON.stringify([
-      'MAIN:_fsbHarvestStartInPage', 'MAIN:_fsbWaitStableInPage', 'MAIN:_fsbHarvestStopInPage', 'ISOLATED:_fsbExpectProbeInPage'
-    ]), 'three MAIN harvest injections in order, then the ISOLATED probe (got ' + order.join(', ') + ')');
+      'ISOLATED:_fsbHarvestStartInPage', 'ISOLATED:_fsbWaitStableInPage', 'ISOLATED:_fsbHarvestStopInPage', 'ISOLATED:_fsbExpectProbeInPage'
+    ]), 'three isolated-world harvest injections in order, then the ISOLATED probe (got ' + order.join(', ') + ')');
     ok(resp && resp.change_report && resp.expect_result && resp.expect_result.status === 'verified',
       'both change_report and expect_result');
     ok(exec.calls === 1, 'execute() once');
@@ -457,7 +457,7 @@ async function runTask1() {
     for (const on of [false, true]) {
       dispatcher._setChangeReportsEnabledForTest(on);
       resetState();
-      if (on) state.mainQueue.push(HARVEST_START, true, HARVEST_STOP);
+      if (on) state.scriptResults.push(HARVEST_START, true, HARVEST_STOP);
       const exec = counted({ success: false, error: 'element not found' });
       const resp = await dispatcher.wrapWithChangeReport({
         toolName: 'click', tabId: 7, params: {}, execute: exec, expect: { text_visible: 'Saved' }
@@ -536,10 +536,11 @@ async function runTask1() {
     ok(exec2.calls === 1, 'no_tab: execute() once');
   });
 
-  await section('source: MAIN-world call sites unchanged, one ISOLATED site, helpers before the wrapper', async () => {
+  await section('source: harvest and probe use isolated injection sites, helpers precede the wrapper', async () => {
     const src = fs.readFileSync(DISPATCHER_PATH, 'utf8');
     const isolated = src.split("world: 'ISOLATED'").length - 1;
-    ok(isolated === 1, "exactly one world: 'ISOLATED' site (got " + isolated + ')');
+    // Both harvest and expectation probing now run in the content script's isolated world.
+    ok(isolated === 2, "two world: 'ISOLATED' sites (got " + isolated + ')');
     const wrapAt = src.indexOf('async function wrapWithChangeReport(');
     const wrapper = src.slice(wrapAt, src.indexOf('\n// ', wrapAt + 20));
     ok(wrapper.includes("'navigate', 'close_tab'") && wrapper.includes('return execute()'),
@@ -618,7 +619,7 @@ function makeRegistry({ owner, token }) {
 // it subscribes (the stub never fires a commit unless a case asks for one).
 function backFixture({ depth = 5, commitOnBack = true, goBackThrows = false, closeAfterBack = false } = {}) {
   globalThis.fsbAgentRegistryInstance = makeRegistry({ owner: 'agent_legit', token: 'tok_legit' });
-  state.mainQueue.push(depth); // history.length precheck (default world)
+  state.scriptResults.push(depth); // history.length precheck (default world)
   state.tabs = (id) => {
     if (closeAfterBack && state.goBackCalls > 0) return null;
     return {

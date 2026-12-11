@@ -5174,8 +5174,7 @@ function _originOf(url) {
 
 // D-18: the read-only probe runs in the ISOLATED world, so page scripts cannot
 // patch the DOM APIs it reads, and with injectImmediately, so a still-loading
-// document is probed instead of queued behind document_idle. Sibling of
-// _injectFn, whose MAIN-world calls are unchanged. Never throws.
+// document is probed instead of queued behind document_idle. Never throws.
 async function _injectProbe(tabId, func, args) {
   if (typeof chrome === 'undefined' || !chrome.scripting || typeof chrome.scripting.executeScript !== 'function') {
     return { ok: false, reason: 'no_scripting' };
