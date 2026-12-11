@@ -44,6 +44,16 @@ class IndicatorTest {
     }
 
     @Test
+    fun pillEntersWithAnEasedFadeAndNoBounceOrScale() {
+        // Design rules: motion 150 / 250 / 400 ms, eased. No bounce, spring, or scale-in.
+        val badge = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/OverlayBadge.kt").readText()
+        for (banned in listOf("Overshoot", "Bounce", "Anticipate", "SpringAnimation", "scaleX", "scaleY")) {
+            assertFalse(banned, badge.contains(banned))
+        }
+        assertTrue(badge.contains("ENTER_MS = 250L"))
+    }
+
+    @Test
     fun revokeDeletesTheSharedSecretAndDoesNotGesture() {
         val dir = Files.createTempDirectory("fsb-kill").toFile()
         val session = File(dir, "fsb-device-session")

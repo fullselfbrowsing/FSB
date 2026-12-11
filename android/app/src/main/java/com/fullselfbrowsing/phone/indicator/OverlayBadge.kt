@@ -150,10 +150,10 @@ class OverlayBadge {
             val entering = visible && body.visibility != View.VISIBLE
             body.visibility = show
             if (entering && ValueAnimator.areAnimatorsEnabled()) {
-                body.pivotY = if (appearance.bottom) body.height.toFloat() else 0f
-                body.scaleX = .55f; body.scaleY = .55f; body.alpha = 0f
-                body.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(400)
-                    .setInterpolator(android.view.animation.OvershootInterpolator(.8f)).start()
+                // A plain eased fade on the medium motion token: no bounce, spring or scale-in.
+                body.alpha = 0f
+                body.animate().alpha(1f).setDuration(ENTER_MS)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
             }
             val params = body.layoutParams as WindowManager.LayoutParams
             val edge = if (appearance.bottom) Gravity.BOTTOM else Gravity.TOP
@@ -195,6 +195,8 @@ private fun View.dp(n: Int) = (n * resources.displayMetrics.density).roundToInt(
 private const val QUIET_SETTLE_MS = 34L
 private const val QUIET_FALLBACK_MS = 120L
 private const val QUIET_MAX_MS = 1500L
+/** The pill's entrance: the medium motion token. */
+private const val ENTER_MS = 250L
 
 private class FeedbackView(context: Context) : View(context) {
     var settings = PhoneAppearance.read(context)
