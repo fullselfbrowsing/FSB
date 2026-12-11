@@ -18,13 +18,8 @@
     "full-self-browsing",
     "web"
   ],
-  "icon": "./assets/logo.png",
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://full-selfbrowsing.com/support",
   "supportUrl": "https://github.com/fullselfbrowsing/FSB/issues",
-  "privacyPolicyUrl": "https://full-selfbrowsing.com/privacy",
-  "network": {
-    "hosts": [
-      "registry.npmjs.org"
-    ]
-  }
+  "privacyPolicyUrl": "https://full-selfbrowsing.com/privacy"
 }

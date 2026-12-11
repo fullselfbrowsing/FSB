@@ -5,6 +5,8 @@
 
 Supersedes 0026. The version-free artwork and the 512 to 2048 px square from [0026](0026-plugin-directory-icon.md) stay; the full-bleed square without an alpha channel goes.
 
+Note, 2026-12-09: the plugin directory's validator reads the listing icon only from `.claude-plugin/icon.png` (finding ICON_PLACED_ELSEWHERE), so the copy named below as `plugins/claude/assets/logo.png` moved to `plugins/claude/.claude-plugin/icon.png`, and `plugin.json` `icon` is `./.claude-plugin/icon.png`. The icon itself is unchanged. `scripts/claude-plugin-checks.mjs` now rejects any other icon path.
+
 ## Context and problem statement
 
 [0026](0026-plugin-directory-icon.md) gave the Full Self Browsing plugin for Claude a full-bleed black square with no alpha channel, in case Anthropic's plugin directory rounds or crops listing icons itself. Before the first submission, the owner asked for the listing to show the same icon as the extension, without the version tag. Claude's published plugin documentation still says nothing about the icon's size, shape or corners, and `claude plugin validate --profile directory` accepts an icon with transparent corners. The directory is expected to keep the first icon it receives, so the choice has to be made before the first save in the portal.
@@ -25,4 +27,4 @@ If the directory applies its own rounded or circular mask, the corners may be ro
 
 ## Evidence
 
-[Brand rules](../foundations/brand.md) · [Plugin icon](../../plugins/claude/assets/logo.png) · [MCP icon](../../mcp/assets/fsb-mcp-icon.png) · [Icon corner script](../../scripts/build-icon-corners.mjs) `COPIES` · [Plugin checks](../../scripts/claude-plugin-checks.mjs) `checkListingIcon` · [Claude Code plugin manifest reference](https://code.claude.com/docs/en/plugins-reference)
+[Brand rules](../foundations/brand.md) · [Plugin icon](../../plugins/claude/.claude-plugin/icon.png) · [MCP icon](../../mcp/assets/fsb-mcp-icon.png) · [Icon corner script](../../scripts/build-icon-corners.mjs) `COPIES` · [Plugin checks](../../scripts/claude-plugin-checks.mjs) `checkListingIcon` · [Claude Code plugin manifest reference](https://code.claude.com/docs/en/plugins-reference)

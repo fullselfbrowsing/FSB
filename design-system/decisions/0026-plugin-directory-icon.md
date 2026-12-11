@@ -25,4 +25,4 @@ The listing matches the toolbar icon at any size and does not date. `scripts/cla
 
 ## Evidence
 
-[Brand rules](../foundations/brand.md) · [Plugin icon](../../plugins/claude/assets/logo.png) · [Plugin checks](../../scripts/claude-plugin-checks.mjs) · [Claude Code plugin manifest reference](https://code.claude.com/docs/en/plugins-reference)
+[Brand rules](../foundations/brand.md) · [Plugin icon, now at its 0033 path](../../plugins/claude/.claude-plugin/icon.png) · [Plugin checks](../../scripts/claude-plugin-checks.mjs) · [Claude Code plugin manifest reference](https://code.claude.com/docs/en/plugins-reference)

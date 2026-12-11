@@ -3,8 +3,9 @@
 // skill from skills/fsb, so the plugin never carries a second copy of the
 // skill. The checks mirror the Claude plugin directory's pre-submission
 // checklist where it can be checked offline: layout, manifest and name rules,
-// the exact npm launcher pin, skill front matter, README disclosures and file
-// hygiene. Used by tests/claude-plugin-spec.test.js and
+// the top-level keys plugin.json and .mcp.json may carry, the listing icon's
+// place, the exact npm launcher pin, skill front matter, README disclosures and
+// file hygiene. Used by tests/claude-plugin-spec.test.js and
 // scripts/export-claude-plugin.mjs.
 
 import { cpSync, lstatSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
@@ -58,15 +59,41 @@ const FORBIDDEN_NAMES = new Set([
 const FORBIDDEN_ROOT_DIRS = new Set(['bin', 'hooks', 'node_modules']);
 const TEXT_EXTENSIONS = new Set(['.md', '.json']);
 const TEXT_BASENAMES = new Set(['LICENSE']);
-const IMAGE_EXTENSIONS = new Set(['.png']);
+const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+const PNG_END = Buffer.from([0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
+// Image file -> the bytes it must start and end with. JPEG is here only for a
+// listing icon at .claude-plugin/icon.jpg.
+const IMAGE_BOUNDS = new Map([
+  ['.png', { format: 'PNG', start: PNG_SIGNATURE, end: PNG_END }],
+  ['.jpg', { format: 'JPEG', start: Buffer.from([0xff, 0xd8, 0xff]), end: Buffer.from([0xff, 0xd9]) }],
+]);
 const SEGMENT_PATTERN = /^[A-Za-z0-9._-]+$/u;
 const MAX_FILES = 512;
 const MAX_TEXT_BYTES = 256 * 1024;
 const MAX_ANY_BYTES = 5 * 1024 * 1024;
-const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-const PNG_END = Buffer.from([0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
 const HTTPS_FIELDS = ['homepage', 'documentationUrl', 'supportUrl', 'privacyPolicyUrl'];
 const UNSUPPORTED_MANIFEST_KEYS = ['engines', 'hooks', 'userConfig', 'experimental'];
+// The Claude plugin directory accepts only these top-level plugin.json keys from an
+// organization that is not a Verified organization: the fields Claude Code reads, the listing
+// fields only the directory reads (icon, documentationUrl, supportUrl, privacyPolicyUrl), and
+// categories, tags, contributors, _comment and $comment. It reports anything else as an unknown
+// field, including keys Claude Code documents but does not act on, such as network. The Claude
+// Code fields here are the ones this plugin uses or may use; UNSUPPORTED_MANIFEST_KEYS stay out.
+const MANIFEST_KEYS = new Set([
+  'name', 'displayName', 'version', 'description', 'author', 'homepage', 'repository', 'license',
+  'keywords', 'skills', 'commands', 'agents', 'mcpServers',
+  'icon', 'documentationUrl', 'supportUrl', 'privacyPolicyUrl',
+  'categories', 'tags', 'contributors', '_comment', '$comment',
+]);
+// The directory reads the listing icon only from .claude-plugin/icon.png, or icon.jpg for a
+// JPEG, with plugin.json icon set to that path; any other place is its ICON_PLACED_ELSEWHERE
+// finding. Path -> the format the file must be.
+const LISTING_ICON_PATHS = new Map([
+  ['./.claude-plugin/icon.png', 'PNG'],
+  ['./.claude-plugin/icon.jpg', 'JPEG'],
+]);
+// Besides mcpServers, the directory accepts only these top-level .mcp.json keys, each as text.
+const MCP_CONFIG_TEXT_KEYS = new Set(['$schema', 'description', '_comment', '//']);
 const README_DISCLOSURES = [
   'registry.npmjs.org',
   '127.0.0.1:7225',
@@ -157,18 +184,45 @@ function checkName(name, label, errors) {
   if (BRAND_WORDS.test(name)) errors.push(`${label} contains a reserved brand word: ${name}`);
 }
 
+// Width and height from a JPEG's first frame header (SOF0 to SOF15 except DHT,
+// JPG and DAC), or null when there is none.
+function jpegSize(bytes) {
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  let offset = 2;
+  while (offset + 9 <= bytes.length && bytes[offset] === 0xff) {
+    const marker = bytes[offset + 1];
+    if (marker === 0xff) {
+      offset += 1;
+      continue;
+    }
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      return { height: bytes.readUInt16BE(offset + 5), width: bytes.readUInt16BE(offset + 7) };
+    }
+    offset += 2 + bytes.readUInt16BE(offset + 2);
+  }
+  return null;
+}
+
 // The listing icon is the extension's rounded app icon without the version tag,
 // a copy of the MCP icon that scripts/build-icon-corners.mjs keeps in step
 // (design-system decision 0033). Its cut corners are transparent, so only the
-// shape is checked here: a square PNG in the 512 to 2048 px range the directory
-// was reported to ask for.
-function checkListingIcon(file, label) {
+// shape is checked here: a square PNG (or JPEG at icon.jpg) in the 512 to
+// 2048 px range the directory was reported to ask for.
+function checkListingIcon(file, label, format) {
   const bytes = readFileSync(file);
-  if (!bytes.subarray(0, 8).equals(PNG_SIGNATURE) || bytes.subarray(12, 16).toString('latin1') !== 'IHDR') {
-    return [`${label} must be a PNG`];
+  let width;
+  let height;
+  if (format === 'PNG') {
+    if (!bytes.subarray(0, 8).equals(PNG_SIGNATURE) || bytes.subarray(12, 16).toString('latin1') !== 'IHDR') {
+      return [`${label} must be a PNG`];
+    }
+    width = bytes.readUInt32BE(16);
+    height = bytes.readUInt32BE(20);
+  } else {
+    const size = jpegSize(bytes);
+    if (!size) return [`${label} must be a JPEG`];
+    ({ width, height } = size);
   }
-  const width = bytes.readUInt32BE(16);
-  const height = bytes.readUInt32BE(20);
   const errors = [];
   if (width !== height || width < 512 || width > 2048) {
     errors.push(`${label} must be square, 512 to 2048 px a side, got ${width}x${height}`);
@@ -237,10 +291,11 @@ export function collectClaudePluginErrors(pluginRoot, { mcpVersion, toolNames } 
     if (!stats.isFile()) continue;
     const extension = extensionOf(name);
     if (stats.size > MAX_ANY_BYTES) errors.push(`${relativePath} is larger than 5 MiB`);
-    if (IMAGE_EXTENSIONS.has(extension)) {
+    if (IMAGE_BOUNDS.has(extension)) {
+      const { format, start, end } = IMAGE_BOUNDS.get(extension);
       const bytes = readFileSync(entry.absolutePath);
-      if (!bytes.subarray(0, 8).equals(PNG_SIGNATURE) || !bytes.subarray(-8).equals(PNG_END)) {
-        errors.push(`${relativePath} is not a complete PNG`);
+      if (!bytes.subarray(0, start.length).equals(start) || !bytes.subarray(-end.length).equals(end)) {
+        errors.push(`${relativePath} is not a complete ${format}`);
       }
     } else if (TEXT_EXTENSIONS.has(extension) || TEXT_BASENAMES.has(name)) {
       if (stats.size > MAX_TEXT_BYTES) errors.push(`${relativePath} is larger than 256 KiB`);
@@ -268,13 +323,21 @@ export function collectClaudePluginErrors(pluginRoot, { mcpVersion, toolNames } 
         errors.push(`plugin.json ${field} must be an https:// URL`);
       }
     }
-    if (typeof manifest.icon !== 'string' || !manifest.icon.startsWith('./') || !present.has(manifest.icon.slice(2))) {
-      errors.push('plugin.json icon must be a ./ path to an image inside the plugin');
+    const iconFormat = LISTING_ICON_PATHS.get(manifest.icon);
+    if (!iconFormat) {
+      errors.push('plugin.json icon must be ./.claude-plugin/icon.png, or ./.claude-plugin/icon.jpg for a JPEG; the plugin directory reads the listing icon nowhere else');
+    } else if (!present.has(manifest.icon.slice(2))) {
+      errors.push(`plugin.json icon ${manifest.icon} is not in the plugin`);
     } else {
-      errors.push(...checkListingIcon(join(pluginRoot, manifest.icon.slice(2)), manifest.icon));
+      errors.push(...checkListingIcon(join(pluginRoot, manifest.icon.slice(2)), manifest.icon, iconFormat));
     }
     for (const key of UNSUPPORTED_MANIFEST_KEYS) {
       if (Object.prototype.hasOwnProperty.call(manifest, key)) errors.push(`plugin.json must not set ${key}`);
+    }
+    for (const key of Object.keys(manifest)) {
+      if (!MANIFEST_KEYS.has(key) && !UNSUPPORTED_MANIFEST_KEYS.includes(key)) {
+        errors.push(`plugin.json must not set ${key}; the plugin directory accepts only Claude Code fields, icon, documentationUrl, supportUrl, privacyPolicyUrl, categories, tags, contributors, _comment and $comment from an unverified organization`);
+      }
     }
   }
 
@@ -299,9 +362,17 @@ export function collectClaudePluginErrors(pluginRoot, { mcpVersion, toolNames } 
   // MCP launcher: one server, an exact npm pin.
   const mcpConfig = readJsonFile('.mcp.json');
   if (mcpConfig) {
+    for (const key of Object.keys(mcpConfig)) {
+      if (key === 'mcpServers') continue;
+      if (!MCP_CONFIG_TEXT_KEYS.has(key)) {
+        errors.push(`.mcp.json must not set ${key}; besides mcpServers the plugin directory accepts only $schema, description, _comment and //`);
+      } else if (typeof mcpConfig[key] !== 'string') {
+        errors.push(`.mcp.json ${key} must be text`);
+      }
+    }
     const servers = mcpConfig.mcpServers && typeof mcpConfig.mcpServers === 'object' ? mcpConfig.mcpServers : {};
     const names = Object.keys(servers);
-    if (Object.keys(mcpConfig).length !== 1 || names.length !== 1 || names[0] !== CLAUDE_PLUGIN_SERVER_NAME) {
+    if (names.length !== 1 || names[0] !== CLAUDE_PLUGIN_SERVER_NAME) {
       errors.push(`.mcp.json must declare exactly one "${CLAUDE_PLUGIN_SERVER_NAME}" server under mcpServers`);
     } else {
       const server = servers[CLAUDE_PLUGIN_SERVER_NAME];
