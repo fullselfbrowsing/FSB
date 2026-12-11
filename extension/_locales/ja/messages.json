@@ -5791,8 +5791,13 @@
   "panel_12c2018e38": {
     "message": "FSB 検証済み"
   },
-  "panel_776e35c5ed": {
-    "message": "これらのサイトで実力を発揮した FSB。難なくこなしたタスクをご覧ください。"
+  "panel_5c8b0cdc7b": {
+    "message": "$COUNT$件のサイトで実力を発揮した FSB。難なくこなしたタスクをご覧ください。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "panel_ae5bd31ce2": {
     "message": "カテゴリー別のサイト"

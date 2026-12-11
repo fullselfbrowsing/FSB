@@ -5352,6 +5352,16 @@ const memoryGraph = (() => {
   const reducedMotion = () => !!(reducedMotionQuery && reducedMotionQuery.matches);
 
   function applyGraphCopy() {
+    const subtitle = document.getElementById('memoryGraphSubtitle');
+    const categories = window.FSB_TESTED_SITES;
+    if (subtitle && Array.isArray(categories)) {
+      const total = categories.reduce((sum, category) => sum + category.sites.length, 0);
+      const count = document.createElement('strong');
+      count.textContent = total.toLocaleString(document.documentElement.lang || 'en');
+      const line = fsbUiLine('Battle-tested on $COUNT$ sites. Explore the tasks FSB handled without flinching.', { count: '$COUNT$' });
+      const [before, after] = line.split('$COUNT$');
+      subtitle.replaceChildren(before, count, after);
+    }
     window.__FSB_CATEGORY_LABELS = {
       'E-Commerce & Shopping': fsbUiLine('E-Commerce & Shopping'),
       'Travel & Booking': fsbUiLine('Travel & Booking'),

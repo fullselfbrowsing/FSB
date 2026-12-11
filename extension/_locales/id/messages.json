@@ -5791,8 +5791,13 @@
   "panel_12c2018e38": {
     "message": "Diverifikasi oleh FSB"
   },
-  "panel_776e35c5ed": {
-    "message": "FSB telah teruji di situs-situs ini. Lihat tugas yang berhasil diselesaikannya tanpa ragu."
+  "panel_5c8b0cdc7b": {
+    "message": "FSB telah teruji di $COUNT$ situs. Lihat tugas yang berhasil diselesaikannya tanpa ragu.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "panel_ae5bd31ce2": {
     "message": "Situs menurut kategori"

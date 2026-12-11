@@ -5791,8 +5791,13 @@
   "panel_12c2018e38": {
     "message": "经 FSB 验证"
   },
-  "panel_776e35c5ed": {
-    "message": "FSB 在这些网站上经受了实战检验。看看它从容完成了哪些任务。"
+  "panel_5c8b0cdc7b": {
+    "message": "FSB 在$COUNT$ 个网站上经受了实战检验。看看它从容完成了哪些任务。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "panel_ae5bd31ce2": {
     "message": "按类别查看网站"

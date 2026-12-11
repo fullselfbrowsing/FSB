@@ -5791,8 +5791,13 @@
   "panel_12c2018e38": {
     "message": "FSB Verified"
   },
-  "panel_776e35c5ed": {
-    "message": "Battle-tested on these sites. Explore the tasks FSB handled without flinching."
+  "panel_5c8b0cdc7b": {
+    "message": "Battle-tested on $COUNT$ sites. Explore the tasks FSB handled without flinching.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "panel_ae5bd31ce2": {
     "message": "Sites by category"

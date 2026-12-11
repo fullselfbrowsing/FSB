@@ -5791,8 +5791,13 @@
   "panel_12c2018e38": {
     "message": "אומת על ידי FSB"
   },
-  "panel_776e35c5ed": {
-    "message": "FSB הוכיח את עצמו באתרים האלה. גלו אילו משימות הוא ביצע בלי למצמץ."
+  "panel_5c8b0cdc7b": {
+    "message": "FSB הוכיח את עצמו ב־$COUNT$ אתרים. גלו אילו משימות הוא ביצע בלי למצמץ.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "panel_ae5bd31ce2": {
     "message": "אתרים לפי קטגוריה"

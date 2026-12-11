@@ -687,8 +687,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="about.coverage.subtitle" datatype="html">
-        <source>Battle-tested on these sites. Explore the tasks FSB handled without flinching.</source>
-        <target state="translated">이 사이트들에서 FSB의 실력을 검증했습니다. FSB가 거뜬히 해낸 작업을 살펴보세요.</target>
+        <source>Battle-tested on <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ siteCount }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> sites. Explore the tasks FSB handled without flinching.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ siteCount }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>개 사이트에서 FSB의 실력을 검증했습니다. FSB가 거뜬히 해낸 작업을 살펴보세요.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
           <context context-type="linenumber">47</context>

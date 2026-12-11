@@ -346,6 +346,7 @@ async function main() {
     const toggle = listened();
     const search = Object.assign(listened(), { value: '' });
     const legend = { items: [], replaceChildren(...nodes) { this.items = nodes; } };
+    const subtitle = { replaceChildren(...nodes) { this.children = nodes; } };
     const makeNode = (tagName) => {
       const node = { tagName, className: '', textContent: '', attrs: {}, vars: {}, children: [] };
       node.style = { setProperty: (name, value) => { node.vars[name] = value; } };
@@ -353,7 +354,7 @@ async function main() {
       node.append = (...children) => { node.children.push(...children); };
       return node;
     };
-    const elements = { memoryGraph: host, memoryGraphDetail: toggle, memoryGraphSearch: search, memoryGraphLegend: legend };
+    const elements = { memoryGraph: host, memoryGraphDetail: toggle, memoryGraphSearch: search, memoryGraphLegend: legend, memoryGraphSubtitle: subtitle };
     const ctx = {
       prefix: 'tr:',
       window: {
@@ -384,7 +385,7 @@ async function main() {
     ctx.globalThis = ctx;
     vm.createContext(ctx);
     vm.runInContext(controller + '\nthis.__memoryGraph = memoryGraph;', ctx);
-    return { graph: ctx.__memoryGraph, on, media, ctx, buttons, toggle, search, legend, take: () => calls.splice(0).join() };
+    return { graph: ctx.__memoryGraph, on, media, ctx, buttons, toggle, search, legend, subtitle, take: () => calls.splice(0).join() };
   }
 
   {
@@ -446,6 +447,10 @@ async function main() {
     h.graph.enter();
     check(h.take() === 'render:true:simple,highlight:git', 'the first visit renders Overview and applies a search already in the field');
     const expected = groups;
+    const [before, count, after] = h.subtitle.children;
+    const total = groups.reduce((sum, group) => sum + group.sites.length, 0);
+    check(before === 'tr:Battle-tested on ' && count.tagName === 'strong' && count.textContent === total.toLocaleString('en')
+        && after.startsWith(' sites.'), 'the subtitle emphasizes the total number of sites in the graph');
     const items = h.legend.items;
     const wrong = items.filter((item, i) => {
       const want = expected[i] || {};
@@ -485,6 +490,8 @@ async function main() {
 
     h.ctx.prefix = 'de:';
     h.on.locale();
+    check(h.subtitle.children[0].startsWith('de:') && h.subtitle.children[1].tagName === 'strong',
+      'changing the language preserves the emphasis on the site total');
     check(h.take() === 'refresh' && h.legend.items.length === groups.length
         && h.legend.items.every((item, i) => item.children[1].textContent === 'de:' + expected[i].name)
         && h.ctx.window.__FSB_GRAPH_COPY.siteCount(2) === 'de:2 sites' && h.ctx.window.__FSB_GRAPH_COPY.session === 'de:Recorded session',

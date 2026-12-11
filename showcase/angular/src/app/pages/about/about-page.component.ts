@@ -110,6 +110,7 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly categories = TESTED_SITES.map(group => ({
     ...group, name: KNOWLEDGE_CATEGORY_LABELS[group.name] || group.name, count: group.sites.length,
   }));
+  readonly siteCount = this.categories.reduce((total, group) => total + group.count, 0).toLocaleString(this.localeId);
   graphDetail: GraphDetail = 'simple';
   private graphQuery = '';
 

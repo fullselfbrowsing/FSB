@@ -5791,8 +5791,13 @@
   "panel_12c2018e38": {
     "message": "تم التحقق بواسطة FSB"
   },
-  "panel_776e35c5ed": {
-    "message": "أثبت FSB كفاءته على هذه المواقع. اكتشف المهام التي أنجزها بثبات."
+  "panel_5c8b0cdc7b": {
+    "message": "أثبت FSB كفاءته على $COUNT$ موقعًا. اكتشف المهام التي أنجزها بثبات.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "panel_ae5bd31ce2": {
     "message": "المواقع حسب الفئة"

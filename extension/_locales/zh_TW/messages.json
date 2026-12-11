@@ -5791,8 +5791,13 @@
   "panel_12c2018e38": {
     "message": "經 FSB 驗證"
   },
-  "panel_776e35c5ed": {
-    "message": "FSB 在這些網站上通過了實戰考驗。看看它從容完成了哪些任務。"
+  "panel_5c8b0cdc7b": {
+    "message": "FSB 在$COUNT$ 個網站上通過了實戰考驗。看看它從容完成了哪些任務。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "panel_ae5bd31ce2": {
     "message": "依類別查看網站"

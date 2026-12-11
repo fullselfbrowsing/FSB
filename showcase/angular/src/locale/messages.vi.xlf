@@ -687,8 +687,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="about.coverage.subtitle" datatype="html">
-        <source>Battle-tested on these sites. Explore the tasks FSB handled without flinching.</source>
-        <target state="translated">FSB đã chứng tỏ khả năng trên những trang web này. Khám phá các tác vụ mà FSB đã xử lý một cách tự tin.</target>
+        <source>Battle-tested on <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ siteCount }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> sites. Explore the tasks FSB handled without flinching.</source>
+        <target state="translated">FSB đã chứng tỏ khả năng trên <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ siteCount }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> trang web. Khám phá các tác vụ mà FSB đã xử lý một cách tự tin.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
           <context context-type="linenumber">47</context>

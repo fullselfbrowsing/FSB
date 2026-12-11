@@ -5791,8 +5791,13 @@
   "panel_12c2018e38": {
     "message": "Vérifié par FSB"
   },
-  "panel_776e35c5ed": {
-    "message": "FSB a fait ses preuves sur ces sites. Découvrez les tâches qu’il a accomplies sans hésiter."
+  "panel_5c8b0cdc7b": {
+    "message": "FSB a fait ses preuves sur $COUNT$ sites. Découvrez les tâches qu’il a accomplies sans hésiter.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "panel_ae5bd31ce2": {
     "message": "Sites par catégorie"

@@ -5791,8 +5791,13 @@
   "panel_12c2018e38": {
     "message": "FSB 검증 완료"
   },
-  "panel_776e35c5ed": {
-    "message": "이 사이트들에서 FSB의 실력을 검증했습니다. FSB가 거뜬히 해낸 작업을 살펴보세요."
+  "panel_5c8b0cdc7b": {
+    "message": "$COUNT$개 사이트에서 FSB의 실력을 검증했습니다. FSB가 거뜬히 해낸 작업을 살펴보세요.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "panel_ae5bd31ce2": {
     "message": "카테고리별 사이트"

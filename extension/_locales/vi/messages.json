@@ -5791,8 +5791,13 @@
   "panel_12c2018e38": {
     "message": "Được FSB xác minh"
   },
-  "panel_776e35c5ed": {
-    "message": "FSB đã chứng tỏ khả năng trên những trang web này. Khám phá các tác vụ mà FSB đã xử lý một cách tự tin."
+  "panel_5c8b0cdc7b": {
+    "message": "FSB đã chứng tỏ khả năng trên $COUNT$ trang web. Khám phá các tác vụ mà FSB đã xử lý một cách tự tin.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "panel_ae5bd31ce2": {
     "message": "Trang web theo danh mục"
