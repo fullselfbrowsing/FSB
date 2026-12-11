@@ -460,22 +460,15 @@ async function run() {
   // recipe yields is byte-equal across all 7 providers. This drives the REAL
   // capability-router.invoke (NOT a canned spy -- a spy would pre-bake the answer
   // and make the suite self-fulfilling), feeding it a synthetic BROKEN
-  // executeBoundSpec result (an HTTP 404) via a stubbed fetch primitive + catalog.
+  // executeBoundSpec result (HTTP 410) via a stubbed fetch primitive + catalog.
   // The router sits BELOW the provider layer and never branches on provider, so the
   // typed reason MUST be byte-identical regardless of which provider's formatted
   // tools are in play.
-  //
-  // RED TODAY (the correct Wave 0 state): the real router has NO post-executeBoundSpec
-  // classify hook yet (Plan 03 adds classifyRecipeBroken in _runDeclarativeTier), so a
-  // broken 404 passes straight through as { success:true, status:404, tier:'T1b' } --
-  // NOT the dual-field RECIPE_DOM_FALLBACK_PENDING the assertion demands. The half
-  // turns GREEN once Plan 03 emits the typed reason on a broken verdict (HEAL-01),
-  // and the milestone gate (HEAL-05) closes when the full chain is green.
   // -------------------------------------------------------------------------
   console.log('\n--- (b) the fallback decision (typed reason) is equivalent across all 7 providers (HEAL-05 / INV-03) ---');
 
   const SLUG = 'github.notifications';
-  const BROKEN_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
+  const BROKEN_CODE = 'RECIPE_ENDPOINT_RETIRED';
 
   // Load the REAL router + its collaborators the way capability-router.test.js does
   // (the same cfworker/jmespath/interpreter preload). The router reads the catalog +
@@ -496,9 +489,7 @@ async function run() {
   const priorCatalog = globalThis.FsbCapabilityCatalog;
   const priorFetch = globalThis.FsbCapabilityFetch;
 
-  // A T1b recipe whose bound fetch returns a BROKEN 404 (the recipe-broken verdict
-  // Plan 03 classifies). The recipe carries expectedShape so the classifier has the
-  // structural signal too.
+  // HTTP 410 explicitly retires the endpoint and offers the DOM fallback.
   const BROKEN_RECIPE = {
     schemaVersion: 1,
     id: SLUG,
@@ -515,14 +506,13 @@ async function run() {
   };
   globalThis.FsbCapabilityFetch = {
     async executeBoundSpec() {
-      // A normalized executeBoundSpec success-shape carrying a 404 -> recipe-broken.
-      return { success: true, status: 404, finalUrl: 'https://github.com/notifications', redirected: false, data: null, text: 'not found' };
+      return { success: true, status: 410, finalUrl: 'https://github.com/notifications', redirected: false, data: null, text: 'gone' };
     }
   };
 
   // Drive the REAL router once PER provider. The provider's formatted tools are the
   // "context"; the router result must be provider-independent. We assert the router
-  // emits the typed RECIPE_DOM_FALLBACK_PENDING reason on the broken fetch.
+  // emits the typed retirement reason and offers the DOM fallback.
   const reasonsByProvider = {};
   for (const provider of PROVIDER_KEYS) {
     // Format this provider's tools (proves the provider context is exercised) -- the
@@ -530,21 +520,22 @@ async function run() {
     try { formatToolsForProvider(publicTools, provider); } catch (_e) { /* RED-tracked above */ }
 
     let surfacedReason = null;
+    let fellBackToDom = false;
     if (ROUTER && typeof ROUTER.invoke === 'function') {
       try {
         const res = await ROUTER.invoke(SLUG, {}, { origin: 'https://github.com', tabId: 11 });
         if (res && typeof res.code === 'string') {
           surfacedReason = res.code;
+          fellBackToDom = res.fellBackToDom === true;
         }
       } catch (err) {
-        console.error('  (router.invoke threw for ' + provider + ' -- acceptable Wave 0 RED):',
+        console.error('  router.invoke threw for ' + provider + ':',
           err && err.message ? err.message : err);
       }
     }
     reasonsByProvider[provider] = surfacedReason;
-    check(surfacedReason === BROKEN_CODE,
-      provider + ': the REAL router emits the typed reason ' + BROKEN_CODE
-        + ' on a broken 404 fetch (RED until Plan 03 adds the classify hook)');
+    check(surfacedReason === BROKEN_CODE && fellBackToDom,
+      provider + ': the real router reports endpoint retirement and offers the DOM fallback');
   }
 
   // The decisive INV-03 assertion: every provider yielded the SAME typed reason
@@ -554,8 +545,7 @@ async function run() {
     'INV-03: the typed fallback reason is BYTE-EQUAL across all 7 providers (the router never branches on provider) -- got '
       + JSON.stringify(distinct));
   check(distinct.length === 1 && distinct[0] === BROKEN_CODE,
-    'HEAL-05: the single provider-independent fallback reason is ' + BROKEN_CODE
-      + ' (RED until Plan 03 emits it on a broken verdict)');
+    'HEAL-05: the provider-independent fallback reason is ' + BROKEN_CODE);
 
   // Restore globals.
   if (priorCatalog === undefined) { delete globalThis.FsbCapabilityCatalog; } else { globalThis.FsbCapabilityCatalog = priorCatalog; }

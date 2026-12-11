@@ -77,13 +77,12 @@ check(corpus.length > 0,
   'corpus loaded the REAL emitted opentabs descriptors (got ' + corpus.length + ' opentabs__*.json -- all batches, not just todoist)');
 check(corpus.every(function (d) { return d && typeof d.slug === 'string' && typeof d.service === 'string'; }),
   'every loaded descriptor carries a string slug + service');
-// Widened backing assertion: the grown corpus may carry non-dom backings as later
-// batches add head/seed-backed descriptors. The invariant under test is NON-NULL seam
-// resolution, not a single backing value -> tolerate dom/handler/learn/absent.
+// The catalog can supply a recipe, registered handler, discovery seed, or DOM route.
 check(corpus.every(function (d) {
-    return d.backing === 'dom' || d.backing === 'handler' || d.backing === 'learn' || d.backing === undefined;
+    return d.backing === 'dom' || d.backing === 'handler' || d.backing === 'recipe'
+      || d.backing === 'learn' || d.backing === undefined;
   }),
-  "every emitted opentabs descriptor's backing is in {'dom','handler','learn',absent} (the Phase-37 dev/productivity batch is all 'dom' -> the T3 leg)");
+  "every emitted OpenTabs descriptor uses a supported backing value");
 
 // One SYNTHETIC backing:'learn' descriptor to exercise the T2 (learn-pending) leg.
 // (No real 'learn' descriptor ships this phase; the T2 path is proven by this fixture
