@@ -507,9 +507,10 @@ function createWorld(options) {
   };
   world.loopOptions = (sessionId, extra) => Object.assign({
     activeSessions, persistSession: world.persistSession, sendSessionStatus: hostFakes.sendSessionStatus,
-    broadcastDashboardProgress: () => {}, endSessionOverlays: world.endSessionOverlays, cleanupSession: world.cleanupSession,
+    endSessionOverlays: world.endSessionOverlays, cleanupSession: world.cleanupSession,
     startKeepAlive: () => { world.keepAliveStarts += 1; }, executeCDPToolDirect: world.executeCDPToolDirect,
-    handleDataTool: null, resolveAuthWall: null, hooks: world.cut('createSessionHooks')(sessionId), emitter: null
+    handleDataTool: null, resolveAuthWall: null, signInOnLoginPage: async () => null,
+    hooks: world.cut('createSessionHooks')(sessionId), emitter: null
   }, extra || {});
   world.startLegacy = (spec) => {
     const sessionId = world.newSession(spec);

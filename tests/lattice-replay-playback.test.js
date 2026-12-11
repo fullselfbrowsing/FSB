@@ -425,6 +425,7 @@ test('replay receipt persistence commits cursor, playback, and topology atomical
 
 test('replay player interpolation stops at its anchor and accepts authoritative correction', () => {
   const context = {
+    FSB: { setPillObstacle() {} },
     performance: { now: () => 500 },
     requestAnimationFrame() { return 1; },
     cancelAnimationFrame() {},

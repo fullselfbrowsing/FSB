@@ -1,13 +1,13 @@
 # FSB Showcase
 
-`showcase/` contains the public site for [full-selfbrowsing.com](https://full-selfbrowsing.com) plus the production Express relay used by dashboard pairing.
+`showcase/` contains the public site for [full-selfbrowsing.com](https://full-selfbrowsing.com) plus the production Express server that hosts it.
 
 ## Layout
 
 | Path | Purpose |
 |------|---------|
-| `angular/` | Angular 20 app with static prerender for `/`, `/about`, `/privacy`, and `/support`. |
-| `server/` | Express + better-sqlite3 + ws backend for pairing, auth, PhantomStream-compatible relay, and dashboard data. |
+| `angular/` | Angular 20 app with localized, prerendered marketing and research pages. |
+| `server/` | Express + better-sqlite3 backend that serves the site, telemetry ingest, public stats, and the hosted Jev gateway, plus a temporary `ws` sink for pre-retirement extensions (see below). |
 | `assets/` | Images, logos, provider artwork, OpenTabs art, and Lattice artwork copied into the Angular build. |
 | `css/`, `js/`, `*.html` | Legacy static surfaces plus shared runtime visualizations still kept beside the Angular app. |
 | `dist/` | Build output, populated as `showcase/dist/showcase-angular/`. |
@@ -49,10 +49,19 @@ The Angular homepage uses those scripts for the interactive site-knowledge graph
 
 Static prerender currently covers:
 
-- `/`
-- `/about`
+- `/` (supported agents and one-command setup)
+- `/about` (the demo trailer and its watch URL)
+- `/release-notes`
+- `/sitemaps`
 - `/privacy`
 - `/support`
+- `/blog`
+- `/blog/fsb-is-mit`
+- `/blog/claude-code-real-chrome`
+- `/blog/action-receipts`
+- `/blog/webwright-real-sessions`
+- `/blog/why-fsb-runs-in-chrome`
+- `/blog/grok-bot-benchmark`
 
 Research product pages also prerender:
 
@@ -63,13 +72,13 @@ Research product pages also prerender:
 
 The `/stats` route is a deliberately low key stats for nerds page. It shows live GitHub activity plus FSB telemetry charts for active users, tokens, running agents, average agents per user, and popular MCP clients.
 
-Crawler-facing files are generated from `angular/scripts/build-crawler-files.mjs` and source content in `angular/scripts/llms-full.source.md`.
+The crawler build reads `angular/scripts/llms.source.md` and `angular/scripts/llms-full.source.md`, then adds the localized page summaries.
 
 ## Deploy And Smoke
 
 The root `Dockerfile` and `fly.toml` deploy `showcase/server/server.js` on fly.io. Pushes to `main` trigger `.github/workflows/deploy.yml`.
 
-Runtime defaults:
+The production container supplies these settings.
 
 - `PORT=3847`
 - `DB_PATH=/data/fsb-data.db`
@@ -84,15 +93,24 @@ The production container is built in two stages. The first stage builds the Angu
 
 ## Server Responsibilities
 
-The Express backend handles:
+To run the Express server locally after building the showcase, install its dependencies and start it from the repository root.
 
-- dashboard pairing
-- authenticated dashboard routes
-- WebSocket relay behavior, including PhantomStream-compatible stream frame classification and limits
-- SQLite persistence for paired dashboard state
-- serving prerendered Angular assets in production
+```sh
+npm --prefix showcase/server ci
+npm --prefix showcase/server start
+```
 
-The static and Angular dashboard preview surfaces use the shared PhantomStream viewer wrapper for snapshot rendering and mutation application. FSB host code still owns dashboard state, pairing, task/status traffic, progress/client badges, frozen overlays, and remote-control affordances.
+It listens on port 3847 and creates `showcase/server/fsb-data.db` by default. Set `DB_PATH` to choose a different database. The server hosts the home page and the About page with the demo trailer. Browser tool calls travel through the MCP server on the agent’s own machine. [Local MCP connections](../mcp/docs/runtime.md)
+
+The Express backend handles these requests.
+
+- serving prerendered Angular assets in production, with locale routing, legacy `.html` redirects, and a localized 404
+- anonymous telemetry ingest (`/api/telemetry`) with an hourly housekeeper for retention and rollups
+- public aggregate stats for the `/stats` page (`/api/public-stats`), including cached GitHub stats from a server-side poller
+- the hosted Jev decision gateway (`/api/jev`), off unless `JEV_ENABLED` is set and the upstream is configured
+- SQLite persistence for all of the above
+
+The Live Dashboard was retired after v0.9.95. Installs still on v0.9.95 or earlier keep opening its relay socket, so `server/src/ws/legacy-relay-sink.js` holds those sockets open, answers their pings, and discards everything else; `/api/auth` and `/api/pair` answer `410 Gone` (except `POST /api/auth/register`, which hands keyless old installs a throwaway key that is never stored), and `/dashboard` redirects to the home page. The sink logs an hourly count of open sockets and can be deleted once that count nears zero.
 
 Local CI crawler smoke serves the built static output and runs the route checks against localhost:
 
@@ -108,4 +126,4 @@ curl -A GPTBot -s  https://full-selfbrowsing.com/llms.txt | head -5
 npm --prefix showcase/angular run smoke:crawler
 ```
 
-See the root [README.md](../README.md) for the full repository overview.
+The [first-task walkthrough](../mcp/README.md#try-your-first-task) reads the trailer title and watch link from the About page. English crawler sources live in `angular/scripts/llms*.source.md`. The build adds localized summaries and writes the public text files. See the [documentation index](../docs/README.md) for the rest of FSB.

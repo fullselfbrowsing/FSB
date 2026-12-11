@@ -27,6 +27,7 @@ const extensionExclusiveTargets = [
 ];
 
 const mcpExclusiveTargets = [
+  'skills/fsb/.mcp.json',
   'mcp/package.json',
   'mcp/package-lock.json',
   'mcp/server.json',
@@ -36,6 +37,9 @@ const mcpExclusiveTargets = [
   'mcp/native-host/runtime-integrity.json',
   'mcp/CHANGELOG.md',
   'gemini-extension.json',
+  'plugins/claude/.claude-plugin/plugin.json',
+  'plugins/claude/.mcp.json',
+  'plugins/claude/README.md',
 ];
 
 function run(args, root = repositoryRoot) {
@@ -165,16 +169,16 @@ function main() {
     );
 
     prepareExtensionChangelog(fixtureRoot, nextExtensionVersion);
-    const readmePath = path.join(fixtureRoot, 'README.md');
+    const readmePath = path.join(fixtureRoot, 'extension/README.md');
     const validReadme = fs.readFileSync(readmePath, 'utf8');
     fs.writeFileSync(
       readmePath,
-      validReadme.replace(/^# FSB v\d+\.\d+\.\d+ Full Self Browsing$/mu, '# FSB Full Self Browsing'),
+      validReadme.replace(/FSB v\d+\.\d+\.\d+/u, 'FSB'),
     );
     const beforeMalformedExtension = targetDigests(fixtureRoot, targets);
     const malformedExtension = run(['extension', nextExtensionVersion], fixtureRoot);
     assert.notEqual(malformedExtension.status, 0, 'extension setter accepted a malformed surface');
-    assert.match(malformedExtension.stderr, /README\.md: expected exactly one current README title/u);
+    assert.match(malformedExtension.stderr, /README\.md: expected exactly one extension README current version/u);
     assert.deepEqual(
       targetDigests(fixtureRoot, targets),
       beforeMalformedExtension,
@@ -272,6 +276,22 @@ function main() {
       `FSB_MCP_VERSION = "${nextMcpVersion}"`,
     );
 
+    const claudePlugin = readJson(fixtureRoot, 'plugins/claude/.claude-plugin/plugin.json');
+    const claudePluginMcp = readJson(fixtureRoot, 'plugins/claude/.mcp.json');
+    const claudePluginReadme = fs.readFileSync(path.join(fixtureRoot, 'plugins/claude/README.md'), 'utf8');
+    assert.equal(claudePlugin.version, nextMcpVersion, 'Claude plugin version follows the MCP version');
+    assert.deepEqual(
+      claudePluginMcp.mcpServers.fsb.args,
+      ['-y', `fsb-mcp-server@${nextMcpVersion}`],
+      'Claude plugin launcher pin follows the MCP version',
+    );
+    const readmePins = claudePluginReadme.match(/fsb-mcp-server@\d+\.\d+\.\d+/gu) || [];
+    assert(readmePins.length > 0, 'Claude plugin README keeps its pinned commands');
+    assert(
+      readmePins.every((pin) => pin === `fsb-mcp-server@${nextMcpVersion}`),
+      'Claude plugin README pins follow the MCP version',
+    );
+
     const independentCheck = run(['--check'], fixtureRoot);
     assert.equal(independentCheck.status, 0, independentCheck.stderr || independentCheck.stdout);
     assertIncludes(independentCheck.stdout, `extension ${nextExtensionVersion}; MCP ${nextMcpVersion}`);
@@ -288,7 +308,7 @@ function main() {
     const synchronizedReadme = fs.readFileSync(readmePath, 'utf8');
     fs.writeFileSync(
       readmePath,
-      synchronizedReadme.replace(`> FSB v${nextExtensionVersion} is functional`, '> FSB v9.9.9 is functional'),
+      synchronizedReadme.replace(`FSB v${nextExtensionVersion}`, 'FSB v9.9.9'),
     );
     const extensionDrift = run(['--check'], fixtureRoot);
     assert.notEqual(extensionDrift.status, 0, 'check accepted extension public-surface drift');
@@ -303,6 +323,22 @@ function main() {
     assertIncludes(mcpDrift.stderr, `MCP server metadata version: expected ${nextMcpVersion}, got 9.9.9`);
     fs.writeFileSync(serverPath, `${JSON.stringify(synchronizedServer, null, 2)}\n`);
 
+    const pluginMcpPath = path.join(fixtureRoot, 'plugins/claude/.mcp.json');
+    const synchronizedPluginMcp = fs.readFileSync(pluginMcpPath, 'utf8');
+    fs.writeFileSync(pluginMcpPath, synchronizedPluginMcp.replace(`fsb-mcp-server@${nextMcpVersion}`, 'fsb-mcp-server@latest'));
+    const pluginPinDrift = run(['--check'], fixtureRoot);
+    assert.notEqual(pluginPinDrift.status, 0, 'check accepted an unpinned Claude plugin launcher');
+    assertIncludes(pluginPinDrift.stderr, 'plugins/claude/.mcp.json must launch "npx -y fsb-mcp-server@X.Y.Z"');
+    fs.writeFileSync(pluginMcpPath, synchronizedPluginMcp);
+
+    const pluginManifestPath = path.join(fixtureRoot, 'plugins/claude/.claude-plugin/plugin.json');
+    const synchronizedPluginManifest = readJson(fixtureRoot, 'plugins/claude/.claude-plugin/plugin.json');
+    writeJson(fixtureRoot, 'plugins/claude/.claude-plugin/plugin.json', { ...synchronizedPluginManifest, version: '9.9.9' });
+    const pluginVersionDrift = run(['--check'], fixtureRoot);
+    assert.notEqual(pluginVersionDrift.status, 0, 'check accepted Claude plugin version drift');
+    assertIncludes(pluginVersionDrift.stderr, `Claude plugin manifest version: expected ${nextMcpVersion}, got 9.9.9`);
+    fs.writeFileSync(pluginManifestPath, `${JSON.stringify(synchronizedPluginManifest, null, 2)}\n`);
+
     const installSourcePath = path.join(fixtureRoot, 'mcp/src/install.ts');
     const synchronizedInstall = fs.readFileSync(installSourcePath, 'utf8');
     fs.writeFileSync(
@@ -314,15 +350,15 @@ function main() {
     assert.match(pinDrift.stderr, /mcp\/src\/install\.ts: contains an unpinned npx MCP command/u);
     fs.writeFileSync(installSourcePath, synchronizedInstall);
 
-    const mcpReadmePath = path.join(fixtureRoot, 'mcp/README.md');
+    const mcpReadmePath = path.join(fixtureRoot, 'mcp/docs/releases.md');
     const synchronizedMcpReadme = fs.readFileSync(mcpReadmePath, 'utf8');
     fs.writeFileSync(
       mcpReadmePath,
-      synchronizedMcpReadme.replace("### What's New In v0.7.4", `### What's New In v${nextMcpVersion}`),
+      synchronizedMcpReadme + '\n' + synchronizedMcpReadme.split('\n').find(line => line.startsWith('This source release pairs')),
     );
     const duplicateHeading = run(['--check'], fixtureRoot);
     assert.notEqual(duplicateHeading.status, 0, 'check accepted duplicate MCP release headings');
-    assert.match(duplicateHeading.stderr, /MCP README contains duplicate What's New release headings/u);
+    assert.match(duplicateHeading.stderr, /expected exactly one current compatibility pair/u);
     fs.writeFileSync(mcpReadmePath, synchronizedMcpReadme);
 
     if (process.platform !== 'win32') {

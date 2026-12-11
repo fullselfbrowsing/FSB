@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "packageName": "fsb-mcp-server",
-  "packageVersion": "0.11.6",
-  "lockSha256": "cc895fead25019d7b72919926547f20119107c024738cb26679212e908672cbe",
+  "packageVersion": "0.95.0",
+  "lockSha256": "cccf052953240da70ba2c49909b80a2626372b20fa97ea58f242785a718be3c0",
   "directDependencies": [
     {
       "name": "@modelcontextprotocol/sdk",
@@ -125,8 +125,8 @@
     {
       "path": "node_modules/cross-spawn",
       "name": "cross-spawn",
-      "version": "7.0.6",
-      "integrity": "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA=="
+      "version": "7.1.2",
+      "integrity": "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg=="
     },
     {
       "path": "node_modules/debug",

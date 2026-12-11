@@ -32,6 +32,7 @@ COPY showcase/server/src/ ./src/
 
 # Copy Angular showcase build output from build stage
 COPY --from=angular-build /dist/showcase-angular/browser/ ./public/
+COPY --from=angular-build /dist/showcase-angular/stats.json ./stats.json
 
 # Create data directory for SQLite persistent volume
 RUN mkdir -p /data

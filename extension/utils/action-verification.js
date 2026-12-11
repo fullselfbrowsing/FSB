@@ -21,6 +21,9 @@ const CAP_NODES_ADDED = 5;
 const CAP_NODES_REMOVED = 5;
 const CAP_ATTRS_CHANGED = 8;
 
+// What the harvest reports for a field whose value FSB's reads hide.
+const CHANGE_REPORT_HIDDEN_VALUE = '[hidden]';
+
 // Text snippet caps (T-245-01 mitigation).
 const TEXT_SNIPPET_MAX = 80;
 
@@ -556,12 +559,23 @@ function buildChangeReport(beforeState, afterState, mutations, options) {
   }
 
   // inputs_changed (D-04): delta of before.inputValues vs after.inputValues.
+  // A field that read as [hidden] on one side reads as [hidden] on both: a
+  // page whose Show password button turns a password box into a text field,
+  // or puts a new text field in its place, between the two captures must
+  // not hand over the password as the other side. When both sides end up
+  // [hidden], nothing is reported, as for typing into a password box.
   const inputsChanged = {};
   const beforeInputs = (before.inputValues && typeof before.inputValues === 'object') ? before.inputValues : {};
   const afterInputs = (after.inputValues && typeof after.inputValues === 'object') ? after.inputValues : {};
   for (const key in afterInputs) {
     if (beforeInputs[key] !== afterInputs[key]) {
-      inputsChanged[key] = { before: beforeInputs[key] == null ? '' : beforeInputs[key], after: afterInputs[key] };
+      const change = { before: beforeInputs[key] == null ? '' : beforeInputs[key], after: afterInputs[key] };
+      if (change.before === CHANGE_REPORT_HIDDEN_VALUE || change.after === CHANGE_REPORT_HIDDEN_VALUE) {
+        if (change.before) change.before = CHANGE_REPORT_HIDDEN_VALUE;
+        if (change.after) change.after = CHANGE_REPORT_HIDDEN_VALUE;
+        if (change.before === change.after) continue;
+      }
+      inputsChanged[key] = change;
     }
   }
   for (const key in beforeInputs) {

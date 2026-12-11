@@ -130,7 +130,7 @@ scenario('the init failure for an unconfigured LM Studio model sends no terminal
 });
 
 // ---- scenarios: stop -------------------------------------------------------
-scenario('a stop during a tool call still runs the next call', { tag: EXPECTED_TO_CHANGE }, async (t, world) => {
+scenario('a stop during a tool call skips the reply\'s remaining calls', {}, async (t, world) => {
   const tab = world.addTab();
   let id = null;
   tab.page.on.click = async (params) => {
@@ -140,19 +140,19 @@ scenario('a stop during a tool call still runs the next call', { tag: EXPECTED_T
   world.model.push(turn('', [click('#first'), click('#second')]));
   id = world.startLegacy({});
   await world.run();
-  t.eq(tab.page.log.map((e) => e.params.selector), ['#first', '#second'], 'the second click ran after the stop');
-  t.eq(world.terminals(id).map((m) => m.reason), ['user_stopped', 'session_not_found'], 'two terminal messages');
-  t.ok(Object.keys(world.chrome.storage.session.data).includes('session_' + id), 'the stopped session is persisted again');
+  t.eq(tab.page.log.map((e) => e.params.selector), ['#first'], 'the second click does not run after the stop');
+  t.eq(world.terminals(id).map((m) => m.reason), ['user_stopped'], 'one terminal message');
+  t.ok(!Object.keys(world.chrome.storage.session.data).includes('session_' + id), 'the stopped session is not persisted again');
 });
 
-scenario('a stop during the model call still runs the reply\'s tools', { tag: EXPECTED_TO_CHANGE }, async (t, world) => {
+scenario('a stop during the model call drops the reply\'s tools', {}, async (t, world) => {
   const tab = world.addTab();
   world.model.push(after(3000, turn('', [click('#late')])));
   const id = world.startLegacy({});
   world.clock.setTimeout(() => { world.userStop(id); }, 1000);
   await world.run();
-  t.eq(world.actions(tab.id), ['click'], 'the click ran two seconds after the stop');
-  t.eq(world.terminals(id).map((m) => m.reason), ['user_stopped', 'session_not_found'], 'two terminal messages');
+  t.eq(world.actions(tab.id), [], 'the click does not run after the stop');
+  t.eq(world.terminals(id).map((m) => m.reason), ['user_stopped'], 'one terminal message');
 });
 
 // ---- scenarios: delivery ---------------------------------------------------
@@ -256,7 +256,7 @@ scenario('the task rides in the system prompt and the first turn is "Begin."', {
   // shape, while it holds no user message), so the other two shapes open their
   // second request with the assistant's tool call.
   t.eq(second.turns[0].role, world.provider === 'xai' ? 'user' : 'assistant', 'who opens the second request');
-  t.eq(first.toolNames.length, 57, 'all 57 registry tools are declared');
+  t.eq(first.toolNames.length, 59, 'all 59 registry tools are declared');
   t.ok(first.toolNames.includes('report_progress') && first.toolNames.includes('trigger'), 'including narration and trigger tools');
 });
 

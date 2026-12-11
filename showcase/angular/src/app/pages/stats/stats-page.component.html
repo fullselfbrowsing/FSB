@@ -17,30 +17,30 @@
       </header>
 
       <div class="stats-headline-row">
-        @if (isViewRenderable) {
-          <div class="stats-tab-metrics" role="status" aria-live="polite" i18n-aria-label="@@stats.tabMetrics.aria" aria-label="Current tab metrics">
+        @if (isViewRenderable || viewState.kind === 'loading') {
+          <div class="stats-tab-metrics" [class.metrics-pending]="!isViewRenderable" role="status" aria-live="polite" i18n-aria-label="@@stats.tabMetrics.aria" aria-label="Current tab metrics">
             @for (metric of tabMetrics; track trackByMetric($index, metric)) {
               <span class="headline-cell"><strong>{{ metric.value }}</strong> <span>{{ metric.label }}</span></span>
             }
           </div>
         }
         <div class="stats-fsb-summary">
-          @if (hasFsbHeadlineSnapshot) {
-            <div class="stats-headline" role="status" aria-live="polite"
+          @if (hasFsbHeadlineSnapshot || headlinePending) {
+            <div class="stats-headline" [class.metrics-pending]="headlinePending" role="status" aria-live="polite"
                  aria-label="FSB aggregate metrics"
                  i18n-aria-label="@@SHOWCASE_STATS_FSB_HEADLINE_ARIA">
-              @if (isFsbActiveSnapshotCurrent) {
+              @if (isFsbActiveSnapshotCurrent || headlinePending) {
                 <span class="headline-cell">
                   <strong>{{ formattedFsbActive }}</strong>
                   <span i18n="@@SHOWCASE_STATS_FSB_HEADLINE_ACTIVE">active right now</span>
                 </span>
               }
-              @if (hasFsbAggregateSnapshot) {
+              @if (hasFsbAggregateSnapshot || headlinePending) {
                 <span class="headline-cell">
                   <strong>{{ formattedFsbTotal }}</strong>
                   <span i18n="@@SHOWCASE_STATS_FSB_HEADLINE_TOTAL">users (365d)</span>
                 </span>
-                @if (hasFsbAgentDaysSinceActiveV2) {
+                @if (hasFsbAgentDaysSinceActiveV2 || headlinePending) {
                   <span class="headline-cell">
                     <strong>{{ formattedFsbAgentDays }}</strong>
                     <span i18n="@@SHOWCASE_STATS_FSB_HEADLINE_AGENT_DAYS">Agent-days</span>
@@ -64,10 +64,27 @@
         }
         @if (isViewRenderable) {
           <div class="chart-mount" [class.chart-mount-hidden]="selectedView === 'fsb-active-now'">
-            <canvas #chartCanvas role="img" [attr.aria-label]="chartAriaLabel"
-                    [attr.aria-describedby]="accessibleChartData.length ? 'stats-chart-data' : null">
-              <span>{{ chartAriaLabel }}</span>
-            </canvas>
+            @if (selectedView === 'fsb-popular-mcp' && popularLegend.length) {
+              <ul class="client-legend" aria-hidden="true" (mouseleave)="highlightSlice(null)">
+                @for (item of popularLegend; track item.label) {
+                  <li class="client-legend-item" [style.--client-color]="item.color" (mouseenter)="highlightSlice(item.index)">
+                    @if (item.mask) {
+                      <span class="client-legend-glyph" [style.--client-logo]="item.mask"></span>
+                    } @else {
+                      <span class="client-legend-initial">{{ item.initial }}</span>
+                    }
+                    <span class="client-legend-name">{{ item.label }}</span>
+                    <strong class="client-legend-value">{{ item.value }}</strong>
+                  </li>
+                }
+              </ul>
+            }
+            <div class="chart-canvas-box">
+              <canvas #chartCanvas role="img" [attr.aria-label]="chartAriaLabel"
+                      [attr.aria-describedby]="accessibleChartData.length ? 'stats-chart-data' : null">
+                <span>{{ chartAriaLabel }}</span>
+              </canvas>
+            </div>
             @if (accessibleChartData.length) {
               <div id="stats-chart-data" class="sr-only">
                 <p>{{ chartAriaLabel }}</p>

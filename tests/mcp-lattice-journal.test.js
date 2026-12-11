@@ -1509,6 +1509,13 @@ test('terminal replay heads cannot be reopened or replaced', async () => {
       nextStep: 1, finishedAt: 1_800_000_003_000, steps: [attempt]
     }), false);
     assert.equal((await journal.materializeReplayRun(replayId)).status, status);
+    const replay = require('../extension/utils/lattice-replay.js');
+    const outcome = await replay.getTerminalReplayOutcome(replayId);
+    assert.equal(outcome.status, status);
+    assert.equal(outcome.finishedAt, 1_800_000_002_000);
+    assert.equal(outcome.actionCount, 1);
+    assert.equal(Object.hasOwn(outcome, 'previousReceiptCid'), false);
+    assert.equal(Object.hasOwn(outcome, 'steps'), false);
   }
 });
 

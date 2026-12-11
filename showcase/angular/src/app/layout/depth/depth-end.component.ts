@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, NgZone, OnDestroy, ViewChild, afterNextRender, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
+import { FOOTER_POSTS } from '../../core/blog/blog-posts';
 import { APP_VERSION } from '../../core/seo/version';
 import { LanguagePickerComponent } from '../language-picker/language-picker.component';
 import { DepthSway, createDepthSway } from './depth-sway';
@@ -19,6 +20,7 @@ import { DepthSway, createDepthSway } from './depth-sway';
 })
 export class DepthEndComponent implements OnDestroy {
   readonly appVersion = APP_VERSION;
+  readonly footerPosts = FOOTER_POSTS;
 
   @ViewChild('end', { static: true }) private readonly end?: ElementRef<HTMLElement>;
   private readonly zone = inject(NgZone);

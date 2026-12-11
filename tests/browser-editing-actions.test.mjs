@@ -40,11 +40,12 @@ async function evaluate(ws, expression) {
   return result.result?.value;
 }
 
-async function openFixture(name) {
+async function openFixture(name, fixture = new URL(`./fixtures/${name}`, import.meta.url).href) {
   const profile = mkdtempSync(join(tmpdir(), 'fsb-browser-actions-'));
-  const fixture = new URL(`./fixtures/${name}`, import.meta.url).href;
+  // The mock keychain keeps macOS from showing a "Keychain Not Found" dialog
+  // when the suite runs with HOME pointed at a temporary folder.
   const child = spawn(chrome, [
-    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--use-mock-keychain',
     '--remote-debugging-port=0', '--enable-unsafe-extension-debugging', `--user-data-dir=${profile}`, fixture
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   let launchError, launchStderr = '';
@@ -120,6 +121,213 @@ async function openFixture(name) {
     throw error;
   }
 }
+
+// Exercise the shipped kit in Chrome so the checks include browser-initiated
+// stylesheet, nested-frame and CSS image requests during parsing and replay.
+test('recording playback enforces the asset switch across snapshots and mutations', { skip: !chrome }, async t => {
+  const requests = [];
+  const server = createServer((req, res) => {
+    if (req.url === '/playback') {
+      res.setHeader('Content-Type', 'text/html');
+      res.end('<main></main>');
+      return;
+    }
+    requests.push(req.url);
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.url.endsWith('.css')) {
+      res.setHeader('Content-Type', 'text/css');
+      res.end('body { background-image: url(sheet-image.png) }');
+    } else {
+      res.end();
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const fixture = await openFixture('playback', `http://127.0.0.1:${server.address().port}/playback`);
+  try {
+    const kit = readFileSync(new URL('../extension/dist/ui/recording-player-kit.js', import.meta.url), 'utf8');
+    await evaluate(fixture.ws, kit);
+    async function exercise(loadAssets) {
+      const base = location.origin + (loadAssets ? '/on/' : '/off/');
+      const { STREAM, createPlayer } = globalThis.FsbRecordingPlayerKit;
+      const container = document.querySelector('main');
+      const payload = {
+        streamSessionId: 'test', snapshotId: 1, stylesheets: [base + 'main.css'],
+        html: '<div id="box">Recorded text</div><iframe></iframe>', nodeIds: ['box', 'frame'],
+        inlineStyles: [
+          '@import url(' + base + 'import.css);',
+          '@font-face { font-family: replay; src: url(' + base + 'text.woff2) } #box { font-family: replay; color: rgb(1, 2, 3) }',
+        ],
+        frames: [{ kind: 'same-origin', frameNid: 'frame', html: '<p>Nested text</p>', stylesheets: [base + 'nested.css'] }],
+      };
+      const recording = [
+        { t: 0, type: STREAM.SNAPSHOT, payload },
+        { t: 10, type: STREAM.MUTATIONS, payload: {
+          streamSessionId: 'test', snapshotId: 1,
+          mutations: [{ op: 'attr', nid: 'box', attr: 'style', val: 'background-image: url(' + base + 'mutation.png)' }],
+        } },
+        { t: 20, type: STREAM.SNAPSHOT, payload: { ...payload, snapshotId: 2, stylesheets: [base + 'seek.css'] } },
+      ];
+      const player = createPlayer({ container, recording, loadAssets, inert: true });
+      try {
+        await player.seek(0);
+        const doc = container.querySelector('iframe').contentDocument;
+        const color = doc.defaultView.getComputedStyle(doc.querySelector('#box')).color;
+        const embedded = new doc.defaultView.Image();
+        embedded.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+        await embedded.decode();
+        await player.seek(10);
+        const style = doc.querySelector('#box').style.backgroundImage;
+        const wait = () => new Promise(resolve => setTimeout(resolve, 100));
+        const nested = doc.querySelector('iframe');
+        for (let i = 0; i < 20 && !nested.contentDocument?.querySelector('p'); i++) await wait();
+        const text = nested.contentDocument?.querySelector('p')?.textContent;
+        await wait();
+        await player.seek(20);
+        await wait();
+        return { color, style, text, embeddedWidth: embedded.naturalWidth };
+      } finally {
+        player.destroy();
+      }
+    }
+    for (const enabled of [false, true]) {
+      const output = await evaluate(fixture.ws, `(${exercise})(${enabled})`);
+      assert.equal(output.color, 'rgb(1, 2, 3)');
+      assert.equal(output.embeddedWidth, 1);
+      assert.equal(output.text, 'Nested text');
+      assert.match(output.style, /mutation\.png/);
+    }
+    assert.deepEqual(requests.filter(url => url.startsWith('/off/')), []);
+    for (const url of ['main.css', 'import.css', 'text.woff2', 'nested.css', 'sheet-image.png', 'mutation.png', 'seek.css']) {
+      assert.ok(requests.includes('/on/' + url), 'asset-enabled playback fetched ' + url);
+    }
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('recording playback recovers once per keyframe during forward clock updates', { skip: !chrome }, async () => {
+  const url = new URL('../extension/ui/recording-player.html', import.meta.url).href;
+  const fixture = await openFixture('recording-player.html', url);
+  async function play() {
+    const { STREAM, createPlayer } = FsbRecordingPlayerKit;
+    const identity = { streamSessionId: 'recovery', snapshotId: 1 };
+    const recording = [{ t: 0, type: STREAM.SNAPSHOT, payload: {
+      ...identity, html: '<main></main>', nodeIds: ['current']
+    } }];
+    for (const t of [100, 200, 300]) {
+      recording.push({ t, type: STREAM.MUTATIONS, payload: {
+        ...identity, mutations: [
+          ...['one', 'two', 'three'].map(nid => ({ op: 'text', nid, text: '' })),
+          { op: 'text', nid: 'current', text: String(t) }
+        ]
+      } });
+    }
+    const container = document.body.appendChild(document.createElement('div'));
+    const player = createPlayer({ container, recording });
+    let loads = 0;
+    player.on('loaded', () => loads++);
+    try {
+      for (const t of [0, 100, 200, 300]) await player.seek(t);
+      return { loads, text: container.querySelector('iframe').contentDocument.body.textContent };
+    } finally {
+      player.destroy();
+    }
+  }
+  try {
+    assert.deepEqual(await evaluate(fixture.ws, '(' + play + ')()'), { loads: 2, text: '300' });
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('recording playback advances while a stylesheet is pending, failed, or superseded', { skip: !chrome }, async t => {
+  const sheets = new Map();
+  const server = createServer((req, res) => {
+    const { pathname } = new URL(req.url, 'http://localhost');
+    if (pathname.startsWith('/held-')) {
+      sheets.set(pathname, res);
+      return;
+    }
+    if (/^\/(?:ui|shared|utils|dist\/ui)\/[\w.-]+\.(?:js|css|html)$/.test(pathname)) {
+      const file = new URL('../extension' + pathname, import.meta.url);
+      if (existsSync(file)) {
+        res.setHeader('Content-Type', pathname.endsWith('.js') ? 'text/javascript' : pathname.endsWith('.css') ? 'text/css' : 'text/html');
+        res.end(readFileSync(file));
+        return;
+      }
+    }
+    res.writeHead(404).end();
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const url = 'http://127.0.0.1:' + server.address().port + '/ui/recording-player.html?session=held';
+  const fixture = await openFixture('recording-player', url);
+  const read = expression => evaluate(fixture.ws, expression);
+  async function until(expression) {
+    for (let i = 0; i < 120; i++) {
+      if (await read(expression)) return;
+      await sleep(50);
+    }
+    assert.fail('Timed out waiting for ' + expression);
+  }
+  async function seed() {
+    const store = FsbPageRecordingStore;
+    await store.createRecording({ id: 'asset', historySessionId: 'held', startedAt: 0 });
+    await store.upsertTrack('asset', { trackId: 'A', startedAt: 0 });
+    const events = [];
+    const { SNAPSHOT, MUTATIONS, SCROLL } = FsbRecordingPlayerKit.STREAM;
+    for (let i = 0; i < 4; i++) {
+      const base = { streamSessionId: 'A', snapshotId: i + 1 };
+      events.push({ t: i * 10000, type: SNAPSHOT, payload: {
+        ...base, viewportWidth: 800, viewportHeight: 500, nodeIds: ['target'],
+        html: '<main style="height:3000px">Snapshot ' + i + '</main>',
+        stylesheets: i ? [location.origin + '/held-' + i + '.css'] : []
+      } });
+      events.push({ t: i * 10000 + 300, type: MUTATIONS, payload: {
+        ...base, mutations: [{ op: 'text', nid: 'target', text: 'Updated ' + i }]
+      } });
+      events.push({ t: i * 10000 + 400, type: SCROLL, payload: { ...base, scrollX: 0, scrollY: 75 } });
+    }
+    events.push({ t: 40000, type: SCROLL, payload: { streamSessionId: 'A', snapshotId: 4, scrollY: 75 } });
+    await store.appendChunks('asset', [{ trackId: 'A', seq: 0, segment: 0, keyframe: true, events }]);
+    await store.finishRecording('asset', 40000);
+    localStorage.setItem('fsb-player-speed', '1');
+  }
+  try {
+    await read('(' + seed + ')()');
+    await cdp(fixture.ws, 'Page.reload');
+    await until('document.querySelector("#rpPlay")?.disabled === false');
+    await read(`window.scrub = ms => { rpScrub.value = ms; rpScrub.dispatchEvent(new Event('input')); };
+      window.mirror = () => document.querySelector('.rp-track:not([hidden]) iframe').contentDocument;`);
+    for (const i of [1, 2, 3]) {
+      await read('scrub(' + (i * 10000) + '); rpPlay.click()');
+      await until(`mirror()?.body?.textContent === 'Updated ${i}' && mirror().defaultView.scrollY === 75 &&
+        Number(rpScrub.value) > ${i * 10000 + 400}`);
+      await read('rpPlay.click()');
+      assert.equal(await read("getComputedStyle(document.querySelector('.rp-track')).visibility"), 'visible');
+      const sheet = sheets.get('/held-' + i + '.css');
+      assert.ok(sheet, 'the recorded stylesheet was requested');
+      if (i === 3) {
+        await read('scrub(0)');
+        await until("mirror()?.body?.textContent === 'Snapshot 0'");
+      }
+      sheet.writeHead(i === 2 ? 404 : 200, { 'Content-Type': 'text/css' }).end('main { color: rgb(9, 8, 7) }');
+      await until("mirror()?.readyState === 'complete'");
+      if (i === 3) {
+        assert.equal(await read('rpScrub.value'), '0');
+        assert.equal(await read('mirror().body.textContent'), 'Snapshot 0');
+      } else {
+        assert.equal(await read('mirror().body.textContent'), 'Updated ' + i);
+        assert.equal(await read('mirror().defaultView.scrollY'), 75);
+        if (i === 1) await until("mirror().defaultView.getComputedStyle(mirror().querySelector('main')).color === 'rgb(9, 8, 7)'");
+      }
+    }
+  } finally {
+    for (const response of sheets.values()) if (!response.writableEnded) response.end();
+    await fixture.close();
+  }
+});
 
 // Runs the extension's CDP text path against the fixture tab: the injected
 // target lookup goes through Runtime.evaluate, Input commands over the socket.
@@ -1195,5 +1403,184 @@ test('MV3 public navigation recovers owned tabs before and after keyboard input'
     await new Promise(resolve => server.close(resolve));
     await fixture.close();
     rmSync(extensionDir, { recursive: true, force: true });
+  }
+});
+
+// Pointer capture, popover stacking and centered width transitions require a
+// real browser. Only the extension storage and Stop message are simulated.
+test('the live pill docks at six positions and saves only completed user drags', { skip: !chrome }, async () => {
+  const url = 'data:text/html,' + encodeURIComponent('<title>pill-placement</title><button>Page control</button>');
+  const { ws, close } = await openFixture('pill-placement', url);
+  const read = file => readFileSync(new URL('../extension/' + file, import.meta.url), 'utf8');
+  const mouse = (type, x, y) => cdp(ws, 'Input.dispatchMouseEvent', {
+    type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1
+  });
+  try {
+    await cdp(ws, 'Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await evaluate(ws, `
+      window.FSB = { _modules: {}, logger: console };
+      const writes = [], messages = [];
+      let initial, changed;
+      window.chrome = {
+        storage: {
+          onChanged: { addListener(listener) { changed = listener; } },
+          local: {
+            get: () => new Promise(resolve => { initial = resolve; }),
+            async set({ fsbPillPosition }) {
+              writes.push(fsbPillPosition);
+              changed({ fsbPillPosition: { newValue: fsbPillPosition } }, 'local');
+            }
+          }
+        },
+        runtime: { sendMessage(message) { messages.push(message.action); } }
+      };
+      function choose(value) { changed({ fsbPillPosition: { newValue: value } }, 'local'); }
+      ${read('utils/pill-position.js')}
+      ${read('content/pill-placement.js')}
+      ${read('content/visual-feedback.js')}
+      const pill = FSB.progressOverlay;
+      pill.create();
+      pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Checking the page' }, stoppable: true });
+      const { area, dock, preview } = pill.placement;
+    `);
+    assert.equal(await evaluate(ws, 'area.hidden'), true, 'first paint waits for storage');
+    await evaluate(ws, "choose('bottom-center'); initial({ fsbPillPosition: 'top-left' });");
+    assert.equal(await evaluate(ws, 'pill.placement.position'), 'bottom-center', 'a late initial read cannot undo a change');
+
+    const rect = () => evaluate(ws, 'dock.getBoundingClientRect().toJSON()');
+    for (const position of ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right']) {
+      await evaluate(ws, `choose(${JSON.stringify(position)})`);
+      const r = await rect();
+      const a = await evaluate(ws, 'area.getBoundingClientRect().toJSON()');
+      const [edge, side] = position.split('-');
+      assert.ok(Math.abs(r[edge] - a[edge]) < 1, position);
+      const dx = side === 'center' ? r.left + r.width / 2 - a.left - a.width / 2 : r[side] - a[side];
+      assert.ok(Math.abs(dx) < 1, position);
+    }
+    await evaluate(ws, "area.style.setProperty('--pill-left', '74px'); choose('top-center');");
+    const centered = await rect();
+    const viewportWidth = await evaluate(ws, 'document.documentElement.clientWidth');
+    assert.ok(Math.abs(centered.left + centered.width / 2 - viewportWidth / 2) < 1, 'uneven safe insets keep the viewport midpoint');
+    await evaluate(ws, "area.style.removeProperty('--pill-left');");
+    await evaluate(ws, "choose('broken');");
+    assert.equal(await evaluate(ws, 'pill.placement.position'), 'top-right');
+
+    const r = await rect();
+    const x = r.x + 12, y = r.y + 16;
+    await mouse('mousePressed', x, y);
+    await mouse('mouseMoved', x - 5, y);
+    assert.equal(await evaluate(ws, 'preview.hidden'), true);
+    await mouse('mouseMoved', x - 6, y);
+    assert.equal(await evaluate(ws, 'preview.hidden'), false);
+    await cdp(ws, 'Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await mouse('mouseReleased', x - 6, y);
+    assert.deepEqual(await evaluate(ws, 'writes'), []);
+
+    await mouse('mousePressed', x, y);
+    await mouse('mouseMoved', 20, r.bottom + 55);
+    await evaluate(ws, 'pill.show()');
+    const bottom = await evaluate(ws, 'innerHeight - 24');
+    await mouse('mouseReleased', 18, bottom);
+    assert.deepEqual(await evaluate(ws, 'writes'), ['bottom-left']);
+    assert.equal(await evaluate(ws, 'preview.hidden'), true);
+
+    const stopBounds = () => evaluate(ws, `(() => {
+      const button = pill.shadow.querySelector('.pl-stop').getBoundingClientRect();
+      const body = pill.shadow.querySelector('.pl-body').getBoundingClientRect();
+      return {
+        button: button.toJSON(),
+        fits: button.top >= body.top && button.bottom <= body.bottom
+          && button.left >= body.left && button.right <= body.right
+      };
+    })()`);
+    const expanded = await stopBounds();
+    assert.ok(expanded.fits && expanded.button.width >= 44 && expanded.button.height >= 44,
+      'the expanded pill keeps the full Stop target inside its body');
+    await evaluate(ws, 'pill._folded = true; pill._render();');
+    const { button: stop, fits } = await stopBounds();
+    assert.ok(fits && stop.width >= 44 && stop.height >= 44,
+      'the folded pill keeps the full Stop target inside its body');
+    await mouse('mousePressed', stop.x + stop.width / 2, stop.y + stop.height / 2);
+    await mouse('mouseReleased', stop.x + stop.width / 2, stop.y + stop.height / 2);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['stopAutomation']);
+    assert.deepEqual(await evaluate(ws, 'writes'), ['bottom-left']);
+
+    // Use the service worker's actual routing wrapper around a native click
+    // at Stop's coordinates. The document under the pill should receive it.
+    const background = read('background.js');
+    const start = background.indexOf('async function withPagePointerInput(');
+    const end = background.indexOf('async function runLegacyCdpMessageWithLease(', start);
+    const route = vm.runInNewContext(background.slice(start, end) + '\nwithPagePointerInput', {
+      chrome: { scripting: { executeScript: async ({ func, args }) => [{
+        documentId: 'fixture', result: await evaluate(ws, `(${func})(...${JSON.stringify(args)})`)
+      }] } }
+    });
+    await evaluate(ws, `
+      const pageButton = document.querySelector('button');
+      pageButton.style.cssText = 'position:fixed;inset:0;width:100%;height:100%';
+      let pageClicks = 0;
+      pageButton.addEventListener('click', () => pageClicks++);
+    `);
+    await route(1, 'cdpClickAt', async () => {
+      await mouse('mousePressed', stop.x + stop.width / 2, stop.y + stop.height / 2);
+      await mouse('mouseReleased', stop.x + stop.width / 2, stop.y + stop.height / 2);
+    });
+    assert.equal(await evaluate(ws, 'pageClicks'), 1);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['stopAutomation']);
+    await assert.rejects(route(1, 'cdpDrag', async () => { throw new Error('interrupted'); }), /interrupted/);
+    assert.equal(await evaluate(ws, 'getComputedStyle(dock).pointerEvents'), 'auto');
+
+    await cdp(ws, 'Emulation.setDeviceMetricsOverride', { width: 240, height: 600, deviceScaleFactor: 1, mobile: false });
+    await evaluate(ws, `
+      pill.update({
+        lifecycle: 'running', phase: 'acting', clientLabel: 'Antigravity',
+        display: { detail: 'Checking a narrow page' }, stoppable: true
+      });
+    `);
+    const narrow = await stopBounds();
+    assert.ok(narrow.fits && narrow.button.width >= 44 && narrow.button.height >= 44,
+      'the Stop target remains fully visible beside a long name in a narrow viewport');
+  } finally {
+    await close();
+  }
+});
+
+test('the viewport glow follows reduced motion while it is visible', { skip: !chrome }, async () => {
+  const url = 'data:text/html,' + encodeURIComponent('<title>viewport-glow-motion</title><main>Test page</main>');
+  const { ws, close } = await openFixture('viewport-glow-motion', url);
+  const motion = value => cdp(ws, 'Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value }]
+  });
+  const snapshot = () => evaluate(ws, `new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve({
+      running: glow._rafId !== null,
+      bead: Object.values(glow._bars).map(bar => bar.style.opacity === '0' ? '' : bar.style.background)
+    })));
+  })`);
+  try {
+    await motion('reduce');
+    await evaluate(ws, `
+      window.FSB = { _modules: {}, logger: console };
+      ${readFileSync(new URL('../extension/content/visual-feedback.js', import.meta.url), 'utf8')}
+      const glow = FSB.viewportGlow;
+      glow.show('acting');
+    `);
+    const still = await snapshot();
+    assert.equal(still.running, false, 'opening with reduced motion schedules no animation');
+    assert.ok(still.bead.some(Boolean), 'the static glow still shows a bead');
+    assert.deepEqual(await snapshot(), still);
+
+    await motion('no-preference');
+    const moving = await snapshot();
+    assert.equal(moving.running, true, 'animation resumes when normal motion is enabled');
+    assert.notDeepEqual((await snapshot()).bead, moving.bead);
+
+    await motion('reduce');
+    assert.deepEqual(await snapshot(), still, 'turning on reduced motion stops the active animation');
+    await evaluate(ws, 'glow.destroy();');
+    await motion('no-preference');
+    assert.equal(await evaluate(ws, 'glow._rafId'), null, 'a dismissed glow cannot resume');
+  } finally {
+    await close();
   }
 });

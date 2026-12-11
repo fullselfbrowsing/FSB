@@ -2,23 +2,21 @@ const path = require('path');
 const http = require('http');
 const express = require('express');
 const cors = require('cors');
-const { URL } = require('url');
 const Database = require('better-sqlite3');
-const { WebSocketServer } = require('ws');
 
 // Load environment variables
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const { initializeDatabase } = require('./src/db/schema');
 const Queries = require('./src/db/queries');
-const authMiddleware = require('./src/middleware/auth');
-const createAuthRouter = require('./src/routes/auth');
-const createPairRouter = require('./src/routes/pair');
-const { setupWSHandler } = require('./src/ws/handler');
-const { RELAY_PER_MESSAGE_LIMIT_BYTES } = require('./src/ws/phantomstream-relay-compat');
+const { attachLegacyRelaySink, createRetiredDashboardRouter } = require('./src/ws/legacy-relay-sink');
 const { createAcceptLanguageMiddleware } = require('./src/middleware/accept-language');
 const { createLegacyHtmlRedirectHandler } = require('./src/middleware/legacy-html-redirects');
-const { createShowcaseRouteFallback } = require('./src/middleware/showcase-route-fallback');
+const {
+  createShowcaseRouteFallback,
+  splitLocaleFromPath,
+  withoutTrailingSlash,
+} = require('./src/middleware/showcase-route-fallback');
 const { createStaticCachePolicy } = require('./src/middleware/static-cache-policy');
 const { createGlobalJsonParser } = require('./src/middleware/global-json-parser');
 const { loadJevConfig } = require('./src/jev/config');
@@ -48,10 +46,9 @@ app.disable('x-powered-by');
 // CSP keeps 'unsafe-inline' for scripts/styles because the showcase ships
 // inline JSON-LD scripts (per page), an inline theme-bootstrap script in
 // index.html, and Angular's component-scoped <style> emissions. Nonces are
-// not viable without per-request server rendering. The only outside host left
-// is unpkg, for the dashboard's lazy-loaded html5-qrcode/lz-string scripts:
-// the icon fonts (Font Awesome, Phosphor) and the capability logos are served
-// from this origin, so styles, fonts and images need no CDN allowance.
+// not viable without per-request server rendering. The icon fonts (Font
+// Awesome, Phosphor) and the capability logos are served from this origin, so
+// scripts, styles, fonts and images need no CDN allowance.
 // NOTE: script-src-attr is intentionally NOT set to 'none' here. Angular 20
 // emits the lazy-CSS pattern `<link rel="stylesheet" media="print"
 // onload="this.media='all'">` for the global styles bundle; setting
@@ -65,8 +62,12 @@ app.disable('x-powered-by');
 // showcase/server/src/telemetry/github-poller.js (quick task 260516-7l5).
 const SHOWCASE_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://unpkg.com",
+  "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
+  // The FSB wordmark's F and S are data: fonts (angular/src/styles/fsb-wordmark.css). Dropping
+  // data: turns the logo into the system font with no error anywhere, so
+  // tests/fsb-wordmark-parity.test.js checks it. Third-party font hosts stay refused; that is
+  // why the site never loads Poppins from Google Fonts.
   "font-src 'self' data:",
   // i.ytimg.com is the /about YouTube thumbnails.
   "img-src 'self' data: blob: https://i.ytimg.com",
@@ -91,7 +92,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
-  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), interest-cohort=()');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), interest-cohort=()');
   res.setHeader('Content-Security-Policy', SHOWCASE_CSP);
   next();
 });
@@ -99,8 +100,7 @@ app.use((req, res, next) => {
 // Middleware
 app.use(cors({
   origin: true,
-  credentials: true,
-  exposedHeaders: ['X-FSB-Hash-Key']
+  credentials: true
 }));
 app.use(createGlobalJsonParser());
 
@@ -116,12 +116,12 @@ app.use((req, res, next) => {
   next();
 });
 
-// Routes - auth (no middleware required for register)
-app.use('/api/auth', createAuthRouter(queries));
-
-// Routes - protected (require hash key)
-const auth = authMiddleware(queries);
-app.use('/api/pair', createPairRouter(queries, auth));
+// The Live Dashboard's hash-key and pairing endpoints, retired after v0.9.95.
+// Old installs still call them, so they answer 410 Gone with a JSON body,
+// except that register hands out a throwaway key so a keyless old install can
+// open a quiet relay socket instead of retrying (see src/ws/legacy-relay-sink.js).
+app.use('/api/auth', createRetiredDashboardRouter({ issueThrowawayKeys: true }));
+app.use('/api/pair', createRetiredDashboardRouter());
 
 // Phase 273 / INGEST-01..13 -- anonymous telemetry ingest (PUBLIC, no auth).
 // Mount order: AFTER trust-proxy line (top of file), AFTER existing routes
@@ -167,11 +167,32 @@ if (!staticPath) {
   console.warn('[server] No showcase build found at', publicPath, 'or', angularDistPath, '- run `npm --prefix showcase/angular run build` first.');
 }
 
+const NON_SOURCE_LOCALE_SUBPATHS = LOCALES
+  .filter(function(loc) { return loc !== SOURCE_LOCALE; })
+  .map(function(loc) { return LOCALE_SUBPATHS[loc]; })
+  .filter(Boolean);
+
+// Retired pages: /<page>, /<page>/ and /<page>.html go to the home page, and
+// /<locale>/<page> to that locale's home. The target depends only on the path,
+// so the redirect is permanent; the bare / still applies the locale cookie and
+// Accept-Language. Paths that merely start with a page's name (/dashboards,
+// /agents-x) are not matched.
+//   /dashboard  the Live Dashboard, retired.
+//   /agents     merged into the home page, which now opens with its intro, its
+//               agents and its get-started section. Shipped extensions still
+//               link here (onboarding, the control panel's MCP guide).
+const RETIRED_PAGE_ROUTES = new Set(['/dashboard', '/dashboard.html', '/agents', '/agents.html']);
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const { localeSubPath, routeWithinLocale } = splitLocaleFromPath(req.path, NON_SOURCE_LOCALE_SUBPATHS);
+  if (!RETIRED_PAGE_ROUTES.has(withoutTrailingSlash(routeWithinLocale))) return next();
+  res.redirect(301, localeSubPath ? `/${localeSubPath}` : '/');
+});
+
 // Legacy .html redirects (per D-05)
 const htmlRedirects = {
   '/index.html': '/',
   '/about.html': '/about',
-  '/dashboard.html': '/dashboard',
   '/privacy.html': '/privacy',
   '/support.html': '/support',
 };
@@ -190,42 +211,10 @@ app.use(createAcceptLanguageMiddleware({
   cookieName: 'fsb-locale',
 }));
 
-if (staticPath) {
-  const staticCacheControlFor = createStaticCachePolicy({
-    staticRoot: staticPath,
-    localeSubpaths: LOCALES.filter(l => l !== SOURCE_LOCALE).map(l => LOCALE_SUBPATHS[l]).filter(Boolean),
-  });
-  app.use(express.static(staticPath, {
-    maxAge: 0,
-    etag: true,
-    // Phase 216 SRV-01 / D-09: disable trailing-slash directory redirect so /about
-    // does NOT 301 to /about/ before our custom middleware can serve about/index.html.
-    // The custom middleware below handles marketing routes explicitly via path.join.
-    redirect: false,
-    // Content-hashed bundles are kept forever, pages and fixed-name scripts are
-    // checked on every load, crawler files for an hour: see static-cache-policy.js.
-    setHeaders: function(res, filePath) {
-      const cacheControl = staticCacheControlFor(filePath);
-      if (cacheControl) res.setHeader('Cache-Control', cacheControl);
-    }
-  }));
-}
-
-// Phase 216 SRV-01 / SRV-02 / D-09 / D-10 + locale-aware extension (2026-05-21):
-// Prefer per-route prerendered HTML for marketing routes; whitelist exact-match
-// client-shell routes (/dashboard, /stats, /legal) for Angular's dedicated
-// index.csr.html shell; fall through to a 404 otherwise. Client routes must not
-// receive the prerendered root index.html because it contains the Home DOM and
-// metadata. The fallback middleware also canonicalizes trailing slashes and
-// attaches X-Robots-Tag to private/noindex client routes.
-//
-// Locale extension: requests like /es/agents must serve public/es/agents/index.html.
-// express.static({ redirect: false }) intentionally suppresses directory
-// redirects. Locale splitting lets one whitelist handle every locale uniformly.
+// Match public page aliases before static files can serve duplicate documents.
 const marketingRoutes = new Set([
   '/',
   '/about',
-  '/agents',
   '/privacy',
   '/release-notes',
   '/support',
@@ -233,22 +222,23 @@ const marketingRoutes = new Set([
   '/concierge',
   '/phantom-stream',
   '/prometheus',
-  '/sitemaps'
+  '/sitemaps',
+  '/blog',
+  '/blog/fsb-is-mit',
+  '/blog/claude-code-real-chrome',
+  '/blog/action-receipts',
+  '/blog/webwright-real-sessions',
+  '/blog/why-fsb-runs-in-chrome',
+  '/blog/grok-bot-benchmark'
 ]);
 const clientShellRoutes = new Set([
-  '/dashboard',
   '/stats',
   '/legal'
 ]);
 const noIndexClientRoutes = new Set([
-  '/dashboard',
   '/stats',
   '/legal'
 ]);
-const NON_SOURCE_LOCALE_SUBPATHS = LOCALES
-  .filter(function(loc) { return loc !== SOURCE_LOCALE; })
-  .map(function(loc) { return LOCALE_SUBPATHS[loc]; })
-  .filter(Boolean);
 
 app.use(createShowcaseRouteFallback({
   staticPath,
@@ -258,6 +248,27 @@ app.use(createShowcaseRouteFallback({
   noIndexClientRoutes,
 }));
 
+if (staticPath) {
+  const staticCacheControlFor = createStaticCachePolicy({
+    staticRoot: staticPath,
+    localeSubpaths: LOCALES.filter(l => l !== SOURCE_LOCALE).map(l => LOCALE_SUBPATHS[l]).filter(Boolean),
+  });
+  app.use(express.static(staticPath, {
+    maxAge: 0,
+    etag: true,
+    // Page routes own directory indexes and their canonical redirects.
+    index: false,
+    redirect: false,
+    // Content-hashed bundles are kept forever, pages and fixed-name scripts are
+    // checked on every load, crawler files for an hour: see static-cache-policy.js.
+    setHeaders: function(res, filePath) {
+      if (path.basename(filePath) === 'index.csr.html') res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      const cacheControl = staticCacheControlFor(filePath);
+      if (cacheControl) res.setHeader('Cache-Control', cacheControl);
+    }
+  }));
+}
+
 // Localized 404. Without this, unmatched paths reach Express's finalhandler,
 // which emits an unstyled English "Cannot GET /x" to every reader regardless of
 // locale. The copy lives here rather than in the XLIFF catalog because this
@@ -266,6 +277,8 @@ const NOT_FOUND_COPY = {
   'en': { title: 'Page not found', home: 'Go to the home page' },
   'es': { title: 'Página no encontrada', home: 'Ir a la página de inicio' },
   'de': { title: 'Seite nicht gefunden', home: 'Zur Startseite' },
+  'pt-BR': { title: 'Página não encontrada', home: 'Ir para a página inicial' },
+  'id': { title: 'Halaman tidak ditemukan', home: 'Buka beranda' },
   'ru': { title: 'Страница не найдена', home: 'На главную' },
   'ja': { title: 'ページが見つかりません', home: 'ホームページへ移動' },
   'ko': { title: '페이지를 찾을 수 없습니다', home: '홈페이지로 이동' },
@@ -314,61 +327,14 @@ app.use((err, req, res, _next) => {
   res.status(500).json({ error: 'Internal server error' });
 });
 
-// Create HTTP server and WebSocket server
+// Create the HTTP server. Its only upgrade handler is the legacy relay sink,
+// which holds old installs' dashboard sockets open and refuses everything else.
 const server = http.createServer(app);
-const wss = new WebSocketServer({
-  noServer: true,
-  maxPayload: RELAY_PER_MESSAGE_LIMIT_BYTES + 1024
-});
-
-// Set up WS message handling
-setupWSHandler(wss);
-
-// WebSocket upgrade handler - authenticate via query params
-server.on('upgrade', (request, socket, head) => {
-  try {
-    const url = new URL(request.url, `http://${request.headers.host}`);
-
-    // Only accept upgrades on /ws path
-    if (url.pathname !== '/ws') {
-      socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
-      socket.destroy();
-      return;
-    }
-
-    const hashKey = url.searchParams.get('key');
-    const role = url.searchParams.get('role') || 'dashboard';
-
-    if (!hashKey) {
-      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
-      socket.destroy();
-      return;
-    }
-
-    // Validate hash key
-    const keyRecord = queries.validateHashKey(hashKey);
-    if (!keyRecord) {
-      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
-      socket.destroy();
-      return;
-    }
-
-    // Upgrade the connection
-    wss.handleUpgrade(request, socket, head, (ws) => {
-      wss.emit('connection', ws, request, { hashKey, role });
-    });
-  } catch (err) {
-    console.error('WebSocket upgrade error:', err.message);
-    socket.write('HTTP/1.1 500 Internal Server Error\r\n\r\n');
-    socket.destroy();
-  }
-});
+const legacyRelaySink = attachLegacyRelaySink(server);
 
 // Start server
 server.listen(PORT, () => {
   console.log(`[FSB Server] Running on http://localhost:${PORT}`);
-  console.log(`[FSB Server] Dashboard: http://localhost:${PORT}/dashboard`);
-  console.log(`[FSB Server] WebSocket: ws://localhost:${PORT}/ws`);
   console.log(`[FSB Server] Database: ${DB_PATH}`);
 });
 
@@ -389,7 +355,7 @@ process.on('SIGINT', () => {
   console.log('\n[FSB Server] Shutting down...');
   clearInterval(housekeeperInterval);
   clearInterval(githubPollerInterval);
-  wss.close();
+  legacyRelaySink.close();
   server.close();
   db.close();
   process.exit(0);
@@ -398,7 +364,7 @@ process.on('SIGINT', () => {
 process.on('SIGTERM', () => {
   clearInterval(housekeeperInterval);
   clearInterval(githubPollerInterval);
-  wss.close();
+  legacyRelaySink.close();
   server.close();
   db.close();
   process.exit(0);

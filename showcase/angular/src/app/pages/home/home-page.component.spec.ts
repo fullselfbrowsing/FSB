@@ -1,11 +1,12 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
 import {
-  ENG_ORDER,
-  type EngMode,
+  HomePageComponent,
   buildLeaderboardRows,
   buildLeaderboardTicks,
   detectBrowserIconClass,
   fanOffset,
-  nextEngMode,
 } from './home-page.component';
 
 /* Verbatim real-world user agents. CHROME_DESKTOP is shared by Chrome, Brave and
@@ -244,27 +245,50 @@ describe('detectBrowserIconClass', () => {
   });
 });
 
-describe('nextEngMode', () => {
-  it('advances MCP to Agent CLI to your own key', () => {
-    expect(nextEngMode('mcp')).toBe('cli');
-    expect(nextEngMode('cli')).toBe('byok');
+/* Home is the merged Home and Agents page: the agents intro, your agents, the
+   leaderboard, works with all, native APIs, get started and the site index. */
+describe('HomePageComponent', () => {
+  async function render(): Promise<{ el: HTMLElement; component: HomePageComponent; destroy: () => void }> {
+    await TestBed.configureTestingModule({ imports: [HomePageComponent], providers: [provideRouter([])] }).compileComponents();
+    const fixture = TestBed.createComponent(HomePageComponent);
+    fixture.detectChanges();
+    return { el: fixture.nativeElement as HTMLElement, component: fixture.componentInstance, destroy: () => fixture.destroy() };
+  }
+
+  it('lays out the seven planes in the merged order', async () => {
+    const { el, component, destroy } = await render();
+    expect(el.querySelectorAll('.fsb-depth-layer').length).toBe(7);
+    expect(component.rail.map((item) => item.label))
+      .toEqual(['Intro', 'Your agents', 'Benchmark', 'Works with all', 'Native APIs', 'Get started', 'Index']);
+    const planes = Array.from(el.querySelectorAll('.fsb-depth-layer'));
+    expect(planes[0].querySelector('section.agents-hero h1')?.textContent?.trim()).toBe('Give your agent a real browser.');
+    expect(planes[1].querySelector('section#works-with')).not.toBeNull();
+    expect(planes[2].querySelector('section#features')).not.toBeNull();
+    expect(planes[3].querySelector('.install-widget')).not.toBeNull();
+    expect(planes[4].querySelector('section#capabilities')).not.toBeNull();
+    expect(planes[5].querySelector('section.agents-cta')).not.toBeNull();
+    expect(planes[6].querySelector('app-depth-end')).not.toBeNull();
+    // The dot grid sits behind the leaderboard, now the third plane.
+    expect(el.querySelector('[data-depth-ambient]')?.getAttribute('data-depth-ambient')).toBe('2,2');
+    destroy();
   });
 
-  it('wraps from the last mode back to MCP', () => {
-    expect(nextEngMode('byok')).toBe('mcp');
+  it('sends the intro and get-started buttons to the store, the source and ClawHub, never to /agents', async () => {
+    const { el, component, destroy } = await render();
+    const intro = Array.from(el.querySelectorAll<HTMLAnchorElement>('.agents-hero-actions a'));
+    expect(intro.map((a) => a.getAttribute('href'))).toEqual([component.storeUrl, '/about']);
+    const cta = Array.from(el.querySelectorAll<HTMLAnchorElement>('.agents-cta-actions a'));
+    expect(cta.map((a) => a.getAttribute('href')))
+      .toEqual([component.storeUrl, component.githubRepo, 'https://clawhub.ai/lakshmanturlapati/full-selfbrowsing']);
+    expect(el.querySelector('a[href="/agents"], a[href$="/agents"]')).toBeNull();
+    destroy();
   });
 
-  /* The rotation must visit every panel exactly once per lap, otherwise one of the
-     three ways to run FSB would never be shown. */
-  it('visits every mode once per lap and returns to the start', () => {
-    const seen: EngMode[] = [];
-    let mode = ENG_ORDER[0];
-    for (let i = 0; i < ENG_ORDER.length; i++) {
-      seen.push(mode);
-      mode = nextEngMode(mode);
-    }
-    expect(seen).toEqual([...ENG_ORDER]);
-    expect(mode).toBe(ENG_ORDER[0]);
+  it('sizes the badge name box to the name on screen', async () => {
+    const { el, component, destroy } = await render();
+    const name = el.querySelector<HTMLElement>('.agents-hero-morph')!;
+    expect(name.style.getPropertyValue('--n')).toBe(String(component.currentToken.length));
+    destroy();
   });
 });
 

@@ -31,6 +31,7 @@
   for (const name of methods) {
     const original = proto[name];
     if (!original) continue;
+    const capturesStyle = styleMethods.has(name);
     proto[name] = function () {
       window.__canvasCallCount++;
       if (window.__canvasCallLog.length < MAX_LOG) {
@@ -39,7 +40,7 @@
           args.push(typeof arguments[i] === 'object' ? '[object]' : arguments[i]);
         }
         const entry = { m: name, a: args };
-        if (styleMethods.has(name)) {
+        if (capturesStyle) {
           entry.fs = this.fillStyle;
           entry.ss = this.strokeStyle;
           entry.f = this.font;
@@ -175,7 +176,7 @@
         if (px !== undefined) { minX = Math.min(minX, px); maxX = Math.max(maxX, px); }
         if (py !== undefined) { minY = Math.min(minY, py); maxY = Math.max(maxY, py); }
       }
-      return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY };
+      return { minX, minY, maxX, maxY };
     }
 
     function bboxOverlap(a, b, margin) {
@@ -184,21 +185,22 @@
     }
 
     // Cluster paths whose bounding boxes overlap (within 15px margin)
+    const pathBounds = contentPaths.map(pathBBox);
     const clusters = [];
     const used = new Set();
     for (let i = 0; i < contentPaths.length; i++) {
       if (used.has(i)) continue;
       const cluster = [i];
       used.add(i);
-      const bbox = pathBBox(contentPaths[i]);
+      const bbox = pathBounds[i];
       if (!isFinite(bbox.minX)) continue; // skip degenerate paths
-      let merged = { ...bbox };
+      const merged = { ...bbox };
       let changed = true;
       while (changed) {
         changed = false;
         for (let j = 0; j < contentPaths.length; j++) {
           if (used.has(j)) continue;
-          const jBox = pathBBox(contentPaths[j]);
+          const jBox = pathBounds[j];
           if (!isFinite(jBox.minX)) continue;
           if (bboxOverlap(merged, jBox, 15)) {
             cluster.push(j);

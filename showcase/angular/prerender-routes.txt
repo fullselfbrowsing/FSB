@@ -1,6 +1,5 @@
 /
 /about
-/agents
 /privacy
 /support
 /concierge

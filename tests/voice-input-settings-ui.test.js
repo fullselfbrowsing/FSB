@@ -110,12 +110,13 @@ function test(name, fn) {
   tests.push({ name, fn });
 }
 
-test('Advanced Settings markup and options persistence use a default-on feature switch', () => {
+test('Advanced Settings markup and options persistence use a default-off feature switch', () => {
   const privacyHeading = html.indexOf('Privacy &amp; Developer');
   const voiceCard = html.indexOf('id="voiceInputSettings"');
   const developerCard = html.indexOf('<!-- Developer Card -->');
   assert.ok(privacyHeading !== -1 && privacyHeading < voiceCard && voiceCard < developerCard);
-  assert.match(html, /id="voiceInputEnabled" checked/);
+  assert.match(html, /<input type="checkbox" id="voiceInputEnabled">/);
+  assert.match(html, /OpenAI Whisper\. Default off\.<\/span>/);
   assert.match(html, /id="voiceInputPermissionStatus"/);
   assert.match(html, /id="voiceInputPermissionAction"/);
   assert.match(html, /id="voiceInputChromeSettings"/);
@@ -129,11 +130,14 @@ test('Advanced Settings markup and options persistence use a default-on feature 
   assert.ok(providerToggle !== -1 && providerToggle < advancedSection,
     'the Whisper provider toggle remains in API Configuration');
 
-  assert.match(optionsSource, /voiceInputEnabled\s*:\s*true/);
+  assert.match(optionsSource, /voiceInputEnabled\s*:\s*false/);
+  assert.doesNotMatch(optionsSource, /voiceInputEnabled\s*:\s*true/);
   assert.match(optionsSource, /elements\.voiceInputEnabled\s*=\s*document\.getElementById\('voiceInputEnabled'\)/);
   assert.match(optionsSource, /elements\.voiceInputEnabled,[\s\S]{0,180}formInputs\.forEach/);
+  assert.match(optionsSource, /const voiceInputEnabled = settings\.voiceInputEnabled === true;/);
   assert.match(optionsSource, /elements\.voiceInputEnabled\.checked\s*=\s*voiceInputEnabled/);
-  assert.match(optionsSource, /voiceInputEnabled\s*:\s*elements\.voiceInputEnabled\?\.checked\s*\?\?\s*true/);
+  assert.match(optionsSource, /voiceInputEnabled\s*:\s*elements\.voiceInputEnabled\?\.checked\s*\?\?\s*false/);
+  assert.match(optionsSource, /voiceInputEnabled: \(value, deps\) => \{\s*const enabled = value === true;/);
   assert.match(optionsSource, /function discardChanges\(\)[\s\S]{0,100}loadSettings\(\)/);
   assert.match(optionsSource, /handleSavedChange\(\s*previousVoiceInputEnabled,\s*settings\.voiceInputEnabled/);
 });
@@ -198,6 +202,58 @@ test('only a saved off-to-on transition automatically opens permission setup', a
   await granted.controller.init();
   assert.strictEqual(await granted.controller.handleSavedChange(false, true), false);
   assert.strictEqual(granted.tabsOpened.length, 0, 'an existing grant must not prompt again');
+});
+
+test('an update resets the old saved default to off once, then keeps the user\'s choice', async () => {
+  const background = fs.readFileSync(path.join(root, 'extension/background.js'), 'utf8');
+  const start = background.indexOf("const VOICE_INPUT_DEFAULT_OFF_MARKER = 'voiceInputDefaultOffApplied';");
+  const end = background.indexOf('\n}', background.indexOf('async function applyVoiceInputDefaultOff() {', start)) + 2;
+  assert.ok(start !== -1 && end > start, 'applyVoiceInputDefaultOff is defined after its marker key');
+
+  function run(store, { failGet = false } = {}) {
+    const warnings = [];
+    const ctx = vm.createContext({
+      chrome: {
+        storage: {
+          local: {
+            async get(key) {
+              if (failGet) throw new Error('storage unavailable');
+              return key in store ? { [key]: store[key] } : {};
+            },
+            async set(values) { Object.assign(store, values); }
+          }
+        }
+      },
+      console: { warn: (...args) => warnings.push(args.join(' ')) }
+    });
+    vm.runInContext(background.slice(start, end) + '\nthis.__apply = applyVoiceInputDefaultOff;', ctx);
+    return ctx.__apply().then(() => warnings);
+  }
+
+  const updated = { voiceInputEnabled: true, sttProvider: 'browser' };
+  await run(updated);
+  assert.deepStrictEqual(updated,
+    { voiceInputEnabled: false, sttProvider: 'browser', voiceInputDefaultOffApplied: true },
+    'a saved true from the old default is reset to off');
+
+  updated.voiceInputEnabled = true;
+  await run(updated);
+  assert.strictEqual(updated.voiceInputEnabled, true, 'a later choice to turn it on is kept');
+
+  const fresh = {};
+  await run(fresh);
+  assert.deepStrictEqual(fresh, { voiceInputEnabled: false, voiceInputDefaultOffApplied: true });
+
+  const broken = { voiceInputEnabled: true };
+  const warnings = await run(broken, { failGet: true });
+  assert.strictEqual(broken.voiceInputEnabled, true);
+  assert.strictEqual(warnings.length, 1, 'a storage failure is logged, not thrown');
+
+  const listenerStart = background.indexOf('chrome.runtime.onInstalled.addListener(async (details) => {');
+  const listener = background.slice(listenerStart, background.indexOf('\n});', listenerStart));
+  assert.match(listener, /await clearRetiredSiteMapData\(\);\s*await applyVoiceInputDefaultOff\(\);/,
+    'onInstalled applies it on every install and update');
+  assert.strictEqual((background.match(/await applyVoiceInputDefaultOff\(\);/g) || []).length, 1);
 });
 
 (async () => {

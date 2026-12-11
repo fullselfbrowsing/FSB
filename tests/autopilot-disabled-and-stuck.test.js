@@ -357,11 +357,9 @@ test('#157 cdpScrollAt reads the position after the tick, only when asked', () =
   const probeAt = block.indexOf('fsbWheelPositionProbe');
   const detachAt = block.indexOf('.detach({ tabId })', probeAt);
   assert(wheelAt > 0 && gateAt > wheelAt && probeAt > gateAt && detachAt > probeAt, 'wheel -> gate -> probe -> detach order');
-
-  // Remote control drives cdpScrollAt directly and must not pay for the probe.
-  const wsClient = fs.readFileSync(path.join(__dirname, '../extension/ws/ws-client.js'), 'utf8');
-  const remote = wsClient.slice(wsClient.indexOf("tool: 'cdpScrollAt'"), wsClient.indexOf("tool: 'cdpScrollAt'") + 200);
-  assert.doesNotMatch(remote, /reportPosition/);
+  // Remote control, which drove cdpScrollAt without the probe, left with the
+  // Live Dashboard (extension/ws/ws-client.js is gone).
+  assert.equal(fs.existsSync(path.join(__dirname, '../extension/ws/ws-client.js')), false);
 });
 
 test('#157 repeats are still caught when only the free-text reason changes or the page stops moving', async () => {

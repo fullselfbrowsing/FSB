@@ -1,0 +1,15 @@
+{
+  "command": "npx -y fsb-mcp-server@latest install",
+  "rotationMs": 1800,
+  "transitionMs": 560,
+  "clients": [
+    {"id": "claude-code", "name": "Claude Code", "logo": "claude.svg", "flag": "--claude-code"},
+    {"id": "claude-desktop", "name": "Claude Desktop", "logo": "claude.svg", "flag": "--claude-desktop"},
+    {"id": "cursor", "name": "Cursor", "logo": "cursor.svg", "flag": "--cursor"},
+    {"id": "vscode", "name": "VS Code", "logo": "vscode.svg", "flag": "--vscode"},
+    {"id": "antigravity", "name": "Antigravity", "logo": "antigravity.svg", "flag": "--antigravity"},
+    {"id": "codex", "name": "Codex", "logo": "openai.svg", "flag": "--codex"},
+    {"id": "opencode", "name": "OpenCode", "logo": "opencode.svg", "flag": "--opencode"},
+    {"id": "cline", "name": "Cline", "logo": "cline.svg", "flag": "--cline"}
+  ]
+}

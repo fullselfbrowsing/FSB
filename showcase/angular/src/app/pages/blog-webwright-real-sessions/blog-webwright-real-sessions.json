@@ -1,0 +1,18 @@
+{
+  "published": "2026-12-02",
+  "readingMinutes": 4,
+  "sources": {
+    "primary": "https://www.microsoft.com/en-us/research/articles/webwright-a-terminal-is-all-you-need-for-web-agents/",
+    "coverage": "https://ai-engineering-trend.medium.com/microsoft-open-sources-webwright-browser-agents-finally-escape-the-guess-the-next-click-dead-end-f80c236c9da4",
+    "project": "https://github.com/microsoft/CUAWright",
+    "license": "https://github.com/microsoft/CUAWright/blob/main/LICENSE",
+    "fsb": "https://github.com/fullselfbrowsing/FSB/blob/79e3da0fe/mcp/README.md#architecture"
+  },
+  "rows": [
+    "browser",
+    "signins",
+    "model",
+    "state",
+    "work"
+  ]
+}

@@ -277,7 +277,6 @@
 
   async function proceed(run) {
     const { session, options } = run;
-    try { if (typeof options.broadcastDashboardProgress === 'function') options.broadcastDashboardProgress(session); } catch (_error) { /* presentation only */ }
     if (!run.stopped() && session.tabId !== run.persistedTab && typeof options.persistSession === 'function') {
       run.persistedTab = session.tabId;
       await options.persistSession(run.sessionId, session);

@@ -350,7 +350,11 @@ function commitPunchcardLocal(commits) {
       !src.includes('fsbSummaryStatusTitle'),
     'FSB aggregate metrics / Live status pill remains visible');
   check('stats FSB summary: stale active snapshots are not labelled right now',
-    /@if\s*\(isFsbActiveSnapshotCurrent\)[\s\S]*SHOWCASE_STATS_FSB_HEADLINE_ACTIVE/.test(html),
+    // While the first snapshot loads, the localized pills reserve space but stay hidden.
+    html.includes('[class.metrics-pending]="headlinePending"') &&
+      /\.metrics-pending\s*\{\s*visibility:\s*hidden;/.test(scss) &&
+      src.includes("this.sourceStates['fsb-headline'].kind === 'loading' && !this.latestFsbHeadline") &&
+      /@if\s*\(isFsbActiveSnapshotCurrent \|\| headlinePending\)[\s\S]*SHOWCASE_STATS_FSB_HEADLINE_ACTIVE/.test(html),
     'active-right-now copy is not gated on a current active snapshot');
   check('stats FSB metrics: averages use reporting users',
     src.includes('avg_agents_per_reporting_user') &&
@@ -435,6 +439,28 @@ function commitPunchcardLocal(commits) {
   check('sitemaps globe: module-scope PRNG removed',
     !/^const random = createSeededRandom/m.test(ssrc),
     'module-scope createSeededRandom(719) still draws counts at module load');
+}
+
+// Every MCP client the telemetry server accepts needs a mark and colour on the
+// Popular chart; a client added to the allowlist alone would render unbranded.
+{
+  const TELEMETRY_ROUTE_PATH = path.join(__dirname, '..', 'showcase/server/src/routes/telemetry.js');
+  const CLIENT_BRAND_PATH = path.join(__dirname, '..', 'showcase/angular/src/app/core/stats/client-brand.ts');
+  const routeSrc = fs.readFileSync(TELEMETRY_ROUTE_PATH, 'utf8');
+  const brandSrc = fs.readFileSync(CLIENT_BRAND_PATH, 'utf8');
+  const allowBlock = /const MCP_CLIENT_ALLOWLIST = new Set\(\[([\s\S]*?)\]\);/.exec(routeSrc);
+  const brandBlock = /export const CLIENT_BRANDS[^=]*=\s*\{([\s\S]*?)\n\};/.exec(brandSrc);
+  const allowed = allowBlock
+    ? [...allowBlock[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).filter((label) => label !== 'unknown')
+    : [];
+  const branded = brandBlock
+    ? [...brandBlock[1].matchAll(/^\s*(?:'([^']+)'|([A-Za-z]+)):\s*\{/gm)].map((m) => m[1] || m[2])
+    : [];
+  const missing = allowed.filter((label) => !branded.includes(label));
+  const extra = branded.filter((label) => !allowed.includes(label));
+  check('client brands: every allowlisted MCP client has a CLIENT_BRANDS entry and no stale ones remain',
+    allowed.length > 0 && branded.length > 0 && missing.length === 0 && extra.length === 0,
+    `missing=${JSON.stringify(missing)} extra=${JSON.stringify(extra)} allowed=${allowed.length} branded=${branded.length}`);
 }
 
 console.log(`\n=== stats-chart-overhaul results: ${passed} passed, ${failed} failed ===`);

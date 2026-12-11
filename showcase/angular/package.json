@@ -1,6 +1,6 @@
 {
   "name": "showcase-angular",
-  "version": "0.9.96",
+  "version": "0.9.99",
   "private": true,
   "scripts": {
     "ng": "ng",

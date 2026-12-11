@@ -4,9 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-i18n="copy_7ec33c22aa">FSB - Control Panel</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css" integrity="sha512-Kc323vGBEqzTmouAECnVceyQqyqdsSiqLQISBL29aUW4U/M7pSPA/gEUZQqv1cwx4OnYxTxve5UMg5GT6L4JJg==" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="../assets/onboarding/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="../shared/fsb-ui-core.css">
   <link rel="stylesheet" href="options.css">
+  <!-- Load platform capabilities before the UI initializes. -->
+  <script src="../utils/platform-adapter.js"></script>
   <script src="../lib/chart.min.js"></script>
 </head>
 <body>
@@ -48,17 +50,9 @@
               <i class="fas fa-key"></i>
               <span data-i18n="panel_8ad747d05c">API Configuration</span>
             </li>
-            <li class="nav-item" data-section="sync">
-              <i class="fas fa-sync-alt"></i>
-              <span><span data-i18n="panel_8d261a372f">Sync</span> <span class="feature-badge beta" data-i18n="panel_703390318b">Beta</span></span>
-            </li>
-            <li class="nav-item" data-section="passwords">
-              <i class="fas fa-lock"></i>
-              <span><span data-i18n="panel_be146b37a0">Passwords</span> <span class="feature-badge beta" data-i18n="panel_703390318b">Beta</span></span>
-            </li>
-            <li class="nav-item" data-section="payments">
-              <i class="fas fa-credit-card"></i>
-              <span><span data-i18n="panel_632e1c5839">Payments</span> <span class="feature-badge beta" data-i18n="panel_703390318b">Beta</span></span>
+            <li class="nav-item" data-section="vault">
+              <i class="fas fa-vault"></i>
+              <span><span data-i18n="panel_5d55c415e3">Vault</span> <span class="feature-badge beta" data-i18n="panel_703390318b">Beta</span></span>
             </li>
             <li class="nav-item" data-section="advanced">
               <i class="fas fa-sliders-h"></i>
@@ -314,39 +308,6 @@
                 </div>
               </div>
 
-              <!-- CAPTCHA Solver -->
-              <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-color);">
-                <h3 style="margin-bottom: 12px;" data-i18n="panel_e1461bf33a">CAPTCHA Solver</h3>
-                <p class="captcha-reassurance"><i class="fas fa-circle-check" aria-hidden="true"></i><span data-i18n="panel_1a3a4b99db">Users haven't reported a single instance of FSB being detected as a bot and interrupting their workflow. That said, not every day is sunshine. This is here for when one isn't.</span></p>
-                <div class="toggle-grid single">
-                  <label class="modern-toggle">
-                    <input type="checkbox" id="captchaSolverEnabled">
-                    <span class="toggle-track">
-                      <span class="toggle-thumb"></span>
-                    </span>
-                    <div class="toggle-content">
-                      <span class="toggle-label" data-i18n="panel_2909841c62">Enable CAPTCHA Solving</span>
-                      <span class="toggle-desc" data-i18n="panel_1955b2ec44">Use 2Captcha service to solve reCAPTCHA v2, hCaptcha, and Cloudflare Turnstile challenges</span>
-                    </div>
-                  </label>
-                </div>
-
-                <div id="captchaSolverConfig" style="display: none; margin-top: var(--space-lg);">
-                  <div class="form-group">
-                    <label for="captchaApiKey" data-i18n="panel_5ac544cb2f">2Captcha API Key</label>
-                    <div class="input-with-button">
-                      <input type="password" id="captchaApiKey" placeholder="Enter your 2Captcha API key" class="form-input" data-i18n-attr="placeholder:copy_ec8571e74c">
-                      <button type="button" class="input-btn" id="toggleCaptchaApiKey" title="Toggle visibility">
-                        <i class="fas fa-eye"></i>
-                      </button>
-                    </div>
-                    <div class="form-help">
-                      <span data-i18n="panel_a003f76423">Sign up at</span> <a href="https://2captcha.com?from=fsb" target="_blank">2captcha.com</a><span data-i18n="panel_1a187ac034">, add balance, then copy your API key from the dashboard. Solves reCAPTCHA v2, hCaptcha, and Turnstile.</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
               </div>
 
               <div id="agentProviderDetails" hidden>
@@ -430,7 +391,8 @@
           <!-- Settings Grid -->
           <div class="advanced-settings-grid">
 
-            <div class="adv-sub"><i class="fas fa-palette"></i><span data-i18n="panel_3907fa7f80">Appearance</span><span class="adv-sub-rule"></span></div>
+            <div class="adv-sub"><i class="fas fa-palette"></i><span id="advSubAppearance" data-i18n="panel_3907fa7f80">Appearance</span><span class="adv-sub-rule"></span></div>
+            <div class="adv-group" role="group" aria-labelledby="advSubAppearance">
             <div class="settings-card">
               <div class="settings-card-header">
                 <div class="settings-card-icon"><i class="fas fa-palette"></i></div>
@@ -440,12 +402,14 @@
                 </div>
               </div>
               <div class="settings-card-content">
-                <div class="site-graph-detail-toggle theme-mode-toggle" id="themeModeToggle" role="radiogroup" aria-label="Theme" data-i18n-attr="aria-label:panel_efb52e7172">
-                  <button type="button" class="detail-btn active" data-theme-mode="system" role="radio" aria-checked="true" data-i18n="panel_6725e7bbcd">System</button>
-                  <button type="button" class="detail-btn" data-theme-mode="dark" role="radio" aria-checked="false" data-i18n="panel_60acc53f13">Dark</button>
-                  <button type="button" class="detail-btn" data-theme-mode="light" role="radio" aria-checked="false" data-i18n="panel_dbcd5e7bb7">Light</button>
+                <div class="adv-inline">
+                  <div class="site-graph-detail-toggle theme-mode-toggle" id="themeModeToggle" role="radiogroup" aria-label="Theme" data-i18n-attr="aria-label:panel_efb52e7172">
+                    <button type="button" class="detail-btn active" data-theme-mode="system" role="radio" aria-checked="true" data-i18n="panel_6725e7bbcd">System</button>
+                    <button type="button" class="detail-btn" data-theme-mode="dark" role="radio" aria-checked="false" data-i18n="panel_60acc53f13">Dark</button>
+                    <button type="button" class="detail-btn" data-theme-mode="light" role="radio" aria-checked="false" data-i18n="panel_dbcd5e7bb7">Light</button>
+                  </div>
+                  <div class="setting-hint" data-i18n="panel_1b0daa3cbf">System follows your operating system appearance. Default: System.</div>
                 </div>
-                <div class="setting-hint" data-i18n="panel_1b0daa3cbf">System follows your operating system appearance. Default: System.</div>
               </div>
             </div>
             <div class="settings-card">
@@ -457,13 +421,17 @@
                 </div>
               </div>
               <div class="settings-card-content">
-                <select id="fsbUiLocaleSelect" class="form-select" translate="no" aria-describedby="fsbLocaleNote"></select>
-                <div class="setting-hint" id="fsbLocaleNote" data-i18n="lang_extensions_page">The name on chrome://extensions follows the browser language.</div>
+                <div class="adv-inline">
+                  <select id="fsbUiLocaleSelect" class="form-select" translate="no" aria-describedby="fsbLocaleNote"></select>
+                  <div class="setting-hint" id="fsbLocaleNote" data-i18n="lang_extensions_page">The name on chrome://extensions follows the browser language.</div>
+                </div>
               </div>
             </div>
-            <div class="adv-sub"><i class="fas fa-gauge-high"></i><span data-i18n="panel_0c2634ded4">Execution &amp; Limits</span><span class="adv-sub-rule"></span></div>
+            </div><!-- /.adv-group -->
+            <div class="adv-sub"><i class="fas fa-gauge-high"></i><span id="advSubExecution" data-i18n="panel_0c2634ded4">Execution &amp; Limits</span><span class="adv-sub-rule"></span></div>
+            <div class="adv-group" role="group" aria-labelledby="advSubExecution">
             <!-- Automation Limits Card -->
-            <div class="settings-card">
+            <div class="settings-card" data-builtin-ai>
               <div class="settings-card-header">
                 <div class="settings-card-icon">
                   <i class="fas fa-repeat"></i>
@@ -501,7 +469,7 @@
                 </div>
               </div>
               <div class="settings-card-content">
-                <div class="setting-item">
+                <div class="setting-item" data-builtin-ai>
                   <div class="setting-label">
                     <span data-i18n="panel_f239d1c5e2">Element Limit</span>
                     <div class="fsb-stepper" data-min="500" data-max="5000" data-step="500">
@@ -517,14 +485,14 @@
                   <div class="setting-label">
                     <span data-i18n="panel_44551744d4">Element Cache Size</span>
                     <span class="setting-value-display" id="elementCacheSizeDisplay">200</span>
+                    <select id="elementCacheSizePreset" class="form-select">
+                      <option value="50" data-i18n="panel_bc63ff6878">50 (Minimal - simple pages)</option>
+                      <option value="100" data-i18n="panel_6e13b13acc">100 (Light - standard pages)</option>
+                      <option value="200" selected data-i18n="panel_f5e5f028c7">200 (Standard - recommended)</option>
+                      <option value="500" data-i18n="panel_51a4656787">500 (Heavy - complex SPAs)</option>
+                      <option value="custom" data-i18n="panel_b497c0b77d">Custom...</option>
+                    </select>
                   </div>
-                  <select id="elementCacheSizePreset" class="form-select">
-                    <option value="50" data-i18n="panel_bc63ff6878">50 (Minimal - simple pages)</option>
-                    <option value="100" data-i18n="panel_6e13b13acc">100 (Light - standard pages)</option>
-                    <option value="200" selected data-i18n="panel_f5e5f028c7">200 (Standard - recommended)</option>
-                    <option value="500" data-i18n="panel_51a4656787">500 (Heavy - complex SPAs)</option>
-                    <option value="custom" data-i18n="panel_b497c0b77d">Custom...</option>
-                  </select>
                   <div class="fsb-stepper" id="elementCacheSizeCustomWrap" data-min="10" data-max="1000" data-step="10" style="display: none; margin-top: 8px;">
                     <button type="button" class="fsb-stepper__btn fsb-stepper__btn--dec" aria-label="Decrease element cache size" data-i18n-attr="aria-label:copy_8418bb6be8"><i class="fas fa-minus"></i></button>
                     <input type="text" inputmode="numeric" class="fsb-stepper__input" id="elementCacheSizeCustom" value="200">
@@ -617,7 +585,9 @@
               </div>
             </div>
 
-            <div class="adv-sub"><i class="fas fa-wand-magic-sparkles"></i><span data-i18n="panel_4f6e909317">Automation Behavior</span><span class="adv-sub-rule"></span></div>
+            </div><!-- /.adv-group -->
+            <div class="adv-sub"><i class="fas fa-wand-magic-sparkles"></i><span id="advSubBehavior" data-i18n="panel_4f6e909317">Automation Behavior</span><span class="adv-sub-rule"></span></div>
+            <div class="adv-group" role="group" aria-labelledby="advSubBehavior">
             <!-- Phase 245 D-07: Action Change Reports global toggle (default ON) -->
             <div class="settings-card">
               <div class="settings-card-header">
@@ -645,7 +615,7 @@
               </div>
             </div>
 
-            <div class="settings-card full-width" id="mcpSessionReplaySettings">
+            <div class="settings-card" id="mcpSessionReplaySettings">
               <div class="settings-card-header">
                 <div class="settings-card-icon">
                   <i class="fas fa-clock-rotate-left"></i>
@@ -669,6 +639,18 @@
                   </label>
                 </div>
                 <div class="setting-item">
+                  <label class="modern-toggle">
+                    <input type="checkbox" id="fsbPageRecordingEnabled" checked>
+                    <span class="toggle-track">
+                      <span class="toggle-thumb"></span>
+                    </span>
+                    <div class="toggle-content">
+                      <span class="toggle-label" data-i18n="panel_e1cebde35d">Record pages for video playback</span>
+                      <span class="toggle-desc" data-i18n="panel_7ee9d4b56e">Records the pages an MCP agent or Autopilot acts on, on this device only, so you can watch a session later without running it again. Passwords and fields that look like secrets are masked. A recording is deleted with its session.</span>
+                    </div>
+                  </label>
+                </div>
+                <div class="setting-item">
                   <div class="setting-label">
                     <span data-i18n="panel_8c338dcb22">MCP replay retention (days)</span>
                     <div class="fsb-stepper" data-min="1" data-max="365" data-step="1">
@@ -683,7 +665,7 @@
             </div>
 
             <!-- Performance Card -->
-            <div class="settings-card full-width">
+            <div class="settings-card">
               <div class="settings-card-header">
                 <div class="settings-card-icon perf">
                   <i class="fas fa-bolt"></i>
@@ -695,7 +677,7 @@
               </div>
               <div class="settings-card-content">
                 <div class="toggle-grid">
-                  <label class="modern-toggle">
+                  <label class="modern-toggle" data-builtin-ai>
                     <input type="checkbox" id="domOptimization" checked>
                     <span class="toggle-track">
                       <span class="toggle-thumb"></span>
@@ -706,7 +688,7 @@
                     </div>
                   </label>
 
-                  <label class="modern-toggle">
+                  <label class="modern-toggle" data-builtin-ai>
                     <input type="checkbox" id="prioritizeViewport" checked>
                     <span class="toggle-track">
                       <span class="toggle-thumb"></span>
@@ -717,23 +699,12 @@
                     </div>
                   </label>
 
-                  <label class="modern-toggle">
-                    <input type="checkbox" id="autoRefineSiteMaps" checked>
-                    <span class="toggle-track">
-                      <span class="toggle-thumb"></span>
-                    </span>
-                    <div class="toggle-content">
-                      <span class="toggle-label" data-i18n="panel_56cb122532">AI Site Map Refinement</span>
-                      <span class="toggle-desc" data-i18n="panel_bbabb56b4f">Automatically refine site maps with AI for navigation strategies and workflow detection</span>
-                    </div>
-                  </label>
-
                 </div>
               </div>
             </div>
 
             <!-- Visual Feedback Card -->
-            <div class="settings-card full-width">
+            <div class="settings-card">
               <div class="settings-card-header">
                 <div class="settings-card-icon visual">
                   <i class="fas fa-eye"></i>
@@ -755,7 +726,7 @@
                       <span class="toggle-desc" data-i18n="panel_525c3926bb">Show a pulsing glow around elements while actions are being performed</span>
                     </div>
                   </label>
-                  <label class="modern-toggle">
+                  <label class="modern-toggle" data-builtin-ai>
                     <input type="checkbox" id="showSidepanelProgress">
                     <span class="toggle-track">
                       <span class="toggle-thumb"></span>
@@ -766,11 +737,54 @@
                     </div>
                   </label>
                 </div>
+                <fieldset class="pill-position-picker" id="pillPositionPicker" aria-describedby="pillPositionHint">
+                  <legend data-i18n="pill_position_label">Pill position</legend>
+                  <p id="pillPositionHint" class="setting-hint" data-i18n="pill_position_hint">Choose a position for every site, or drag the pill during a run.</p>
+                  <div class="pill-position-browser">
+                    <div class="pill-position-toolbar" aria-hidden="true"></div>
+                    <div class="pill-position-slots">
+                        <label class="pill-position-slot" title="Top left" data-i18n-attr="title:pill_position_top_left">
+                          <input type="radio" name="fsbPillPosition" value="top-left">
+                          <span class="pill-position-marker" aria-hidden="true"><span class="pill-position-dot"></span></span>
+                          <span class="visually-hidden" data-i18n="pill_position_top_left">Top left</span>
+                        </label>
+                        <label class="pill-position-slot" title="Top center" data-i18n-attr="title:pill_position_top_center">
+                          <input type="radio" name="fsbPillPosition" value="top-center">
+                          <span class="pill-position-marker" aria-hidden="true"><span class="pill-position-dot"></span></span>
+                          <span class="visually-hidden" data-i18n="pill_position_top_center">Top center</span>
+                        </label>
+                        <label class="pill-position-slot" title="Top right" data-i18n-attr="title:pill_position_top_right">
+                          <input type="radio" name="fsbPillPosition" value="top-right" checked>
+                          <span class="pill-position-marker" aria-hidden="true"><span class="pill-position-dot"></span></span>
+                          <span class="visually-hidden" data-i18n="pill_position_top_right">Top right</span>
+                        </label>
+                        <label class="pill-position-slot" title="Bottom left" data-i18n-attr="title:pill_position_bottom_left">
+                          <input type="radio" name="fsbPillPosition" value="bottom-left">
+                          <span class="pill-position-marker" aria-hidden="true"><span class="pill-position-dot"></span></span>
+                          <span class="visually-hidden" data-i18n="pill_position_bottom_left">Bottom left</span>
+                        </label>
+                        <label class="pill-position-slot" title="Bottom center" data-i18n-attr="title:pill_position_bottom_center">
+                          <input type="radio" name="fsbPillPosition" value="bottom-center">
+                          <span class="pill-position-marker" aria-hidden="true"><span class="pill-position-dot"></span></span>
+                          <span class="visually-hidden" data-i18n="pill_position_bottom_center">Bottom center</span>
+                        </label>
+                        <label class="pill-position-slot" title="Bottom right" data-i18n-attr="title:pill_position_bottom_right">
+                          <input type="radio" name="fsbPillPosition" value="bottom-right">
+                          <span class="pill-position-marker" aria-hidden="true"><span class="pill-position-dot"></span></span>
+                          <span class="visually-hidden" data-i18n="pill_position_bottom_right">Bottom right</span>
+                        </label>
+                    </div>
+                  </div>
+                  <output class="pill-position-caption" data-i18n="pill_position_top_right">Top right</output>
+                  <p class="pill-position-error" role="alert" data-i18n="pill_position_error" hidden>Could not save the pill position. Try again.</p>
+                </fieldset>
               </div>
             </div>
 
-            <div class="adv-sub"><i class="fas fa-user-shield"></i><span data-i18n="panel_915c0ef81c">Privacy &amp; Developer</span><span class="adv-sub-rule"></span></div>
-            <div class="settings-card full-width" id="voiceInputSettings">
+            </div><!-- /.adv-group -->
+            <div class="adv-sub"><i class="fas fa-user-shield"></i><span id="advSubPrivacy" data-i18n="panel_915c0ef81c">Privacy &amp; Developer</span><span class="adv-sub-rule"></span></div>
+            <div class="adv-group" role="group" aria-labelledby="advSubPrivacy">
+            <div class="settings-card" id="voiceInputSettings" data-builtin-ai>
               <div class="settings-card-header">
                 <div class="settings-card-icon">
                   <i class="fas fa-microphone"></i>
@@ -783,13 +797,13 @@
               <div class="settings-card-content">
                 <div class="setting-item">
                   <label class="modern-toggle">
-                    <input type="checkbox" id="voiceInputEnabled" checked>
+                    <input type="checkbox" id="voiceInputEnabled">
                     <span class="toggle-track">
                       <span class="toggle-thumb"></span>
                     </span>
                     <div class="toggle-content">
                       <span class="toggle-label" data-i18n="panel_92f7b96921">Enable microphone voice input</span>
-                      <span class="toggle-desc" data-i18n="panel_77f6039567">Show the microphone in the side panel and allow browser speech recognition or OpenAI Whisper. Default on.</span>
+                      <span class="toggle-desc" data-i18n="panel_77f6039567">Show the microphone in the side panel and allow browser speech recognition or OpenAI Whisper. Default off.</span>
                     </div>
                   </label>
                 </div>
@@ -817,7 +831,7 @@
             </div>
 
             <!-- Developer Card -->
-            <div class="settings-card full-width">
+            <div class="settings-card">
               <div class="settings-card-header">
                 <div class="settings-card-icon dev">
                   <i class="fas fa-code"></i>
@@ -875,318 +889,176 @@
                 </div>
               </div>
             </div>
+            </div><!-- /.adv-group -->
 
           </div>
         </section>
 
-        <!-- Sync Section (Phase 213) -->
-        <section class="content-section" id="sync">
-          <div class="section-header sync-section-header">
-            <div class="section-header-text">
-              <h2 data-i18n="panel_8d261a372f">Sync</h2>
-              <p data-i18n="panel_76e917ee87">Pair this extension with the FSB dashboard for remote control and result storage</p>
-            </div>
-            <span class="sync-status-pill" id="syncStatusPill" role="status" aria-live="polite" aria-atomic="true" data-state="disconnected">
-              <span class="dot"></span>
-              <span class="label" data-i18n="panel_04dfac3671">Disconnected</span>
-            </span>
-          </div>
-
-          <!-- Server Sync card relocated from background-agents per Phase 213 D-05 -->
-          <div class="settings-card full-width" style="margin-top: 20px;">
-            <div class="settings-card-header">
-              <div class="settings-card-icon">
-                <i class="fas fa-server"></i>
-              </div>
-              <div class="settings-card-title">
-                <h3 data-i18n="panel_acf2db1614">Server Sync</h3>
-                <p data-i18n="panel_c11de3bb2e">Connect to FSB server for result storage and dashboard access</p>
-              </div>
-            </div>
-            <div class="settings-card-content">
-              <input type="hidden" id="serverUrl">
-              <div class="form-group">
-                <label for="serverHashKey" data-i18n="panel_609bbbdf07">Hash Key</label>
-                <div class="sync-key-row">
-                  <input type="text" id="serverHashKey" class="form-input sync-key-input" placeholder="Your server hash key" readonly data-i18n-attr="placeholder:copy_81649d0543">
-                  <button class="control-btn" id="btnGenerateHashKey"><i class="fas fa-rotate"></i> <span data-i18n="panel_49e49bb440">Generate</span></button>
-                  <button class="control-btn sync-copy-btn" id="btnCopyHashKey" title="Copy hash key" aria-label="Copy hash key" data-i18n-attr="title:copy_e4cdf160f5,aria-label:copy_e4cdf160f5"><i class="fas fa-copy"></i></button>
-                </div>
-                <div class="form-help" data-i18n="panel_097b5fa7f6">Generate a key, then pair the dashboard to link this browser to the FSB server.</div>
-              </div>
-              <div class="sync-action-row">
-                <button class="control-btn accent" id="btnPairDashboard">
-                  <i class="fas fa-qrcode"></i>
-                  <span data-i18n="panel_534803768c">Pair Dashboard</span>
-                </button>
-                <button class="control-btn" id="btnTestConnection">
-                  <i class="fas fa-plug"></i>
-                  <span data-i18n="panel_c02977b07e">Test Connection</span>
-                </button>
-                <span class="connection-status" id="syncConnectionStatus"></span>
-              </div>
-              <div id="pairingQROverlay" class="pairing-qr-overlay" style="display: none;">
-                <div class="pairing-qr-popup">
-                  <div class="pairing-qr-popup-header">
-                    <span data-i18n="panel_9a177de63c">Scan to Pair</span>
-                    <button class="pairing-qr-close" id="btnCancelPairing">&times;</button>
-                  </div>
-                  <div id="pairingQRCode" class="pairing-qr-code"></div>
-                  <div class="pairing-qr-countdown">
-                    <span id="pairingCountdown">60s</span> <span data-i18n="panel_43e3ece73f">remaining</span>
-                  </div>
-                  <div id="pairingQRMessage" class="pairing-qr-message"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Background agents: inline informational note (was a card) -->
-          <div class="sync-deprecation">
-            <div class="sync-deprecation-head"><i class="fas fa-flag-checkered"></i> <span data-i18n="panel_75d0625c55">Background agents have left the building</span></div>
-            <p class="sync-deprecation-body"><span data-i18n="panel_d17d0cfd98">FSB stays focused on precise single-attempt browser execution. Scheduled and recurring task work is better served by tools built for it:</span> <strong>OpenClaw</strong> <span data-i18n="panel_5a694f4532">for an open-source agent loop, and</span> <strong>Claude Routines</strong> <span data-i18n="panel_6e34781c2f">for managed long-running automations. Pick whichever fits the way you work.</span></p>
-            <div class="sync-deprecation-links">
-              <a href="https://github.com/openclaw/openclaw" target="_blank" rel="noopener noreferrer"><span data-i18n="panel_e76c360683">Try OpenClaw</span> <i class="fas fa-arrow-up-right-from-square"></i></a>
-              <a href="https://www.anthropic.com/claude/routines" target="_blank" rel="noopener noreferrer"><span data-i18n="panel_1a58d9154d">Try Claude Routines</span> <i class="fas fa-arrow-up-right-from-square"></i></a>
-            </div>
-            <small class="sync-deprecation-foot" data-i18n="panel_582ba53e9e">Retired in v0.9.45rc1 · April 2026</small>
-          </div>
-        </section>
-
-        <!-- Memory Section -->
+        <!-- Memory Section: sessions and their recordings, learned memories, built-in site knowledge -->
         <section class="content-section" id="memory">
-          <div class="section-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div>
-              <h2 data-i18n="panel_c3963aedaa">Memory</h2>
-              <p data-i18n="panel_9f83a0b7bf">Long-term memory learned from past automation sessions</p>
-            </div>
-            <div class="auto-analyze-toggle">
-              <label class="modern-toggle compact" title="When enabled, new memories are automatically analyzed by AI for deeper insights" data-i18n-attr="title:copy_8c16fe2070">
-                <input type="checkbox" id="autoAnalyzeToggle" checked>
-                <span class="toggle-track">
-                  <span class="toggle-thumb"></span>
-                </span>
-                <div class="toggle-content">
-                  <span class="toggle-label" data-i18n="panel_76a6bcf157">Auto-Analyze</span>
-                </div>
-              </label>
-            </div>
+          <div class="section-header">
+            <h2 data-i18n="panel_c3963aedaa">Memory</h2>
+            <p data-i18n="panel_2f6e353e7d">Past sessions, their recordings, and what FSB learned from them</p>
           </div>
 
-          <!-- Memory Stats Bar -->
-          <div class="agent-stats-bar" id="memoryStatsBar">
-            <div class="agent-stat">
-              <span class="agent-stat-value" id="memStatTotal">0</span>
-              <span class="agent-stat-label" data-i18n="panel_c9b3c38247">Total</span>
-            </div>
-            <div class="agent-stat">
-              <span class="agent-stat-value" id="memStatEpisodic">0</span>
-              <span class="agent-stat-label" data-i18n="panel_50d0c5511b">Episodic</span>
-            </div>
-            <div class="agent-stat">
-              <span class="agent-stat-value" id="memStatSemantic">0</span>
-              <span class="agent-stat-label" data-i18n="panel_9c11c99c77">Semantic</span>
-            </div>
-            <div class="agent-stat">
-              <span class="agent-stat-value" id="memStatProcedural">0</span>
-              <span class="agent-stat-label" data-i18n="panel_2e3e91ffbd">Procedural</span>
-            </div>
-            <div class="agent-stat">
-              <span class="agent-stat-value" id="memStatStorage">0 KB</span>
-              <span class="agent-stat-label" data-i18n="panel_a69c4dece1">Storage</span>
-            </div>
-            <div class="agent-stat">
-              <span class="agent-stat-value" id="memStatUtilization">0%</span>
-              <span class="agent-stat-label" data-i18n="panel_ae65d09655">Capacity</span>
-            </div>
-            <div class="agent-stat">
-              <span class="agent-stat-value" id="memCostTotal">$0.00</span>
-              <span class="agent-stat-label" data-i18n="panel_ee6cfab445">Cost (30d)</span>
-            </div>
-            <div class="agent-stat">
-              <span class="agent-stat-value" id="memCostRequests">0</span>
-              <span class="agent-stat-label" data-i18n="panel_ada27592c9">Requests</span>
-            </div>
-            <div class="agent-stat">
-              <span class="agent-stat-value" id="memCostTokens">0</span>
-              <span class="agent-stat-label" data-i18n="panel_a039dfb962">Tokens</span>
-            </div>
-          </div>
-
-          <!-- Memory Controls -->
-          <div class="agent-actions-bar">
-            <div class="credentials-search-wrapper" style="flex: 1; max-width: 400px;">
-              <i class="fas fa-search"></i>
-              <input type="search" id="memorySearchInput" placeholder="Search memories..." class="form-input">
-            </div>
-            <select id="memoryTypeFilter" class="form-select small">
-              <option value="" data-i18n="panel_bc01325482">All Types</option>
-              <option value="episodic" data-i18n="panel_50d0c5511b">Episodic</option>
-              <option value="semantic" data-i18n="panel_9c11c99c77">Semantic</option>
-              <option value="procedural" data-i18n="panel_2e3e91ffbd">Procedural</option>
-              <option value="task" data-i18n="panel_4bc74b2135">Task</option>
-            </select>
-            <button class="control-btn" id="btnExportMemories" title="Export memories as JSON" data-i18n-attr="title:copy_0a221bc876">
-              <i class="fas fa-download"></i> <span data-i18n="panel_3664895579">Export</span>
-            </button>
-            <button class="control-btn" id="btnImportMemories" title="Import memories from JSON" data-i18n-attr="title:copy_70e6248096">
-              <i class="fas fa-upload"></i> <span data-i18n="panel_2cff9baabf">Import</span>
-            </button>
-            <div class="memory-overflow-menu">
-              <button class="control-btn" id="btnMemoryOverflow" title="More actions">
-                <i class="fas fa-ellipsis-v"></i>
-              </button>
-              <div class="overflow-dropdown" id="memoryOverflowDropdown">
-                <button class="overflow-item" id="btnConsolidateMemories">
-                  <i class="fas fa-compress-arrows-alt"></i> <span data-i18n="panel_2f36130ebc">Consolidate</span>
-                </button>
-                <button class="overflow-item danger" id="btnClearMemories">
-                  <i class="fas fa-trash"></i> <span data-i18n="panel_ddceb7adfd">Clear All</span>
-                </button>
-              </div>
-            </div>
-          </div>
-          <input type="file" id="memoryImportFileInput" accept=".json" style="display: none;">
-
-          <!-- Memory List -->
-          <div class="session-list-container" id="memoryListContainer">
-            <div class="session-list" id="memoryList">
-              <div class="session-empty-state" id="memoryEmptyState">
-                <i class="fas fa-brain"></i>
-                <p data-i18n="panel_96452046b5">No memories stored yet. Memories are automatically extracted from completed automation sessions.</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Reconnaissance -->
-          <div class="explorer-section" style="margin-top: 2rem;">
+          <!-- Session History: Autopilot and MCP sessions, with previews for saved recordings. -->
+          <div class="session-history-section">
             <div class="section-header">
-              <h3 data-i18n="panel_ba7fab765c">Reconnaissance</h3>
-              <p data-i18n="panel_cf0e1ec867">Crawl a website to map its interactive structure, navigation, and selectors</p>
-            </div>
-
-            <div class="explorer-card">
-              <div class="explorer-input-row">
-                <div class="explorer-url-wrapper">
-                  <i class="fas fa-globe explorer-url-icon"></i>
-                  <input type="text" id="explorerUrl" class="explorer-url-input" placeholder="https://example.com" />
-                </div>
-                <button class="control-btn explorer-go-btn" id="explorerGoBtn">
-                  <i class="fas fa-search"></i>
-                  <span data-i18n="panel_6cc8519b91">Go</span>
-                </button>
-                <button class="control-btn explorer-stop-all-btn" id="explorerStopAllBtn" style="display: none;">
-                  <i class="fas fa-stop"></i>
-                  <span data-i18n="panel_d3f7409ad7">Stop All</span>
-                </button>
-              </div>
-
-              <div class="explorer-options-row">
-                <label class="explorer-option">
-                  <span data-i18n="panel_ad2f160b7b">Max Depth</span>
-                  <select id="explorerMaxDepth" class="form-select small">
-                    <option value="1">1</option>
-                    <option value="2">2</option>
-                    <option value="3" selected>3</option>
-                    <option value="4">4</option>
-                    <option value="5">5</option>
-                  </select>
-                </label>
-                <label class="explorer-option">
-                  <span data-i18n="panel_53e4d8efcc">Max Pages</span>
-                  <select id="explorerMaxPages" class="form-select small">
-                    <option value="5">5</option>
-                    <option value="10">10</option>
-                    <option value="25" selected>25</option>
-                    <option value="50">50</option>
-                  </select>
-                </label>
-              </div>
-
-              <div class="explorer-crawlers-container" id="explorerCrawlers">
-                <!-- Per-crawler progress cards are created dynamically -->
-              </div>
-            </div>
-          </div>
-
-          <!-- Research Results -->
-          <div class="research-section" style="margin-top: 2rem;">
-            <div class="section-header">
-              <h3 data-i18n="panel_8ccc2c0e78">Research Results</h3>
-              <p data-i18n="panel_452d842e33">View and download site reconnaissance data, or save as site map memories</p>
+              <h3 data-i18n="panel_edeead3f19">Session History</h3>
+              <p data-i18n="panel_c6b43895cd">Watch, review and export past automation sessions</p>
             </div>
 
             <div class="session-controls">
-              <button class="control-btn" id="refreshResearch">
+              <button class="control-btn" id="refreshSessions">
                 <i class="fas fa-sync-alt"></i>
                 <span data-i18n="panel_0e91610117">Refresh</span>
               </button>
-              <button class="control-btn" id="clearAllResearch">
+              <button class="control-btn" id="clearAllSessions">
                 <i class="fas fa-trash"></i>
-                <span data-i18n="panel_ddceb7adfd">Clear All</span>
+                <span data-i18n="panel_7a28e26099">Clear All Sessions</span>
               </button>
             </div>
 
-            <div class="session-list-container" id="researchListContainer">
-              <div class="session-list" id="researchList">
+            <div class="session-list-container" id="sessionListContainer">
+              <div class="session-list" id="sessionList">
+                <!-- Session items will be rendered here -->
                 <div class="session-empty-state">
-                  <i class="fas fa-flask"></i>
-                  <p data-i18n="panel_df63a2da5f">No research results yet. Use Reconnaissance above to crawl a website.</p>
+                  <i class="fas fa-inbox"></i>
+                  <p data-i18n="panel_600cf8138b">No sessions recorded yet. Run an automation task to see session logs here.</p>
                 </div>
               </div>
-              <div class="research-pagination" id="researchPagination"></div>
+            </div>
+
+            <!-- Session detail panels are created dynamically inline by viewSession() -->
+          </div>
+
+          <!-- Memories -->
+          <div class="memory-list-section">
+            <div class="section-header" style="display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-md);">
+              <div>
+                <h3 data-i18n="panel_e7218b5e4a">Memories</h3>
+                <p data-i18n="panel_9f83a0b7bf">Long-term memory learned from past automation sessions</p>
+              </div>
+              <div class="auto-analyze-toggle" data-builtin-ai>
+                <label class="modern-toggle compact" title="When enabled, new memories are automatically analyzed by AI for deeper insights" data-i18n-attr="title:copy_8c16fe2070">
+                  <input type="checkbox" id="autoAnalyzeToggle" checked>
+                  <span class="toggle-track">
+                    <span class="toggle-thumb"></span>
+                  </span>
+                  <div class="toggle-content">
+                    <span class="toggle-label" data-i18n="panel_76a6bcf157">Auto-Analyze</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Memory Stats Bar -->
+            <div class="agent-stats-bar" id="memoryStatsBar">
+              <div class="agent-stat">
+                <span class="agent-stat-value" id="memStatTotal">0</span>
+                <span class="agent-stat-label" data-i18n="panel_c9b3c38247">Total</span>
+              </div>
+              <div class="agent-stat">
+                <span class="agent-stat-value" id="memStatEpisodic">0</span>
+                <span class="agent-stat-label" data-i18n="panel_50d0c5511b">Episodic</span>
+              </div>
+              <div class="agent-stat">
+                <span class="agent-stat-value" id="memStatSemantic">0</span>
+                <span class="agent-stat-label" data-i18n="panel_9c11c99c77">Semantic</span>
+              </div>
+              <div class="agent-stat">
+                <span class="agent-stat-value" id="memStatProcedural">0</span>
+                <span class="agent-stat-label" data-i18n="panel_2e3e91ffbd">Procedural</span>
+              </div>
+              <div class="agent-stat">
+                <span class="agent-stat-value" id="memStatStorage">0 KB</span>
+                <span class="agent-stat-label" data-i18n="panel_a69c4dece1">Storage</span>
+              </div>
+              <div class="agent-stat">
+                <span class="agent-stat-value" id="memStatUtilization">0%</span>
+                <span class="agent-stat-label" data-i18n="panel_ae65d09655">Capacity</span>
+              </div>
+              <div class="agent-stat">
+                <span class="agent-stat-value" id="memCostTotal">$0.00</span>
+                <span class="agent-stat-label" data-i18n="panel_ee6cfab445">Cost (30d)</span>
+              </div>
+              <div class="agent-stat">
+                <span class="agent-stat-value" id="memCostRequests">0</span>
+                <span class="agent-stat-label" data-i18n="panel_ada27592c9">Requests</span>
+              </div>
+              <div class="agent-stat">
+                <span class="agent-stat-value" id="memCostTokens">0</span>
+                <span class="agent-stat-label" data-i18n="panel_a039dfb962">Tokens</span>
+              </div>
+            </div>
+
+            <!-- Memory Controls -->
+            <div class="agent-actions-bar">
+              <div class="credentials-search-wrapper" style="flex: 1; max-width: 400px;">
+                <i class="fas fa-search"></i>
+                <input type="search" id="memorySearchInput" placeholder="Search memories..." class="form-input">
+              </div>
+              <select id="memoryTypeFilter" class="form-select small">
+                <option value="" data-i18n="panel_bc01325482">All Types</option>
+                <option value="episodic" data-i18n="panel_50d0c5511b">Episodic</option>
+                <option value="semantic" data-i18n="panel_9c11c99c77">Semantic</option>
+                <option value="procedural" data-i18n="panel_2e3e91ffbd">Procedural</option>
+                <option value="task" data-i18n="panel_4bc74b2135">Task</option>
+              </select>
+              <button class="control-btn" id="btnExportMemories" title="Export memories as JSON" data-i18n-attr="title:copy_0a221bc876">
+                <i class="fas fa-download"></i> <span data-i18n="panel_3664895579">Export</span>
+              </button>
+              <div class="memory-overflow-menu">
+                <button class="control-btn" id="btnMemoryOverflow" title="More actions">
+                  <i class="fas fa-ellipsis-v"></i>
+                </button>
+                <div class="overflow-dropdown" id="memoryOverflowDropdown">
+                  <button class="overflow-item" id="btnConsolidateMemories">
+                    <i class="fas fa-compress-arrows-alt"></i> <span data-i18n="panel_2f36130ebc">Consolidate</span>
+                  </button>
+                  <button class="overflow-item danger" id="btnClearMemories">
+                    <i class="fas fa-trash"></i> <span data-i18n="panel_ddceb7adfd">Clear All</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Memory List -->
+            <div class="session-list-container" id="memoryListContainer">
+              <div class="session-list" id="memoryList">
+                <div class="session-empty-state" id="memoryEmptyState">
+                  <i class="fas fa-brain"></i>
+                  <p data-i18n="panel_96452046b5">No memories stored yet. Memories are automatically extracted from completed automation sessions.</p>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- Consolidated Memory -- 3D Mind Map, linked out to the community Sitemaps page -->
-          <div class="site-guides-section" id="siteGuidesSection">
-            <div class="site-guides-header" style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
-              <h3>
-                <i class="fas fa-brain"></i>
-                <span data-i18n="panel_30c19209ac">Consolidated Memory</span>
-              </h3>
-              <a class="sitemap-link" href="https://full-selfbrowsing.com/sitemaps" target="_blank" rel="noopener noreferrer">
-                <span class="sitemap-link-main">
-                  <span class="sitemap-link-title" data-i18n="panel_ba41142e62">Site Maps</span>
-                  <span class="sitemap-link-sub" data-i18n="panel_bb501d7877">Community</span>
-                </span>
-                <i class="fas fa-arrow-up-right-from-square"></i>
-              </a>
+          <!-- Built-in site knowledge: the showcase About page graph with its highlight search,
+               Overview/Expanded toggle and category legend. The canvas is pointer-only, so it is
+               hidden from assistive technology; the legend is its text. -->
+          <div class="memory-graph-section">
+            <div class="section-header">
+              <h3 data-i18n="panel_5a71fc84bf">Built-in site knowledge</h3>
+              <p data-i18n="panel_40991aa359">The site guides FSB ships with, by category.</p>
             </div>
-
-            <div class="knowledge-graph-toolbar">
-              <div class="credentials-search-wrapper" style="flex: 1; max-width: 280px;">
-                <i class="fas fa-search"></i>
-                <input type="search" id="knowledgeGraphSearch" placeholder="Highlight nodes..." class="form-input">
+            <div class="memory-graph-toolbar">
+              <div class="credentials-search-wrapper memory-graph-search">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input type="search" id="memoryGraphSearch" class="form-input" placeholder="Highlight a site or category..." aria-label="Highlight a site or category..." data-i18n-attr="placeholder:panel_9554c8e9f0,aria-label:panel_9554c8e9f0">
               </div>
-              <div class="site-graph-detail-toggle" id="knowledgeDetailToggle">
-                <button class="detail-btn active" data-level="simple" data-i18n="panel_d4b1ea5708">Overview</button>
-                <button class="detail-btn" data-level="full" data-i18n="panel_e72d5d8d0b">Expanded</button>
+              <div class="site-graph-detail-toggle" id="memoryGraphDetail" role="group" aria-label="Graph detail level" data-i18n-attr="aria-label:panel_420885a678">
+                <button type="button" class="detail-btn active" data-detail="simple" aria-pressed="true" data-i18n="panel_d4b1ea5708">Overview</button>
+                <button type="button" class="detail-btn" data-detail="full" aria-pressed="false" data-i18n="panel_e72d5d8d0b">Expanded</button>
               </div>
             </div>
-
-            <div class="knowledge-graph-container" id="knowledgeGraphContainer">
-              <!-- Canvas rendered by knowledge-graph.js -->
+            <div class="memory-graph-wrap">
+              <div class="memory-graph" id="memoryGraph" aria-hidden="true"></div>
+              <span class="memory-graph-hint" aria-hidden="true"><i class="fas fa-arrows-rotate"></i> <span data-i18n="panel_d62c72c60e">Drag to rotate · pinch or ⌘/Ctrl + scroll to zoom · hover a node</span></span>
             </div>
-
-            <div class="knowledge-graph-legend" id="knowledgeGraphLegend">
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #4285f4;"></span> <span data-i18n="panel_73cde2ba51">E-Commerce &amp; Shopping</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #34a853;"></span> <span data-i18n="panel_8dfdbc2ef4">Social Media</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #ea4335;"></span> <span data-i18n="panel_6c335e2a76">Finance &amp; Trading</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #fbbc04;"></span> <span data-i18n="panel_822c302ddc">Travel &amp; Booking</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #8b5cf6;"></span> <span data-i18n="panel_7b1b7b315b">Email Platforms</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #06b6d4;"></span> <span data-i18n="panel_cbb811ada2">Coding Platforms</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #ec4899;"></span> <span data-i18n="panel_c47f423a0a">Career &amp; Job Search</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #f97316;"></span> <span data-i18n="panel_08cf7301b0">Gaming Platforms</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #14b8a6;"></span> <span data-i18n="panel_2d995d5860">Productivity Tools</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #a855f7;"></span> <span data-i18n="panel_95bfe584eb">Design &amp; Whiteboard</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #0891b2;"></span> <span data-i18n="panel_d9dae78103">Games</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #d946ef;"></span> <span data-i18n="panel_d357175cfe">Media</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #4285f4;"></span> <span data-i18n="panel_6eb00b4b26">Music</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #34a853;"></span> <span data-i18n="panel_69752f2313">News</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #ea4335;"></span> <span data-i18n="panel_71bf90935f">Reference</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #fbbc04;"></span> <span data-i18n="panel_9b1f5daf0a">Sports</span></span>
-              <span class="knowledge-legend-item"><span class="knowledge-legend-dot" style="background: #8b5cf6;"></span> <span data-i18n="panel_0a035c2b85">Utilities</span></span>
+            <div class="memory-graph-legend-block">
+              <div class="memory-graph-legend-label" id="memoryGraphLegendLabel" data-i18n="panel_0599643f61">Knowledge by category</div>
+              <ul class="memory-graph-legend" id="memoryGraphLegend" aria-labelledby="memoryGraphLegendLabel"></ul>
             </div>
           </div>
 
@@ -1229,37 +1101,6 @@
             </div>
           </div>
           
-          <!-- Session History Section -->
-          <div class="session-history-section" style="margin-top: 2rem;">
-            <div class="section-header">
-              <h3 data-i18n="panel_edeead3f19">Session History</h3>
-              <p data-i18n="panel_fba294fa8b">View and export logs from past automation sessions</p>
-            </div>
-
-            <div class="session-controls">
-              <button class="control-btn" id="refreshSessions">
-                <i class="fas fa-sync-alt"></i>
-                <span data-i18n="panel_0e91610117">Refresh</span>
-              </button>
-              <button class="control-btn" id="clearAllSessions">
-                <i class="fas fa-trash"></i>
-                <span data-i18n="panel_7a28e26099">Clear All Sessions</span>
-              </button>
-            </div>
-
-            <div class="session-list-container" id="sessionListContainer">
-              <div class="session-list" id="sessionList">
-                <!-- Session items will be rendered here -->
-                <div class="session-empty-state">
-                  <i class="fas fa-inbox"></i>
-                  <p data-i18n="panel_600cf8138b">No sessions recorded yet. Run an automation task to see session logs here.</p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Session detail panels are created dynamically inline by viewSession() -->
-          </div>
-
           <!-- Analytics Debug Tools -->
           <div class="debug-section" style="margin-top: 2rem;">
             <div class="section-header">
@@ -1303,10 +1144,11 @@
           <h2 class="visually-hidden" data-i18n="panel_38b6a17864">Consent &amp; Audit</h2>
           <div class="advanced-settings-grid">
             <div class="adv-sub-group">
-              <div class="adv-sub"><i class="fas fa-clipboard-check"></i><span data-i18n="panel_38b6a17864">Consent &amp; Audit</span><span class="adv-sub-rule"></span></div>
+              <div class="adv-sub"><i class="fas fa-clipboard-check"></i><span id="advSubConsent" data-i18n="panel_38b6a17864">Consent &amp; Audit</span><span class="adv-sub-rule"></span></div>
               <p class="adv-sub-desc" data-i18n="panel_94ef5e0fd6">The default below applies to every site you have not configured; the per-origin list lets you opt individual sites out.</p>
             </div>
 
+          <div class="adv-group" role="group" aria-labelledby="advSubConsent">
           <!-- Default for New Sites Card (global consent default; opt-out posture) -->
           <div class="settings-card">
             <div class="settings-card-header">
@@ -1319,17 +1161,19 @@
               </div>
             </div>
             <div class="settings-card-content">
-              <div class="site-graph-detail-toggle consent-default-toggle" role="radiogroup" aria-label="Default consent mode for new sites" id="consentDefaultModeToggle" data-i18n-attr="aria-label:copy_1152ae520b">
-                <button type="button" class="detail-btn" data-default-mode="off" role="radio" aria-checked="false" data-i18n="panel_ca7981b46e">Off</button>
-                <button type="button" class="detail-btn" data-default-mode="ask" role="radio" aria-checked="false" data-i18n="panel_b8c209cdea">Ask</button>
-                <button type="button" class="detail-btn" data-default-mode="auto" role="radio" aria-checked="true" data-i18n="panel_0286249762">Auto</button>
+              <div class="adv-inline">
+                <div class="site-graph-detail-toggle consent-default-toggle" role="radiogroup" aria-label="Default consent mode for new sites" id="consentDefaultModeToggle" data-i18n-attr="aria-label:copy_1152ae520b">
+                  <button type="button" class="detail-btn" data-default-mode="off" role="radio" aria-checked="false" data-i18n="panel_ca7981b46e">Off</button>
+                  <button type="button" class="detail-btn" data-default-mode="ask" role="radio" aria-checked="false" data-i18n="panel_b8c209cdea">Ask</button>
+                  <button type="button" class="detail-btn" data-default-mode="auto" role="radio" aria-checked="true" data-i18n="panel_0286249762">Auto</button>
+                </div>
+                <div class="setting-hint" data-i18n="panel_9693a6dbf3">Financial and government services are always blocked regardless of this setting. Shipped as Auto; set to Off to restore strict opt-in.</div>
               </div>
-              <div class="setting-hint" data-i18n="panel_9693a6dbf3">Financial and government services are always blocked regardless of this setting. Shipped as Auto; set to Off to restore strict opt-in.</div>
             </div>
           </div>
 
           <!-- Per-Origin Consent Card -->
-          <div class="settings-card full-width">
+          <div class="settings-card">
             <div class="settings-card-header">
               <div class="settings-card-icon">
                 <i class="fas fa-user-shield"></i>
@@ -1390,7 +1234,7 @@
           </div>
 
           <!-- Pending Requests Card -->
-          <div class="settings-card full-width">
+          <div class="settings-card">
             <div class="settings-card-header">
               <div class="settings-card-icon">
                 <i class="fas fa-bell"></i>
@@ -1439,7 +1283,7 @@
           </div>
 
           <!-- Audit Log Card -->
-          <div class="settings-card full-width">
+          <div class="settings-card settings-card--stack">
             <div class="settings-card-header">
               <div class="settings-card-icon">
                 <i class="fas fa-clipboard-check"></i>
@@ -1511,18 +1355,19 @@
                  style="display:block; margin-top:8px;" data-i18n="panel_efc0b9cac2">Privacy policy &rarr;</a>
             </div>
           </div>
+          </div><!-- /.adv-group -->
           </div>
         </section>
 
 
-        <!-- Passwords Section (Beta) -->
-        <section class="content-section" id="passwords">
+        <!-- Vault (Beta): logins, one-time codes and cards in FSB's own vault (ui/vault-page.js) -->
+        <section class="content-section" id="vault">
           <div class="section-header">
-            <h2><span data-i18n="panel_be146b37a0">Passwords</span> <span class="feature-badge beta" data-i18n="panel_703390318b">Beta</span></h2>
-            <p data-i18n="panel_e31b2a3d3f">Manage saved credentials and the shared credential vault for assisted sign-in</p>
+            <h2><span data-i18n="panel_5d55c415e3">Vault</span> <span class="feature-badge beta" data-i18n="panel_703390318b">Beta</span></h2>
+            <p data-i18n="panel_fcf22d31ea">Logins, one-time codes and cards FSB can fill for you. Encrypted on this device, in the KeePass format.</p>
           </div>
 
-          <div class="toggle-grid single" style="margin-bottom: 1.5rem;">
+          <div class="toggle-grid" style="margin-bottom: 1.5rem;">
             <label class="modern-toggle">
               <input type="checkbox" id="enableLogin">
               <span class="toggle-track">
@@ -1531,127 +1376,9 @@
               <div class="toggle-content">
                 <span class="toggle-label" data-i18n="panel_bfe73827c5">Enable Auto-Login</span>
                 <span class="toggle-desc" data-i18n="panel_93f508370d">When enabled, FSB will detect login pages and offer to sign in automatically using saved credentials</span>
+                <span class="toggle-desc vault-auto-on" id="enableLoginAutoOn" role="status" hidden data-i18n="panel_67904face6">Auto-Login is on. FSB signs in with the logins you save.</span>
               </div>
             </label>
-          </div>
-
-          <div id="credentialVaultPanel" class="credential-vault-panel">
-            <div class="credential-vault-header">
-              <div>
-                <h3 data-i18n="panel_bbf6a83734">Credential Vault</h3>
-                <p id="credentialVaultStatusText" data-i18n="panel_07dd5f0064">Checking vault status...</p>
-              </div>
-              <button id="lockCredentialVaultBtn" class="save-btn secondary" style="display: none;" data-i18n="panel_50b231118c">Lock Vault</button>
-            </div>
-
-            <div id="credentialVaultSetup" class="credential-vault-state" style="display: none;">
-              <p class="pin-label" data-i18n="panel_ac22d297f8">Choose PIN length</p>
-              <div class="pin-length-toggle">
-                <button class="pin-length-btn" data-pin-length="4" data-i18n="panel_3e785bbc44">4 digits</button>
-                <button class="pin-length-btn active" data-pin-length="6" data-i18n="panel_7856e511a2">6 digits</button>
-              </div>
-              <p class="pin-label" data-i18n="panel_f246c76813">Enter PIN</p>
-              <div id="credentialVaultPinSetup"></div>
-              <p class="pin-label" data-i18n="panel_4fa10c7baa">Confirm PIN</p>
-              <div id="credentialVaultPinConfirm"></div>
-              <p class="credential-vault-helper" data-i18n="panel_10f7c25d31">Choose a PIN to protect saved credentials. Existing legacy credentials will be migrated automatically.</p>
-              <button id="setupCredentialVaultBtn" class="save-btn primary" data-i18n="panel_73134c8143">Set Up Vault</button>
-            </div>
-
-            <div id="credentialVaultUnlock" class="credential-vault-state" style="display: none;">
-              <p class="pin-label" data-i18n="panel_872ac152d2">Enter your PIN to unlock</p>
-              <div id="credentialVaultPinUnlock"></div>
-              <p id="credentialVaultUnlockHint" class="credential-vault-helper" data-i18n="panel_50c3db852a">Unlock to view, edit, autofill, or save passwords.</p>
-              <button id="unlockCredentialVaultBtn" class="save-btn primary" data-i18n="panel_b41986e3f5">Unlock Vault</button>
-            </div>
-
-            <div id="credentialVaultUnlocked" class="credential-vault-state" style="display: none;">
-              <p class="credential-vault-helper" data-i18n="panel_b6680d54b2">Vault unlocked for this browser session. Saved credentials are available below.</p>
-            </div>
-          </div>
-
-          <div id="credentialsManager" style="display: none;">
-            <div id="credentialManagerDisabledNote" class="credential-vault-helper" style="display: none;" data-i18n="panel_8d5ab0fe44">
-              Auto-Login is currently disabled. You can still manage saved credentials here, but FSB will not use or save them automatically until you enable it.
-            </div>
-
-            <div class="credentials-toolbar">
-              <div class="credentials-search-wrapper">
-                <i class="fas fa-search"></i>
-                <input type="search" id="credentialSearch" placeholder="Search sites..." class="form-input">
-              </div>
-              <button id="addCredentialBtn" class="test-btn">
-                <i class="fas fa-plus"></i>
-                <span data-i18n="panel_c1dc92c680">Add New</span>
-              </button>
-            </div>
-
-            <div id="credentialsList" class="credentials-list">
-              <!-- Dynamically populated -->
-            </div>
-
-            <div id="credentialsEmpty" class="credentials-empty-state">
-              <i class="fas fa-lock"></i>
-              <p data-i18n="panel_c533cc0b87">No saved credentials yet. Credentials will be saved automatically when you sign in during automation, or you can add them manually.</p>
-            </div>
-          </div>
-
-          <div id="credentialModal" class="credential-modal hidden">
-            <div class="credential-modal-backdrop"></div>
-            <div class="credential-modal-content">
-              <div class="credential-modal-header">
-                <h3 id="credentialModalTitle" data-i18n="panel_35d74dfd8d">Add Credential</h3>
-                <button class="credential-modal-close" id="credentialModalClose">
-                  <i class="fas fa-times"></i>
-                </button>
-              </div>
-              <div class="credential-modal-body">
-                <div class="form-group">
-                  <label for="credModalDomain" data-i18n="panel_85a85dc9a2">Website / Domain</label>
-                  <input type="text" id="credModalDomain" placeholder="example.com" class="form-input">
-                  <div class="form-help" data-i18n="panel_0153e2da59">Enter the website domain (e.g., github.com, mail.google.com)</div>
-                </div>
-                <div class="form-group">
-                  <label for="credModalUsername" data-i18n="panel_657144f3f7">Username / Email</label>
-                  <input type="text" id="credModalUsername" placeholder="user@example.com" class="form-input">
-                </div>
-                <div class="form-group">
-                  <label for="credModalPassword" data-i18n="panel_e7cf3ef4f1">Password</label>
-                  <div class="input-with-button">
-                    <input type="password" id="credModalPassword" placeholder="Enter password" class="form-input">
-                    <button type="button" class="input-btn" id="toggleCredModalPassword" title="Toggle visibility">
-                      <i class="fas fa-eye"></i>
-                    </button>
-                  </div>
-                </div>
-                <div class="form-group">
-                  <label for="credModalNotes" data-i18n="panel_6239b93e96">Notes (optional)</label>
-                  <input type="text" id="credModalNotes" placeholder="Optional notes" class="form-input">
-                </div>
-                <div class="form-group">
-                  <label class="credential-checkbox">
-                    <input type="checkbox" id="credModalAllowSubdomains">
-                    <span data-i18n="panel_9caa27b9d0">Allow this credential on subdomains</span>
-                  </label>
-                  <div class="form-help"><span data-i18n="panel_8816182605">Example: a credential saved for</span> <code>example.com</code> <span data-i18n="panel_eb1c90412b">can also be used on</span> <code>login.example.com</code>.</div>
-                </div>
-              </div>
-              <div class="credential-modal-footer">
-                <button class="save-btn secondary" id="credentialModalCancel" data-i18n="panel_19766ed6cc">Cancel</button>
-                <button class="save-btn primary" id="credentialModalSave" data-i18n="panel_1509f561f2">Save</button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- Payments Section (Beta) -->
-        <section class="content-section" id="payments">
-          <div class="section-header">
-            <h2><span data-i18n="panel_632e1c5839">Payments</span> <span class="feature-badge beta" data-i18n="panel_703390318b">Beta</span></h2>
-            <p data-i18n="panel_83c6ad5aef">Manage saved cards for assisted checkout. Payment methods share the credential vault configured in Passwords.</p>
-          </div>
-
-          <div class="toggle-grid single" style="margin-bottom: 1.5rem;">
             <label class="modern-toggle">
               <input type="checkbox" id="enableSavedPayments">
               <span class="toggle-track">
@@ -1660,87 +1387,283 @@
               <div class="toggle-content">
                 <span class="toggle-label" data-i18n="panel_195ab9772f">Enable Saved Payment Methods</span>
                 <span class="toggle-desc" data-i18n="panel_ff7378d58d">When enabled, FSB can prompt to fill a saved card on checkout pages. It never submits the final payment automatically.</span>
+                <span class="toggle-desc vault-auto-on" id="enableSavedPaymentsAutoOn" role="status" hidden data-i18n="panel_163648dbb2">Saved cards are on. FSB asks you before each fill.</span>
               </div>
             </label>
           </div>
 
-          <div id="paymentAccessPanel" class="credential-vault-panel">
-            <div class="credential-vault-header">
-              <div>
-                <h3 data-i18n="panel_b45d64e4a3">Saved Payment Methods</h3>
-                <p id="paymentMethodsStatusText" data-i18n="panel_a92743920d">Checking payment method status...</p>
+          <div class="advanced-settings-grid" id="vaultGrid">
+            <div class="settings-card full-width" id="vaultPanel">
+              <div class="settings-card-header">
+                <div class="settings-card-icon"><i class="fas fa-vault" aria-hidden="true"></i></div>
+                <div class="settings-card-title">
+                  <h3 data-i18n="panel_1d490739ac">FSB vault</h3>
+                  <p id="vaultStatusText" role="status" aria-live="polite" data-i18n="panel_07dd5f0064">Checking vault status...</p>
+                </div>
+                <span class="sync-status-pill" id="vaultPill" data-state="connecting"><span class="dot"></span><span class="label" id="vaultPillText"></span></span>
               </div>
-              <button id="lockPaymentMethodsBtn" class="save-btn secondary" style="display: none;" data-i18n="panel_bbc3d7eb41">Lock Payment Methods</button>
-            </div>
+              <div class="settings-card-content vault-body">
+                <div class="vault-notice" id="vaultRestoreNotice" role="alert" hidden>
+                  <p id="vaultRestoreText"></p>
+                  <button type="button" class="save-btn secondary" id="vaultRestoreAckBtn" data-i18n="panel_5ad3dbd124">Got it</button>
+                </div>
 
-            <div id="paymentMethodsBlocked" class="credential-vault-state" style="display: none;">
-              <p id="paymentMethodsBlockedText" class="credential-vault-helper" data-i18n="panel_7d1624ea92">Unlock the credential vault before managing saved payment methods.</p>
-              <button id="openPasswordsForPaymentsBtn" class="save-btn secondary" style="display: none;" data-i18n="panel_24e06db48e">Open Passwords</button>
-            </div>
+                <div class="vault-state vault-pin-block" id="vaultSetupState" hidden>
+                  <p class="vault-field-label" id="vaultSetupLengthLabel" data-i18n="panel_ac22d297f8">Choose PIN length</p>
+                  <div class="pin-length-toggle" role="group" aria-labelledby="vaultSetupLengthLabel">
+                    <button type="button" class="pin-length-btn active" id="vaultSetupLength6" aria-pressed="true" data-i18n="panel_7856e511a2">6 digits</button>
+                    <button type="button" class="pin-length-btn" id="vaultSetupLength8" aria-pressed="false" data-i18n="panel_6956733824">8 digits</button>
+                  </div>
+                  <label class="vault-field-label" for="vaultSetupPinInput" data-i18n="panel_f246c76813">Enter PIN</label>
+                  <div id="vaultSetupPin"></div>
+                  <label class="vault-field-label" for="vaultSetupConfirmInput" data-i18n="panel_4fa10c7baa">Confirm PIN</label>
+                  <div id="vaultSetupConfirm"></div>
+                  <p class="vault-error" id="vaultSetupError" role="alert" hidden></p>
+                  <p class="credential-vault-helper" data-i18n="panel_be7e07dc2b">Your PIN locks this vault. FSB asks for it once each time you open the browser.</p>
+                  <p class="credential-vault-helper" data-i18n="panel_99948a9441">FSB can't recover a forgotten PIN. Keep an export if you need a backup.</p>
+                  <button type="button" class="save-btn primary" id="vaultSetupBtn" data-i18n="panel_73134c8143">Set Up Vault</button>
+                  <div class="vault-setup-import">
+                    <h4 data-i18n="panel_a6bd365457">Import a KeePass database</h4>
+                    <div class="vault-actions">
+                      <button type="button" class="save-btn secondary" id="vaultEmptyImportBtn" data-i18n="panel_f6cf7fe95c">Import .kdbx</button>
+                    </div>
+                  </div>
+                </div>
 
-            <div id="paymentMethodsUnlock" class="credential-vault-state" style="display: none;">
-              <div class="form-group">
-                <label data-i18n="panel_ad5f8e8263">Enter your vault PIN to unlock payment methods</label>
-                <div id="paymentMethodsPinUnlock"></div>
+                <div class="vault-state vault-pin-block" id="vaultLockedState" hidden>
+                  <label class="vault-field-label" for="vaultUnlockPinInput" data-i18n="panel_872ac152d2">Enter your PIN to unlock</label>
+                  <div id="vaultUnlockPin"></div>
+                  <p class="vault-error" id="vaultUnlockError" role="alert" hidden></p>
+                  <p class="credential-vault-helper" data-i18n="panel_50c3db852a">Unlock to view, edit, autofill, or save passwords.</p>
+                  <button type="button" class="save-btn primary" id="vaultUnlockBtn" data-i18n="panel_b41986e3f5">Unlock Vault</button>
+                  <div><button type="button" class="vault-link" id="vaultForgotPinBtn" data-i18n="panel_9c7eb27959">Forgot PIN?</button></div>
+                </div>
+
+                <div class="vault-state" id="vaultUnlockedState" hidden>
+                  <p class="credential-vault-helper" data-i18n="panel_a2dd00b608">FSB asks for your PIN again after you close the browser, update FSB, or press Lock.</p>
+                  <div class="vault-notice" id="vaultPinNudge" hidden>
+                    <p id="vaultPinNudgeText"></p>
+                    <button type="button" class="save-btn secondary" id="vaultPinNudgeBtn" data-i18n="panel_77374b2eb7">Change PIN</button>
+                  </div>
+                  <div class="vault-notice" id="vaultBackupNudge" hidden>
+                    <div>
+                      <h4 data-i18n="panel_f0f335620f">Save a backup now</h4>
+                      <p data-i18n="panel_652f756737">FSB can't recover a forgotten PIN. Export your vault to a .kdbx file and keep it somewhere safe.</p>
+                    </div>
+                    <button type="button" class="save-btn secondary" id="vaultBackupExportBtn" data-i18n="panel_d05d439eba">Export .kdbx</button>
+                  </div>
+                  <p class="credential-vault-helper vault-small" id="vaultBackupLine"></p>
+                  <div class="vault-actions">
+                    <button type="button" class="save-btn secondary" id="vaultImportBtn" data-i18n="panel_f6cf7fe95c">Import .kdbx</button>
+                    <button type="button" class="save-btn secondary" id="vaultExportBtn" data-i18n="panel_d05d439eba">Export .kdbx</button>
+                    <button type="button" class="save-btn secondary" id="vaultGroupsBtn" data-i18n="panel_a1ed5e292c">Groups agents can use</button>
+                  </div>
+                  <div class="vault-actions">
+                    <button type="button" class="save-btn secondary" id="vaultLockBtn" data-i18n="panel_50b231118c">Lock Vault</button>
+                    <button type="button" class="save-btn secondary" id="vaultChangePinBtn" data-i18n="panel_77374b2eb7">Change PIN</button>
+                    <button type="button" class="save-btn secondary vault-danger" id="vaultDeleteBtn" data-i18n="panel_9fd7de7619">Delete vault</button>
+                  </div>
+                  <div class="form-group vault-idle">
+                    <label for="vaultIdleLock" data-i18n="panel_583a21df96">Lock when not used</label>
+                    <select id="vaultIdleLock" class="form-select">
+                      <option value="0" data-i18n="panel_6300ef800b">Never</option>
+                      <option value="5" data-i18n="panel_2584b3eb33">After 5 minutes</option>
+                      <option value="15" data-i18n="panel_a93357ee35">After 15 minutes</option>
+                      <option value="60" data-i18n="panel_57cc7b5eba">After 1 hour</option>
+                      <option value="240" data-i18n="panel_114660e41e">After 4 hours</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="vault-state" id="vaultUnavailableState" hidden>
+                  <div class="vault-actions">
+                    <button type="button" class="save-btn secondary" id="vaultRetryBtn" data-i18n="entry_mic_try">Try again</button>
+                    <button type="button" class="vault-link" id="vaultResetBrokenBtn" hidden data-i18n="panel_fb51785b98">Reset the vault</button>
+                  </div>
+                </div>
+
+                <div class="vault-state vault-legacy" id="legacyVaultPanel" hidden>
+                  <h4 data-i18n="panel_8ad381a6d1">Bring over your old FSB vault</h4>
+                  <p class="credential-vault-helper" id="legacyVaultSummaryText"></p>
+                  <div class="vault-field vault-pin-field" id="legacyVaultPinGroup" hidden>
+                    <label class="vault-field-label" for="legacyVaultPinInput" data-i18n="panel_f3e9d9876a">Use the PIN from your old FSB vault</label>
+                    <div id="legacyVaultPin"></div>
+                  </div>
+                  <div class="vault-field" id="legacyVaultPassphraseGroup" hidden>
+                    <label class="vault-field-label" for="legacyVaultPassphrase" data-i18n="panel_8f75f321f9">Enter the passphrase of your old FSB vault</label>
+                    <input type="password" id="legacyVaultPassphrase" class="form-input" autocomplete="off" spellcheck="false">
+                  </div>
+                  <p class="vault-error" id="legacyVaultError" role="alert" hidden></p>
+                  <div class="vault-actions" id="legacyVaultActions">
+                    <button type="button" class="save-btn primary" id="legacyVaultMoveBtn" data-i18n="panel_77000c6cee">Move them</button>
+                    <button type="button" class="save-btn secondary vault-danger" id="legacyVaultDeleteBtn" data-i18n="panel_0f5320398c">Delete old vault</button>
+                  </div>
+                  <p class="credential-vault-helper" id="legacyVaultProgress" role="status" hidden data-i18n="panel_f44f4aefa8">Moving...</p>
+                  <div class="vault-actions" id="legacyVaultDoneRow" hidden>
+                    <button type="button" class="save-btn secondary" id="legacyVaultDoneBtn" data-i18n="entry_label_done">Done</button>
+                  </div>
+                </div>
               </div>
-              <p class="credential-vault-helper" data-i18n="panel_2035e1f48d">Saved cards use the same encrypted vault but require a separate unlock before checkout fills in this browser session.</p>
-              <button id="unlockPaymentMethodsBtn" class="save-btn primary" data-i18n="panel_186f818f5f">Unlock Saved Payment Methods</button>
             </div>
 
-            <div id="paymentMethodsUnlocked" class="credential-vault-state" style="display: none;">
-              <p class="credential-vault-helper" data-i18n="panel_0ec4dc2534">Saved payment methods are unlocked for this browser session. FSB can prompt to fill a saved card on detected checkout pages, but it will never submit the final payment automatically.</p>
+            <div class="adv-sub"><i class="fas fa-shield-halved" aria-hidden="true"></i><span data-i18n="panel_5162da150a">How FSB uses it</span><span class="adv-sub-rule"></span></div>
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <div class="settings-card-icon"><i class="fas fa-globe" aria-hidden="true"></i></div>
+                <div class="settings-card-title"><h3 data-i18n="panel_07ce99bab0">Sign-in rules</h3><p data-i18n="panel_6341c63d34">From each login's website</p></div>
+              </div>
+              <div class="settings-card-content">
+                <p class="vault-rule" data-i18n="panel_7f70ddcd8e">Only on the sites saved in a login.</p>
+                <p class="vault-rule" data-i18n="panel_374082363f">Never from https to http.</p>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <div class="settings-card-icon"><i class="fas fa-credit-card" aria-hidden="true"></i></div>
+                <div class="settings-card-title"><h3 data-i18n="panel_059151ea45">Card fills</h3><p data-i18n="panel_e604a16c56">FSB asks you first</p></div>
+              </div>
+              <div class="settings-card-content">
+                <p class="vault-rule" data-i18n="panel_8c80cec19a">On the page or in the side panel, naming the card and the shop.</p>
+                <p class="vault-rule" data-i18n="panel_33e5a068d8">https pages only.</p>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <div class="settings-card-icon"><i class="fas fa-robot" aria-hidden="true"></i></div>
+                <div class="settings-card-title"><h3 data-i18n="panel_e8cb2edbc4">What agents see</h3><p data-i18n="panel_107fa062ba">Over MCP and in autopilot</p></div>
+              </div>
+              <div class="settings-card-content">
+                <p class="vault-rule" data-i18n="panel_b7f21c81e8">Titles, usernames, sites; card brand, last four, name and expiry.</p>
+                <p class="vault-rule" data-i18n="panel_ed87d52230">Never a password, code or card number.</p>
+              </div>
+            </div>
+
+            <div class="vault-items" id="vaultItemsGroup" hidden>
+              <div class="adv-sub"><i class="fas fa-list" aria-hidden="true"></i><span data-i18n="panel_fb8e7a1a3c">Items</span><span class="adv-sub-rule"></span></div>
+              <div class="vault-tools">
+                <div class="site-graph-detail-toggle" role="tablist">
+                  <button type="button" class="detail-btn active" id="vaultTabLogins" role="tab" aria-selected="true" aria-controls="credentialsList" data-tab="logins"><span data-i18n="panel_543eb6e59b">Logins</span><span class="n" id="vaultLoginCount"></span></button>
+                  <button type="button" class="detail-btn" id="vaultTabCards" role="tab" aria-selected="false" aria-controls="paymentMethodsList" data-tab="cards"><span data-i18n="panel_a52fcbbc33">Cards</span><span class="n" id="vaultCardCount"></span></button>
+                </div>
+                <div class="credentials-toolbar">
+                  <div class="credentials-search-wrapper">
+                    <i class="fas fa-search" aria-hidden="true"></i>
+                    <input type="search" id="credentialSearch" class="form-input" placeholder="Search titles, usernames and sites" aria-label="Search titles, usernames and sites" data-i18n-attr="placeholder:panel_3304ef1777,aria-label:panel_3304ef1777">
+                  </div>
+                  <button type="button" class="test-btn" id="vaultAddLoginBtn"><i class="fas fa-plus" aria-hidden="true"></i><span data-i18n="panel_0e100ea6b0">Add login</span></button>
+                  <button type="button" class="test-btn" id="vaultAddCardBtn" hidden><i class="fas fa-plus" aria-hidden="true"></i><span data-i18n="panel_769c53b24e">Add card</span></button>
+                </div>
+              </div>
+              <div id="credentialsList" class="credentials-list" role="tabpanel" aria-labelledby="vaultTabLogins"></div>
+              <div id="paymentMethodsList" class="payment-methods-list" role="tabpanel" aria-labelledby="vaultTabCards" hidden></div>
+              <div id="credentialsEmpty" class="credentials-empty-state" hidden>
+                <i class="fas fa-key" aria-hidden="true"></i>
+                <p data-i18n="panel_c533cc0b87">No saved credentials yet. Credentials will be saved automatically when you sign in during automation, or you can add them manually.</p>
+              </div>
+              <div id="paymentMethodsEmpty" class="credentials-empty-state" hidden>
+                <i class="fas fa-credit-card" aria-hidden="true"></i>
+                <p data-i18n="panel_c02f91d9d2">No saved cards yet. Add one here so FSB can offer it at checkout.</p>
+              </div>
+              <p class="credential-vault-helper" id="vaultSearchEmpty" hidden data-i18n="panel_61ddfc9809">Nothing matches your search</p>
             </div>
           </div>
 
-          <div id="paymentMethodsManager" style="display: none;">
-            <div id="paymentManagerDisabledNote" class="credential-vault-helper" style="display: none;" data-i18n="panel_5d38d8a7cf">
-              Saved Payment Methods is currently disabled. You can still manage stored cards here, but FSB will not offer them during checkout until you enable the feature.
-            </div>
-
-            <div class="credentials-toolbar">
-              <div class="credentials-search-wrapper">
-                <i class="fas fa-search"></i>
-                <input type="search" id="paymentMethodSearch" placeholder="Search cards, brands, or billing details..." class="form-input" data-i18n-attr="placeholder:copy_8371bee1a3">
+          <div id="credentialModal" class="credential-modal hidden" role="dialog" aria-modal="true" aria-labelledby="credentialModalTitle">
+            <div class="credential-modal-backdrop" data-vault-close></div>
+            <div class="credential-modal-content">
+              <div class="credential-modal-header">
+                <h3 id="credentialModalTitle" data-i18n="panel_0e100ea6b0">Add login</h3>
+                <button type="button" class="credential-modal-close" id="credentialModalClose" data-vault-close aria-label="Close" data-i18n-attr="aria-label:panel_7d9eb7acb1"><i class="fas fa-times" aria-hidden="true"></i></button>
               </div>
-              <button id="addPaymentMethodBtn" class="test-btn">
-                <i class="fas fa-credit-card"></i>
-                <span data-i18n="panel_82f87079c6">Add Card</span>
-              </button>
-            </div>
-
-            <div id="paymentMethodsList" class="payment-methods-list">
-              <!-- Dynamically populated -->
-            </div>
-
-            <div id="paymentMethodsEmpty" class="credentials-empty-state">
-              <i class="fas fa-credit-card"></i>
-              <p data-i18n="panel_2fd67f06e0">No saved payment methods yet. Add a card here so FSB can offer it on checkout pages after you unlock payment access.</p>
+              <div class="credential-modal-body">
+                <div class="form-group">
+                  <label for="credModalTitle" data-i18n="panel_8280fbd6bc">Title (optional)</label>
+                  <input type="text" id="credModalTitle" class="form-input" autocomplete="off">
+                </div>
+                <div class="form-group">
+                  <label for="credModalDomain" data-i18n="panel_85a85dc9a2">Website / Domain</label>
+                  <input type="text" id="credModalDomain" placeholder="example.com" class="form-input" autocomplete="off" spellcheck="false">
+                  <div class="form-help" data-i18n="panel_0153e2da59">Enter the website domain (e.g., github.com, mail.google.com)</div>
+                </div>
+                <div class="form-group">
+                  <label for="credModalUsername" data-i18n="panel_657144f3f7">Username / Email</label>
+                  <input type="text" id="credModalUsername" placeholder="user@example.com" class="form-input" autocomplete="off" spellcheck="false">
+                </div>
+                <div class="form-group">
+                  <label for="credModalPassword" data-i18n="panel_e7cf3ef4f1">Password</label>
+                  <div class="input-with-button">
+                    <input type="password" id="credModalPassword" class="form-input" autocomplete="off" spellcheck="false">
+                    <button type="button" class="input-btn" id="toggleCredModalPassword" aria-pressed="false" aria-label="Show password" title="Show password" data-i18n-attr="aria-label:panel_6aeaa6a53d,title:panel_6aeaa6a53d"><i class="fas fa-eye" aria-hidden="true"></i></button>
+                  </div>
+                  <div class="form-help" id="credModalPasswordKeep" hidden data-i18n="panel_f6bb20e950">Leave blank to keep the saved password</div>
+                </div>
+                <div class="form-group">
+                  <label for="credModalOtp" data-i18n="panel_20ed1ef2f4">One-time code key (optional)</label>
+                  <input type="password" id="credModalOtp" class="form-input" autocomplete="off" spellcheck="false">
+                  <div class="form-help" data-i18n="panel_a0843de8df">The setup key or otpauth:// link a site shows when you turn on two-factor sign-in.</div>
+                  <div class="form-help" id="credModalOtpKeep" hidden data-i18n="panel_f93af325a4">Leave blank to keep the saved key</div>
+                  <label class="credential-checkbox" id="credModalOtpRemoveRow" hidden>
+                    <input type="checkbox" id="credModalOtpRemove">
+                    <span data-i18n="panel_ac1aaa41ef">Remove the saved one-time code key</span>
+                  </label>
+                </div>
+                <fieldset class="form-group vault-extra-fields" id="credModalExtras">
+                  <legend data-i18n="panel_a3f7f563d1">More fields</legend>
+                  <div class="form-help" data-i18n="panel_d68d486841">For sites that ask for more than a password: a PIN, a customer number, a memorable word or a security question.</div>
+                  <div class="vault-extra-list" id="credModalExtraList"></div>
+                  <select id="credModalAddField" class="form-select" aria-label="Add field" data-i18n-attr="aria-label:panel_5f42d901b6">
+                    <option value="" data-i18n="panel_5f42d901b6">Add field</option>
+                    <option value="pin" data-i18n="panel_709e58acb6">PIN</option>
+                    <option value="identifier" data-i18n="panel_91cf6a48ed">Customer or account number</option>
+                    <option value="memorable" data-i18n="panel_4195447a42">Memorable word</option>
+                    <option value="answer" data-i18n="panel_2a287e5f21">Security question</option>
+                    <option value="birthdate" data-i18n="panel_eb4c4e2391">Date of birth</option>
+                    <option value="postcode" data-i18n="panel_0a4387d25c">Postcode</option>
+                    <option value="other" data-i18n="panel_f97e9da0e3">Other</option>
+                  </select>
+                </fieldset>
+                <div class="form-group">
+                  <label for="credModalNotes" data-i18n="panel_6239b93e96">Notes (optional)</label>
+                  <textarea id="credModalNotes" class="form-input" rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                  <label class="credential-checkbox">
+                    <input type="checkbox" id="credModalAllowSubdomains">
+                    <span data-i18n="panel_9caa27b9d0">Allow this credential on subdomains</span>
+                  </label>
+                  <div class="form-help"><span data-i18n="panel_8816182605">Example: a credential saved for</span> <code translate="no">example.com</code> <span data-i18n="panel_eb1c90412b">can also be used on</span> <code translate="no">login.example.com</code>.</div>
+                </div>
+                <p class="vault-error" id="credModalError" role="alert" hidden></p>
+              </div>
+              <div class="credential-modal-footer">
+                <button type="button" class="save-btn secondary" id="credentialModalCancel" data-vault-close data-i18n="panel_19766ed6cc">Cancel</button>
+                <button type="button" class="save-btn primary" id="credentialModalSave" data-i18n="panel_1509f561f2">Save</button>
+              </div>
             </div>
           </div>
 
-          <div id="paymentMethodModal" class="credential-modal hidden">
-            <div class="credential-modal-backdrop"></div>
+          <div id="paymentMethodModal" class="credential-modal hidden" role="dialog" aria-modal="true" aria-labelledby="paymentMethodModalTitle">
+            <div class="credential-modal-backdrop" data-vault-close></div>
             <div class="credential-modal-content payment-method-modal-content">
               <div class="credential-modal-header">
-                <h3 id="paymentMethodModalTitle" data-i18n="panel_b610b1ecca">Add Payment Method</h3>
-                <button class="credential-modal-close" id="paymentMethodModalClose">
-                  <i class="fas fa-times"></i>
-                </button>
+                <h3 id="paymentMethodModalTitle" data-i18n="panel_769c53b24e">Add card</h3>
+                <button type="button" class="credential-modal-close" id="paymentMethodModalClose" data-vault-close aria-label="Close" data-i18n-attr="aria-label:panel_7d9eb7acb1"><i class="fas fa-times" aria-hidden="true"></i></button>
               </div>
               <div class="credential-modal-body">
                 <div class="form-group">
                   <label for="paymentMethodNickname" data-i18n="panel_7cbcb92acd">Nickname (optional)</label>
-                  <input type="text" id="paymentMethodNickname" placeholder="Personal Visa" class="form-input">
+                  <input type="text" id="paymentMethodNickname" class="form-input" autocomplete="off">
                   <div class="form-help" data-i18n="panel_85dfa9ba97">Shown in the card picker and saved-cards list.</div>
                 </div>
                 <div class="form-group">
                   <label for="paymentMethodCardholderName" data-i18n="panel_d6bc26851d">Cardholder Name</label>
-                  <input type="text" id="paymentMethodCardholderName" placeholder="Name on card" class="form-input" autocomplete="cc-name" data-i18n-attr="placeholder:copy_18bf091ea7">
+                  <input type="text" id="paymentMethodCardholderName" placeholder="Name on card" class="form-input" autocomplete="off" data-i18n-attr="placeholder:copy_18bf091ea7">
                 </div>
                 <div class="form-group">
                   <label for="paymentMethodCardNumber"><span data-i18n="panel_4566e068a2">Card Number</span> <span id="paymentMethodCardBrand" class="payment-card-brand unknown" data-i18n="panel_b764cdc0ea">Unknown</span></label>
-                  <input type="text" id="paymentMethodCardNumber" placeholder="1234 5678 9012 3456" class="form-input" inputmode="numeric" autocomplete="cc-number">
-                  <div id="paymentMethodCardNumberHint" class="form-help" data-i18n="panel_25ec19a82f">Card brand is detected automatically as you type.</div>
+                  <input type="text" id="paymentMethodCardNumber" placeholder="1234 5678 9012 3456" class="form-input" inputmode="numeric" autocomplete="off" spellcheck="false">
+                  <div class="form-help" data-i18n="panel_25ec19a82f">Card brand is detected automatically as you type.</div>
+                  <div class="form-help" id="paymentMethodNumberKept" hidden></div>
                 </div>
                 <div class="payment-expiry-grid">
                   <div class="form-group">
@@ -1763,55 +1686,247 @@
                   </div>
                   <div class="form-group">
                     <label for="paymentMethodExpiryYear" data-i18n="panel_ca7aaef8c5">Expiry Year</label>
-                    <input type="text" id="paymentMethodExpiryYear" placeholder="2029" class="form-input" inputmode="numeric" autocomplete="cc-exp-year">
+                    <input type="text" id="paymentMethodExpiryYear" placeholder="2029" class="form-input" inputmode="numeric" autocomplete="off">
                   </div>
                   <div class="form-group">
-                    <label for="paymentMethodCvv">CVV / CVC</label>
-                    <div class="input-with-button">
-                      <input type="password" id="paymentMethodCvv" placeholder="123" class="form-input" inputmode="numeric" autocomplete="cc-csc">
-                      <button type="button" class="input-btn" id="togglePaymentMethodCvv" title="Toggle visibility">
-                        <i class="fas fa-eye"></i>
-                      </button>
-                    </div>
+                    <label for="paymentMethodCvv" data-i18n="panel_a69cdfaf5b">Security code (optional)</label>
+                    <input type="password" id="paymentMethodCvv" placeholder="123" class="form-input" inputmode="numeric" autocomplete="off">
                   </div>
                 </div>
                 <div class="form-group">
                   <label for="paymentMethodBillingName" data-i18n="panel_8a944d3d0e">Billing Name</label>
-                  <input type="text" id="paymentMethodBillingName" placeholder="Billing profile name" class="form-input" data-i18n-attr="placeholder:copy_eb59dcee20">
+                  <input type="text" id="paymentMethodBillingName" placeholder="Billing profile name" class="form-input" autocomplete="off" data-i18n-attr="placeholder:copy_eb59dcee20">
                 </div>
                 <div class="form-group">
                   <label for="paymentMethodAddressLine1" data-i18n="panel_1b77352e0b">Billing Address Line 1</label>
-                  <input type="text" id="paymentMethodAddressLine1" placeholder="123 Main St" class="form-input" autocomplete="billing address-line1">
+                  <input type="text" id="paymentMethodAddressLine1" class="form-input" autocomplete="off">
                 </div>
                 <div class="form-group">
                   <label for="paymentMethodAddressLine2" data-i18n="panel_ff2bc02380">Billing Address Line 2 (optional)</label>
-                  <input type="text" id="paymentMethodAddressLine2" placeholder="Apt, suite, unit" class="form-input" autocomplete="billing address-line2" data-i18n-attr="placeholder:copy_e151fee074">
+                  <input type="text" id="paymentMethodAddressLine2" placeholder="Apt, suite, unit" class="form-input" autocomplete="off" data-i18n-attr="placeholder:copy_e151fee074">
                 </div>
                 <div class="payment-billing-grid">
                   <div class="form-group">
                     <label for="paymentMethodCity" data-i18n="panel_fc33f73246">City</label>
-                    <input type="text" id="paymentMethodCity" placeholder="Chicago" class="form-input" autocomplete="billing address-level2">
+                    <input type="text" id="paymentMethodCity" class="form-input" autocomplete="off">
                   </div>
                   <div class="form-group">
                     <label for="paymentMethodStateRegion" data-i18n="panel_9630a4b030">State / Region</label>
-                    <input type="text" id="paymentMethodStateRegion" placeholder="Illinois" class="form-input" autocomplete="billing address-level1">
+                    <input type="text" id="paymentMethodStateRegion" class="form-input" autocomplete="off">
                   </div>
                 </div>
                 <div class="payment-billing-grid">
                   <div class="form-group">
                     <label for="paymentMethodPostalCode" data-i18n="panel_8198b202a8">Postal Code</label>
-                    <input type="text" id="paymentMethodPostalCode" placeholder="60601" class="form-input" autocomplete="billing postal-code">
+                    <input type="text" id="paymentMethodPostalCode" class="form-input" autocomplete="off">
                   </div>
                   <div class="form-group">
                     <label for="paymentMethodCountry" data-i18n="panel_701d021d08">Country</label>
-                    <input type="text" id="paymentMethodCountry" placeholder="United States" class="form-input" autocomplete="billing country">
+                    <input type="text" id="paymentMethodCountry" class="form-input" autocomplete="off">
                   </div>
                 </div>
                 <div class="form-help payment-method-security-note" data-i18n="panel_928895f662">CVV and billing profile data are stored encrypted inside your local vault. Review local device security before using this feature.</div>
+                <p class="vault-error" id="paymentMethodModalError" role="alert" hidden></p>
               </div>
               <div class="credential-modal-footer">
-                <button class="save-btn secondary" id="paymentMethodModalCancel" data-i18n="panel_19766ed6cc">Cancel</button>
-                <button class="save-btn primary" id="paymentMethodModalSave" data-i18n="panel_39d561254a">Save Card</button>
+                <button type="button" class="save-btn secondary" id="paymentMethodModalCancel" data-vault-close data-i18n="panel_19766ed6cc">Cancel</button>
+                <button type="button" class="save-btn primary" id="paymentMethodModalSave" data-i18n="panel_39d561254a">Save Card</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="vaultPinModal" class="credential-modal hidden" role="dialog" aria-modal="true" aria-labelledby="vaultPinModalTitle">
+            <div class="credential-modal-backdrop" data-vault-close></div>
+            <div class="credential-modal-content vault-pin-modal-content">
+              <div class="credential-modal-header">
+                <h3 id="vaultPinModalTitle" data-i18n="panel_d8282aa98e">Choose a PIN</h3>
+                <button type="button" class="credential-modal-close" id="vaultPinModalClose" data-vault-close aria-label="Close" data-i18n-attr="aria-label:panel_7d9eb7acb1"><i class="fas fa-times" aria-hidden="true"></i></button>
+              </div>
+              <div class="credential-modal-body">
+                <p class="credential-vault-helper" id="vaultPinModalIntro" hidden data-i18n="panel_be7e07dc2b">Your PIN locks this vault. FSB asks for it once each time you open the browser.</p>
+                <div class="vault-field vault-pin-field" id="vaultPinCurrentGroup" hidden>
+                  <label class="vault-field-label" for="vaultPinCurrentInput" id="vaultPinCurrentLabel" data-i18n="panel_f246c76813">Enter PIN</label>
+                  <div id="vaultPinCurrent"></div>
+                </div>
+                <div class="vault-field vault-pin-field" id="vaultPinLengthGroup" hidden>
+                  <p class="vault-field-label" id="vaultPinLengthLabel" data-i18n="panel_ac22d297f8">Choose PIN length</p>
+                  <div class="pin-length-toggle" role="group" aria-labelledby="vaultPinLengthLabel">
+                    <button type="button" class="pin-length-btn active" id="vaultPinLength6" aria-pressed="true" data-i18n="panel_7856e511a2">6 digits</button>
+                    <button type="button" class="pin-length-btn" id="vaultPinLength8" aria-pressed="false" data-i18n="panel_6956733824">8 digits</button>
+                  </div>
+                </div>
+                <div class="vault-field vault-pin-field" id="vaultPinNewGroup" hidden>
+                  <label class="vault-field-label" for="vaultPinNewInput" id="vaultPinNewLabel" data-i18n="panel_f246c76813">Enter PIN</label>
+                  <div id="vaultPinNew"></div>
+                </div>
+                <div class="vault-field vault-pin-field" id="vaultPinConfirmGroup" hidden>
+                  <label class="vault-field-label" for="vaultPinConfirmInput" data-i18n="panel_4fa10c7baa">Confirm PIN</label>
+                  <div id="vaultPinConfirm"></div>
+                </div>
+                <p class="form-help payment-method-security-note" id="vaultPinWarning" hidden data-i18n="panel_99948a9441">FSB can't recover a forgotten PIN. Keep an export if you need a backup.</p>
+                <p class="vault-error" id="vaultPinError" role="alert" hidden></p>
+              </div>
+              <div class="credential-modal-footer">
+                <button type="button" class="save-btn secondary" id="vaultPinCancel" data-vault-close data-i18n="panel_19766ed6cc">Cancel</button>
+                <button type="button" class="save-btn primary" id="vaultPinSubmit" data-i18n="panel_c8c4425356">Create vault</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="vaultConfirmModal" class="credential-modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="vaultConfirmTitle" aria-describedby="vaultConfirmBody">
+            <div class="credential-modal-backdrop" data-vault-close></div>
+            <div class="credential-modal-content vault-pin-modal-content">
+              <div class="credential-modal-header">
+                <h3 id="vaultConfirmTitle" data-i18n="panel_e2d0a54968">Delete</h3>
+                <button type="button" class="credential-modal-close" id="vaultConfirmClose" data-vault-close aria-label="Close" data-i18n-attr="aria-label:panel_7d9eb7acb1"><i class="fas fa-times" aria-hidden="true"></i></button>
+              </div>
+              <div class="credential-modal-body">
+                <p class="credential-vault-helper" id="vaultConfirmBody"></p>
+                <p class="vault-error" id="vaultConfirmError" role="alert" hidden></p>
+              </div>
+              <div class="credential-modal-footer">
+                <button type="button" class="save-btn secondary" id="vaultConfirmCancel" data-vault-close data-i18n="panel_19766ed6cc">Cancel</button>
+                <button type="button" class="save-btn secondary vault-danger" id="vaultConfirmOk" data-i18n="panel_e2d0a54968">Delete</button>
+              </div>
+            </div>
+          </div>
+
+          <input type="file" id="vaultImportFile" accept=".kdbx" hidden>
+          <input type="file" id="vaultImportKeyFileInput" hidden>
+
+          <div id="vaultImportModal" class="credential-modal hidden" role="dialog" aria-modal="true" aria-labelledby="vaultImportTitle">
+            <div class="credential-modal-backdrop" data-vault-close></div>
+            <div class="credential-modal-content vault-io-modal-content">
+              <div class="credential-modal-header">
+                <h3 id="vaultImportTitle" data-i18n="panel_a6bd365457">Import a KeePass database</h3>
+                <button type="button" class="credential-modal-close" id="vaultImportClose" data-vault-close aria-label="Close" data-i18n-attr="aria-label:panel_7d9eb7acb1"><i class="fas fa-times" aria-hidden="true"></i></button>
+              </div>
+              <div class="credential-modal-body">
+                <p class="vault-file-name" id="vaultImportFileName" translate="no"></p>
+                <div class="vault-io-stage" id="vaultImportOpenGroup">
+                  <div class="form-group">
+                    <label for="vaultImportPassword" data-i18n="panel_0b10185960">Database password</label>
+                    <input type="password" id="vaultImportPassword" class="form-input" autocomplete="off" spellcheck="false">
+                  </div>
+                  <div class="form-group">
+                    <p class="vault-field-label" id="vaultImportKeyFileLabel" data-i18n="panel_f88e601f3c">Key file (optional)</p>
+                    <div class="vault-file-row">
+                      <button type="button" class="save-btn secondary" id="vaultImportKeyFileBtn" aria-describedby="vaultImportKeyFileLabel" data-i18n="panel_b6b3749d73">Choose key file</button>
+                      <span class="vault-file-name" id="vaultImportKeyFileName" translate="no"></span>
+                      <button type="button" class="vault-link" id="vaultImportKeyFileClear" hidden data-i18n="panel_6f640f899b">Remove key file</button>
+                    </div>
+                    <div class="form-help" data-i18n="panel_8f70f8188e">Only if you use one with this database.</div>
+                  </div>
+                </div>
+                <div class="vault-io-stage" id="vaultImportPreview" hidden>
+                  <div class="vault-preview" id="vaultImportSummary"></div>
+                  <p class="form-help payment-method-security-note" data-i18n="panel_fbac192d47">Agents can see the title, site and username of every login you import.</p>
+                  <p class="form-help" id="vaultImportTurnsOn" hidden></p>
+                  <div class="vault-field">
+                    <p class="vault-field-label" id="vaultImportGroupsLabel" data-i18n="panel_a1ed5e292c">Groups agents can use</p>
+                    <p class="form-help" data-i18n="panel_4f5f70029d">Agents list and fill only the logins and cards in the groups you tick. You can change this later on this page.</p>
+                    <div class="vault-groups" id="vaultImportGroups" role="group" aria-labelledby="vaultImportGroupsLabel"></div>
+                  </div>
+                </div>
+                <p class="credential-vault-helper" id="vaultImportProgress" role="status" hidden></p>
+                <p class="vault-error" id="vaultImportError" role="alert" hidden></p>
+              </div>
+              <div class="credential-modal-footer">
+                <button type="button" class="save-btn secondary" id="vaultImportCancel" data-vault-close data-i18n="panel_19766ed6cc">Cancel</button>
+                <button type="button" class="save-btn primary" id="vaultImportSubmit" data-i18n="panel_ed077f3d81">Open</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="vaultExportModal" class="credential-modal hidden" role="dialog" aria-modal="true" aria-labelledby="vaultExportTitle">
+            <div class="credential-modal-backdrop" data-vault-close></div>
+            <div class="credential-modal-content vault-io-modal-content">
+              <div class="credential-modal-header">
+                <h3 id="vaultExportTitle" data-i18n="panel_ebac41bf6b">Export your vault</h3>
+                <button type="button" class="credential-modal-close" id="vaultExportClose" data-vault-close aria-label="Close" data-i18n-attr="aria-label:panel_7d9eb7acb1"><i class="fas fa-times" aria-hidden="true"></i></button>
+              </div>
+              <div class="credential-modal-body">
+                <div class="vault-io-stage" id="vaultExportForm">
+                  <p class="credential-vault-helper" data-i18n="panel_c2612c33ff">Creates a .kdbx file that KeePassXC and other KeePass apps can open. Anyone with the file and its password can read every login and card in it.</p>
+                  <div class="vault-field" role="radiogroup" aria-labelledby="vaultExportPasswordLabel">
+                    <p class="vault-field-label" id="vaultExportPasswordLabel" data-i18n="panel_4f6674bf9a">File password</p>
+                    <label class="credential-checkbox">
+                      <input type="radio" name="vaultExportMode" id="vaultExportModeGenerated" value="generated" checked>
+                      <span data-i18n="panel_cd561b966b">Use a generated password</span>
+                    </label>
+                    <div class="vault-io-sub" id="vaultExportGeneratedGroup">
+                      <div class="vault-file-row">
+                        <code class="vault-passphrase" id="vaultExportPassphrase" translate="no"></code>
+                        <button type="button" class="save-btn secondary" id="vaultExportSuggest" data-i18n="panel_5700d8c4d3">Suggest another</button>
+                      </div>
+                      <div class="form-help" data-i18n="panel_18790764f9">Type it exactly as shown, dashes included.</div>
+                      <div class="form-help" data-i18n="panel_a4350baaf0">Write it down or keep it in another password manager. FSB does not keep it and cannot show it again.</div>
+                      <label class="credential-checkbox">
+                        <input type="checkbox" id="vaultExportSaved">
+                        <span data-i18n="panel_7db7db26d9">I have saved this password</span>
+                      </label>
+                    </div>
+                    <label class="credential-checkbox">
+                      <input type="radio" name="vaultExportMode" id="vaultExportModeOwn" value="own">
+                      <span data-i18n="panel_cb144cccd7">Use my own password</span>
+                    </label>
+                    <div class="vault-io-sub" id="vaultExportOwnGroup" hidden>
+                      <div class="form-group">
+                        <label for="vaultExportPassword" data-i18n="panel_4f6674bf9a">File password</label>
+                        <input type="password" id="vaultExportPassword" class="form-input" autocomplete="new-password" spellcheck="false">
+                      </div>
+                      <div class="form-group">
+                        <label for="vaultExportPasswordConfirm" data-i18n="panel_5ac265f396">Confirm password</label>
+                        <input type="password" id="vaultExportPasswordConfirm" class="form-input" autocomplete="new-password" spellcheck="false">
+                      </div>
+                      <div class="form-help" data-i18n="panel_695e82aa1e">At least 14 characters. Don't reuse your PIN.</div>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label class="credential-checkbox">
+                      <input type="checkbox" id="vaultExportKeyFile">
+                      <span data-i18n="panel_92ae8df4ff">Also create a key file (.keyx)</span>
+                    </label>
+                    <div class="form-help" data-i18n="panel_6c83280668">Keep it apart from the .kdbx file. Both are needed to open it.</div>
+                  </div>
+                  <p class="form-help" data-i18n="panel_230b4ed469">Deleted items are not marked as deleted in the file. Merging it into a KeePassXC database adds and updates entries; it never removes any.</p>
+                  <div class="vault-field vault-pin-field">
+                    <label class="vault-field-label" for="vaultExportPinInput" data-i18n="panel_4b6e5f18c3">Enter your PIN to export</label>
+                    <div id="vaultExportPin"></div>
+                  </div>
+                </div>
+                <div class="vault-io-stage" id="vaultExportDone" hidden>
+                  <p class="credential-vault-helper" id="vaultExportDoneText" role="status"></p>
+                  <div class="vault-field" id="vaultExportKeyFileDone" hidden>
+                    <p class="form-help" data-i18n="panel_6c83280668">Keep it apart from the .kdbx file. Both are needed to open it.</p>
+                    <div><button type="button" class="save-btn secondary" id="vaultExportKeyFileSave" data-i18n="panel_0ba4e86ad3">Save the key file (.keyx)</button></div>
+                  </div>
+                </div>
+                <p class="credential-vault-helper" id="vaultExportProgress" role="status" hidden></p>
+                <p class="vault-error" id="vaultExportError" role="alert" hidden></p>
+              </div>
+              <div class="credential-modal-footer">
+                <button type="button" class="save-btn secondary" id="vaultExportCancel" data-vault-close data-i18n="panel_19766ed6cc">Cancel</button>
+                <button type="button" class="save-btn primary" id="vaultExportSubmit" data-i18n="panel_3664895579">Export</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="vaultGroupsModal" class="credential-modal hidden" role="dialog" aria-modal="true" aria-labelledby="vaultGroupsTitle">
+            <div class="credential-modal-backdrop" data-vault-close></div>
+            <div class="credential-modal-content vault-io-modal-content">
+              <div class="credential-modal-header">
+                <h3 id="vaultGroupsTitle" data-i18n="panel_a1ed5e292c">Groups agents can use</h3>
+                <button type="button" class="credential-modal-close" id="vaultGroupsClose" data-vault-close aria-label="Close" data-i18n-attr="aria-label:panel_7d9eb7acb1"><i class="fas fa-times" aria-hidden="true"></i></button>
+              </div>
+              <div class="credential-modal-body">
+                <p class="form-help" data-i18n="panel_4f5f70029d">Agents list and fill only the logins and cards in the groups you tick. You can change this later on this page.</p>
+                <div class="vault-groups" id="vaultGroupsList" role="group" aria-labelledby="vaultGroupsTitle"></div>
+                <p class="vault-error" id="vaultGroupsError" role="alert" hidden></p>
+              </div>
+              <div class="credential-modal-footer">
+                <button type="button" class="save-btn secondary" id="vaultGroupsCancel" data-vault-close data-i18n="panel_19766ed6cc">Cancel</button>
+                <button type="button" class="save-btn primary" id="vaultGroupsSave" data-i18n="panel_1509f561f2">Save</button>
               </div>
             </div>
           </div>
@@ -1875,7 +1990,7 @@
                 <i class="fas fa-shield-alt"></i>
               </div>
               <h3 data-i18n="panel_506ff39462">Privacy Policy</h3>
-              <p data-i18n="panel_f3cb441c27">Read how FSB handles data, storage, and optional server sync</p>
+              <p data-i18n="panel_71b36c0b35">Read how FSB handles data and storage</p>
               <a href="https://full-selfbrowsing.com/privacy.html" target="_blank" rel="noopener" class="help-link" data-i18n="panel_377733b622">View Privacy Policy</a>
             </div>
 
@@ -1959,96 +2074,30 @@
   </div>
 
   <script src="../utils/ui-locale.js"></script>
+  <script src="../utils/pill-position.js"></script>
   <script src="../utils/panel-exact.js"></script>
   <script src="../utils/copy-exact.js"></script>
   <script src="../config/config.js"></script>
   <script src="../utils/automation-logger.js"></script>
   <script src="../ai/universal-provider.js"></script>
   <script src="../ai/model-discovery.js"></script>
-  <script src="../ai/ai-providers.js"></script>
-  <script src="../ai/ai-integration.js"></script>
   <script src="../utils/analytics.js"></script>
   <script src="../lib/memory/memory-schemas.js"></script>
-  <script src="../lib/memory/sitemap-converter.js"></script>
-  <script src="../lib/memory/sitemap-refiner.js"></script>
   <script src="../lib/memory/memory-storage.js"></script>
   <script src="../lib/memory/memory-retriever.js"></script>
   <script src="../lib/memory/memory-extractor.js"></script>
   <script src="../lib/memory/memory-manager.js"></script>
   <script src="../lib/memory/memory-consolidator.js"></script>
-  <script src="../lib/memory/cross-site-patterns.js"></script>
-  <script src="../lib/visualization/d3-dispatch.min.js"></script>
-  <script src="../lib/visualization/d3-timer.min.js"></script>
-  <script src="../lib/visualization/d3-quadtree.min.js"></script>
-  <script src="../lib/visualization/d3-force.min.js"></script>
-  <script src="../lib/visualization/site-graph.js"></script>
+  <!-- Built-in site knowledge graph (Memory tab): byte-identical copies of the showcase
+       About page renderer and its data snapshot, which also lists the legend's categories;
+       tests/control-panel-memory-tab.test.js checks the match. -->
+  <script src="../lib/visualization/fsb-knowledge-data.js"></script>
   <script src="../lib/visualization/knowledge-graph.js"></script>
-  <!-- Site guide data (registry + shared + per-site) -->
-  <script src="../site-guides/index.js"></script>
-  <script src="../site-guides/ecommerce/_shared.js"></script>
-  <script src="../site-guides/social/_shared.js"></script>
-  <script src="../site-guides/finance/_shared.js"></script>
-  <script src="../site-guides/travel/_shared.js"></script>
-  <script src="../site-guides/email/_shared.js"></script>
-  <script src="../site-guides/coding/_shared.js"></script>
-  <script src="../site-guides/career/_shared.js"></script>
-  <script src="../site-guides/gaming/_shared.js"></script>
-  <script src="../site-guides/productivity/_shared.js"></script>
-  <script src="../site-guides/ecommerce/amazon.js"></script>
-  <script src="../site-guides/ecommerce/ebay.js"></script>
-  <script src="../site-guides/ecommerce/walmart.js"></script>
-  <script src="../site-guides/ecommerce/target.js"></script>
-  <script src="../site-guides/ecommerce/bestbuy.js"></script>
-  <script src="../site-guides/social/linkedin.js"></script>
-  <script src="../site-guides/social/twitter.js"></script>
-  <script src="../site-guides/social/facebook.js"></script>
-  <script src="../site-guides/social/reddit.js"></script>
-  <script src="../site-guides/social/instagram.js"></script>
-  <script src="../site-guides/social/youtube.js"></script>
-  <script src="../site-guides/finance/yahoo-finance.js"></script>
-  <script src="../site-guides/finance/google-finance.js"></script>
-  <script src="../site-guides/finance/tradingview.js"></script>
-  <script src="../site-guides/finance/robinhood.js"></script>
-  <script src="../site-guides/finance/coinbase.js"></script>
-  <script src="../site-guides/finance/finviz.js"></script>
-  <script src="../site-guides/travel/booking.js"></script>
-  <script src="../site-guides/travel/expedia.js"></script>
-  <script src="../site-guides/travel/airbnb.js"></script>
-  <script src="../site-guides/travel/kayak.js"></script>
-  <script src="../site-guides/travel/southwest.js"></script>
-  <script src="../site-guides/travel/united.js"></script>
-  <script src="../site-guides/travel/google-travel.js"></script>
-  <script src="../site-guides/email/gmail.js"></script>
-  <script src="../site-guides/email/outlook.js"></script>
-  <script src="../site-guides/email/yahoo-mail.js"></script>
-  <script src="../site-guides/coding/leetcode.js"></script>
-  <script src="../site-guides/coding/hackerrank.js"></script>
-  <script src="../site-guides/coding/github.js"></script>
-  <script src="../site-guides/coding/codeforces.js"></script>
-  <script src="../site-guides/coding/geeksforgeeks.js"></script>
-  <script src="../site-guides/coding/stackoverflow.js"></script>
-  <script src="../site-guides/career/indeed.js"></script>
-  <script src="../site-guides/career/glassdoor.js"></script>
-  <script src="../site-guides/career/builtin.js"></script>
-  <script src="../site-guides/career/generic.js"></script>
-  <script src="../site-guides/gaming/steam.js"></script>
-  <script src="../site-guides/gaming/epic-games.js"></script>
-  <script src="../site-guides/gaming/gog.js"></script>
-  <script src="../site-guides/gaming/humble-bundle.js"></script>
-  <script src="../site-guides/productivity/google-sheets.js"></script>
-  <script src="../site-guides/productivity/google-docs.js"></script>
-  <script src="../site-guides/productivity/google-keep.js"></script>
-  <script src="../site-guides/productivity/google-calendar.js"></script>
-  <script src="../site-guides/productivity/todoist.js"></script>
-  <script src="../site-guides/productivity/trello.js"></script>
-  <script src="../site-guides/productivity/notion.js"></script>
-  <script src="../site-guides/productivity/jira.js"></script>
-  <script src="../site-guides/productivity/airtable.js"></script>
-  <!-- Site guides viewer (must be after all guide scripts) -->
+  <!-- The Vault page: its PIN field, its port to the vault, .kdbx import and export, and the page itself. -->
   <script src="pin-input.js"></script>
-  <script src="site-guides-viewer.js"></script>
-  <script src="lib/qrcode-generator.min.js"></script>
-  <script src="pin-input.js"></script>
+  <script src="../vault/vault-page-client.js"></script>
+  <script src="../vault/vault-io-page.js"></script>
+  <script src="vault-page.js"></script>
   <script src="../utils/agent-cap-recommendation.js"></script>
   <!-- Phase 243 Plan 04 / UI-03: pure helpers for the cap counter + validation. Must load BEFORE options.js. -->
   <script src="cap-counter-helpers.js"></script>
@@ -2066,6 +2115,9 @@
   <script src="providers-panel.js"></script>
   <script src="voice-input-settings.js"></script>
   <script src="../utils/mcp-session-export-port.js"></script>
+  <script src="../utils/page-recording-store.js"></script>
+  <script src="recording-player-lib.js"></script>
+  <script src="recording-preview.js"></script>
   <script src="options.js"></script>
   <script src="ui-locale-page.js"></script>
   <!--
@@ -2082,5 +2134,15 @@
   -->
   <script src="../utils/install-identity.js"></script>
   <script src="install-identity-ui.js"></script>
+  <!-- Card approval for an older MCP server while the side panel is off (options.js initializeCardApproval). -->
+  <dialog id="cardApprovalDialog" class="card-approval-dialog" aria-labelledby="cardApprovalTitle">
+    <h3 id="cardApprovalTitle" data-i18n="copy_58723d2bab">Fill your card?</h3>
+    <p data-card-merchant></p>
+    <p data-card-description></p>
+    <div class="card-approval-actions">
+      <button type="button" class="save-btn secondary" data-card-decline autofocus data-i18n="copy_a2d285b352">Decline</button>
+      <button type="button" class="save-btn primary" data-card-approve disabled data-i18n="copy_99fd8ff2d5">Fill card</button>
+    </div>
+  </dialog>
 </body>
 </html>

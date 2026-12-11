@@ -4,6 +4,8 @@ FSB exposes five bounded Google Sheets capabilities without adding another authe
 
 Private spreadsheet data still requires a Google-authenticated browser session. “No auth” here means no additional extension or API authorization beyond the user's existing Google Sheets login.
 
+For an agent, start with a spreadsheet URL in a task tab. Use `search_capabilities` to find the operation, then supply its slug and the returned tab ID to `invoke_capability`. The value of a single cell is a good first read. [Browser tool reference](../mcp/docs/browser-tools.md#capabilities-2)
+
 ## Preconditions
 
 Before invoking a Sheets capability:

@@ -48,7 +48,7 @@
     if (!str) return '';
 
     // Tool command regex from UI-SPEC L124
-    var toolPattern = /^(click|rightClick|doubleClick|hover|type|clearInput|selectText|pressEnter|keyPress|selectOption|toggleCheckbox|navigate|searchGoogle|scroll|waitForElement|getText|getAttribute|setAttribute|moveMouse|focus|blur|refresh|goBack|goForward|solveCaptcha)\b/i;
+    var toolPattern = /^(click|rightClick|doubleClick|hover|type|clearInput|selectText|pressEnter|keyPress|selectOption|toggleCheckbox|navigate|searchGoogle|scroll|waitForElement|getText|getAttribute|setAttribute|moveMouse|focus|blur|refresh|goBack|goForward)\b/i;
     var match = str.match(toolPattern);
     if (!match) return str; // Already human-readable
 
@@ -77,8 +77,7 @@
       blur: 'Focusing element',
       refresh: 'Refreshing page',
       goback: 'Going back',
-      goforward: 'Going forward',
-      solvecaptcha: 'Handling verification'
+      goforward: 'Going forward'
     };
 
     return replacements[tool] || str;
@@ -249,7 +248,7 @@
     var raw = statusData && statusData.replay;
     if (!raw || typeof raw !== 'object' || typeof raw.sessionId !== 'string' || !raw.sessionId) return null;
     var allowedStatuses = { playing: true, paused: true, decision: true, completed: true, stopped: true, failed: true };
-    var allowedSpeeds = { '0.5': true, '1': true, '2': true, '4': true };
+    var allowedSpeeds = { '0.5': true, '1': true, '2': true, '4': true, '8': true };
     var durationMs = Math.max(0, Math.round(Number(raw.durationMs) || 0));
     var positionMs = Math.max(0, Math.min(durationMs, Math.round(Number(raw.positionMs) || 0)));
     var interpolationTargetMs = Math.max(
@@ -274,7 +273,7 @@
 
   var CAPABILITY_GUARDED_NOTE_TEXT = {
     RECIPE_CONSENT_MUTATING_REQUIRED: 'Blocked — nothing was created. Needs your approval to run write actions.',
-    RECIPE_CONSENT_REQUIRED: 'Blocked — this site needs your approval before FSB can act here.',
+    RECIPE_CONSENT_REQUIRED: 'Blocked. This site needs your approval before FSB can act here.',
     RECIPE_CONSENT_BLOCKED: 'Blocked — this site is on the do-not-automate list.',
     RECIPE_LEARN_PENDING: 'Not learned yet on this site — FSB will fall back to on-page actions.',
     RECIPE_DOM_FALLBACK_PENDING: 'The direct API path looks unavailable — falling back to on-page actions.'

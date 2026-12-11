@@ -54,7 +54,7 @@ test('local HTTP accepts only loopback Host and requests without Origin', async 
     assert.equal(serverInfo.name, 'fsb');
     assert.equal(serverInfo.version, JSON.parse(readFileSync(path.join(__dirname, '../mcp/package.json'), 'utf8')).version);
     assert.deepEqual(serverInfo.icons, [{
-      src: `data:image/png;base64,${readFileSync(path.join(__dirname, '../extension/assets/fsb_logo_dark.png')).toString('base64')}`,
+      src: `data:image/png;base64,${readFileSync(path.join(__dirname, '../mcp/assets/fsb-mcp-icon.png')).toString('base64')}`,
       mimeType: 'image/png',
     }]);
 

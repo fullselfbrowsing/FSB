@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildLocalizedMarketingIndex } from './crawler-locale-summaries.mjs';
+import { PUBLIC_PAGES, buildLocalizedMarketingIndex } from './crawler-locale-summaries.mjs';
 import { computeRouteHashes, resolveLastmods } from './sitemap-lastmod.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -33,22 +33,6 @@ const HOST = 'https://full-selfbrowsing.com';
 const TRAILER_VIDEO = JSON.parse(readFileSync(
   join(ANGULAR_ROOT, 'src', 'app', 'core', 'seo', 'trailer-video.json'), 'utf8'
 ));
-// PRE-03 locked, /dashboard excluded. changefreq/priority hint relative importance
-// to crawlers; lastmod is the date the route's content last changed (see
-// sitemap-lastmod.mjs).
-const ROUTES = [
-  { path: '/',               changefreq: 'weekly',  priority: '1.0' },
-  { path: '/about',          changefreq: 'weekly',  priority: '0.9' },
-  { path: '/agents',         changefreq: 'weekly',  priority: '0.9' },
-  { path: '/support',        changefreq: 'monthly', priority: '0.7' },
-  { path: '/privacy',        changefreq: 'yearly',  priority: '0.5' },
-  { path: '/release-notes',  changefreq: 'weekly',  priority: '0.8' },
-  { path: '/lattice',        changefreq: 'weekly',  priority: '0.8' },
-  { path: '/concierge',      changefreq: 'weekly',  priority: '0.8' },
-  { path: '/phantom-stream', changefreq: 'weekly',  priority: '0.8' },
-  { path: '/prometheus',     changefreq: 'weekly',  priority: '0.8' },
-  { path: '/sitemaps',       changefreq: 'monthly', priority: '0.6' },
-];
 const MAX_LLMS_BYTES = 64000;
 const MAX_LLMS_FULL_BYTES = 256000;
 
@@ -72,7 +56,7 @@ function loadPrerenderRoutePaths() {
 }
 
 function assertSitemapRoutesMatchPrerenderRoutes() {
-  const sitemapRoutes = [...new Set(ROUTES.map((route) => normalizeRoutePath(route.path)))]
+  const sitemapRoutes = [...new Set(PUBLIC_PAGES.map((page) => normalizeRoutePath(page.route)))]
     .sort((a, b) => a.localeCompare(b));
   const prerenderRoutes = loadPrerenderRoutePaths();
 
@@ -165,7 +149,7 @@ function readCommittedLastmods() {
 }
 
 function resolveSitemapLastmods({ locales, sourceLocale }) {
-  const routePaths = ROUTES.map((route) => route.path);
+  const routePaths = PUBLIC_PAGES.map((page) => page.route || '/');
   const hashes = computeRouteHashes({
     angularRoot: ANGULAR_ROOT,
     routePaths,
@@ -183,22 +167,23 @@ function renderSitemap({ locales, subpaths, sourceLocale }, lastmods) {
   const lines = [];
   lines.push('<?xml version="1.0" encoding="UTF-8"?>');
   lines.push('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">');
-  for (const route of ROUTES) {
+  for (const route of PUBLIC_PAGES) {
+    const path = route.route || '/';
     // Every locale variant is its own <url>, and each carries the full
     // alternate set -- Google requires the reciprocal links on each variant.
     // The variants share the route's lastmod.
-    const { lastmod } = lastmods[route.path];
+    const { lastmod } = lastmods[path];
     for (const locale of locales) {
       lines.push('  <url>');
-      lines.push(`    <loc>${localeUrl(subpaths[locale], route.path)}</loc>`);
+      lines.push(`    <loc>${localeUrl(subpaths[locale], path)}</loc>`);
       lines.push(`    <lastmod>${lastmod}</lastmod>`);
       lines.push(`    <changefreq>${route.changefreq}</changefreq>`);
       lines.push(`    <priority>${route.priority}</priority>`);
       for (const alternate of locales) {
-        lines.push(`    <xhtml:link rel="alternate" hreflang="${alternate}" href="${localeUrl(subpaths[alternate], route.path)}"/>`);
+        lines.push(`    <xhtml:link rel="alternate" hreflang="${alternate}" href="${localeUrl(subpaths[alternate], path)}"/>`);
       }
-      lines.push(`    <xhtml:link rel="alternate" hreflang="x-default" href="${localeUrl(subpaths[sourceLocale], route.path)}"/>`);
-      if (route.path === '/about') {
+      lines.push(`    <xhtml:link rel="alternate" hreflang="x-default" href="${localeUrl(subpaths[sourceLocale], path)}"/>`);
+      if (path === '/about') {
         const copy = localizedTrailerCopy(locale);
         lines.push('    <video:video>');
         lines.push(`      <video:thumbnail_loc>${escapeXml(TRAILER_VIDEO.thumbnailUrl)}</video:thumbnail_loc>`);
@@ -227,7 +212,7 @@ function checkSitemapLastmods(stale, sitemap) {
     console.error(`[build-crawler-files] public/sitemap.xml is not what the generator writes; ${REGENERATE_HINT}`);
     process.exit(1);
   }
-  console.log(`[build-crawler-files] sitemap lastmod check passed (${ROUTES.length} routes, public/sitemap.xml up to date)`);
+  console.log(`[build-crawler-files] sitemap lastmod check passed (${PUBLIC_PAGES.length} routes, public/sitemap.xml up to date)`);
 }
 
 function writeSitemap(registry, { entries, stale }, sitemap) {
@@ -242,7 +227,7 @@ function writeSitemap(registry, { entries, stale }, sitemap) {
   }
   writeFileSync(SITEMAP_PATH, sitemap, 'utf8');
   const newest = Object.values(entries).map((entry) => entry.lastmod).sort().at(-1);
-  console.log(`[build-crawler-files] sitemap.xml written (${sitemap.length} bytes, ${ROUTES.length * registry.locales.length} urls, newest lastmod=${newest})`);
+  console.log(`[build-crawler-files] sitemap.xml written (${sitemap.length} bytes, ${PUBLIC_PAGES.length * registry.locales.length} urls, newest lastmod=${newest})`);
 }
 
 function copyCrawlerTextFile(sourceName, outputName, maxBytes, localizedIndex) {
@@ -262,14 +247,14 @@ function copyCrawlerTextFile(sourceName, outputName, maxBytes, localizedIndex) {
 }
 
 function copyLlmsFiles(registry) {
-  const localizedIndex = buildLocalizedMarketingIndex({
+  const { compact, full } = buildLocalizedMarketingIndex({
     ...registry,
     host: HOST,
     catalogForLocale: locale => readFileSync(join(ANGULAR_ROOT, 'src', 'locale',
       locale === registry.sourceLocale ? 'messages.xlf' : `messages.${locale}.xlf`), 'utf8'),
   });
-  copyCrawlerTextFile('llms.source.md', 'llms.txt', MAX_LLMS_BYTES, localizedIndex);
-  copyCrawlerTextFile('llms-full.source.md', 'llms-full.txt', MAX_LLMS_FULL_BYTES, localizedIndex);
+  copyCrawlerTextFile('llms.source.md', 'llms.txt', MAX_LLMS_BYTES, compact);
+  copyCrawlerTextFile('llms-full.source.md', 'llms-full.txt', MAX_LLMS_FULL_BYTES, full);
 }
 
 function writeVersion() {

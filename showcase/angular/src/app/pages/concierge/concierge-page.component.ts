@@ -14,7 +14,10 @@ import {
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
+import { pageSchema } from '../../core/seo/page-schema';
+import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
+import { FOOTER_POSTS } from '../../core/blog/blog-posts';
 import { LanguagePickerComponent } from '../../layout/language-picker/language-picker.component';
 
 type PackageManager = 'pnpm' | 'npm';
@@ -88,6 +91,7 @@ const ACTION_CODE_HTML = `<span class="tk-k">import</span> { createBridge, creat
 export class ConciergePageComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('pageRoot') private pageRoot?: ElementRef<HTMLElement>;
 
+  private readonly pageJsonLd = inject(PageJsonLdService);
   private readonly title = inject(Title);
   private readonly meta = inject(Meta);
   private readonly renderer = inject(Renderer2);
@@ -95,6 +99,7 @@ export class ConciergePageComponent implements OnInit, AfterViewInit, OnDestroy 
   private readonly localeId = inject(LOCALE_ID);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly browser = isPlatformBrowser(this.platformId);
+  readonly footerPosts = FOOTER_POSTS;
 
   readonly copyLabel = $localize`:@@concierge.copy:Copy`;
   readonly copiedLabel = $localize`:@@concierge.copied:Copied`;
@@ -129,10 +134,10 @@ export class ConciergePageComponent implements OnInit, AfterViewInit, OnDestroy 
 
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
-    const t = $localize`:@@concierge.meta.title:Concierge - Safe Action Layer`;
-    const d = $localize`:@@concierge.meta.description:Concierge is the safe action layer for agent-ready web applications: typed verbs, live catalogs, consent-bound dispatch, and signed replay-protected batches.`;
+    const t = $localize`:@@concierge.meta.title:Concierge | Consent and signed actions for web apps`;
+    const d = $localize`:@@concierge.meta.description:Concierge lets web apps publish typed actions for agents. See how its live catalog, consent checks and signed batches govern which actions can run.`;
     this.applyMeta(t, d, url);
-    this.injectConciergeJsonLd();
+    this.injectConciergeJsonLd(t, d);
     this.queueScrollSpySetup();
   }
 
@@ -142,6 +147,7 @@ export class ConciergePageComponent implements OnInit, AfterViewInit, OnDestroy 
   }
 
   ngOnDestroy(): void {
+    this.pageJsonLd.remove('concierge-page');
     if (this.copyTimer !== undefined && this.browser) {
       window.clearTimeout(this.copyTimer);
       this.copyTimer = undefined;
@@ -158,13 +164,6 @@ export class ConciergePageComponent implements OnInit, AfterViewInit, OnDestroy 
       remove();
     }
     this.removeScrollListeners = [];
-
-    if (this.browser) {
-      const jsonLd = this.doc.head.querySelector('script[data-ld="concierge-page"]');
-      if (jsonLd) {
-        this.renderer.removeChild(this.doc.head, jsonLd);
-      }
-    }
   }
 
   setPackage(pkg: PackageManager): void {
@@ -203,7 +202,6 @@ export class ConciergePageComponent implements OnInit, AfterViewInit, OnDestroy 
   }
 
   private applyMeta(t: string, d: string, url: string): void {
-    this.meta.removeTag('name="robots"');
     this.title.setTitle(t);
     this.meta.updateTag({ name: 'description', content: d });
     this.meta.updateTag({ property: 'og:title', content: t });
@@ -223,12 +221,8 @@ export class ConciergePageComponent implements OnInit, AfterViewInit, OnDestroy 
     emitLocaleHead(this.renderer, this.doc, this.localeId, ROUTE_PATH);
   }
 
-  private injectConciergeJsonLd(): void {
-    if (this.doc.head.querySelector('script[data-ld="concierge-page"]')) {
-      return;
-    }
-    const payload = {
-      '@context': 'https://schema.org',
+  private injectConciergeJsonLd(title: string, description: string): void {
+    const entity = {
       '@type': 'SoftwareApplication',
       '@id': `${HOST}/concierge#concierge-sdk`,
       name: 'Concierge',
@@ -241,13 +235,14 @@ export class ConciergePageComponent implements OnInit, AfterViewInit, OnDestroy 
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       publisher: { '@id': `${HOST}/#org` },
     };
-    const json = JSON.stringify(payload).replace(/</g, '\\u003c');
-    const script = this.renderer.createElement('script') as HTMLScriptElement;
-    this.renderer.setAttribute(script, 'type', 'application/ld+json');
-    this.renderer.setAttribute(script, 'data-ld', 'concierge-page');
-    const text = this.renderer.createText(json);
-    this.renderer.appendChild(script, text);
-    this.renderer.appendChild(this.doc.head, script);
+    const page = pageSchema(this.localeId, ROUTE_PATH, title, description);
+    this.pageJsonLd.set('concierge-page', {
+      '@context': 'https://schema.org',
+      '@graph': [
+        { ...page, mainEntity: { '@id': entity['@id'] } },
+        { ...entity, mainEntityOfPage: { '@id': page['@id'] } },
+      ],
+    });
   }
 
   private setupScrollSpy(): void {
@@ -350,4 +345,10 @@ export class ConciergePageComponent implements OnInit, AfterViewInit, OnDestroy 
       }
     }
   }
+
+  // Declared last, below every $localize call, so the line numbers messages.xlf pins do not move.
+  readonly appVersion = APP_VERSION;
 }
+
+// Imported here, below every $localize call, so the line numbers messages.xlf pins do not move.
+import { APP_VERSION } from '../../core/seo/version';

@@ -164,29 +164,6 @@ class MemoryManager {
       result = await this._consolidator.consolidateAll();
     }
 
-    // Cross-site pattern analysis (runs only during consolidation)
-    if (typeof analyzeCrossSitePatterns === 'function') {
-      try {
-        const allMemories = await this._storage.getAll();
-        const patternMemory = await analyzeCrossSitePatterns(allMemories);
-        if (patternMemory) {
-          const existing = allMemories.find(m => m.typeData && m.typeData.category === 'cross_site_pattern');
-          if (existing) {
-            await this._storage.update(existing.id, {
-              text: patternMemory.text,
-              typeData: patternMemory.typeData,
-              metadata: Object.assign({}, existing.metadata, patternMemory.metadata),
-              updatedAt: Date.now()
-            });
-          } else {
-            await this._storage.add(patternMemory);
-          }
-        }
-      } catch (error) {
-        console.warn('[MemoryManager] Cross-site pattern analysis failed:', error.message);
-      }
-    }
-
     return result;
   }
 
