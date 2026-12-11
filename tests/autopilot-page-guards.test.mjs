@@ -131,6 +131,34 @@ test('#157 snapshot lists the fields wrapped in their labels', { skip: !chrome }
   assert.ok(refFor(markdown, 'textbox "Message"'), markdown);
 });
 
+test('a select wrapped in its label is named by the label alone and lists its options', { skip: !chrome }, async () => {
+  const markdown = await snapshot();
+  const ref = refFor(markdown, 'combobox "Size" \\[options: Pick one \\| Small \\| Large\\]');
+  assert.ok(ref, markdown);
+  const chosen = await fsbSend({ action: 'executeAction', tool: 'selectOption', params: { selector: ref, value: 'Large' } });
+  assert.equal(chosen.success, true, JSON.stringify(chosen));
+  assert.equal(await evaluate(`document.querySelector('#size').value`), 'Large');
+  assert.ok(refFor(await snapshot(), 'combobox "Size" = "Large" \\[options:'), 'the chosen option shows as its value');
+});
+
+// Found live: given an option's visible text, select_option set select.value to
+// that text, which selects nothing when the option's value differs, and the
+// change of index passed as a successful selection.
+test('select_option picks an option by its visible text and refuses one the list lacks', { skip: !chrome }, async () => {
+  const ref = refFor(await snapshot(), 'combobox "Speed" = "Standard \\(5 days\\)"');
+  assert.ok(ref, 'the speed select is in the snapshot');
+  const byText = await fsbSend({ action: 'executeAction', tool: 'selectOption', params: { selector: ref, value: 'Express (2 days)' } });
+  assert.equal(byText.success, true, JSON.stringify(byText));
+  assert.deepEqual([byText.selected, byText.value], ['Express (2 days)', 'exp']);
+  assert.equal(await evaluate(`document.querySelector('#speed').value`), 'exp');
+  const again = await fsbSend({ action: 'executeAction', tool: 'selectOption', params: { selector: ref, value: 'exp' } });
+  assert.deepEqual([again.success, again.alreadyInState], [true, true], JSON.stringify(again));
+  const missing = await fsbSend({ action: 'executeAction', tool: 'selectOption', params: { selector: ref, value: 'Overnight' } });
+  assert.equal(missing.success, false, JSON.stringify(missing));
+  assert.match(String(missing.error), /No option matches "Overnight"\. The options are: Standard \(5 days\) \| Express \(2 days\)/);
+  assert.equal(await evaluate(`document.querySelector('#speed').value`), 'exp', 'a refused option leaves the selection alone');
+});
+
 test('#157 snapshot still lists elements after get_dom_snapshot stamps them', { skip: !chrome }, async () => {
   await fsbSend({ action: 'getDOM', options: {} });
   assert.equal(await evaluate(`document.querySelector('#name').hasAttribute('data-fsb-id')`), true,
@@ -256,4 +284,40 @@ test('#157 the scroll_at position probe reads the scroll container under the poi
   assert.equal((await probeAt(100, 170)).containerTop, 90, 'the probe reaches a list inside a shadow root');
 
   assert.equal((await probeAt(100, 290)).containerTop, null, 'no scroll container under a plain element');
+});
+
+test('autopilot execute_js runs code with a top-level return as the tool text describes', { skip: !chrome }, async () => {
+  // The shared tool text says code runs as a function body and may use
+  // return; the autopilot path evaluates it. Both shapes have to work.
+  assert.deepEqual(await runPageScript(`const t = document.title; return t;`), { success: true, result: 'Order: Blue Mug' });
+  assert.deepEqual(await runPageScript(`document.title`), { success: true, result: 'Order: Blue Mug' });
+  assert.deepEqual(await runPageScript(`return [1, 'two'];`), { success: true, result: '[1,"two"]' });
+  // Code that throws a SyntaxError while running is reported once, never run again as a function.
+  await evaluate('window.__ranTimes = 0');
+  const thrown = await runPageScript(`window.__ranTimes += 1; JSON.parse('return')`);
+  assert.equal(thrown.success, false);
+  assert.equal(await evaluate('window.__ranTimes'), 1);
+  // A return the guard drops still reports the dropped activation.
+  const blocked = await runPageScript(`document.querySelector('#place').click(); return 'clicked';`);
+  assert.ok(Array.isArray(blocked.blocked) && blocked.blocked.length === 1, JSON.stringify(blocked));
+});
+
+test('a click whose only effect is a short text change elsewhere counts as having an effect', { skip: !chrome }, async () => {
+  const added = await fsbSend({ action: 'executeAction', tool: 'click', params: { selector: '#add' } });
+  assert.equal(added.success, true, JSON.stringify(added));
+  assert.equal(added.verification?.changes?.pageTextChanged, true, JSON.stringify(added.verification));
+  assert.equal(added.verification?.changes?.contentChanged, false, 'the length moved too little for contentChanged');
+  const nothing = await fsbSend({ action: 'executeAction', tool: 'click', params: { selector: '#noop' } });
+  assert.equal(nothing.success, false, JSON.stringify(nothing));
+  assert.equal(nothing.mayHaveExecuted, true);
+});
+
+test('a checkbox shows its state, not its value attribute', { skip: !chrome }, async () => {
+  const before = await snapshot();
+  const ref = refFor(before, 'checkbox "Gift wrap" \\[unchecked\\]`');
+  assert.ok(ref, before);
+  assert.equal(/checkbox "Gift wrap"[^`]*= "on"/.test(before), false, 'the default value "on" is not shown');
+  const ticked = await fsbSend({ action: 'executeAction', tool: 'click', params: { selector: ref } });
+  assert.equal(ticked.success, true, JSON.stringify(ticked));
+  assert.ok(refFor(await snapshot(), 'checkbox "Gift wrap" \\[checked\\]`'), 'and reads [checked] once ticked');
 });

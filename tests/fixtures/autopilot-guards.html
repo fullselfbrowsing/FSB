@@ -13,8 +13,15 @@
 <!-- Controls: page code the script runs indirectly (a reset listener, a
      custom element's attributeChangedCallback) enables these buttons. -->
 <form id="filters"><label>Color <input id="color" value="red"></label><button type="button" id="clear" disabled>Clear filters</button></form>
+<!-- A native select wrapped in its label: its options are not part of its name. -->
+<label><input type="checkbox" id="gift"> Gift wrap</label>
+<label>Size <select id="size"><option value="">Pick one</option><option>Small</option><option>Large</option></select></label>
+<!-- Option values that differ from their visible text. -->
+<label>Speed <select id="speed"><option value="std">Standard (5 days)</option><option value="exp">Express (2 days)</option></select></label>
 <fsb-terms id="terms"></fsb-terms>
 <button id="continue" disabled>Continue</button>
+<!-- A click whose only effect is a one-character text change elsewhere, and one with no effect. -->
+<button id="add">Add to basket</button> <span id="basket">Basket: none</span> <button id="noop">Does nothing</button>
 <script>
 // Just enough of the extension APIs for the real content scripts to load in a
 // plain page. Messages go straight to messaging.js's own listeners.
@@ -32,6 +39,7 @@ window.orderClicks = 0;
 window.applyClicks = 0;
 window.messagesSent = 0;
 document.getElementById("place").addEventListener("click", () => { window.orderClicks++; });
+document.getElementById("add").addEventListener("click", () => { document.getElementById("basket").textContent = "Basket: 1 mug"; });
 document.getElementById("apply").addEventListener("click", () => { window.applyClicks++; });
 document.getElementById("coupon").addEventListener("input", event => {
   document.getElementById("apply").disabled = !event.target.value;

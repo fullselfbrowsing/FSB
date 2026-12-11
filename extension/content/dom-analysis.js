@@ -2211,7 +2211,11 @@
     const attrs = [];
     if (node.disabled) attrs.push('[disabled]');
     if (node.required) attrs.push('[required]');
-    if (node.checked) attrs.push('[checked]');
+    // A checkbox or radio says its state both ways. Its value attribute
+    // (a checkbox's is "on" by default) is not its state, so it is not shown.
+    const checkable = tag === 'input' && (node.type === 'checkbox' || node.type === 'radio');
+    if (checkable) attrs.push(node.checked ? '[checked]' : '[unchecked]');
+    else if (node.checked) attrs.push('[checked]');
 
     // Guide annotations
     if (guideAnnotations && guideAnnotations.has(node)) {
@@ -2225,7 +2229,7 @@
 
     // Form values for inputs/selects (skip if fsbRole handles value display)
     const hasFsbValueHandler = node.dataset?.fsbRole === 'name-box' || node.dataset?.fsbRole === 'formula-bar' || node.dataset?.fsbRole === 'font-size';
-    if ((tag === 'input' || tag === 'textarea') && node.value && !hasFsbValueHandler) {
+    if ((tag === 'input' || tag === 'textarea') && node.value && !hasFsbValueHandler && node.type !== 'checkbox' && node.type !== 'radio') {
       const shownValue = String(readableValue(node));
       const truncVal = shownValue.length > 40 ? shownValue.substring(0, 37) + '...' : shownValue;
       parts.push(`= "${truncVal}"`);
@@ -2236,6 +2240,13 @@
       const displayVal = selectedOption?.text || node.value;
       const truncVal = displayVal.length > 40 ? displayVal.substring(0, 37) + '...' : displayVal;
       parts.push(`= "${truncVal}"`);
+    }
+    if (tag === 'select' && node.options) {
+      // A native select takes select_option with an option's text. Its role
+      // reads as combobox, like a custom dropdown, so the options say which it is.
+      const optionTexts = Array.from(node.options).map((option) => (option.text || '').trim()).filter(Boolean);
+      const shown = optionTexts.slice(0, 8).map((text) => (text.length > 30 ? text.substring(0, 27) + '...' : text));
+      if (shown.length) parts.push(`[options: ${shown.join(' | ')}${optionTexts.length > shown.length ? ' | +' + (optionTexts.length - shown.length) + ' more' : ''}]`);
     }
     // Formula bar content (Google Sheets) — read from multiple DOM sources
     // In view mode, the contenteditable div may be hidden; content lives in a display sibling

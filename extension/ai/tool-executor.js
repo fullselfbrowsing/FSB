@@ -115,7 +115,8 @@ function autopilotTriggerHadEffect(toolName, response) {
  *
  * @param {string} __fsbCode - Code to run
  * @param {'eval'|'function'} __fsbMode - 'eval' returns the completion value
- *   (autopilot shape); 'function' runs the code as a function body (MCP shape)
+ *   (autopilot shape), or runs code with a top-level return as a function
+ *   body; 'function' runs the code as a function body (MCP shape)
  * @returns {Object} The caller's usual result shape, plus `blocked` when an
  *   activation was dropped
  */
@@ -331,7 +332,19 @@ function fsbRunGuardedPageScript(__fsbCode, __fsbMode) {
         try { __fsbOutcome = { value: JSON.stringify(__fsbValue) }; } catch (_e) { __fsbOutcome = { value: String(__fsbValue) }; }
       } else __fsbOutcome = { value: String(__fsbValue) };
     } else {
-      var __fsbResult = eval(__fsbCode);
+      var __fsbResult;
+      try {
+        __fsbResult = eval(__fsbCode);
+      } catch (__fsbParseError) {
+        // The tool text tells the model that code runs as a function body and
+        // may use return (MCP's shape). A top-level return does not parse as
+        // eval code, so nothing has run yet: run it as a function body. Only
+        // the engines' own parse messages count, so code that threw while
+        // running is never run twice.
+        var __fsbReturnOutside = /^Illegal return statement$|^Return statements are only valid inside functions/;
+        if (!(__fsbParseError instanceof SyntaxError) || !__fsbReturnOutside.test(__fsbParseError.message || '')) throw __fsbParseError;
+        __fsbResult = new Function(__fsbCode)();
+      }
       if (__fsbResult === undefined) {
         __fsbOutcome = { success: true, result: null };
       } else {

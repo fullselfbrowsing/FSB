@@ -100,6 +100,25 @@
   }
 
   /**
+   * The text of a label without the form controls inside it. A label that
+   * wraps a <select> would otherwise name it with every option's text, and a
+   * label around a <textarea> with the text it started with.
+   * @param {Element} label
+   * @returns {string}
+   */
+  function labelOwnText(label) {
+    let text = '';
+    const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT, {
+      acceptNode: (textNode) => {
+        const control = textNode.parentElement && textNode.parentElement.closest('select, textarea, datalist');
+        return control && label.contains(control) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    while (walker.nextNode()) text += walker.currentNode.nodeValue;
+    return text.replace(/\s+/g, ' ').trim();
+  }
+
+  /**
    * Compute accessible name following ARIA specification algorithm
    * Priority: aria-labelledby > aria-label > native label > contents > title/placeholder
    * @param {Element} node - The DOM element
@@ -122,13 +141,13 @@
     // 3. Native label association (for form controls)
     if (node.id) {
       const label = document.querySelector(`label[for="${node.id}"]`);
-      if (label) return { name: label.textContent?.trim(), source: 'label-for' };
+      if (label) return { name: labelOwnText(label), source: 'label-for' };
     }
 
     // Implicit label (wrapped in label element)
     const parentLabel = node.closest('label');
     if (parentLabel && parentLabel !== node) {
-      const labelText = parentLabel.textContent?.trim();
+      const labelText = labelOwnText(parentLabel);
       if (labelText) return { name: labelText, source: 'label-wrap' };
     }
 
