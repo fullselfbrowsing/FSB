@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 Phase: 9 (Session playback) — COMPLETE
 Plan: 3 of 3
 Status: All nine phases are complete. The milestone stays open on the audit gaps.
-Last activity: 2026-12-11
+Last activity: 2026-12-11 - Completed quick task 261211-huo: three review fixes (camera settings stop, onDestroy recording order, pill bounce)
 Progress: [██████████] 100%
 
 **Current Phase:** 9
@@ -103,6 +103,12 @@ The signed release candidate in .context/release/ predates Phases 8 and 9 and ne
 RD-PLAYBACK-FPS is unmeasured: session playback's overlay frame rate, the owner's condition for keeping the feature, needs a phone. The six manual checks are in .planning/phases/09-session-playback/09-VALIDATION.md and android/DEVICE-GAP.md.
 
 The pairing binding is a plain file in app storage, and on some Android 12 and later phones a phone-to-phone transfer can copy it to a new phone. Present since Phase 3, found in the Phase 9 review. Excluding it in data_extraction_rules.xml is one line and is the owner's decision.
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 261211-huo | Fix three review findings: camera settings stop, onDestroy recording order, pill bounce | 2026-12-11 | 5874939, c4330ce, fc4b8df | [261211-huo-fix-three-review-findings-camera-setting](./quick/261211-huo-fix-three-review-findings-camera-setting/) |
 
 ## Deferred Items
 
