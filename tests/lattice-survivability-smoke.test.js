@@ -367,35 +367,10 @@ function createChromeStorageSessionMock() {
       'Part 6.0.2 - flag flip positioned AFTER lattice-step-emitter importScripts (Phase 8 carryforward order)'
     );
 
-    // 6.0.3 - INV-04 byte-freeze (deferred-iterator schedule count = 8 in agent-loop.js).
-    var agentLoopSrc = fs.readFileSync(path.join(__dirname, '../extension/ai/agent-loop.js'), 'utf8');
-    var deferredIteratorCount = (agentLoopSrc.match(/setTimeout/g) || []).length;
-    passAssertEqual(deferredIteratorCount, 8, 'Part 6.0.3 - INV-04 deferred-iterator schedule count = 8 (byte-frozen)');
-
-    // 6.0.4 - agent-loop.js defines _findLatestSnapshot helper.
-    passAssert(/function\s+_findLatestSnapshot\s*\(\s*sessionId\s*\)/.test(agentLoopSrc),
-      'Part 6.0.4 - agent-loop.js defines _findLatestSnapshot(sessionId) helper');
-
-    // 6.0.5 - agent-loop.js restore site stashes adapter on session._latticeAdapter.
-    passAssert(/session\._latticeAdapter\s*=\s*adapter/.test(agentLoopSrc),
-      'Part 6.0.5 - restore site stashes adapter on session._latticeAdapter (reused by Plan 09-02 sidecars)');
-
-    // 6.0.6 - agent-loop.js invokes createFsbLatticeRuntimeAdapter at restore site.
-    passAssert(/FsbLatticeRuntimeAdapter\.createFsbLatticeRuntimeAdapter\s*\(/.test(agentLoopSrc),
-      'Part 6.0.6 - restore site invokes globalThis.FsbLatticeRuntimeAdapter.createFsbLatticeRuntimeAdapter');
-
-    // 6.0.7 - agent-loop.js invokes adapter.resume at restore site.
-    passAssert(/adapter\.resume\s*\(\s*snapshot\s*\)/.test(agentLoopSrc),
-      'Part 6.0.7 - restore site invokes adapter.resume(snapshot)');
-
-    // 6.0.8 - INV-06 guardrail: no SAFE_REPLAY literal anywhere in agent-loop.js
-    // (Lattice ResumePolicy is 4-member union; 5th literal would trigger INV-06 carve-out).
-    passAssert(!/SAFE_REPLAY/.test(agentLoopSrc),
-      'Part 6.0.8 - INV-06 guardrail: no SAFE_REPLAY literal in agent-loop.js (4-member Lattice ResumePolicy frozen)');
-
-    // 6.0.9 - INV-04 iterator pattern preserved (4 matches; absolute lines may shift).
-    var iteratorMatches = (agentLoopSrc.match(/session\._nextIterationTimer\s*=\s*setTimeout/g) || []).length;
-    passAssertEqual(iteratorMatches, 4, 'Part 6.0.9 - INV-04 iterator pattern intact (4 matches)');
+    // 6.0.3-6.0.9 read the source of ai/agent-loop.js, where the autopilot
+    // logged the adapter's resume verdict and wrote snapshots. That loop is
+    // gone. Nothing read those snapshots or acted on the verdict; the loop that
+    // replaced it keeps its own restart marker (tests/agent-loop-e2e.test.js).
   })();
 
   // ============================================================
@@ -493,38 +468,8 @@ function createChromeStorageSessionMock() {
       'Part 6.3.5 - INV-06 guardrail: no SAFE_REPLAY literal in lattice-runtime-adapter.js (4-member union frozen)');
   })();
 
-  // ---- Part 6.4: INV-04 byte-freeze + Phase 9 marker/sidecar presence (content-based) ----
-  console.log('\n--- Part 6.4: INV-04 byte-freeze + marker/sidecar presence ---');
-  (function part6_4() {
-    const fs = require('fs');
-    const path = require('path');
-    const src = fs.readFileSync(path.join(__dirname, '../extension/ai/agent-loop.js'), 'utf8');
-
-    passAssertEqual((src.match(/setTimeout/g) || []).length, 8,
-      'Part 6.4.1 - INV-04 deferred-iterator schedule count === 8 (post-Phase-9 byte-freeze)');
-
-    passAssertEqual((src.match(/session\._nextIterationTimer\s*=\s*setTimeout/g) || []).length, 4,
-      'Part 6.4.2 - INV-04 iterator pattern matches === 4 (4 iterator callsites intact)');
-
-    // awk-equivalent: split on setTimeout(function() { ... }) lambda boundaries
-    // and check no _currentStepName token appears inside any lambda body.
-    // Simple regex: any setTimeout(function () { ... _currentStepName ... }) match means violation.
-    const lambdaViolation = /setTimeout\(function\s*\(\s*\)\s*\{[^}]*_currentStepName[^}]*\}/.test(src);
-    passAssert(!lambdaViolation,
-      'Part 6.4.3 - INV-04 zero _currentStepName writes inside any deferred-iterator schedule callback body');
-
-    // Phase 9 marker writes present (content-based; no line numbers per Phase 6 Plan 06-05 + Phase 8 Plan 08-02 precedent).
-    passAssert(/session\._currentStepName\s*=\s*'BEFORE_API_REQUEST'/.test(src),
-      'Part 6.4.4 - BEFORE_API_REQUEST marker write present (FINT-14)');
-    passAssert(/session\._currentStepName\s*=\s*'BEFORE_TOOL_EXECUTION'/.test(src),
-      'Part 6.4.5 - BEFORE_TOOL_EXECUTION marker write present (FINT-14)');
-    passAssert(/session\._currentStepName\s*=\s*'BEFORE_NEXT_ITERATION_SCHEDULE'/.test(src),
-      'Part 6.4.6 - BEFORE_NEXT_ITERATION_SCHEDULE marker write present (FINT-14)');
-
-    // Exactly 2 serialize sidecars at the in-flight resumable persist callsites.
-    passAssertEqual((src.match(/session\._latticeAdapter\.serialize\(session\)/g) || []).length, 2,
-      'Part 6.4.7 - exactly 2 serialize sidecars at in-flight persist callsites (Site A + Site B; other 14 callsites UNTOUCHED per D-02)');
-  })();
+  // ---- Part 6.4 (INV-04 byte-freeze and the step markers in ai/agent-loop.js)
+  // went with that loop; see 6.0.3 above.
 
   // ---- Part 6.5: LRU cap eviction (write 51, retain 50) ----
   console.log('\n--- Part 6.5: LRU cap eviction (FINT-15) ---');

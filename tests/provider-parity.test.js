@@ -12,14 +12,15 @@
  * WAVE 0 split (the correct Wave 0 state):
  *   - The FORMAT half (each provider formats the public tools without error; the two
  *     out-of-registry capability tools never appear) can pass TODAY -- INV-01 holds
- *     by construction (getPublicTools maps the registry plus the autopilot-only
- *     AUTOPILOT_VAULT_TOOLS, agent-loop.js).
+ *     by construction (the autopilot's ai/loop-tools.js maps the registry plus the
+ *     autopilot-only AUTOPILOT_VAULT_TOOLS, and adds the two capability tools
+ *     only to its own list).
  *   - The FALLBACK-DECISION half depends on the Plan 03 router emit + Plan 04 wiring;
  *     it RED-s until the phase is complete. Both halves are kept so the suite reds
  *     until the milestone gate (HEAL-05) is fully green.
  *
  * Harness pieces reused VERBATIM from tests/tool-definitions-parity.test.js
- * (PROVIDER_KEYS :37, formatToolsForProvider + agentLoop.getPublicTools requires
+ * (PROVIDER_KEYS :37, formatToolsForProvider + the tool-list requires
  * :120-122, formattedToolNames :75-84) and the router-invoke spy idiom from
  * tests/capability-autopilot-parity.test.js:127-137.
  *
@@ -87,7 +88,10 @@ function formattedToolNames(formatted, provider) {
 }
 
 const { formatToolsForProvider } = require(path.join(REPO_ROOT, 'extension', 'ai', 'tool-use-adapter.js'));
-const agentLoop = require(path.join(REPO_ROOT, 'extension', 'ai', 'agent-loop.js'));
+// The autopilot's tool list and prompt (ai/loop-tools.js, ai/loop-context.js)
+// replaced getPublicTools and buildSystemPrompt in ai/agent-loop.js.
+const loopTools = require(path.join(REPO_ROOT, 'extension', 'ai', 'loop-tools.js'));
+const loopContext = require(path.join(REPO_ROOT, 'extension', 'ai', 'loop-context.js'));
 const { EXECUTION_MODES } = require(path.join(REPO_ROOT, 'extension', 'ai', 'engine-config.js'));
 const delegationPreflight = require(path.join(REPO_ROOT, 'extension', 'utils', 'delegation-preflight.js'));
 const { Config } = require(path.join(REPO_ROOT, 'extension', 'config', 'config.js'));
@@ -425,18 +429,24 @@ async function run() {
   // -------------------------------------------------------------------------
   console.log('\n--- (a) capability surface is provider-independent: 7 providers format + capability tools absent (INV-01) ---');
 
-  const publicTools = agentLoop.getPublicTools();
+  // The registry tools the autopilot declares, without the two capability
+  // tools it adds on its own (the autopilot harness decision record: they are
+  // declared to the model but stay out of the shared registry and MCP).
+  const publicTools = loopTools.project({ capabilities: false });
   check(Array.isArray(publicTools) && publicTools.length > 0,
-    'getPublicTools() returns a non-empty public tool list');
+    'the autopilot declares a non-empty registry tool list');
+  const declared = loopTools.project({ capabilities: true }).map(function (tool) { return tool.name; });
+  check(CAPABILITY_TOOL_NAMES.every(function (name) { return declared.indexOf(name) !== -1; }),
+    'the autopilot declares search_capabilities and invoke_capability itself');
 
-  const systemPrompt = agentLoop.buildSystemPrompt('check my notifications', 'https://github.com/notifications');
+  const systemPrompt = loopContext.systemPrompt({ capabilities: true });
   check(systemPrompt.indexOf('search_capabilities') !== -1,
-    'buildSystemPrompt advertises search_capabilities despite out-of-registry tool visibility');
+    'the autopilot prompt explains search_capabilities');
   check(systemPrompt.indexOf('invoke_capability') !== -1,
-    'buildSystemPrompt advertises invoke_capability despite out-of-registry tool visibility');
+    'the autopilot prompt explains invoke_capability');
   check(systemPrompt.indexOf('RECIPE_DOM_FALLBACK_PENDING') !== -1
       && systemPrompt.indexOf('RECIPE_EXPIRED') !== -1,
-    'buildSystemPrompt preserves capability rot fallback reasons for DOM recovery');
+    'the autopilot prompt preserves capability rot fallback reasons for DOM recovery');
 
   PROVIDER_KEYS.forEach(function (provider) {
     let formatted = null;

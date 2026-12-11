@@ -13,21 +13,16 @@
 // list for that provider; for Anthropic it is claude-opus-5-5.
 //   --dry-run          build the requests and print their sizes without sending
 //   --steps N          number of requests per provider (default 4, at least 3)
-//   --shape next|legacy   whose requests to send (default next)
+//   --shape next       whose requests to send (the only shape left; the old
+//                      loop's "legacy" shape went with ai/agent-loop.js)
 //
 // Each provider gets one sequence that grows the way a run does: one more tool
 // call and tool result per request. The bodies come from the extension's own
-// request builder, so they are what a run sends:
-//   next    the next loop (ai/agent-loop-next.js): a fixed system prompt, the
-//           task as the first user message, 51 tools, a cache mark on the
-//           newest block for Anthropic, and from the third request on a
-//           harness note after one step's tool results (see NOTE_STEP)
-//   legacy  today's loop (ai/agent-loop.js): the task inside the system
-//           prompt, 57 tools, and from the second request on a history that
-//           opens with the assistant's turn for Anthropic and Gemini. Whether
-//           those two APIs accept that is one of the things this shows. The
-//           sequence stays under the old loop's 12-message window, so its
-//           summary message is not part of it.
+// request builder, so they are what a run sends: the autopilot loop
+// (ai/agent-loop-next.js) sends a fixed system prompt, the task as the first
+// user message, the tools it declares, a cache mark on the newest block for
+// Anthropic, and from the third request on a harness note after one step's
+// tool results (see NOTE_STEP).
 // The requests are real and are billed to the key's account; the content is
 // synthetic.
 //
@@ -39,8 +34,6 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const quiet = (load) => { const log = console.log; console.log = () => {}; try { return load(); } finally { console.log = log; } };
-const { buildSystemPrompt, getPublicTools } = quiet(() => require('../extension/ai/agent-loop.js'));
 const Context = require('../extension/ai/loop-context.js');
 const Provider = require('../extension/ai/loop-provider.js');
 const Tools = require('../extension/ai/loop-tools.js');
@@ -110,10 +103,6 @@ export function carriesNote(count, history = 'tools', shape = 'next') {
 export function buildRequest(provider, model, count, history = 'tools', shape = 'next', { withNote = true } = {}) {
   const noted = withNote && carriesNote(count, history, shape);
   const steps = Array.from({ length: count - 1 }, (_, i) => i + 1).reduce((all, n) => all.concat(stepMessages(provider, n, history, noted && n === NOTE_STEP ? NOTE : '')), []);
-  if (shape === 'legacy') {
-    const messages = [{ role: 'system', content: buildSystemPrompt(TASK, PAGE) }].concat(steps);
-    return Provider.buildRequestBody(model, messages, getPublicTools(), provider.key);
-  }
   const messages = [{ role: 'system', content: Context.systemPrompt({ capabilities: true }) }, Provider.userMessage(Context.firstMessage({ task: TASK, url: PAGE, title: 'Example Domain' }))].concat(steps);
   return Provider.buildRequestBody(model, messages, Tools.project({ capabilities: true }), provider.key, { outputCap: OUTPUT_CAP });
 }
@@ -229,8 +218,8 @@ export async function main(argv, env) {
   const steps = stepsAt >= 0 ? Math.max(NOTE_STEP + 1, Number.parseInt(argv[stepsAt + 1], 10) || 4) : 4;
   const shapeAt = argv.indexOf('--shape');
   const shape = shapeAt >= 0 ? argv[shapeAt + 1] : 'next';
-  if (shape !== 'next' && shape !== 'legacy') {
-    console.error('Usage: node scripts/check-provider-cache.mjs [--dry-run] [--steps N] [--shape next|legacy]');
+  if (shape !== 'next') {
+    console.error('Usage: node scripts/check-provider-cache.mjs [--dry-run] [--steps N] [--shape next]');
     return 2;
   }
   const chosen = PROVIDERS.filter((provider) => dryRun || (env[provider.env] || '').trim());

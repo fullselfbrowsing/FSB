@@ -7,7 +7,8 @@ const vm = require('vm');
 
 const SIDE_PANEL_PATH = path.resolve(__dirname, '../extension/ui/sidepanel.js');
 const BACKGROUND_PATH = path.resolve(__dirname, '../extension/background.js');
-const AGENT_LOOP_PATH = path.resolve(__dirname, '../extension/ai/agent-loop.js');
+// The autopilot's tool layer (replaced ai/agent-loop.js).
+const AGENT_LOOP_PATH = path.resolve(__dirname, '../extension/ai/loop-tools.js');
 const MCP_BRIDGE_PATH = path.resolve(__dirname, '../extension/ws/mcp-bridge-client.js');
 const REGISTRY_PATH = require.resolve('../extension/utils/agent-registry.js');
 
@@ -331,8 +332,8 @@ async function testTakeControl() {
 function testActionWiring() {
   assert(backgroundSource.includes("importScripts('utils/agent-tab-spawn-provenance.js')"));
   assert(mcpBridgeSource.includes('provenance.run({ agentId, openerTabId: tabId }, rawExecuteFn)'));
-  assert(agentLoopSource.includes('spawnProvenance.begin({'));
-  assert(agentLoopSource.includes('openTabRegistry.bindTab(openTabAgentId, newTabId)'));
+  assert(agentLoopSource.includes('provenance.begin({ agentId: session.agentId, openerTabId: tabId })'));
+  assert(agentLoopSource.includes('bound = await reg.bindTab(session.agentId, target);'));
   assert(backgroundSource.includes('sessionData.agentId = resolvedAgentId'));
   assert(sidepanelSource.includes("action: 'getStatus',\n          activeTabId: incomingTabId"));
 }

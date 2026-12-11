@@ -487,7 +487,7 @@
     let raw = left.error ? local(false, null, left.error.message || String(left.error)) : (left.value || null);
     if (call.name === 'capture_screenshot') raw = keepScreenshot(run, call, raw);
     await bounded(run, () => followTab(run, call, raw), LIMITS.followMs);
-    raw = scrub(tabId, raw);   // for the tab the call started on, as the old loop does
+    raw = scrub(tabId, raw);   // for the tab the call started on, as the old loop did
     // The end is noted on the tab the call started on; open_tab and switch_tab have moved the run by now.
     if (recording) recordEnd(run, call, tabId, raw);
     const landed = session.tabId;

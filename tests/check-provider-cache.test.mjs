@@ -74,11 +74,9 @@ test('which requests carry the note', () => {
     assert.equal(has(buildRequest(provider, 'm', NOTE_STEP + 2)), true, key + ': and on every later request');
     assert.equal(has(buildRequest(provider, 'm', NOTE_STEP + 1, 'tools', 'next', { withNote: false })), false, key + ': withNote false leaves it out');
     assert.equal(has(buildRequest(provider, 'm', NOTE_STEP + 1, 'text')), false, key + ': the plain-text history has none');
-    assert.equal(has(buildRequest(provider, 'm', NOTE_STEP + 1, 'tools', 'legacy')), false, key + ': the old loop shape has none');
   }
   assert.deepEqual([1, 2, 3, 4].map((n) => carriesNote(n)), [false, false, true, true]);
   assert.equal(carriesNote(3, 'text'), false);
-  assert.equal(carriesNote(3, 'tools', 'legacy'), false);
 });
 
 test('each request extends the one before it, the note included', () => {

@@ -381,38 +381,9 @@ const REC = require(REC_PATH);
   // --- Part 9 -- INV byte-freeze regression (FINT-16/17/18 + INV-04 + INV-06; 7 PASS) ---
   console.log('\n--- Part 9: INV byte-freeze regression (FINT-16/17/18 + INV-04 + INV-06) ---');
   var fs = require('fs');
-  var agentLoopSrc = fs.readFileSync('extension/ai/agent-loop.js', 'utf8');
-  var setTimeoutCount = (agentLoopSrc.match(/setTimeout/g) || []).length;
-  ok(setTimeoutCount === 8,
-     'Part 9.1 -- INV-04 grep -c "setTimeout" extension/ai/agent-loop.js === 8 (actual: ' + setTimeoutCount + ')');
-
-  var iterCount = (agentLoopSrc.match(/session\._nextIterationTimer\s*=\s*setTimeout/g) || []).length;
-  ok(iterCount === 4,
-     'Part 9.2 -- INV-04 4 deferred-iterator schedule patterns intact (actual: ' + iterCount + ')');
-
-  // Awk-scan equivalent: walk source line-by-line; find each setTimeout(function...) lambda;
-  // scan its body until matching `}, N)` close; assert NO recordVisualSessionTick or recordDispatch
-  // token within any lambda body.
-  var agentLoopLines = agentLoopSrc.split('\n');
-  var visualTickInLambda = false;
-  var dispatchInLambda = false;
-  for (var li = 0; li < agentLoopLines.length; li++) {
-    if (/setTimeout\(function/.test(agentLoopLines[li])) {
-      for (var lj = li; lj < Math.min(li + 80, agentLoopLines.length); lj++) {
-        if (agentLoopLines[lj].indexOf('recordVisualSessionTick') !== -1) {
-          visualTickInLambda = true; break;
-        }
-        if (agentLoopLines[lj].indexOf('recordDispatch') !== -1) {
-          dispatchInLambda = true; break;
-        }
-        if (/^\s*}, \d+\)/.test(agentLoopLines[lj])) break;
-      }
-    }
-  }
-  ok(visualTickInLambda === false,
-     'Part 9.3 -- awk-scan: ZERO recordVisualSessionTick inside any setTimeout lambda body');
-  ok(dispatchInLambda === false,
-     'Part 9.4 -- awk-scan: ZERO recordDispatch inside any setTimeout lambda body');
+  // Parts 9.1-9.4 held ai/agent-loop.js to its setTimeout-chained iterator
+  // (INV-04). That loop is gone and INV-04 is superseded (see
+  // .planning/research/autopilot-harness/DECISIONS.md).
 
   var latticePinSrc = fs.readFileSync('.planning/LATTICE-PIN.md', 'utf8');
   var publicPin = validatePublicLatticePin(process.cwd());

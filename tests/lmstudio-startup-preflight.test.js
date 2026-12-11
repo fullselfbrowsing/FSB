@@ -105,9 +105,13 @@ function makePreflightHarness(result) {
   const handlerStart = backgroundSource.indexOf('async function handleStartAutomation(request, sender, sendResponse) {');
   const handlerEnd = backgroundSource.indexOf('\n// Handle automation stop\nasync function handleStopAutomation', handlerStart);
   const handler = backgroundSource.slice(handlerStart, handlerEnd);
+  // The follow-up reuse check that used to come next went with the old
+  // autopilot loop; the first mutations are now these two writes.
+  const preflightAt = handler.indexOf('fsbResolveLmStudioModelForStart(authoritativeProvider)');
   assert(
-    handler.indexOf('fsbResolveLmStudioModelForStart(authoritativeProvider)')
-      < handler.indexOf('// Check for existing conversation session'),
+    preflightAt > 0
+      && preflightAt < handler.indexOf('activeSessions.set(sessionId, sessionData);')
+      && preflightAt < handler.indexOf('conversationSessions.set(conversationId,'),
     'LM Studio preflight runs before conversation/session mutation'
   );
   assert(

@@ -104,8 +104,8 @@ const FAULTS = [
   { id: 'gemini-turns-not-merged', file: PROVIDER, find: 'if (extra) contents = mergeGeminiTurns(contents);', replace: 'void 0;' },
   { id: 'gemini-output-cap-missing', file: PROVIDER, find: 'generationConfig: extra ? { temperature: 0, maxOutputTokens: cap } : { temperature: 0 }', replace: 'generationConfig: { temperature: 0 }' },
   { id: 'output-cap', file: PROVIDER, find: 'outputCap: 4096,', replace: 'outputCap: 1024,' },
-  { id: 'old-call-shape-differs', file: PROVIDER, find: "if (conversation.length === 0) conversation = [{ role: 'user', content: 'Begin.' }];", replace: "if (conversation.length === 0) conversation = [{ role: 'user', content: 'Start.' }];" },
-  { id: 'old-call-shape-differs-chat', file: PROVIDER, find: ".concat([{ role: 'user', content: 'Begin.' }])", replace: ".concat([{ role: 'user', content: 'Start.' }])" },
+  // old-call-shape-differs(-chat) held the seeded 'Begin.' turn byte-equal to
+  // the old loop's request. That loop is gone, so they were retired with it.
   { id: 'note-dropped-chat', file: PROVIDER, find: 'if (note) messages.push(userMessage(note));', replace: 'void 0;' },
   { id: 'note-dropped-anthropic', file: PROVIDER, find: "if (note) blocks.push({ type: 'text', text: note });", replace: 'void 0;' },
   { id: 'note-dropped-gemini', file: PROVIDER, find: "if (note) turns.push({ role: 'user', parts: [{ text: note }] });", replace: 'void 0;' },
@@ -169,7 +169,7 @@ const FAULTS = [
   { id: 'output-cap-ceiling', file: CORE, find: 'outputCapMax: 16384,', replace: 'outputCapMax: 65536,' },
   { id: 'rejected-cap-kept', file: CORE, find: 'if (status === 400 && run.outputCap > run.settings.outputCap) {', replace: 'if (false) {' },
   { id: 'busy-ignores-the-tab', file: CORE, find: '&& other.tabId === tabId && (other._nextLoop === true', replace: '&& (other._nextLoop === true' },
-  { id: 'busy-not-checked-at-start', file: BACKGROUND, find: "if (useNextLoop && typeof FsbLoop.tabBusy === 'function' && FsbLoop.tabBusy(activeSessions, targetTabId)) {", replace: 'if (false) {' },
+  { id: 'busy-not-checked-at-start', file: BACKGROUND, find: "if (typeof FsbLoop.tabBusy === 'function' && FsbLoop.tabBusy(activeSessions, targetTabId)) {", replace: 'if (false) {' },
   { id: 'history-records-a-success', file: TOOLS, find: "const success = outcome.kind === 'ok';", replace: 'const success = true;' },
   { id: 'history-not-recorded', file: TOOLS, find: 'session.actionHistory.push({ tool: call.name,', replace: 'void ({ tool: call.name,' },
   { id: 'typed-text-in-label', file: CONTEXT, find: "const target = (typed ? '' : a.text) ||", replace: 'const target = a.text ||' },
@@ -193,13 +193,15 @@ const FAULTS = [
   { id: 'heartbeat-lacks-action', file: BRIDGE, find: 'in_flight_action: (session && session._inFlightAction) || null,', replace: 'in_flight_action: null,' },
   { id: 'snapshot-lacks-agent', file: BRIDGE, find: "agent_id: snapshotAgentId,\n            status: 'in_progress',\n            started_at: heartbeatStartedAt,\n            last_heartbeat_at: heartbeatStartedAt,", replace: "status: 'in_progress',\n            started_at: heartbeatStartedAt,\n            last_heartbeat_at: heartbeatStartedAt," },
   { id: 'reconnect-result-lacks-action', file: BRIDGE, find: 'in_flight_action: (snapshot && snapshot.in_flight_action) || null };', replace: 'in_flight_action: null };' },
-  // ---- what v0.9.99 gave the old loop ---------------------------------------
+  // ---- what v0.9.99 gave the autopilot ---------------------------------------
   { id: 'card-tools-not-declared', file: TOOLS, find: 'registry().concat(vaultTools()).filter(', replace: 'registry().filter(' },
   { id: 'card-fill-outlives-the-wait', file: TOOLS, find: 'stillRunning: () => !run.stopped() && (!wanted || wanted()),', replace: 'stillRunning: () => !run.stopped(),' },
   { id: 'card-tools-without-session', file: TOOLS, find: '      sessionId: run.sessionId\n    });', replace: '    });' },
   { id: 'result-not-scrubbed-again', file: TOOLS, find: 'raw = scrub(tabId, raw);', replace: 'void 0;' },
   { id: 'request-not-scrubbed', file: PROVIDER, find: 'const requestBody = scrubRequest(buildRequestBody(', replace: 'const requestBody = ((body) => body)(buildRequestBody(' },
   { id: 'sign-in-skipped', file: CORE, find: 'if (!(await Tools.signIn(run))) return false;', replace: 'void 0;' },
+  { id: 'sign-in-stop-ignored', file: CORE, find: 'if (!(await Tools.signIn(run))) return false;', replace: 'await Tools.signIn(run);' },
+  { id: 'sign-in-stop-ignored-step', file: TOOLS, find: 'if (left.stopped || run.stopped()) return false;', replace: 'void 0;' },
   { id: 'sign-in-note-dropped', file: TOOLS, find: "if (typeof left.value === 'string' && left.value) run.history.push(", replace: 'if (false) run.history.push(' },
   { id: 'actions-not-recorded', file: TOOLS, find: 'const recording = await recordStart(run, call, tabId);', replace: 'const recording = false;' },
   { id: 'unset-attribute-silent', file: TOOLS, find: "if (name === 'get_attribute') {", replace: 'if (false) {' },

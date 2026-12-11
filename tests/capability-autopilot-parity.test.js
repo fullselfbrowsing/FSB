@@ -85,11 +85,10 @@ function registryHash(tools) {
 async function run() {
   // -------------------------------------------------------------------------
   // (3) Anti-Pattern 1 guard (INV-01) -- runs GREEN today.
-  // The two capability tools must NEVER be in TOOL_REGISTRY: getPublicTools()
-  // (agent-loop.js) maps the registry plus the two autopilot-only vault tools
-  // (tool-definitions.js AUTOPILOT_VAULT_TOOLS), so for these tools
-  // registry-membership is the gate on LLM visibility. Out-of-registry => not
-  // LLM-listed => the frozen non-trigger hash is unmoved.
+  // The two capability tools must NEVER be in TOOL_REGISTRY, so the MCP
+  // surface and the frozen non-trigger hash stay unmoved. The autopilot
+  // (ai/loop-tools.js, which replaced getPublicTools in agent-loop.js)
+  // declares them to its model from its own list, not from the registry.
   // -------------------------------------------------------------------------
   console.log('\n--- (3) capability tools OUT of TOOL_REGISTRY + frozen hash unmoved (INV-01) ---');
 

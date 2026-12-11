@@ -999,7 +999,7 @@ scenario('an unset attribute says so and points to the snapshot', { wires: ['xai
   t.eq(answers(world, 3)[0], 'ok\nThe element has no "title" attribute.', 'any other unset attribute is just unset');
 });
 
-// ---- what v0.9.99 gave the old loop -------------------------------------------------
+// ---- what v0.9.99 gave the autopilot ------------------------------------------------
 scenario('the saved-card tools reach the vault, tied to the run', { wires: ['xai'] }, async (t, world) => {
   const tab = world.addTab({ url: 'https://shop.test/checkout' });
   const seen = [];
@@ -1056,6 +1056,22 @@ scenario('a sign-in on a login page comes before the model call, as a note', { w
   t.eq(asked, [[id, tab.id], [id, tab.id]], 'checked before each model call');
   t.ok(said(world, 0).includes('FSB signed in to mail.test with a login saved in its vault.'), 'the note is in the first request');
   t.eq(occurrences(said(world, 1), 'FSB signed in'), 1, 'and said once');
+});
+
+scenario('a run stopped during the sign-in step never asks the model', { wires: ['xai'] }, async (t, world) => {
+  world.addTab({ url: 'https://mail.test/login' });
+  let id = null;
+  // The side panel is asking for the vault PIN when the user stops the run:
+  // handleStopAutomation marks the session stopped, cleans up and says so.
+  const signInOnLoginPage = async () => { await waitOnClock(world, 3000); return 'FSB signed in to mail.test with a login saved in its vault.'; };
+  const startedAt = world.clock.now();
+  id = world.go({ options: { signInOnLoginPage } });
+  world.clock.setTimeout(() => { world.activeSessions.get(id).status = 'stopped'; }, 1000);
+  world.clock.setTimeout(() => { world.cleanupSession(id); world.get('fsbBroadcastAutomationLifecycle')({ action: 'automationComplete', sessionId: id, outcome: 'stopped', reason: 'user_stopped', stopped: true }); }, 1500);
+  await world.run();
+  t.eq(world.model.requests.length, 0, 'the model is never asked');
+  t.eq(world.overlay.filter((status) => status.at >= startedAt + 1000 && status.phase === 'thinking').length, 0, 'and the overlay never says it is asking');
+  t.eq(world.terminals(id).map((m) => m.reason), ['user_stopped'], 'the stop is the only ending');
 });
 
 scenario('each action is marked in the page recording, which ends with the run', { wires: ['xai'] }, async (t, world) => {
@@ -1222,14 +1238,17 @@ scenario('a reply that arrives while a stop is in progress is dropped', {}, asyn
   const late = [
     ['a claim', after(1000, done('Finished just in time'))],
     ['a refusal', after(1000, turn('No.', [], { stop: STOPS.refuse[world.provider] }))],
-    ['a claim after an action that was running when the stop began', turn('', [click('#slow'), call('complete_task', { summary: 'Clicked and done' })])]
+    ['a claim after an action that was running when the stop began', turn('', [click('#slow'), call('complete_task', { summary: 'Clicked and done' })])],
+    ['a late read and claim', after(1000, turn('', [call('get_page_snapshot', {}), call('complete_task', { summary: 'Late completion' })]))]
   ];
   for (const [what, reply] of late) {
     world.model.push(reply);
+    const before = world.actions(tab.id).length;
     const id = world.go({ sessionId: 'session_' + what.split(' ')[1] + '_' + what.length, task: 'Task with ' + what });
     slowStop(id);
     await world.run();
     t.eq(world.terminals(id).map((m) => m.reason), ['user_stopped'], what + ': the stop is the only ending');
+    if (what === 'a late read and claim') t.eq(world.actions(tab.id).slice(before), [], what + ': nothing in the late reply reaches the page');
   }
 });
 
@@ -1424,79 +1443,36 @@ scenario('the MCP task snapshot is written by session id and found by agent id',
   t.eq((await client._handleGetTaskSnapshot({ agentId: 'agent_7' })).snapshot, null, 'a finished task is not returned for a later lookup by agent id');
 });
 
-scenario('background.js loads the new loop guarded and picks it only when asked', { wires: ['xai'], standalone: true }, async (t, env) => {
+scenario('background.js runs the new loop for every task', { wires: ['xai'], standalone: true }, async (t, env) => {
   if (env.loader !== loaders[0] || env.driver !== drivers[0]) return;   // reads source text only
   const source = H.readExtension('background.js', fault);
-  t.ok(source.includes("importScripts('ai/agent-loop.js');\ntry { importScripts('ai/agent-loop-next.js'); } catch (e) {"), 'the new loop is loaded right after the old one, inside a try');
+  t.ok(source.includes("importScripts('ai/tool-executor.js');\ntry { importScripts('ai/agent-loop-next.js'); } catch (e) {"), 'the loop is loaded after the tool executor, inside a try');
+  t.eq([source.includes("'ai/agent-loop.js'"), /\brunAgentLoop\(/.test(source), source.includes('fsbLoopEngine'), source.includes('createSessionHooks')], [false, false, false, false], 'the old loop, its switch and its hook pipeline are gone');
   const start = source.slice(source.indexOf('async function handleStartAutomation('), source.indexOf('async function handleStopAutomation('));
-  t.ok(/fsbLoopEngine: 'legacy' \}/.test(start), 'the setting defaults to legacy');
-  t.ok(/const useNextLoop = storedSettings\.fsbLoopEngine === 'next'\s+&& typeof FsbLoop !== 'undefined' && !!FsbLoop && typeof FsbLoop\.run === 'function';/.test(start), 'next is used only when it is asked for and it loaded');
-  t.ok(/if \(useNextLoop\) \{[\s\S]{0,200}FsbLoop\.run\(sessionId, Object\.assign\(\{ source: source \|\| null \}, loopOptions\)\)[\s\S]{0,300}\} else \{\s+runAgentLoop\(sessionId, loopOptions\);/.test(start), 'both loops get the same options');
-  t.ok(/if \(!useNextLoop && typeof extractCompaniesFromTask === 'function'\)/.test(start), 'the multi-company rewrite is skipped for the new loop');
-  const guard = start.indexOf("if (useNextLoop && typeof FsbLoop.tabBusy === 'function' && FsbLoop.tabBusy(activeSessions, targetTabId)) {\n      throw new Error(FsbLoop.BUSY_TEXT);");
+  t.ok(/if \(typeof FsbLoop === 'undefined' \|\| !FsbLoop \|\| typeof FsbLoop\.run !== 'function'\) \{\s+throw new Error\(/.test(start), 'a loop that did not load is refused, not replaced');
+  t.ok(/source: source \|\| null\s+\};\s+Promise\.resolve\(FsbLoop\.run\(sessionId, loopOptions\)\)/.test(start), 'every task runs the loop, told whether an MCP call waits on it');
+  t.eq(/extractCompaniesFromTask/.test(start), false, 'no task is rewritten before the loop sees it');
+  const guard = start.indexOf("if (typeof FsbLoop.tabBusy === 'function' && FsbLoop.tabBusy(activeSessions, targetTabId)) {\n      throw new Error(FsbLoop.BUSY_TEXT);");
   t.ok(guard > 0 && guard < start.indexOf('const sessionData = {'), 'a busy tab is refused before a session is created');
-  t.eq(H.importOrder(H.NEXT_FILES).slice(-2), ['ai/agent-loop.js', 'ai/agent-loop-next.js'], 'load order');
+  t.eq(H.importOrder(H.NEXT_FILES).slice(-2), ['ai/tool-executor.js', 'ai/agent-loop-next.js'], 'load order');
+  t.eq([source.includes("importScripts('ai/ai-integration.js');"), H.readExtension('ai/ai-integration.js').includes("importScripts('ai/ai-providers.js');"), H.readExtension('ai/ai-providers.js').includes("importScripts('ai/universal-provider.js');")], [true, true, true], 'the provider code the loop calls arrives through ai-integration.js, as the harness assumes');
 });
 
-// ---- the old loop is untouched ---------------------------------------------------------------------
-scenario('callProviderWithTools sends the same bytes as the old loop when called the old way', { wires: ['xai', 'anthropic', 'gemini', 'openai', 'lmstudio'], checks: { shape: false } }, async (t, world) => {
-  const tools = world.evaluate('getPublicTools()').slice(0, 6);
-  const instance = { model: world.modelName, config: { keyField: 'apiKey' }, settings: { apiKey: 'k', lmstudioBaseUrl: 'http://localhost:1234/v1', customEndpoint: 'https://custom.test/v1' } };
-  const toolTurns = world.provider === 'anthropic'
-    ? [{ role: 'assistant', content: [{ type: 'text', text: 'Reading' }, { type: 'tool_use', id: 'tu_1', name: 'read_page', input: {} }] }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu_1', content: 'page text' }] }]
-    : [{ role: 'assistant', content: 'Reading', tool_calls: [{ id: 'c_1', type: 'function', function: { name: 'read_page', arguments: '{}' } }] }, { role: 'tool', tool_call_id: 'c_1', name: 'read_page', content: 'page text' }];
-  const histories = [
-    [{ role: 'system', content: 'SYSTEM' }],
-    [{ role: 'system', content: 'SYSTEM' }, { role: 'user', content: 'Hello' }],
-    [{ role: 'system', content: 'SYSTEM' }, { role: 'user', content: 'Hello' }].concat(toolTurns),
-    [{ role: 'system', content: 'SYSTEM' }].concat(toolTurns)
-  ];
-  for (const history of histories) {
-    world.model.push(say('a'), say('b'));
-    await world.get('callProviderWithTools')(instance, world.modelName, null, history, tools, world.provider);
-    await world.get('FsbLoopProvider').callProviderWithTools(instance, world.modelName, null, history, tools, world.provider);
-    const [oldWay, newWay] = world.model.requests.slice(-2);
-    t.eq(JSON.stringify(newWay.body), JSON.stringify(oldWay.body), 'same request body for a history of ' + history.length);
-    t.eq(newWay.config, oldWay.config, 'same bridge config');
-  }
-});
-
-// These two build their own worlds, one after the other: the CommonJS loader
-// shares one realm, so two of its worlds cannot be alive at once.
-scenario('loading the new files changes nothing the old loop sends', { standalone: true }, async (t, env) => {
-  const runOld = async (files) => {
-    const w = env.make({ files });
-    try {
-      const tab = w.addTab({ url: 'https://shop.test/cart' });
-      w.model.push(turn('Clicking', [click('#buy'), call('read_page', {})]), turn('', [call('type_text', { selector: '#q', text: 'x' })]), done('Bought it'));
-      w.startLegacy({ task: 'Buy the thing', tabId: tab.id });
-      await w.run();
-      const loop = w.files.includes(H.NEXT_LOOP_FILE) ? w.get('FsbLoop') : undefined;
-      return { loaded: !!loop && typeof loop.run === 'function', requests: w.model.requests.length, sent: JSON.stringify(w.model.requests.map((r) => [r.provider, r.config, r.body])) };
-    } finally { w.dispose(); }
-  };
-  const withNew = await runOld(H.NEXT_FILES);
-  const without = await runOld(H.LEGACY_FILES);
-  t.eq([withNew.loaded, without.loaded, withNew.requests], [true, false, 3], 'one world has the new loop loaded, the other does not');
-  t.eq(withNew.sent, without.sent, 'the old loop\'s requests are byte-identical');
-});
-
+// ---- loading ---------------------------------------------------------------------------------------
+// These build their own worlds: the CommonJS loader shares one realm, so two
+// of its worlds cannot be alive at once.
 scenario('a module that fails to load leaves no half-defined loop', { wires: ['xai'], standalone: true }, async (t, env) => {
   const broken = env.make({ files: H.NEXT_FILES, overrides: { 'ai/loop-tools.js': (source) => 'throw new Error("planted load fault");\n' + source } });
   try {
     t.eq([broken.loadErrors.length, /planted load fault/.test(String(broken.loadErrors[0]))], [1, true], 'the guarded load failed');
-    t.eq(broken.get('FsbLoop'), undefined, 'FsbLoop is not defined, so the switch falls back to the old loop');
-    broken.addTab();
-    broken.model.push(done('Old loop still works'));
-    const id = broken.startLegacy({});
-    await broken.run();
-    t.eq(broken.terminals(id)[0].result, 'Old loop still works', 'and the old loop runs');
+    t.eq(broken.get('FsbLoop'), undefined, 'FsbLoop is not defined, so background.js refuses the task');
+    t.eq(typeof broken.get('executeTool'), 'function', 'and the rest of the worker still loaded');
   } finally { broken.dispose(); }
 });
 
 scenario('four new globals, a small core, and nothing a service worker lacks', { wires: ['xai'], checks: { shape: false, terminals: false } }, async (t, world) => {
   if (world.loader === 'worker') {
-    const without = H.createWorld({ loader: 'worker', provider: 'xai', files: H.LEGACY_FILES });
+    const without = H.createWorld({ loader: 'worker', provider: 'xai', files: H.BASE_FILES });
     try {
       const before = new Set(without.globalNames());
       t.eq(world.globalNames().filter((name) => !before.has(name)).sort(), ['FsbLoop', 'FsbLoopContext', 'FsbLoopProvider', 'FsbLoopTools'], 'exactly four new globals');

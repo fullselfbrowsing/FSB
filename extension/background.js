@@ -18,7 +18,7 @@ importScripts('ai/lattice-step-emitter.js');
 // Mirrors Phase 6 flag-flip-in-background.js precedent (FSB_LATTICE_PROVIDER_BRIDGE_ENABLED
 // pre-Phase-7). Code-only activation; options-page exposure deferred per 09-CONTEXT.md
 // deferred ideas. Set BEFORE chrome.runtime.onInstalled at line 13142+ so the flag is
-// observable from the first runAgentLoop invocation.
+// observable from the first autopilot run.
 //
 // The adapter module MUST be loaded here too -- setting the flag alone is a
 // no-op unless globalThis.FsbLatticeRuntimeAdapter has been populated, which
@@ -825,22 +825,15 @@ importScripts('site-guides/gaming/humble-bundle.js');
 importScripts('site-guides/productivity/google-sheets.js');
 importScripts('site-guides/productivity/google-docs.js');
 
-// Agent loop engine modules (Phase 181: re-enable modular agent loop per D-01, D-02)
+// The autopilot: its tool execution and its loop (ai/agent-loop-next.js, which
+// loads loop-context.js, loop-provider.js and loop-tools.js). engine-config.js
+// holds the named execution modes the delegation contract refers to.
 importScripts('ai/engine-config.js');
 importScripts('ai/cost-tracker.js');
-importScripts('ai/transcript-store.js');
-importScripts('ai/hook-pipeline.js');
-importScripts('ai/turn-result.js');
-importScripts('ai/action-history.js');
 importScripts('ai/session-schema.js');
-importScripts('ai/permission-context.js');
-importScripts('ai/hooks/safety-hooks.js');
-importScripts('ai/hooks/permission-hook.js');
-importScripts('ai/hooks/progress-hook.js');
 importScripts('ai/tool-use-adapter.js');
 importScripts('ai/screenshot-attachments.js');
 importScripts('ai/tool-executor.js');
-importScripts('ai/agent-loop.js');
 try { importScripts('ai/agent-loop-next.js'); } catch (e) { console.error('[FSB] Failed to load agent-loop-next.js:', e.message); }
 importScripts('ai/model-discovery.js');
 
@@ -4465,90 +4458,6 @@ async function cleanupSession(sessionId, options = {}) {
 function isSessionTerminating(sessionId) {
   const session = activeSessions.get(sessionId);
   return !session || session.isTerminating || session.status !== 'running';
-}
-
-/**
- * Create a HookPipeline for a new automation session.
- * Wires safety breaker hooks, permission hooks, and progress hooks
- * into the agent loop lifecycle events.
- *
- * @param {string} sessionId - Session identifier
- * @returns {HookPipeline} Configured hook pipeline
- */
-function createSessionHooks(sessionId) {
-  const pipeline = new HookPipeline();
-
-  // Safety breaker hook: checks cost, time, and iteration limits before each iteration
-  // checkSafetyBreakers is defined in agent-loop.js, loaded via importScripts
-  if (typeof createSafetyBreakerHook === 'function') {
-    const safetyHook = createSafetyBreakerHook(checkSafetyBreakers);
-    pipeline.register(LIFECYCLE_EVENTS.BEFORE_ITERATION, safetyHook);
-  }
-
-  // Stuck detection hook (#157): agent-loop only runs detectStuck inline when
-  // NO hook pipeline is passed. Every real session passes this pipeline, so
-  // without this registration detectStuck never ran and loops went to the
-  // iteration cap. detectStuck comes from agent-loop.js, loaded at startup.
-  if (typeof createStuckDetectionHook === 'function' && typeof detectStuck === 'function') {
-    const stuckHook = createStuckDetectionHook(detectStuck);
-    pipeline.register(LIFECYCLE_EVENTS.AFTER_ITERATION, stuckHook);
-  }
-
-  // No tool progress hook. createToolProgressHook expects an emitter and calls
-  // .emit on it, and the worker has none since SessionStateEmitter was removed.
-  // Registered with a plain callback, it logged "emitter.emit is not a
-  // function" on every tool call and sent nothing. The overlay's status comes
-  // from agent-loop.js, which sends it directly.
-
-  // Permission hook: pre-checks tool permissions before execution
-  if (typeof createPermissionHook === 'function' && typeof PermissionContext === 'function') {
-    try {
-      const permCtx = new PermissionContext();
-      const permHook = createPermissionHook(permCtx);
-      pipeline.register(LIFECYCLE_EVENTS.BEFORE_TOOL_EXECUTION, permHook);
-    } catch (_e) {
-      // PermissionContext may not be fully configured -- skip gracefully
-      automationLogger.debug('Permission hook skipped', { sessionId, reason: _e.message });
-    }
-  }
-
-  return pipeline;
-}
-
-/**
- * Reactivate an idle session for a follow-up command.
- * Resets per-command counters while preserving cumulative state (actionHistory, AI history).
- * @param {Object} session - The session object from activeSessions
- * @param {string} newTask - The new follow-up task/command
- */
-function reactivateSession(session, newTask) {
-  // Reset per-command fields
-  session.status = 'running';
-  session.task = newTask;
-  session.iterationCount = 0;
-  session.stuckCounter = 0;
-  session.consecutiveNoProgressCount = 0;
-  session.lastDOMHash = null;
-  session.lastDOMSignals = null;
-  session.actionSequences = [];
-  session.sequenceRepeatCount = {};
-  session.startTime = Date.now();
-  session.isTerminating = false;
-
-  // Track command count and command history
-  session.commandCount = (session.commandCount || 1) + 1;
-  session.commands = session.commands || [];
-  session.commands.push(newTask);
-
-  // Clear idle timeout if one was scheduled
-  if (session.idleTimeout) {
-    clearTimeout(session.idleTimeout);
-    session.idleTimeout = null;
-  }
-
-  // Preserved (not touched): actionHistory, stateHistory, tabId, allowedTabs,
-  // domSettings, conversationId, animatedActionHighlights, and the AI instance
-  // in sessionAIInstances retains its full conversation history.
 }
 
 /**
@@ -12978,67 +12887,6 @@ async function handleStartAutomation(request, sender, sendResponse) {
     // or unavailable states fail before the caller sees "Automation started".
     authoritativeProvider = await fsbResolveLmStudioModelForStart(authoritativeProvider);
 
-    // Check for existing conversation session for follow-up reuse
-    if (conversationId && conversationSessions.has(conversationId)) {
-      const convEntry = conversationSessions.get(conversationId);
-      const existingSession = activeSessions.get(convEntry.sessionId);
-      if (existingSession && existingSession.status === 'idle') {
-        // Reactivate the existing session
-        reactivateSession(existingSession, task);
-        const sessionId = convEntry.sessionId;
-        convEntry.lastActiveTime = Date.now();
-
-        // Inject follow-up context into AI
-        const ai = sessionAIInstances.get(sessionId);
-        if (ai && typeof ai.injectFollowUpContext === 'function') {
-          ai.injectFollowUpContext(task);
-        }
-
-        // Log the follow-up command for session tracking
-        automationLogger.logFollowUpCommand(sessionId, task, existingSession.commandCount);
-
-        automationLogger.info('Reactivating conversation session', {
-          sessionId, conversationId, commandCount: existingSession.commandCount
-        });
-
-        // Persist updated session
-        persistSession(sessionId, existingSession);
-
-        sendResponse({
-          success: true,
-          sessionId,
-          message: 'Continuing conversation session',
-          continued: true
-        });
-
-        startKeepAlive();
-
-        // Reset DOM state for fresh analysis
-        try {
-          await chrome.tabs.sendMessage(existingSession.tabId, { action: 'resetDOMState', sessionId });
-        } catch (e) {
-          automationLogger.debug('Could not reset DOM state for follow-up', { sessionId, error: e.message });
-        }
-
-        const reactivationHooks = createSessionHooks(sessionId);
-        runAgentLoop(sessionId, {
-          activeSessions,
-          persistSession,
-          sendSessionStatus,
-          endSessionOverlays,
-          cleanupSession,
-          startKeepAlive,
-          executeCDPToolDirect: executeCDPToolDirect,
-          handleDataTool: null,
-          resolveAuthWall: typeof resolveAuthWall === 'function' ? resolveAuthWall : null,
-          signInOnLoginPage: fsbAutopilotSignIn,
-          hooks: reactivationHooks,
-          emitter: null
-        });
-        return;
-      }
-    }
-
     // Get tab information to check URL
     let tabInfo;
     try {
@@ -13132,19 +12980,18 @@ async function handleStartAutomation(request, sender, sendResponse) {
 
     // Read settings from storage before creating session
     const storedSettings = await getStorageWithTimeout(
-      ['maxIterations', 'animatedActionHighlights', 'domOptimization', 'maxDOMElements', 'prioritizeViewport', 'fsbLoopEngine'],
+      ['maxIterations', 'animatedActionHighlights', 'domOptimization', 'maxDOMElements', 'prioritizeViewport'],
       3000,
-      { maxIterations: 100, animatedActionHighlights: true, domOptimization: true, maxDOMElements: 2000, prioritizeViewport: true, fsbLoopEngine: 'legacy' }
+      { maxIterations: 100, animatedActionHighlights: true, domOptimization: true, maxDOMElements: 2000, prioritizeViewport: true }
     );
     const userMaxIterations = parseInt(storedSettings.maxIterations) || 100;
-    // Which agent loop runs this session. fsbLoopEngine is 'legacy' (the default,
-    // ai/agent-loop.js) or 'next' (ai/agent-loop-next.js). 'next' applies only when
-    // that file loaded; anything else falls back to the old loop.
-    const useNextLoop = storedSettings.fsbLoopEngine === 'next'
-      && typeof FsbLoop !== 'undefined' && !!FsbLoop && typeof FsbLoop.run === 'function';
-    // The next loop runs one task per tab. Refuse here, before a session exists
-    // and before the overlay or the page state of the running task is touched.
-    if (useNextLoop && typeof FsbLoop.tabBusy === 'function' && FsbLoop.tabBusy(activeSessions, targetTabId)) {
+    // The autopilot loop is ai/agent-loop-next.js. It runs one task per tab, so
+    // a busy tab is refused here, before a session exists and before the overlay
+    // or the page state of the running task is touched.
+    if (typeof FsbLoop === 'undefined' || !FsbLoop || typeof FsbLoop.run !== 'function') {
+      throw new Error('The autopilot did not load. Reload FSB and try again.');
+    }
+    if (typeof FsbLoop.tabBusy === 'function' && FsbLoop.tabBusy(activeSessions, targetTabId)) {
       throw new Error(FsbLoop.BUSY_TEXT);
     }
 
@@ -13218,41 +13065,6 @@ async function handleStartAutomation(request, sender, sendResponse) {
     };
 
     activeSessions.set(sessionId, sessionData);
-
-    // Multi-site orchestration: detect multi-company career task. The next loop
-    // takes the task as the user wrote it, so the rewrite is skipped for it.
-    if (!useNextLoop && typeof extractCompaniesFromTask === 'function') {
-      const companies = extractCompaniesFromTask(sessionData.task);
-      if (companies && companies.length >= 2) {
-        // Initialize multi-site orchestration state
-        sessionData.multiSite = {
-          originalTask: sessionData.task,
-          companyList: companies,
-          currentIndex: 0,
-          deferredCompanies: [],  // Auth-walled companies to retry last
-          failures: [],           // {company, reason, error} for final summary
-          searchQuery: extractSearchQuery(sessionData.task),
-          startedAt: Date.now()
-        };
-
-        // Check accumulator relevance and clear if different search
-        await initMultiSiteAccumulator(sessionData);
-
-        // Rewrite task to single-company for first iteration
-        sessionData.task = buildSingleCompanyTask(sessionData.multiSite.originalTask, companies[0]);
-        sessionData.taskSummary = `Job search: 1/${companies.length} companies`;
-        // Cap iterations per company for multi-site sessions
-        sessionData.maxIterations = Math.min(sessionData.maxIterations || 100, 15);
-
-        automationLogger.info('Multi-site orchestration initialized', {
-          sessionId,
-          companies: companies,
-          searchQuery: sessionData.multiSite.searchQuery,
-          firstCompany: companies[0],
-          rewrittenTask: sessionData.task
-        });
-      }
-    }
 
     // Persist session to storage so stop button works after service worker restart
     persistSession(sessionId, sessionData);
@@ -13431,8 +13243,8 @@ async function handleStartAutomation(request, sender, sendResponse) {
       automationLogger.debug('Could not reset DOM state', { sessionId, error: e.message });
     }
 
-    // Start the modular agent loop (Phase 181, D-01/D-02)
-    const sessionHooks = createSessionHooks(sessionId);
+    // Start the autopilot loop. source tells it when an MCP run_task call is
+    // waiting on the result.
     const loopOptions = {
       activeSessions,
       persistSession,
@@ -13442,19 +13254,12 @@ async function handleStartAutomation(request, sender, sendResponse) {
       startKeepAlive,
       executeCDPToolDirect: executeCDPToolDirect,
       handleDataTool: null,
-      resolveAuthWall: typeof resolveAuthWall === 'function' ? resolveAuthWall : null,
       signInOnLoginPage: fsbAutopilotSignIn,
-      hooks: sessionHooks,
-      emitter: null
+      source: source || null
     };
-    if (useNextLoop) {
-      // source tells the loop when an MCP run_task call is waiting on the result.
-      Promise.resolve(FsbLoop.run(sessionId, Object.assign({ source: source || null }, loopOptions))).catch((loopError) => {
-        automationLogger.error('Next agent loop rejected', { sessionId, error: loopError && loopError.message });
-      });
-    } else {
-      runAgentLoop(sessionId, loopOptions);
-    }
+    Promise.resolve(FsbLoop.run(sessionId, loopOptions)).catch((loopError) => {
+      automationLogger.error('Autopilot loop rejected', { sessionId, error: loopError && loopError.message });
+    });
 
   } catch (error) {
     automationLogger.error('Error starting automation', { error: error.message, isChromePage: error.isChromePage || false });
@@ -16355,8 +16160,8 @@ async function fsbLoginPageProbe(tabId) {
 }
 
 /**
- * Autopilot sign-in, before each model turn: ai/agent-loop.js
- * runAgentIteration calls it as options.signInOnLoginPage. With Enable
+ * Autopilot sign-in, before each model turn: the autopilot loop
+ * (ai/loop-tools.js signIn) calls it as options.signInOnLoginPage. With Enable
  * Auto-Login on and a password box on the tab's page, it reads the page
  * and runs the login hook (fsbLoginHookPass) until the hook has nothing
  * more to do there: a login saved in the FSB vault fills, or the side

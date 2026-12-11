@@ -27,16 +27,19 @@ const KEY_FIELDS = { xai: 'apiKey', openai: 'openaiApiKey', anthropic: 'anthropi
 const realImmediate = setImmediate;
 const scriptCache = new Map();
 
-// The files today's loop needs, in the order background.js loads them. The
-// order is read from background.js so the harness follows the real one.
+// The files the autopilot loop needs, in the order background.js loads them.
+// The order is read from background.js so the harness follows the real one.
+// The old loop (ai/agent-loop.js) and the modules only it used are gone.
+// The loop's provider calls universal-provider.js. background.js gets it
+// through ai-integration.js and ai-providers.js; the worker loader loads it
+// directly (PROVIDER_FILE), and under require loop-provider.js requires it.
 const NEXT_LOOP_FILE = 'ai/agent-loop-next.js';
-const LEGACY_FILES = [
+const PROVIDER_FILE = 'ai/universal-provider.js';
+const BASE_FILES = [
   'ai/lattice-provider-bridge.js', 'ai/lattice-step-emitter.js', 'ai/lattice-runtime-adapter.js', 'ai/tool-definitions.js', 'ai/engine-config.js', 'ai/cost-tracker.js',
-  'ai/transcript-store.js', 'ai/hook-pipeline.js', 'ai/turn-result.js', 'ai/action-history.js',
-  'ai/session-schema.js', 'ai/permission-context.js', 'ai/hooks/safety-hooks.js', 'ai/hooks/permission-hook.js',
-  'ai/hooks/progress-hook.js', 'ai/tool-use-adapter.js', 'ai/screenshot-attachments.js', 'ai/tool-executor.js',
-  'ai/agent-loop.js'
+  'ai/session-schema.js', 'ai/tool-use-adapter.js', 'ai/screenshot-attachments.js', 'ai/tool-executor.js'
 ];
+const NEXT_FILES = BASE_FILES.concat([NEXT_LOOP_FILE]);
 
 function readExtension(rel, overrides) {
   const source = fs.readFileSync(path.join(EXTENSION_ROOT, rel), 'utf8');
@@ -241,7 +244,7 @@ function listeners() {
 }
 
 function createWorld(options) {
-  const opts = Object.assign({ loader: 'worker', provider: 'xai', model: 'grok-4-1-fast', files: LEGACY_FILES }, options || {});
+  const opts = Object.assign({ loader: 'worker', provider: 'xai', model: 'grok-4-1-fast', files: NEXT_FILES }, options || {});
   if (!LOADERS.includes(opts.loader)) throw new Error('unknown loader "' + opts.loader + '" (use ' + LOADERS.join(' or ') + ')');
   const clock = createClock(opts.now);
   const world = {
@@ -423,6 +426,7 @@ function createWorld(options) {
     sandbox.importScripts = (...rels) => { for (const rel of rels) load(rel); };
     sandbox.__virtualNow = clock.now;
     vm.runInContext('(' + installVirtualDate.toString() + ')(globalThis, { now: __virtualNow }); delete globalThis.__virtualNow;', context);
+    load(PROVIDER_FILE);
     for (const rel of files) {
       if (rel !== NEXT_LOOP_FILE) { load(rel); continue; }
       try { load(rel); } catch (error) { world.loadErrors.push(error); }   // background.js guards this load
@@ -509,15 +513,8 @@ function createWorld(options) {
     activeSessions, persistSession: world.persistSession, sendSessionStatus: hostFakes.sendSessionStatus,
     endSessionOverlays: world.endSessionOverlays, cleanupSession: world.cleanupSession,
     startKeepAlive: () => { world.keepAliveStarts += 1; }, executeCDPToolDirect: world.executeCDPToolDirect,
-    handleDataTool: null, resolveAuthWall: null, signInOnLoginPage: async () => null,
-    hooks: world.cut('createSessionHooks')(sessionId), emitter: null
+    handleDataTool: null, signInOnLoginPage: async () => null
   }, extra || {});
-  world.startLegacy = (spec) => {
-    const sessionId = world.newSession(spec);
-    const options = world.loopOptions(sessionId, spec && spec.options);
-    world.started = Promise.resolve(world.get('runAgentLoop')(sessionId, options));
-    return sessionId;
-  };
   world.startNext = (spec) => {
     const sessionId = world.newSession(spec);
     const options = world.loopOptions(sessionId, Object.assign({ source: (spec && spec.source) || undefined }, spec && spec.options));
@@ -554,6 +551,6 @@ function createWorld(options) {
 }
 
 module.exports = {
-  EXTENSION_ROOT, LOADERS, WIRES, LEGACY_FILES, NEXT_LOOP_FILE, NEXT_FILES: LEGACY_FILES.concat([NEXT_LOOP_FILE]), createWorld, createClock, cutFunction, readExtension, importOrder,
+  EXTENSION_ROOT, LOADERS, WIRES, BASE_FILES, NEXT_LOOP_FILE, NEXT_FILES, createWorld, createClock, cutFunction, readExtension, importOrder,
   normalizeRequest, toWire, clone, turn, say, call, fail, hang, after, raw
 };

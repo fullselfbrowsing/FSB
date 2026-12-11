@@ -631,45 +631,9 @@ function _loadSidepanelHydrate() {
 
   console.log('\n--- Part 8: INV-04 setTimeout=8 + 4 iterator patterns + Phase-12 token awk-scan empty + INV-06 SHA byte-frozen (regression) ---');
   {
-    const agentLoopSrc = fs.readFileSync(path.join(__dirname, '..', 'extension/ai/agent-loop.js'), 'utf8');
-
-    // Test 1: setTimeout count exactly 8.
-    const setTimeoutMatches = agentLoopSrc.match(/setTimeout/g) || [];
-    ok(setTimeoutMatches.length === 8,
-       'Part 8.1: INV-04 grep -c "setTimeout" extension/ai/agent-loop.js === 8 (got ' + setTimeoutMatches.length + ')');
-
-    // Test 2: 4 iterator patterns intact (content-based discovery per Phase 6 / 11 precedent).
-    const iteratorMatches = agentLoopSrc.match(/session\._nextIterationTimer\s*=\s*setTimeout/g) || [];
-    ok(iteratorMatches.length === 4,
-       'Part 8.2: INV-04 4 session._nextIterationTimer = setTimeout iterator patterns intact (got ' + iteratorMatches.length + ')');
-
-    // Test 3: Phase-12 token awk-scan empty.
-    // Pattern: any Phase-12-only identifier (FSBSidepanelMessageLog | _persistMessage |
-    // _flushMessageLog | _messageLogDebouncer | fsbConversationMessages |
-    // chrome\.sidePanel\.open | chrome\.sidePanel\.setOptions) inside ANY setTimeout
-    // lambda body MUST be ZERO. Simulate awk via JS: scan setTimeout( segments, check
-    // until matching ).
-    const phase12Tokens = /FSBSidepanelMessageLog|_persistMessage|_flushMessageLog|_messageLogDebouncer|fsbConversationMessages|chrome\.sidePanel\.open|chrome\.sidePanel\.setOptions/;
-    let violation = false;
-    const setTimeoutRe = /setTimeout\s*\(/g;
-    let m;
-    while ((m = setTimeoutRe.exec(agentLoopSrc)) !== null) {
-      // Find matching close paren (simplistic depth tracking, sufficient for agent-loop body).
-      let depth = 1;
-      let i = m.index + m[0].length;
-      while (i < agentLoopSrc.length && depth > 0) {
-        const ch = agentLoopSrc[i];
-        if (ch === '(') depth++;
-        else if (ch === ')') depth--;
-        i++;
-      }
-      const lambdaBody = agentLoopSrc.slice(m.index, i);
-      if (phase12Tokens.test(lambdaBody)) {
-        violation = true;
-        break;
-      }
-    }
-    ok(!violation, 'Part 8.3: INV-04 Phase-12 token awk-scan empty inside all setTimeout lambdas');
+    // Tests 1-3 held ai/agent-loop.js to its setTimeout-chained iterator
+    // (INV-04). That loop is gone and INV-04 is superseded (see
+    // .planning/research/autopilot-harness/DECISIONS.md); test 4 stays.
 
     // Test 4: LATTICE-PIN.md public package pin.
     const publicPin = validatePublicLatticePin(path.join(__dirname, '..'));

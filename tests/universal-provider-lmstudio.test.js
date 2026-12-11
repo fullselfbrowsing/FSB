@@ -106,20 +106,21 @@ assertEqual(
 );
 
 console.log('\n--- LM Studio base-URL construction sites route through normalization ---');
-// The bridge path (agent-loop) and the options test-connection path each append
-// /v1 to the stored base URL. Both must strip a pasted /v1 (LM Studio's documented
-// setting form) first -- the regression was a bare trailing-slash strip producing
-// .../v1/v1/chat/completions.
+// The bridge path (the autopilot's ai/loop-provider.js, which replaced
+// agent-loop.js) and the options test-connection path each append /v1 to the
+// stored base URL. Both must strip a pasted /v1 (LM Studio's documented
+// setting form) first -- the regression was a bare trailing-slash strip
+// producing .../v1/v1/chat/completions.
 const fs = require('fs');
 const path = require('path');
-const agentLoopSrc = fs.readFileSync(path.join(__dirname, '..', 'extension', 'ai', 'agent-loop.js'), 'utf8');
+const agentLoopSrc = fs.readFileSync(path.join(__dirname, '..', 'extension', 'ai', 'loop-provider.js'), 'utf8');
 assert(
-  agentLoopSrc.indexOf("_al_normalizeProviderBaseUrl('lmstudio', _settings.lmstudioBaseUrl) + '/v1'") !== -1,
-  'agent-loop bridge path builds the LM Studio baseUrl via normalizeProviderBaseUrl (+ /v1)'
+  agentLoopSrc.indexOf("base.normalizeProviderBaseUrl('lmstudio', settings.lmstudioBaseUrl) + '/v1'") !== -1,
+  'autopilot bridge path builds the LM Studio baseUrl via normalizeProviderBaseUrl (+ /v1)'
 );
 assert(
   agentLoopSrc.indexOf("lmstudioBaseUrl || 'http://localhost:1234').replace(/\\/+$/, '') + '/v1'") === -1,
-  'agent-loop no longer hand-rolls a trailing-slash-only strip before appending /v1'
+  'autopilot bridge path does not hand-roll a trailing-slash-only strip before appending /v1'
 );
 const optionsSrc = fs.readFileSync(path.join(__dirname, '..', 'extension', 'ui', 'options.js'), 'utf8');
 const latticeIdx = optionsSrc.indexOf('lattice-test-connection');

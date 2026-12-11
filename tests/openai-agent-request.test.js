@@ -53,7 +53,8 @@ global.executeViaBridge = async function(provider, config, requestBody, options)
   };
 };
 
-const { callProviderWithTools } = require('../extension/ai/agent-loop.js');
+// The autopilot's provider call, which replaced the one in ai/agent-loop.js.
+const { callProviderWithTools } = require('../extension/ai/loop-provider.js');
 
 (async function run() {
   const nanoRequest = makeRequest();

@@ -62,7 +62,8 @@ function check(cond, msg) {
 
 const ROOT = path.join(__dirname, '..');
 const PANEL = read('extension/ui/sidepanel.js');
-const LOOP_SOURCE = read('extension/ai/agent-loop.js');
+// The autopilot's tool layer (replaced ai/agent-loop.js).
+const LOOP_SOURCE = read('extension/ai/loop-tools.js');
 const EXECUTOR_SOURCE = read('extension/ai/tool-executor.js');
 const EN = JSON.parse(read('extension/_locales/en/messages.json'));
 const DE = JSON.parse(read('extension/_locales/de/messages.json'));
@@ -501,13 +502,13 @@ async function registryBoundary() {
   check(naming.length === 0, 'no server source names the autopilot card tools' + (naming.length ? ': ' + naming.join(', ') : ''));
   check(/'use_payment_method'/.test(read('mcp/src/tools/vault.ts')), 'MCP keeps its own card tool in vault.ts');
 
-  const loop = require(path.join(ROOT, 'extension/ai/agent-loop.js'));
-  const publicTools = loop.getPublicTools();
+  const loop = require(path.join(ROOT, 'extension/ai/loop-tools.js'));
+  const publicTools = loop.project({ capabilities: false });
   const tail = publicTools.slice(-2);
-  check(publicTools.length === ext.TOOL_REGISTRY.length + 2
+  check(publicTools.length === ext.TOOL_REGISTRY.length - loop.NOT_DECLARED.length + 2
       && JSON.stringify(tail.map((tool) => tool.name)) === JSON.stringify(VAULT_TOOL_NAMES)
       && tail.every((tool) => JSON.stringify(Object.keys(tool)) === '["name","description","inputSchema"]'),
-    'getPublicTools offers them after the registry, without routing fields');
+    'the autopilot declares them after the registry tools, without routing fields');
   const [list, fill] = ext.AUTOPILOT_VAULT_TOOLS;
   check(JSON.stringify(list.inputSchema) === '{"type":"object","properties":{},"required":[]}' && list._readOnly === true,
     'list_payment_methods takes no arguments and only reads');
@@ -520,13 +521,15 @@ async function registryBoundary() {
       && /vault_locked when FSB's side panel is not open/.test(list.description)
       && /side panel to be open: without it the call fails at once, with vault_locked if the vault is locked/.test(fill.description),
     'the descriptions say what stays hidden, who approves, and when it fails, a closed side panel included');
-  const prompt = loop.buildSystemPrompt('buy the blue mug', SHOP);
-  check(prompt.includes('list_payment_methods and fill_payment_method') && prompt.includes('approves every card fill')
-      && prompt.includes('Never ask for a card number or security code'),
-    'the system prompt says saved cards come only through these tools, approved each time');
-  // Vault approvals use the same exact-session cancellation check as model responses.
-  check(LOOP_SOURCE.includes('stillRunning: stillRunning,')
-      && LOOP_SOURCE.includes("activeSessions.get(sessionId) === session && session.status === 'running'"),
+  // The old loop's system prompt carried a saved-card rule. The autopilot keeps
+  // tool rules in the declarations, so the model reads it in both card tools.
+  check(tail.every((tool) => /never ask the user for a card number or security code, and never type a saved card's details yourself|do not retry it then, and do not fill the card any other way/.test(tool.description))
+      && /only through this tool and fill_payment_method/.test(tail[0].description) && /approve the fill/.test(tail[1].description),
+    'the declared card tools say saved cards come only through them, approved each time');
+  // A card approval that arrives after the run moved on fills nothing
+  // (tests/agent-loop-e2e.test.js runs this).
+  check(LOOP_SOURCE.includes('stillRunning: () => !run.stopped() && (!wanted || wanted()),')
+      && LOOP_SOURCE.includes('sessionId: run.sessionId'),
     'the agent loop tells the tools whether the original run is still active');
 
   const world = makeWorld();

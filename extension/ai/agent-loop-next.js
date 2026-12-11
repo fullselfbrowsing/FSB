@@ -1,6 +1,6 @@
 /**
- * The next agent loop. It runs only when the fsbLoopEngine setting is "next";
- * ai/agent-loop.js stays the default.
+ * The autopilot's agent loop. background.js runs it for every task; it
+ * replaced ai/agent-loop.js, which is gone.
  *
  * One run is one async function: ask the model, run the calls it made, tell
  * it what happened, repeat. A run ends when the model says so (complete_task,
@@ -367,7 +367,7 @@
 
   function drive(run) {
     if (run.settings.driver !== 'timer') return (async () => { while (await step(run)) { /* next step */ } })();
-    // Fallback driver: one timer per step, as the old loop does, so every step
+    // Fallback driver: one timer per step, as the old loop did, so every step
     // starts from a fresh task and resets the service worker's idle timer.
     return new Promise((resolve, reject) => {
       const tick = () => step(run).then((more) => {

@@ -32,11 +32,12 @@ global.executeViaBridge = async function (provider, config, requestBody, options
   };
 };
 
+// The autopilot's provider call (ai/loop-provider.js) and its tool list
+// (ai/loop-tools.js), which replaced ai/agent-loop.js.
 const { UniversalProvider } = require('../extension/ai/universal-provider.js');
-const {
-  callProviderWithTools,
-  getPublicTools
-} = require('../extension/ai/agent-loop.js');
+const { callProviderWithTools } = require('../extension/ai/loop-provider.js');
+const { project } = require('../extension/ai/loop-tools.js');
+const getPublicTools = () => project({ capabilities: true });
 const { parseToolCalls } = require('../extension/ai/tool-use-adapter.js');
 
 (async function run() {
@@ -64,11 +65,13 @@ const { parseToolCalls } = require('../extension/ai/tool-use-adapter.js');
   assert.strictEqual(captured.requestBody.model, 'qwen/qwen3.6-27b', 'OpenAI-compatible body uses the exact discovered model');
   assert.strictEqual(captured.config.baseUrl, 'http://localhost:1234/v1', 'bridge receives a normalized LM Studio base URL');
   assert.strictEqual(captured.requestBody.tools.length, tools.length, 'every public FSB tool definition is forwarded');
-  // 57 shared registry tools plus the two autopilot-only saved-card tools
-  // (list_payment_methods, fill_payment_method) that getPublicTools appends
-  // from AUTOPILOT_VAULT_TOOLS.
-  assert.strictEqual(tools.length, 59, 'fixture covers the current full 59-tool agent payload');
-  assert.strictEqual(captured.options.timeoutMs, 270000, 'the real-sized first turn receives a 270s timeout');
+  // The autopilot's declared tools: the shared registry and the two saved-card
+  // tools, less the MCP-only ones, plus search_capabilities and
+  // invoke_capability (tests/agent-loop-e2e.test.js pins the list).
+  assert.strictEqual(tools.length, 53, 'fixture covers the current full 53-tool agent payload');
+  // The adaptive timeout grows with the request size. The old loop's 59-tool
+  // first turn earned 270s; the new loop's smaller tool list earns 210s.
+  assert.strictEqual(captured.options.timeoutMs, 210000, 'the real-sized first turn receives a 210s timeout');
 
   const parsed = parseToolCalls(response, 'lmstudio');
   assert.strictEqual(parsed.length, 1, 'OpenAI-compatible LM Studio tool call is parseable');
@@ -76,7 +79,7 @@ const { parseToolCalls } = require('../extension/ai/tool-use-adapter.js');
   assert.deepStrictEqual(parsed[0].args, { message: 'Ready' }, 'tool-call arguments are parsed');
 
   // Snapshot before the second call so the diagnostics assertions below stay
-  // pinned to the real-sized first turn (270s budget, 59 tools).
+  // pinned to the real-sized first turn (210s budget, 53 tools).
   const firstTurnDiagnostics = diagnostics.slice();
 
   // The fixture above carries an explicit user turn, which the agent loop never
@@ -114,12 +117,11 @@ const { parseToolCalls } = require('../extension/ai/tool-use-adapter.js');
   for (const entry of requestDiagnostics) {
     assert.deepStrictEqual(
       Object.keys(entry.fields).sort(),
-      ['elapsedMs', 'model', 'phase', 'provider', 'timeoutMs', 'toolCount'].sort(),
+      ['elapsedMs', 'model', 'phase', 'provider', 'timeoutMs'].sort(),
       'provider diagnostics contain only the safe operational fields'
     );
     assert.strictEqual(entry.fields.model, 'qwen/qwen3.6-27b');
-    assert.strictEqual(entry.fields.toolCount, 59);
-    assert.strictEqual(entry.fields.timeoutMs, 270000);
+    assert.strictEqual(entry.fields.timeoutMs, 210000);
   }
 
   console.log('PASS lmstudio-agent-request.test.js');

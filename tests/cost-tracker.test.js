@@ -8,9 +8,8 @@
  * tests below preserve the pricing + budget enforcement validation intent
  * against local's actual API surface.
  *
- * Note: local also has an orthogonal source-level regression test at
- * tests/cost-tracker-ordering.test.js that verifies agent-loop.js
- * construction ordering. These two test files complement each other.
+ * Note: tests/cost-tracker-ordering.test.js, which checked the construction
+ * order in ai/agent-loop.js, went with that loop.
  *
  * Run: node tests/cost-tracker.test.js
  */

@@ -25,7 +25,6 @@ function readRepoFile() {
 }
 
 const backgroundSource = readRepoFile('extension', 'background.js');
-const stateEmitterSource = readRepoFile('extension', 'ai', 'state-emitter.js');
 const popupSource = readRepoFile('extension', 'ui', 'popup.js');
 const sidepanelSource = readRepoFile('extension', 'ui', 'sidepanel.js');
 const adapterSource = readRepoFile('mcp', 'src', 'agent-providers', 'adapter.ts');
@@ -51,7 +50,9 @@ assert(!/new\s+SessionStateEmitter\s*\(/.test(backgroundSource), 'background no 
 // made it throw on every tool call. With no emitter in the worker it is not
 // registered at all.
 assert(!/createToolProgressHook\s*\(/.test(backgroundSource), 'background does not register the tool progress hook without an emitter');
-assert(backgroundSource.includes('function createSessionHooks(sessionId)'), 'createSessionHooks signature preserved');
+// createSessionHooks built the old autopilot loop's hook pipeline; it went
+// with that loop (ai/agent-loop.js), and nothing passes hooks to the new one.
+assert(!backgroundSource.includes('function createSessionHooks('), 'background builds no hook pipeline for the autopilot');
 
 console.log('\n--- direct consumer boundary tests ---');
 
@@ -62,14 +63,9 @@ assert(!popupSource.includes("case 'sessionStateEvent':"), 'popup no longer cons
 assert(popupSource.includes("case 'statusUpdate':") || popupSource.includes("case 'automationComplete':"), 'popup consumes statusUpdate / automationComplete channels');
 assert(sidepanelSource.includes("case 'sessionStateEvent':"), 'sidepanel still consumes sessionStateEvent');
 
-console.log('\n--- state-emitter documentation tests ---');
-
-assert(stateEmitterSource.includes('popup and sidepanel'), 'state-emitter docs name popup and sidepanel as direct consumers');
-assert(
-  stateEmitterSource.includes('Dashboard state') && stateEmitterSource.includes('uses separate status and relay channels.'),
-  'state-emitter docs explain dashboard state uses separate channels'
-);
-assert(!stateEmitterSource.includes('sidepanel, popup, and\ndashboard listeners receive delta updates without polling'), 'state-emitter no longer claims dashboard receives sessionStateEvent directly');
+// The state-emitter documentation tests read ai/state-emitter.js, which no
+// worker code loaded after SessionStateEmitter left background.js. It was
+// deleted with the old autopilot loop.
 
 console.log('\n--- direct runtime authority contracts ---');
 

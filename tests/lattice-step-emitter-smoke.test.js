@@ -146,27 +146,14 @@ ok('Part 2.8 synchronous throw from chrome.runtime.sendMessage is swallowed (no 
   assert.equal(upstreamThrew, false);
 });
 
-// ---------- Part 3: agent-loop.js integration (5 PASSes) ----------
-console.log('--- Part 3: agent-loop.js integration ---');
+// ---------- Part 3: call structure (2 PASSes) ----------
+// Parts 3.1-3.3, 4.6 and 6.1-6.3 read the source of ai/agent-loop.js, the
+// only caller. That loop is gone. The loop that replaced it posts no step
+// transitions: nothing read the receipts they minted (see the autopilot
+// harness stage 5 notes in .planning/research/autopilot-harness/).
+console.log('--- Part 3: call structure ---');
 
 const fs = require('node:fs');
-const AGENT_LOOP_PATH = path.join(__dirname, '..', 'extension', 'ai', 'agent-loop.js');
-const agentLoopSrc = fs.readFileSync(AGENT_LOOP_PATH, 'utf8');
-
-ok('Part 3.1 agent-loop.js contains exactly one LLM_TURN emission', () => {
-  const m = agentLoopSrc.match(/stepName: 'LLM_TURN'/g) || [];
-  assert.equal(m.length, 1);
-});
-
-ok('Part 3.2 agent-loop.js contains exactly one TOOL_DISPATCH emission', () => {
-  const m = agentLoopSrc.match(/stepName: 'TOOL_DISPATCH'/g) || [];
-  assert.equal(m.length, 1);
-});
-
-ok('Part 3.3 both call sites use the typeof guard (>= 2 occurrences)', () => {
-  const guardCount = (agentLoopSrc.match(/typeof sendLatticeStepTransition === 'function'/g) || []).length;
-  assert.ok(guardCount >= 2, 'expected >= 2 typeof guards, found ' + guardCount);
-});
 
 ok('Part 3.4 real-runtime LLM_TURN call structure works (simulates the inserted snippet)', () => {
   resetChromeMock();
@@ -243,12 +230,6 @@ ok('Part 4.5 runId equals sessionId convention preserved (Pitfall 3 guardrail)',
   assert.equal(sendMessageCalls[0].payload.runId, sendMessageCalls[0].payload.sessionId);
 });
 
-ok('Part 4.6 stepName accepts only LLM_TURN and TOOL_DISPATCH variants in agent-loop.js source', () => {
-  const allStepNames = (agentLoopSrc.match(/stepName:\s*'[^']+'/g) || []);
-  const unique = [...new Set(allStepNames)].sort();
-  assert.deepEqual(unique, ["stepName: 'LLM_TURN'", "stepName: 'TOOL_DISPATCH'"]);
-});
-
 // ---------- Part 5: Multi-iteration envelope capture (6 PASSes) ----------
 console.log('--- Part 5: Multi-iteration envelope capture ---');
 
@@ -297,29 +278,6 @@ ok('Part 5.6 LLM_TURN to TOOL_DISPATCH ratio is 1:2 (3 LLM + 6 TOOL = 9 envelope
 
 // ---------- Part 6: INV byte-freeze regression (8 PASSes) ----------
 console.log('--- Part 6: INV byte-freeze regression ---');
-
-ok('Part 6.1 INV-04 setTimeout count in agent-loop.js is exactly 8', () => {
-  const m = agentLoopSrc.match(/setTimeout/g) || [];
-  assert.equal(m.length, 8);
-});
-
-ok('Part 6.2 INV-04 iterator pattern session._nextIterationTimer = setTimeout appears exactly 4 times', () => {
-  const m = agentLoopSrc.match(/session\._nextIterationTimer\s*=\s*setTimeout/g) || [];
-  assert.equal(m.length, 4);
-});
-
-ok('Part 6.3 Pitfall 1: no sendLatticeStepTransition token inside any setTimeout lambda body', () => {
-  const lines = agentLoopSrc.split('\n');
-  let insideLambda = false;
-  for (const line of lines) {
-    if (/setTimeout\(function/.test(line)) insideLambda = true;
-    if (insideLambda && /sendLatticeStepTransition/.test(line)) {
-      throw new Error('sendLatticeStepTransition found inside setTimeout lambda body');
-    }
-    if (insideLambda && /\},\s*\d+\s*\)/.test(line)) insideLambda = false;
-  }
-  assert.equal(true, true);
-});
 
 ok('Part 6.4 INV-05 deprecated agent modules absent OR carry DEPRECATED banner', () => {
   const targets = ['extension/agents/agent-executor.js', 'extension/agents/agent-manager.js', 'extension/agents/agent-scheduler.js'];

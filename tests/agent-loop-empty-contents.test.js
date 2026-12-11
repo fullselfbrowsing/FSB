@@ -1,8 +1,8 @@
 'use strict';
 
 // Regression test for issue #29: Gemini "contents is not specified" 400 error.
-// On the first agent-loop iteration session.messages contains only the
-// system message (the user task is embedded in the system prompt). When that
+// The old loop (removed) sent a first request holding only the system
+// message, with the user task embedded in it. When that
 // is filtered out for Gemini's `contents` array (or Anthropic's `messages`),
 // the API rejects the request. callProviderWithTools must seed a starter
 // user turn so the request body is valid.
@@ -34,11 +34,12 @@ globalThis.chrome = {
 };
 
 // The bridge IIFE installs executeViaBridge onto globalScope (globalThis in Node)
-// at module load time. Require it BEFORE agent-loop.js so the symbol is resolvable
-// from agent-loop.js's callProviderWithTools tail.
+// at module load time. Require it BEFORE loop-provider.js so the symbol is resolvable
+// from callProviderWithTools's tail. The autopilot loop always sends the task as
+// the first user message; callProviderWithTools keeps the seed for any other caller.
 require('../extension/ai/lattice-provider-bridge.js');
 
-const { callProviderWithTools } = require('../extension/ai/agent-loop.js');
+const { callProviderWithTools } = require('../extension/ai/loop-provider.js');
 
 let passed = 0;
 let failed = 0;
@@ -111,8 +112,8 @@ async function run() {
 
   // LM Studio serves Qwen 3 through a local Jinja chat template that returns
   // 400 "No user query found in messages." for ANY turn without a user message.
-  // Both agent-loop shapes hit that: iteration 1 is system-only (the task lives
-  // in the system prompt) and iterations 2+ are system + assistant/tool.
+  // The old loop's two shapes hit that: iteration 1 was system-only (the task
+  // lived in the system prompt) and iterations 2+ were system + assistant/tool.
   console.log('\n--- LM Studio: system-only conversation seeds starter user turn ---');
   lastCapturedRequestBody = null;
   await callProviderWithTools(makeProviderInstance('apiKey'), 'qwen/qwen3.6-27b', null, systemMessages, tools, 'lmstudio');

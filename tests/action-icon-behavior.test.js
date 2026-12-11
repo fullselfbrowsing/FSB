@@ -54,7 +54,8 @@ const ROOT = path.join(__dirname, '..');
 const ICON_PATH = path.join(ROOT, 'extension/utils/action-icon.js');
 const GLOW_PATH = path.join(ROOT, 'extension/content/visual-feedback.js');
 const MESSAGING_PATH = path.join(ROOT, 'extension/content/messaging.js');
-const AGENT_LOOP_PATH = path.join(ROOT, 'extension/ai/agent-loop.js');
+// The autopilot's tool layer (the loop that replaced ai/agent-loop.js).
+const AGENT_LOOP_PATH = path.join(ROOT, 'extension/ai/loop-tools.js');
 
 const ICON_SRC = fs.readFileSync(ICON_PATH, 'utf8');
 const GLOW_SRC = fs.readFileSync(GLOW_PATH, 'utf8');
@@ -1806,8 +1807,8 @@ const cutOf = (group, size) => {
   // -------------------------------------------------------------------------
 
   {
-    const resolveCall = 'var iconActivity = resolveIconActivity(call.name);';
-    const activityCall = 'if (iconActivity) globalThis.fsbActionIcon.noteActivity(session.tabId, iconActivity);';
+    const resolveCall = 'const activity = classifyIcon(call.name);';
+    const activityCall = 'if (activity) icon.noteActivity(run.session.tabId, activity);';
     const resolveIndex = AGENT_LOOP_SRC.indexOf(resolveCall);
     const callIndex = AGENT_LOOP_SRC.indexOf(activityCall);
     const tryIndex = AGENT_LOOP_SRC.lastIndexOf('try {', callIndex);

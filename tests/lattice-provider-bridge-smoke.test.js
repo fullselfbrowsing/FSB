@@ -647,9 +647,12 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // The platform adapter (utils/platform-adapter.js), which switches Chrome to
   // MCP-only while the built-in AI is off, loads right after install-identity
   // -> 325. The guarded load of the next agent loop (ai/agent-loop-next.js)
-  // adds one -> 326.
+  // adds one -> 326. Retiring the old autopilot loop removes nine loads
+  // (agent-loop.js, its transcript store, hook pipeline, turn result, action
+  // history, permission context and three hooks) and one comment that named
+  // importScripts -> 316.
   const importScriptsCount = (bgSource.match(/importScripts/g) || []).length;
-  passAssertEqual(importScriptsCount, 326, 'background.js importScripts count includes the guarded next agent loop load');
+  passAssertEqual(importScriptsCount, 316, 'background.js importScripts count after the old autopilot loop is retired');
   // Companion call-site-only count (regex requires open paren): Phase 5 baseline
   // was 150 actual importScripts() calls; Phase 6 adds 1 -> 151; Phase 8 adds 1 -> 152;
   // Phase 14 adds 2 (trigger-store + trigger-lifecycle) -> 154; Phase 15 adds 2
@@ -703,9 +706,9 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // The secret-value record's own load is call site 325. The page recorder
   // adds one -> 326. Removing the site crawler's five loads -> 321. The
   // platform adapter's load -> 322. The guarded load of the next agent loop
-  // -> 323.
+  // -> 323. Retiring the old autopilot loop removes its nine loads -> 314.
   const importScriptsCallSites = (bgSource.match(/importScripts\(/g) || []).length;
-  passAssertEqual(importScriptsCallSites, 323, 'background.js importScripts() call sites include the guarded next agent loop load');
+  passAssertEqual(importScriptsCallSites, 314, 'background.js importScripts() call sites after the old autopilot loop is retired');
   passAssertEqual((bgSource.match(/importScripts\(['"]utils\/debugger-sessions\.js['"]\)/g) || []).length, 1,
     'debugger session manager is loaded exactly once');
   const lineLease = bgLines.findIndex(line => /importScripts\(['"]utils\/cdp-lease\.js['"]\)/.test(line));
@@ -776,17 +779,14 @@ async function loadOffscreenHandlerSource(chromeMock) {
   passAssertEqual(offscreenMock._createCount(), 1, 'hasDocument guard makes ensureLatticeOffscreen idempotent (3 calls -> 1 createDocument)');
 
   // Plan 07-01 fill (Phase 7 FINT-09): the FSB_LATTICE_PROVIDER_BRIDGE_ENABLED
-  // feature flag is REMOVED from agent-loop.js. The bridge call site at the
-  // tail of callProviderWithTools is unconditional. The legacy
-  // providerInstance.sendRequest(requestBody) fallback is deleted.
-  const alSource = require('fs').readFileSync('extension/ai/agent-loop.js', 'utf8');
-  const alLinesWithFlag = alSource.split('\n').filter(l => /FSB_LATTICE_PROVIDER_BRIDGE_ENABLED/.test(l));
-  passAssertEqual(alLinesWithFlag.length, 0, 'agent-loop.js has ZERO LINES referencing FSB_LATTICE_PROVIDER_BRIDGE_ENABLED (Phase 7 FINT-09: flag fully stripped)');
-  passAssertEqual((alSource.match(/FSB_LATTICE_PROVIDER_BRIDGE_ENABLED/g) || []).length, 0, 'agent-loop.js has ZERO token occurrences of FSB_LATTICE_PROVIDER_BRIDGE_ENABLED (Phase 7 FINT-09: flag fully stripped)');
-  passAssertEqual((alSource.match(/executeViaBridge\(/g) || []).length, 1, 'agent-loop.js has exactly 1 executeViaBridge invocation (Phase 7 FINT-09: unconditional call site)');
-  passAssertEqual((alSource.match(/providerInstance\.sendRequest\(requestBody\)/g) || []).length, 0, 'agent-loop.js has ZERO providerInstance.sendRequest(requestBody) calls (Phase 7 FINT-09: legacy fallback deleted)');
-  passAssert(/timeoutMs:\s*timeoutMs/.test(alSource), 'agent-loop.js passes adaptive timeoutMs into executeViaBridge');
-  passAssertEqual((alSource.match(/setTimeout/g) || []).length, 8, 'agent-loop.js setTimeout count = 8 (Phase 7 FINT-09: INV-04 count invariant preserved across flag-strip)');
+  // feature flag was removed from agent-loop.js and its bridge call made
+  // unconditional, with no providerInstance.sendRequest fallback. That loop is
+  // gone; its provider call now lives in ai/loop-provider.js, held to the same.
+  const alSource = require('fs').readFileSync('extension/ai/loop-provider.js', 'utf8');
+  passAssertEqual((alSource.match(/FSB_LATTICE_PROVIDER_BRIDGE_ENABLED/g) || []).length, 0, 'loop-provider.js has no FSB_LATTICE_PROVIDER_BRIDGE_ENABLED flag');
+  passAssertEqual((alSource.match(/executeViaBridge\(/g) || []).length, 1, 'loop-provider.js has exactly 1 executeViaBridge invocation');
+  passAssertEqual((alSource.match(/\.sendRequest\(/g) || []).length, 0, 'loop-provider.js has no providerInstance.sendRequest fallback');
+  passAssert(/const bridgeOptions = \{ mode: 'autopilot', timeoutMs \};/.test(alSource), 'loop-provider.js passes a bounded timeoutMs into executeViaBridge');
 
   const bridgeSource = require('fs').readFileSync('extension/ai/lattice-provider-bridge.js', 'utf8');
   passAssert(/crypto\.randomUUID/.test(bridgeSource), 'bridge uses crypto.randomUUID for requestId');
@@ -880,37 +880,10 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // Plan 06-05 fill: INV byte-freeze regression assertions
   // NOTE: `fs` is already required at Part 5 above; reused here.
 
-  // ---- INV-04: agent-loop.js setTimeout iterator PATTERN load-bearing ----
-  // (Pattern check, NOT line-number check: Plan 06-03 Task 2 inserts ~10 lines
-  //  at line 1044 which shifts the iterator line positions downward. The
-  //  INVARIANT is the pattern + count, not the specific lines.)
-  const agentLoopSrc = fs.readFileSync('extension/ai/agent-loop.js', 'utf8');
-  const agentLoopLines = agentLoopSrc.split('\n');
-  passAssertEqual(
-    (agentLoopSrc.match(/setTimeout/g) || []).length,
-    8,
-    'INV-04: extension/ai/agent-loop.js setTimeout count = 8 (Phase 5 baseline preserved by Phase 6; count invariant under line-1044 insertion)'
-  );
-
-  // Discover iterator lines via content match (NOT hardcoded line numbers).
-  const iteratorLines = agentLoopLines
-    .map(function (l, i) { return /session\._nextIterationTimer\s*=\s*setTimeout/.test(l) ? (i + 1) : null; })
-    .filter(function (n) { return n !== null; });
-  passAssertEqual(
-    iteratorLines.length,
-    4,
-    'INV-04: exactly 4 setTimeout-chained iterator hits discovered (pattern: session._nextIterationTimer = setTimeout)'
-  );
-
-  // For each discovered iterator line, verify the block contains
-  // runAgentIteration(sessionId, options) within the next 5 lines.
-  iteratorLines.forEach(function (lineNum, idx) {
-    var windowSrc = agentLoopLines.slice(lineNum - 1, lineNum + 5).join('\n');
-    passAssert(
-      /runAgentIteration\s*\(\s*sessionId\s*,\s*options\s*\)/.test(windowSrc),
-      'INV-04: iterator ' + (idx + 1) + ' at line ' + lineNum + ' calls runAgentIteration(sessionId, options) within next 5 lines'
-    );
-  });
+  // ---- INV-04 (the setTimeout-chained iterator in agent-loop.js) is
+  // superseded: that loop is gone, and the loop that replaced it runs as one
+  // async function with a timer-per-step fallback. See
+  // .planning/research/autopilot-harness/DECISIONS.md.
 
   // ---- INV-01/02: tool-definitions parity test still present ----
   passAssert(

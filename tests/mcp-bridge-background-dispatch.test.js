@@ -3583,9 +3583,12 @@ function runSourceContractCase() {
   );
   const authorityBranch = legacyStart.indexOf('authoritativeProvider = await fsbReadAuthoritativeProviderConfig()');
   assert(authorityBranch >= 0, 'legacy start reloads background-authoritative provider config');
+  // The follow-up reuse check (conversationSessions.has) and runAgentLoop went
+  // with the old autopilot loop; the conversation is now recorded with .set
+  // and every task runs FsbLoop.run.
   for (const mutation of [
-    'chrome.sidePanel.setOptions', 'conversationSessions.has', 'chrome.tabs.get',
-    'activeSessions.set', 'runAgentLoop'
+    'chrome.sidePanel.setOptions', 'conversationSessions.set', 'chrome.tabs.get',
+    'activeSessions.set', 'FsbLoop.run('
   ]) {
     assert(authorityBranch < legacyStart.indexOf(mutation),
       `agent provider branch precedes ${mutation}`);

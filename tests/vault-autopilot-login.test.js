@@ -41,9 +41,10 @@
  *   8. The executor's fill_credential case uses the FSB vault
  *      (fsbVaultFill). Autopilot's card tools have their own suite,
  *      tests/vault-autopilot-cards.test.js.
- *   9. The agent loop (extension/ai/agent-loop.js runAgentIteration, which
- *      background.js starts for every autopilot run) runs the sign-in step
- *      before each model turn: Auto-Login off reads nothing; a page with
+ *   9. The agent loop (extension/ai/agent-loop-next.js, which background.js
+ *      starts for every autopilot run; its sign-in step is Tools.signIn in
+ *      extension/ai/loop-tools.js) runs the sign-in step before each model
+ *      turn: Auto-Login off reads nothing; a page with
  *      no password box costs one probe; a saved login fills and the model
  *      gets a note with no secret; a page that stays put is filled once
  *      more, then not again; a locked vault unlocks in the side panel
@@ -557,7 +558,7 @@ async function sourceChecks() {
   const oldFile = 'one' + 'password-client';
   const oldGlobal = 'fsbOne' + 'Password';
   check(!fs.existsSync(path.join(ROOT, 'extension/utils/' + oldFile + '.js'))
-      && !new RegExp(oldFile + '|' + oldGlobal + '\\b|' + oldGlobal + 'Client').test(BACKGROUND + PANEL + EXECUTOR + read('extension/ai/agent-loop.js')),
+      && !new RegExp(oldFile + '|' + oldGlobal + '\\b|' + oldGlobal + 'Client').test(BACKGROUND + PANEL + EXECUTOR + read('extension/ai/agent-loop-next.js') + read('extension/ai/loop-tools.js')),
     'the earlier credential client is gone, and nothing loads or calls it');
   const runtimeAnswers = /const FSB_LOGIN_RUNTIME_ANSWERS = Object\.freeze\(\[([^\]]*)\]\);/.exec(BACKGROUND);
   check(!!runtimeAnswers && /'loginVaultUnlocked'/.test(runtimeAnswers[1]) && !/loginFormSubmitted/.test(runtimeAnswers[1]),
@@ -570,10 +571,10 @@ async function sourceChecks() {
     'the side panel sends the PIN to the vault over the fsb-vault port');
   check(/fsbLoginPromptWaiters\.delete\(sessionId\);/.test(namedFunction(BACKGROUND, 'cleanupSession')),
     'a session that ends drops its waiting prompt, so a late typed login finds nothing');
-  const loop = read('extension/ai/agent-loop.js');
+  const loop = read('extension/ai/loop-tools.js');
   // The vault tools that post side-panel rows (autopilot's card tools) get
   // the agent loop's options, session included.
-  check(/dataHandler: handleDataTool,\s*\/\/[^\n]*\n\s*sessionId: sessionId\s*\}\);/.test(loop)
+  check(/dataHandler: run\.options\.handleDataTool,[\s\S]{0,240}sessionId: run\.sessionId\s*\}\);/.test(loop)
       && EXECUTOR.includes('return executeVaultToolForAutopilot(vaultTool, params, tabId, options);'),
     'the agent loop passes its session to the tools it runs');
   const rowCase = between(PANEL, "    case 'vaultResultRow':", "    case 'sessionStateEvent':");
@@ -1022,84 +1023,53 @@ async function bringOverStep() {
 
 // ---- the agent loop: sign-in before each model turn -------------------------
 
-// A session as ai/agent-loop.js runAgentIteration needs it, on the worker's
-// own session object, with a provider that ends the run on its first turn.
+// The worker's own session, running, for the autopilot's sign-in step.
 function loopReady(worker) {
-  // The provider bridge first, as the worker loads it: agent-loop.js calls
-  // its executeViaBridge.
-  require(path.join(ROOT, 'extension/ai/lattice-provider-bridge.js'));
-  const loop = require(path.join(ROOT, 'extension/ai/agent-loop.js'));
-  Object.assign(worker.session, {
-    status: 'running',
-    messages: [{ role: 'system', content: 'You drive a browser.' }, { role: 'user', content: 'Check my account' }],
-    agentState: { iterationCount: 0, totalCost: 0, totalInputTokens: 0, totalOutputTokens: 0, startTime: Date.now() },
-    tools: loop.getPublicTools(),
-    providerConfig: {
-      providerKey: 'xai',
-      model: 'grok-test',
-      providerInstance: { config: { keyField: 'apiKey' }, settings: { apiKey: 'test-key' }, model: 'grok-test', getEndpoint: () => 'test' },
-    },
-  });
-  return loop;
+  Object.assign(worker.session, { status: 'running' });
+  return require(path.join(ROOT, 'extension/ai/loop-tools.js'));
 }
 
-// Runs one agent-loop iteration with fsbAutopilotSignIn as background.js
-// passes it. The provider call goes over the Lattice bridge
-// (chrome.runtime.sendMessage in this Node context), where its request is
-// kept and answered with a closing text turn.
-async function oneIteration(worker, loop, requests, whileRunning) {
-  const saved = global.chrome;
-  global.chrome = {
-    runtime: {
-      id: 'fsb-test',
-      sendMessage: async (envelope) => {
-        if (!envelope || envelope.type !== 'lattice-provider-execute') return undefined;
-        requests.push(JSON.parse(JSON.stringify(envelope.requestBody)));
-        return { ok: true, response: { rawResponse: { choices: [{ message: { role: 'assistant', content: 'Done.' }, finish_reason: 'stop' }],
-          usage: { prompt_tokens: 1, completion_tokens: 1 } } } };
-      },
-    },
-    storage: { local: { get: async () => ({}), set: async () => {} } },
-    tabs: { get: async (tabId) => ({ id: tabId, url: worker.h.tab.url }) },
-  };
-  try {
-    const order = [];
-    const iteration = loop.runAgentIteration(SESSION, {
-      activeSessions: swContext.activeSessions,
-      persistSession: async () => {},
-      sendSessionStatus: async () => {},
-      endSessionOverlays: async () => {},
-      cleanupSession: async () => { order.push('cleanup'); },
+// Runs the autopilot's sign-in step (loop-tools.js signIn, which the loop
+// awaits before each model call and which says whether the run goes on) with
+// fsbAutopilotSignIn as background.js passes it. When the step lets the run go
+// on, the history the model would be sent next is kept in `requests`.
+// tests/agent-loop-e2e.test.js covers the loop asking only after the step.
+async function oneIteration(worker, tools, requests, whileRunning) {
+  const order = [];
+  const controller = new AbortController();
+  const run = {
+    sessionId: SESSION, session: worker.session, history: [], signal: controller.signal, deadline: Date.now() + 600000,
+    stopped: () => controller.signal.aborted || worker.session.status !== 'running',
+    options: {
       signInOnLoginPage: async (sessionId, session) => {
         order.push('sign-in');
         const note = await worker.bg.fsbAutopilotSignIn(sessionId, session);
         order.push('signed-in');
         return note;
       },
-      hooks: null,
-    });
-    if (whileRunning) await whileRunning();
-    await iteration;
-    return order;
-  } finally {
-    global.chrome = saved;
-  }
+    },
+  };
+  const step = tools.signIn(run).then((goesOn) => {
+    if (goesOn) requests.push(JSON.parse(JSON.stringify(run.history)));
+    return goesOn;
+  });
+  if (whileRunning) await whileRunning();
+  await step;
+  return order;
 }
 
 async function agentLoopSignIn() {
   console.log('\n--- the agent loop signs in before it asks the model ---');
-  const LOOP = read('extension/ai/agent-loop.js');
-  const iteration = namedFunction(LOOP, 'runAgentIteration');
-  const step = iteration.indexOf('signInNote = await options.signInOnLoginPage(sessionId, session);');
-  check(step > 0 && step < iteration.indexOf('response = await callProviderWithTools(')
-      && step < iteration.indexOf('var turnMessages = buildTurnMessages(session);'),
-    'runAgentIteration runs the sign-in step before it builds the turn and calls the provider');
-  // A new run builds its options as loopOptions, which the next loop shares.
-  check((BACKGROUND.match(/runAgentLoop\(sessionId, \{/g) || []).length === 1
-      && (BACKGROUND.match(/runAgentLoop\(sessionId, loopOptions\);/g) || []).length === 1
+  const LOOP = read('extension/ai/agent-loop-next.js');
+  const step = LOOP.indexOf('if (!(await Tools.signIn(run))) return false;');
+  check(step > 0 && step < LOOP.indexOf('const asked = await ask(run);', step) && step < LOOP.indexOf('fit(run);', step),
+    'the loop runs the sign-in step before it fits the history and asks the model, and stops if the run did');
+  // Every run starts with loopOptions; the old loop's follow-up start is gone.
+  check((BACKGROUND.match(/FsbLoop\.run\(sessionId, loopOptions\)/g) || []).length === 1
+      && !/runAgentLoop\(/.test(BACKGROUND)
       && /const loopOptions = \{[^}]*signInOnLoginPage: fsbAutopilotSignIn,/.test(BACKGROUND)
-      && (BACKGROUND.match(/signInOnLoginPage: fsbAutopilotSignIn,/g) || []).length === 2,
-    'both agent-loop starts in background.js (a new run and a follow-up) pass fsbAutopilotSignIn');
+      && (BACKGROUND.match(/signInOnLoginPage: fsbAutopilotSignIn,/g) || []).length === 1,
+    'the one autopilot start in background.js passes fsbAutopilotSignIn');
   check(!/startAutomationLoop|loopResolve/.test(HOOK), 'the hook itself no longer restarts the old loop: it says what happened');
 
   {

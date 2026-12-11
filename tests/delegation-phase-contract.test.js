@@ -10,12 +10,14 @@ const PHASE_DIR = '.planning/milestones/v0.9.91-phases/61-delegation-ux-sw-evict
 const UAT_PATH = `${PHASE_DIR}/61-HUMAN-UAT.md`;
 const VALIDATION_PATH = `${PHASE_DIR}/61-VALIDATION.md`;
 // Both prior-chain digests were re-pinned when the Live Dashboard tests were
-// retired and their commands left the root chain.
-const PRE_PHASE61_ROOT_TEST_HASH = 'c1b12fc60df2ea81bdee37d56aa4d100bfc69399bef865ddf4f94d935b27f0e3';
+// retired and their commands left the root chain, and again when the old
+// autopilot loop (ai/agent-loop.js) was deleted with the ten suites that tested
+// only it or its modules.
+const PRE_PHASE61_ROOT_TEST_HASH = '08e00f742f9cb489f9758cde34025c575c7bc7dfe4b65beedc55757601270863';
 const PHASE62_DIR = '.planning/milestones/v0.9.91-phases/62-ci-drift-smoke-gate-doctor-extensions';
 const PHASE62_VALIDATION_PATH = `${PHASE62_DIR}/62-VALIDATION.md`;
 const PHASE62_UAT_PATH = `${PHASE62_DIR}/62-HUMAN-UAT.md`;
-const PRE_PHASE62_ROOT_TEST_HASH = '1d7dd9f24142e5763a2db5a3bfef252413eccbe377c4e6845cd4358945528b14';
+const PRE_PHASE62_ROOT_TEST_HASH = '25322393aa6e87c06f40634d9988b8d7ca7a77495540cfe7fe2a3929f2f2f611';
 const PHASE63_DIR = '.planning/milestones/v0.9.91-phases/63-native-messaging-host';
 const PHASE63_UAT_PATH = `${PHASE63_DIR}/63-HUMAN-UAT.md`;
 const PHASE63_VALIDATION_PATH = `${PHASE63_DIR}/63-VALIDATION.md`;
@@ -179,7 +181,6 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/jev-gateway-log-hygiene.test.js',
   'node tests/jev-calibration-profile.test.js',
   'node tests/server-jev-gateway-boot.test.js',
-  'node tests/agent-loop-legacy-e2e.test.js',
   'node tests/agent-loop-e2e.test.js',
   'node tests/check-provider-cache.test.mjs',
   'node --test tests/content-click-single-activation.test.js',

@@ -1,10 +1,11 @@
 /**
- * Loop provider for the next agent loop (ai/agent-loop-next.js).
+ * Loop provider for the autopilot's agent loop (ai/agent-loop-next.js).
  *
  * Run settings, the request for each of the three wire shapes, the reply
  * reader, and the history entries a step appends. callProviderWithTools lives
- * here too: called with six arguments it sends exactly what ai/agent-loop.js
- * sends; the seventh argument turns on what the next loop needs.
+ * here too: called with six arguments it sends what the old loop
+ * (ai/agent-loop.js, since removed) sent; the seventh argument turns on what
+ * the loop needs.
  * One global: FsbLoopProvider.
  */
 (function initLoopProvider(root) {
@@ -89,7 +90,7 @@
 
   // ---- Gemini ---------------------------------------------------------------
   // Standard {role, content} messages to Gemini {role, parts}. Same rules as
-  // ai/agent-loop.js convertToGeminiFormat.
+  // the old loop's convertToGeminiFormat.
   function convertToGeminiFormat(msg) {
     if (msg.role === 'tool' || (Array.isArray(msg.content) && msg.content.some((b) => b.type === 'tool_result'))) {
       if (msg.parts) return msg;
@@ -143,8 +144,8 @@
 
   // ---- request ---------------------------------------------------------------
   /**
-   * The provider request body. Without `extra` this is byte for byte what
-   * ai/agent-loop.js builds. With `extra` (the next loop): the output cap is a
+   * The provider request body. Without `extra` this is what the old loop
+   * (ai/agent-loop.js, since removed) built. With `extra` (the loop): the output cap is a
    * field on every provider, Gemini turns are merged, and Anthropic gets a
    * third cache mark on the newest block so the growing history is read from
    * cache as well as the tools and the system prompt.

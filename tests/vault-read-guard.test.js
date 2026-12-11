@@ -605,7 +605,7 @@ function checkRegistryLifetime() {
   check(!/chrome\.storage|localStorage|indexedDB|console\.|sendMessage\(|postMessage/.test(REGISTRY_SOURCE),
     'the record lives in memory only: no storage, no log line, no message carries it');
   const readers = ['extension/background.js', 'extension/ws/mcp-bridge-client.js', 'extension/ws/mcp-tool-dispatcher.js',
-    'extension/ai/agent-loop.js', 'extension/ai/tool-executor.js', 'extension/utils/screenshot-capture.js', 'extension/vault/vault-fill.js']
+    'extension/ai/agent-loop-next.js', 'extension/ai/loop-context.js', 'extension/ai/loop-provider.js', 'extension/ai/loop-tools.js', 'extension/ai/tool-executor.js', 'extension/utils/screenshot-capture.js', 'extension/vault/vault-fill.js']
     .filter((rel) => read(rel).includes('valuesForPage'));
   check(readers.length === 0, 'nothing outside the record reads its values (valuesForPage is for its own page calls and tests)');
 }
@@ -780,13 +780,18 @@ async function checkEgressPaths() {
         && EXECUTOR.includes('return autopilotScrubbedResult(tabId, await executeCapabilityToolForAutopilot('),
     'every route out of the executor goes through it (content, CDP, background, capabilities)');
   }
-  const LOOP = read('extension/ai/agent-loop.js');
-  const pushAt = LOOP.indexOf('      result = _al_scrubSecrets(callTabId, result);\n      toolResults.push({ callId: call.id, name: call.name, args: call.args, result: result });');
-  check(pushAt > 0 && LOOP.indexOf('var callTabId = session.tabId;') < pushAt
-      && pushAt < LOOP.indexOf('var resultMsg = _formatToolResult('), 'autopilot: a tool result is scrubbed for its tab before it joins the conversation');
-  const bodyAt = LOOP.indexOf('  requestBody = _al_scrubRequest(requestBody);');
-  check(bodyAt > LOOP.indexOf('async function callProviderWithTools(') && bodyAt < LOOP.indexOf('var bridgeResponse = await executeViaBridge(')
-      && LOOP.includes("if (registry && typeof registry.scrubRequest === 'function') return registry.scrubRequest(body);"),
+  // The autopilot loop that replaced ai/agent-loop.js: its tool layer scrubs
+  // each result, its provider call scrubs the request.
+  const LOOP = read('extension/ai/loop-tools.js');
+  const pushAt = LOOP.indexOf('    raw = scrub(tabId, raw);');
+  check(pushAt > 0 && LOOP.indexOf('const outcome = classify(call.name, raw, facts);') > pushAt
+      && LOOP.indexOf('return done(outcome, movedBefore + detail(call.name, raw, outcome, facts));') > pushAt
+      && LOOP.includes("return secrets && typeof secrets.scrub === 'function' ? secrets.scrub(typeof tabId === 'number' ? tabId : null, value) : value;"),
+  'autopilot: a tool result is scrubbed for its tab before it joins the conversation');
+  const LOOP_PROVIDER = read('extension/ai/loop-provider.js');
+  const bodyAt = LOOP_PROVIDER.indexOf('    const requestBody = scrubRequest(buildRequestBody(model, messages, tools, providerKey, extra));');
+  check(bodyAt > LOOP_PROVIDER.indexOf('async function callProviderWithTools(') && bodyAt < LOOP_PROVIDER.indexOf('const response = await executeViaBridge(')
+      && LOOP_PROVIDER.includes("if (secrets && typeof secrets.scrubRequest === 'function') return secrets.scrubRequest(body);"),
   'autopilot: the request\'s conversation is scrubbed again, with every live value, before it is sent (scrubRequest)');
   const PROVIDER = read('extension/ai/universal-provider.js');
   const sendAt = PROVIDER.indexOf('  async sendRequest(requestBody, options = {}) {');
@@ -800,7 +805,7 @@ async function checkEgressPaths() {
     const R = require('./extension/vault/secret-registry.js');
     globalThis.fsbSecretRegistry.note(41, ${JSON.stringify(PASSWORD)});
     require('./extension/ai/lattice-provider-bridge.js');
-    const { callProviderWithTools } = require('./extension/ai/agent-loop.js');
+    const { callProviderWithTools } = require('./extension/ai/loop-provider.js');
     callProviderWithTools({ config: { keyField: 'apiKey' }, settings: { apiKey: 'k' }, model: 'm' }, 'm', null,
       [{ role: 'system', content: 'task' }, { role: 'user', content: 'page says ${PASSWORD}' }], [], 'openai')
       .then(() => { console.log(JSON.stringify(body)); process.exit(0); }, (e) => { console.log('ERR ' + e.message); process.exit(0); });
@@ -2493,7 +2498,7 @@ async function checkSheetGuard() {
 
   // Autopilot: a run going on the tab, or started there before the sheet
   // opened, goes through ai/tool-executor.js executeTool, as
-  // ai/agent-loop.js calls it. It may not click, type or capture there
+  // ai/loop-tools.js calls it. It may not click, type or capture there
   // either, or a run could approve the sheet for the user.
   const pageMessages = [];
   const cdpCalls = [];

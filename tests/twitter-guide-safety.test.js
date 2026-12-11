@@ -49,23 +49,28 @@ test('reply guidance separates the post page from the reply dialog', () => {
 });
 
 test('autopilot forwards valid bounded guide workflows and warnings', () => {
-  const agentLoop = fs.readFileSync(path.join(__dirname, '../extension/ai/agent-loop.js'), 'utf8');
-  const start = agentLoop.indexOf("} else if (call.name === 'get_site_guide') {");
-  const end = agentLoop.indexOf("} else if (call.name === 'complete_task') {", start);
-  const branch = agentLoop.slice(start, end);
+  // The autopilot's tool layer answers get_site_guide itself (ai/loop-tools.js,
+  // which replaced the branch in ai/agent-loop.js). The model sees the guidance.
+  const loopTools = fs.readFileSync(path.join(__dirname, '../extension/ai/loop-tools.js'), 'utf8');
+  const start = loopTools.indexOf("    if (call.name === 'get_site_guide') {");
+  const end = loopTools.indexOf("    if (call.name === 'switch_tab'", start);
+  assert.ok(start > 0 && end > start, 'the get_site_guide branch is found');
+  const branch = loopTools.slice(start, end);
   const index = fs.readFileSync(path.join(__dirname, '../extension/site-guides/index.js'), 'utf8');
   const context = { URL };
-  vm.runInNewContext(`${index}\n${source}\nthis.call = function(call) {
-    var result; if (false) { ${branch} } return result;
-  };`, context);
-  for (const domain of ['x.com', 'https://x.com']) {
-    const result = context.call({ name: 'get_site_guide', args: { domain } });
-    const payload = JSON.parse(result.result.guidance);
-    assert.equal(result.result.site, 'Twitter/X');
-    assert.deepEqual(payload.warnings, Array.from(guide.warnings).slice(0, 6));
-    assert.deepEqual(payload.workflows.replyToPost, Array.from(guide.workflows.replyToPost));
-    assert.ok(result.result.guidance.length <= 5000);
-  }
+  vm.runInNewContext(`${index}\n${source}\nvar root = this;
+    function local(success, result, error) { return { success: success, result: result, error: error || null }; }
+    this.call = async function(call) { var args = call.args || {}; ${branch} return null; };`, context);
+  return (async () => {
+    for (const domain of ['x.com', 'https://x.com']) {
+      const result = await context.call({ name: 'get_site_guide', args: { domain } });
+      const payload = JSON.parse(result.result.guidance);
+      assert.equal(result.success, true);
+      assert.deepEqual(payload.warnings, Array.from(guide.warnings).slice(0, 6));
+      assert.deepEqual(payload.workflows.replyToPost, Array.from(guide.workflows.replyToPost));
+      assert.ok(result.result.guidance.length <= 5000);
+    }
+  })();
 });
 
 test('MCP guide lookup accepts bare X hosts and rejects lookalikes', async () => {

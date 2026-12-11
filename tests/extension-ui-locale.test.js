@@ -1146,12 +1146,15 @@ function sidepanelMessageContext(api) {
   check(background.includes("|| 'Ready to begin'") && visualSession.includes("label: 'Waiting'"),
     'MCP visual session fallbacks are still the mapped English labels');
   for (const label of ['Working', 'Ready to begin', 'Waiting']) built.add(label);
-  const agentLoop = fs.readFileSync(path.join(root, 'extension/ai/agent-loop.js'), 'utf8');
-  const markerBlock = agentLoop.match(/_al_STEP_MARKER_LABELS = \{([\s\S]*?)\};/);
-  for (const match of (markerBlock ? markerBlock[1] : '').matchAll(/:\s*'([^']+)'/g)) built.add(match[1]);
-  for (const match of agentLoop.matchAll(/detail = '([^']+)';/g)) built.add(match[1]);
+  // The autopilot loop's own fixed labels: the progress pill while it plans,
+  // and the line shown when a reply has neither text nor a call. Its step
+  // detail ("Step 3/20: ...") carries the model's words and is shown as sent.
+  const loopCore = fs.readFileSync(path.join(root, 'extension/ai/agent-loop-next.js'), 'utf8');
+  const loopContext = fs.readFileSync(path.join(root, 'extension/ai/loop-context.js'), 'utf8');
+  const markerBlock = [loopCore.match(/label: phase === 'thinking' \? '([^']+)' : null/), loopContext.match(/toolLabel\(first\.name, first\.args\) : '([^']+)';/)];
+  for (const match of markerBlock) if (match) built.add(match[1]);
   const unmapped = [...built].filter((label) => !Object.prototype.hasOwnProperty.call(overlay.OVERLAY_LABELS, label));
-  check(markerBlock && built.size > 25 && unmapped.length === 0,
+  check(markerBlock.every(Boolean) && built.size > 25 && unmapped.length === 0,
     `overlay maps every English label the service worker builds${unmapped.length ? ': ' + unmapped.join(' | ') : ''}`);
 }
 

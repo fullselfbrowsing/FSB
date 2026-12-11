@@ -119,7 +119,8 @@ if (Buffer.compare(extBuf, mcpBuf) !== 0) {
 // have tab_id (Plan 01 Task 6) and open_tab has active boolean (Plan 01
 // Task 5) by parsing the file content.
 const td = require('../mcp/ai/tool-definitions.cjs');
-const agentLoop = require('../extension/ai/agent-loop.js');
+// The autopilot's own tool list (replaced getPublicTools in ai/agent-loop.js).
+const loopTools = require('../extension/ai/loop-tools.js');
 const { formatToolsForProvider } = require('../extension/ai/tool-use-adapter.js');
 
 // Test 3a: Phase 18 trigger registry additivity and provider visibility.
@@ -181,14 +182,22 @@ if (listTriggersTool) {
     'list_triggers status enum has no duplicate values');
 }
 
-const publicTools = agentLoop.getPublicTools();
+// Every provider can format the trigger tools from the shared registry. The
+// autopilot does not declare them: arming returns at once and nothing in its
+// loop reacts to a fire (the autopilot harness decision record), so they stay
+// an MCP surface.
+const registryTools = require('../extension/ai/tool-definitions.js').TOOL_REGISTRY;
 PROVIDER_KEYS.forEach(function(provider) {
-  const formatted = formatToolsForProvider(publicTools, provider);
+  const formatted = formatToolsForProvider(registryTools, provider);
   const names = formattedToolNames(formatted, provider);
   TRIGGER_TOOL_NAMES.forEach(function(name) {
     check(names.indexOf(name) >= 0,
       provider + ' formatted tool envelope exposes ' + name);
   });
+});
+const autopilotNames = loopTools.project({ capabilities: true }).map(function(tool) { return tool.name; });
+TRIGGER_TOOL_NAMES.forEach(function(name) {
+  check(autopilotNames.indexOf(name) === -1, 'the autopilot does not declare ' + name);
 });
 
 const readTools = ['read_page', 'get_text', 'get_attribute', 'get_dom_snapshot', 'get_page_snapshot', 'read_sheet'];
