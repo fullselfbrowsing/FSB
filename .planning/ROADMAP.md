@@ -308,7 +308,7 @@ Placeholder. Session playback is built in another workspace (bilbao) and arrives
 **Requirements**: OS-BASE, OS-NOFLAG, OS-SLOT, OS-LIST, OS-REFUSE, OS-ADAPT, OS-PAIR, OS-LAN-START, OS-RELAY, OS-DIFF, OS-PHONE
 **Success Criteria** (what must be TRUE):
 
-  1. vendor/fsb/mcp is upstream 0.95.0 at 1a9abc52db57d1365b9d6318aa908f20d24afc82, recorded in vendor/fsb/UPSTREAM.md, plus the phone work, and the stock browser tests of that version still pass.
+  1. vendor/fsb/mcp is upstream 0.95.0 at 1a9abc52db57d1365b9d6318aa908f20d24afc82, recorded in vendor/fsb/UPSTREAM.md, plus the phone work, and a hub test with a fake extension socket shows stock browser behaviour unchanged.
   2. The running server takes no phone flag. stdio --phone is accepted and ignored with one stderr line. install --phone and pair --phone still work.
   3. An authenticated phone socket is a slot of kind android. list_browsers lists it, browser: "android" or its key routes a session to it, later calls in that session stay on it, and a phone is never the default target.
   4. A browser-only tool called on a phone is refused with TOOL_NOT_ON_PHONE and nothing is sent. The extra back tool is gone.
