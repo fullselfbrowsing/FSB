@@ -300,6 +300,7 @@ async function buildAgentPayload(
 
   const connectionId = currentConnectionId(agentScope);
   if (connectionId) payload.connectionId = connectionId;
+  delete payload.device;
 
   // Compatibility: pre-journal embedders omit correlation, while the first
   // journal implementation exposes only ensureRecordingRun(). Newer scopes

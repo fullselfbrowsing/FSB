@@ -7,13 +7,3 @@ export function phoneDisconnectedWording(code: string): { code: string; text: st
   }
   return { code, text: code };
 }
-
-let phoneWording = false;
-
-export function setPhoneWording(enabled: boolean): void {
-  phoneWording = enabled;
-}
-
-export function phoneWordingEnabled(): boolean {
-  return phoneWording;
-}

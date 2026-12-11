@@ -3,6 +3,7 @@ export interface MCPMessage {
   id: string;          // Unique message ID for request/response correlation
   type: MCPMessageType;
   payload: Record<string, unknown>;
+  device?: string;
   // Which connected browser the hub should hand this to. Hub routing only:
   // the hub removes it before the frame reaches an extension.
   browser?: string;

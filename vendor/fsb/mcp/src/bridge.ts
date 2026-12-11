@@ -789,6 +789,25 @@ export class WebSocketBridge {
     }
   }
 
+  /** The port the hub is bound to, or 0 when this process is not listening. */
+  listeningPort(): number {
+    const address = this.httpServer?.address();
+    return address && typeof address === 'object' ? address.port : 0;
+  }
+
+  // D-07 stand-in. Plan 10-02 replaces it with the code that makes an
+  // authenticated phone socket a slot. Until then there is nowhere to put the
+  // socket, so it is closed: no frame is sent and nothing is registered.
+  attachAuthenticatedDevice(
+    socket: WsWebSocket,
+    identity: { authenticated: true; deviceId: string },
+  ): void {
+    if (identity.authenticated !== true) {
+      throw new Error('identity is not authenticated');
+    }
+    socket.close(1013, 'phone slot not available');
+  }
+
   get topology(): BridgeTopologyState {
     const extensionConnected = this.mode === 'hub' ? this.connected : this.relayExtensionConnected;
     return {
