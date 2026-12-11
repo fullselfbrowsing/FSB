@@ -399,6 +399,8 @@ function parseRoster(value: unknown): BrowserRosterEntry[] | null {
       focusedAt: nonNegativeInteger(entry.focusedAt),
       connectedAt,
       ...(since === null ? {} : { since }),
+      // A phone says how it reached the hub. Any other value is dropped.
+      ...(entry.kind === 'android' && (entry.link === 'usb' || entry.link === 'wifi') ? { link: entry.link } : {}),
     });
   }
   return roster;
@@ -700,7 +702,7 @@ export class WebSocketBridge {
     msg: Omit<MCPMessage, 'id'>,
     options?: { timeout?: number; onProgress?: (p: MCPResponse) => void },
   ): Promise<Record<string, unknown>> {
-    if (!this.connected) {
+    if (!this.connected && !this._hubListsPhone(msg.browser)) {
       console.error(`[FSB Bridge ${this.instanceId}] sendAndWait: NOT CONNECTED (mode=${this.mode})`);
       throw new Error(FSB_ERROR_MESSAGES['extension_not_connected']);
     }
@@ -2259,6 +2261,62 @@ export class WebSocketBridge {
   }
 
   /**
+   * A relay's frame for a phone it named. What the preparation step refuses
+   * or answers is answered to that relay here and never forwarded, in the
+   * frames a relay already reads: a registration as mcp:result, a reached cap
+   * or an ended pairing as mcp:error, the last in the shape the hub gives any
+   * named browser that is not attached. Anything else is recorded as a
+   * browser's frame is, so the phone's answer finds its relay, and written to
+   * the phone stamped, narrowed, and without the `browser` field.
+   */
+  private _forwardRelayFrameToPhone(clientId: string, slot: ExtensionSlot, parsed: Record<string, unknown>): void {
+    const { browser: _routing, ...frame } = parsed;
+    const prepared = this._preparePhoneSend(slot, frame);
+    if (prepared.outcome === 'send') {
+      this.messageOrigin.set(parsed.id as string, { origin: clientId, browser: slot.key });
+      slot.socket.send(JSON.stringify(prepared.frame));
+      return;
+    }
+
+    let reply: Pick<MCPResponse, 'type' | 'payload'>;
+    if (prepared.outcome === 'registered') {
+      reply = { type: 'mcp:result', payload: this._phoneRegistration(prepared.agentId) };
+    } else if (prepared.outcome === 'cap') {
+      const { errorCode, cap, active } = prepared.claim;
+      reply = { type: 'mcp:error', payload: { success: false, error: errorCode, errorCode, code: errorCode, cap, active } };
+    } else {
+      const gone = this._phoneUnpairedError(slot);
+      reply = {
+        type: 'mcp:error',
+        payload: {
+          success: false,
+          error: gone.message,
+          code: gone.code,
+          browser: gone.browser,
+          connectedBrowsers: gone.connectedBrowsers,
+        },
+      };
+    }
+    const relayWs = this.relayClients.get(clientId);
+    if (relayWs) relayWs.send(JSON.stringify({ id: parsed.id, ...reply }));
+  }
+
+  /**
+   * Whether a call names a phone in the roster of the hub this process
+   * relays through, while that hub can be reached. Such a call is the hub's
+   * to carry or refuse: it does not wait on this relay's `connected` flag. A
+   * hub that holds only phones reports no extension. This relay counts any
+   * roster entry as connected (_applyRelayState), so today the flag is
+   * already true whenever this is. Asking here keeps a phone reachable
+   * however that flag comes to be derived.
+   */
+  private _hubListsPhone(browser: unknown): boolean {
+    return this.mode === 'relay'
+      && this.hubConnection?.readyState === WebSocket.OPEN
+      && (this.relayBrowsers ?? []).some((entry) => entry.kind === 'android' && entry.key === browser);
+  }
+
+  /**
    * The error for a call to a phone whose pairing has ended. Its slot stays in
    * the map until its socket has closed, and it is not listed as connected in
    * the meantime: nothing more can be sent to it.
@@ -2934,6 +2992,13 @@ export class WebSocketBridge {
       };
       const relayWs = this.relayClients.get(clientId);
       if (relayWs) relayWs.send(JSON.stringify(errorResp));
+      return;
+    }
+
+    // A phone is reached only by name. Its frame takes the same step as this
+    // process's own calls before anything is recorded or forwarded.
+    if (target.slot.kind === 'android') {
+      this._forwardRelayFrameToPhone(clientId, target.slot, parsed);
       return;
     }
 
