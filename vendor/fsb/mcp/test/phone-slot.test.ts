@@ -766,6 +766,48 @@ describe('phone slot entry', { concurrency: false }, () => {
       assert.equal(consumePairingToken({ token: issued.token, now: Date.now() }).ok, true);
     });
   });
+
+  test('an extension still saying which install it is keeps its place, and a phone does not take it', async () => {
+    const records = Array.from({ length: MAX_SLOTS }, () => device());
+    seed(records);
+    await withHub(async (hub) => {
+      for (const record of records.slice(0, MAX_SLOTS - 1)) await hub.attach(record);
+      assert.equal(hub.phones().length, MAX_SLOTS - 1);
+
+      // Upgraded and heard from, but not a browser until its first state
+      // frame. The hub counts it against the 16 from the moment it upgrades.
+      const extension = hub.dialExtension(ORIGIN_A);
+      assert.equal(await extension.opened, true);
+      await extension.settle();
+      assert.deepEqual(hub.browsers(), []);
+
+      const last = records[MAX_SLOTS - 1];
+      const phone = hub.dial(last.deviceId);
+      assert.equal(await phone.opened, true);
+      phone.send(authFrame(last));
+      assert.equal((await phone.whenClosed()).code, 1013);
+      assert.deepEqual(phone.frames, []);
+
+      const issued = issuePairingToken({ now: Date.now(), dial: `ws://127.0.0.1:${hub.port}` });
+      const pairing = hub.dial(null);
+      assert.equal(await pairing.opened, true);
+      pairing.send(pairFrame(issued.token));
+      assert.equal((await pairing.whenClosed()).code, 1013);
+      assert.deepEqual(pairing.frames, []);
+      assert.equal(hub.phones().length, MAX_SLOTS - 1);
+
+      // The extension then becomes the sixteenth browser, as it would have
+      // with no phone asking, and the hub holds 16 and not 17.
+      extension.send(stateFrame(EXTENSION_A, INSTALL_A));
+      await extension.settle();
+      assert.equal(hub.browsers().length, 1);
+      assert.equal((hub.bridge.browserRoster ?? []).length, MAX_SLOTS);
+      assert.equal(extension.socket.readyState, WebSocket.OPEN);
+      assert.deepEqual(hub.bridge.refusedBrowsers, []);
+
+      assert.equal(consumePairingToken({ token: issued.token, now: Date.now() }).ok, true);
+    });
+  });
 });
 
 describe('phone frames, liveness, and the pin', { concurrency: false }, () => {

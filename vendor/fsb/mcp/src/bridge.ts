@@ -2006,7 +2006,7 @@ export class WebSocketBridge {
     }
     // A new pairing is a new device and needs a slot of its own. Asked before
     // the code is spent, so a full hub leaves the code good for a later try.
-    if (this.slots.size >= MAX_BROWSER_SLOTS) {
+    if (this._noFreeBrowserSlot()) {
       ws.close(1013, 'Too many browsers attached');
       return;
     }
@@ -2024,6 +2024,16 @@ export class WebSocketBridge {
         expiresAt: result.expiresAt,
       },
     }));
+  }
+
+  /**
+   * Whether a phone that holds no slot would be one browser too many. Counted
+   * as the extension gate counts: an extension that has upgraded and is still
+   * saying which install it is holds its place, so a phone cannot take it and
+   * leave the hub with more browsers than a roster may list.
+   */
+  private _noFreeBrowserSlot(): boolean {
+    return this.slots.size + this.pendingExtensions.size >= MAX_BROWSER_SLOTS;
   }
 
   /**
@@ -2045,7 +2055,7 @@ export class WebSocketBridge {
     // A phone takes one of the hub's browser slots. The same device coming
     // back takes its own over and needs no free one.
     const held = this.identityKeys.get(identity);
-    if (!(held !== undefined && this.slots.has(held)) && this.slots.size >= MAX_BROWSER_SLOTS) {
+    if (!(held !== undefined && this.slots.has(held)) && this._noFreeBrowserSlot()) {
       ws.close(1013, 'Too many browsers attached');
       return false;
     }
