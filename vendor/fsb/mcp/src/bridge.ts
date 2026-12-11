@@ -54,6 +54,7 @@ interface PendingRequest {
   timeout: ReturnType<typeof setTimeout>;
   // Hub mode: the browser this request went to. Only that browser may answer
   // it, and only that browser going away fails it. Null in relay mode.
+  // Set in every mode for a call to a phone this process holds itself.
   browser: string | null;
   // Relay requests use the hub's roster to learn that their target went away.
   relayBrowser?: string | null;
@@ -665,6 +666,9 @@ export class WebSocketBridge {
         this.hubConnection = null;
       }
     }
+    // A phone on the Wi-Fi listener is held in every mode and outlives a hub
+    // that only gives up its port. A shutdown is where it goes.
+    this._closeLocalPhones();
     if (this.retiredHubConnection) {
       this.retiredHubConnection.close();
       this.retiredHubConnection = null;
@@ -702,7 +706,12 @@ export class WebSocketBridge {
     msg: Omit<MCPMessage, 'id'>,
     options?: { timeout?: number; onProgress?: (p: MCPResponse) => void },
   ): Promise<Record<string, unknown>> {
-    if (!this.connected && !this._hubListsPhone(msg.browser)) {
+    // A call that names a phone does not wait on this bridge's view of an
+    // extension. A phone this process holds itself is reached on its own
+    // socket in every mode (_localPhone), and one in the hub's roster is the
+    // hub's to carry (_hubListsPhone).
+    const phone = this._localPhone(msg.browser);
+    if (!this.connected && !phone && !this._hubListsPhone(msg.browser)) {
       console.error(`[FSB Bridge ${this.instanceId}] sendAndWait: NOT CONNECTED (mode=${this.mode})`);
       throw new Error(FSB_ERROR_MESSAGES['extension_not_connected']);
     }
@@ -713,8 +722,8 @@ export class WebSocketBridge {
 
     // Chosen before anything is registered: a browser that is not attached must
     // fail the call here, not after a pending entry and its timer exist.
-    let slot: ExtensionSlot | null = null;
-    if (this.mode === 'hub') {
+    let slot: ExtensionSlot | null = phone;
+    if (!slot && this.mode === 'hub') {
       slot = browser ? this.slots.get(browser) ?? null : this._defaultSlot();
       if (!slot) throw this._browserNotConnectedError(browser);
     }
@@ -734,7 +743,7 @@ export class WebSocketBridge {
       const timer = setTimeout(() => {
         this.pendingRequests.delete(id);
         this.progressListeners.delete(id);
-        if (this.mode === 'hub') this.messageOrigin.delete(id);
+        if (this.mode === 'hub' || slot) this.messageOrigin.delete(id);
         console.error(`[FSB Bridge ${this.instanceId}] TIMEOUT: ${msg.type} (id=${id}) after ${timeoutMs}ms`);
         reject(new Error(`Request ${id} (${msg.type}) timed out after ${timeoutMs}ms`));
       }, timeoutMs);
@@ -749,7 +758,7 @@ export class WebSocketBridge {
         reject,
         timeout: timer,
         browser: slot ? slot.key : null,
-        ...(this.mode === 'relay' ? { relayBrowser: browser } : {}),
+        ...(this.mode === 'relay' && !slot ? { relayBrowser: browser } : {}),
       });
 
       if (options?.onProgress) {
@@ -773,7 +782,11 @@ export class WebSocketBridge {
 
   /** Whether this bridge can reach an extension (directly or via relay). */
   get isConnected(): boolean {
-    return this.topology.extensionConnected;
+    // A phone counts. It is no extension, so the single-extension view says
+    // nothing of it, and a server with only a phone must still take a call
+    // that names it.
+    return this.topology.extensionConnected
+      || (this.browserRoster ?? []).some((entry) => entry.kind === 'android');
   }
 
   /** Whether one named browser is attached. False against a hub with no roster. */
@@ -787,7 +800,7 @@ export class WebSocketBridge {
    */
   get browserRoster(): BrowserRosterEntry[] | null {
     if (this.mode === 'hub') return this._hubRoster();
-    return this.mode === 'relay' ? this.relayBrowsers : null;
+    return this._withLocalPhones(this.mode === 'relay' ? this.relayBrowsers : null);
   }
 
   /** Browsers that tried to attach and were turned away, with the reason. */
@@ -1220,6 +1233,9 @@ export class WebSocketBridge {
       this.relayClients.delete(id);
       this.relayCapabilities.delete(id);
     }
+    // A phone on the Wi-Fi listener is not one of the hub's sockets. It is
+    // taken out here and put back below, so it stays when the port goes.
+    const wifiPhones = this._takeWifiPhones();
     // Cleared before close() so each socket's own close handler sees a stale
     // slot and leaves the bridge state to the caller.
     const slots = [...this.slots.values()];
@@ -1228,6 +1244,7 @@ export class WebSocketBridge {
       this._stopSlotLiveness(slot);
       slot.socket.close();
     }
+    for (const slot of wifiPhones) this.slots.set(slot.key, slot);
     const pending = [...this.pendingExtensions];
     this.pendingExtensions.clear();
     for (const [socket, waiting] of pending) {
@@ -1667,7 +1684,7 @@ export class WebSocketBridge {
     if (previous) {
       this._stopSlotLiveness(previous);
       console.error(`[FSB Bridge ${this.instanceId}] New extension connected, closing previous`);
-      this.lastDisconnectReason = 'extension_replaced';
+      if (this.mode === 'hub') this.lastDisconnectReason = 'extension_replaced';
       previous.closeCause = 'extension_replaced';
       logBridgeEvent({
         event: 'extension_replaced',
@@ -1719,8 +1736,11 @@ export class WebSocketBridge {
     this.slotGoneAt.delete(key);
     this.browserRefusals.delete(origin);
     if (report) this._applyFocus(slot, report.focusedAt);
-    this.connected = true;
-    this.lastDisconnectReason = null;
+    // Only a hub's view of itself changes with its slots. A phone that
+    // attaches to a relay, or before connect() has resolved, leaves what this
+    // bridge knows of its hub as it is, and so does that phone leaving.
+    if (this.mode === 'hub') this.connected = true;
+    if (this.mode === 'hub') this.lastDisconnectReason = null;
     console.error(`[FSB Bridge ${this.instanceId}] Extension connected (${key})`);
     if (metadata?.extAuthorized) this._closeSlotsOutsidePin(slot);
     this._broadcastRelayState();
@@ -1753,8 +1773,8 @@ export class WebSocketBridge {
       });
       this.slots.delete(key);
       this.slotGoneAt.set(key, Date.now());
-      this.connected = this.slots.size > 0;
-      this.lastDisconnectReason = cause;
+      if (this.mode === 'hub') this.connected = this.slots.size > 0;
+      if (this.mode === 'hub') this.lastDisconnectReason = cause;
       if ([...this.legacyRelayBrowsers.values()].includes(key)) this._scheduleLegacyBindingExpiry();
 
       // Fail only what this browser was holding. Calls in another browser go on.
@@ -2153,11 +2173,13 @@ export class WebSocketBridge {
    */
   private _handlePhoneMessage(ws: WsWebSocket, raw: string): void {
     let type: unknown;
+    let id: unknown;
     let heartbeat = false;
     try {
       const parsed = JSON.parse(raw) as Record<string, unknown> | null;
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
       type = parsed.type;
+      id = parsed.id;
       const payload = parsed.payload;
       heartbeat = type === 'mcp:ping'
         && typeof parsed.id === 'string'
@@ -2181,9 +2203,16 @@ export class WebSocketBridge {
       return;
     }
 
-    if (type === 'mcp:result' || type === 'mcp:error' || type === 'mcp:progress') {
-      this._handleExtensionMessage(ws, raw);
-    }
+    if (type !== 'mcp:result' && type !== 'mcp:error' && type !== 'mcp:progress') return;
+    // Only an answer to something this phone was asked goes on. As a hub the
+    // handler below holds every browser to that through the route each
+    // request leaves. A relay's own calls to its hub leave no route here, so
+    // without this a phone attached to that relay could settle one of them
+    // by naming its id. Every frame a phone is sent leaves a route that
+    // names it, in every mode, and that is what is asked for.
+    const key = this.acceptedSocketMetadata.get(ws)?.browserKey ?? null;
+    if (key === null || this.messageOrigin.get(id as string)?.browser !== key) return;
+    this._handleExtensionMessage(ws, raw);
   }
 
   /**
@@ -2261,6 +2290,59 @@ export class WebSocketBridge {
   }
 
   /**
+   * The phone a call names, when this process holds that phone itself. It is
+   * reached on its own socket whatever the bridge's mode: as the hub, as a
+   * relay of any hub, before connect() has resolved, and after a promotion
+   * that left the hub with no extension. That is what lets a phone on the
+   * Wi-Fi listener work while another server process owns the hub port.
+   */
+  private _localPhone(browser: unknown): ExtensionSlot | null {
+    const slot = typeof browser === 'string' && browser ? this.slots.get(browser) : undefined;
+    return slot?.kind === 'android' ? slot : null;
+  }
+
+  /**
+   * The roster of a bridge that is not the hub: what its hub lists, and the
+   * phones this process holds itself. A key held here is this process's own,
+   * so a hub's entry under the same key gives way to it. With no phone held
+   * here the hub's roster is returned as it is, null included: a null roster
+   * is how a session knows a hub that takes no browser name.
+   */
+  private _withLocalPhones(hubRoster: BrowserRosterEntry[] | null): BrowserRosterEntry[] | null {
+    const local = this._hubRoster().filter((entry) => entry.kind === 'android');
+    if (local.length === 0) return hubRoster;
+    return [...(hubRoster ?? []).filter((entry) => !this.slots.has(entry.key)), ...local];
+  }
+
+  /**
+   * Take the phones on the Wi-Fi listener out of the slots map and hand them
+   * back to the caller, which is closing the hub's own sockets. They did not
+   * come in through the hub's port and do not go with it.
+   */
+  private _takeWifiPhones(): ExtensionSlot[] {
+    const kept = [...this.slots.values()].filter((slot) => slot.kind === 'android' && slot.link === 'wifi');
+    for (const slot of kept) this.slots.delete(slot.key);
+    return kept;
+  }
+
+  /**
+   * Close every slot still held when the bridge shuts down. After the hub's
+   * own sockets are closed, or in a mode that never had any, these are the
+   * phones on the Wi-Fi listener.
+   */
+  private _closeLocalPhones(): void {
+    // Cleared before close(), as for the hub's sockets: each socket's close
+    // handler then sees a stale slot and leaves the bridge state alone.
+    const slots = [...this.slots.values()];
+    this.slots.clear();
+    for (const slot of slots) {
+      this._stopSlotLiveness(slot);
+      this._releasePhoneClaims(slot);
+      slot.socket.close();
+    }
+  }
+
+  /**
    * A relay's frame for a phone it named. What the preparation step refuses
    * or answers is answered to that relay here and never forwarded, in the
    * frames a relay already reads: a registration as mcp:result, a reached cap
@@ -2319,11 +2401,15 @@ export class WebSocketBridge {
   /**
    * The error for a call to a phone whose pairing has ended. Its slot stays in
    * the map until its socket has closed, and it is not listed as connected in
-   * the meantime: nothing more can be sent to it.
+   * the meantime: nothing more can be sent to it. What is listed is what a
+   * call can still name from here: as the hub its own slots, and as a relay
+   * the hub's browsers beside the phones this process holds.
    */
   private _phoneUnpairedError(slot: ExtensionSlot): BrowserNotConnectedError {
     const error = this._browserNotConnectedError(slot.key);
-    error.connectedBrowsers = error.connectedBrowsers.filter((key) => key !== slot.key);
+    error.connectedBrowsers = (this.browserRoster ?? [])
+      .map((entry) => entry.key)
+      .filter((key) => key !== slot.key);
     return error;
   }
 
@@ -3272,6 +3358,9 @@ export class WebSocketBridge {
           clearTimeout(pending.timeout);
           pending.reject(new Error('Lost connection to hub'));
           this.pendingRequests.delete(id);
+          // A call to a phone this process holds left a route. Its caller
+          // has been failed, so the route goes too, or isIdle() stays false.
+          this.messageOrigin.delete(id);
         }
         this.progressListeners.clear();
 
@@ -3406,6 +3495,10 @@ export class WebSocketBridge {
    * Handle a response message routed from the hub back to this relay client.
    */
   private _handleRelayResponse(resp: MCPResponse): void {
+    // A call that went to a phone this process holds is that phone's to
+    // answer. A frame from the hub that names its id settles nothing.
+    if (this.messageOrigin.get(resp.id)?.origin === 'local') return;
+
     // Progress notifications
     if (resp.type === 'mcp:progress') {
       const listener = this.progressListeners.get(resp.id);
@@ -3708,6 +3801,8 @@ export class WebSocketBridge {
       clearTimeout(pending.timeout);
       this.pendingRequests.delete(id);
       this.progressListeners.delete(id);
+      // As when a hub is lost: a failed call to a held phone leaves no route.
+      if (this.messageOrigin.get(id)?.origin === 'local') this.messageOrigin.delete(id);
       pending.reject(new Error('Lost connection to hub'));
     }
     this.retiredRequestIds.clear();

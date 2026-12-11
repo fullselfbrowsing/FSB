@@ -1,6 +1,7 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import type { Server } from 'node:http';
 import { describe, test } from 'node:test';
 import WebSocket, { WebSocketServer } from 'ws';
 import { AgentScope } from '../src/agent-scope.js';
@@ -11,12 +12,12 @@ import {
   saveBridgeAuthState,
   type DeviceRecord,
 } from '../src/bridge-auth.js';
-import { WebSocketBridge, type WebSocketBridgeOptions } from '../src/bridge.js';
+import { bridgeDisconnectReason, WebSocketBridge, type WebSocketBridgeOptions } from '../src/bridge.js';
 import { browserKeyCandidates } from '../src/browser-routing.js';
 import { FSB_ERROR_MESSAGES } from '../src/errors.js';
 import { LanListener } from '../src/lan-listener.js';
 import { claimedAgentIds, resetAgentClaims, setAgentCap } from '../src/phone/ownership-cap.js';
-import type { BrowserRosterEntry } from '../src/types.js';
+import type { BrowserRosterEntry, MCPMessageType } from '../src/types.js';
 
 // A phone and more than one bridge. In the first half a second bridge joins a
 // hub as a relay, as a second server process does, and reaches a phone that is
@@ -24,6 +25,12 @@ import type { BrowserRosterEntry } from '../src/types.js';
 // hub's own port with an Origin of fsb-device://<device id> and device:auth as
 // its first frame (link usb), or through a Wi-Fi listener with device:auth and
 // no Origin (link wifi).
+//
+// In the second half the phone is held by the process under test itself. It
+// came in through that process's Wi-Fi listener, so it is none of the hub's
+// sockets, and it is listed and reached on its own socket whatever the bridge
+// is to the hub port: nothing yet, the hub, a relay of another process's hub,
+// or the hub again after a promotion.
 
 const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
 // A Chromium extension id is 32 letters from a to p.
@@ -773,6 +780,726 @@ describe('a phone at the hub, reached through a relay', { concurrency: false }, 
       await phone.whenClosed();
       assert.equal(await until(() => claimedAgentIds().length === 0), true);
       assert.equal(await until(() => !relay.isConnectedTo(key)), true);
+    });
+  });
+});
+
+/** A relay that notices a lost hub and competes for its port within milliseconds, not seconds. */
+const QUICK: WebSocketBridgeOptions = { promotionJitterMs: 0, maxReconnectDelayMs: 50 };
+
+/** A roster entry as a hub's welcome carries it. */
+function hubEntry(key: string, kind: string, extra: Frame = {}): Frame {
+  return {
+    key,
+    kind,
+    extensionId: null,
+    extensionVersion: null,
+    installInstanceId: null,
+    windows: null,
+    authorized: true,
+    focusedAt: null,
+    connectedAt: 1,
+    ...extra,
+  };
+}
+
+/** The key, kind, and link of every entry in a bridge's roster, in the roster's order. */
+function listing(bridge: WebSocketBridge): Array<[string, string, string | undefined]> {
+  return (bridge.browserRoster ?? []).map((entry) => [entry.key, entry.kind, entry.link]);
+}
+
+function chromeKeyOf(bridge: WebSocketBridge): string {
+  const key = (bridge.browserRoster ?? []).find((entry) => entry.kind === 'chrome')?.key;
+  assert.ok(key, 'a chrome browser is attached');
+  return key;
+}
+
+/** A call with an empty payload. A rejection is the caller's to assert, so it is not left unhandled meanwhile. */
+function ask(bridge: WebSocketBridge, type: MCPMessageType, browser?: string, timeout = 2_000): Promise<Frame> {
+  const call = bridge.sendAndWait({ type, payload: {}, ...(browser ? { browser } : {}) }, { timeout });
+  call.catch(() => {});
+  return call;
+}
+
+/**
+ * The hub's listener dying under it. Upstream leaves hub mode when its HTTP
+ * server reports an error and is no longer listening: it closes what it held
+ * as the hub and competes for the port again.
+ */
+function loseListener(hub: WebSocketBridge): void {
+  const server = (hub as unknown as { httpServer: Server | null }).httpServer;
+  assert.ok(server, 'the bridge is listening as the hub');
+  server.close();
+  server.emit('error', Object.assign(new Error('listener lost'), { code: 'EADDRNOTAVAIL' }));
+}
+
+describe('a phone this process holds itself, in every mode', { concurrency: false }, () => {
+  test('a bridge that never connected lists a phone on its listener, reaches it, and registers an agent with no frame sent', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const bridge = stage.bridge();
+      // No hub's roster and no phone: there is nothing to list.
+      assert.equal(bridge.browserRoster, null);
+      assert.equal(bridge.isConnected, false);
+
+      const phone = await stage.wifiPhone(bridge, record);
+      const key = keyFor(record);
+      assert.equal(bridge.currentMode, 'disconnected');
+      assert.deepEqual(listing(bridge), [[key, 'android', 'wifi']]);
+      assert.equal(phonesOf(bridge)[0].installInstanceId, record.deviceId);
+      assert.equal(bridge.isConnected, true);
+      assert.equal(bridge.isConnectedTo(key), true);
+
+      const call = ask(bridge, 'mcp:get-dom', key);
+      const frame = await phone.answer('mcp:get-dom', { success: true, snapshot: 'from-phone' });
+      assert.deepEqual(Object.keys(frame).sort(), ['device', 'id', 'payload', 'type']);
+      assert.equal(frame.device, record.deviceId);
+      assert.deepEqual(await call, { success: true, snapshot: 'from-phone' });
+
+      // The bridge answers a registration itself here too.
+      const named = mintAgentId();
+      assert.deepEqual(
+        await bridge.sendAndWait({ type: 'agent:register', payload: { agentId: named }, browser: key }, { timeout: 2_000 }),
+        { success: true, agentId: named, agentIdShort: named.slice(0, 8) },
+      );
+      const scoped = await new AgentScope({ environment: {} }).forBrowser(key).ensure(bridge);
+      assert.deepEqual(claimedAgentIds().sort(), [named, scoped].sort());
+
+      // A call that names no browser, or one this bridge does not hold, has nowhere to go.
+      await assert.rejects(ask(bridge, 'mcp:get-tabs'), { message: NOT_CONNECTED });
+      await assert.rejects(ask(bridge, 'mcp:get-tabs', 'android-zzzzzzzz'), { message: NOT_CONNECTED });
+
+      await phone.settle();
+      assert.deepEqual(phone.frames.map((sent) => sent.type), ['mcp:get-dom']);
+      assert.equal(bridge.isIdle(), true);
+    });
+  });
+
+  test('a relay with a phone of its own lists it beside the hub\'s browser and sends to each on its own socket', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const extension = await stage.extension(hub);
+      const relay = await stage.relayOf(hub);
+      const phone = await stage.wifiPhone(relay, record);
+      const key = keyFor(record);
+      const chromeKey = chromeKeyOf(hub);
+
+      assert.deepEqual(listing(relay), [[chromeKey, 'chrome', undefined], [key, 'android', 'wifi']]);
+      assert.equal(relay.isConnectedTo(key), true);
+      assert.equal(relay.isConnectedTo(chromeKey), true);
+      // The hub was told nothing of it. The phone is this process's own.
+      assert.deepEqual(listing(hub), [[chromeKey, 'chrome', undefined]]);
+
+      const toPhone = relay.sendAndWait(
+        { type: 'mcp:get-tabs', payload: { windowId: 3 }, browser: key },
+        { timeout: 2_000 },
+      );
+      toPhone.catch(() => {});
+      const local = await phone.take((frame) => frame.type === 'mcp:get-tabs');
+      assert.deepEqual(Object.keys(local).sort(), ['device', 'id', 'payload', 'type']);
+      assert.equal(local.device, record.deviceId);
+      assert.deepEqual(local.payload, { windowId: 3 });
+
+      const toExtension = relay.sendAndWait(
+        { type: 'mcp:get-tabs', payload: { windowId: 4 }, browser: chromeKey },
+        { timeout: 2_000 },
+      );
+      toExtension.catch(() => {});
+      const remote = await extension.take((frame) => frame.type === 'mcp:get-tabs');
+      // As a stock hub forwards it: no device stamp, no browser field.
+      assert.deepEqual(Object.keys(remote).sort(), ['id', 'payload', 'type']);
+      assert.deepEqual(remote.payload, { windowId: 4 });
+
+      // Each call is settled by the end it went to.
+      extension.send({ id: remote.id, type: 'mcp:result', payload: { success: true, from: 'extension' } });
+      phone.send({ id: local.id, type: 'mcp:result', payload: { success: true, from: 'phone' } });
+      assert.deepEqual(await toExtension, { success: true, from: 'extension' });
+      assert.deepEqual(await toPhone, { success: true, from: 'phone' });
+
+      await extension.settle();
+      await phone.settle();
+      assert.equal(extension.received('mcp:get-tabs').length, 1);
+      assert.equal(phone.received('mcp:get-tabs').length, 1);
+      assert.equal(relay.isIdle(), true);
+      assert.equal(hub.isIdle(), true);
+    });
+  });
+
+  test('when the hub lists a key this process holds itself the roster has one entry for it, the local one, and the hub is sent nothing of a call to it', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const key = keyFor(record);
+      const joined = await stage.joinFakeHub((port) => stage.bridge({ port }), [
+        hubEntry('chrome-ffffffff', 'chrome'),
+        hubEntry(key, 'android', { link: 'usb', installInstanceId: 'a-device-at-the-hub' }),
+      ]);
+      const relay = joined.bridge;
+      assert.deepEqual(listing(relay), [['chrome-ffffffff', 'chrome', undefined], [key, 'android', 'usb']]);
+
+      const phone = await stage.wifiPhone(relay, record);
+      assert.deepEqual(listing(relay), [['chrome-ffffffff', 'chrome', undefined], [key, 'android', 'wifi']]);
+      assert.deepEqual(phonesOf(relay).map((entry) => entry.installInstanceId), [record.deviceId]);
+
+      // A call to that key, and a registration against it, stay in this process.
+      const local = ask(relay, 'mcp:get-dom', key);
+      const frame = await phone.answer('mcp:get-dom', { success: true, snapshot: 'from-phone' });
+      assert.equal(frame.device, record.deviceId);
+      assert.deepEqual(await local, { success: true, snapshot: 'from-phone' });
+      const scoped = await new AgentScope({ environment: {} }).forBrowser(key).ensure(relay);
+      assert.deepEqual(claimedAgentIds(), [scoped]);
+      // The relay's frames reach the hub in the order it wrote them, so all of
+      // them are here once it has answered a ping: its hello and nothing else.
+      await joined.relay.settle();
+      assert.deepEqual(joined.relay.frames.filter((sent) => !String(sent.type).startsWith('relay:')), []);
+
+      // A call to the hub's browser still goes to the hub, named.
+      const remote = ask(relay, 'mcp:get-tabs', 'chrome-ffffffff');
+      const forwarded = await joined.relay.take((sent) => sent.type === 'mcp:get-tabs');
+      assert.equal(forwarded.browser, 'chrome-ffffffff');
+      assert.equal(Object.prototype.hasOwnProperty.call(forwarded, 'device'), false);
+      joined.relay.send({ id: forwarded.id, type: 'mcp:result', payload: { success: true, from: 'hub' } });
+      assert.deepEqual(await remote, { success: true, from: 'hub' });
+
+      // Once the phone held here is gone, the hub's entry under that key
+      // shows again and a call to it is the hub's to carry.
+      phone.socket.close();
+      await phone.whenClosed();
+      assert.equal(await until(() => listing(relay)[1]?.[2] === 'usb'), true);
+      assert.deepEqual(claimedAgentIds(), []);
+      const viaHub = ask(relay, 'mcp:get-dom', key);
+      const carried = await joined.relay.take((sent) => sent.type === 'mcp:get-dom');
+      assert.equal(carried.browser, key);
+      joined.relay.send({ id: carried.id, type: 'mcp:result', payload: { success: true, from: 'hub' } });
+      assert.deepEqual(await viaHub, { success: true, from: 'hub' });
+      assert.equal(phone.received('mcp:get-dom').length, 1);
+    });
+  });
+
+  test('behind a hub that sends no roster a bridge has none, and with a phone of its own the roster is that phone alone', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const joined = await stage.joinFakeHub((port) => stage.bridge({ port }));
+      const relay = joined.bridge;
+      const key = keyFor(record);
+      // Null is how a session knows a hub that takes no browser name.
+      assert.equal(relay.browserRoster, null);
+      assert.equal(relay.isConnected, true);
+
+      const phone = await stage.wifiPhone(relay, record);
+      assert.deepEqual(listing(relay), [[key, 'android', 'wifi']]);
+
+      // That hub's one browser has no key to name it by. A call that names
+      // none still goes to it, as the frame such a hub has always understood.
+      const unnamed = ask(relay, 'mcp:get-tabs');
+      const forwarded = await joined.relay.take((sent) => sent.type === 'mcp:get-tabs');
+      assert.deepEqual(Object.keys(forwarded).sort(), ['id', 'payload', 'type']);
+      joined.relay.send({ id: forwarded.id, type: 'mcp:result', payload: { success: true, from: 'hub' } });
+      assert.deepEqual(await unnamed, { success: true, from: 'hub' });
+
+      const local = ask(relay, 'mcp:get-dom', key);
+      const frame = await phone.answer('mcp:get-dom', { success: true, snapshot: 'from-phone' });
+      assert.equal(frame.device, record.deviceId);
+      assert.deepEqual(await local, { success: true, snapshot: 'from-phone' });
+      await joined.relay.settle();
+      assert.deepEqual(joined.relay.received('mcp:get-dom'), []);
+      await phone.settle();
+      assert.deepEqual(phone.received('mcp:get-tabs'), []);
+
+      phone.socket.close();
+      await phone.whenClosed();
+      assert.equal(await until(() => relay.browserRoster === null), true);
+    });
+  });
+
+  test('the relay\'s own phone leaving fails no call to the hub\'s extension, in flight or after, and changes nothing the relay knows of its hub', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const extension = await stage.extension(hub);
+      const relay = await stage.relayOf(hub);
+      const phone = await stage.wifiPhone(relay, record);
+      const key = keyFor(record);
+      const chromeKey = chromeKeyOf(hub);
+
+      const toExtension = ask(relay, 'mcp:get-tabs', chromeKey, 5_000);
+      const held = await extension.take((frame) => frame.type === 'mcp:get-tabs');
+      const toPhone = ask(relay, 'mcp:get-dom', key, 5_000);
+      await phone.take((frame) => frame.type === 'mcp:get-dom');
+
+      phone.socket.close();
+      // Only what the phone was holding fails.
+      await assert.rejects(toPhone, (error: unknown) => {
+        assert.equal((error as Error).message, 'Extension disconnected');
+        assert.equal(bridgeDisconnectReason(error), 'extension_disconnected');
+        return true;
+      });
+      assert.equal(relay.isConnectedTo(key), false);
+      assert.deepEqual(listing(relay), [[chromeKey, 'chrome', undefined]]);
+      assert.equal(relay.isConnected, true);
+      assert.equal(relay.topology.extensionConnected, true);
+      assert.equal(relay.topology.lastDisconnectReason, null);
+
+      extension.send({ id: held.id, type: 'mcp:result', payload: { success: true, from: 'extension' } });
+      assert.deepEqual(await toExtension, { success: true, from: 'extension' });
+
+      const next = ask(relay, 'mcp:get-tabs', chromeKey);
+      await extension.answer('mcp:get-tabs', { success: true, again: true });
+      assert.deepEqual(await next, { success: true, again: true });
+
+      // A call that still names the phone is the hub's to refuse now. It holds no such browser.
+      const gone = await ask(relay, 'mcp:get-dom', key);
+      assert.equal(gone.success, false);
+      assert.equal(gone.code, 'BROWSER_NOT_CONNECTED');
+      assert.equal(relay.isIdle(), true);
+      assert.equal(hub.isIdle(), true);
+    });
+  });
+
+  test('the hub\'s last browser leaving fails no call in flight to the relay\'s own phone', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const extension = await stage.extension(hub);
+      const relay = await stage.relayOf(hub);
+      const phone = await stage.wifiPhone(relay, record);
+      const key = keyFor(record);
+      const chromeKey = chromeKeyOf(hub);
+
+      const toPhone = ask(relay, 'mcp:get-dom', key, 5_000);
+      const local = await phone.take((frame) => frame.type === 'mcp:get-dom');
+      const toExtension = ask(relay, 'mcp:get-tabs', chromeKey, 5_000);
+      await extension.take((frame) => frame.type === 'mcp:get-tabs');
+
+      extension.socket.close();
+      // The call the extension held fails, as upstream fails it.
+      await assert.rejects(toExtension, { message: 'Extension disconnected' });
+      assert.deepEqual(listing(relay), [[key, 'android', 'wifi']]);
+      // The relay has no extension to reach any more, and still has its phone.
+      assert.equal(relay.topology.extensionConnected, false);
+      assert.equal(relay.isConnected, true);
+      await assert.rejects(ask(relay, 'mcp:get-tabs'), { message: NOT_CONNECTED });
+
+      phone.send({ id: local.id, type: 'mcp:result', payload: { success: true, snapshot: 'from-phone' } });
+      assert.deepEqual(await toPhone, { success: true, snapshot: 'from-phone' });
+      assert.equal(relay.isIdle(), true);
+
+      // The relay was told why the hub's browser went. Its own phone coming
+      // back on a new socket, in place of the old one, changes none of that.
+      assert.equal(relay.topology.lastDisconnectReason, 'extension_disconnected');
+      const again = await stage.wifiPhone(relay, record);
+      await phone.whenClosed();
+      assert.equal(relay.topology.lastDisconnectReason, 'extension_disconnected');
+      assert.equal(relay.topology.extensionConnected, false);
+      const next = ask(relay, 'mcp:get-dom', key);
+      await again.answer('mcp:get-dom', { success: true, snapshot: 'new-socket' });
+      assert.deepEqual(await next, { success: true, snapshot: 'new-socket' });
+    });
+  });
+
+  test('a phone a relay holds cannot settle the relay\'s call to its hub by naming its id', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const extension = await stage.extension(hub);
+      const relay = await stage.relayOf(hub);
+      const phone = await stage.wifiPhone(relay, record);
+      const chromeKey = chromeKeyOf(hub);
+
+      const progress: Frame[] = [];
+      const call = relay.sendAndWait(
+        { type: 'mcp:get-tabs', payload: {}, browser: chromeKey },
+        { timeout: 2_000, onProgress: (frame) => progress.push(frame.payload) },
+      );
+      call.catch(() => {});
+      // The hub forwards a relay's frame under the id the relay gave it.
+      const frame = await extension.take((candidate) => candidate.type === 'mcp:get-tabs');
+
+      phone.send({ id: frame.id, type: 'mcp:progress', payload: { forged: true } });
+      phone.send({ id: frame.id, type: 'mcp:error', payload: { success: false, forged: true } });
+      phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true, forged: true } });
+      // The relay has read all three by the time it answers this ping.
+      await phone.settle();
+      assert.equal(relay.topology.pendingRequestCount, 1);
+
+      extension.send({ id: frame.id, type: 'mcp:result', payload: { success: true, from: 'extension' } });
+      assert.deepEqual(await call, { success: true, from: 'extension' });
+      assert.deepEqual(progress, []);
+    });
+  });
+
+  test('a hub cannot settle a call to a phone its relay holds', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const joined = await stage.joinFakeHub((port) => stage.bridge({ port }), [hubEntry('chrome-ffffffff', 'chrome')]);
+      const relay = joined.bridge;
+      const phone = await stage.wifiPhone(relay, record);
+
+      const progress: Frame[] = [];
+      const call = relay.sendAndWait(
+        { type: 'mcp:get-dom', payload: {}, browser: keyFor(record) },
+        { timeout: 2_000, onProgress: (frame) => progress.push(frame.payload) },
+      );
+      call.catch(() => {});
+      const frame = await phone.take((candidate) => candidate.type === 'mcp:get-dom');
+
+      joined.relay.send({ id: frame.id, type: 'mcp:progress', payload: { forged: true } });
+      joined.relay.send({ id: frame.id, type: 'mcp:error', payload: { success: false, forged: true } });
+      joined.relay.send({ id: frame.id, type: 'mcp:result', payload: { success: true, forged: true } });
+      // The relay has read all three by the time it answers this ping.
+      await joined.relay.settle();
+      assert.equal(relay.topology.pendingRequestCount, 1);
+
+      phone.send({ id: frame.id, type: 'mcp:progress', payload: { progress: 50 } });
+      phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true, snapshot: 'from-phone' } });
+      assert.deepEqual(await call, { success: true, snapshot: 'from-phone' });
+      assert.deepEqual(progress, [{ progress: 50 }]);
+      assert.equal(relay.isIdle(), true);
+    });
+  });
+
+  test('a call to a held phone that is never answered times out and leaves nothing behind outside hub mode', async () => {
+    const first = device();
+    const second = device();
+    seed([first, second]);
+    await onStage(async (stage) => {
+      const lone = stage.bridge();
+      const lonePhone = await stage.wifiPhone(lone, first);
+      const hub = await stage.hub();
+      const relay = await stage.relayOf(hub);
+      const relayPhone = await stage.wifiPhone(relay, second);
+
+      for (const [bridge, phone, record] of [[lone, lonePhone, first], [relay, relayPhone, second]] as const) {
+        const key = keyFor(record);
+        await assert.rejects(ask(bridge, 'mcp:get-dom', key, 50), /timed out after 50ms/);
+        assert.equal(bridge.isIdle(), true, `${bridge.currentMode}: the route went with the call`);
+
+        // The answer comes too late to settle anything, and the phone is still there for the next call.
+        const late = await phone.take((frame) => frame.type === 'mcp:get-dom');
+        phone.send({ id: late.id, type: 'mcp:result', payload: { success: true, snapshot: 'late' } });
+        const next = ask(bridge, 'mcp:get-dom', key);
+        await phone.answer('mcp:get-dom', { success: true, snapshot: 'in-time' });
+        assert.deepEqual(await next, { success: true, snapshot: 'in-time' });
+        assert.equal(bridge.isIdle(), true);
+      }
+    });
+  });
+
+  test('a hub that loses its listener keeps a phone on the Wi-Fi listener, closes one on its own port, and reaches the first again as the hub', async () => {
+    const wireless = device();
+    const cabled = device();
+    seed([wireless, cabled]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub(QUICK);
+      const extension = await stage.extension(hub);
+      const usb = await stage.usbPhone(hub, cabled);
+      const wifi = await stage.wifiPhone(hub, wireless);
+      const key = keyFor(wireless);
+      assert.equal((hub.browserRoster ?? []).length, 3);
+
+      const kept = mintAgentId();
+      const dropped = mintAgentId();
+      await hub.sendAndWait({ type: 'agent:register', payload: { agentId: kept }, browser: key }, { timeout: 2_000 });
+      await hub.sendAndWait(
+        { type: 'agent:register', payload: { agentId: dropped }, browser: keyFor(cabled) },
+        { timeout: 2_000 },
+      );
+      const inFlight = ask(hub, 'mcp:get-dom', key, 5_000);
+      await wifi.take((frame) => frame.type === 'mcp:get-dom');
+
+      loseListener(hub);
+
+      // What it held as the hub is gone in the same turn. The phone on the listener is not.
+      assert.equal(hub.currentMode, 'disconnected');
+      assert.deepEqual(listing(hub), [[key, 'android', 'wifi']]);
+      assert.equal(hub.isConnectedTo(key), true);
+      assert.equal(hub.isConnected, true);
+      // Known limit: leaving hub mode fails every call in flight, also one to a phone that stays.
+      await assert.rejects(inFlight, (error: unknown) => {
+        assert.equal((error as Error).message, 'Bridge disconnected');
+        assert.equal(bridgeDisconnectReason(error), 'hub_server_error');
+        return true;
+      });
+      assert.equal(hub.isIdle(), true);
+
+      await usb.whenClosed();
+      await extension.whenClosed();
+      assert.equal(wifi.socket.readyState, WebSocket.OPEN);
+      // The agent registered against the phone that went gave its place back. The other kept its own.
+      assert.equal(await until(() => claimedAgentIds().length === 1), true);
+      assert.deepEqual(claimedAgentIds(), [kept]);
+
+      // It competes for a port again, and as the hub with no extension it still reaches the phone.
+      assert.equal(await until(() => hub.currentMode === 'hub'), true);
+      assert.deepEqual(listing(hub), [[key, 'android', 'wifi']]);
+      const next = ask(hub, 'mcp:get-dom', key);
+      const frame = await wifi.answer('mcp:get-dom', { success: true, snapshot: 'from-phone' });
+      assert.equal(frame.device, wireless.deviceId);
+      assert.deepEqual(await next, { success: true, snapshot: 'from-phone' });
+      await assert.rejects(ask(hub, 'mcp:get-tabs'), { message: NOT_CONNECTED });
+      assert.equal(hub.isIdle(), true);
+    });
+  });
+
+  test('a relay with a phone on its listener promotes to hub when its hub goes, and with no extension still lists and reaches the phone', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      await stage.extension(hub);
+      const relay = await stage.relayOf(hub, QUICK);
+      const phone = await stage.wifiPhone(relay, record);
+      const key = keyFor(record);
+      assert.equal(listing(relay).length, 2);
+
+      hub.disconnect();
+      assert.equal(await until(() => relay.currentMode === 'hub'), true);
+
+      // The extension went with the old hub and none has come to the new one.
+      assert.deepEqual(listing(relay), [[key, 'android', 'wifi']]);
+      assert.equal(relay.isConnectedTo(key), true);
+      assert.equal(relay.isConnected, true);
+      assert.equal(relay.topology.extensionConnected, false);
+      assert.equal(phone.socket.readyState, WebSocket.OPEN);
+
+      const call = ask(relay, 'mcp:get-dom', key);
+      const frame = await phone.answer('mcp:get-dom', { success: true, snapshot: 'from-phone' });
+      assert.deepEqual(Object.keys(frame).sort(), ['device', 'id', 'payload', 'type']);
+      assert.equal(frame.device, record.deviceId);
+      assert.deepEqual(await call, { success: true, snapshot: 'from-phone' });
+
+      // A call that names no browser is still refused, and the phone is sent nothing of it.
+      await assert.rejects(ask(relay, 'mcp:get-tabs'), { message: NOT_CONNECTED });
+      await phone.settle();
+      assert.deepEqual(phone.frames.map((sent) => sent.type), ['mcp:get-dom']);
+      assert.equal(relay.isIdle(), true);
+
+      // A second process that joins the new hub is told of the phone and reaches it through the hub.
+      const joiner = await stage.relayOf(relay);
+      assert.deepEqual(listing(joiner), [[key, 'android', 'wifi']]);
+      const through = ask(joiner, 'mcp:get-dom', key);
+      await phone.answer('mcp:get-dom', { success: true, snapshot: 'through-the-hub' });
+      assert.deepEqual(await through, { success: true, snapshot: 'through-the-hub' });
+    });
+  });
+
+  test('a phone attached before connect resolves is listed and reached once the bridge is the hub', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const bridge = stage.bridge();
+      const phone = await stage.wifiPhone(bridge, record);
+      const key = keyFor(record);
+      assert.equal(bridge.currentMode, 'disconnected');
+
+      await bridge.connect();
+      assert.equal(bridge.currentMode, 'hub');
+      assert.deepEqual(listing(bridge), [[key, 'android', 'wifi']]);
+      assert.equal(bridge.isConnectedTo(key), true);
+
+      const call = ask(bridge, 'mcp:get-dom', key);
+      const frame = await phone.answer('mcp:get-dom', { success: true, snapshot: 'from-phone' });
+      assert.equal(frame.device, record.deviceId);
+      assert.deepEqual(await call, { success: true, snapshot: 'from-phone' });
+
+      // A call that names no browser is still refused, and the phone is sent nothing of it.
+      await assert.rejects(ask(bridge, 'mcp:get-tabs'), { message: NOT_CONNECTED });
+      await phone.settle();
+      assert.deepEqual(phone.frames.map((sent) => sent.type), ['mcp:get-dom']);
+
+      // A browser that attaches afterwards is listed beside it and takes the call that names none.
+      const extension = await stage.extension(bridge);
+      assert.deepEqual(listing(bridge), [[key, 'android', 'wifi'], [chromeKeyOf(bridge), 'chrome', undefined]]);
+      const unnamed = ask(bridge, 'mcp:get-tabs');
+      await extension.answer('mcp:get-tabs', { success: true, from: 'extension' });
+      assert.deepEqual(await unnamed, { success: true, from: 'extension' });
+      await phone.settle();
+      assert.deepEqual(phone.frames.map((sent) => sent.type), ['mcp:get-dom']);
+    });
+  });
+
+  test('a phone attached before connect resolves is listed beside the hub\'s entries and reached on its own socket once the bridge is a relay', async () => {
+    const local = device();
+    const cabled = device();
+    seed([local, cabled]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const hubPhone = await stage.usbPhone(hub, cabled);
+      const bridge = stage.bridge({ port: hub.listeningPort() });
+      const phone = await stage.wifiPhone(bridge, local);
+      assert.equal(bridge.currentMode, 'disconnected');
+      assert.deepEqual(listing(bridge), [[keyFor(local), 'android', 'wifi']]);
+
+      await bridge.connect();
+      assert.equal(bridge.currentMode, 'relay');
+      assert.deepEqual(listing(bridge), [[keyFor(cabled), 'android', 'usb'], [keyFor(local), 'android', 'wifi']]);
+      // The hub lists its own phone only.
+      assert.deepEqual(listing(hub), [[keyFor(cabled), 'android', 'usb']]);
+
+      // The phone held here is reached here, and the hub's through the hub, each stamped by whoever holds it.
+      const here = ask(bridge, 'mcp:get-dom', keyFor(local));
+      const mine = await phone.answer('mcp:get-dom', { success: true, snapshot: 'held-here' });
+      assert.equal(mine.device, local.deviceId);
+      assert.deepEqual(await here, { success: true, snapshot: 'held-here' });
+      const there = ask(bridge, 'mcp:get-dom', keyFor(cabled));
+      const theirs = await hubPhone.answer('mcp:get-dom', { success: true, snapshot: 'held-at-the-hub' });
+      assert.equal(theirs.device, cabled.deviceId);
+      assert.deepEqual(await there, { success: true, snapshot: 'held-at-the-hub' });
+
+      // A call that names no browser is refused by the hub, which has no browser to give, and neither phone is sent it.
+      assert.deepEqual(await ask(bridge, 'mcp:get-tabs'), { success: false, error: 'extension_not_connected' });
+      await phone.settle();
+      await hubPhone.settle();
+      assert.deepEqual(phone.frames.map((sent) => sent.type), ['mcp:get-dom']);
+      assert.deepEqual(hubPhone.frames.map((sent) => sent.type), ['mcp:get-dom']);
+      assert.equal(bridge.isIdle(), true);
+      assert.equal(hub.isIdle(), true);
+    });
+  });
+
+  test('a call in flight to the relay\'s own phone is rejected when the hub connection drops, leaves nothing behind, and the next call resolves', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const relay = await stage.relayOf(hub, QUICK);
+      const phone = await stage.wifiPhone(relay, record);
+      const key = keyFor(record);
+
+      // A phone attaching to a relay says nothing about that relay's hub, which has no browser.
+      assert.equal(relay.topology.extensionConnected, false);
+      assert.equal(relay.isConnected, true);
+      await assert.rejects(ask(relay, 'mcp:get-tabs'), { message: NOT_CONNECTED });
+
+      const inFlight = ask(relay, 'mcp:get-dom', key, 5_000);
+      const first = await phone.take((frame) => frame.type === 'mcp:get-dom');
+
+      hub.disconnect();
+      // Known limit: upstream fails every pending call when the hub is lost, also one the hub never carried.
+      await assert.rejects(inFlight, { message: 'Lost connection to hub' });
+      // Its route went with it, so the process is idle and can step down or hand over.
+      assert.equal(relay.isIdle(), true);
+      assert.equal(phone.socket.readyState, WebSocket.OPEN);
+      assert.equal(relay.isConnectedTo(key), true);
+
+      // The next call reaches the phone, whether or not this process has taken the port yet.
+      const next = ask(relay, 'mcp:get-dom', key);
+      await phone.answer('mcp:get-dom', { success: true, snapshot: 'after-the-drop' });
+      assert.deepEqual(await next, { success: true, snapshot: 'after-the-drop' });
+
+      // A late answer to the call that failed settles nothing.
+      phone.send({ id: first.id, type: 'mcp:result', payload: { success: true, snapshot: 'late' } });
+      await phone.settle();
+      assert.equal(relay.isIdle(), true);
+
+      assert.equal(await until(() => relay.currentMode === 'hub'), true);
+      const asHub = ask(relay, 'mcp:get-dom', key);
+      await phone.answer('mcp:get-dom', { success: true, snapshot: 'as-the-hub' });
+      assert.deepEqual(await asHub, { success: true, snapshot: 'as-the-hub' });
+      assert.equal(relay.isIdle(), true);
+    });
+  });
+
+  test('a call to a held phone that fails with a retired hub connection leaves no route behind', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const relay = await stage.relayOf(hub);
+      const phone = await stage.wifiPhone(relay, record);
+
+      const call = ask(relay, 'mcp:get-dom', keyFor(record), 5_000);
+      const frame = await phone.take((candidate) => candidate.type === 'mcp:get-dom');
+
+      // White box. When the local service takes the port over from a hub, it
+      // notes every call then pending and fails them once the old hub's socket
+      // closes. That handover needs a running service to answer a health
+      // probe, so the two steps are made here by hand.
+      const inner = relay as unknown as { retiredRequestIds: Set<string>; _forgetRetiredHubConnection(): void };
+      inner.retiredRequestIds = new Set([frame.id as string]);
+      inner._forgetRetiredHubConnection();
+
+      await assert.rejects(call, { message: 'Lost connection to hub' });
+      assert.equal(relay.isIdle(), true);
+    });
+  });
+
+  test('a phone on a relay\'s listener whose binding is removed is closed and sent nothing, and the hub\'s extension stays reachable', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const extension = await stage.extension(hub);
+      const relay = await stage.relayOf(hub);
+      const phone = await stage.wifiPhone(relay, record);
+      const key = keyFor(record);
+      const chromeKey = chromeKeyOf(hub);
+      const scoped = await new AgentScope({ environment: {} }).forBrowser(key).ensure(relay);
+      assert.deepEqual(claimedAgentIds(), [scoped]);
+
+      removeBinding(record.deviceId);
+      await assert.rejects(ask(relay, 'mcp:get-dom', key), (error: unknown) => {
+        const refused = error as { code?: string; browser?: string; connectedBrowsers?: string[] };
+        assert.equal(refused.code, 'BROWSER_NOT_CONNECTED');
+        assert.equal(refused.browser, key);
+        // What a call from here can still name: the hub's browser.
+        assert.deepEqual(refused.connectedBrowsers, [chromeKey]);
+        return true;
+      });
+      assert.deepEqual(await phone.whenClosed(), { code: 1008, reason: 'Pairing ended' });
+      assert.deepEqual(phone.frames, []);
+      assert.deepEqual(claimedAgentIds(), []);
+      assert.equal(await until(() => !relay.isConnectedTo(key)), true);
+      // The close was this relay's own business. What it knows of its hub is as it was.
+      assert.equal(relay.topology.lastDisconnectReason, null);
+
+      const call = ask(relay, 'mcp:get-tabs', chromeKey);
+      await extension.answer('mcp:get-tabs', { success: true, from: 'extension' });
+      assert.deepEqual(await call, { success: true, from: 'extension' });
+    });
+  });
+
+  test('a shutdown closes every phone a bridge holds and gives back its agents, in every mode', async () => {
+    const records = [device(), device(), device(), device()];
+    seed(records);
+    await onStage(async (stage) => {
+      const [alone, atHub, cabled, atRelay] = records;
+      const lone = stage.bridge();
+      const hub = await stage.hub();
+      const relay = await stage.relayOf(hub);
+      const phones = [
+        await stage.wifiPhone(lone, alone),
+        await stage.wifiPhone(hub, atHub),
+        await stage.usbPhone(hub, cabled),
+        await stage.wifiPhone(relay, atRelay),
+      ];
+      for (const [bridge, record] of [[lone, alone], [hub, atHub], [hub, cabled], [relay, atRelay]] as const) {
+        await bridge.sendAndWait(
+          { type: 'agent:register', payload: { agentId: mintAgentId() }, browser: keyFor(record) },
+          { timeout: 2_000 },
+        );
+      }
+      assert.equal(claimedAgentIds().length, 4);
+
+      relay.disconnect();
+      lone.disconnect();
+      hub.disconnect();
+
+      for (const phone of phones) await phone.whenClosed();
+      assert.equal(await until(() => claimedAgentIds().length === 0), true);
+      for (const bridge of [lone, hub, relay]) {
+        assert.equal(bridge.currentMode, 'disconnected');
+        assert.equal(bridge.browserRoster, null);
+        assert.equal(bridge.isConnected, false);
+      }
     });
   });
 });
