@@ -147,7 +147,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">29</context>
+          <context context-type="linenumber">28</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
@@ -207,7 +207,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">99</context>
+          <context context-type="linenumber">98</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
@@ -267,11 +267,11 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">42</context>
+          <context context-type="linenumber">41</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">95,96</context>
+          <context context-type="linenumber">94,95</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.col.pages.home" datatype="html">
@@ -283,7 +283,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">97</context>
+          <context context-type="linenumber">96</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.col.pages.about" datatype="html">
@@ -295,7 +295,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">97,98</context>
+          <context context-type="linenumber">96,97</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.col.pages.privacy" datatype="html">
@@ -307,7 +307,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">99,100</context>
+          <context context-type="linenumber">98,99</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.col.pages.support" datatype="html">
@@ -319,7 +319,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">100,102</context>
+          <context context-type="linenumber">99,101</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.col.project.title" datatype="html">
@@ -331,7 +331,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">103,104</context>
+          <context context-type="linenumber">102,103</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.project.github" datatype="html">
@@ -343,7 +343,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">104,105</context>
+          <context context-type="linenumber">103,104</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.project.issues" datatype="html">
@@ -355,7 +355,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">105,106</context>
+          <context context-type="linenumber">104,105</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.project.releaseNotes" datatype="html">
@@ -367,7 +367,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">106,107</context>
+          <context context-type="linenumber">105,106</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.project.license" datatype="html">
@@ -379,7 +379,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">107,108</context>
+          <context context-type="linenumber">106,107</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.project.stats" datatype="html">
@@ -391,7 +391,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">108,110</context>
+          <context context-type="linenumber">107,109</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.col.research.title" datatype="html">
@@ -403,7 +403,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">111,112</context>
+          <context context-type="linenumber">110,111</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.research.lattice" datatype="html">
@@ -415,7 +415,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">112,113</context>
+          <context context-type="linenumber">111,112</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.research.concierge" datatype="html">
@@ -427,7 +427,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">113,114</context>
+          <context context-type="linenumber">112,113</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.research.phantomStream" datatype="html">
@@ -439,7 +439,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">114,115</context>
+          <context context-type="linenumber">113,114</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.research.prometheus" datatype="html">
@@ -451,7 +451,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">115,117</context>
+          <context context-type="linenumber">114,116</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.col.community.title" datatype="html">
@@ -463,7 +463,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">118,119</context>
+          <context context-type="linenumber">117,118</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.community.x" datatype="html">
@@ -475,7 +475,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">120</context>
+          <context context-type="linenumber">119</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.community.discord" datatype="html">
@@ -487,7 +487,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">120,121</context>
+          <context context-type="linenumber">119,120</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.community.sitemaps" datatype="html">
@@ -499,7 +499,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">121,124</context>
+          <context context-type="linenumber">120,123</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.bottom.version" datatype="html">
@@ -511,7 +511,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">126,127</context>
+          <context context-type="linenumber">125,126</context>
         </context-group>
       </trans-unit>
       <trans-unit id="depth.rail.goTo" datatype="html">
@@ -543,7 +543,7 @@
         <target state="translated">FSB</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">10</context>
+          <context context-type="linenumber">9</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.nav.desktop.home" datatype="html">
@@ -551,20 +551,36 @@
         <target state="translated">首頁</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">23</context>
+          <context context-type="linenumber">22</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">36,38</context>
+          <context context-type="linenumber">35,37</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
+          <context context-type="linenumber">41,42</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="shell.nav.desktop.about" datatype="html">
+        <source>About</source>
+        <target state="translated">關於</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
+          <context context-type="linenumber">22,23</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
+          <context context-type="linenumber">32,33</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
           <context context-type="linenumber">42,43</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="shell.nav.desktop.about" datatype="html">
-        <source>About</source>
-        <target state="translated">關於</target>
+      <trans-unit id="shell.nav.desktop.privacy" datatype="html">
+        <source>Privacy</source>
+        <target state="translated">隱私</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
           <context context-type="linenumber">23,24</context>
@@ -578,12 +594,12 @@
           <context context-type="linenumber">43,44</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="shell.nav.desktop.privacy" datatype="html">
-        <source>Privacy</source>
-        <target state="translated">隱私</target>
+      <trans-unit id="shell.nav.desktop.support" datatype="html">
+        <source>Support</source>
+        <target state="translated">支援</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">24,25</context>
+          <context context-type="linenumber">24,27</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
@@ -591,23 +607,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">44,45</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="shell.nav.desktop.support" datatype="html">
-        <source>Support</source>
-        <target state="translated">支援</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">25,28</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">35,36</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">45,47</context>
+          <context context-type="linenumber">44,46</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.nav.desktop.github" datatype="html">
@@ -615,7 +615,7 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-brands fa-github&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> GitHub </target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">51,53</context>
+          <context context-type="linenumber">50,52</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.nav.toggle.aria" datatype="html">
@@ -623,7 +623,7 @@
         <target state="translated">切換導覽</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">55,56</context>
+          <context context-type="linenumber">54,55</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.nav.mobile.home" datatype="html">
@@ -631,7 +631,7 @@
         <target state="translated">首頁</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">66</context>
+          <context context-type="linenumber">65</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.nav.mobile.about" datatype="html">
@@ -639,7 +639,7 @@
         <target state="translated">關於</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">66,67</context>
+          <context context-type="linenumber">65,66</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.nav.mobile.privacy" datatype="html">
@@ -647,7 +647,7 @@
         <target state="translated">隱私</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">67,68</context>
+          <context context-type="linenumber">66,67</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.nav.mobile.support" datatype="html">
@@ -655,7 +655,7 @@
         <target state="translated">支援</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">68,69</context>
+          <context context-type="linenumber">67,68</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.nav.mobile.github" datatype="html">
@@ -663,7 +663,7 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-brands fa-github&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> GitHub</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">69,74</context>
+          <context context-type="linenumber">68,73</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.brand.aria" datatype="html">
@@ -671,7 +671,39 @@
         <target state="translated">FSB</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">84</context>
+          <context context-type="linenumber">83</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.depth.aria" datatype="html">
+        <source>About FSB. Scroll, swipe or use the arrow keys to move between sections.</source>
+        <target state="translated">關於 FSB。捲動、滑動或使用方向鍵在各區段之間切換。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">3,6</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.hero.title" datatype="html">
+        <source>See <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> in <x id="START_TAG_SPAN_1" ctype="x-span_1" equiv-text="&lt;span class=&quot;text-orange&quot;&gt;"/>Action<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
+        <target state="translated">看看 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 的<x id="START_TAG_SPAN_1" ctype="x-span_1" equiv-text="&lt;span class=&quot;text-orange&quot;&gt;"/>實際表現<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">10,11</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.videos.trailer.iframe.title" datatype="html">
+        <source>FSB Demo: AI Browser Automation in Chrome</source>
+        <target state="translated">FSB 示範：在 Chrome 中實現 AI 瀏覽器自動化</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">25</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.videos.trailer.watch" datatype="html">
+        <source>Watch on YouTube</source>
+        <target state="translated">在 YouTube 上觀看</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">30,32</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.coverage.title" datatype="html">
@@ -683,7 +715,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">349</context>
+          <context context-type="linenumber">350</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.coverage.subtitle" datatype="html">
@@ -691,7 +723,59 @@
         <target state="translated">FSB 在<x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ siteCount }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> 個網站上通過了實戰考驗。看看它從容完成了哪些任務。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">47</context>
+          <context context-type="linenumber">47,48</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.results" datatype="html">
+        <source>Benchmark results</source>
+        <target state="translated">基準測試結果</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">50,52</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.search.placeholder" datatype="html">
+        <source>Highlight a site or category...</source>
+        <target state="translated">醒目顯示網站或分類…</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">58</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">58</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.toggle.aria" datatype="html">
+        <source>Graph detail level</source>
+        <target state="translated">圖表詳細程度</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">61</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.toggle.overview" datatype="html">
+        <source>Overview</source>
+        <target state="translated">概覽</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">62,63</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.toggle.expanded" datatype="html">
+        <source>Expanded</source>
+        <target state="translated">展開</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">63,65</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.graph.hint" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrows-rotate&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Drag to rotate · pinch or ⌘/Ctrl + scroll to zoom · hover a node</source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrows-rotate&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 拖曳以旋轉 · 雙指縮放或 ⌘/Ctrl + 捲動以縮放 · 將游標停在節點上檢視</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">70,71</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.coverage.categories" datatype="html">
@@ -699,7 +783,743 @@
         <target state="translated">依類別查看網站</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">100,101</context>
+          <context context-type="linenumber">74,75</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.title" datatype="html">
+        <source>Action Library</source>
+        <target state="translated">動作庫</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">97,98</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.subtitle" datatype="html">
+        <source>60 browser actions organized by category, all executable through natural language, and surfaced to agents as part of the 71-tool <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> catalog.</source>
+        <target state="translated">按類別整理的 60 種瀏覽器動作，全部可透過自然語言執行，並作為 71 工具 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 目錄的一部分提供給代理程式。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">98,99</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.cat.nav.title" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-compass&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Navigation</source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-compass&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 導覽</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">102,103</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.navigate" datatype="html">
+        <source>navigate</source>
+        <target state="translated">navigate</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">104,105</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.searchGoogle" datatype="html">
+        <source>searchGoogle</source>
+        <target state="translated">searchGoogle</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">105,106</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.refresh" datatype="html">
+        <source>refresh</source>
+        <target state="translated">refresh</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">106,107</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.goBack" datatype="html">
+        <source>goBack</source>
+        <target state="translated">goBack</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">107,108</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.goForward" datatype="html">
+        <source>goForward</source>
+        <target state="translated">goForward</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">108,109</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.spaNavigation" datatype="html">
+        <source>spaNavigation</source>
+        <target state="translated">spaNavigation</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">109,111</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.cat.clicking.title" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-hand-pointer&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Clicking</source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-hand-pointer&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 點選</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">113,114</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.click" datatype="html">
+        <source>click</source>
+        <target state="translated">click</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">115,116</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.rightClick" datatype="html">
+        <source>rightClick</source>
+        <target state="translated">rightClick</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">116,117</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.doubleClick" datatype="html">
+        <source>doubleClick</source>
+        <target state="translated">doubleClick</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">117,118</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.hover" datatype="html">
+        <source>hover</source>
+        <target state="translated">hover</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">118,119</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.focus" datatype="html">
+        <source>focus</source>
+        <target state="translated">focus</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">119,120</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.blur" datatype="html">
+        <source>blur</source>
+        <target state="translated">blur</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">120,122</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.cat.textInput.title" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-keyboard&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Text Input</source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-keyboard&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 文字輸入</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">124,125</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.type" datatype="html">
+        <source>type</source>
+        <target state="translated">type</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">126,127</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.clearInput" datatype="html">
+        <source>clearInput</source>
+        <target state="translated">clearInput</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">127,128</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.selectText" datatype="html">
+        <source>selectText</source>
+        <target state="translated">selectText</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">128,129</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.pressEnter" datatype="html">
+        <source>pressEnter</source>
+        <target state="translated">pressEnter</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">129,130</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.keyPress" datatype="html">
+        <source>keyPress</source>
+        <target state="translated">keyPress</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">130,131</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.typeInto" datatype="html">
+        <source>typeInto</source>
+        <target state="translated">typeInto</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">131,132</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.clearAndType" datatype="html">
+        <source>clearAndType</source>
+        <target state="translated">clearAndType</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">132,133</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.pasteText" datatype="html">
+        <source>pasteText</source>
+        <target state="translated">pasteText</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">133,135</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.cat.forms.title" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-list-check&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Forms</source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-list-check&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 表單</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">137,138</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.selectOption" datatype="html">
+        <source>selectOption</source>
+        <target state="translated">selectOption</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">139,140</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.toggleCheckbox" datatype="html">
+        <source>toggleCheckbox</source>
+        <target state="translated">toggleCheckbox</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">140,142</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.cat.info.title" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-circle-info&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Information</source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-circle-info&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 資訊</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">144,145</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.getText" datatype="html">
+        <source>getText</source>
+        <target state="translated">getText</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">146,147</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.getAttribute" datatype="html">
+        <source>getAttribute</source>
+        <target state="translated">getAttribute</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">147,148</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.setAttribute" datatype="html">
+        <source>setAttribute</source>
+        <target state="translated">setAttribute</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">148,149</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.readPage" datatype="html">
+        <source>readPage</source>
+        <target state="translated">readPage</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">149,150</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.getPageSnapshot" datatype="html">
+        <source>get_page_snapshot</source>
+        <target state="translated">get_page_snapshot</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">150,153</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.cat.scrolling.title" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrows-up-down&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Scrolling</source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrows-up-down&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 滾動</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">154,155</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.scroll" datatype="html">
+        <source>scroll</source>
+        <target state="translated">scroll</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">156,157</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.scrollToElement" datatype="html">
+        <source>scrollToElement</source>
+        <target state="translated">scrollToElement</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">157,158</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.scrollToTop" datatype="html">
+        <source>scrollToTop</source>
+        <target state="translated">scrollToTop</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">158,159</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.scrollToBottom" datatype="html">
+        <source>scrollToBottom</source>
+        <target state="translated">scrollToBottom</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">159,161</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.cat.multiTab.title" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-window-restore&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Multi-Tab</source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-window-restore&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 多標籤</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">163,164</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.openTab" datatype="html">
+        <source>openTab</source>
+        <target state="translated">openTab</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">165,166</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.closeTab" datatype="html">
+        <source>closeTab</source>
+        <target state="translated">closeTab</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">166,167</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.switchTab" datatype="html">
+        <source>switchTab</source>
+        <target state="translated">switchTab</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">167,168</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.listTabs" datatype="html">
+        <source>listTabs</source>
+        <target state="translated">listTabs</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">168,169</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.duplicateTab" datatype="html">
+        <source>duplicateTab</source>
+        <target state="translated">duplicateTab</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">169,170</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.moveTab" datatype="html">
+        <source>moveTab</source>
+        <target state="translated">moveTab</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">170,172</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.cat.waiting.title" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-clock&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Waiting</source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-clock&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 等待</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">186,187</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.waitForElement" datatype="html">
+        <source>waitForElement</source>
+        <target state="translated">waitForElement</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">188,189</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.waitForDOMStable" datatype="html">
+        <source>waitForDOMStable</source>
+        <target state="translated">waitForDOMStable</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">189,190</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.detectLoadingState" datatype="html">
+        <source>detectLoadingState</source>
+        <target state="translated">detectLoadingState</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">190,191</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.sleep" datatype="html">
+        <source>sleep</source>
+        <target state="translated">sleep</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">191,193</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.cat.powertool.title" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-code&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Powertool</source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-code&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 進階工具</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">195,196</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.execute_js" datatype="html">
+        <source>execute_js</source>
+        <target state="translated">execute_js</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">197,199</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.cat.canvas.title" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-pen-nib&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Canvas &amp; Drawing</source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-pen-nib&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Canvas 與繪圖</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">201,202</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.insertText" datatype="html">
+        <source>insertText</source>
+        <target state="translated">insertText</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">203,204</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.dblClickAt" datatype="html">
+        <source>dblClickAt</source>
+        <target state="translated">dblClickAt</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">204,205</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.drawShape" datatype="html">
+        <source>drawShape</source>
+        <target state="translated">drawShape</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">205,206</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.monacoEditorInsert" datatype="html">
+        <source>monacoEditorInsert</source>
+        <target state="translated">monacoEditorInsert</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">206,209</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.cat.cdp.title" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-crosshairs&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> CDP Tools</source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-crosshairs&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> CDP 工具</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">210,211</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.cdpMouseClick" datatype="html">
+        <source>cdpMouseClick</source>
+        <target state="translated">cdpMouseClick</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">212,213</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.cdpMouseDrag" datatype="html">
+        <source>cdpMouseDrag</source>
+        <target state="translated">cdpMouseDrag</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">213,214</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.cdpMouseWheel" datatype="html">
+        <source>cdpMouseWheel</source>
+        <target state="translated">cdpMouseWheel</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">214,215</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.cdpClickAndHold" datatype="html">
+        <source>cdpClickAndHold</source>
+        <target state="translated">cdpClickAndHold</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">215,216</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.dragDrop" datatype="html">
+        <source>dragDrop</source>
+        <target state="translated">dragDrop</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">216,217</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.dropFile" datatype="html">
+        <source>dropFile</source>
+        <target state="translated">dropFile</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">217,218</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.selectTextRange" datatype="html">
+        <source>selectTextRange</source>
+        <target state="translated">selectTextRange</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">218,221</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.cat.capabilities.title" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-bolt&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Capabilities</source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-bolt&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 能力</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">222,223</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.searchCapabilities" datatype="html">
+        <source>search_capabilities</source>
+        <target state="translated">search_capabilities</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">224,225</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.invokeCapability" datatype="html">
+        <source>invoke_capability</source>
+        <target state="translated">invoke_capability</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">225,228</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.cat.monitoring.title" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-bell&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Monitoring</source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-bell&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 監控</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">229,230</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.trigger" datatype="html">
+        <source>trigger</source>
+        <target state="translated">trigger</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">231,232</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.stopTrigger" datatype="html">
+        <source>stop_trigger</source>
+        <target state="translated">stop_trigger</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">232,233</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.getTriggerStatus" datatype="html">
+        <source>get_trigger_status</source>
+        <target state="translated">get_trigger_status</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">233,234</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.listTriggers" datatype="html">
+        <source>list_triggers</source>
+        <target state="translated">list_triggers</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">234,236</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.cat.files.title" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-file-arrow-up&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Files</source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-file-arrow-up&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 檔案</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">238,239</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.actions.tag.uploadFile" datatype="html">
+        <source>upload_file</source>
+        <target state="translated">upload_file</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">240,242</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.og.imageAlt" datatype="html">
+        <source>FSB Full Self-Browsing logo</source>
+        <target state="translated">FSB Full Self-Browsing 標誌</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">27</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.category.ecommerce" datatype="html">
+        <source>E-Commerce &amp; Shopping</source>
+        <target state="translated">電子商務與購物</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">32</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.category.finance" datatype="html">
+        <source>Finance &amp; Trading</source>
+        <target state="translated">金融與交易</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">33</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.category.travel" datatype="html">
+        <source>Travel &amp; Booking</source>
+        <target state="translated">旅遊與預訂</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">34</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.category.email" datatype="html">
+        <source>Email Platforms</source>
+        <target state="translated">電子郵件平台</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">35</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.category.coding" datatype="html">
+        <source>Coding Platforms</source>
+        <target state="translated">程式開發平台</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">36</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.category.career" datatype="html">
+        <source>Career &amp; Job Search</source>
+        <target state="translated">職涯與求職</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">37</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.category.media" datatype="html">
+        <source>Media</source>
+        <target state="translated">媒體</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">38</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.category.reference" datatype="html">
+        <source>Reference</source>
+        <target state="translated">參考資料</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">39</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.category.sports" datatype="html">
+        <source>Sports</source>
+        <target state="translated">運動</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">40</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.category.utilities" datatype="html">
+        <source>Utilities</source>
+        <target state="translated">公用工具</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">41</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.education" datatype="html">
+        <source>Education</source>
+        <target state="translated">教育</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">42</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.health" datatype="html">
+        <source>Health</source>
+        <target state="translated">健康</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">43</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.housing" datatype="html">
+        <source>Housing</source>
+        <target state="translated">住宅</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">44</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.graph.siteCountOne" datatype="html">
+        <source><x id="count" equiv-text="count"/> site</source>
+        <target state="translated"><x id="count" equiv-text="count"/> 個網站</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">49</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.memory.graph.siteCount" datatype="html">
+        <source><x id="count" equiv-text="count"/> sites</source>
+        <target state="translated"><x id="count" equiv-text="count"/> 個網站</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">50</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.coverage.completed" datatype="html">
@@ -814,844 +1634,12 @@
           <context context-type="linenumber">64</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.coverage.education" datatype="html">
-        <source>Education</source>
-        <target state="translated">教育</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">42</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.coverage.health" datatype="html">
-        <source>Health</source>
-        <target state="translated">健康</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">43</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.coverage.housing" datatype="html">
-        <source>Housing</source>
-        <target state="translated">住宅</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">44</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.coverage.results" datatype="html">
-        <source>Benchmark results</source>
-        <target state="translated">基準測試結果</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">76,78</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.meta.title" datatype="html">
-        <source>About FSB | Browser demo, tested sites and actions</source>
-        <target state="translated">關於 FSB – 瀏覽器示範、已測試的網站與操作</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">132</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.meta.description" datatype="html">
-        <source>Watch FSB work in Chrome, explore sites where it has completed tasks, and see which browser actions an AI agent can use through MCP.</source>
-        <target state="translated">觀看 FSB 在 Chrome 中的示範，探索它完成過任務的網站，並瞭解 AI 代理程式可透過 MCP 執行哪些瀏覽器操作。</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">133</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.depth.aria" datatype="html">
-        <source>About FSB. Scroll, swipe or use the arrow keys to move between sections.</source>
-        <target state="translated">關於 FSB。捲動、滑動或使用方向鍵在各區段之間切換。</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">3,6</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.hero.title" datatype="html">
-        <source>See <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> in <x id="START_TAG_SPAN_1" ctype="x-span_1" equiv-text="&lt;span class=&quot;text-orange&quot;&gt;"/>Action<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
-        <target state="translated">看看 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 的<x id="START_TAG_SPAN_1" ctype="x-span_1" equiv-text="&lt;span class=&quot;text-orange&quot;&gt;"/>實際表現<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">10,11</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.videos.trailer.iframe.title" datatype="html">
-        <source>FSB Demo: AI Browser Automation in Chrome</source>
-        <target state="translated">FSB 示範：在 Chrome 中實現 AI 瀏覽器自動化</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">25</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.videos.trailer.watch" datatype="html">
-        <source>Watch on YouTube</source>
-        <target state="translated">在 YouTube 上觀看</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">30,32</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.search.placeholder" datatype="html">
-        <source>Highlight a site or category...</source>
-        <target state="translated">醒目顯示網站或分類…</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">89</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.toggle.aria" datatype="html">
-        <source>Graph detail level</source>
-        <target state="translated">圖表詳細程度</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">91</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.toggle.overview" datatype="html">
-        <source>Overview</source>
-        <target state="translated">概覽</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">92,93</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.toggle.expanded" datatype="html">
-        <source>Expanded</source>
-        <target state="translated">展開</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">93,95</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.hint" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrows-rotate&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Drag to rotate · pinch or ⌘/Ctrl + scroll to zoom · hover a node</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrows-rotate&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 拖曳以旋轉 · 雙指縮放或 ⌘/Ctrl + 捲動以縮放 · 將游標停在節點上檢視</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">99,100</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.title" datatype="html">
-        <source>Action Library</source>
-        <target state="translated">動作庫</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">126,127</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.subtitle" datatype="html">
-        <source>60 browser actions organized by category, all executable through natural language, and surfaced to agents as part of the 71-tool <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> catalog.</source>
-        <target state="translated">按類別整理的 60 種瀏覽器動作，全部可透過自然語言執行，並作為 71 工具 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 目錄的一部分提供給代理程式。</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">127,128</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.cat.nav.title" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-compass&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Navigation</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-compass&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 導覽</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">131,132</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.navigate" datatype="html">
-        <source>navigate</source>
-        <target state="translated">navigate</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">133,134</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.searchGoogle" datatype="html">
-        <source>searchGoogle</source>
-        <target state="translated">searchGoogle</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">134,135</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.refresh" datatype="html">
-        <source>refresh</source>
-        <target state="translated">refresh</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">135,136</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.goBack" datatype="html">
-        <source>goBack</source>
-        <target state="translated">goBack</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">136,137</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.goForward" datatype="html">
-        <source>goForward</source>
-        <target state="translated">goForward</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">137,138</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.spaNavigation" datatype="html">
-        <source>spaNavigation</source>
-        <target state="translated">spaNavigation</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">138,140</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.cat.clicking.title" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-hand-pointer&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Clicking</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-hand-pointer&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 點選</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">142,143</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.click" datatype="html">
-        <source>click</source>
-        <target state="translated">click</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">144,145</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.rightClick" datatype="html">
-        <source>rightClick</source>
-        <target state="translated">rightClick</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">145,146</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.doubleClick" datatype="html">
-        <source>doubleClick</source>
-        <target state="translated">doubleClick</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">146,147</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.hover" datatype="html">
-        <source>hover</source>
-        <target state="translated">hover</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">147,148</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.focus" datatype="html">
-        <source>focus</source>
-        <target state="translated">focus</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">148,149</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.blur" datatype="html">
-        <source>blur</source>
-        <target state="translated">blur</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">149,151</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.cat.textInput.title" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-keyboard&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Text Input</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-keyboard&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 文字輸入</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">153,154</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.type" datatype="html">
-        <source>type</source>
-        <target state="translated">type</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">155,156</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.clearInput" datatype="html">
-        <source>clearInput</source>
-        <target state="translated">clearInput</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">156,157</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.selectText" datatype="html">
-        <source>selectText</source>
-        <target state="translated">selectText</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">157,158</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.pressEnter" datatype="html">
-        <source>pressEnter</source>
-        <target state="translated">pressEnter</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">158,159</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.keyPress" datatype="html">
-        <source>keyPress</source>
-        <target state="translated">keyPress</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">159,160</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.typeInto" datatype="html">
-        <source>typeInto</source>
-        <target state="translated">typeInto</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">160,161</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.clearAndType" datatype="html">
-        <source>clearAndType</source>
-        <target state="translated">clearAndType</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">161,162</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.pasteText" datatype="html">
-        <source>pasteText</source>
-        <target state="translated">pasteText</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">162,164</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.cat.forms.title" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-list-check&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Forms</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-list-check&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 表單</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">166,167</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.selectOption" datatype="html">
-        <source>selectOption</source>
-        <target state="translated">selectOption</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">168,169</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.toggleCheckbox" datatype="html">
-        <source>toggleCheckbox</source>
-        <target state="translated">toggleCheckbox</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">169,171</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.cat.info.title" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-circle-info&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Information</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-circle-info&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 資訊</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">173,174</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.getText" datatype="html">
-        <source>getText</source>
-        <target state="translated">getText</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">175,176</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.getAttribute" datatype="html">
-        <source>getAttribute</source>
-        <target state="translated">getAttribute</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">176,177</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.setAttribute" datatype="html">
-        <source>setAttribute</source>
-        <target state="translated">setAttribute</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">177,178</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.readPage" datatype="html">
-        <source>readPage</source>
-        <target state="translated">readPage</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">178,179</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.getPageSnapshot" datatype="html">
-        <source>get_page_snapshot</source>
-        <target state="translated">get_page_snapshot</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">179,182</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.cat.scrolling.title" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrows-up-down&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Scrolling</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrows-up-down&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 滾動</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">183,184</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.scroll" datatype="html">
-        <source>scroll</source>
-        <target state="translated">scroll</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">185,186</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.scrollToElement" datatype="html">
-        <source>scrollToElement</source>
-        <target state="translated">scrollToElement</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">186,187</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.scrollToTop" datatype="html">
-        <source>scrollToTop</source>
-        <target state="translated">scrollToTop</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">187,188</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.scrollToBottom" datatype="html">
-        <source>scrollToBottom</source>
-        <target state="translated">scrollToBottom</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">188,190</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.cat.multiTab.title" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-window-restore&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Multi-Tab</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-window-restore&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 多標籤</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">192,193</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.openTab" datatype="html">
-        <source>openTab</source>
-        <target state="translated">openTab</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">194,195</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.closeTab" datatype="html">
-        <source>closeTab</source>
-        <target state="translated">closeTab</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">195,196</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.switchTab" datatype="html">
-        <source>switchTab</source>
-        <target state="translated">switchTab</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">196,197</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.listTabs" datatype="html">
-        <source>listTabs</source>
-        <target state="translated">listTabs</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">197,198</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.duplicateTab" datatype="html">
-        <source>duplicateTab</source>
-        <target state="translated">duplicateTab</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">198,199</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.moveTab" datatype="html">
-        <source>moveTab</source>
-        <target state="translated">moveTab</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">199,201</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.cat.waiting.title" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-clock&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Waiting</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-clock&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 等待</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">215,216</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.waitForElement" datatype="html">
-        <source>waitForElement</source>
-        <target state="translated">waitForElement</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">217,218</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.waitForDOMStable" datatype="html">
-        <source>waitForDOMStable</source>
-        <target state="translated">waitForDOMStable</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">218,219</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.detectLoadingState" datatype="html">
-        <source>detectLoadingState</source>
-        <target state="translated">detectLoadingState</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">219,220</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.sleep" datatype="html">
-        <source>sleep</source>
-        <target state="translated">sleep</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">220,222</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.cat.powertool.title" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-code&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Powertool</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-code&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 進階工具</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">224,225</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.execute_js" datatype="html">
-        <source>execute_js</source>
-        <target state="translated">execute_js</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">226,228</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.cat.canvas.title" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-pen-nib&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Canvas &amp; Drawing</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-pen-nib&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Canvas 與繪圖</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">230,231</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.insertText" datatype="html">
-        <source>insertText</source>
-        <target state="translated">insertText</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">232,233</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.dblClickAt" datatype="html">
-        <source>dblClickAt</source>
-        <target state="translated">dblClickAt</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">233,234</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.drawShape" datatype="html">
-        <source>drawShape</source>
-        <target state="translated">drawShape</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">234,235</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.monacoEditorInsert" datatype="html">
-        <source>monacoEditorInsert</source>
-        <target state="translated">monacoEditorInsert</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">235,238</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.cat.cdp.title" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-crosshairs&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> CDP Tools</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-crosshairs&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> CDP 工具</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">239,240</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.cdpMouseClick" datatype="html">
-        <source>cdpMouseClick</source>
-        <target state="translated">cdpMouseClick</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">241,242</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.cdpMouseDrag" datatype="html">
-        <source>cdpMouseDrag</source>
-        <target state="translated">cdpMouseDrag</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">242,243</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.cdpMouseWheel" datatype="html">
-        <source>cdpMouseWheel</source>
-        <target state="translated">cdpMouseWheel</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">243,244</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.cdpClickAndHold" datatype="html">
-        <source>cdpClickAndHold</source>
-        <target state="translated">cdpClickAndHold</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">244,245</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.dragDrop" datatype="html">
-        <source>dragDrop</source>
-        <target state="translated">dragDrop</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">245,246</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.dropFile" datatype="html">
-        <source>dropFile</source>
-        <target state="translated">dropFile</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">246,247</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.selectTextRange" datatype="html">
-        <source>selectTextRange</source>
-        <target state="translated">selectTextRange</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">247,250</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.cat.capabilities.title" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-bolt&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Capabilities</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-bolt&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 能力</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">251,252</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.searchCapabilities" datatype="html">
-        <source>search_capabilities</source>
-        <target state="translated">search_capabilities</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">253,254</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.invokeCapability" datatype="html">
-        <source>invoke_capability</source>
-        <target state="translated">invoke_capability</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">254,257</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.cat.monitoring.title" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-bell&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Monitoring</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-bell&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 監控</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">258,259</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.trigger" datatype="html">
-        <source>trigger</source>
-        <target state="translated">trigger</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">260,261</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.stopTrigger" datatype="html">
-        <source>stop_trigger</source>
-        <target state="translated">stop_trigger</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">261,262</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.getTriggerStatus" datatype="html">
-        <source>get_trigger_status</source>
-        <target state="translated">get_trigger_status</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">262,263</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.listTriggers" datatype="html">
-        <source>list_triggers</source>
-        <target state="translated">list_triggers</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">263,265</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.cat.files.title" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-file-arrow-up&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Files</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-file-arrow-up&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 檔案</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">267,268</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.actions.tag.uploadFile" datatype="html">
-        <source>upload_file</source>
-        <target state="translated">upload_file</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">269,271</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.og.imageAlt" datatype="html">
-        <source>FSB Full Self-Browsing logo</source>
-        <target state="translated">FSB Full Self-Browsing 標誌</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">28</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.ecommerce" datatype="html">
-        <source>E-Commerce &amp; Shopping</source>
-        <target state="translated">電子商務與購物</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">33</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.finance" datatype="html">
-        <source>Finance &amp; Trading</source>
-        <target state="translated">金融與交易</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">35</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.travel" datatype="html">
-        <source>Travel &amp; Booking</source>
-        <target state="translated">旅遊與預訂</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">36</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.email" datatype="html">
-        <source>Email Platforms</source>
-        <target state="translated">電子郵件平台</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">37</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.coding" datatype="html">
-        <source>Coding Platforms</source>
-        <target state="translated">程式開發平台</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">38</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.career" datatype="html">
-        <source>Career &amp; Job Search</source>
-        <target state="translated">職涯與求職</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">39</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.media" datatype="html">
-        <source>Media</source>
-        <target state="translated">媒體</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">44</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.reference" datatype="html">
-        <source>Reference</source>
-        <target state="translated">參考資料</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">48</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.sports" datatype="html">
-        <source>Sports</source>
-        <target state="translated">運動</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">49</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.utilities" datatype="html">
-        <source>Utilities</source>
-        <target state="translated">公用工具</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">51</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.siteCountOne" datatype="html">
-        <source><x id="count" equiv-text="count"/> site</source>
-        <target state="translated"><x id="count" equiv-text="count"/> 個網站</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">96</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.siteCount" datatype="html">
-        <source><x id="count" equiv-text="count"/> sites</source>
-        <target state="translated"><x id="count" equiv-text="count"/> 個網站</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">97</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.schema.trailer.name" datatype="html">
         <source>FSB Demo: AI Browser Automation in Chrome</source>
         <target state="translated">FSB 示範：在 Chrome 中實現 AI 瀏覽器自動化</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">185</context>
+          <context context-type="linenumber">121</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.schema.trailer.description" datatype="html">
@@ -1659,7 +1647,23 @@
         <target state="translated">觀看 Full Self-Browsing 的 33 秒預告片。FSB 是一款開源 Chrome 擴充功能，可透過自然語言自動操作瀏覽器，並透過 MCP 將 AI 代理程式連接到真實瀏覽器。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">186</context>
+          <context context-type="linenumber">122</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.meta.title" datatype="html">
+        <source>About FSB | Browser demo, tested sites and actions</source>
+        <target state="translated">關於 FSB – 瀏覽器示範、已測試的網站與操作</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">130</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.meta.description" datatype="html">
+        <source>Watch FSB work in Chrome, explore sites where it has completed tasks, and see which browser actions an AI agent can use through MCP.</source>
+        <target state="translated">觀看 FSB 在 Chrome 中的示範，探索它完成過任務的網站，並瞭解 AI 代理程式可透過 MCP 執行哪些瀏覽器操作。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">131</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.depth.rail.aria" datatype="html">
@@ -1667,7 +1671,7 @@
         <target state="translated">「關於 FSB」各區段</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">409</context>
+          <context context-type="linenumber">346</context>
         </context-group>
       </trans-unit>
       <trans-unit id="depth.rail.intro" datatype="html">
@@ -1675,7 +1679,7 @@
         <target state="translated">開篇</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">411</context>
+          <context context-type="linenumber">348</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
@@ -1687,7 +1691,7 @@
         <target state="translated">示範</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">412</context>
+          <context context-type="linenumber">349</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.depth.rail.actionLibrary" datatype="html">
@@ -1695,7 +1699,7 @@
         <target state="translated">動作庫</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">415</context>
+          <context context-type="linenumber">351</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.depth.rail.moreActions" datatype="html">
@@ -1703,7 +1707,7 @@
         <target state="translated">更多動作</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">416</context>
+          <context context-type="linenumber">352</context>
         </context-group>
       </trans-unit>
       <trans-unit id="depth.rail.index" datatype="html">
@@ -1711,7 +1715,7 @@
         <target state="translated">目錄</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">417</context>
+          <context context-type="linenumber">353</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
@@ -1955,11 +1959,11 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
-          <context context-type="linenumber">92,94</context>
+          <context context-type="linenumber">93,95</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
-          <context context-type="linenumber">95,97</context>
+          <context context-type="linenumber">97,99</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
@@ -1967,11 +1971,11 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
-          <context context-type="linenumber">71,73</context>
+          <context context-type="linenumber">72,74</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
-          <context context-type="linenumber">96,98</context>
+          <context context-type="linenumber">97,99</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.receipts.jitter.title" datatype="html">
@@ -2139,7 +2143,7 @@
         <target state="translated">研究：摘要我的專案中仍待處理的議題，並依主題分類。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
-          <context context-type="linenumber">79,80</context>
+          <context context-type="linenumber">80,81</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.claude.try.form" datatype="html">
@@ -2147,7 +2151,7 @@
         <target state="translated">表單：依這些筆記填寫表單草稿，並在送出前暫停。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
-          <context context-type="linenumber">80,81</context>
+          <context context-type="linenumber">81,82</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.claude.try.routine" datatype="html">
@@ -2155,7 +2159,7 @@
         <target state="translated">日常工作：比較這兩個儀表板的數字，並將差異整理成表格。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
-          <context context-type="linenumber">81,83</context>
+          <context context-type="linenumber">82,84</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.claude.know.tabs" datatype="html">
@@ -2163,7 +2167,7 @@
         <target state="translated">代理程式會在背景開啟新分頁。網頁上的操作浮層出現時，會標示目前的用戶端。你也可以從浮層停止執行中的任務。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
-          <context context-type="linenumber">87,88</context>
+          <context context-type="linenumber">88,89</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.claude.know.cursor" datatype="html">
@@ -2171,7 +2175,7 @@
         <target state="translated">使用 Cursor？<x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.clients&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>請用 Cursor 的安裝參數註冊 FSB<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>：<x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>--cursor<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
-          <context context-type="linenumber">88,89</context>
+          <context context-type="linenumber">89,90</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.claude.know.codex" datatype="html">
@@ -2179,7 +2183,7 @@
         <target state="translated">使用 Codex？<x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.clients&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>請用 Codex 的安裝參數註冊 FSB<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>：<x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>--codex<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
-          <context context-type="linenumber">89,90</context>
+          <context context-type="linenumber">90,91</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.claude.why.title" datatype="html">
@@ -2379,7 +2383,7 @@
         <target state="translated">如果你的文章或目錄將 FSB 標示為 BSL，可以更新為「採用 MIT 授權」。可連結到本頁說明授權沿革，也可<x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.license&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>引用目前的 LICENSE 檔案<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
-          <context context-type="linenumber">92,93</context>
+          <context context-type="linenumber">94,95</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.mit.short.title" datatype="html">
@@ -3535,7 +3539,7 @@
         <target state="translated">各種瀏覽器設定會保留什麼</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
-          <context context-type="linenumber">51,52</context>
+          <context context-type="linenumber">52,53</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.webwright.compare.dimension" datatype="html">
@@ -3543,7 +3547,7 @@
         <target state="translated">比較項目</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
-          <context context-type="linenumber">54</context>
+          <context context-type="linenumber">55</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.webwright.use.p1" datatype="html">
@@ -3551,7 +3555,7 @@
         <target state="translated">如果你需要能在新的工作階段中對公開網站重跑的指令碼，可使用 CUAWright。例如，定期讀取公開目錄、產生報告或進行比較。<x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.project&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>查看 CUAWright 瀏覽器快速入門。<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
-          <context context-type="linenumber">67,68</context>
+          <context context-type="linenumber">68,69</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.webwright.use.p2" datatype="html">
@@ -3559,7 +3563,7 @@
         <target state="translated">需要沿用自己的登入狀態時，可以使用 FSB，例如摘要收件匣、草擬客服回覆或查看已登入的儀表板。<x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/blog/claude-code-real-chrome&quot;&gt;"/>將 Claude Code 連到你的 Chrome 設定檔。<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
-          <context context-type="linenumber">68,69</context>
+          <context context-type="linenumber">69,70</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.webwright.shipped.title" datatype="html">
@@ -3799,7 +3803,7 @@
         <target state="translated">以下是擴充套件在 <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.primary&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Chrome 資訊清單<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>中宣告的權限。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
-          <context context-type="linenumber">73,74</context>
+          <context context-type="linenumber">74,75</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.figure" datatype="html">
@@ -3807,7 +3811,7 @@
         <target state="translated">Chrome 授予 FSB 的權限</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
-          <context context-type="linenumber">75,76</context>
+          <context context-type="linenumber">76,77</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.permission" datatype="html">
@@ -3815,7 +3819,7 @@
         <target state="translated">權限</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
-          <context context-type="linenumber">78</context>
+          <context context-type="linenumber">79</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.purpose" datatype="html">
@@ -3823,7 +3827,7 @@
         <target state="translated">FSB 如何使用</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
-          <context context-type="linenumber">78,80</context>
+          <context context-type="linenumber">79,81</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.influence.p1" datatype="html">
@@ -3831,7 +3835,7 @@
         <target state="translated"><x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.fuse&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>fuse-browser 的開發藍圖<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>將 FSB 的設計列為憑證保險庫、動作後驗證與網站記憶的規劃參考。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
-          <context context-type="linenumber">91,92</context>
+          <context context-type="linenumber">92,93</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.influence.p2" datatype="html">
@@ -3839,7 +3843,7 @@
         <target state="translated"><x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.banner&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>BannerBye 註明 TrustArc 選擇器來自 FSB。<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>FSB 會優先尋找拒絕按鈕，找不到時才選擇接受。<x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.webbrain&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>webbrain 專案比較了自身與 FSB 的瀏覽器架構。<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
-          <context context-type="linenumber">92,93</context>
+          <context context-type="linenumber">93,94</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.influence.p3" datatype="html">
@@ -3847,7 +3851,7 @@
         <target state="translated">很高興這些想法也能用在其他專案。若想重用部分實作，可以先<x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/blog/fsb-is-mit&quot;&gt;"/>了解 FSB 的 MIT 授權<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
-          <context context-type="linenumber">93,94</context>
+          <context context-type="linenumber">94,95</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.title" datatype="html">
@@ -10323,7 +10327,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">62,65</context>
+          <context context-type="linenumber">66,69</context>
         </context-group>
       </trans-unit>
       <trans-unit id="PRIVACY_TELEMETRY_LIMITED_USE_HEADING" datatype="html">
@@ -10343,7 +10347,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">65,67</context>
+          <context context-type="linenumber">69,71</context>
         </context-group>
       </trans-unit>
       <trans-unit id="PRIVACY_TELEMETRY_AGGREGATED_HEADING" datatype="html">
@@ -10774,12 +10778,20 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="linenumber">57,58</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="privacy.session.receipts" datatype="html">
+        <source>Task reports include a random task ID, completion time, client, tool-use category and token totals. Usage covers the request through the final answer. FSB estimates totals when the client only exposes browser calls. We retain day-level receipts to replace estimates and erase them with the installation ID. Transcripts stay on the device.</source>
+        <target state="translated">任務報告包含隨機任務 ID、完成時間、用戶端、工具使用類別與權杖總數。用量涵蓋從使用者請求到最終回覆的全程。若用戶端只提供瀏覽器呼叫，FSB 會估算總數。我們保留精確到日期的紀錄以替換估計值，並可依安裝 ID 刪除這些紀錄。對話紀錄會留在裝置上。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">58,59</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="privacy.current.retention" datatype="html">
         <source>Raw events expire after 7 days. We keep daily totals for each installation, including its approximate region, indefinitely unless you request erasure. Public totals across installations are kept indefinitely.</source>
         <target state="translated">原始事件會在 7 天後刪除。除非您要求刪除，否則我們會無限期保留每份安裝的每日統計資料，包括其大致所在地區。彙整所有安裝的公開總數會無限期保留。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">58,59</context>
+          <context context-type="linenumber">59,60</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.title" datatype="html">
@@ -10787,7 +10799,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">失敗診斷</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">60</context>
+          <context context-type="linenumber">60,61</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.counts" datatype="html">
@@ -10795,7 +10807,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">失敗診斷預設為開啟。如果使用情形報告已開啟，升級後也會預設開啟診斷。僅統計之後發生的失敗。你可以在進階設定中單獨關閉此功能。關閉使用情形報告也會停止診斷。為了提升可靠性，我們會依擴充功能版本、操作、原因與復原狀態統計每日次數，並保留90天。報告可能會記錄是否使用了選取器，但不包含選取器本身、網頁位址、對話紀錄、工具輸入、原始錯誤訊息或識別碼。企業模式和全域隱私控制（Global Privacy Control）也會關閉診斷。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">61</context>
+          <context context-type="linenumber">61,62</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.hosting" datatype="html">
@@ -10803,7 +10815,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">診斷服務不會記錄要求，也不會使用網路位址查詢位置。代管服務供應商 <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> 可能會在用於疑難排解的抽樣追蹤記錄中保留用戶端 IP 位址，最長60天。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">62</context>
+          <context context-type="linenumber">62,63</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.eraseTitle" datatype="html">
@@ -10811,7 +10823,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">停止傳送報告或清除資料</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">59,60</context>
+          <context context-type="linenumber">63,64</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.optout" datatype="html">
@@ -10819,7 +10831,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">如要立即停止傳送新報告，請在控制面板開啟「進階設定」，然後關閉「<x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>傳送匿名使用資料<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>」。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">60,61</context>
+          <context context-type="linenumber">64,65</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.erase" datatype="html">
@@ -10827,7 +10839,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">如要刪除已連結至這份安裝的報告，請在擴充功能的控制面板中開啟 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome DevTools<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>。在「應用程式」面板開啟擴充功能儲存空間，選取該擴充功能的本機儲存區，並複製 <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsbInstallUuid<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> 的值。在終端機中執行以下指令，將 <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&lt;your-uuid&gt;<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> 換成剛複製的值。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">61,62</context>
+          <context context-type="linenumber">65,66</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.siteTitle" datatype="html">
@@ -10835,7 +10847,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">網站偏好設定與聯絡方式</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">67,68</context>
+          <context context-type="linenumber">71,72</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.cookie" datatype="html">
@@ -10843,7 +10855,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">網站會在本機儲存空間記住你選擇的語言，名為 <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsb-locale<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> 的第一方 Cookie 也會保留這項選擇一年。你可以在瀏覽器的網站資料設定中移除兩筆資料。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">68,69</context>
+          <context context-type="linenumber">72,73</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contact" datatype="html">
@@ -10851,7 +10863,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">如對本政策有疑問，請在 <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/issues&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> 開立議題。議題內容會公開顯示。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">69,71</context>
+          <context context-type="linenumber">73,75</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.historyTitle" datatype="html">
@@ -10859,7 +10871,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">歷版隱私權政策</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">71,72</context>
+          <context context-type="linenumber">75,76</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.legacy" datatype="html">
@@ -10867,7 +10879,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated"><x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;privacy#november-30-remote-dashboard&quot;&gt;"/>11 月 30 日版政策<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>說明已停用的遠端控制台及其即時預覽轉送服務當時如何處理資料。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">72,73</context>
+          <context context-type="linenumber">76,77</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.og.imageAlt" datatype="html">
@@ -20527,7 +20539,11 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">FSB 輔助任務的權杖數</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.html</context>
-          <context context-type="linenumber">51,54</context>
+          <context context-type="linenumber">52,55</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.html</context>
+          <context context-type="linenumber">142,143</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.loading.sr" datatype="html">
@@ -20543,7 +20559,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">尚無 MCP 用戶端資料。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.html</context>
-          <context context-type="linenumber">99,101</context>
+          <context context-type="linenumber">102,104</context>
         </context-group>
       </trans-unit>
       <trans-unit id="SHOWCASE_STATS_FSB_GLOBE_ANNOTATION" datatype="html">
@@ -20551,7 +20567,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">過去 365 天內各安裝最後出現的位置。 位置資料由 <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://db-ip.com&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DB-IP<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> 提供。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.html</context>
-          <context context-type="linenumber">121,122</context>
+          <context context-type="linenumber">124,125</context>
         </context-group>
       </trans-unit>
       <trans-unit id="SHOWCASE_STATS_FSB_GLOBE_EMPTY" datatype="html">
@@ -20559,7 +20575,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">匿名活動資料尚不足以依地區細分——請稍後再回來檢視。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.html</context>
-          <context context-type="linenumber">123,126</context>
+          <context context-type="linenumber">126,129</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.error.title" datatype="html">
@@ -20567,7 +20583,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">無法載入統計資料</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.html</context>
-          <context context-type="linenumber">130,131</context>
+          <context context-type="linenumber">133,134</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.error.retry" datatype="html">
@@ -20575,7 +20591,23 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">頁面每 5 分鐘會自動重試。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.html</context>
-          <context context-type="linenumber">131,133</context>
+          <context context-type="linenumber">134,136</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="stats.session.day" datatype="html">
+        <source>Last 24 hours</source>
+        <target state="translated">過去 24 小時</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.html</context>
+          <context context-type="linenumber">143,144</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="stats.session.cumulative" datatype="html">
+        <source>Since rollout</source>
+        <target state="translated">自推出以來</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.html</context>
+          <context context-type="linenumber">144,146</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.view.aria" datatype="html">
@@ -20583,7 +20615,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">統計檢視</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.html</context>
-          <context context-type="linenumber">137,138</context>
+          <context context-type="linenumber">155,156</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.footer.version" datatype="html">
@@ -20591,7 +20623,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;version-tag&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>▽<x id="INTERPOLATION" equiv-text="{{ appVersion }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.html</context>
-          <context context-type="linenumber">171,172</context>
+          <context context-type="linenumber">189,190</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.error.default" datatype="html">
@@ -20647,7 +20679,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">統計資料正在預熱，稍後將重試。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">239</context>
+          <context context-type="linenumber">258</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.error.missingFreshness" datatype="html">
@@ -20655,7 +20687,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">統計回應缺少新鮮度中繼資料。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">242</context>
+          <context context-type="linenumber">261</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.error.stale" datatype="html">
@@ -20663,7 +20695,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">最後一份可用快照已超過 24 小時。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">245</context>
+          <context context-type="linenumber">264</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.error.malformed" datatype="html">
@@ -20671,7 +20703,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">統計回應格式有誤。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">248</context>
+          <context context-type="linenumber">267</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.error.browserOnly" datatype="html">
@@ -20679,7 +20711,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">統計資料僅在瀏覽器中可用。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">251</context>
+          <context context-type="linenumber">270</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.chart.stars.aria" datatype="html">
@@ -20687,7 +20719,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">程式庫累計星標隨時間變化</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">259</context>
+          <context context-type="linenumber">278</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.chart.commits.aria" datatype="html">
@@ -20695,7 +20727,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">程式庫累計提交隨時間變化</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">261</context>
+          <context context-type="linenumber">280</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.chart.tokens.aria" datatype="html">
@@ -20703,7 +20735,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">過去 30 天的 FSB 權杖用量</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">263</context>
+          <context context-type="linenumber">282</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.chart.mcp.aria" datatype="html">
@@ -20711,7 +20743,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">已追蹤 MCP 用戶端的占比</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">265</context>
+          <context context-type="linenumber">284</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.label.unknown" datatype="html">
@@ -20719,7 +20751,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">未知</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">302</context>
+          <context context-type="linenumber">321</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.label.other" datatype="html">
@@ -20727,7 +20759,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">其他</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">303</context>
+          <context context-type="linenumber">322</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.globe.aria" datatype="html">
@@ -20735,7 +20767,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">顯示過去 365 天內 FSB 安裝最後出現位置（依城市、州或國家）的地球儀</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">315</context>
+          <context context-type="linenumber">334</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.metric.totalStars" datatype="html">
@@ -20743,7 +20775,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">星標總數</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">324</context>
+          <context context-type="linenumber">343</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.metric.last7Days" datatype="html">
@@ -20751,7 +20783,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">最近 7 天</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">325</context>
+          <context context-type="linenumber">344</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.metric.totalCommits" datatype="html">
@@ -20759,7 +20791,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">提交總數</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">332</context>
+          <context context-type="linenumber">351</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.metric.last30Days" datatype="html">
@@ -20767,7 +20799,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">最近 30 天</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">336</context>
+          <context context-type="linenumber">355</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.metric.activeAgents" datatype="html">
@@ -20775,7 +20807,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">活躍代理</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">350</context>
+          <context context-type="linenumber">369</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.metric.avgPerUser" datatype="html">
@@ -20783,7 +20815,35 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">平均值/回報使用者</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">354</context>
+          <context context-type="linenumber">373</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="stats.session.since" datatype="html">
+        <source>Since</source>
+        <target state="translated">起始日期</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
+          <context context-type="linenumber">385</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="stats.session.estimated" datatype="html">
+        <source>Estimated</source>
+        <target state="translated">估計值</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
+          <context context-type="linenumber">386</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
+          <context context-type="linenumber">453</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="stats.session.cached" datatype="html">
+        <source>Cache hits (known usage)</source>
+        <target state="translated">快取命中（已知用量）</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
+          <context context-type="linenumber">387</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.metric.trackedClients" datatype="html">
@@ -20791,7 +20851,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">用戶端（7 天）</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">371</context>
+          <context context-type="linenumber">395</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.metric.topNamed" datatype="html">
@@ -20799,7 +20859,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">首位：<x id="entityLabel" equiv-text="this.displayLabel(top.label)"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">372</context>
+          <context context-type="linenumber">396</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.metric.topClient" datatype="html">
@@ -20807,7 +20867,55 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">最高用戶端</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">372</context>
+          <context context-type="linenumber">396</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="stats.session.awaiting" datatype="html">
+        <source>Awaiting session data</source>
+        <target state="translated">等候工作階段資料</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
+          <context context-type="linenumber">430</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="stats.session.total" datatype="html">
+        <source>Total</source>
+        <target state="translated">總計</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
+          <context context-type="linenumber">446</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="stats.session.exclusive" datatype="html">
+        <source>FSB-only</source>
+        <target state="translated">僅使用 FSB</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
+          <context context-type="linenumber">449</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="stats.session.mixed" datatype="html">
+        <source>Mixed</source>
+        <target state="translated">混合使用</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
+          <context context-type="linenumber">450</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="stats.session.unclassified" datatype="html">
+        <source>Unknown task type</source>
+        <target state="translated">未知任務類型</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
+          <context context-type="linenumber">451</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="stats.session.measured" datatype="html">
+        <source>Measured</source>
+        <target state="translated">實測值</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
+          <context context-type="linenumber">452</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.view.currentAria" datatype="html">
@@ -20815,7 +20923,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">選擇統計檢視。目前檢視：<x id="viewLabel" equiv-text="this.activeViewLabel"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">409</context>
+          <context context-type="linenumber">462</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.meta.title" datatype="html">
@@ -20823,7 +20931,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">FSB · 統計</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">490</context>
+          <context context-type="linenumber">543</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.meta.description" datatype="html">
@@ -20831,7 +20939,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">FSB 的即時彙總採用情況、使用量與儲存庫指標。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">494</context>
+          <context context-type="linenumber">547</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.chart.cumulativeStars.legend" datatype="html">
@@ -20839,7 +20947,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">累計星標</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">981</context>
+          <context context-type="linenumber">1035</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.chart.cumulativeCommits.legend" datatype="html">
@@ -20847,7 +20955,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">累計提交</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">1002</context>
+          <context context-type="linenumber">1056</context>
         </context-group>
       </trans-unit>
       <trans-unit id="SHOWCASE_STATS_FSB_CHART_TOKENS_LEGEND" datatype="html">
@@ -20855,7 +20963,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">權杖（過去 30 天）</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">1030</context>
+          <context context-type="linenumber">1084</context>
         </context-group>
       </trans-unit>
       <trans-unit id="SHOWCASE_STATS_FSB_CHART_POPULAR_MCP_LEGEND" datatype="html">
@@ -20863,7 +20971,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">熱門 MCP 客戶端</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">1053</context>
+          <context context-type="linenumber">1107</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.error.chartLibrary" datatype="html">
@@ -20871,7 +20979,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">無法載入圖表程式庫。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">1162</context>
+          <context context-type="linenumber">1216</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.error.chartRender" datatype="html">
@@ -20879,7 +20987,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">無法呈現所選圖表。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">1163</context>
+          <context context-type="linenumber">1217</context>
         </context-group>
       </trans-unit>
       <trans-unit id="support.depth.aria" datatype="html">
@@ -21329,54 +21437,6 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
           <context context-type="linenumber">169</context>
         </context-group>
-      </trans-unit>
-      <trans-unit id="privacy.session.receipts" datatype="html">
-        <source>Task reports include a random task ID, completion time, client, tool-use category and token totals. Usage covers the request through the final answer. FSB estimates totals when the client only exposes browser calls. We retain day-level receipts to replace estimates and erase them with the installation ID. Transcripts stay on the device.</source>
-        <target state="translated">任務報告包含隨機任務 ID、完成時間、用戶端、工具使用類別與權杖總數。用量涵蓋從使用者請求到最終回覆的全程。若用戶端只提供瀏覽器呼叫，FSB 會估算總數。我們保留精確到日期的紀錄以替換估計值，並可依安裝 ID 刪除這些紀錄。對話紀錄會留在裝置上。</target>
-      </trans-unit>
-      <trans-unit id="stats.session.since" datatype="html">
-        <source>Since</source>
-        <target state="translated">起始日期</target>
-      </trans-unit>
-      <trans-unit id="stats.session.estimated" datatype="html">
-        <source>Estimated</source>
-        <target state="translated">估計值</target>
-      </trans-unit>
-      <trans-unit id="stats.session.cached" datatype="html">
-        <source>Cache hits (known usage)</source>
-        <target state="translated">快取命中（已知用量）</target>
-      </trans-unit>
-      <trans-unit id="stats.session.awaiting" datatype="html">
-        <source>Awaiting session data</source>
-        <target state="translated">等候工作階段資料</target>
-      </trans-unit>
-      <trans-unit id="stats.session.total" datatype="html">
-        <source>Total</source>
-        <target state="translated">總計</target>
-      </trans-unit>
-      <trans-unit id="stats.session.exclusive" datatype="html">
-        <source>FSB-only</source>
-        <target state="translated">僅使用 FSB</target>
-      </trans-unit>
-      <trans-unit id="stats.session.mixed" datatype="html">
-        <source>Mixed</source>
-        <target state="translated">混合使用</target>
-      </trans-unit>
-      <trans-unit id="stats.session.unclassified" datatype="html">
-        <source>Unknown task type</source>
-        <target state="translated">未知任務類型</target>
-      </trans-unit>
-      <trans-unit id="stats.session.measured" datatype="html">
-        <source>Measured</source>
-        <target state="translated">實測值</target>
-      </trans-unit>
-      <trans-unit id="stats.session.day" datatype="html">
-        <source>Last 24 hours</source>
-        <target state="translated">過去 24 小時</target>
-      </trans-unit>
-      <trans-unit id="stats.session.cumulative" datatype="html">
-        <source>Since rollout</source>
-        <target state="translated">自推出以來</target>
       </trans-unit>
     </body>
   </file>
