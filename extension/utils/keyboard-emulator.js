@@ -416,6 +416,13 @@ class KeyboardEmulator {
           params.text = keyData.key;
         }
       }
+      // Enter carries its character too. Chrome submits a form implicitly, and
+      // breaks a line in a text area or an editable region, only for an Enter
+      // with text; without it the page sees the key but nothing happens. A
+      // shortcut such as Ctrl+Enter stays a bare key, as above.
+      if (type === 'keyDown' && keyData.key === 'Enter' && !hasShortcutModifier) {
+        params.text = '\r';
+      }
 
       commandSent = true;
       await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchKeyEvent', params);

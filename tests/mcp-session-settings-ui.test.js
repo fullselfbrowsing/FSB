@@ -41,7 +41,8 @@ check(options.includes("getElementById('fsbMcpSessionRecordingEnabled')"),
   'cacheElements wires the recording toggle');
 check(options.includes("getElementById('fsbMcpSessionRetentionDays')"),
   'cacheElements wires the retention input');
-check(/fsbMcpSessionRecordingEnabled\.checked\s*=\s*settings\.fsbMcpSessionRecordingEnabled\s*!==\s*false/.test(options),
+// A managed privacy preset overrides the stored replay preference when the form loads.
+check(/fsbMcpSessionRecordingEnabled\.checked\s*=\s*globalThis\.FsbEnterpriseMode\?\.current\?\.values\.fsbMcpSessionRecordingEnabled\s*\?\?\s*\(settings\.fsbMcpSessionRecordingEnabled !== false\)/.test(options),
   'loadSettings defaults the toggle on when the key is absent');
 check(/clampMcpSessionRetentionDays\(settings\.fsbMcpSessionRetentionDays\)/.test(options),
   'loadSettings clamps persisted retention before painting');

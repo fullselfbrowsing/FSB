@@ -1731,12 +1731,36 @@ class MCPBridgeClient {
       } catch (_error) { /* recording never gates routing */ }
     }
 
+    const accounting = globalThis.fsbTaskTokens;
+    let accountingCall;
+    let accountingResult;
+    const countCall = accounting && payload?.agentId && type.startsWith('mcp:') &&
+      !['mcp:task-accounting','mcp:start-visual-session','mcp:end-visual-session','mcp:get-task-snapshot'].includes(type);
+    if (countCall) {
+      const delegate = payload.accountingDelegation;
+      const explicit = delegate || payload.accountingTask;
+      const scope = delegate ? 'delegate:'+delegate : explicit ? 'client:'+explicit : 'agent:'+(payload.accountingAgent || payload.agentId);
+      const tool = payload.accountingTool || payload.tool || type.slice(4).replace(/-/g,'_');
+      const {agentId, accountingAgent, recordingRunId, recordingCallId, connectionId, ownershipToken,
+        recordingLeaseMs, visualSession, accountingTask, accountingCall:logicalCall, accountingDelegation, accountingTool, ...args} = payload;
+      accountingCall = await accounting.begin({scope, explicit:!!explicit, tool,
+        client:globalThis.resolveMcpClientLabel?.(payload), callId:logicalCall || recordingCallId || id,
+        args:payload.params ?? args, lease:recordingLeaseMs});
+    }
+    let dispatchError;
     try {
       const result = await this._routeMessage(type, payload || {}, id);
+      accountingResult = result;
       this._sendResult(id, { success: true, ...result });
     } catch (err) {
+      dispatchError = err;
       this._sendError(id, err.message || 'Unknown error');
     } finally {
+      globalThis.FsbFailureClassifier?.mcp(type, payload, accountingResult ?? dispatchError, !accountingResult && !!dispatchError);
+      if (accountingCall) {
+        const status = {complete_task:'completed',partial_task:'partial',fail_task:'failed'}[payload.tool];
+        await accounting.end(accountingCall,accountingResult,type === 'mcp:task-status' && !!status && accountingResult?.status === status);
+      }
       if (recordingIdentity && recorder && typeof recorder.endCall === 'function') {
         try { await recorder.endCall(recordingIdentity); } catch (_error) { /* recording never gates routing */ }
       }
@@ -1814,6 +1838,11 @@ class MCPBridgeClient {
 
       case 'mcp:end-visual-session':
         return this._handleEndVisualSession(payload);
+
+      case 'mcp:task-accounting':
+        await globalThis.fsbTaskTokens?.complete('client:'+payload.taskId,payload.taskType,payload.usage,
+          payload.includedChildren || []);
+        return {accepted:true};
 
       case 'mcp:task-status': {
         const taskParams = (payload.params && typeof payload.params === 'object')
@@ -1990,6 +2019,13 @@ class MCPBridgeClient {
     };
     const onDeliveryState = (state) => {
       if (settled) return;
+      // The action was delivered and its connection closed before an answer,
+      // as it does when the action navigates the page. The message carries
+      // the mark to runActionAcrossNavigation.
+      if (state === 'closed') {
+        message._fsbConnectionClosed = true;
+        return;
+      }
       dispatched = state === 'dispatching';
       // An undelivered attempt may retry only within the original delivery
       // window. A sheet that was dispatched gets its own execution budget.
@@ -2018,6 +2054,7 @@ class MCPBridgeClient {
           if (chrome.runtime.lastError) {
             const reason = chrome.runtime.lastError.message || '';
             if (message.action === 'executeAction' && !/receiving end does not exist|no tab with id/i.test(reason)) {
+              onDeliveryState('closed');
               resolve(uncertainResult());
               return;
             }
@@ -2066,9 +2103,17 @@ class MCPBridgeClient {
     if (resolved.success === false) {
       return resolved;
     }
+    // A JavaScript dialog blocks the page (utils/dialog-watch.js).
+    const dialogRefusal = globalThis.FsbDialogWatch?.refusal?.(resolved.tabId, 'get_dom_snapshot');
+    if (dialogRefusal) return dialogRefusal;
+    // The content script reads its limits from options. Without a caller
+    // value it keeps its own default.
+    const maxElements = Number(params.maxElements);
     const response = await this._sendToContentScript(resolved.tabId, {
       action: 'getDOM',
-      maxElements: payload.maxElements || 50,
+      ...(Number.isFinite(maxElements) && maxElements >= 1
+        ? { options: { maxElements: Math.min(Math.floor(maxElements), 2000) } }
+        : {}),
     });
     return response;
   }
@@ -2083,9 +2128,12 @@ class MCPBridgeClient {
     if (resolved.success === false) {
       return resolved;
     }
+    const dialogRefusal = globalThis.FsbDialogWatch?.refusal?.(resolved.tabId, 'read_page');
+    if (dialogRefusal) return dialogRefusal;
+    // The content script reads its flags from params.
     const response = await this._sendToContentScript(resolved.tabId, {
       action: 'readPage',
-      full: payload.full || false,
+      params: { full: params.full === true },
     });
     return response;
   }
@@ -2554,6 +2602,19 @@ class MCPBridgeClient {
       const fieldRefusal = await secretRegistry.attributeWriteRefusal(tabId, params.selector, params.attribute);
       if (fieldRefusal) return fieldRefusal;
     }
+    // A JavaScript dialog blocks its page (utils/dialog-watch.js). press_key
+    // Enter or Escape and press_enter answer it, insert_text fills a prompt
+    // and close_tab closes the tab; any other call is refused at once instead
+    // of waiting on the page.
+    const dialogWatch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
+    const dialogStep = dialogWatch && typeof dialogWatch.stepFor === 'function'
+      ? dialogWatch.stepFor(tabId, toolDef.name, params)
+      : null;
+    if (dialogStep && dialogStep.refusal) return scrubbed(dialogStep.refusal);
+    // A call that answers a dialog, or would have answered one the user
+    // closed meanwhile, never touches the page.
+    const answersDialog = !!(dialogStep
+      && (dialogStep.answer || dialogStep.alreadyClosed || typeof dialogStep.promptText === 'string'));
 
     // Phase 256 Plan 03 -- implicit visual-session lifecycle tick.
     // Runs AFTER resolveAgentTabOrError approves the tab + agent pairing
@@ -2575,7 +2636,7 @@ class MCPBridgeClient {
     // The wrapper short-circuits to executeFn() when either gate is off, so
     // adding this wrap is zero-overhead for read tools / opt-out tools / when
     // fsbChangeReportsEnabled is false.
-    const rawExecuteFn = async () => {
+    const routeAction = async () => {
       if (toolDef && toolDef._route === 'background') {
         return this._handleExecuteBackground(tab, payload, toolDef, routeParams);
       }
@@ -2592,12 +2653,48 @@ class MCPBridgeClient {
         return executeCDPToolDirect({ tool: toolDef._cdpVerb, params }, tabId);
       }
       // Default: send to content script (content-routed or unknown tools)
-      return this._sendToContentScript(tabId, {
+      const message = {
         action: 'executeAction',
         tool: payload.tool,
         params,
         source: 'mcp-manual',
-      });
+      };
+      const send = () => this._sendToContentScript(tabId, message);
+      // An action that navigates closes its connection before it can answer;
+      // the dispatcher then reports the navigation instead of an unknown outcome.
+      if (typeof globalThis !== 'undefined' && typeof globalThis.runActionAcrossNavigation === 'function') {
+        return globalThis.runActionAcrossNavigation({
+          toolName: payload.tool,
+          tabId,
+          execute: send,
+          connectionClosed: () => message._fsbConnectionClosed === true
+        });
+      }
+      return send();
+    };
+    // A dialog is answered here, so the call is recorded and its visual
+    // session ends like any other. An action ends as soon as it opens a
+    // dialog, which the call after it has to answer; close_tab closes a tab
+    // whose page asks "Leave site?", unless its own active-tab check refuses
+    // the close first. The navigation routes report a dialog that holds them
+    // on their own, as a navigation that has not happened.
+    const rawExecuteFn = async () => {
+      if (!dialogWatch) return routeAction();
+      if (answersDialog) return dialogWatch.carryOut(tabId, toolDef.name, dialogStep);
+      if (toolDef.name === 'close_tab') {
+        // The route closes the tab its params name. A legacy:* call resolves
+        // to the active tab but closes the one it names, so the dialog and the
+        // active-tab check are those of the tab closed. With none named the
+        // route refuses the call, and no dialog is answered.
+        const closeTabId = routeParams.tabId;
+        if (!Number.isFinite(closeTabId)) return routeAction();
+        const refuse = typeof globalThis !== 'undefined' && typeof globalThis.closeTabRefusal === 'function'
+          ? async () => globalThis.closeTabRefusal(closeTabId, await chrome.tabs.get(closeTabId), routeParams)
+          : null;
+        return dialogWatch.closing(closeTabId, routeAction, refuse);
+      }
+      if (['navigate', 'refresh', 'go_back', 'go_forward'].includes(toolDef.name)) return routeAction();
+      return dialogWatch.race(tabId, toolDef.name, routeAction);
     };
     const executeFn = async () => {
       const provenance = (typeof globalThis !== 'undefined')
@@ -2624,7 +2721,7 @@ class MCPBridgeClient {
     const recordTarget = await this._resolveMcpSessionRecordTarget(tabId);
 
     let actionResult;
-    if (typeof wrapWithChangeReport === 'function' && !usesDispatcherSyntheticChangeReport) {
+    if (typeof wrapWithChangeReport === 'function' && !usesDispatcherSyntheticChangeReport && !answersDialog) {
       actionResult = await wrapWithChangeReport({
         toolName: payload.tool,
         tabId,
@@ -3105,7 +3202,9 @@ class MCPBridgeClient {
       // never ask for a PIN in chat). A thrown error would reach the agent
       // as bare text, filed as some other failure.
       if (response && (response.errorCode === 'vault_sheet_open' || response.errorCode === 'capability_unavailable')) return response;
-      throw new Error(response?.error || 'Failed to start automation');
+      throw Object.assign(new Error(response?.error || 'Failed to start automation'), {
+        code: response?.errorCode || response?.code
+      });
     }
 
     const sessionId = response.sessionId;
@@ -3649,6 +3748,9 @@ class MCPBridgeClient {
     if (resolved.success === false) {
       return resolved;
     }
+    // A JavaScript dialog blocks the page, and the fill would wait on it.
+    const dialogRefusal = globalThis.FsbDialogWatch?.refusal?.(resolved.tabId, 'fill_credential');
+    if (dialogRefusal) return dialogRefusal;
     const itemId = typeof params.credentialId === 'string' && params.credentialId ? params.credentialId : undefined;
     const tabId = resolved.tabId;
     const client = await this._visualClientLabel(tabId);
@@ -3718,6 +3820,8 @@ class MCPBridgeClient {
     if (resolved.success === false) {
       return resolved;
     }
+    const dialogRefusal = globalThis.FsbDialogWatch?.refusal?.(resolved.tabId, 'use_payment_method');
+    if (dialogRefusal) return dialogRefusal;
     // FSB asks the user to approve the card fill before the card is read:
     // on the page under vaultProtocol 2 (with the vault PIN in the same
     // step when the vault is locked, and a choice of cards when none was

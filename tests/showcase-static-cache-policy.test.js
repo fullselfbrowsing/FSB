@@ -27,7 +27,7 @@ assert.strictEqual(at('de', 'media', 'Phosphor-ABCD1234.woff2'), FOREVER);
 assert.strictEqual(at('chunk-2oyssqcf.js'), REVALIDATE, 'lower-case hash');
 assert.strictEqual(at('chunk-2OYSSQC.js'), REVALIDATE, 'short hash');
 assert.strictEqual(at('assets', 'chunk-2OYSSQCF.js'), REVALIDATE, 'bundle name under assets/');
-assert.strictEqual(at('fr', 'main-EPPKJTE3.js'), REVALIDATE, 'directory that is not a locale');
+assert.strictEqual(at('it', 'main-EPPKJTE3.js'), REVALIDATE, 'directory that is not a locale');
 assert.strictEqual(at('assets', 'knowledge-graph.js'), REVALIDATE);
 assert.strictEqual(at('assets', 'media', 'x-ABCD1234.woff2'), ONE_WEEK, 'media/ outside the build root');
 

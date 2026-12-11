@@ -8,6 +8,8 @@ importScripts('utils/install-identity.js');
 // Browser capabilities (FsbPlatform). While caps.builtInAI is false, Chrome
 // runs MCP-only: no side panel, popup chat or built-in autopilot.
 importScripts('utils/platform-adapter.js');
+importScripts('utils/enterprise-mode.js');
+importScripts('shared/failure-diagnostics-schema.js', 'utils/failure-diagnostics.js', 'utils/failure-classifier.js');
 importScripts('config/config.js');
 importScripts('config/init-config.js');
 importScripts('config/secure-config.js');
@@ -32,7 +34,9 @@ importScripts('ai/tool-definitions.js');
 // All FSB-owned chrome.debugger consumers share a per-tab FIFO lease. The
 // capture engine is loaded before both MCP dispatch and autopilot execution.
 importScripts('utils/cdp-lease.js');
+importScripts('utils/visibility-lease.js');
 importScripts('utils/debugger-sessions.js');
+importScripts('utils/dialog-watch.js');
 importScripts('utils/screenshot-capture.js');
 importScripts('utils/mcp-visual-session.js');
 importScripts('utils/mcp-visual-session-lifecycle.js');
@@ -114,6 +118,7 @@ try { importScripts('utils/page-recording-store.js', 'utils/page-recorder-host.j
 // (collector reads the rows the recorder writes to fsbUsageData). The alarm
 // handler in chrome.alarms.onAlarm + the install_announce setTimeout in
 // chrome.runtime.onInstalled are wired below.
+try { importScripts('utils/session-token-model.js', 'utils/task-accounting-store.js', 'utils/session-accounting.js'); } catch (e) { console.error('[FSB] Task telemetry unavailable:', e.message); }
 try { importScripts('utils/telemetry-collector.js'); } catch (e) { console.error('[FSB] Failed to load telemetry-collector.js:', e.message); }
 importScripts('utils/analytics.js');
 importScripts('utils/keyboard-emulator.js');
@@ -705,125 +710,6 @@ try {
     chrome.debugger.onEvent.addListener(FsbNetworkCapture._onCdpEvent);
   }
 } catch (e) { console.error('[FSB] network-capture onEvent registration failed at startup:', e.message); }
-
-// Site-specific AI guidance modules
-importScripts('site-guides/index.js');
-
-// Category shared guidance
-importScripts('site-guides/ecommerce/_shared.js');
-importScripts('site-guides/social/_shared.js');
-importScripts('site-guides/finance/_shared.js');
-importScripts('site-guides/travel/_shared.js');
-importScripts('site-guides/email/_shared.js');
-importScripts('site-guides/coding/_shared.js');
-importScripts('site-guides/career/_shared.js');
-importScripts('site-guides/gaming/_shared.js');
-importScripts('site-guides/productivity/_shared.js');
-
-// Per-site guides: E-Commerce
-importScripts('site-guides/ecommerce/amazon.js');
-importScripts('site-guides/ecommerce/ebay.js');
-importScripts('site-guides/ecommerce/walmart.js');
-importScripts('site-guides/ecommerce/target.js');
-importScripts('site-guides/ecommerce/bestbuy.js');
-
-// Per-site guides: Social Media
-importScripts('site-guides/social/linkedin.js');
-importScripts('site-guides/social/twitter.js');
-importScripts('site-guides/social/facebook.js');
-importScripts('site-guides/social/reddit.js');
-importScripts('site-guides/social/instagram.js');
-importScripts('site-guides/social/youtube.js');
-
-// Per-site guides: Finance
-importScripts('site-guides/finance/yahoo-finance.js');
-importScripts('site-guides/finance/google-finance.js');
-importScripts('site-guides/finance/tradingview.js');
-importScripts('site-guides/finance/robinhood.js');
-importScripts('site-guides/finance/coinbase.js');
-importScripts('site-guides/finance/finviz.js');
-
-// Per-site guides: Travel
-importScripts('site-guides/travel/booking.js');
-importScripts('site-guides/travel/expedia.js');
-importScripts('site-guides/travel/airbnb.js');
-importScripts('site-guides/travel/kayak.js');
-importScripts('site-guides/travel/southwest.js');
-importScripts('site-guides/travel/united.js');
-importScripts('site-guides/travel/google-travel.js');
-
-// Per-site guides: Email
-importScripts('site-guides/email/gmail.js');
-importScripts('site-guides/email/outlook.js');
-importScripts('site-guides/email/yahoo-mail.js');
-
-// Per-site guides: Coding
-importScripts('site-guides/coding/leetcode.js');
-importScripts('site-guides/coding/hackerrank.js');
-importScripts('site-guides/coding/github.js');
-importScripts('site-guides/coding/codeforces.js');
-importScripts('site-guides/coding/geeksforgeeks.js');
-importScripts('site-guides/coding/stackoverflow.js');
-
-// Per-site guides: Career -- ATS base guides (load first)
-importScripts('site-guides/career/workday.js');
-importScripts('site-guides/career/greenhouse.js');
-importScripts('site-guides/career/lever.js');
-importScripts('site-guides/career/icims.js');
-importScripts('site-guides/career/taleo.js');
-// Third-party job boards
-importScripts('site-guides/career/indeed.js');
-importScripts('site-guides/career/glassdoor.js');
-importScripts('site-guides/career/builtin.js');
-// Per-company career guides (generated from research logs)
-importScripts('site-guides/career/amazon.js');
-importScripts('site-guides/career/amex.js');
-importScripts('site-guides/career/apple.js');
-importScripts('site-guides/career/att.js');
-importScripts('site-guides/career/bankofamerica.js');
-importScripts('site-guides/career/boeing.js');
-importScripts('site-guides/career/capitalone.js');
-importScripts('site-guides/career/citi.js');
-importScripts('site-guides/career/costco.js');
-importScripts('site-guides/career/cvshealth.js');
-importScripts('site-guides/career/deloitte.js');
-importScripts('site-guides/career/goldmansachs.js');
-importScripts('site-guides/career/google-careers.js');
-importScripts('site-guides/career/homedepot.js');
-importScripts('site-guides/career/ibm.js');
-importScripts('site-guides/career/jnj.js');
-importScripts('site-guides/career/jpmorganchase.js');
-importScripts('site-guides/career/lockheedmartin.js');
-importScripts('site-guides/career/lowes.js');
-importScripts('site-guides/career/mastercard.js');
-importScripts('site-guides/career/mckesson.js');
-importScripts('site-guides/career/meta.js');
-importScripts('site-guides/career/microsoft.js');
-importScripts('site-guides/career/morganstanley.js');
-importScripts('site-guides/career/mrcooper.js');
-importScripts('site-guides/career/nvidia.js');
-importScripts('site-guides/career/openai.js');
-importScripts('site-guides/career/oracle.js');
-importScripts('site-guides/career/pfizer.js');
-importScripts('site-guides/career/target.js');
-importScripts('site-guides/career/tesla.js');
-importScripts('site-guides/career/ti.js');
-importScripts('site-guides/career/unitedhealthgroup.js');
-importScripts('site-guides/career/verizon.js');
-importScripts('site-guides/career/visa.js');
-importScripts('site-guides/career/walmart.js');
-// Generic ATS fallback (MUST be last -- matches broad /careers/ and /jobs/ patterns)
-importScripts('site-guides/career/generic.js');
-
-// Per-site guides: Gaming
-importScripts('site-guides/gaming/steam.js');
-importScripts('site-guides/gaming/epic-games.js');
-importScripts('site-guides/gaming/gog.js');
-importScripts('site-guides/gaming/humble-bundle.js');
-
-// Per-site guides: Productivity
-importScripts('site-guides/productivity/google-sheets.js');
-importScripts('site-guides/productivity/google-docs.js');
 
 // Agent loop engine modules (Phase 181: re-enable modular agent loop per D-01, D-02)
 importScripts('ai/engine-config.js');
@@ -2833,6 +2719,12 @@ async function fsbSettleDelegationFromFinal(delegationId, finalResult, transport
         ...(answer === null ? {} : { answer })
       }
     });
+    if (code === 'completed' && globalThis.fsbTaskTokens) {
+      const provider = runContext.acceptedIdentity.providerId === 'claude-code' ? 'anthropic' : 'grok';
+      const usage = globalThis.fsbTaskTokens.normalize(provider, finalResult?.terminal?.payload?.usage);
+      await globalThis.fsbTaskTokens.complete('delegate:'+delegationId, snapshot.entries.some(entry => entry.tool?.status === 'running' && typeof entry.tool.name === 'string' &&
+        !/^(?:mcp__)?(?:plugin_fsb_fsb|fsb|user-fsb)__/.test(entry.tool.name)) ? 'mixed' : 'fsb_only', usage);
+    }
     fsbLogDelegationTerminalSettlement(delegationId, code, finalResult, runContext);
     if (code === 'agent_protocol_drift') {
       fsbReportAgentProtocolDriftOnce(delegationId, finalResult, runContext);
@@ -2993,6 +2885,8 @@ async function fsbDelegationStartCommand(request) {
             if (!startedRun || startedRun.ok !== true) {
               throw new Error('delegation controller rejected start');
             }
+            await globalThis.fsbTaskTokens?.openDelegation(started.delegationId,
+              echoedIdentity.providerId === 'claude-code' ? 'Claude' : 'Grok');
             fsbDelegationRunContexts.set(started.delegationId, runContext);
             if (originTabId !== null && globalThis.FsbDelegationTabSeed) {
               globalThis.FsbDelegationTabSeed.reserve({
@@ -10147,6 +10041,9 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
       globalThis.automationLogger?.debug('Controlled tab debugger initialization failed', { tabId, error: error.message });
     }
   }
+  // Agent activity keeps a controlled tab rendering in the background, and
+  // takes the visibility lease again after it lapsed.
+  if (globalThis.FsbVisibilityLease) await globalThis.FsbVisibilityLease.touch(tabId);
   // Capture URL before sending - used to detect if action triggered navigation
   let previousUrl = null;
   try {
@@ -10204,6 +10101,8 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
       // Only "no receiving end" or a tab Chrome cannot find proves non-delivery.
       if (message.action === 'executeAction' && messageDispatched
         && !/receiving end does not exist|no tab with id/i.test(error.message || '')) {
+        // The caller can then check whether the tab navigated.
+        options.onDeliveryState?.('closed');
         return {
           success: false,
           outcome: 'unknown',
@@ -12808,6 +12707,10 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       handleCDPMouseClick(request, sender, sendResponse);
       return true; // Will respond asynchronously
 
+    case 'cdpMouseMove':
+      handleCDPMouseMove(request, sender, sendResponse);
+      return true; // Will respond asynchronously
+
     case 'cdpMouseClickAndHold':
       handleCDPMouseClickAndHold(request, sender, sendResponse);
       return true; // Will respond asynchronously
@@ -13429,6 +13332,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
         // Clean up the session
         const session = activeSessions.get(sessionId);
         if (session) {
+          globalThis.FsbFailureClassifier?.missingContent();
           session.status = 'failed';
           const duration = Date.now() - session.startTime;
           automationLogger.logSessionEnd(sessionId, 'failed', 0, duration);
@@ -15143,6 +15047,68 @@ function checkAccumulatorRelevance(existingAccumulator, newTaskString) {
 // Multi-Site Orchestrator
 // Sequences company searches, handles failures/auth walls, dedup, final report
 // ============================================================================
+
+// Recognize employer lists in multi-company job searches.
+const CAREER_SITE_NAMES = [
+  "amazon", "american express", "apple", "at&t", "bank of america", "boeing", "builtin",
+  "capital one", "citi", "costco", "cvs health", "deloitte", "generic career / ats", "glassdoor",
+  "goldman sachs", "google careers", "greenhouse ats", "home depot", "ibm", "icims ats",
+  "indeed", "johnson & johnson", "jpmorgan chase", "lever ats", "lockheed martin", "lowe's",
+  "mastercard", "mckesson", "meta", "microsoft", "morgan stanley", "mr. cooper", "nvidia",
+  "openai", "oracle", "pfizer", "taleo ats", "target", "tesla", "texas instruments",
+  "unitedhealth group", "verizon", "visa", "walmart", "workday ats",
+];
+const CAREER_COMPANY_ALIASES = new Set([
+  "amex", "att", "boa", "bofa", "cap one", "cvs", "facebook", "goldman", "goog", "google", "gs",
+  "homedepot", "j&j", "jnj", "johnson and johnson", "jp morgan", "jp morgan chase", "jpm",
+  "jpmorgan", "lm", "lockheed", "lowes", "mr cooper", "mrcooper", "ms", "ti", "uhg",
+  "unitedhealth",
+]);
+
+function extractCompaniesFromTask(taskString) {
+  if (!taskString) return null;
+  const task = taskString.trim();
+  if (!task) return null;
+
+  // Extract the "at [company list]" portion from the end of the task string
+  const atMatch = task.match(/\bat\s+(.+?)$/i);
+  if (!atMatch) return null;
+
+  const companyPortion = atMatch[1];
+
+  // Split on comma-and, comma, or standalone "and"
+  const candidates = companyPortion
+    .split(/,\s*(?:and\s+)?|\s+and\s+/i)
+    .map(s => s.trim())
+    .filter(s => s.length > 0);
+
+  // Words that are NOT company names
+  const nonCompanyWords = [
+    'find', 'search', 'look', 'get', 'show', 'list', 'browse', 'check', 'view',
+    'software', 'engineering', 'tech', 'remote', 'senior', 'junior', 'lead',
+    'jobs', 'job', 'careers', 'career', 'openings', 'opening', 'positions',
+    'position', 'roles', 'role', 'internships', 'internship', 'hiring',
+    'the', 'this', 'that', 'their', 'a', 'an', 'all', 'any', 'some',
+    'new', 'best', 'top', 'open', 'available'
+  ];
+
+  // Filter out role keywords before matching employers
+  const validCompanies = candidates.filter(candidate => {
+    // Check if it's a non-company word
+    if (nonCompanyWords.includes(candidate.toLowerCase())) return false;
+
+    // Check if ALL words in the candidate are non-company words (multi-word phrases)
+    const words = candidate.toLowerCase().split(/\s+/);
+    if (words.every(w => nonCompanyWords.includes(w))) return false;
+
+    const name = candidate.toLowerCase();
+    return CAREER_COMPANY_ALIASES.has(name) ||
+      CAREER_SITE_NAMES.some(company => company.includes(name) || name.includes(company));
+  });
+
+  // Return array only if 2+ valid companies found
+  return validCompanies.length >= 2 ? validCompanies : null;
+}
 
 /**
  * Extract role/search keywords from a task string.
@@ -18777,7 +18743,7 @@ async function attachFsbDebugger(tabId, operation) {
 // Chrome's native input and a user's mouse share pointer capture. Let an
 // already-grabbed pill settle before sending the agent's gesture to the page.
 async function withPagePointerInput(tabId, verb, dispatch) {
-  const gestures = ['cdpMouseClick', 'cdpMouseClickAndHold', 'cdpMouseDrag', 'cdpMouseDragVariableSpeed',
+  const gestures = ['cdpMouseClick', 'cdpMouseMove', 'cdpMouseClickAndHold', 'cdpMouseDrag', 'cdpMouseDragVariableSpeed',
     'cdpMouseWheel', 'cdpClickAt', 'cdpDoubleClickAt', 'cdpClickAndHold', 'cdpDrag', 'cdpDragVariableSpeed', 'cdpScrollAt'];
   if (!tabId || !gestures.includes(verb)) return dispatch();
 
@@ -19039,6 +19005,9 @@ async function requireForegroundNativeInput(tabId) {
   // any. The caller's CDP attach fails and it falls back to DOM events, which
   // need no focus, so refusing here would only block that fallback.
   if (globalThis.FsbPlatform?.caps?.trustedInput === false) return;
+  // Under the visibility lease Chrome delivers native input to the tab where
+  // it is, and the user's own tab keeps the real focus.
+  if (globalThis.FsbVisibilityLease && await globalThis.FsbVisibilityLease.touch(tabId)) return;
   const tab = await chrome.tabs.get(tabId);
   const window = await chrome.windows.get(tab.windowId);
   if (!tab.active || !window.focused || window.state === 'minimized') {
@@ -19257,6 +19226,48 @@ async function handleCDPMouseClickUnlocked(request, sender, sendResponse) {
 
   } catch (error) {
     automationLogger.logActionExecution(null, 'cdpMouseClick', 'complete', { success: false, tabId, error: error.message });
+    if (debuggerAttached) {
+      try { await (globalThis.FsbDebuggerSessions || chrome.debugger).detach({ tabId }); } catch (_e) { /* ignore */ }
+    }
+    sendResponse(cdpFailureResult(error));
+  }
+}
+
+/**
+ * Move the mouse pointer to viewport coordinates with native input. The page's
+ * :hover state follows only real pointer input, so hover uses this.
+ * @param {Object} request - { x, y }
+ * @param {Object} sender - The message sender
+ * @param {Function} sendResponse - Function to send response
+ */
+async function handleCDPMouseMove(request, sender, sendResponse) {
+  return runLegacyCdpMessageWithLease(handleCDPMouseMoveUnlocked, request, sender, sendResponse);
+}
+
+async function handleCDPMouseMoveUnlocked(request, sender, sendResponse) {
+  const tabId = sender.tab?.id;
+  const { x, y } = request;
+
+  if (!tabId) {
+    sendResponse({ success: false, error: 'No tab ID available' });
+    return;
+  }
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    sendResponse({ success: false, error: 'x and y must be finite numbers' });
+    return;
+  }
+
+  let debuggerAttached = false;
+  try {
+    await attachFsbDebugger(tabId, 'cdpMouseMove');
+    debuggerAttached = true;
+    await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchMouseEvent', {
+      type: 'mouseMoved', x, y, button: 'none'
+    });
+    await (globalThis.FsbDebuggerSessions || chrome.debugger).detach({ tabId });
+    debuggerAttached = false;
+    sendResponse({ success: true, x, y });
+  } catch (error) {
     if (debuggerAttached) {
       try { await (globalThis.FsbDebuggerSessions || chrome.debugger).detach({ tabId }); } catch (_e) { /* ignore */ }
     }
@@ -20925,6 +20936,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   // try/catch wraps the flush -- a telemetry crash must NEVER kill the
   // alarm dispatcher (threat T-272-04).
   if (alarm && alarm.name === 'fsb-telemetry-beat') {
+    const diagnostics = globalThis.fsbFailureDiagnostics?.flush();
     setTimeout(function () {
       try {
         if (globalThis.fsbTelemetryCollector && typeof globalThis.fsbTelemetryCollector.flush === 'function') {
@@ -20932,7 +20944,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
         }
       } catch (_e) { /* swallow per defence in depth */ }
     }, Math.floor(Math.random() * 30000));
-    return;
+    return diagnostics;
   }
 
   // Quick 260728-k2v: toolbar icon watchdog. A worker killed mid-cycle leaves
@@ -21109,6 +21121,16 @@ async function fsbApplySidePanelAvailability() {
 }
 fsbApplySidePanelAvailability();
 
+async function seedUsageTelemetryIdentity() {
+  await globalThis.FsbEnterpriseMode.ready;
+  if (globalThis.FsbEnterpriseMode.current?.values.fsbTelemetryOptOut !== false) return;
+  try {
+    await globalThis.fsbInstallIdentity.getOrCreateInstallUuid();
+  } catch (error) {
+    console.error('[FSB Telemetry] Install UUID seed failed:', error.message);
+  }
+}
+
 // Set up side panel behavior
 chrome.runtime.onInstalled.addListener(async (details) => {
   automationLogger.logInit('extension', 'installed', { version: chrome.runtime.getManifest().version });
@@ -21120,18 +21142,8 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   // Fire-and-forget; the helper's try/catch handles all errors.
   ensureLatticeOffscreen();
 
-  // Phase 269 / IDENT-01, IDENT-02: lazy-mint or reuse the install UUID.
-  // Idempotent across both onInstalled and onStartup. Module guarantees no
-  // throw on storage error -- defensive try/catch logs only if a regression
-  // breaks that guarantee.
-  try {
-    const seededUuid = await globalThis.fsbInstallIdentity.getOrCreateInstallUuid();
-    if (seededUuid) {
-      console.log('[FSB Telemetry] Install UUID seeded');
-    }
-  } catch (e) {
-    console.error('[FSB Telemetry] Install UUID seed failed:', e && e.message);
-  }
+  void seedUsageTelemetryIdentity();
+  void globalThis.fsbTelemetryCollector?.scheduleInstallAnnouncement();
 
   // Phase 272 / BEAT-02: register the 5-minute telemetry beat alarm.
   // Idempotent -- chrome.alarms.create with the same name replaces, so this
@@ -21142,23 +21154,6 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   } catch (e) {
     console.error('[FSB Telemetry] alarm create failed:', e && e.message);
   }
-
-  // Phase 272 / BEAT-06: install_announce. 30s setTimeout (NOT a chrome.alarm
-  // -- the minimum alarm period is 30s but the 30s grace before announce is
-  // a one-shot per install, not a recurring beat). Enqueue + flush invokes
-  // the collector once. The collector's enqueue() resolves the partial input
-  // ({event_type:'install_announce'}) into the full 9-field payload, so we
-  // do NOT construct the shape here (keeps the static-grep gate meaningful).
-  setTimeout(async function () {
-    try {
-      if (globalThis.fsbTelemetryCollector
-          && typeof globalThis.fsbTelemetryCollector.enqueue === 'function'
-          && typeof globalThis.fsbTelemetryCollector.flush === 'function') {
-        await globalThis.fsbTelemetryCollector.enqueue({ event_type: 'install_announce' });
-        await globalThis.fsbTelemetryCollector.flush();
-      }
-    } catch (_e) { /* swallow per defence in depth */ }
-  }, 30000);
 
   // Load debug mode setting
   await loadDebugMode();
@@ -21192,16 +21187,7 @@ chrome.runtime.onStartup.addListener(async () => {
   initializeAnalytics();
   // Phase 6 Plan 06-02 (FINT-07): re-open offscreen Lattice host idempotently on SW wake.
   ensureLatticeOffscreen();
-  // Phase 269 / IDENT-01, IDENT-02: idempotent get-or-create on every SW wake.
-  // Returns the existing UUID after first install -- no re-mint.
-  try {
-    const seededUuid = await globalThis.fsbInstallIdentity.getOrCreateInstallUuid();
-    if (seededUuid) {
-      console.log('[FSB Telemetry] Install UUID seeded');
-    }
-  } catch (e) {
-    console.error('[FSB Telemetry] Install UUID seed failed:', e && e.message);
-  }
+  void seedUsageTelemetryIdentity();
   // Phase 272 / BEAT-02: idempotent alarm registration on every SW wake.
   // chrome.alarms.create with the same name replaces -- safe to call again.
   // This is the SW-eviction recovery path: if Chrome evicted the SW and the

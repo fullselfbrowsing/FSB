@@ -36,11 +36,7 @@ and can discard edits. Use a dedicated tab for that mode. Keep the browser runni
 the watched tab open for the life of the watcher. Leave it open for a requested ongoing
 watch, or stop a temporary watcher when its work is done.
 
-## Guides, spreadsheets and memory
-
-Use `get_site_guide` with a domain or app-specific path such as docs.google.com/spreadsheets.
-Inspect today's page before using a guide selector. CLI examples like "click e5" need
-translation into MCP tool arguments with a live selector or unique visible text.
+## Spreadsheets and memory
 
 For a Sheet, address the starting cell in A1 notation and supply CSV data to
 `fill_sheet`. Optional sheetName selects the sheet. Read back the range with

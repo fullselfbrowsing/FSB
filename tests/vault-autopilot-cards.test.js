@@ -87,7 +87,8 @@ const NEVER_IN_CHAT = 'Never ask for a password, PIN, one-time code or card numb
 // The non-trigger TOOL_REGISTRY hash pinned by tool-definitions-parity,
 // capability-autopilot-parity, capability-mcp-surface and recipe-schema-lock.
 // Rolled in 0.9.99: the drag, drag_variable_speed, client and task-outcome descriptions dropped CAPTCHA and retired visual-session wording.
-const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '172306938aa28968c5e6ace992011e2c53cc82694625969b2a8f3c576aa91846';
+// The site guide and memory descriptions now reflect the empty lookup.
+const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '5a568167503d9c1ec86c5448f71799ad40240103ae18375d6c2a25e588ae94d1';
 const TRIGGER_TOOL_NAMES = ['trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
 
 // A secret counts only where it stands on its own: random hex ids (request
@@ -1093,7 +1094,7 @@ async function translated() {
   for (const english of ['Saved cards are off', 'Turn on Enable Saved Payment Methods on the Vault page.', 'Enter your vault PIN to fill it',
     'Enter your vault PIN to see your saved cards']) {
     const key = copyKey(english);
-    const locales = ['en', 'es', 'de', 'pt_BR', 'id', 'ru', 'ja', 'ko', 'zh_CN', 'zh_TW'];
+    const locales = ['en', 'es', 'de', 'fr', 'pt_BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh_CN', 'zh_TW'];
     const messages = locales.map((locale) => JSON.parse(read('extension/_locales/' + locale + '/messages.json'))[key]);
     check(messages.every(Boolean) && EN[key].message === english && new Set(messages.map((m) => m.message)).size === locales.length,
       english + ': in all 8 catalogs, translated');

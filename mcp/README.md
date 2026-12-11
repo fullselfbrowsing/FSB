@@ -6,7 +6,7 @@
       <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/fsb-logo-dark.svg#still">
       <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/fsb-logo-light.svg#still">
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fsb-logo-dark.svg">
-      <img src="docs/assets/fsb-logo-light.svg" alt="FSB · Full Self Browsing" width="200" height="100">
+      <img src="docs/assets/fsb-logo-light.svg" alt="FSB · Full Self Browsing" width="360" height="100">
     </picture>
   </a>
   <p align="center">
@@ -36,7 +36,7 @@ The client’s model chooses the actions. This local Model Context Protocol serv
 
 ## Which model runs the task?
 
-For direct MCP use, the model already connected to Claude Code, Codex, Cursor, or your other client does the reasoning. It chooses each tool and can inspect the result before its next call. You can also explicitly delegate a whole task to the extension’s configured provider with `run_task`. FSB extension 0.9.99 runs MCP-only in Chrome, as the Safari build does, so for now the extension refuses `run_task` with `capability_unavailable` and your client drives the direct tools. [Release compatibility](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md)
+For direct MCP use, the model already connected to Claude Code, Codex, Cursor, or your other client does the reasoning. It chooses each tool and can inspect the result before its next call. You can also explicitly delegate a whole task to the extension’s configured provider with `run_task`. FSB extension 0.9.99 and later run MCP-only in Chrome, as the Safari build does, so for now the extension refuses `run_task` with `capability_unavailable` and your client drives the direct tools. [Release compatibility](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md)
 
 <a id="supported-clients"></a>
 <a id="openclaw"></a>
@@ -52,7 +52,7 @@ Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail
 
 <!-- install-picker:start -->
 <details open>
-<summary><strong>Choose your client</strong><br>
+<summary><strong>One command. Pick your agent.</strong><br>
   <picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-dark.svg#still">
     <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-light.svg#still">
@@ -62,7 +62,7 @@ Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail
     <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">
-    <img src="docs/assets/install-picker-compact-light.svg" alt="The install command cycles through Claude Code, Codex, and Cursor.">
+    <img src="docs/assets/install-picker-compact-light.svg" alt="The install command cycles through Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode, and Cline.">
   </picture>
 </summary>
 
@@ -184,7 +184,7 @@ The answer is **FSB Demo: AI Browser Automation in Chrome** and the [YouTube wat
 
 Start with `get_page_snapshot` and the task’s tab ID to see the page layout. Use `get_dom_snapshot` when you need a selector for a particular control. For text inside an element, use `get_text`. For a destination stored on a link, request its `href` with `get_attribute`. An element’s visible label and its destination can differ, as they do for the trailer’s **Watch on YouTube** link.
 
-A client that supports MCP resources can also read `fsb://site-guides` for guidance on familiar sites. [Resource and prompt directory](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md#resources-and-prompts)
+A client that supports MCP resources can also read `fsb://site-guides` as a reserved resource. It currently returns a null guide. [Resource and prompt directory](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md#resources-and-prompts)
 
 </details>
 
@@ -235,7 +235,7 @@ The browser bridge listens on port 7225. The optional local HTTP service exposes
 
 ## Tools
 
-Keep a task’s returned tab ID with its results. When another agent starts a task, it gets its own identity and can open its own tab. In a release with multi-browser routing, `list_browsers` shows the available browsers and profiles. Pass the returned browser name to `open_tab` to choose where the work takes place. The [compatibility guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) identifies which pair supports this.
+Keep a task’s returned tab ID with its results. When another agent starts a task, it gets its own identity and can open its own tab. `close_tab` refuses the active tab unless the call passes `allow_active: true`. In a release with multi-browser routing, `list_browsers` shows the available browsers and profiles. Pass the returned browser name to `open_tab` to choose where the work takes place. The [compatibility guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) identifies which pair supports this.
 
 Chrome pairing does not reserve the bridge for Chrome: Safari can stay connected alongside it. Use `list_browsers` and pass the selected `browser` to `open_tab` or `list_tabs`. Safari uses the ordinary browser automation channel; Chrome's pairing does not authorize Safari to make privileged reverse-channel agent requests. Existing Chrome pairings do not need to be reset.
 

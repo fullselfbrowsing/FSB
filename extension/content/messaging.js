@@ -47,6 +47,15 @@
       previousSessionToken !== nextSessionToken;
   }
 
+  // An action that failed because the hidden tab never rendered its target
+  // carries the note from accessibility.js. The code tells the MCP server to
+  // advise bringing the tab forward instead of reading the page again.
+  function hiddenTabCode(result) {
+    const note = FSB.HIDDEN_TAB_NOTE;
+    if (!note || !result || result.success !== false || result.errorCode || result.code) return null;
+    return String(result.error || '').includes(note) ? { errorCode: 'TAB_HIDDEN' } : null;
+  }
+
   // ============================================================================
   // IFRAME SUPPORT - Detect if running in iframe and manage cross-frame comms
   // ============================================================================
@@ -103,6 +112,63 @@
       // Fallback to simple frame identifier
       return `[data-fsb-frame="${frameId}"] >>> ${selector}`;
     }
+  }
+
+  // Frames whose content FSB does not read. The content scripts run in the
+  // top document only, so text and fields inside a frame are missing from
+  // read_page and the snapshots, and actions cannot reach them. Tracking
+  // pixels and hidden helper frames are not counted.
+  function skippedFrames() {
+    if (isInIframe) return null;
+    const frames = [];
+    let count = 0;
+    for (const frame of document.querySelectorAll('iframe, frame')) {
+      try {
+        if (FSB.isFsbElement && FSB.isFsbElement(frame)) continue;
+        const rect = frame.getBoundingClientRect();
+        if (rect.width < 20 || rect.height < 20) continue;
+        const style = getComputedStyle(frame);
+        if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) continue;
+      } catch (e) {
+        continue;
+      }
+      count++;
+      if (frames.length < 5) {
+        frames.push({
+          src: String(frame.getAttribute('src') || '').slice(0, 200),
+          title: String(frame.getAttribute('title') || frame.getAttribute('name') || '').slice(0, 80)
+        });
+      }
+    }
+    return count > 0 ? { count, frames } : null;
+  }
+
+  function skippedFramesNote(skipped) {
+    return skipped.count === 1
+      ? 'This page has 1 frame that FSB does not read: text and fields inside it are not included.'
+      : `This page has ${skipped.count} frames that FSB does not read: text and fields inside them are not included.`;
+  }
+
+  // An element an action could not find may sit inside a frame.
+  function frameNotFoundNote(result) {
+    if (!result || result.success !== false || !/not found/i.test(String(result.error || ''))) return null;
+    const skipped = skippedFrames();
+    if (!skipped) return null;
+    const error = String(result.error).trim();
+    return {
+      error: `${error}${/[.!?]$/.test(error) ? '' : '.'} The element may be inside a frame on this page, which FSB cannot reach.`,
+      framesSkipped: skipped
+    };
+  }
+
+  function withFramesNote(fields, notes) {
+    const skipped = skippedFrames();
+    if (skipped) {
+      fields.framesSkipped = skipped;
+      notes.push(skippedFramesNote(skipped));
+    }
+    if (notes.length > 0) fields.note = notes.join(' ');
+    return fields;
   }
 
   function fsbClassifyTriggerReadBlockedPage() {
@@ -898,17 +964,21 @@
               compressionRatio: (result.optimization?.compressionRatio * 100).toFixed(1) + '%'
             });
           }
-          sendResponse({ success: true, structuredDOM: result });
+          sendResponse({ success: true, structuredDOM: result, ...withFramesNote({}, []) });
           break;
 
         case 'getMarkdownSnapshot':
           const mdGuideSelectors = request.options?.guideSelectors || null;
           const mdStart = Date.now();
+          FSB.lastElementFilter = null;
           const mdResult = FSB.buildMarkdownSnapshot({
             guideSelectors: mdGuideSelectors,
             charBudget: request.options?.charBudget || 12000,
             maxElements: request.options?.maxElements || 80
           });
+          // Written by the element filter during the synchronous call above:
+          // how many elements qualified and how many the snapshot kept.
+          const mdFilter = FSB.lastElementFilter || null;
           const mdTime = Date.now() - mdStart;
           logger.logTiming(FSB.sessionId, 'DOM', 'buildMarkdownSnapshot', mdTime, {
             elements: mdResult.elementCount
@@ -917,7 +987,9 @@
             success: true,
             markdownSnapshot: mdResult.snapshot,
             refGeneration: mdResult.refGeneration,
-            elementCount: mdResult.elementCount
+            elementCount: mdResult.elementCount,
+            ...(mdFilter ? { truncated: mdFilter.total > mdFilter.kept, totalElements: mdFilter.total } : {}),
+            ...withFramesNote({}, [])
           });
           break;
 
@@ -1003,11 +1075,21 @@
             charCount: rpText.length,
             stabilityWaited: rpStabilityWaited
           });
+          // A default read covers the screen only. Say so when the page holds
+          // more than one screen, so a caller does not take it for the page.
+          const rpNotes = [];
+          const rpFields = {};
+          const rpPageHeight = Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0);
+          if (!rpFull && rpPageHeight > window.innerHeight + 1) {
+            rpFields.viewportOnly = true;
+            rpNotes.push('Only the part of the page on screen was read. Call read_page with full: true to read the whole page.');
+          }
           sendResponse({
             success: true,
             text: rpText || '[No readable text content on page]',
             charCount: rpText ? rpText.length : 0,
-            stabilityWaited: rpStabilityWaited
+            stabilityWaited: rpStabilityWaited,
+            ...withFramesNote(rpFields, rpNotes)
           });
           break;
 
@@ -1043,6 +1125,15 @@
             } catch (overlayError) {
               console.warn('[FSB] Progress overlay error (non-blocking):', overlayError.message);
             }
+          }
+
+          // Snapshot refs ("e12") reach here as `selector`: tool-calling models
+          // and MCP clients only have a selector parameter. No page element is
+          // named e12, so querying it as CSS can only fail; resolve it as a ref.
+          if (params && !params.ref && typeof params.selector === 'string'
+              && /^e\d+$/i.test(params.selector.trim())) {
+            params.ref = params.selector.trim().toLowerCase();
+            delete params.selector;
           }
 
           // COMPACT REF RESOLUTION
@@ -1158,6 +1249,8 @@
               } else {
                 sendResponse({
                   ...result,
+                  ...hiddenTabCode(result),
+                  ...frameNotFoundNote(result),
                   tool: tool,
                   executionTime: Date.now() - startTime
                 });

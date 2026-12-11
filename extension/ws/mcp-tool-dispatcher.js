@@ -130,8 +130,8 @@ const MCP_PHASE199_MESSAGE_ROUTES = {
   // FsbCapabilityRouter.invoke(...) -- the one engine both front doors hit (INV-02); the old
   // routerless body (getRecipeBySlug -> interpretRecipe -> executeBoundSpec) moved INTO the router's
   // T1b tier. The reroute is INTERNAL-ONLY: these wire names and handler bindings are byte-unchanged,
-  // so the frozen INV-01 registry hash never moves. Typed RECIPE_* reasons surface verbatim via the
-  // existing errors.ts /^RECIPE_.+$/ passthrough (no errors.ts edit).
+  // so the frozen INV-01 registry hash never moves. Typed RECIPE_* reasons surface verbatim, with a
+  // recovery hint (withRecipeRecoveryHint) that errors.ts shows as the next action.
   'mcp:capabilities-search': { routeFamily: 'capabilities', handler: handleCapabilitiesSearchMessageRoute },
   'mcp:capabilities-invoke': { routeFamily: 'capabilities', handler: handleCapabilitiesInvokeMessageRoute },
   // Phase 31 (DISC-01, D-01): the user-initiated, time-boxed discovery trigger. An
@@ -201,6 +201,28 @@ function vaultSheetRefusal(tabId, tool, readOnly) {
   const vaultFill = typeof globalThis !== 'undefined' ? globalThis.fsbVaultFill : null;
   if (!vaultFill || typeof vaultFill.sheetGuard !== 'function' || !Number.isFinite(tabId)) return null;
   return vaultFill.sheetGuard(tabId, tool, readOnly === true);
+}
+
+// While a JavaScript dialog blocks a tab's page, a call that reaches the page
+// would wait on it: the refusal (DIALOG_OPEN) from utils/dialog-watch.js, or
+// null.
+function dialogRefusal(tabId, tool) {
+  const watch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
+  if (!watch || typeof watch.refusal !== 'function' || !Number.isFinite(tabId)) return null;
+  return watch.refusal(tabId, tool);
+}
+
+// Watches a tab for a dialog while a navigation FSB started waits: opened
+// resolves with the dialog, until dispose().
+function watchTabDialogs(tabId) {
+  const watch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
+  if (!watch || !watch.onOpened || typeof watch.blockedNavigation !== 'function') return null;
+  let listener;
+  const opened = new Promise((resolve) => {
+    listener = (openedTabId, dialog) => { if (openedTabId === tabId) resolve(dialog); };
+    watch.onOpened.addListener(listener);
+  });
+  return { opened, dispose: () => watch.onOpened.removeListener(listener) };
 }
 
 // What a route returns leaves out every secret value FSB filled into a tab
@@ -1089,6 +1111,8 @@ async function handleCaptureScreenshotMessageRoute({ payload = {}, client = null
   // No picture of a tab where FSB's vault sheet is asking the user.
   const sheetRefusal = vaultSheetRefusal(resolved.tabId, 'capture_screenshot', true);
   if (sheetRefusal) return sheetRefusal;
+  const blockedByDialog = dialogRefusal(resolved.tabId, 'capture_screenshot');
+  if (blockedByDialog) return blockedByDialog;
 
   let tab;
   try {
@@ -1330,14 +1354,39 @@ function sanitizeTab(tab) {
   };
 }
 
+// Native input requires either a visibility lease or the active tab of the focused window.
+async function describeTabVisibility(tab) {
+  let foreground = false;
+  if (tab?.active && Number.isInteger(tab.windowId)) {
+    try {
+      const win = await chrome.windows.get(tab.windowId);
+      foreground = win.focused === true && typeof win.state === 'string' && win.state !== 'minimized';
+    } catch (_) { /* Window state can change while selecting a tab. */ }
+  }
+  const rendersInBackground = globalThis.FsbVisibilityLease?.isHeld?.(tab?.id) === true;
+  const described = { foreground, rendersInBackground };
+  if (!foreground && !rendersInBackground) {
+    described.note = tab?.active
+      ? 'Foreground access is unconfirmed. Use switch_tab with active:true for native input and capture.'
+      : 'This tab is in the background and its page is hidden: content that renders only while visible will be missing, and screenshots and native input need switch_tab with active:true.';
+  }
+  return described;
+}
+
 function sanitizeSingleTab(tool, tab, extra = {}) {
+  // A tab that is still loading keeps its destination in pendingUrl, while its
+  // url and title describe the page it is leaving (about:blank for a tab just
+  // opened). Such a tab reports the destination, no title, and that it is loading.
+  const loading = !!tab?.pendingUrl && tab.pendingUrl !== tab.url;
+  const url = loading ? tab.pendingUrl : (tab?.url || tab?.pendingUrl || '');
   return {
     success: true,
     tool,
     tabId: tab?.id ?? null,
-    url: tab?.url || '',
-    domain: getDomainFromUrl(tab?.url),
-    title: tab?.title || '',
+    url,
+    domain: getDomainFromUrl(url),
+    title: loading ? '' : (tab?.title || ''),
+    ...(loading ? { status: 'loading' } : {}),
     ...extra
   };
 }
@@ -1458,6 +1507,11 @@ async function navigateTabAndWaitForCommit(tabId, url) {
   });
   listen(chrome.tabs.onRemoved, removedId => {
     if (removedId === tabId) finish({ success: false, errorCode: 'navigation_failed', error: 'Tab closed during navigation' });
+  });
+  // "Leave site?" holds the navigation until it is answered, which FSB leaves
+  // to the agent (utils/dialog-watch.js).
+  listen(globalThis.FsbDialogWatch?.onOpened, (openedTabId, dialog) => {
+    if (openedTabId === tabId) finish(globalThis.FsbDialogWatch.blockedNavigation('navigate', tabId, dialog));
   });
   timer = setTimeout(() => finish({ success: false, errorCode: 'PAGE_UNRESPONSIVE',
     outcome: navigationRequested ? 'unknown' : 'failed', mayHaveExecuted: navigationRequested, retryable: false,
@@ -1588,6 +1642,94 @@ async function handleNavigateRoute({ params, client, tab }) {
   }
 }
 
+// go_back and go_forward wait this long for the tab to report the step;
+// refresh waits for the reloaded document as long as navigate waits for its
+// destination.
+const HISTORY_STEP_WAIT_MS = 2000;
+const RELOAD_COMMIT_WAIT_MS = 10000;
+
+function _stampAgentNavigation(tabId) {
+  try {
+    if (typeof globalThis !== 'undefined'
+        && globalThis.fsbAgentRegistryInstance
+        && typeof globalThis.fsbAgentRegistryInstance.stampAgentNavigation === 'function') {
+      globalThis.fsbAgentRegistryInstance.stampAgentNavigation(tabId);
+    }
+  } catch (_e) { /* best-effort */ }
+}
+
+// Runs in the page: one step through the tab's own history, when there is an
+// entry on that side. history.length counts the entries on both sides, so it
+// cannot tell the first or last entry by itself. The Navigation API lists
+// this frame's same-origin entries; when it lists every entry of the history,
+// its canGoBack and canGoForward are exact. With cross-origin or frame entries
+// it lists fewer, and a history of more than one entry takes the step as
+// before: history.back() at the first entry then does nothing, and the caller
+// reports a step the tab never confirmed.
+// Returns { length, stepped }.
+function _fsbHistoryStepInPage(step) {
+  const length = window.history.length;
+  let stepped = length > 1;
+  const nav = window.navigation;
+  if (nav && typeof nav.entries === 'function') {
+    try {
+      if (nav.entries().length === length) stepped = step < 0 ? nav.canGoBack === true : nav.canGoForward === true;
+    } catch (_) { /* history.length decides */ }
+  }
+  if (stepped) {
+    if (step < 0) window.history.back();
+    else window.history.forward();
+  }
+  return { length, stepped };
+}
+
+function _fsbPageAnswersInPage() {
+  return true;
+}
+
+// One step back or forward through a tab's history. Chrome's own Back and
+// Forward (tabs.goBack / goForward) pass over entries that were added without
+// a user gesture, which is how FSB's navigate and click add them: they refuse
+// when every entry on that side is such an entry, and otherwise jump past
+// them, so go_forward from a tab's first entry can land on its last page.
+// The step therefore goes through the debugger's list of the tab's entries
+// when FSB holds a session on the tab: exactly one entry, and the list says
+// exactly when there is none on that side. Without a session Chrome's own
+// Back or Forward runs, and where it refuses, history.back() or
+// history.forward() in the page takes the step.
+// Resolves to { moved: true } or { noEntry: true }.
+async function _stepThroughHistory(tool, tabId) {
+  const back = tool === 'go_back';
+  const sessions = globalThis.FsbDebuggerSessions;
+  if (sessions && typeof sessions.isReady === 'function' && sessions.isReady(tabId)
+      && chrome.debugger && typeof chrome.debugger.sendCommand === 'function') {
+    try {
+      const history = await chrome.debugger.sendCommand({ tabId }, 'Page.getNavigationHistory');
+      const entries = history && Array.isArray(history.entries) ? history.entries : null;
+      if (entries && Number.isInteger(history.currentIndex)) {
+        const target = entries[history.currentIndex + (back ? -1 : 1)];
+        if (!target) return { noEntry: true };
+        await chrome.debugger.sendCommand({ tabId }, 'Page.navigateToHistoryEntry', { entryId: target.id });
+        return { moved: true };
+      }
+    } catch (_) { /* Chrome's own Back and Forward below */ }
+  }
+  let refusal;
+  try {
+    await (back ? chrome.tabs.goBack(tabId) : chrome.tabs.goForward(tabId));
+    return { moved: true };
+  } catch (error) {
+    refusal = error;
+  }
+  _stampAgentNavigation(tabId);
+  const inPage = await _injectFn(tabId, _fsbHistoryStepInPage, [back ? -1 : 1]);
+  if (!inPage || typeof inPage.stepped !== 'boolean') {
+    const reason = refusal && refusal.message ? refusal.message : String(refusal);
+    throw new Error(`Chrome could not go ${back ? 'back' : 'forward'} in this tab (${reason}), and the page's own history could not be reached.`);
+  }
+  return inPage.stepped ? { moved: true } : { noEntry: true };
+}
+
 async function handleNavigationHistoryRoute({ tool, params, client }) {
   const { agentId } = params || {};
   // Phase 240: agentId now load-bearing for the bindTab D-08 site below.
@@ -1608,19 +1750,63 @@ async function handleNavigationHistoryRoute({ tool, params, client }) {
     // agent-tab-user-navigation emission within the 500ms window. The
     // auto_bookmark / reload transitionTypes both fall in
     // USER_INITIATED_TRANSITIONS and would otherwise trip a false positive.
+    _stampAgentNavigation(targetTabId);
+    // Watch from before the call: a step can commit before the call returns.
+    const watcher = watchTabCommits(targetTabId);
+    // "Leave site?" holds the step until it is answered, which FSB leaves to
+    // the agent (utils/dialog-watch.js); so does Page.navigateToHistoryEntry.
+    const dialogs = watchTabDialogs(targetTabId);
+    const unlessDialog = (work) => (dialogs
+      ? Promise.race([work, dialogs.opened.then((dialog) => ({ blockedByDialog: dialog }))])
+      : work);
+    const blockedBy = (value) => (value && typeof value === 'object' && value.blockedByDialog) || null;
+    let note = null;
     try {
-      if (typeof globalThis !== 'undefined'
-          && globalThis.fsbAgentRegistryInstance
-          && typeof globalThis.fsbAgentRegistryInstance.stampAgentNavigation === 'function') {
-        globalThis.fsbAgentRegistryInstance.stampAgentNavigation(targetTabId);
+      if (tool === 'refresh') {
+        // tabs.reload resolves once the reload is requested, before the page
+        // reloads, so the result waits for the new document.
+        const reloaded = await unlessDialog(chrome.tabs.reload(targetTabId).then(() => (watcher
+          ? watcher.waitFor((commit) => commit.newDocument, Date.now() + RELOAD_COMMIT_WAIT_MS, 0)
+          : true)));
+        if (blockedBy(reloaded)) return globalThis.FsbDialogWatch.blockedNavigation(tool, targetTabId, blockedBy(reloaded));
+        if (!reloaded) {
+          return {
+            success: false, errorCode: 'PAGE_UNRESPONSIVE', tool, tabId: targetTabId,
+            outcome: 'unknown', mayHaveExecuted: true, retryable: false,
+            error: 'The reload did not commit before its deadline. Use navigate or close_tab to recover the tab.'
+          };
+        }
+      } else {
+        const step = await unlessDialog(_stepThroughHistory(tool, targetTabId));
+        if (blockedBy(step)) return globalThis.FsbDialogWatch.blockedNavigation(tool, targetTabId, blockedBy(step));
+        if (step.noEntry) {
+          return {
+            success: false, errorCode: 'navigation_unavailable', tool, tabId: targetTabId,
+            error: tool === 'go_back'
+              ? "There is no earlier page in this tab's history."
+              : "There is no later page in this tab's history.",
+            recoveryHint: 'Use navigate with the URL of the page you want.'
+          };
+        }
+        const reported = watcher ? await unlessDialog(watcher.waitFor(() => true, Date.now() + HISTORY_STEP_WAIT_MS, 0)) : true;
+        if (blockedBy(reported)) return globalThis.FsbDialogWatch.blockedNavigation(tool, targetTabId, blockedBy(reported));
+        if (!reported) {
+          // No new document, fragment or history-state change. A page that
+          // still answers may have handled the step itself; one that does not
+          // answer is stuck.
+          if (await _injectFn(targetTabId, _fsbPageAnswersInPage, []) !== true) {
+            return {
+              success: false, errorCode: 'PAGE_UNRESPONSIVE', tool, tabId: targetTabId,
+              outcome: 'unknown', mayHaveExecuted: true, retryable: false,
+              error: 'The tab did not report the history step, and its page does not answer. Use navigate or close_tab to recover the tab.'
+            };
+          }
+          note = 'The tab did not report a history change within 2 seconds, though its page answers. Read the page to see where it is before acting on it.';
+        }
       }
-    } catch (_e) { /* best-effort */ }
-    if (tool === 'go_back') {
-      await chrome.tabs.goBack(targetTabId);
-    } else if (tool === 'go_forward') {
-      await chrome.tabs.goForward(targetTabId);
-    } else {
-      await chrome.tabs.reload(targetTabId);
+    } finally {
+      if (watcher) watcher.dispose();
+      if (dialogs) dialogs.dispose();
     }
 
     // Phase 240 D-08: bindTab on the navigated tab BEFORE returning success.
@@ -1636,11 +1822,12 @@ async function handleNavigationHistoryRoute({ tool, params, client }) {
         bindResult = null;
       }
     }
-    const response = { success: true, tool, tabId: targetTabId };
-    if (bindResult && bindResult.ownershipToken) {
-      response.ownershipToken = bindResult.ownershipToken;
-    }
-    return response;
+    // The page the tab shows now, as navigate reports it.
+    const tab = await _safeGetTab(targetTabId);
+    return sanitizeSingleTab(tool, tab || { id: targetTabId }, {
+      ...(bindResult && bindResult.ownershipToken ? { ownershipToken: bindResult.ownershipToken } : {}),
+      ...(note ? { note } : {})
+    });
   } catch (error) {
     return {
       success: false,
@@ -2078,11 +2265,13 @@ async function handleOpenTabRoute({ params }) {
     // is preserved byte-for-byte.
     const { tab, bindResult } = await createMcpControlledTab({ tool: 'open_tab', url: params.url || 'about:blank', active: params.active === true, agentId });
     if (bindResult?.success === false) return bindResult;
-    if (tab && Number.isFinite(tab.id)) await activateSidePanelAgentTab(agentId, tab.id);
+    if (Number.isFinite(tab?.id)) await activateSidePanelAgentTab(agentId, tab.id);
+    const current = await _safeGetTab(tab?.id);
     const extra = (bindResult && bindResult.ownershipToken)
       ? { ownershipToken: bindResult.ownershipToken }
       : {};
-    return attachOpenTabChangeReport(sanitizeSingleTab('open_tab', tab, extra), params);
+    const visibility = await describeTabVisibility(current || { id: tab?.id });
+    return attachOpenTabChangeReport(sanitizeSingleTab('open_tab', current || tab, { ...visibility, ...extra }), params);
   } catch (error) {
     return createMcpRouteError('open_tab', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) });
   }
@@ -2175,13 +2364,30 @@ async function handleSwitchTabRoute({ params }) {
     // agent did not ask for it. No-op for ordinary MCP clients.
     if (!forceForeground) await activateSidePanelAgentTab(agentId, params.tabId);
 
+    // The selected tab starts rendering now, not at its first action.
+    try { await globalThis.FsbDebuggerSessions?.retain?.(params.tabId); }
+    catch (_error) { /* the tab is driven hidden, as before */ }
+    tab = await chrome.tabs.get(params.tabId);
+
     const extra = (bindResult && bindResult.ownershipToken)
       ? { ownershipToken: bindResult.ownershipToken }
       : {};
-    return sanitizeSingleTab('switch_tab', tab, { tabId: params.tabId, previousTabId, ...extra });
+    return sanitizeSingleTab('switch_tab', tab, { tabId: params.tabId, previousTabId, ...await describeTabVisibility(tab), ...extra });
   } catch (error) {
     return createMcpRouteError('switch_tab', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error), tabId: params.tabId });
   }
+}
+
+// close_tab leaves the active tab alone unless the call says allow_active:true.
+// The refusal, or null when the close may go ahead. The bridge asks the same
+// before it answers a "Leave site?" dialog for the close (utils/dialog-watch.js).
+function closeTabRefusal(tabId, tab, params) {
+  if (!(tab && tab.active === true) || (params && params.allow_active === true)) return null;
+  return createMcpRouteError('close_tab', 'browser', 'Pass allow_active:true only if you intentionally want to close the active tab.', {
+    errorCode: 'active_tab_close_rejected',
+    tabId,
+    error: 'close_tab refused to close the active tab without allow_active:true'
+  });
 }
 
 async function handleCloseTabRoute({ params }) {
@@ -2193,13 +2399,8 @@ async function handleCloseTabRoute({ params }) {
   try {
     getChromeTabsApi();
     const tab = await chrome.tabs.get(tabId);
-    if (tab && tab.active === true && params.allow_active !== true) {
-      return createMcpRouteError('close_tab', 'browser', 'Pass allow_active:true only if you intentionally want to close the active tab.', {
-        errorCode: 'active_tab_close_rejected',
-        tabId,
-        error: 'close_tab refused to close the active tab without allow_active:true'
-      });
-    }
+    const refused = closeTabRefusal(tabId, tab, params);
+    if (refused) return refused;
 
     await chrome.tabs.remove(tabId);
     if (typeof globalThis !== 'undefined'
@@ -2846,6 +3047,7 @@ async function handleAgentRegisterRoute({ payload, client, bindRegisteredAgent, 
         rolledBack
       };
     }
+    await globalThis.fsbTaskTokens?.openDelegation(delegationId,'unknown',agentId);
     fsbDelegatedAgentIds.add(agentId);
     console.log('[FSB MCP Dispatcher] delegated agent tracked ' + String(agentId).slice(0, 12));
     while (fsbDelegatedAgentIds.size > FSB_DELEGATED_AGENT_LIMIT) {
@@ -3069,6 +3271,8 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
       error: 'Active tab is restricted'
     });
   }
+  const blockedByDialog = dialogRefusal(resolved.tabId, 'get_page_snapshot');
+  if (blockedByDialog) return blockedByDialog;
 
   const charBudget = boundedPositiveInt(payload?.charBudget, 12000, 32000);
   const maxElements = boundedPositiveInt(payload?.maxElements, 80, 250);
@@ -3096,11 +3300,24 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
       options: { charBudget, maxElements }
     });
     if (response && response.success && response.markdownSnapshot) {
+      const elementCount = response.elementCount || 0;
+      // The snapshot keeps a fixed number of elements. When the page has
+      // more, say so and how to reach the rest; the tool has no parameter
+      // that raises the limit.
+      const notes = [];
+      if (response.truncated === true) {
+        notes.push(`The snapshot lists ${elementCount} of the ${response.totalElements} interactive elements on the page. To reach the rest, scroll and take another snapshot, or use CSS selectors.`);
+      }
+      if (typeof response.note === 'string' && response.note) notes.push(response.note);
       return {
         success: true,
         tool: 'get_page_snapshot',
         snapshot: response.markdownSnapshot,
-        elementCount: response.elementCount || 0,
+        elementCount,
+        ...(typeof response.truncated === 'boolean' ? { truncated: response.truncated } : {}),
+        ...(typeof response.totalElements === 'number' ? { totalElements: response.totalElements } : {}),
+        ...(response.framesSkipped ? { framesSkipped: response.framesSkipped } : {}),
+        ...(notes.length > 0 ? { note: notes.join(' ') } : {}),
         url: tab.url || '',
         tabId: resolved.tabId
       };
@@ -3115,18 +3332,8 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
   }
 }
 
-async function handleGetSiteGuidesRoute({ payload }) {
-  const task = payload.task || payload.query || '';
-  const url = payload.url || payload.domain || '';
-  let guide = null;
-
-  if (task && typeof getGuideForTask === 'function') {
-    guide = getGuideForTask(task, url);
-  } else if (url && typeof getGuideForUrl === 'function') {
-    guide = getGuideForUrl(url);
-  }
-
-  return { success: true, guide: guide || null };
+async function handleGetSiteGuidesRoute() {
+  return { success: true, guide: null };
 }
 
 async function handleGetDiagnosticsMessageRoute() {
@@ -3356,6 +3563,10 @@ const SETTING_RECOVERY_HINTS = Object.freeze({
   default: 'Call settings with only a key to see its type and allowed values, or with no arguments to list every setting.'
 });
 
+// A setting only the built-in AI reads, in a version that runs without it.
+// Neither updating FSB nor the Control Panel, which greys it out, changes it.
+const SETTING_BUILT_IN_AI_OFF_HINT = 'Leave it as it is: the MCP browser tools do not use it.';
+
 // Same sentence as the schema's unknown-key failure.
 const SETTING_UNKNOWN_KEY_ERROR = 'Unknown setting key. Call settings with no arguments to list keys.';
 
@@ -3477,18 +3688,33 @@ async function handleGetSettingsMessageRoute({ payload } = {}) {
       return _settingsFailure('SETTING_UNKNOWN_KEY', SETTING_UNKNOWN_KEY_ERROR, { key: schema.safeKeyLabel(key) });
     }
     const stored = await _readSettingsStorage(schema.keys());
-    if (key === undefined) {
-      const ctx = await _buildSettingsContext(schema, stored, null);
-      return Object.assign({ success: true }, schema.projectAll(stored, ctx));
-    }
     const provider = key === 'modelName' ? _settingsCurrentProvider(schema, stored) : '';
     const hosted = provider !== '' && _isHostedSettingsProvider(schema, provider);
     const ctx = await _buildSettingsContext(schema, stored, hosted ? provider : null);
+    const enterprise = globalThis.FsbEnterpriseMode;
+    if (enterprise) await enterprise.ready;
+    const locked = enterprise?.current.enabled ? enterprise.forced : null;
+    if (locked) Object.assign(stored, locked);
+    // Report the same effective preference the collector enforces. The MCP
+    // write path still lets a caller opt out while the master switch is off.
+    if (enterprise?.current?.values?.fsbFailureDiagnosticsOptOut !== false ||
+        globalThis.navigator?.globalPrivacyControl === true) {
+      stored.fsbFailureDiagnosticsOptOut = true;
+    }
+    if (key === undefined) {
+      const result = schema.projectAll(stored, ctx);
+      if (locked) result.readOnly = [...new Set([...result.readOnly, ...Object.keys(locked)])];
+      return Object.assign({ success: true }, result);
+    }
     const described = schema.describe(key, stored, ctx);
     if (!described) {
       return _settingsFailure('SETTING_UNKNOWN_KEY', SETTING_UNKNOWN_KEY_ERROR, { key: schema.safeKeyLabel(key) });
     }
     const reply = Object.assign({ success: true }, described);
+    if (locked && Object.hasOwn(locked, key)) {
+      reply.writable = false;
+      delete reply.values;
+    }
     if (key === 'modelName' && hosted) {
       const cap = Number.isInteger(schema.MODEL_LIST_CAP) ? schema.MODEL_LIST_CAP : 25;
       reply.values = schema.knownModelIds(provider, ctx.discoveredModelIds).slice(0, cap);
@@ -3550,12 +3776,27 @@ async function handleSetSettingMessageRoute({ payload, client } = {}) {
       if (globalThis.FsbPlatform?.isUnavailableSetting?.(key)) {
         return refuse('SETTING_UNSUPPORTED', globalThis.FsbPlatform?.id === 'safari'
           ? 'Built-in AI settings are disabled in Safari.'
-          : 'Built-in AI settings are off in this version of FSB.', { key });
+          : `${key} belongs to FSB's built-in AI, which this version runs without, so it is read-only.`,
+          { key, recoveryHint: SETTING_BUILT_IN_AI_OFF_HINT });
       }
       const stored = await _readSettingsStorage(schema.keys());
       const provider = key === 'modelName' ? _settingsCurrentProvider(schema, stored) : '';
       const ctx = await _buildSettingsContext(schema, stored,
         provider !== '' && _isHostedSettingsProvider(schema, provider) ? provider : null);
+      const enterprise = globalThis.FsbEnterpriseMode;
+      if (enterprise) await enterprise.ready;
+      if (key === 'fsbEnterpriseMode') {
+        return refuse('SETTING_PROTECTED_KEY', 'Only the employee or Chrome managed policy can change Enterprise mode.', {
+          key, recoveryHint: 'Open Advanced settings or contact your administrator.'
+        });
+      }
+      if (enterprise?.current.enabled && typeof key === 'string' && Object.hasOwn(enterprise.forced, key)) {
+        return refuse('SETTING_ENTERPRISE_MODE', 'Enterprise mode controls this setting.', {
+          key, recoveryHint: enterprise.current.managed
+            ? 'Your organization manages Enterprise mode. Contact your administrator.'
+            : 'Change Enterprise mode in Advanced settings.'
+        });
+      }
       const plan = schema.planWrite(key, request.value, stored, ctx);
       if (!plan || plan.ok !== true) {
         const code = plan && typeof plan.code === 'string' ? plan.code : 'SETTING_REQUEST_INVALID';
@@ -3626,6 +3867,73 @@ async function handleSearchMemoryMessageRoute({ payload }) {
   };
 }
 
+// The next action each RECIPE_* refusal from search_capabilities and
+// invoke_capability carries. mcp/src/errors.ts shows a result's recoveryHint
+// and keeps no table of its own. The code, error and reason stay as the
+// capability engine wrote them.
+const RECIPE_DOM_TOOLS = 'the DOM tools (read_page, click, type_text)';
+const RECIPE_RECOVERY_HINTS = Object.freeze({
+  RECIPE_NOT_FOUND: `No capability with this slug runs on the tab's site. Call search_capabilities on the tab to list the ones that do, or use ${RECIPE_DOM_TOOLS}.`,
+  RECIPE_CONSENT_REQUIRED: `FSB could not confirm that capability calls are allowed on this site. Use ${RECIPE_DOM_TOOLS}.`,
+  RECIPE_CONSENT_MUTATING_REQUIRED: `This capability changes data on a sensitive site, and writes there need the user's approval in the FSB Control Panel, under Advanced Settings, Consent & Audit. Until then, use ${RECIPE_DOM_TOOLS}.`,
+  RECIPE_CONSENT_BLOCKED: `FSB does not run capabilities on this site. Use ${RECIPE_DOM_TOOLS}.`,
+  RECIPE_LEARN_PENDING: `FSB has not learned this capability yet. Use ${RECIPE_DOM_TOOLS} for this task.`,
+  RECIPE_DOM_FALLBACK_PENDING: `This capability cannot run as a direct call here. Continue the task with ${RECIPE_DOM_TOOLS}.`,
+  RECIPE_SCHEMA_INVALID: `Check the params against the capability's search_capabilities hit, then call again. If they match, use ${RECIPE_DOM_TOOLS}.`,
+  default: `Call search_capabilities on the tab to see what runs there, or use ${RECIPE_DOM_TOOLS}.`
+});
+
+// An origin as a refusal names it, capped so an odd URL cannot swell it.
+function _recipeSite(origin) {
+  return typeof origin === 'string' && origin ? origin.slice(0, 200) : '';
+}
+
+// The two capability tools refuse an origin hint that is not the tab's own
+// site. The code and reason stay; the hint names both sites.
+function _capabilityOriginHintMismatch(tool, suppliedOrigin, tabOrigin) {
+  const supplied = _recipeSite(suppliedOrigin);
+  const tabSite = _recipeSite(tabOrigin);
+  const recoveryHint = tool === 'search_capabilities'
+    ? `The tab is on ${tabSite}, not ${supplied}. Leave origin out to search the tab's site, or open a tab on ${supplied} with open_tab and pass its tab_id.`
+    : `The tab is on ${tabSite}, not ${supplied}. Leave origin out, or open a tab on ${supplied} with open_tab and call invoke_capability with its tab_id.`;
+  return createMcpRouteError(tool, 'capabilities', recoveryHint, {
+    errorCode: 'RECIPE_CONSENT_REQUIRED',
+    error: 'RECIPE_CONSENT_REQUIRED',
+    reason: 'supplied origin does not match the target tab origin'
+  });
+}
+
+// A RECIPE_* refusal with the hint its code calls for. A hint the engine
+// already wrote is kept, and every other result passes through unchanged.
+function withRecipeRecoveryHint(result) {
+  if (!result || typeof result !== 'object' || result.success !== false) return result;
+  const code = typeof result.code === 'string' ? result.code
+    : (typeof result.errorCode === 'string' ? result.errorCode : '');
+  if (code.indexOf('RECIPE_') !== 0) return result;
+  if (typeof result.recoveryHint === 'string' && result.recoveryHint.trim()) return result;
+  let recoveryHint;
+  if (code === 'RECIPE_ORIGIN_MISMATCH') {
+    const capabilitySite = _recipeSite(result.origin);
+    const tabSite = _recipeSite(result.tabOrigin);
+    recoveryHint = capabilitySite
+      ? `This capability runs on ${capabilitySite}${tabSite && tabSite !== capabilitySite ? `, and the tab is on ${tabSite}` : ''}. Open a tab on ${capabilitySite} with open_tab, then call invoke_capability with its tab_id.`
+      : 'The capability and the tab are on different sites. Open a tab on the capability\'s site with open_tab, then call invoke_capability with its tab_id.';
+  } else if (code === 'RECIPE_CONSENT_REQUIRED' && !result.reason) {
+    // With a reason, FSB's own consent check failed; the table covers that.
+    const site = _recipeSite(result.origin);
+    recoveryHint = site
+      ? `Capability calls on ${site} need the user's consent. The user can give it in the FSB Control Panel, under Advanced Settings, Consent & Audit. Until then, use ${RECIPE_DOM_TOOLS}.`
+      : 'Capabilities run only on a tab with a website open. Open the capability\'s site with open_tab, then call invoke_capability with its tab_id.';
+  } else if (code === 'RECIPE_LEARN_PENDING' && typeof result.message === 'string' && result.message.trim()) {
+    recoveryHint = `${result.message.trim()} Until then, use ${RECIPE_DOM_TOOLS}.`;
+  } else {
+    recoveryHint = Object.prototype.hasOwnProperty.call(RECIPE_RECOVERY_HINTS, code)
+      ? RECIPE_RECOVERY_HINTS[code]
+      : RECIPE_RECOVERY_HINTS.default;
+  }
+  return { ...result, recoveryHint };
+}
+
 // Phase 28 SURF-01: read-only capability search. Non-legacy MCP agents resolve
 // the owned tab before origin biasing (D-11); payload.origin is only an expected
 // origin hint on that path. Legacy/missing-agent callers keep active-tab/origin-
@@ -3677,11 +3985,7 @@ async function handleCapabilitiesSearchMessageRoute({ payload, client }) {
       ownedOrigin = null;
     }
     if (payload.origin && ownedOrigin && payload.origin !== ownedOrigin) {
-      return createMcpRouteError('search_capabilities', 'capabilities', MCP_ROUTE_RECOVERY_HINT, {
-        errorCode: 'RECIPE_CONSENT_REQUIRED',
-        error: 'RECIPE_CONSENT_REQUIRED',
-        reason: 'supplied origin does not match the target tab origin'
-      });
+      return _capabilityOriginHintMismatch('search_capabilities', payload.origin, ownedOrigin);
     }
   }
   const topN = boundedPositiveInt(payload.topN, 5, 5);
@@ -3701,8 +4005,8 @@ async function handleCapabilitiesSearchMessageRoute({ payload, client }) {
 // only accepted as a matching hint. The router routes but never re-targets -- the
 // two-point origin-pin still holds downstream in executeBoundSpec. Typed RECIPE_*
 // fall-through reasons (RECIPE_NOT_FOUND / RECIPE_LEARN_PENDING /
-// RECIPE_DOM_FALLBACK_PENDING) surface verbatim via the existing errors.ts
-// /^RECIPE_.+$/ passthrough (no errors.ts edit). The reroute is internal-only --
+// RECIPE_DOM_FALLBACK_PENDING) surface verbatim, with the recovery hint
+// withRecipeRecoveryHint adds for errors.ts to show. The reroute is internal-only --
 // there is no second invoke path (INV-02).
 async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
   if (typeof FsbCapabilityRouter === 'undefined' || typeof FsbCapabilityRouter.invoke !== 'function') {
@@ -3768,17 +4072,15 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
     configurable: true
   });
   if (payload.origin && origin && payload.origin !== origin) {
-    return createMcpRouteError('invoke_capability', 'capabilities', MCP_ROUTE_RECOVERY_HINT, {
-      errorCode: 'RECIPE_CONSENT_REQUIRED',
-      error: 'RECIPE_CONSENT_REQUIRED',
-      reason: 'supplied origin does not match the target tab origin'
-    });
+    return _capabilityOriginHintMismatch('invoke_capability', payload.origin, origin);
   }
   // A capability that writes acts as the user on the tab; only one that
   // reads may run while FSB's vault sheet asks there.
   const sheetRefusal = vaultSheetRefusal(tabId, 'invoke_capability',
     replayCatalogEntry?.descriptor?.sideEffectClass === 'read');
   if (sheetRefusal) return sheetRefusal;
+  const blockedByDialog = dialogRefusal(tabId, 'invoke_capability');
+  if (blockedByDialog) return blockedByDialog;
   // Capability-call overlay treatment: emit a distinct "calling" status
   // before dispatch and a "guarded" status on a typed pending/blocked
   // result, so the on-page overlay shows something other than the generic
@@ -3842,7 +4144,7 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
     }
   }
 
-  return invokeResult;
+  return withRecipeRecoveryHint(invokeResult);
 }
 
 // Phase 31 DISC-01 / D-01: the user-initiated, time-boxed discovery trigger. This
@@ -4465,6 +4767,25 @@ async function _injectFn(tabId, func, args) {
   }
 }
 
+// The change report of an action that opened a JavaScript dialog, which keeps
+// the page from being read until it is answered.
+function _dialogChangeReport(url, dialog) {
+  return {
+    url: { before: url || null, after: url || null, changed: false },
+    title_changed: false,
+    dialogs_opened: [{ type: dialog.type, text: dialog.message }],
+    nodes_added: [],
+    nodes_removed: [],
+    attrs_changed: [],
+    inputs_changed: {},
+    focus_shift: null,
+    mutation_count: 0,
+    settle_ms: 0,
+    truncated: false,
+    partial: true
+  };
+}
+
 async function _safeGetTabUrl(tabId) {
   try {
     if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.get !== 'function') return null;
@@ -4507,6 +4828,11 @@ async function wrapWithChangeReport(ctx) {
       ['navigate', 'close_tab', 'refresh', 'go_back', 'go_forward', 'open_tab', 'switch_tab'].includes(toolName)) {
     return execute();
   }
+  // A JavaScript dialog blocks the page, so nothing can be injected there
+  // until it is answered (utils/dialog-watch.js).
+  const dialogWatch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
+  const openDialog = () => (dialogWatch && typeof dialogWatch.current === 'function' ? dialogWatch.current(tabId) : null);
+  if (openDialog()) return execute();
 
   // Begin harvest. If injection fails (cross-origin start, restricted page,
   // missing chrome.scripting), skip wrap and run action without change_report.
@@ -4526,6 +4852,15 @@ async function wrapWithChangeReport(ctx) {
   } catch (err) {
     // Surface the error; harvest cleanup happens below.
     response = { success: false, error: err && err.message ? err.message : String(err) };
+  }
+
+  // The action opened a dialog: report it and leave the page alone. A started
+  // harvest stops once the dialog is answered.
+  const dialog = openDialog();
+  if (dialog) {
+    if (startedHarvest) _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken]);
+    if (response && typeof response === 'object') response.change_report = _dialogChangeReport(beforeUrl, dialog);
+    return response;
   }
 
   if (!startedHarvest) return response;
@@ -4597,6 +4932,201 @@ async function wrapWithChangeReport(ctx) {
   return response;
 }
 
+// =============================================================================
+// Actions answered by the navigation they start
+// =============================================================================
+//
+// An action that navigates the tab (a click on a link, Enter in a search box)
+// unloads the page before its content script can answer, and the message
+// connection closes. On its own a closed connection is an unknown outcome.
+// When the tab also navigated after the action was sent (its URL changed, or
+// its main frame committed a new document), the action is reported as a
+// success that navigated, with the tab's new URL and title.
+//
+// Nothing waits unless the connection closed, and then only while a commit is
+// due: a navigation is pending, or the main frame already holds a new document
+// whose commit has not been reported yet. That wait ends with the commit or
+// after ACTION_NAVIGATION_WAIT_MS. The unknown outcome is returned unchanged
+// when the tab shows no navigation, when none commits in that time, and when
+// the tab was already navigating as the action was sent, since that navigation
+// is not the action's. Reads and sheet fills are never rewritten: their answer
+// is their product, which a navigation cannot stand in for.
+
+const ACTION_NAVIGATION_WAIT_MS = 1000;
+
+// Records the main-frame navigations of one tab from the moment it is called,
+// so one that lands before the caller looks is not missed. New documents,
+// fragment changes and history-state changes all count; with
+// newDocumentsOnly, only new documents do. Null where the browser offers no
+// navigation events.
+function watchTabCommits(tabId, options) {
+  const events = (typeof chrome !== 'undefined' && chrome.webNavigation) ? chrome.webNavigation : null;
+  if (!Number.isFinite(tabId) || !events || !events.onCommitted
+      || typeof events.onCommitted.addListener !== 'function') return null;
+  const newDocumentsOnly = !!(options && options.newDocumentsOnly === true);
+  const commits = [];
+  const listeners = [];
+  let seq = 0;
+  let wake = null;
+  let disposed = false;
+  const record = (details, newDocument) => {
+    if (!details || details.tabId !== tabId || details.frameId !== 0) return;
+    commits.push({ seq: ++seq, url: typeof details.url === 'string' ? details.url : '', newDocument });
+    if (commits.length > 8) commits.shift();
+    if (wake) wake();
+  };
+  const listen = (event, listener) => {
+    if (!event || typeof event.addListener !== 'function') return;
+    try { event.addListener(listener); listeners.push([event, listener]); } catch (_) { /* best-effort */ }
+  };
+  listen(events.onCommitted, (details) => record(details, true));
+  if (!newDocumentsOnly) {
+    listen(events.onReferenceFragmentUpdated, (details) => record(details, false));
+    listen(events.onHistoryStateUpdated, (details) => record(details, false));
+  }
+  const find = (accept, afterSeq) => {
+    for (const commit of commits) {
+      if (commit.seq > afterSeq && accept(commit)) return commit;
+    }
+    return null;
+  };
+  return {
+    lastSeq() {
+      return commits.length > 0 ? commits[commits.length - 1].seq : 0;
+    },
+    // The first navigation after afterSeq that accept() takes, or null at the
+    // deadline or once the watcher is disposed.
+    async waitFor(accept, deadline, afterSeq) {
+      const take = typeof accept === 'function' ? accept : () => true;
+      for (;;) {
+        const hit = find(take, afterSeq || 0);
+        if (hit) return hit;
+        const remaining = deadline - Date.now();
+        if (disposed || remaining <= 0) return null;
+        await new Promise((resolve) => {
+          const timer = setTimeout(done, remaining);
+          function done() { clearTimeout(timer); if (wake === done) wake = null; resolve(); }
+          wake = done;
+        });
+      }
+    },
+    dispose() {
+      disposed = true;
+      while (listeners.length > 0) {
+        const [event, listener] = listeners.pop();
+        try { event.removeListener(listener); } catch (_) { /* best-effort */ }
+      }
+      if (wake) wake();
+    }
+  };
+}
+
+async function _safeGetTab(tabId) {
+  try {
+    if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.get !== 'function') return null;
+    return (await chrome.tabs.get(tabId)) || null;
+  } catch (_) { return null; }
+}
+
+// The tab with the id of the document in its main frame, or null when the
+// tab is gone. documentId is null where the browser does not report one.
+async function _readTabDocument(tabId) {
+  const events = (typeof chrome !== 'undefined' && chrome.webNavigation) ? chrome.webNavigation : null;
+  let frameRead = null;
+  if (events && typeof events.getFrame === 'function') {
+    try { frameRead = Promise.resolve(events.getFrame({ tabId, frameId: 0 })).then((frame) => frame, () => null); }
+    catch (_) { frameRead = null; }
+  }
+  const [tab, frame] = await Promise.all([_safeGetTab(tabId), frameRead]);
+  if (!tab) return null;
+  return {
+    tab,
+    url: typeof tab.url === 'string' ? tab.url : '',
+    pending: typeof tab.pendingUrl === 'string' && tab.pendingUrl.length > 0,
+    documentId: (frame && typeof frame.documentId === 'string' && frame.documentId) ? frame.documentId : null
+  };
+}
+
+// The tab once the navigation that followed an action has committed, or null
+// when it shows none by the deadline. `before` is the tab as it was when the
+// action was sent, with the number of new documents `watcher` had recorded in
+// its main frame by then.
+async function _awaitActionNavigation(tabId, before, watcher, deadline) {
+  if (!before || before.pending) return null;
+  for (;;) {
+    const seen = watcher ? watcher.lastSeq() : 0;
+    const now = await _readTabDocument(tabId);
+    if (!now) return null;
+    const navigated = seen > before.commits || (before.url !== '' && now.url !== '' && now.url !== before.url);
+    if (navigated && !now.pending) return now.tab;
+    // A changed document id alone is not taken as a navigation: it only says
+    // that a commit is about to be reported.
+    const commitDue = now.pending
+      || (before.documentId !== null && now.documentId !== null && now.documentId !== before.documentId);
+    if (!commitDue || !watcher || Date.now() >= deadline) return navigated ? now.tab : null;
+    const commit = await watcher.waitFor(() => true, deadline, seen);
+    if (!commit) return navigated ? now.tab : null;
+  }
+}
+
+function _actionAnsweredByNavigation(toolNameOrVerb) {
+  let def = null;
+  try {
+    def = (typeof _mcp_getToolByNameOrVerb === 'function') ? _mcp_getToolByNameOrVerb(toolNameOrVerb) : null;
+  } catch (_) { def = null; }
+  if (!def || def._route !== 'content' || def._readOnly === true || def.name === 'fill_sheet') return null;
+  return def.name;
+}
+
+/**
+ * Run one content-script action. When its connection closes and the tab
+ * navigated after the action was sent, the navigation is the answer (see the
+ * section comment); every other response is returned as execute() gave it.
+ *
+ * @param {Object} ctx
+ * @param {string} ctx.toolName - MCP tool name or wire verb
+ * @param {number} ctx.tabId - the tab the action runs in
+ * @param {Function} ctx.execute - async () => response
+ * @param {Function} ctx.connectionClosed - () => true once the action was sent
+ *   and its connection closed before an answer
+ * @returns {Promise<Object>} the response, or a success that names the navigation
+ */
+async function runActionAcrossNavigation(ctx) {
+  const execute = ctx && ctx.execute;
+  if (typeof execute !== 'function') {
+    return { success: false, error: 'runActionAcrossNavigation requires execute callback' };
+  }
+  const tabId = Number.isFinite(ctx.tabId) ? ctx.tabId : null;
+  const toolName = _actionAnsweredByNavigation(ctx.toolName);
+  if (tabId === null || typeof ctx.connectionClosed !== 'function' || !toolName) {
+    return execute();
+  }
+  const watcher = watchTabCommits(tabId, { newDocumentsOnly: true });
+  try {
+    // Read before the action is sent. A click can start, and even commit, its
+    // navigation within a few milliseconds, so a read made alongside the send
+    // would already show the new page and hide the navigation.
+    const sentFrom = await _readTabDocument(tabId).then(
+      (doc) => (doc ? { ...doc, commits: watcher ? watcher.lastSeq() : 0 } : null),
+      () => null
+    );
+    const response = await execute();
+    if (ctx.connectionClosed() !== true) return response;
+    if (!response || typeof response !== 'object' || response.success === true || response.mayHaveExecuted !== true) {
+      return response;
+    }
+    try {
+      const tab = await _awaitActionNavigation(tabId, sentFrom, watcher, Date.now() + ACTION_NAVIGATION_WAIT_MS);
+      if (!tab) return response;
+      return sanitizeSingleTab(toolName, tab, { hadEffect: true, navigationTriggered: true });
+    } catch (_) {
+      return response;
+    }
+  } finally {
+    if (watcher) watcher.dispose();
+  }
+}
+
 const _mcp_dispatcher_exports = {
   dispatchMcpToolRoute,
   dispatchMcpMessageRoute,
@@ -4615,6 +5145,11 @@ const _mcp_dispatcher_exports = {
   handleAgentStatusRoute,
   // Phase 245: change_report harvest wrap-around + toggle accessors (test-only).
   wrapWithChangeReport,
+  // Actions answered by the navigation they started.
+  runActionAcrossNavigation,
+  closeTabRefusal,
+  watchTabCommits,
+  ACTION_NAVIGATION_WAIT_MS,
   _getChangeReportsEnabled,
   _setChangeReportsEnabledForTest,
   // Telemetry client-label extraction (regression guard against the
@@ -4635,6 +5170,10 @@ const _mcp_dispatcher_exports = {
   handleGetSettingsMessageRoute,
   handleSetSettingMessageRoute,
   _withSettingsWriteLock,
+  SETTING_BUILT_IN_AI_OFF_HINT,
+  // The hints capability refusals carry (test access).
+  RECIPE_RECOVERY_HINTS,
+  withRecipeRecoveryHint,
   // Phase 66.1 D-19 recording sanitizers (test access).
   sanitizeMcpMessageRequestForRecording,
   sanitizeMcpMessageResponseForRecording,
@@ -4656,6 +5195,12 @@ if (typeof globalThis !== 'undefined') {
   // the same SW global scope) so action-tool dispatch can opt into the
   // change_report wrap-around without a circular import.
   globalThis.wrapWithChangeReport = wrapWithChangeReport;
+  // The bridge hands content-script actions to this, so an action whose
+  // navigation closed the connection reports the page it opened.
+  globalThis.runActionAcrossNavigation = runActionAcrossNavigation;
+  // The bridge asks close_tab's active-tab check before it answers a
+  // "Leave site?" dialog for the close.
+  globalThis.closeTabRefusal = closeTabRefusal;
   // Surface the connection-scoped client-label cache reset so the bridge
   // client can clear it on every fresh _ws.onopen (different MCP client
   // attaching on the same port must not inherit the prior client's label).

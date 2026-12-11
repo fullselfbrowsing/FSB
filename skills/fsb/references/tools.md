@@ -10,12 +10,22 @@ For a manual action, inspect its `change_report` when available. A partial, empt
 truncated report calls for a fresh read. Snapshot refs are supported by DOM drag-and-drop
 and element screenshot mode. For ordinary clicks and typing use CSS selectors.
 
+Rows marked Native input send real keyboard or mouse events. They, and screenshots, need a
+tab that renders: one that `open_tab` or `switch_tab` reported with `rendersInBackground: true`,
+or one brought forward with `switch_tab` and `active: true`.
+
+A JavaScript alert, confirm, prompt or "Leave site?" dialog holds its page until it is
+answered. An action that opens one returns at once with it under `dialog` and in
+`dialogs_opened`. While it is open, `press_key` with Enter accepts it, with Escape
+dismisses it, and `insert_text` gives a prompt its reply before Enter. `close_tab` closes
+the tab. Any other call that reaches the page fails at once with Page dialog.
+
 ## Browsers and navigation
 
 | Tool | Key parameters | When to use it |
 |---|---|---|
 | `list_browsers` | None | Find a connected browser/profile before choosing it. |
-| `open_tab` | `url`, `active`, `browser` | Open and claim a tab. Pass a URL. Background by default. Returns tabId. |
+| `open_tab` | `url`, `active`, `browser` | Open and claim a tab. Pass a URL. Background by default. Returns tabId, `status: "loading"` while the page is still loading, and rendersInBackground when FSB keeps the page drawing in the background. |
 | `list_tabs` | `browser` | Returns owned tabs as id, title and domain. Choosing a browser sets the route for later calls. |
 | `switch_tab` | `tabId`, `active` | Select an owned tab by tabId. Set active to true to focus the tab and its window. |
 | `navigate` | `url`, `tab_id` | Load a URL. For download links check Downloads after ERR_ABORTED. |
@@ -35,22 +45,22 @@ and element screenshot mode. For ordinary clicks and typing use CSS selectors.
 | `get_page_snapshot` | `tab_id` | Read a Markdown overview with interactive elements. |
 | `get_dom_snapshot` | `maxElements`, `tab_id` | Get visible elements with selectors and position. Later snapshots may be deltas. The element limit is not forwarded. |
 | `execute_js` | `code`, `tab_id` | Run synchronous page code. Return a bounded result. CSP or Trusted Types can block evaluation. |
-| `capture_screenshot` | `mode`, `coordinate_space`, `x`, `y`, `width`, `height`, `selector`, `device_mode`, `viewport_width`, `viewport_height`, `device_scale_factor`, `orientation`, `wait_ms`, `include_fsb_overlays`, `tab_id` | Foreground first. Capture the viewport, page, an in-bounds region or an element. Element mode accepts CSS or a snapshot ref. |
-| `get_site_guide` | `domain` | Find site-specific selectors and workflows. Translate CLI examples such as "click e5" to a live CSS selector or unique text. |
+| `capture_screenshot` | `mode`, `coordinate_space`, `x`, `y`, `width`, `height`, `selector`, `device_mode`, `viewport_width`, `viewport_height`, `device_scale_factor`, `orientation`, `wait_ms`, `include_fsb_overlays`, `tab_id` | Needs a tab that renders. Capture the viewport, page, an in-bounds region or an element. Element mode accepts CSS or a snapshot ref. |
+| `get_site_guide` | `domain` | Reserved lookup. Returns a null guide for every domain. |
 
 ## Elements and forms
 
 | Tool | Key parameters | When to use it |
 |---|---|---|
 | `click` | `selector`, `text`, `tab_id` | Use a CSS selector or unique text. Text takes the last visible case-insensitive substring match. |
-| `type_text` | `selector`, `text`, `clear_first`, `tab_id` | Type using a live CSS selector. Foreground Docs and code editors. |
+| `type_text` | `selector`, `text`, `clear_first`, `tab_id` | Type using a live CSS selector. Docs and code editors take native input. |
 | `focus` | `selector`, `tab_id` | Give a field focus before a keyboard action. |
 | `clear_input` | `selector`, `tab_id` | Clear an editable field and verify its live value. |
 | `press_enter` | `selector`, `tab_id` | Send Enter to the target. There is no submit-button fallback. |
-| `press_key` | `key`, `ctrl`, `shift`, `alt`, `tab_id` | Foreground. Send a key with optional Ctrl, Shift or Alt. |
+| `press_key` | `key`, `ctrl`, `shift`, `alt`, `tab_id` | Native input. Send a key with optional Ctrl, Shift or Alt. |
 | `select_option` | `selector`, `value`, `tab_id` | Choose a native option by its value. Verify the selection. |
 | `check_box` | `selector`, `tab_id` | Toggle a native checkbox. Inspect its current state before clicking. |
-| `hover` | `selector`, `tab_id` | Dispatch synthetic hover events. Verify the menu actually appeared. |
+| `hover` | `selector`, `tab_id` | Native input. Move the pointer onto the element so CSS :hover applies. A warning in the result means it fell back to synthetic events. Verify the menu appeared. |
 | `double_click` | `selector`, `tab_id` | Double-click the element selected by CSS. |
 | `right_click` | `selector`, `tab_id` | Request a context menu for an element. |
 | `select_text_range` | `selector`, `startOffset`, `endOffset`, `tab_id` | Select text within a DOM element by character offsets. |
@@ -68,12 +78,12 @@ and element screenshot mode. For ordinary clicks and typing use CSS selectors.
 | `scroll_to_top` | `tab_id` | Move to the top of the page. |
 | `scroll_to_bottom` | `tab_id` | Reach the bottom or reveal lazy-loaded content. |
 | `scroll_to_element` | `selector`, `tab_id` | Bring a CSS-selected element into view. |
-| `click_at` | `x`, `y`, `shift`, `ctrl`, `alt`, `tab_id` | Foreground. Click a point in viewport CSS pixels. |
-| `double_click_at` | `x`, `y`, `shift`, `ctrl`, `alt`, `tab_id` | Foreground. Double-click a point. |
-| `click_and_hold` | `x`, `y`, `holdMs`, `tab_id` | Foreground. Hold the mouse button at a point. |
-| `drag` | `startX`, `startY`, `endX`, `endY`, `steps`, `stepDelayMs`, `shift`, `ctrl`, `alt`, `tab_id` | Foreground. Drag between viewport points. |
-| `drag_variable_speed` | `startX`, `startY`, `endX`, `endY`, `steps`, `minDelayMs`, `maxDelayMs`, `tab_id` | Foreground. Drag with variable timing between steps. |
-| `scroll_at` | `x`, `y`, `deltaY`, `deltaX`, `tab_id` | Foreground. Wheel inside the target pane. |
+| `click_at` | `x`, `y`, `shift`, `ctrl`, `alt`, `tab_id` | Native input. Click a point in viewport CSS pixels. |
+| `double_click_at` | `x`, `y`, `shift`, `ctrl`, `alt`, `tab_id` | Native input. Double-click a point. |
+| `click_and_hold` | `x`, `y`, `holdMs`, `tab_id` | Native input. Hold the mouse button at a point. |
+| `drag` | `startX`, `startY`, `endX`, `endY`, `steps`, `stepDelayMs`, `shift`, `ctrl`, `alt`, `tab_id` | Native input. Drag between viewport points. |
+| `drag_variable_speed` | `startX`, `startY`, `endX`, `endY`, `steps`, `minDelayMs`, `maxDelayMs`, `tab_id` | Native input. Drag with variable timing between steps. |
+| `scroll_at` | `x`, `y`, `deltaY`, `deltaX`, `tab_id` | Native input. Wheel inside the target pane. |
 
 ## Sheets, vault and capabilities
 

@@ -90,7 +90,7 @@ function post(routePath, body) {
   }
   queries.insertTelemetryEvent.run(uuidv4(), B, Date.now(), 'Codex', 'm', 1, 1, 0, 'periodic', 'hash-B', Date.now());
   queries.upsertRollupDaily.run(A, '2026-05-14', 100, 50, 2, 3);
-  queries.upsertRollupDaily.run(B, '2026-05-14', 10, 5, 1, 1);
+  queries.upsertRollupDaily.run(B, '2020-05-14', 10, 5, 1, 1);
   activeTracker._resetForTest();
   const activeNow = Date.now();
   activeTracker.recordSeen(A, 2, activeNow);
@@ -119,6 +119,8 @@ function post(routePath, body) {
   // Other UUID's rows untouched.
   const bAfter = db.prepare('SELECT COUNT(*) AS c FROM telemetry_events WHERE install_uuid = ?').get(B).c;
   check('/optout {A} did NOT touch B rows', bAfter === 1, `got ${bAfter}`);
+  const countRollups = db.prepare('SELECT COUNT(*) AS c FROM telemetry_rollups_daily WHERE install_uuid = ?');
+  check('/optout {A} preserves the historical rollup for B', countRollups.get(B).c === 1, 'expected one rollup');
 
   // POST /optout with non-existent UUID C -> 204 (no enumeration leak).
   const r2 = await post('/optout', { install_uuid: C });
@@ -129,6 +131,7 @@ function post(routePath, body) {
   check('/forget {B} -> 204', r3.statusCode === 204, `got ${r3.statusCode}, body=${r3.body}`);
   const bFinal = db.prepare('SELECT COUNT(*) AS c FROM telemetry_events WHERE install_uuid = ?').get(B).c;
   check('/forget {B} deleted all events for B', bFinal === 0, `got ${bFinal}`);
+  check('/forget {B} erases the historical rollup', countRollups.get(B).c === 0, 'expected no rollups');
   check('/forget {B} removed B from active-now memory', activeTracker.countActiveUsers(10 * 60 * 1000, activeNow) === 0, 'expected no live installs');
   check('/forget {B} released B from per-UUID budget memory', getPerUuidBudgetSizeForTest() === 0, `got ${getPerUuidBudgetSizeForTest()}`);
 

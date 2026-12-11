@@ -302,7 +302,7 @@ async function run() {
     ['LLM full source', llmsFullSource],
     ['generated LLM summary', llmsPublic],
     ['generated LLM full text', llmsFullPublic],
-    ...['messages.xlf', 'messages.es.xlf', 'messages.de.xlf', 'messages.pt-BR.xlf', 'messages.id.xlf', 'messages.ru.xlf', 'messages.ja.xlf', 'messages.ko.xlf', 'messages.zh-CN.xlf', 'messages.zh-TW.xlf']
+    ...['messages.xlf', 'messages.es.xlf', 'messages.de.xlf', 'messages.fr.xlf', 'messages.pt-BR.xlf', 'messages.id.xlf', 'messages.vi.xlf', 'messages.ru.xlf', 'messages.he.xlf', 'messages.ar.xlf', 'messages.ja.xlf', 'messages.ko.xlf', 'messages.zh-CN.xlf', 'messages.zh-TW.xlf']
       .map((file) => [`showcase locale ${file}`, readText(`showcase/angular/src/locale/${file}`)]),
   ];
 
@@ -446,6 +446,8 @@ async function run() {
   console.log('\n--- Phase 57 additive wire freeze ---');
   const messageTypes = extractMcpMessageTypes(typesSource);
   const mergedAdditiveMessageTypes = [
+    // Host completion reports add an optional bridge message.
+    'mcp:task-accounting',
     'mcp:task-status',
     'mcp:capture-screenshot',
     'mcp:get-session-replay',

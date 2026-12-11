@@ -1176,6 +1176,11 @@
     var run = existingCall
       ? resolvedCall.run
       : await store.getRunByCorrelation(entry.agentId, entry.recordingRunId);
+    // A run ended by a privacy boundary cannot accept late results, even if
+    // the employee has since allowed recording for subsequent runs.
+    if (run?.outcomeDetails?.reason === 'enterprise_mode') {
+      return { recorded: false, reason: 'recording_disabled', sessionId: run.id };
+    }
     var isNew = !run || (Number(run.eventCount) || 0) === 0;
     if (!run) run = newRun(entry, at);
     normalizedActiveCalls(run, at);
@@ -1433,7 +1438,7 @@
 
       var deadline = refreshRunDeadline(run, at);
       if (deadline.deadlineAt <= at) {
-        await closeIdleRun(run);
+        await stopRecordingRun(run, 'idle_timeout');
         return { ended: true, closed: true, sessionId: run.id };
       }
       await store.updateRun(run);
@@ -1479,8 +1484,12 @@
         run.degradedReason = degradedReason;
         run.replayTrusted = false;
         run.replayIntegrity = 'degraded';
-        await store.updateRun(run);
-        await upsertIndex(run);
+        if (reason === 'enterprise_mode') {
+          await stopRecordingRun(run, reason);
+        } else {
+          await store.updateRun(run);
+          await upsertIndex(run);
+        }
         ids.push(run.id);
       }
       return { degraded: ids.length, ids: ids };
@@ -1527,13 +1536,13 @@
     });
   }
 
-  async function closeIdleRun(run) {
+  async function stopRecordingRun(run, reason) {
     if (!run || run.status !== 'running') return null;
     var at = nowMs();
     var store = backend();
     run.status = 'stopped';
     run.outcome = 'stopped';
-    run.outcomeDetails = { outcome: 'stopped', reason: 'idle_timeout' };
+    run.outcomeDetails = { outcome: 'stopped', reason: reason };
     run.endTime = at;
     run.lastActivityAt = at;
     run.deadlineAt = null;
@@ -1545,7 +1554,7 @@
       schemaVersion: SCHEMA_VERSION,
       agentId: run.agentId,
       recordingRunId: run.recordingRunId,
-      outcome: { outcome: 'stopped', status: 'stopped', reason: 'idle_timeout' }
+      outcome: { outcome: 'stopped', status: 'stopped', reason: reason }
     }));
     if (await ensureBudget(eventRowsByteCost(rows), [run.id])) {
       applyPersistedEvents(run, rows);
@@ -1579,7 +1588,7 @@
       var priorDeadline = run.deadlineAt;
       var deadline = run.status === 'running' ? refreshRunDeadline(run, at) : null;
       if (run.status === 'running' && deadline.deadlineAt <= at) {
-        await closeIdleRun(run);
+        await stopRecordingRun(run, 'idle_timeout');
         return { handled: true, action: 'closed', sessionId: id };
       }
       if (run.status === 'running') {
@@ -1605,7 +1614,7 @@
         var priorDeadline = run.deadlineAt;
         var deadline = refreshRunDeadline(run, at);
         if (deadline.deadlineAt <= at) {
-          await closeIdleRun(run);
+          await stopRecordingRun(run, 'idle_timeout');
         } else {
           if (priorCalls !== run.activeCalls.length || priorDeadline !== deadline.deadlineAt) {
             await backend().updateRun(run);

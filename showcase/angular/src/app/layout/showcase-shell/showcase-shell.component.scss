@@ -274,7 +274,7 @@
 .stats-back-btn {
   position: fixed;
   top: 20px;
-  left: 20px;
+  inset-inline-start: 20px;
   z-index: var(--z-nav);
   width: 36px;
   height: 36px;
@@ -301,7 +301,7 @@
 @media (max-width: 480px) {
   .stats-back-btn {
     top: 12px;
-    left: 12px;
+    inset-inline-start: 12px;
   }
 }
 

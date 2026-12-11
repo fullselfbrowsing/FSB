@@ -79,6 +79,18 @@
   white-space: nowrap;
 }
 
+/* The release under the title reads left to right on a right-to-left page. Each chip in
+   the row under the summary takes its direction from its first letter, so "extension
+   0.9.99" stays left to right while a translated chip ("71 tools") reads right to left. */
+:host-context([dir='rtl']) .rn-hero-ver {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+:host-context([dir='rtl']) .rn-hero-inner > div > span {
+  unicode-bidi: plaintext;
+}
+
 /* ---------- Rail + content grid ---------- */
 .rn-grid {
   max-width: 1440px;
@@ -146,6 +158,20 @@
 }
 
 .rn-content { min-width: 0; }
+
+/* Right-to-left pages. Each illustration is a drawing of the extension's own
+   left-to-right interface whose parts are placed by inline styles and keyframes
+   (left offsets, sliding packets, marquees), so it keeps that geometry; the section
+   grid around it, and its copy, follow the page. The copy's bullet lists carry an
+   inline left indent, which only !important can move to the reading start. */
+:host-context([dir='rtl']) .rn-sec-viz {
+  direction: ltr;
+}
+
+:host-context([dir='rtl']) .rn-sec-copy > ul {
+  padding-left: 0 !important;
+  padding-inline-start: 18px;
+}
 
 /* Crossfade on version change -- the handoff drove this from script, a class
    keeps it declarative and reversible. */
@@ -769,7 +795,7 @@ img[src*="xai"] { filter: invert(1); }
     border-bottom: 1px solid var(--line);
   }
 
-  .rn-rail-title { flex: 0 0 auto; margin-bottom: 0; margin-right: 2px; }
+  .rn-rail-title { flex: 0 0 auto; margin-bottom: 0; margin-inline-end: 2px; }
 
   /* Laid sideways the tick reads as a stray dash, so each row becomes a chip --
      the same pill the hero already uses for its release metadata. */

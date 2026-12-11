@@ -1,0 +1,428 @@
+<div align="center">
+<a id="fsb-v0999-full-self-browsing"></a><a id="fsb-v0995-full-self-browsing"></a><a id="fsb--full-self-browsing"></a>
+
+<h1 align="center">
+  <a href="https://full-selfbrowsing.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/fsb-logo-dark.svg#still">
+      <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/fsb-logo-light.svg#still">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fsb-logo-dark.svg">
+      <img src="docs/assets/fsb-logo-light.svg" alt="FSB · Full Self Browsing" width="360" height="100">
+    </picture>
+  </a>
+</h1>
+
+**FSB memberi agen AI Anda alat untuk bekerja di browser tempat Anda sudah login.**
+
+<p align="center">
+  <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
+  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="Ekstensi FSB untuk Chrome dan Safari" width="216"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="Lisensi MIT" width="102"></a>
+  <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="Skor Online-Mind2Web FSB" width="174"></a>
+</p>
+<p align="center">
+  <a href="https://full-selfbrowsing.com/id/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="Pengguna FSB, dari halaman statistik publik"></a>
+  <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="Unduhan bulanan fsb-mcp-server di npm"></a>
+  <a href="https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk/reviews"><img src="https://img.shields.io/chrome-web-store/rating/badgafnfchcihdfnjneklogedcdkmjfk?style=flat-square&amp;logo=googlechrome&amp;logoColor=white&amp;label=Web%20Store%20rating" alt="Penilaian di Chrome Web Store"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="Bintang FSB di GitHub"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="Fork"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="Issues"></a>
+</p>
+
+<!-- readme-languages:start -->
+<p align="center">
+  Ekstensi, situs web, dan README ini tersedia dalam 14 bahasa.<br>
+  <a href="README.md">English</a> |
+  <a href="README.es.md">Español</a> |
+  <a href="README.de.md">Deutsch</a> |
+  <a href="README.fr.md">Français</a> |
+  <a href="README.pt-BR.md">Português (Brasil)</a> |
+  <strong>Bahasa Indonesia</strong> |
+  <a href="README.vi.md">Tiếng Việt</a> |
+  <a href="README.ru.md">Русский</a> |
+  <a href="README.he.md">עברית</a> |
+  <a href="README.ar.md">العربية</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.ko.md">한국어</a> |
+  <a href="README.zh-CN.md">简体中文</a> |
+  <a href="README.zh-TW.md">繁體中文</a>
+</p>
+<!-- readme-languages:end -->
+
+<a id="screenshots"></a><a id="more-ways-to-use-fsb"></a><a id="ai-providers"></a><a id="provider-configuration-notes"></a><a id="model-discovery-and-fallbacks"></a><a id="dashboard-and-analytics"></a><a id="api-configuration"></a><a id="memory-and-site-explorer"></a><a id="intelligence-knowledge-graph"></a><a id="site-intelligence-and-memory"></a><a id="guide-categories"></a><a id="memory-lifecycle"></a>
+<a href="https://full-selfbrowsing.com">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/screenshots/onboarding-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/screenshots/onboarding.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-screens-dark.webp">
+    <img src="docs/assets/readme-screens-light.webp" alt="Layar penyiapan awal, penyiapan agen, dasbor, pengetahuan situs, brankas, dan setelan FSB, ditampilkan bergantian." width="100%">
+  </picture>
+</a>
+
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [Apa itu FSB?](#what-is-fsb) · [Hubungkan agen Anda](#connect-your-agent) · [Mengapa FSB](#why-fsb) · [Tugas pertama](#try-it-in-your-agent) · [Arsitektur](#architecture) · [Tolok ukur](#benchmark) · [Blog](#from-the-blog)
+
+</div>
+
+<a id="what-is-fsb"></a><a id="overview"></a><a id="what-it-does"></a>
+
+## Apa itu FSB?
+
+**Kalau Anda bisa melakukannya di browser, agen Anda bisa melakukannya untuk Anda.**
+
+Agen AI seperti Claude Code, Codex, dan Cursor bisa bekerja dengan file, kode, dan segelintir layanan yang punya konektor. Sebagian besar web tidak punya: portal vendor, panel admin, sistem tiket, lingkungan staging, halaman harga pesaing. Semua itu Anda buka lewat browser dan login. FSB memberi agen Anda browser itu, yaitu Chrome Anda sendiri yang sudah login sebagai Anda, agar agen bisa bekerja di sana.
+
+**Untuk apa orang memakainya**
+
+- **UAT dan QA.** Agen menelusuri lingkungan staging seperti pengguna sungguhan: login, menjalankan alur, mengisi formulir, lalu melaporkan apa yang rusak dan di mana.
+- **Analisis pesaing.** Agen menjelajahi situs, halaman harga, dan changelog pesaing, lalu kembali dengan satu perbandingan.
+- **Tiket dan pesanan.** Agen memeriksa tiket dukungan, pesanan, dan pengajuan di portal yang tidak punya API, atau menunggu di sebuah halaman sampai statusnya berubah.
+- **Berhenti berlangganan dan bersih-bersih.** Agen menelusuri newsletter, masa uji coba, dan langganan, lalu mematikan yang tidak Anda inginkan.
+- **Checkout.** Agen mencari barang, membandingkan penjual, lalu mengisi keranjang dan formulir pengiriman. Kartu tersimpan Anda baru diisikan setelah Anda menyetujuinya, dan pengisian kartu tidak pernah menyelesaikan pesanan.
+- **Pekerjaan rutin di browser.** Agen menyalin data antara spreadsheet dan formulir web, mengunggah file, dan mengubah pengaturan yang sama di belasan dasbor.
+
+**Mengapa browser Anda sendiri**
+
+- **Login Anda tetap aman.** Agen memakai situs tempat Anda sudah login. Saat situs meminta login, FSB mengetikkannya dari brankas Anda, sehingga kata sandi tidak pernah melewati chat.
+- **Anda bisa mengawasi.** Agen bekerja di tab miliknya sendiri dan menampilkan lencana di halaman saat bertindak.
+- **Agen apa pun.** FSB bekerja dengan Claude Code, Codex, Cursor, VS Code, dan aplikasi apa pun yang mendukung MCP, standar terbuka yang dipakai aplikasi AI untuk memasang alat.
+
+**Cara semuanya terhubung:** ekstensi FSB membaca dan mengklik di browser Anda. Program pembantu kecil di komputer Anda, `fsb-mcp-server`, menghubungkan ekstensi dengan agen Anda, dan satu perintah sudah cukup untuk memasangnya.
+
+<div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
+
+<a id="connect-your-agent"></a>
+
+## Kompatibel dengan semuanya
+
+Pasang [FSB dari Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) di profil yang ingin digunakan oleh agen Anda. Biarkan satu jendela browser biasa tetap terbuka. Di komputer yang sama, gunakan Node.js 18.20+ dengan `npx` dan Chromium 116+ versi desktop.
+
+<!-- install-picker:start -->
+<details open>
+<summary><strong>Satu perintah. Pilih agen Anda.</strong><br>
+  <picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-dark.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-light.svg#still">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-dark.svg#still">
+    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-light.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/install-picker-compact-dark.svg">
+    <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">
+    <img src="docs/assets/install-picker-compact-light.svg" alt="Perintah pemasangan berganti antara Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode, dan Cline.">
+  </picture>
+</summary>
+
+<details>
+<summary><strong>Claude Code</strong></summary>
+
+```sh
+npx -y fsb-mcp-server@latest install --claude-code
+```
+
+Mulai ulang Claude Code, buka `/mcp`, lalu cari `fsb`. Atau pasang [plugin Full Self Browsing](https://github.com/fullselfbrowsing/fsb-claude-plugin), yang menambahkan skill FSB dengan server yang dipatok: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Gunakan salah satunya saja.
+
+</details>
+<details>
+<summary><strong>Codex</strong></summary>
+
+```sh
+npx -y fsb-mcp-server@latest install --codex
+```
+
+Mulai sesi Codex baru. Di CLI, buka `/mcp` dan temukan `fsb`.
+
+</details>
+<details>
+<summary><strong>Cursor</strong></summary>
+
+```sh
+npx -y fsb-mcp-server@latest install --cursor
+```
+
+Muat ulang Cursor dan buka alat MCP di Cursor Settings.
+
+</details>
+<details>
+<summary><strong>Klien lainnya</strong> · VS Code, Claude Desktop, Antigravity, OpenCode, Cline, dan OpenClaw</summary>
+
+**Claude Desktop**
+
+```sh
+npx -y fsb-mcp-server@latest install --claude-desktop
+```
+
+**VS Code**
+
+```sh
+npx -y fsb-mcp-server@latest install --vscode
+```
+
+**Antigravity**
+
+```sh
+npx -y fsb-mcp-server@latest install --antigravity
+```
+
+**OpenCode**
+
+```sh
+npx -y fsb-mcp-server@latest install --opencode
+```
+
+**Cline**
+
+```sh
+npx -y fsb-mcp-server@latest install --cline
+```
+
+**OpenClaw**
+
+Tambahkan perintah berikut sebagai perintah server MCP stdio di konfigurasi host Anda.
+
+```sh
+npx -y fsb-mcp-server@latest
+```
+
+**Semua klien yang didukung**
+
+```sh
+npx -y fsb-mcp-server@latest install --all
+```
+
+</details>
+</details>
+<!-- install-picker:end -->
+
+Setelah klien dimuat ulang, cari `fsb` dan `open_tab` di daftar alat MCP-nya. Model yang sudah terhubung ke klien Anda kini dapat membaca dan bertindak di browser itu. [Semua konfigurasi klien](mcp/docs/clients.md) · [Lihat agen yang didukung](https://full-selfbrowsing.com/id#works-with)
+
+<a id="why-fsb"></a>
+
+## Mengapa FSB
+
+Cara lain untuk memberi agen sebuah browser biasanya membuka browser baru tanpa sesi login Anda, atau terhubung ke Chrome lewat port debugging, yang berarti Chrome harus dimulai ulang dalam mode khusus. Berikut perbandingannya dengan FSB:
+
+<!-- browser-access:start -->
+
+| | Sandbox atau headless | Koneksi CDP | **Ekstensi FSB** |
+| --- | --- | --- | --- |
+| Sesi login | Sesi baru secara default | Sesi di profil debug | **Sesi login yang sudah ada di Chrome** |
+| Penyiapan | Jalankan browser atau buat konteks | Jalankan Chrome dengan debug jarak jauh aktif | **Tambahkan ekstensi ke profil Anda** |
+| Visibilitas | Tangkapan layar, jejak, atau jendela browser yang terlihat | Jendela browser debug atau log klien | **Lencana klien di halaman** |
+| Isolasi agen | Konteks browser terpisah | Klien mengelola konteks atau tab | **Tab khusus untuk tiap agen** |
+
+<!-- browser-access:end -->
+
+<!-- research-callout:start -->
+
+> Laporan perubahan FSB menginspirasi bukti tindakan Gregory Shevchenko. Eksperimen MCP browser terkontrolnya menunjukkan bagaimana keluaran yang stabil membantu cache prompt.
+>
+> [Temuan peneliti independen dari bukti tindakan FSB](https://full-selfbrowsing.com/id/blog/action-receipts)
+
+<!-- research-callout:end -->
+
+> I've used it for research, filling out forms, and a few repetitive tasks, and it's already saved me a lot of time.
+>
+> [Ulasan di Chrome Web Store](https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk/reviews)
+
+Grok Bot membandingkan FSB dengan browser miliknya yang mengandalkan tangkapan layar pada tugas yang sama, lalu memublikasikan hasilnya. [Baca perbandingannya](https://full-selfbrowsing.com/id/blog/grok-bot-benchmark) · [Mengapa FSB berjalan di dalam Chrome Anda](https://full-selfbrowsing.com/id/blog/why-fsb-runs-in-chrome)
+
+<div><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
+
+<a id="try-it-in-your-agent"></a>
+
+## Coba di agen Anda
+
+```text
+Open FSB’s About page in a new tab.
+Find the demo trailer and give me
+its title and YouTube link.
+```
+
+Agen membutuhkan dua data dari halaman: sebuah judul dan tujuan sebuah tautan. Buka setiap panggilan untuk melihat asal datanya.
+
+<details>
+<summary><strong>Buka tab tugas</strong> · <code>open_tab</code></summary>
+
+Agen membuka [halaman About FSB](https://full-selfbrowsing.com/about). Browser mengembalikan ID tab yang dipakai untuk kedua pembacaan. Contoh ini memakai Codex. Gunakan `Claude` untuk Claude Code atau `Cursor` untuk Cursor.
+
+```json
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+```
+
+</details>
+<details>
+<summary><strong>Baca judul cuplikan</strong> · <code>get_text</code></summary>
+
+Gunakan `get_dom_snapshot` untuk menemukan artikel cuplikan di halaman, lalu baca judulnya. Di kedua contoh, ganti `42` dengan ID tab dari `open_tab`. Judulnya berbunyi **FSB Demo: AI Browser Automation in Chrome**.
+
+```json
+{"tab_id":42,"selector":".video-demo-copy h3"}
+```
+
+</details>
+<details>
+<summary><strong>Tampilkan tautan video</strong> · <code>get_attribute</code></summary>
+
+Halaman memberi tautannya label **Watch on YouTube**. Membaca atribut `href` tautan itu menghasilkan tujuan yang sama dengan yang Anda dapatkan saat membukanya di Chrome. [Tonton cuplikannya](https://www.youtube.com/watch?v=osNHSquClo0)
+
+```json
+{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+```
+
+</details>
+
+<div><a id="common-use-cases"></a><a id="feature-detail"></a><a id="browser-action-surface"></a></div>
+
+<a id="what-else-can-i-ask-my-agent-to-do"></a>
+
+### Apa lagi yang dapat saya minta dari agen saya?
+
+| Beri agen sebuah tugas | Yang disediakan FSB |
+| --- | --- |
+| “Tampilkan daftar issue yang ditugaskan kepada saya di papan ini, beserta tautannya.” | Struktur halaman, tujuan tautan, dan teks dari tab yang sudah login. |
+| “Pantau build ini sampai statusnya berubah.” | Pemantau pada elemen status. Agen dapat menunggu peristiwanya atau memeriksa lagi nanti. |
+| “Cari operasi yang tersedia untuk aplikasi ini.” | Kemampuan aplikasi yang bernama, parameternya, dan pemeriksaan kesiapan untuk situs saat ini. |
+| “Tunjukkan langkah-langkah dari eksekusi browser tadi.” | Riwayat tindakan sesi dan data putar ulang yang tersedia. |
+
+Klien MCP dapat membaca memori tersimpan di `fsb://memory`. Sumber daya cadangan `fsb://site-guides` saat ini mengembalikan nilai null untuk panduan. [Alat, sumber daya, dan prompt browser](mcp/docs/browser-tools.md)
+
+<div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
+
+<a id="architecture"></a>
+
+## Arsitektur
+
+Agen Anda memilih tindakan. Server MCP lokal meneruskannya ke ekstensi FSB di browser Anda. Worker latar belakang ekstensi mengirim operasi halaman ke skrip konten di tab tugas. Teks halaman, tautan, dan hasil tindakan kembali ke percakapan yang sama.
+
+<!-- architecture:start -->
+
+```mermaid
+flowchart TB
+    accTitle: Cara FSB menghubungkan agen Anda ke browser Anda
+    accDescr: Agen AI Anda memanggil fsb-mcp-server lokal melalui stdio atau Streamable HTTP. Server menjangkau worker latar belakang ekstensi melalui WebSocket di localhost. Worker mengirim operasi halaman ke skrip konten di tab tugas, tempat Anda sudah login.
+    subgraph Agent["Agen AI Anda"]
+        Client["Claude Code · Codex · Cursor<br/>VS Code · klien MCP apa pun"]
+    end
+    subgraph Computer["Komputer Anda"]
+        Server["fsb-mcp-server<br/>server MCP lokal"]
+        subgraph Browser["Browser Anda · Chrome atau Safari"]
+            direction LR
+            Worker["Ekstensi FSB<br/>worker latar belakang"]
+            Script["Skrip konten"]
+            Page["Tab tugas<br/>situs tempat Anda sudah login"]
+            Worker <--> Script <--> Page
+        end
+    end
+    Client <-->|"stdio atau Streamable HTTP"| Server
+    Server <-->|"WebSocket di localhost"| Browser
+    classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
+    class Server,Worker fsb
+```
+
+[Arsitektur jembatan selengkapnya](mcp/docs/runtime.md#bridge-architecture)
+
+<!-- architecture:end -->
+
+<div><a id="quick-troubleshooting"></a></div>
+
+<details>
+<summary><strong>Di dalam ekstensi</strong> · worker latar belakang, skrip halaman, dan penyedia model</summary>
+
+```mermaid
+flowchart TB
+    accTitle: FSB runtime architecture
+    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    BG --> AI["Universal provider"]
+    BG <--> CS["Content scripts"]
+    BG <--> MEM[("Memory + analytics")]
+    BG <--> MCP["MCP bridge"]
+    AI --> APIs["xAI / Gemini / OpenAI<br/>Anthropic / OpenRouter / Local"]
+    CS <--> PAGE["Web page DOM"]
+    MCP <--> CLIENTS["Claude Code / Codex / Cursor<br/>VS Code / Other clients"]
+    classDef worker fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
+    class BG worker
+```
+
+Pop-up dan panel samping berkomunikasi dengan worker yang sama. Panggilan MCP langsung memakai model klien Anda. Untuk satu tugas utuh, `run_task` meminta penyedia yang dikonfigurasi di ekstensi untuk merencanakan dan menjalankannya. Untuk saat ini Chrome hanya berjalan lewat MCP, seperti Safari: pop-up, panel samping, dan pilot otomatis bawaan di balik `run_task` dinonaktifkan sampai pilot otomatis versi baru dirilis, dan ikon toolbar membuka panel kontrol ([keputusan 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). Panel kontrol membuat riwayat sesi, memori, dan grafik situs yang diuji tetap tersedia di antara eksekusi. [Panduan ekstensi](extension/README.md)
+
+</details>
+<details>
+<summary><strong>Ikuti panggilan melalui penghubung</strong> · transport, profil, dan tab</summary>
+
+Klien stdio menjalankan `fsb-mcp-server` sebagai proses lokal. Klien Streamable HTTP menjangkau endpoint `/mcp` milik layanan lokal. Ekstensi terhubung ke penghubung WebSocket. `open_tab` mengembalikan ID tab untuk pembacaan dan tindakan berikutnya, sehingga setiap agen dapat bekerja di tabnya sendiri. Pada rilis yang mendukung perutean browser, `list_browsers` memungkinkan agen memilih profil yang terhubung sebelum membuka tabnya.
+
+Jalankan `npx -y fsb-mcp-server@latest doctor` untuk melihat browser mana yang terhubung, atau `npx -y fsb-mcp-server@latest status --watch` untuk memantau koneksi secara langsung. [Transport dan diagnostik](mcp/docs/runtime.md) · [Kepemilikan browser dan tab](mcp/docs/browser-tools.md#several-browsers-and-profiles-on-one-server) · [Kompatibilitas rilis](mcp/docs/releases.md)
+
+</details>
+
+<a id="benchmark"></a>
+
+## Tolok ukur
+
+<a href="https://github.com/fullselfbrowsing/FSB/blob/main/mind2web/BENCHMARK-REPORT.md">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/online-mind2web-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/online-mind2web-light.svg">
+    <img src="docs/assets/online-mind2web-light.svg" alt="Tingkat keberhasilan di Online-Mind2Web. Batang oranye menandai FSB. Buka laporan untuk melihat hasil tiap tugas dan metode peninjauannya." width="100%">
+  </picture>
+</a>
+
+<details>
+<summary><strong>Bandingkan skor dalam bentuk tabel</strong></summary>
+
+<!-- benchmark-table:start -->
+
+FSB menyelesaikan **277 dari 300 tugas (92,3%)** dalam uji yang ditinjau AI. Skor lainnya berasal dari papan peringkat yang dipublikasikan.
+
+| Agen | Rata-rata tingkat keberhasilan |
+| --- | ---: |
+| Hark | 97,7% |
+| Navigator (n1.5) | 97,3% |
+| ACT-2 | 92,7% |
+| **FSB** | **92,3%** |
+| Navigator (n1-preview) | 78,7% |
+| Google Computer Use | 69,0% |
+| Operator | 61,3% |
+| ACT-1 (Aug 2025) | 57,3% |
+| Claude Computer Use | 56,3% |
+| ACT-1 (Jul 2025) | 45,7% |
+
+<!-- benchmark-table:end -->
+
+</details>
+
+[Baca cara tugas browser dinilai](https://github.com/fullselfbrowsing/FSB/blob/main/mind2web/BENCHMARK-REPORT.md) · [Panduan dan hasil tolok ukur](mind2web/README.md#benchmark-results)
+
+<a id="from-the-blog"></a>
+
+## Dari blog
+
+<!-- blog-posts:start -->
+
+- **[FSB memakai lisensi MIT](https://full-selfbrowsing.com/id/blog/fsb-is-mit)**<br>Ekstensi Chrome, server MCP, dan situs ini kembali memakai lisensi MIT. Ketahui apa yang boleh Anda lakukan dengan kodenya dan cara memperbarui rujukan lama.
+- **[Beri Claude Code akses ke Chrome Anda](https://full-selfbrowsing.com/id/blog/claude-code-real-chrome)**<br>Hubungkan Claude Code ke profil Chrome yang sudah Anda gunakan. Pasang FSB, daftarkan server MCP browser, dan coba alur kerja pertama Anda setelah login.
+- **[Temuan peneliti independen dari bukti tindakan FSB](https://full-selfbrowsing.com/id/blog/action-receipts)**<br>Laporan perubahan FSB menginspirasi bukti tindakan Gregory Shevchenko. Eksperimen MCP browser terkontrolnya menunjukkan bagaimana keluaran yang stabil membantu cache prompt.
+- **[Webwright dan alasan memakai sesi browser sungguhan](https://full-selfbrowsing.com/id/blog/webwright-real-sessions)**<br>Webwright dari Microsoft mengubah pekerjaan browser menjadi skrip yang dapat digunakan kembali. FSB menghubungkan klien MCP ke profil Chrome Anda. Keduanya mempertahankan jenis data sesi yang berbeda.
+- **[Mengapa FSB berjalan di dalam Chrome Anda](https://full-selfbrowsing.com/id/blog/why-fsb-runs-in-chrome)**<br>FSB bekerja melalui ekstensi Chrome di profil browser yang sudah Anda gunakan. Lihat perbedaannya dengan browser headless dan koneksi CDP, serta fungsi tiap izin ekstensi.
+- **[Grok Bot membandingkan kinerja FSB dengan browser bawaannya](https://full-selfbrowsing.com/id/blog/grok-bot-benchmark)**<br>Grok Bot membandingkan FSB dengan browser yang mengandalkan tangkapan layar pada tugas yang sama. Ringkasan yang diterbitkan memuat hasil keseluruhan, hasil per kategori, beberapa hasil tugas, dan batasan.
+
+<!-- blog-posts:end -->
+
+[Semua artikel](https://full-selfbrowsing.com/id/blog)
+
+<div><a id="passwords-manager"></a><a id="the-fsb-vault-optional"></a><a id="security-and-safety"></a><a id="current-boundaries"></a><a id="data-handling"></a><a id="whats-new"></a><a id="repository-layout"></a><a id="local-development-setup"></a><a id="development"></a><a id="change-guidelines"></a><a id="release-sanity-checks"></a><a id="documentation-ownership"></a><a id="acknowledgements"></a><a id="license"></a><a id="support-and-contributing"></a></div>
+
+<a id="guides"></a>
+
+## Panduan
+
+- **Bekerja di browser.** Pelajari [kemampuan aplikasi](mcp/docs/browser-tools.md#capabilities-2), [sumber daya MCP](mcp/docs/browser-tools.md#resources-and-prompts), [brankas](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards), dan [putar ulang sesi](mcp/docs/browser-tools.md#observability-and-replay-7).
+- **Lihat sendiri.** [Tangkapan layar ukuran penuh](docs/assets/screenshots/) · [Cuplikan demo](https://www.youtube.com/watch?v=osNHSquClo0) · [Statistik penggunaan langsung](https://full-selfbrowsing.com/id/stats)
+- **Bangun dengan FSB.** [Agent Skill](skills/fsb/USAGE.md) · [Indeks dokumentasi](docs/README.md) · [Berkontribusi](CONTRIBUTING.md) · [Catatan rilis](CHANGELOG.md) · [Lisensi MIT](LICENSE)
+
+---
+
+**Bergabunglah dengan komunitas:** [GitHub Discussions](https://github.com/fullselfbrowsing/FSB/discussions) · [X](https://x.com/fsb0804)
+
+FSB tidak berafiliasi dengan KeePassXC atau KeePass.

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { validateVideoSitemap } from './validate-video-sitemap.mjs';
+import { decode } from './verify-marketing-i18n-seo.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = process.env.DIST_ROOT || join(root, '..', 'dist', 'showcase-angular', 'browser');
@@ -15,16 +16,8 @@ const sitemap = readFileSync(join(dist, 'sitemap.xml'), 'utf8');
 assert.equal(validateVideoSitemap(sitemap), locales.length, 'All localized video entries must pass Google\'s XSD');
 const sitemapEntries = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(match => match[1]);
 
-function decode(value) {
-  return value.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[\da-f]+);/gi, (_, entity) => {
-    if (entity.startsWith('#x')) return String.fromCodePoint(parseInt(entity.slice(2), 16));
-    if (entity.startsWith('#')) return String.fromCodePoint(parseInt(entity.slice(1), 10));
-    return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[entity];
-  });
-}
-
 function text(value) {
-  return decode(value.replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim();
+  return decode(value.replace(/<[^>]*>/g, '')).replace(/[ \t\n\r\f]+/g, ' ').trim();
 }
 
 function nodes(html) {

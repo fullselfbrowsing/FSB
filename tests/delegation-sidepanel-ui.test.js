@@ -804,8 +804,13 @@ const delegationCssSource = cssSource.slice(0, replayCssStart) + cssSource.slice
 // suggestion went with the site crawler: its .recon-* rules were removed and
 // nothing else changed. Rolled again when PR #173 merged into the Safari
 // port: the file holds both changes above and nothing else.
+// Rolled again when PR #212 (background tabs) merged into the Safari port:
+// it brought the right-to-left (Hebrew) pass, where physical left/right
+// properties became their logical twins and [dir="rtl"] rules were
+// appended. No delegation or ownership rule changed its left-to-right
+// rendering.
 assert.equal(sha256(delegationCssSource),
-  'bc19dc9afdfa162b95860b990f5e7f5120e6e370d579b58b3e95130195ec136b',
+  '93356dacb30e01b247f1d64403af93b3b33ce283c1de85b5b93c75fb11caec21',
   'the intentional delegated and ownership-status CSS deltas remain exact outside replay UI');
 
 {
@@ -930,9 +935,9 @@ assert(cssSource.includes('.delegation-action:focus-visible')
 assert(cssSource.includes('[data-delegation-tone="success"]')
     && cssSource.includes('[data-delegation-tone="warning"]')
     && cssSource.includes('[data-delegation-tone="danger"]')
-    && cssSource.includes('border-left: 4px solid var(--fsb-success)')
-    && cssSource.includes('border-left: 4px solid var(--fsb-warning)')
-    && cssSource.includes('border-left: 4px solid var(--fsb-danger)'),
+    && cssSource.includes('border-inline-start: 4px solid var(--fsb-success)')
+    && cssSource.includes('border-inline-start: 4px solid var(--fsb-warning)')
+    && cssSource.includes('border-inline-start: 4px solid var(--fsb-danger)'),
   'closed state tones map to exact semantic color tokens');
 assert(!/\.delegation-entry-tool-call\s*\{[^}]*var\(--fsb-primary\)/s.test(cssSource),
   'tool rows no longer spend the primary accent');
@@ -1275,7 +1280,7 @@ assert(!/_delegationAction|createElement\(['"]button|success|toast/i.test(native
 assert(!htmlSource.includes('nativeWake') && !htmlSource.includes('native-wake'),
   'checking adds no static card or live region to sidepanel.html');
 
-assert(/\.delegation-state-card\[data-delegation-state="native-wake-checking"\][^{]*\{[^}]*border-left-color:\s*var\(--fsb-info\)/s.test(cssSource),
+assert(/\.delegation-state-card\[data-delegation-state="native-wake-checking"\][^{]*\{[^}]*border-inline-start-color:\s*var\(--fsb-info\)/s.test(cssSource),
   'checking card spends only the existing info token');
 assert(/\.delegation-native-wake-spinner\s*\{[^}]*color:\s*var\(--fsb-info\)[^}]*animation:\s*delegation-native-wake-spin/s.test(cssSource),
   'checking spinner uses the info token and one named motion cue');

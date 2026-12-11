@@ -901,6 +901,18 @@
   "panel_552aa7152b": {
     "message": "傳回精簡差異，說明每次操作改變了什麼，這樣 AI 不必重新閱讀頁面。預設開啟。"
   },
+  "panel_15d535c04f": {
+    "message": "背景分頁"
+  },
+  "panel_0affbc6d3d": {
+    "message": "你沒有在看的代理分頁"
+  },
+  "panel_1f63fab2a0": {
+    "message": "讓代理分頁在背景繼續運作（建議）"
+  },
+  "panel_003cd9bd6c": {
+    "message": "Chrome 會停止繪製你沒有在看的分頁，因此頁面可能缺少內容，點擊和按鍵也可能遺失。開啟後，FSB 會請 Chrome 繼續繪製代理正在使用的分頁，而不會把它們切換到前景。代理最後一次操作幾分鐘後，分頁會再次休眠。預設開啟。"
+  },
   "panel_bb0522a484": {
     "message": "預設 30。範圍 1 到 365 天。只會自動刪除過期的 MCP 重播工作階段；自動駕駛紀錄不會因此被裁剪。"
   },
@@ -1276,53 +1288,29 @@
   "panel_01c470e51f": {
     "message": "重新開始設定"
   },
-  "panel_c205924de0": {
-    "message": "文件"
-  },
-  "panel_ed16cec106": {
-    "message": "查看存放庫"
-  },
   "panel_4c4a152a2b": {
     "message": "支援與常見問題"
   },
   "panel_7302582a6f": {
     "message": "開啟支援"
   },
-  "panel_d4a48a753a": {
-    "message": "MCP 設定"
-  },
-  "panel_2df575344e": {
-    "message": "查看 MCP 指南"
+  "panel_83831f9af8": {
+    "message": "閱讀隱私權政策"
   },
   "panel_506ff39462": {
     "message": "隱私權政策"
   },
-  "panel_377733b622": {
-    "message": "查看隱私權政策"
-  },
   "panel_666067dd37": {
     "message": "議題"
-  },
-  "panel_cf82dd02e8": {
-    "message": "查看議題"
   },
   "panel_bc47da663d": {
     "message": "原始碼"
   },
-  "panel_6209d4d395": {
-    "message": "查看 GitHub"
-  },
   "panel_bd4702c187": {
     "message": "發行說明"
   },
-  "panel_1705ccc5a5": {
-    "message": "查看版本"
-  },
   "panel_c011d6097b": {
     "message": "授權"
-  },
-  "panel_b392d33f2e": {
-    "message": "查看授權"
   },
   "panel_a4b17bc7db": {
     "message": "你有未儲存的變更"
@@ -1405,14 +1393,8 @@
   "panel_32623395c6": {
     "message": "重新執行新手引導，以變更提供者或 MCP 設定"
   },
-  "panel_db4cec18bf": {
-    "message": "FSB 的完整文件和設定指南"
-  },
   "panel_63dfe63d28": {
     "message": "瀏覽常見問題並修復常見連線問題"
-  },
-  "panel_d2286811e6": {
-    "message": "連接 Claude Code 和 Cursor 等 MCP 用戶端，然後用 doctor 命令驗證"
   },
   "panel_71b36c0b35": {
     "message": "閱讀 FSB 如何處理資料和儲存"
@@ -1431,6 +1413,42 @@
   },
   "panel_e235f8135c": {
     "message": "加入其他 FSB 使用者並關注更新"
+  },
+  "panel_9859597853": {
+    "message": "專案"
+  },
+  "panel_979d6300fd": {
+    "message": "研究"
+  },
+  "panel_300e7d63cd": {
+    "message": "探索我們正在打造的其他專案"
+  },
+  "panel_b4a7365740": {
+    "message": "統計"
+  },
+  "panel_a2672a6987": {
+    "message": "即時的採用、使用與存放庫數據"
+  },
+  "panel_9a2d108247": {
+    "message": "在多個供應商之間路由 AI 請求並執行工具"
+  },
+  "panel_c635cf9f35": {
+    "message": "Web 應用程式為代理程式發布、具型別且經同意檢查的動作"
+  },
+  "panel_f6e47d47e7": {
+    "message": "以 DOM 快照而非影片鏡像即時分頁"
+  },
+  "panel_b878484501": {
+    "message": "專為 AI 代理程式打造的原生瀏覽器"
+  },
+  "panel_8c6bc09953": {
+    "message": "部落格"
+  },
+  "panel_3a2e5c2c34": {
+    "message": "所有文章"
+  },
+  "panel_599b4731f7": {
+    "message": "獨立研究"
   },
   "panel_53e5555e9a": {
     "message": "在遮罩含密欄位和敏感輸入後，將重播資料儲存在本機。一般輸入文字和操作結果仍可用於重播。MCP 用戶端可以提供不含機密的完成、部分或失敗摘要，以儲存本機工作記憶；不會另外呼叫 AI 提供者。關閉後會停止以後的 MCP 錄製，並儲存任何未結束的錄製。現有 MCP 重播紀錄最多保留最近 50 個工作階段，且不會超過所設定的保留期。自動駕駛紀錄不受影響。"
@@ -4429,6 +4447,9 @@
   "panel_e159b06187": {
     "message": "已暫停"
   },
+  "panel_3c86be3eae": {
+    "message": "暫時無法使用"
+  },
   "panel_ca18449697": {
     "message": "無法使用"
   },
@@ -5754,5 +5775,94 @@
   },
   "panel_892fbc4ebe": {
     "message": "顯示答案"
+  },
+  "enterprise_mode": {
+    "message": "企業模式"
+  },
+  "enterprise_mode_description": {
+    "message": "關閉使用情況遙測、用於重播的 MCP 工作階段錄製及頁面錄製。"
+  },
+  "enterprise_managed": {
+    "message": "由貴機構管理"
+  },
+  "enterprise_controlled": {
+    "message": "由企業模式控制"
+  },
+  "panel_12c2018e38": {
+    "message": "經 FSB 驗證"
+  },
+  "panel_5c8b0cdc7b": {
+    "message": "FSB 在$COUNT$ 個網站上通過了實戰考驗。看看它從容完成了哪些任務。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ae5bd31ce2": {
+    "message": "依類別查看網站"
+  },
+  "panel_bfa0623ae6": {
+    "message": "已完成的基準測試任務"
+  },
+  "panel_97ba775a38": {
+    "message": "已記錄的工作階段"
+  },
+  "panel_2e49fab45f": {
+    "message": "閱讀既有的電子郵件討論串。"
+  },
+  "panel_512ab3c6b9": {
+    "message": "教育"
+  },
+  "panel_55898449eb": {
+    "message": "健康"
+  },
+  "panel_76f5ad6722": {
+    "message": "住宅"
+  },
+  "panel_fe54207009": {
+    "message": "閱讀清單中的項目。"
+  },
+  "panel_cd60494763": {
+    "message": "查看飯店詳情。"
+  },
+  "panel_f3693b399e": {
+    "message": "查看客房價格。"
+  },
+  "panel_a5ed45a8cc": {
+    "message": "閱讀搜尋結果。"
+  },
+  "panel_263c1682d2": {
+    "message": "查閱參考資料。"
+  },
+  "panel_f754e3f733": {
+    "message": "查看表單欄位。"
+  },
+  "panel_9c3f2ba299": {
+    "message": "查看頁面控制項。"
+  },
+  "panel_26aaee2073": {
+    "message": "查看互動式範例。"
+  },
+  "panel_75b9c5d5df": {
+    "message": "閱讀編輯器中的內容。"
+  },
+  "panel_fffd352ba5": {
+    "message": "查看計算結果。"
+  },
+  "panel_07a1f278b0": {
+    "message": "查看立體模型。"
+  },
+  "failure_diagnostics_label": {
+    "message": "分享失敗診斷資訊"
+  },
+  "failure_diagnostics_description": {
+    "message": "分享操作失敗的次數與原因，幫助我們改善 FSB。報告不包含瀏覽紀錄、對話紀錄或工具輸入內容。"
+  },
+  "failure_diagnostics_master": {
+    "message": "使用情況回報已關閉，此選項已停用"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "已由全域隱私控制停用"
   }
 }

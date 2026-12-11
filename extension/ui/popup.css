@@ -265,7 +265,7 @@ body {
   align-self: flex-end;
   background: linear-gradient(135deg, var(--primary-color), var(--fsb-primary-tint));
   color: var(--fsb-on-primary);
-  border-bottom-right-radius: 6px;
+  border-end-end-radius: 6px;
   border-color: transparent;
   box-shadow: var(--fsb-shadow-accent);
 }
@@ -275,8 +275,8 @@ body {
   align-self: flex-start;
   background: var(--system-bg);
   color: var(--text-secondary);
-  border-bottom-left-radius: 6px;
-  border-left: 3px solid var(--system-border);
+  border-end-start-radius: 6px;
+  border-inline-start: 3px solid var(--system-border);
 }
 
 /* AI Messages (Left-aligned) */
@@ -284,8 +284,8 @@ body {
   align-self: flex-start;
   background: var(--ai-bg);
   color: var(--ai-text);
-  border-bottom-left-radius: 6px;
-  border-left: 3px solid var(--ai-border);
+  border-end-start-radius: 6px;
+  border-inline-start: 3px solid var(--ai-border);
 }
 
 /* Error Messages (Left-aligned) */
@@ -293,8 +293,8 @@ body {
   align-self: flex-start;
   background: var(--error-bg);
   color: var(--error-text);
-  border-bottom-left-radius: 6px;
-  border-left: 3px solid var(--error-border);
+  border-end-start-radius: 6px;
+  border-inline-start: 3px solid var(--error-border);
 }
 
 /* Action Messages (Full width, monospace) */
@@ -305,14 +305,14 @@ body {
   font-family: var(--fsb-font-mono);
   font-size: 12px;
   border-radius: 12px;
-  border-left: 3px solid var(--action-border);
+  border-inline-start: 3px solid var(--action-border);
   max-width: 100%;
 }
 
 /* Status message with integrated loader */
 .message.status-message {
   background: var(--status-bg);
-  border-left: 4px solid var(--primary-color);
+  border-inline-start: 4px solid var(--primary-color);
   position: relative;
   overflow: hidden;
 }
@@ -360,7 +360,7 @@ body {
 
 .message.completed {
   background: var(--action-bg);
-  border-left: 4px solid var(--action-border);
+  border-inline-start: 4px solid var(--action-border);
 }
 
 .message.completed .status-text {
@@ -371,12 +371,12 @@ body {
 /* Dark theme adjustments */
 [data-theme="dark"] .message.status-message {
   background: var(--status-bg);
-  border-left-color: var(--primary-color);
+  border-inline-start-color: var(--primary-color);
 }
 
 [data-theme="dark"] .message.completed {
   background: var(--action-bg);
-  border-left-color: var(--action-border);
+  border-inline-start-color: var(--action-border);
 }
 
 [data-theme="dark"] .message.completed .status-text {
@@ -392,25 +392,25 @@ body {
 [data-theme="dark"] .message.system {
   background: var(--system-bg);
   color: var(--text-secondary);
-  border-left-color: var(--system-border);
+  border-inline-start-color: var(--system-border);
 }
 
 [data-theme="dark"] .message.ai {
   background: var(--ai-bg);
   color: var(--ai-text);
-  border-left-color: var(--ai-border);
+  border-inline-start-color: var(--ai-border);
 }
 
 [data-theme="dark"] .message.error {
   background: var(--error-bg);
   color: var(--error-text);
-  border-left-color: var(--error-border);
+  border-inline-start-color: var(--error-border);
 }
 
 [data-theme="dark"] .message.action {
   background: var(--action-bg);
   color: var(--action-text);
-  border-left-color: var(--action-border);
+  border-inline-start-color: var(--action-border);
 }
 
 /* Chat Input Area */
@@ -479,7 +479,8 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 10px 8px 0;
+  padding-block: 8px;
+  padding-inline: 0 10px;
 }
 
 .send-btn, .stop-btn {
@@ -685,13 +686,13 @@ body {
 
 /* Partial result indicator */
 .message.partial-result {
-  border-left: 3px solid var(--fsb-warning);
+  border-inline-start: 3px solid var(--fsb-warning);
   background: #fffbeb;
 }
 
 [data-theme="dark"] .message.partial-result {
   background: color-mix(in srgb, var(--fsb-warning) 10%, transparent);
-  border-left-color: var(--fsb-warning);
+  border-inline-start-color: var(--fsb-warning);
 }
 
 .partial-result-label {
@@ -712,7 +713,7 @@ body {
 
 /* Dismissible error messages */
 .message.error { position: relative; }
-.message-dismiss { background: none; border: none; color: #c62828; cursor: pointer; opacity: 0.5; padding: 2px 4px; font-size: 14px; line-height: 1; position: absolute; top: 6px; right: 6px; }
+.message-dismiss { background: none; border: none; color: #c62828; cursor: pointer; opacity: 0.5; padding: 2px 4px; font-size: 14px; line-height: 1; position: absolute; top: 6px; inset-inline-end: 6px; }
 .message-dismiss:hover { opacity: 1; }
 [data-theme="dark"] .message-dismiss { color: #ef9a9a; }
 .message.auto-collapsed { max-height: 24px; overflow: hidden; opacity: 0.5; transition: all 0.5s; cursor: pointer; }
@@ -754,12 +755,13 @@ body {
   background: var(--action-bg);
   color: var(--action-text);
   border-radius: 12px;
-  border-left: 2px solid var(--action-border);
+  border-inline-start: 2px solid var(--action-border);
 }
 .collapsed-action {
   opacity: 0.82;
   font-size: 11px;
-  padding: 8px 12px 8px 24px;
+  padding-block: 8px;
+  padding-inline: 24px 12px;
   border-top: 1px solid color-mix(in srgb, var(--border-color) 88%, white 12%);
 }
 
@@ -789,4 +791,18 @@ body[data-ui-state="error"] .status-text {
 
 body[data-window-mode="pinned"] .chat-header {
   background: var(--bg-primary);
+}
+
+/* Right to left (Hebrew). What a person or a model wrote can be in any
+   language: each paragraph of it takes its own script's direction. FSB's
+   own messages and the chrome around them follow the page. */
+[dir="rtl"] :is(.message.user, .message.ai, .message.action, .message.action-compact, .collapsed-action),
+[dir="rtl"] .chat-input {
+  unicode-bidi: plaintext;
+}
+
+/* The ">" glyph mirrors itself in right-to-left text, so opening turns it
+   the other way to point down. */
+[dir="rtl"] .action-chevron.expanded {
+  transform: rotate(-90deg);
 }

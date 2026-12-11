@@ -129,6 +129,10 @@ const PHASE65_NEW_ROOT_COMMANDS = Object.freeze([
 ]);
 
 const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
+  'node --test tests/failure-diagnostics-collector.test.js tests/failure-diagnostics-capture.test.js tests/failure-diagnostics-server.test.js',
+  'node tests/server-session-tokens.test.js',
+  'node tests/session-token-accounting.test.js',
+  'node tests/enterprise-mode.test.js',
   'node tests/mcp-bridge-events.test.js',
   'node tests/mcp-agent-connection-test.test.js',
   'node tests/lmstudio-agent-request.test.js',
@@ -220,6 +224,16 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/claude-plugin-spec.test.js',
   'node tests/chrome-mcp-only.test.js',
   'node tests/mcp-tool-annotations.test.js',
+  'node tests/visibility-lease.test.js',
+  'node tests/hidden-tab-readiness.test.js',
+  'node tests/background-tab-results.test.js',
+  'node tests/hover-native-pointer.test.js',
+  'node tests/read-tools-plumbing.test.js',
+  'node tests/mcp-action-navigation.test.js',
+  'node tests/enter-submits-forms.test.js',
+  'node tests/navigation-history-results.test.js',
+  'node tests/refusal-hints.test.js',
+  'node tests/dialog-watch.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([
