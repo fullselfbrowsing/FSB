@@ -10591,8 +10591,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 10, 2026</source>
-        <target state="translated">Cập nhật lần cuối: 10 tháng 12, 2026</target>
+        <source>Last updated: December 11, 2026</source>
+        <target state="translated">Cập nhật lần cuối: 11 tháng 12, 2026</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -10780,6 +10780,30 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">58,59</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.failures.title" datatype="html">
+        <source>Failure diagnostics</source>
+        <target state="translated">Chẩn đoán lỗi</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">60</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.failures.counts" datatype="html">
+        <source>Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled. Only future failures are counted. To turn them off separately, open Advanced Settings. Turning off usage reporting also stops diagnostics. For reliability work, we keep daily counts for 90 days, grouped by extension version, operation, cause and recovery status. A report may say that a selector was used. It excludes the selector, page addresses, transcripts, tool inputs, raw errors and identifiers. Enterprise Mode and Global Privacy Control also disable diagnostics.</source>
+        <target state="translated">Tính năng chẩn đoán lỗi được bật theo mặc định. Điều này cũng áp dụng khi nâng cấp nếu tính năng báo cáo sử dụng đang bật. Chỉ những lỗi phát sinh sau đó mới được tính. Bạn có thể tắt riêng tính năng này trong phần cài đặt nâng cao. Khi bạn tắt báo cáo sử dụng, tính năng chẩn đoán cũng dừng. Để cải thiện độ tin cậy, chúng tôi lưu số lần lỗi mỗi ngày trong 90 ngày, phân theo phiên bản tiện ích, thao tác, nguyên nhân và trạng thái khôi phục. Báo cáo có thể cho biết đã dùng bộ chọn. Báo cáo không chứa bộ chọn, địa chỉ trang, bản ghi hội thoại, dữ liệu đầu vào của công cụ, thông báo lỗi gốc hay mã định danh. Chế độ doanh nghiệp và Global Privacy Control cũng tắt tính năng chẩn đoán.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">61</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.failures.hosting" datatype="html">
+        <source>The diagnostics service does not log requests or use their network addresses to look up locations. Our hosting provider, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days.</source>
+        <target state="translated">Dịch vụ chẩn đoán không ghi nhật ký yêu cầu hoặc dùng địa chỉ mạng để xác định vị trí. Nhà cung cấp dịch vụ lưu trữ <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> có thể giữ địa chỉ IP của máy khách trong các mẫu dữ liệu truy vết để khắc phục sự cố trong tối đa 60 ngày.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">62</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.eraseTitle" datatype="html">

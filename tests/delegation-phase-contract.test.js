@@ -129,6 +129,7 @@ const PHASE65_NEW_ROOT_COMMANDS = Object.freeze([
 ]);
 
 const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
+  'node --test tests/failure-diagnostics-collector.test.js tests/failure-diagnostics-capture.test.js tests/failure-diagnostics-server.test.js',
   'node tests/server-session-tokens.test.js',
   'node tests/session-token-accounting.test.js',
   'node tests/enterprise-mode.test.js',

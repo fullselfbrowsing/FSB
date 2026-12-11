@@ -4,6 +4,11 @@ All notable changes to the FSB product (Chrome extension + showcase site) are do
 
 The independently published `fsb-mcp-server` npm package keeps its own semver changelog in [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md).
 
+## Unreleased
+
+- **Failure diagnostics.** Advanced Settings now offers **Share failure diagnostics**, enabled on new installs and upgrades when usage reporting is enabled. Failure reports contain grouped counts and fixed categories. Browsing history, transcripts, tool inputs and identifiers are excluded. Turning off either switch clears pending diagnostics. Enterprise Mode and Global Privacy Control suppress them automatically.
+- **Usage reporting.** Re-enabling usage reporting starts a fresh reporting window. Activity from the disabled interval stays out of later reports.
+
 ## v1.0.0 — Background Tabs — 2026-12-09
 
 The extension, showcase, skill, documentation, and store metadata align at `1.0.0`. The independently versioned `fsb-mcp-server` advances to `0.95.1`, which gives refusals advice that fits them; see [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md#v0.95.1). Its tool schemas are unchanged. The extension asks for no new permissions: the visibility lease runs on the debugger session FSB already holds for each agent tab.

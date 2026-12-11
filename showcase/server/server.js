@@ -19,6 +19,7 @@ const {
 } = require('./src/middleware/showcase-route-fallback');
 const { createStaticCachePolicy } = require('./src/middleware/static-cache-policy');
 const { createGlobalJsonParser } = require('./src/middleware/global-json-parser');
+const { createFailureDiagnosticsRouter } = require('./src/routes/failure-diagnostics');
 const { loadJevConfig } = require('./src/jev/config');
 const createJevRouter = require('./src/routes/jev');
 const { LOCALES, SOURCE_LOCALE, LOCALE_SUBPATHS } = require('./src/utils/locale-constants');
@@ -103,6 +104,9 @@ app.use(cors({
   credentials: true
 }));
 app.use(createGlobalJsonParser());
+
+// Handle the entire diagnostics namespace before installing any request logger.
+app.use('/api/telemetry/failures', createFailureDiagnosticsRouter(db));
 
 // Request logging
 app.use((req, res, next) => {

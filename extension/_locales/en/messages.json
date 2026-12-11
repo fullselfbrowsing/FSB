@@ -5852,5 +5852,17 @@
   },
   "panel_07a1f278b0": {
     "message": "Inspect a 3D model."
+  },
+  "failure_diagnostics_label": {
+    "message": "Share failure diagnostics"
+  },
+  "failure_diagnostics_description": {
+    "message": "Help us make FSB better by sharing counts of failed actions and their causes. These reports exclude browsing history, transcripts and tool inputs."
+  },
+  "failure_diagnostics_master": {
+    "message": "Disabled while usage reporting is off"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "Disabled by Global Privacy Control"
   }
 }

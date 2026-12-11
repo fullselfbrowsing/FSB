@@ -3690,6 +3690,12 @@ async function handleGetSettingsMessageRoute({ payload } = {}) {
     if (enterprise) await enterprise.ready;
     const locked = enterprise?.current.enabled ? enterprise.forced : null;
     if (locked) Object.assign(stored, locked);
+    // Report the same effective preference the collector enforces. The MCP
+    // write path still lets a caller opt out while the master switch is off.
+    if (enterprise?.current?.values?.fsbFailureDiagnosticsOptOut !== false ||
+        globalThis.navigator?.globalPrivacyControl === true) {
+      stored.fsbFailureDiagnosticsOptOut = true;
+    }
     if (key === undefined) {
       const result = schema.projectAll(stored, ctx);
       if (locked) result.readOnly = [...new Set([...result.readOnly, ...Object.keys(locked)])];

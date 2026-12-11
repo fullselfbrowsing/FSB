@@ -506,6 +506,7 @@ function initializeDatabase(db) {
   // retained row stays incomplete, forcing a full repoll.
   scrubLegacyGithubCache(db);
   require('../telemetry/task-tokens').initialize(db);
+  require('../telemetry/failure-diagnostics').initialize(db);
 
   // Rows from before ip_hash was shortened keep grouping with new rows.
   shortenStoredIpHashes(db);

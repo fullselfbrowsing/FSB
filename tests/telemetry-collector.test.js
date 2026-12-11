@@ -367,6 +367,10 @@ function wireShims(mod, storage, fetchShim, identity) {
     // Queue should be cleared.
     const after = await m.getPendingCount();
     passAssertEqual(after, 0, 'queue cleared by opt-out flush');
+    identity._optOut = false;
+    await m.flush();
+    passAssertEqual(fetchShim._calls.length, 1, 'usage resumes on re-enable');
+    passAssertEqual(fetchShim._calls[0].init.body.events[0].tokens_in, 0, 'disabled-interval tokens never enter the resumed report');
     const queue = storage._store.fsbTelemetryQueue;
     passAssert(Array.isArray(queue) && queue.length === 0, 'persisted queue is empty array');
   }

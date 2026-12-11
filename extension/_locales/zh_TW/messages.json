@@ -5852,5 +5852,17 @@
   },
   "panel_07a1f278b0": {
     "message": "查看立體模型。"
+  },
+  "failure_diagnostics_label": {
+    "message": "分享失敗診斷資訊"
+  },
+  "failure_diagnostics_description": {
+    "message": "分享操作失敗的次數與原因，幫助我們改善 FSB。報告不包含瀏覽紀錄、對話紀錄或工具輸入內容。"
+  },
+  "failure_diagnostics_master": {
+    "message": "使用情況回報已關閉，此選項已停用"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "已由全域隱私控制停用"
   }
 }

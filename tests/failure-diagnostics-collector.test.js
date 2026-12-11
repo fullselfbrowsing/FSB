@@ -1,0 +1,225 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const schema = require('../extension/shared/failure-diagnostics-schema.js');
+const classifier = fs.readFileSync(path.join(__dirname, '../extension/utils/failure-classifier.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../extension/utils/failure-diagnostics.js'), 'utf8');
+
+const example = {stage: 'browser_action', tool: 'click', reason: 'target_not_found', target_method: 'selector', recovery: 'unknown'};
+const boundary = (off = false, generation = null) => ({
+  values: {fsbFailureDiagnosticsOptOut: off}, failureDiagnosticsGeneration: generation
+});
+
+function worker({data = {}, initial = boundary(), ready, version = '1.0.0', post} = {}) {
+  let subscriber;
+  const consent = {
+    current: initial, ready,
+    async canReportFailures(window) {
+      return (data.fsbFailureDiagnosticsConsentGeneration ?? null) === window &&
+        !data.fsbTelemetryOptOut && !data.fsbFailureDiagnosticsOptOut && !data.fsbEnterpriseMode;
+    },
+    subscribe(listener) { subscriber = listener; if (this.current) listener(this.current); }
+  };
+  const requests = [];
+  const navigator = {onLine: true, globalPrivacyControl: false};
+  const storage = {
+    async get() { return structuredClone(data); },
+    async set(values) { Object.assign(data, structuredClone(values)); },
+    async remove(keys) { for (const key of keys) delete data[key]; }
+  };
+  const ctx = {
+    chrome: {storage: {local: storage}, runtime: {getManifest: () => ({version})}},
+    FsbEnterpriseMode: consent, FsbFailureDiagnosticsSchema: schema,
+    navigator, AbortController, setTimeout, clearTimeout,
+    fetch: async (url, init) => {
+      requests.push({url, body: JSON.parse(init.body), credentials: init.credentials});
+      if (post) return post(init);
+      return {ok: true};
+    }
+  };
+  vm.createContext(ctx);
+  vm.runInContext(source, ctx);
+  vm.runInContext(classifier, ctx);
+  return {
+    ...ctx.fsbFailureDiagnostics, classify: ctx.FsbFailureClassifier, data, requests, navigator, storage,
+    change(state) {
+      const prev = consent.current;
+      consent.current = state;
+      data.fsbFailureDiagnosticsConsentGeneration = state.failureDiagnosticsGeneration;
+      subscriber(state, prev);
+    }
+  };
+}
+
+test('enabled by default after resolution, only exact approved groups are persisted and sent', async () => {
+  const w = worker({initial: null});
+  await w.record(example);
+  w.change(boundary());
+  const secret = 'example@example.invalid /private/secret?pin=1234';
+  for (const field of [...Object.keys(example), 'error', 'stack', 'args', 'tab_id', 'selector', 'url', 'transcript']) {
+    await w.record({...example, [field]: secret});
+  }
+  await w.flush();
+  assert.equal(w.requests.length, 0);
+  await Promise.all([w.record(example), w.record(example)]);
+  assert.ok(!JSON.stringify(w.data).includes(secret));
+  await w.flush();
+  assert.deepEqual(w.requests, [{
+    url: 'https://full-selfbrowsing.com/api/telemetry/failures/v1', credentials: 'omit',
+    body: {schema_version: 1, fsb_version: '1.0.0', failures: [{...example, count: 2}]}
+  }]);
+  await w.flush();
+  assert.equal(w.requests.length, 1);
+});
+
+test('retains offline counts across restarts and assigns the manifest version at observation', async () => {
+  const w = worker();
+  w.navigator.onLine = false;
+  await w.record(example);
+  await w.flush();
+  assert.equal(w.requests.length, 0);
+  const resumed = worker({data: w.data, version: '1.0.1'});
+  await resumed.record(example);
+  await Promise.all([resumed.flush(), resumed.flush()]);
+  await resumed.flush();
+  assert.deepEqual(resumed.requests.map(r => [r.body.fsb_version, r.body.failures[0].count]), [['1.0.0', 1], ['1.0.1', 1]]);
+});
+
+test('revocation discards counts, aborts a pending send, and never replays the disabled interval', async () => {
+  let entered;
+  const started = new Promise(resolve => { entered = resolve; });
+  let aborted = false;
+  const w = worker({post(init) {
+    entered();
+    return new Promise(resolve => init.signal.addEventListener('abort', () => { aborted = true; resolve(); }));
+  }});
+  await w.record(example);
+  const sending = w.flush();
+  await started;
+  w.change(boundary(true, 'disabled'));
+  await w.record(example);
+  w.change(boundary(false, 'new-window'));
+  await sending;
+  await w.flush();
+  assert.equal(aborted, true);
+  assert.equal(w.requests.length, 1);
+  assert.ok(!w.data.fsbFailureCounts?.length);
+  await w.record(example);
+  assert.equal(w.data.fsbFailureCounts[0].failures[0].count, 1);
+});
+
+test('a missed consent transition or GPC invalidates durable pre-restart counts', async () => {
+  const w = worker();
+  await w.record(example);
+  const restarted = worker({data: w.data, initial: boundary(false, 'new-window')});
+  await restarted.flush();
+  assert.equal(restarted.requests.length, 0);
+  assert.ok(!restarted.data.fsbFailureCounts?.length);
+  await restarted.record(example);
+  restarted.navigator.globalPrivacyControl = true;
+  await restarted.flush();
+  await restarted.record(example);
+  restarted.navigator.globalPrivacyControl = false;
+  await restarted.flush();
+  assert.equal(restarted.requests.length, 0);
+});
+
+test('a lost response is never retried and uncleared storage prevents sending', async () => {
+  const w = worker({post() { throw Error('acknowledgement lost'); }});
+  await w.record(example);
+  const set = w.storage.set;
+  w.storage.set = async () => { throw Error('unavailable'); };
+  await w.flush();
+  assert.equal(w.requests.length, 0);
+  w.storage.set = set;
+  await w.flush();
+  const next = worker({data: w.data});
+  await next.flush();
+  assert.equal(w.requests.length, 1);
+  assert.equal(next.requests.length, 0);
+});
+
+test('revalidates persisted counters and rejects arbitrary data before transmission', async () => {
+  const w = worker();
+  await w.record(example);
+  w.data.fsbFailureCounts[0].failures[0].private = 'private@example.invalid';
+  await w.flush();
+  assert.equal(w.requests.length, 0);
+  assert.ok(!JSON.stringify(w.data).includes('private@example.invalid'));
+});
+
+
+test('real action classification cannot send raw tool inputs, injected error text, or an identifier', async () => {
+  const w = worker();
+  const secret = 'https://private.invalid/account?email=person@example.invalid';
+  const payload = {tool: 'click', agentId: secret, params: {selector: secret, text: secret}};
+  w.classify.mcp('mcp:execute-action', payload, {success: true, result: secret});
+  await w.flush();
+  assert.equal(w.requests.length, 0);
+  w.classify.mcp('mcp:execute-action', payload, {
+    success: false, code: 'ELEMENT_NOT_FOUND', error: secret, stack: secret, result: {url: secret}
+  });
+  await w.flush();
+  assert.equal(w.requests.length, 1);
+  assert.deepEqual(w.requests[0].body.failures, [{...example, count: 1}]);
+  assert.ok(!JSON.stringify([w.data, w.requests]).includes(secret));
+});
+
+
+test('an alarm waking a cold worker waits for consent before claiming retained failures', async () => {
+  const prior = worker();
+  await prior.record(example);
+  let resolve;
+  const ready = new Promise(done => { resolve = done; });
+  const cold = worker({data: prior.data, initial: null, ready});
+  const alarm = cold.flush();
+  assert.equal(cold.requests.length, 0);
+  cold.change(boundary());
+  resolve();
+  await alarm;
+  assert.deepEqual(cold.requests[0].body.failures, [{...example, count: 1}]);
+});
+
+
+test('delayed settings notifications cannot leak a batch after users disable reporting', async () => {
+  for (const key of ['fsbTelemetryOptOut', 'fsbFailureDiagnosticsOptOut', 'fsbEnterpriseMode']) {
+    const w = worker();
+    await w.record(example);
+    w.data[key] = true;
+    // The worker still sees its old in-memory policy, as during onChanged delivery.
+    await w.record(example);
+    await w.flush();
+    assert.equal(w.requests.length, 0);
+    assert.equal(w.data.fsbFailureCounts[0].failures[0].count, 1);
+  }
+  const w = worker();
+  await w.record(example);
+  const commit = w.storage.set;
+  w.storage.set = async values => {
+    await commit(values);
+    w.data.fsbFailureDiagnosticsOptOut = true;
+  };
+  await w.flush();
+  assert.equal(w.requests.length, 0);
+});
+
+
+test('going offline while a batch is claimed restores it before the next write', async () => {
+  const w = worker();
+  await w.record(example);
+  const commit = w.storage.set;
+  w.storage.set = async values => {
+    await commit(values);
+    if (!values.fsbFailureCounts.length) w.navigator.onLine = false;
+  };
+  await w.flush();
+  assert.equal(w.requests.length, 0);
+  w.storage.set = commit;
+  w.navigator.onLine = true;
+  await w.record(example);
+  await w.flush();
+  assert.equal(w.requests[0].body.failures[0].count, 2);
+});

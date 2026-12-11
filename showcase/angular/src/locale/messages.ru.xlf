@@ -10591,8 +10591,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 10, 2026</source>
-        <target state="translated">Последнее обновление: 10 декабря 2026 года</target>
+        <source>Last updated: December 11, 2026</source>
+        <target state="translated">Последнее обновление: 11 декабря 2026 года</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -10780,6 +10780,30 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">58,59</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.failures.title" datatype="html">
+        <source>Failure diagnostics</source>
+        <target state="translated">Диагностика сбоев</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">60</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.failures.counts" datatype="html">
+        <source>Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled. Only future failures are counted. To turn them off separately, open Advanced Settings. Turning off usage reporting also stops diagnostics. For reliability work, we keep daily counts for 90 days, grouped by extension version, operation, cause and recovery status. A report may say that a selector was used. It excludes the selector, page addresses, transcripts, tool inputs, raw errors and identifiers. Enterprise Mode and Global Privacy Control also disable diagnostics.</source>
+        <target state="translated">Диагностика сбоев включена по умолчанию. Это касается и обновлений при включённых отчётах об использовании. Учитываются только последующие сбои. Её можно отключить отдельно в расширенных настройках. Отключение отчётов об использовании также останавливает диагностику. Для повышения надёжности мы храним суточные счётчики в течение 90 дней с разбивкой по версии расширения, операции, причине и результату восстановления. Отчёт может указывать, что использован селектор. Сам селектор, адреса страниц, стенограммы, входные данные инструментов, исходные ошибки и идентификаторы в отчёт не входят. Корпоративный режим и Global Privacy Control также отключают диагностику.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">61</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.failures.hosting" datatype="html">
+        <source>The diagnostics service does not log requests or use their network addresses to look up locations. Our hosting provider, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days.</source>
+        <target state="translated">Служба диагностики не записывает запросы в журнал и не использует сетевые адреса для определения местоположения. Наш хостинг-провайдер <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> может хранить IP-адреса клиентов в выборочных трассировках для устранения неполадок до 60 дней.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">62</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.eraseTitle" datatype="html">

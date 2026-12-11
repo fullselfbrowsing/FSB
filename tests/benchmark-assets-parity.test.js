@@ -85,8 +85,14 @@ async function main() {
     const name = `docs/assets/fsb-logo-${theme}.svg`;
     const logo = read(name);
     const ink = theme === 'dark' ? '#ffffff' : '#000000';
-    check(`both ${theme} README logos use the canonical wordmark`, sections.every(s => s.includes(name) && s.includes(`${name}#still`)) && logo.includes(assets.wordmark(0, 94, 120, ink, true)), name);
-    check(`${theme} logo traces only the B with motion enabled`, logo.includes('prefers-reduced-motion: no-preference') && logo.includes('path[pathLength]') && logo.includes('@keyframes stroke-dashoffset') && !/<(?:image|text)\b/.test(logo), name);
+    const paths = assets.wordmarkPaths(-86, 36, 100, true);
+    check(`both ${theme} README logos use the canonical wordmark`, sections.every(s => s.includes(name) && s.includes(`${name}#still`))
+      && paths.every(part => logo.includes(part)) && logo.includes(`fill="${ink}"`), name);
+    const fullName = [...logo.matchAll(/<text\b[^>]*>([^<]*)<\/text>/g)].map(m => m[1]).join('');
+    check(`${theme} logo spells out the full name before folding`, fullName === 'FullSelf-Browsing'
+      && logo.includes('--hold: 2200ms') && ['tuck', 'wipe-in', 'scan', 'settle', 'stroke-dashoffset', 'fill-opacity'].every(track => logo.includes('@keyframes ' + track)), name);
+    check(`${theme} logo plays once and supports a still final frame`, logo.includes('@media (prefers-reduced-motion: no-preference)')
+      && logo.includes(':root:target * { animation: none !important }') && !/infinite|:hover|<script\b|<image\b/.test(logo), name);
     check(`${theme} wordmark ships with the package`, logo === read(`mcp/${name}`), name);
   }
   check('both headers use version-free badges', sections.every(s => !/shields\.io\/(?:chrome-web-store|npm)\/v\/|badge\/version-|fsb_logo_.*\.png/.test(s)), 'version badge or tagged logo in header');

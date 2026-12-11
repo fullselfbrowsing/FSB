@@ -5852,5 +5852,17 @@
   },
   "panel_07a1f278b0": {
     "message": "查看三维模型。"
+  },
+  "failure_diagnostics_label": {
+    "message": "分享故障诊断信息"
+  },
+  "failure_diagnostics_description": {
+    "message": "分享操作失败的次数和原因，帮助我们改进 FSB。报告不包含浏览记录、对话记录或工具输入。"
+  },
+  "failure_diagnostics_master": {
+    "message": "使用情况报告已关闭，此项已停用"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "已被全局隐私控制停用"
   }
 }

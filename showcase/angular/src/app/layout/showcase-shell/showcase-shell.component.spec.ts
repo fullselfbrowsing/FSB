@@ -1,5 +1,5 @@
 import { Component, Type } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { AppComponent } from '../../app.component';
@@ -207,6 +207,8 @@ describe('Showcase shell on depth pages', () => {
         provideRouter([
           { path: '', pathMatch: 'full', component: TestPageComponent, data: { depth: 'home' } },
           { path: 'about', component: TestPageComponent, data: { depth: 'about' } },
+          { path: 'privacy', component: TestPageComponent, data: { depth: 'privacy' } },
+          { path: 'support', component: TestPageComponent, data: { depth: 'support' } },
           { path: 'plain', component: TestPageComponent },
         ]),
       ],
@@ -241,20 +243,41 @@ describe('Showcase shell on depth pages', () => {
     expect(el.querySelector('.fsb-navcue-list a[href="/agents"]')).toBeNull();
   });
 
-  it('spells out Full Self-Browsing in the Home logo, and only there', async () => {
-    const home = await open('/');
-    const brand = home.querySelector('a.nav-brand.fsb-brand');
-    expect(brand?.getAttribute('aria-label')).toBe('Full Self-Browsing');
-    expect(brand?.getAttribute('href')).toBe('/');
-    // Before any plane is reported (prerender, and the first frames) the whole name shows.
-    expect(brand?.classList).toContain('is-full');
-    expect(brand?.querySelector('.fsbx')?.getAttribute('translate')).toBe('no');
-    expect(brand?.querySelector('.fsbx')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Full Self-Browsing');
+  for (const path of ['/', '/about', '/privacy', '/support']) {
+    it('spells out Full Self-Browsing on the intro at ' + path, async () => {
+      const el = await open(path);
+      const brand = el.querySelector('a.nav-brand.fsb-brand');
+      expect(brand?.getAttribute('aria-label')).toBe('Full Self-Browsing');
+      expect(brand?.getAttribute('href')).toBe('/');
+      expect(brand?.classList).toContain('is-full');
+      expect(brand?.querySelector('.fsbx')?.getAttribute('translate')).toBe('no');
+      expect(brand?.querySelector('.fsbx')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Full Self-Browsing');
+    });
+  }
+
+  it('gives each intro a fresh 2.2 seconds when navigating between depth pages', fakeAsync(() => {
+    void router.navigateByUrl('/about');
+    flushMicrotasks();
+    fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    const brand = fixture.nativeElement.querySelector('a.nav-brand');
+    tick(1500);
+    void router.navigateByUrl('/privacy');
+    flushMicrotasks();
+    fixture.detectChanges();
+    tick(2199);
+    fixture.detectChanges();
+    expect(brand.classList).toContain('is-full');
+    tick(1);
+    fixture.detectChanges();
+    expect(brand.classList).toContain('is-mark');
+
+    void router.navigateByUrl('/support');
+    flushMicrotasks();
+    fixture.detectChanges();
+    expect(brand.classList).toContain('is-full');
     fixture.destroy();
-    const about = await open('/about');
-    expect(about.querySelector('.fsbx')).toBeNull();
-    expect(about.querySelector('a.nav-brand .fsb-mark')?.getAttribute('aria-label')).toBe('FSB');
-  });
+  }));
 
   it('opens on click and closes on Escape or a click elsewhere', async () => {
     const el = await open('/');
@@ -343,6 +366,8 @@ describe('Showcase shell on depth pages', () => {
     fixture.detectChanges();
     expect(el.querySelector('.fsb-navcue')).toBeNull();
     expect(el.querySelector('.nav-links')).not.toBeNull();
+    expect(el.querySelector('.nav-brand .fsbx')).toBeNull();
+    expect(el.querySelector('.nav-brand .fsb-mark')?.getAttribute('aria-label')).toBe('FSB');
     expect(el.querySelector('footer.footer')).not.toBeNull();
   });
 });

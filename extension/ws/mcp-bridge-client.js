@@ -1473,13 +1473,16 @@ class MCPBridgeClient {
         client:globalThis.resolveMcpClientLabel?.(payload), callId:logicalCall || recordingCallId || id,
         args:payload.params ?? args, lease:recordingLeaseMs});
     }
+    let dispatchError;
     try {
       const result = await this._routeMessage(type, payload || {}, id);
       accountingResult = result;
       this._sendResult(id, { success: true, ...result });
     } catch (err) {
+      dispatchError = err;
       this._sendError(id, err.message || 'Unknown error');
     } finally {
+      globalThis.FsbFailureClassifier?.mcp(type, payload, accountingResult ?? dispatchError, !accountingResult && !!dispatchError);
       if (accountingCall) {
         const status = {complete_task:'completed',partial_task:'partial',fail_task:'failed'}[payload.tool];
         await accounting.end(accountingCall,accountingResult,type === 'mcp:task-status' && !!status && accountingResult?.status === status);
@@ -2891,7 +2894,9 @@ class MCPBridgeClient {
       // never ask for a PIN in chat). A thrown error would reach the agent
       // as bare text, filed as some other failure.
       if (response && (response.errorCode === 'vault_sheet_open' || response.errorCode === 'capability_unavailable')) return response;
-      throw new Error(response?.error || 'Failed to start automation');
+      throw Object.assign(new Error(response?.error || 'Failed to start automation'), {
+        code: response?.errorCode || response?.code
+      });
     }
 
     const sessionId = response.sessionId;

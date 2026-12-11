@@ -10591,8 +10591,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 10, 2026</source>
-        <target state="translated">עדכון אחרון: 10 בדצמבר 2026</target>
+        <source>Last updated: December 11, 2026</source>
+        <target state="translated">עדכון אחרון: 11 בדצמבר 2026</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -10780,6 +10780,30 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">58,59</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.failures.title" datatype="html">
+        <source>Failure diagnostics</source>
+        <target state="translated">אבחון כשלים</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">60</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.failures.counts" datatype="html">
+        <source>Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled. Only future failures are counted. To turn them off separately, open Advanced Settings. Turning off usage reporting also stops diagnostics. For reliability work, we keep daily counts for 90 days, grouped by extension version, operation, cause and recovery status. A report may say that a selector was used. It excludes the selector, page addresses, transcripts, tool inputs, raw errors and identifiers. Enterprise Mode and Global Privacy Control also disable diagnostics.</source>
+        <target state="translated">אבחון כשלים מופעל כברירת מחדל. הדבר חל גם על שדרוגים כאשר דיווח השימוש מופעל. רק כשלים שיתרחשו בהמשך נספרים. אפשר לכבות אותו בנפרד בהגדרות המתקדמות. כיבוי דיווח על שימוש מפסיק גם את האבחון. לשיפור האמינות אנו שומרים ספירות יומיות במשך 90 יום, לפי גרסת התוסף, הפעולה, הסיבה ומצב ההתאוששות. דוח יכול לציין שנעשה שימוש בבורר. הדוח אינו כולל את הבורר עצמו, כתובות דפים, תמלילים, קלט לכלים, הודעות שגיאה גולמיות או מזהים. גם מצב ארגוני ואות Global Privacy Control משביתים את האבחון.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">61</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.failures.hosting" datatype="html">
+        <source>The diagnostics service does not log requests or use their network addresses to look up locations. Our hosting provider, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days.</source>
+        <target state="translated">שירות האבחון אינו מתעד בקשות ואינו משתמש בכתובות הרשת שלהן לאיתור מיקום. ספק האירוח שלנו, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, עשוי לשמור כתובות IP של לקוחות בדגימות מעקב לפתרון תקלות למשך עד 60 יום.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">62</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.eraseTitle" datatype="html">

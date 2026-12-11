@@ -11,7 +11,7 @@
           <div class="privacy-header" data-di="0">
             <div class="section-label" i18n="@@privacy.header.kicker">Legal</div>
             <h1 i18n="@@privacy.header.title">Privacy Policy</h1>
-            <p class="privacy-last-updated" i18n="@@privacy.header.updated">Last updated: December 10, 2026</p>
+            <p class="privacy-last-updated" i18n="@@privacy.header.updated">Last updated: December 11, 2026</p>
           </div>
 
           <div class="privacy-content">
@@ -57,6 +57,9 @@
             <p id="telemetry-region" i18n="@@privacy.current.region">The server uses your <span [attr.translate]="'no'">IP</span> address to limit requests and look up an approximate city, state or province, and country using <a href="https://db-ip.com" rel="noopener" [attr.translate]="'no'">DB-IP</a>. It keeps a hash salted daily, the region, and the address family, then discards the address. Public statistics show a region only when at least five installations share it.</p>
             <p i18n="@@privacy.session.receipts">Task reports include a random task ID, completion time, client, tool-use category and token totals. Usage covers the request through the final answer. FSB estimates totals when the client only exposes browser calls. We retain day-level receipts to replace estimates and erase them with the installation ID. Transcripts stay on the device.</p>
             <p i18n="@@privacy.current.retention">Raw events expire after 7 days. We keep daily totals for each installation, including its approximate region, indefinitely unless you request erasure. Public totals across installations are kept indefinitely.</p>
+            <h3 id="failure-diagnostics" i18n="@@privacy.failures.title">Failure diagnostics</h3>
+            <p id="failure-diagnostics-disclosure" i18n="@@privacy.failures.counts">Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled. Only future failures are counted. To turn them off separately, open Advanced Settings. Turning off usage reporting also stops diagnostics. For reliability work, we keep daily counts for 90 days, grouped by extension version, operation, cause and recovery status. A report may say that a selector was used. It excludes the selector, page addresses, transcripts, tool inputs, raw errors and identifiers. Enterprise Mode and Global Privacy Control also disable diagnostics.</p>
+            <p id="failure-diagnostics-hosting" i18n="@@privacy.failures.hosting">The diagnostics service does not log requests or use their network addresses to look up locations. Our hosting provider, <a href="https://fly.io/legal/security-questionnaire/" target="_blank" rel="noopener noreferrer">Fly.io</a>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days.</p>
             <h3 id="erase-data" i18n="@@privacy.current.eraseTitle">Turn off reporting or erase your data</h3>
             <p i18n="@@privacy.current.optout">To stop future reports immediately, open the Control Panel, go to Advanced Settings, and turn off <strong>Send anonymous usage data</strong>.</p>
             <p i18n="@@privacy.current.erase">To delete reports already linked to your installation, inspect the extension’s Control Panel with <span [attr.translate]="'no'">Chrome DevTools</span>. Under Application, open Extension storage and select the extension’s local storage. Copy <code [attr.translate]="'no'">fsbInstallUuid</code>. In a terminal, run this command with that value in place of <code [attr.translate]="'no'">&lt;your-uuid&gt;</code>.</p>

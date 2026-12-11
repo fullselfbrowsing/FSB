@@ -40,6 +40,7 @@ const Queries = require('../db/queries');
 const { hashIp } = require('../utils/telemetry-hash');
 const { regionDepth, regionParent } = require('../utils/region-label');
 const { pruneJevLedger } = require('../jev/ledger');
+const { pruneFailureDiagnostics } = require('./failure-diagnostics');
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -272,6 +273,12 @@ function runHousekeeperTick(db, queries, nowMs = Date.now()) {
     pruneJevLedger(db, nowMs);
   } catch {
     console.error('[housekeeper] jev prune failed');
+  }
+
+  try {
+    pruneFailureDiagnostics(db, nowMs);
+  } catch {
+    console.error('[housekeeper] failure diagnostics prune failed');
   }
 }
 

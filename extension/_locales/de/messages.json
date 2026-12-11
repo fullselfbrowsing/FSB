@@ -5852,5 +5852,17 @@
   },
   "panel_07a1f278b0": {
     "message": "Ein 3D-Modell untersuchen."
+  },
+  "failure_diagnostics_label": {
+    "message": "Fehlerdiagnosen teilen"
+  },
+  "failure_diagnostics_description": {
+    "message": "Hilf uns, FSB zu verbessern, indem du die Anzahl fehlgeschlagener Aktionen und deren Ursachen teilst. Diese Berichte enthalten weder Browserverlauf noch Transkripte oder Werkzeugeingaben."
+  },
+  "failure_diagnostics_master": {
+    "message": "Bei deaktivierter Übermittlung von Nutzungsdaten ausgeschaltet"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "Durch die globale Datenschutzeinstellung deaktiviert"
   }
 }

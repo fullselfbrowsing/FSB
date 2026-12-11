@@ -2,7 +2,7 @@
 // assets, and fill the shared blocks of the root README in each of its languages.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { ROOT, fsbScore, loadBenchmark, wordmark } from './build-benchmark-assets.mjs';
+import { ROOT, fsbScore, loadBenchmark, wordmark, wordmarkPaths } from './build-benchmark-assets.mjs';
 import {
   LOCALES, architectureDiagram, blogCards, browserAccessTable, languageRow, listOf, percent as localPercent,
   readmeCopy, readmePath, researchCallout,
@@ -45,21 +45,72 @@ function image(width, height, title, desc, body) {
 </svg>\n`;
 }
 
-// The home header transitions the B's dash, fill and stroke when the name folds.
-// An SVG image has no Angular host state. Play those same three property tracks on load.
-const foldStyle = read('showcase/angular/src/app/layout/brand-fold/brand-fold.component.scss');
-const traceRule = foldStyle.match(/^\.fsbx-bp\s*\{([^}]+)\}/m)[1].trim()
-  .replace('transition:', 'animation: soften 165ms ease-out,');
+// SVG images cannot run the showcase component. Use its intro hold and B outline timings
+// and draw the completed mark as the default frame for static and reduced-motion readers.
+const foldComponent = 'showcase/angular/src/app/layout/brand-fold/brand-fold.component';
+const holdMs = Number(read(foldComponent + '.ts').match(/const HOLD_MS = (\d+);/)[1]);
+const bTransitions = read(foldComponent + '.scss').match(/^\.fsbx-bp\s*\{[^}]*transition: ([^;]+);/m)[1];
+const bAnimations = bTransitions.replace(/ (\d+)ms(?=,|$)/g, ' calc(var(--hold) + $1ms) backwards');
+
 function logo(ink) {
-  return image(208, 104, 'FSB', 'Full Self Browsing', `
-    <style>@media (prefers-reduced-motion: no-preference) {
-      path[pathLength] { color: ${ink}; ${traceRule} animation-fill-mode: forwards, both, forwards, both; }
-      @keyframes soften { from { fill-opacity: 1 } to { fill-opacity: .3 } }
-      @keyframes stroke-dashoffset { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
-      @keyframes fill-opacity { from { fill-opacity: .3 } to { fill-opacity: 1 } }
-      @keyframes stroke-opacity { from { stroke-opacity: 1 } to { stroke-opacity: 0 } }
-    }</style>
-    ${wordmark(0, 94, 120, ink, true)}`);
+  // Coordinates are in 100px type units. Pin each text run's advance so the word
+  // boundaries line up with the three paths even when the system font changes.
+  const paths = wordmarkPaths(-86, 36, 100, true);
+  const words = [
+    { initial: 'F', openX: -427, markX: -86, advance: 55, tail: 'ull', tailWidth: 110 },
+    { initial: 'S', openX: -242, markX: -39.1, advance: 64, tail: 'elf', tailWidth: 120 },
+    { initial: 'B', openX: -14, markX: 24.4, advance: 65, tail: 'rowsing', tailWidth: 374 },
+  ];
+  const groups = words.map(({ initial, openX, markX, advance, tail, tailWidth }, i) => {
+    const key = initial.toLowerCase();
+    const color = initial === 'S' ? 'url(#self)' : ink;
+    return `<g class="word" style="--offset:${openX - markX}px">
+      <g transform="translate(${markX} 36)">
+        <g class="initial-${key}" opacity="0" fill="${color}"><text${initial === 'S' ? ' id="initial-s"' : ''} textLength="${advance}" lengthAdjust="spacingAndGlyphs">${initial}</text></g>
+        ${initial === 'S' ? '<use href="#initial-s" class="sweep" opacity="0"/>' : ''}
+        <g transform="translate(${advance} 0)"><g class="tail" opacity="0">
+          <text textLength="${tailWidth}" lengthAdjust="spacingAndGlyphs" fill="${color}">${tail}</text>
+          ${initial === 'S' ? '<text x="120" textLength="44" lengthAdjust="spacingAndGlyphs">-</text>' : ''}
+        </g></g>
+      </g>
+      <g class="mark-${key}">${paths[i]}</g>
+      ${initial === 'F' ? `<g transform="translate(${markX} -36)"><rect class="scan" x="-3" width="60" height="4" rx="2" fill="${dark.primary}" opacity="0"/></g>` : ''}
+    </g>`.replace(/^ +\n/gm, '');
+  });
+  return image(360, 100, 'Full Self-Browsing', 'Full Self-Browsing folds into the FSB wordmark.', `
+    <defs><linearGradient id="self" x2="1" y2="1"><stop stop-color="${dark.primary}"/><stop offset="1" stop-color="${dark['primary-tint']}"/></linearGradient></defs>
+    <style>
+      @media (prefers-reduced-motion: no-preference) {
+        svg { --hold: ${holdMs}ms }
+        .fold { animation: grow 302ms ease-in-out calc(var(--hold) + 145ms) backwards }
+        .word { animation: converge 330ms cubic-bezier(.7,0,.2,1) calc(var(--hold) + 28ms) backwards }
+        .tail { animation: tuck 220ms ease-in var(--hold) backwards }
+        .initial-f { animation: wipe-out 248ms ease-in-out calc(var(--hold) + 165ms) backwards }
+        .mark-f { animation: wipe-in 248ms ease-in-out calc(var(--hold) + 165ms) backwards }
+        .scan { animation: scan 248ms ease-in-out calc(var(--hold) + 165ms) backwards }
+        .initial-s { animation: fade-out 121ms ease calc(var(--hold) + 286ms) backwards }
+        .sweep { transform-box: fill-box; animation: sweep-in 209ms ease-in-out calc(var(--hold) + 77ms) backwards, fade-out 121ms ease calc(var(--hold) + 286ms) forwards }
+        .mark-s { transform-box: fill-box; transform-origin: 50% 80%; animation: settle 231ms cubic-bezier(.2,1.5,.4,1) calc(var(--hold) + 286ms) backwards }
+        .initial-b { animation: fade-out 165ms ease calc(var(--hold) + 138ms) backwards }
+        .mark-b path { stroke: ${ink}; stroke-width: 4; stroke-linejoin: round; stroke-dasharray: 1; stroke-opacity: 0; animation: ${bAnimations} }
+        .initial-f, .mark-f { transform-box: fill-box }
+        @keyframes grow { from { transform: scale(.39) } to { transform: scale(1) } }
+        @keyframes converge { from { transform: translateX(var(--offset)) } to { transform: translateX(0) } }
+        @keyframes tuck { from { opacity: 1; transform: scaleX(1) } to { opacity: 0; transform: scaleX(0) } }
+        @keyframes wipe-out { from { opacity: 1; clip-path: inset(0) } to { opacity: 1; clip-path: inset(100% 0 0) } }
+        @keyframes wipe-in { from { clip-path: inset(0 0 100%) } to { clip-path: inset(0) } }
+        @keyframes sweep-in { from { opacity: 1; clip-path: inset(0 0 0 100%) } to { opacity: 1; clip-path: inset(0) } }
+        @keyframes scan { 0% { opacity: 0; transform: translateY(0) } 18%,82% { opacity: 1 } 100% { opacity: 0; transform: translateY(72px) } }
+        @keyframes fade-out { from { opacity: 1 } to { opacity: 0 } }
+        @keyframes settle { from { opacity: 0; transform: scale(.9) } to { opacity: 1; transform: scale(1) } }
+        @keyframes stroke-dashoffset { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+        @keyframes fill-opacity { from { fill-opacity: 0 } to { fill-opacity: 1 } }
+        @keyframes stroke-opacity { from { stroke-opacity: 1 } to { stroke-opacity: 0 } }
+      }
+    </style>
+    <g transform="translate(180 50)" fill="${ink}" font-family="${sans}" font-size="100" font-weight="800" aria-hidden="true">
+      <g class="fold">${groups.join('\n      ')}</g>
+    </g>`);
 }
 
 function symbol(id, path) {

@@ -4,28 +4,38 @@
   'use strict';
   const localKey = 'fsbEnterpriseMode';
   const policyKey = 'EnterpriseMode';
+  const generationKey = 'fsbFailureDiagnosticsConsentGeneration';
   const forced = Object.freeze({
     fsbTelemetryOptOut: true,
+    fsbFailureDiagnosticsOptOut: true,
     fsbMcpSessionRecordingEnabled: false,
     fsbPageRecordingEnabled: false
   });
-  const keys = [localKey, ...Object.keys(forced)];
+  const keys = [localKey, generationKey, 'fsbUsageReportingSince', ...Object.keys(forced)];
   const listeners = new Set();
   const local = {};
   const managed = {};
   let initialized = false;
+  let privacyReadFailed = false;
   let current;
 
-  function snapshot() {
-    const managedValue = managed[policyKey];
-    const isManaged = typeof managedValue === 'boolean';
-    const enabled = isManaged ? managedValue : local[localKey] === true;
+  function snapshot(saved = local, policy = managed) {
+    const managedValue = privacyReadFailed ? true : policy[policyKey];
+    const isManaged = managedValue !== undefined;
+    const enabled = isManaged ? managedValue !== false : saved[localKey] !== undefined && saved[localKey] !== false;
+    const usageOff = saved.fsbTelemetryOptOut !== undefined && saved.fsbTelemetryOptOut !== false;
+    const diagnosticsOff = saved.fsbFailureDiagnosticsOptOut !== undefined && saved.fsbFailureDiagnosticsOptOut !== false;
     const values = enabled ? forced : Object.freeze({
-      fsbTelemetryOptOut: local.fsbTelemetryOptOut === true,
-      fsbMcpSessionRecordingEnabled: local.fsbMcpSessionRecordingEnabled !== false,
-      fsbPageRecordingEnabled: local.fsbPageRecordingEnabled !== false
+      fsbTelemetryOptOut: usageOff,
+      fsbFailureDiagnosticsOptOut: usageOff || diagnosticsOff || globalThis.navigator?.globalPrivacyControl === true,
+      fsbMcpSessionRecordingEnabled: saved.fsbMcpSessionRecordingEnabled !== false,
+      fsbPageRecordingEnabled: saved.fsbPageRecordingEnabled !== false
     });
-    return Object.freeze({ enabled, managed: isManaged, values });
+    return Object.freeze({
+      enabled, managed: isManaged, values,
+      failureDiagnosticsGeneration: saved[generationKey] ?? null,
+      usageReportingSince: Number.isFinite(saved.fsbUsageReportingSince) ? saved.fsbUsageReportingSince : 0
+    });
   }
 
   function publish() {
@@ -71,15 +81,42 @@
   }, error => {
     // Fail closed if Chrome cannot resolve the policy at startup.
     initialized = true;
-    managed[policyKey] = true;
+    privacyReadFailed = true;
     console.warn('[FSB] Could not read enterprise privacy settings', error);
     publish();
   }).then(() => {
     pending.length = 0;
   });
 
+  // A storage write may be durable before Chrome delivers its change event.
+  async function authorized(preferences, permits) {
+    try {
+      await ready;
+      if (!permits(current)) return false;
+      const [saved, policy] = await Promise.all([
+        chrome.storage.local.get([localKey, 'fsbTelemetryOptOut', ...preferences]),
+        chrome.storage.managed?.get(policyKey) ?? {}
+      ]);
+      return Boolean(saved && policy && permits(snapshot(saved, policy)) && permits(current));
+    } catch {
+      return false;
+    }
+  }
+
+  function canReportFailures(expectedGeneration) {
+    if (expectedGeneration !== null && (typeof expectedGeneration !== 'string' || !expectedGeneration)) return Promise.resolve(false);
+    return authorized([generationKey, 'fsbFailureDiagnosticsOptOut'], state =>
+      state?.values.fsbFailureDiagnosticsOptOut === false && state.failureDiagnosticsGeneration === expectedGeneration &&
+      globalThis.navigator?.globalPrivacyControl !== true);
+  }
+
+  function canReportUsage(since) {
+    return authorized(['fsbUsageReportingSince'], state =>
+      state?.values.fsbTelemetryOptOut === false && state.usageReportingSince === since);
+  }
+
   globalThis.FsbEnterpriseMode = Object.freeze({
-    ready, forced,
+    ready, forced, canReportFailures, canReportUsage,
     get current() { return current; },
     subscribe(listener) {
       listeners.add(listener);

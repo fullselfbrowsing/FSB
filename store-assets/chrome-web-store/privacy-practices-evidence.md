@@ -64,3 +64,7 @@ These screenshots provide an audit trail; the in-repo source-of-truth for what t
 - Extension toggle (kill switch): Phase 269 (Control Panel → Advanced Settings → "Send anonymous usage data").
 - /stats publication: Phase 274 (`fsbtelemetry` service + showcase /stats page).
 - CI guard for this document: `scripts/verify-store-listing.mjs`.
+
+## Failure diagnostics
+
+The separate failure receiver aggregates bounded labels and counts by release and UTC day for 90 days. It bypasses application request logging, IP hashing and location enrichment. Enterprise Mode, Global Privacy Control and either telemetry opt-out suppress diagnostics. Fly Proxy may retain client IP addresses in sampled troubleshooting traces for up to 60 days. [Fly infrastructure disclosure](https://fly.io/legal/security-questionnaire/)

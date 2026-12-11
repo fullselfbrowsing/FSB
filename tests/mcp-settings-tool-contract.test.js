@@ -1002,11 +1002,9 @@ async function partEndToEnd() {
         checkDeep(parsed && Object.keys(parsed).sort(), ['readOnly', 'settings'], 'read-all parses to {settings, readOnly}');
         const settings = (parsed && parsed.settings) || {};
         const productionKeys = PRODUCTION_SCHEMA.keys();
-        // 35: captchaSolverEnabled and captchaApiKey left with the 2Captcha solver,
-        // fsbPillPosition joined with pill placement, and
-        // fsbBackgroundRenderingEnabled with background rendering.
-        check(productionKeys.length === 35 && Object.keys(settings).length === productionKeys.length,
-          'read-all returns every schema key (35 today, got ' + Object.keys(settings).length + ')');
+        // The failure-diagnostics opt-out is a separate MCP safety switch.
+        check(productionKeys.length === 36 && Object.keys(settings).length === productionKeys.length,
+          'read-all returns every schema key (36 including failure diagnostics, got ' + Object.keys(settings).length + ')');
         checkDeep(Object.keys(settings).sort(), productionKeys.slice().sort(), 'read-all keys are the schema keys');
         check(settings.apiKey === '[set]', "the stored apiKey reads as '[set]'");
         // 8 since captchaApiKey, a secret, went with the 2Captcha solver.

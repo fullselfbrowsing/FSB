@@ -5852,5 +5852,17 @@
   },
   "panel_07a1f278b0": {
     "message": "3D 모델을 살펴봅니다."
+  },
+  "failure_diagnostics_label": {
+    "message": "실패 진단 정보 공유"
+  },
+  "failure_diagnostics_description": {
+    "message": "실패한 작업의 횟수와 원인을 공유하여 FSB 개선에 도움을 주세요. 이 보고서에는 방문 기록, 대화 기록, 도구 입력값이 포함되지 않습니다."
+  },
+  "failure_diagnostics_master": {
+    "message": "사용량 보고가 꺼져 있어 사용할 수 없습니다"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "글로벌 개인정보 보호 제어에 의해 비활성화되었습니다"
   }
 }

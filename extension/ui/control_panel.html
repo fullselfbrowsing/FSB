@@ -887,9 +887,6 @@
               </div>
             </div>
 
-            <!-- Phase 269 / CONS-01, CONS-02: Anonymous Telemetry kill switch.
-                 Toggle checked = telemetry ON (default). Storage key fsbTelemetryOptOut stores
-                 true ONLY when the user has opted OUT. Inverse wiring at script block below. -->
             <div class="settings-card" id="card-privacy-telemetry">
               <div class="settings-card-header">
                 <div class="settings-card-icon">
@@ -902,9 +899,9 @@
               </div>
               <div class="settings-card-content">
                 <div class="setting-item">
-                  <label class="modern-toggle">
+                  <label class="modern-toggle enterprise-toggle">
                     <input type="checkbox" id="fsbTelemetryOptOut" aria-describedby="fsbTelemetryOptOutStatus" checked disabled
-                           aria-label="Anonymous usage data is being sent. Click to stop." data-i18n-attr="aria-label:copy_f38984cf15">
+                           aria-labelledby="telemetryToggleLabel">
                     <span class="toggle-track">
                       <span class="toggle-thumb"></span>
                     </span>
@@ -912,6 +909,18 @@
                       <span class="toggle-label" id="telemetryToggleLabel" data-i18n="panel_451d787c00">Send anonymous usage data</span>
                       <span class="toggle-desc" data-i18n="panel_57f9a109d4">Tokens used, MCP client name, active agent count. No URLs, prompts, or DOM.</span>
                       <span class="setting-hint enterprise-status" id="fsbTelemetryOptOutStatus" hidden></span>
+                    </div>
+                  </label>
+                </div>
+                <div class="setting-item">
+                  <label class="modern-toggle enterprise-toggle">
+                    <input type="checkbox" id="fsbFailureDiagnosticsOptOut" disabled
+                           aria-labelledby="failureDiagnosticsLabel" aria-describedby="failureDiagnosticsDescription fsbFailureDiagnosticsOptOutStatus">
+                    <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                    <div class="toggle-content">
+                      <span class="toggle-label" id="failureDiagnosticsLabel" data-i18n="failure_diagnostics_label">Share failure diagnostics</span>
+                      <span class="toggle-desc" id="failureDiagnosticsDescription" data-i18n="failure_diagnostics_description">Help us make FSB better by sharing counts of failed actions and their causes. These reports exclude browsing history, transcripts and tool inputs.</span>
+                      <span class="setting-hint enterprise-status" id="fsbFailureDiagnosticsOptOutStatus" hidden></span>
                     </div>
                   </label>
                   <a class="setting-hint" href="https://full-selfbrowsing.com/privacy#telemetry-disclosure"

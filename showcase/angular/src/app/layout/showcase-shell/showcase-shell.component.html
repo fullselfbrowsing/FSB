@@ -1,9 +1,8 @@
 @if (!shellless) {
   <nav class="nav" [class.scrolled]="navScrolled" [class.nav--depth]="depthPage">
     <div class="nav-inner">
-      @if (depthPage === 'home') {
-      <!-- Home: the name folds into the mark (layout/brand-fold). -->
-      <a routerLink="/" class="nav-brand" appBrandFold (click)="closeMobileMenu()"></a>
+      @if (depthPage) {
+      <a routerLink="/" class="nav-brand" [appBrandFold]="depthPage" (click)="closeMobileMenu()"></a>
       } @else {
       <a routerLink="/" class="nav-brand" (click)="closeMobileMenu()">
         <span class="fsb-mark" i18n-aria-label="@@shell.nav.brand.aria" aria-label="FSB">

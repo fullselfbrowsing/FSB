@@ -20,11 +20,13 @@ function fixture() {
       delete db[key];
     },
   };
-  const worker = () =>
+  const worker = (reportingSince, canSend) =>
     create({
       storage: store, indexedDB,
       model: globalThis.FsbSessionModel,
       enabled: async () => allowed,
+      reportingSince,
+      canSend,
       now: () => time,
     });
   return {
@@ -56,6 +58,36 @@ function fixture() {
       }),
   };
 }
+
+test('a resumed reporting window drops pending receipts from before a worker restart', async () => {
+  const f = fixture();
+  let since = 0;
+  let w = f.worker(() => since);
+  await w.response('earlier', 1, 'anthropic', { id: 'first', usage: { input_tokens: 9, output_tokens: 1 } });
+  await w.finishAutopilot('earlier', 1);
+  since = 1234;
+  w = f.worker(() => since);
+  await f.flush(w);
+  assert.equal(f.reports.size, 0);
+  await w.response('later', 1, 'anthropic', { id: 'second', usage: { input_tokens: 2, output_tokens: 1 } });
+  await w.finishAutopilot('later', 1);
+  await f.flush(w);
+  assert.deepEqual([...f.reports.values()].map(r => r.tokens), [3]);
+});
+
+test('a durable opt-out discovered immediately before POST erases the queued receipt', async () => {
+  const f = fixture();
+  let permitted = true;
+  const w = f.worker(undefined, async () => permitted);
+  await w.response('earlier', 1, 'anthropic', { id: 'first', usage: { input_tokens: 9, output_tokens: 1 } });
+  await w.finishAutopilot('earlier', 1);
+  permitted = false;
+  await f.flush(w);
+  assert.equal(f.reports.size, 0);
+  permitted = true;
+  await f.flush(w);
+  assert.equal(f.reports.size, 0);
+});
 
 test('provider counters include read and write cache, reasoning and output exactly once', () => {
   assert.deepEqual(

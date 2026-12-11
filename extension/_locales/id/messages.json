@@ -5852,5 +5852,17 @@
   },
   "panel_07a1f278b0": {
     "message": "Memeriksa model 3D."
+  },
+  "failure_diagnostics_label": {
+    "message": "Bagikan diagnostik kegagalan"
+  },
+  "failure_diagnostics_description": {
+    "message": "Bantu kami meningkatkan FSB dengan membagikan jumlah tindakan yang gagal dan penyebabnya. Laporan ini tidak menyertakan riwayat penelusuran, transkrip, atau masukan alat."
+  },
+  "failure_diagnostics_master": {
+    "message": "Nonaktif selama pelaporan penggunaan dimatikan"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "Dinonaktifkan oleh Kontrol Privasi Global"
   }
 }

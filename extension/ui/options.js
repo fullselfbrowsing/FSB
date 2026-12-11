@@ -7159,15 +7159,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // control keeps following writes made outside the panel. The Vault page's
   // two switches are saved by ui/vault-page.js as they change.
   const IMMEDIATE_WRITE_IDS = Object.freeze([
-    'autoAnalyzeToggle', 'fsbTelemetryOptOut', 'enableLogin', 'enableSavedPayments', 'fsbBackgroundRenderingEnabled'
+    'autoAnalyzeToggle', 'fsbTelemetryOptOut', 'fsbFailureDiagnosticsOptOut', 'enableLogin', 'enableSavedPayments', 'fsbBackgroundRenderingEnabled'
   ]);
 
   // Buttons that change a value on click without an input or change event.
   const CLICK_EDIT_SELECTOR = '#fsbAgentCapReset, #fsbTriggerCapReset';
-
-  // The labels install-identity-ui.js gives the inverse telemetry toggle.
-  const TELEMETRY_ARIA_ON = 'Anonymous usage data is being sent. Click to stop.';
-  const TELEMETRY_ARIA_OFF = 'Anonymous usage data is NOT being sent. Click to re-enable.';
 
   const PROVIDER_CHANGED_STATUS = 'Provider changed outside this panel. Refresh models to list more.';
   const SELF_WRITE_QUEUE_LIMIT = 8;
@@ -7511,14 +7507,15 @@ document.addEventListener('DOMContentLoaded', () => {
     fsbPageRecordingEnabled: (value, deps) => setControlChecked(deps, 'fsbPageRecordingEnabled', value !== false),
     fsbBackgroundRenderingEnabled: (value, deps) => setControlChecked(deps, 'fsbBackgroundRenderingEnabled', value !== false),
     autoAnalyzeMemories: (value, deps) => setControlChecked(deps, 'autoAnalyzeToggle', value !== false),
+    fsbFailureDiagnosticsOptOut: (value, deps) => {
+      const off = globalThis.FsbEnterpriseMode?.current?.values.fsbFailureDiagnosticsOptOut ?? value;
+      setControlChecked(deps, 'fsbFailureDiagnosticsOptOut', off !== true);
+    },
     fsbTelemetryOptOut: (value, deps) => {
       // Inverse toggle: checked means telemetry is on.
       const toggle = deps.getElement('fsbTelemetryOptOut');
       if (!toggle) return;
-      toggle.checked = value !== true;
-      if (typeof toggle.setAttribute === 'function') {
-        toggle.setAttribute('aria-label', fsbUiLine(toggle.checked ? TELEMETRY_ARIA_ON : TELEMETRY_ARIA_OFF));
-      }
+      toggle.checked = (globalThis.FsbEnterpriseMode?.current?.values.fsbTelemetryOptOut ?? value) !== true;
     }
   });
 

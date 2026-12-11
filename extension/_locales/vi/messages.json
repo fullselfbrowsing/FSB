@@ -5852,5 +5852,17 @@
   },
   "panel_07a1f278b0": {
     "message": "Xem xét mô hình 3D."
+  },
+  "failure_diagnostics_label": {
+    "message": "Chia sẻ thông tin chẩn đoán lỗi"
+  },
+  "failure_diagnostics_description": {
+    "message": "Giúp chúng tôi cải thiện FSB bằng cách chia sẻ số lượng thao tác thất bại và nguyên nhân. Báo cáo không chứa lịch sử duyệt web, bản ghi hội thoại hoặc dữ liệu nhập vào công cụ."
+  },
+  "failure_diagnostics_master": {
+    "message": "Bị tắt khi tính năng báo cáo mức sử dụng đang tắt"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "Bị tắt do chế độ kiểm soát quyền riêng tư toàn cầu"
   }
 }

@@ -5852,5 +5852,17 @@
   },
   "panel_07a1f278b0": {
     "message": "בדיקת מודל תלת־ממדי."
+  },
+  "failure_diagnostics_label": {
+    "message": "שיתוף נתוני אבחון תקלות"
+  },
+  "failure_diagnostics_description": {
+    "message": "אפשר לעזור לנו לשפר את FSB באמצעות שיתוף מספר הפעולות שנכשלו והסיבות לכישלון. הדוחות אינם כוללים היסטוריית גלישה, תמלילים או קלט לכלים."
+  },
+  "failure_diagnostics_master": {
+    "message": "מושבת כל עוד דיווח השימוש כבוי"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "מושבת על ידי בקרת הפרטיות הגלובלית"
   }
 }

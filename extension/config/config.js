@@ -429,6 +429,7 @@ if (typeof module !== 'undefined' && module.exports) {
     { key: 'autoAnalyzeMemories', type: 'boolean', cls: 'writable', default: true },
     // MCP may opt out of telemetry but never opt the user back in.
     { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
+    { key: 'fsbFailureDiagnosticsOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
     // Keeps the tabs an agent works in rendering while hidden
     // (utils/visibility-lease.js). Saved the moment its switch changes.
     { key: 'fsbBackgroundRenderingEnabled', type: 'boolean', cls: 'writable', default: true },

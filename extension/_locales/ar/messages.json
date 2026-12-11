@@ -5852,5 +5852,17 @@
   },
   "panel_07a1f278b0": {
     "message": "فحص نموذج ثلاثي الأبعاد."
+  },
+  "failure_diagnostics_label": {
+    "message": "مشاركة بيانات تشخيص الأعطال"
+  },
+  "failure_diagnostics_description": {
+    "message": "ساعدنا في تحسين FSB عبر مشاركة عدد الإجراءات التي فشلت وأسباب فشلها. لا تتضمن هذه التقارير سجل التصفح أو نصوص المحادثات أو مدخلات الأدوات."
+  },
+  "failure_diagnostics_master": {
+    "message": "معطل ما دام إرسال تقارير الاستخدام متوقفًا"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "معطل بواسطة التحكم العالمي في الخصوصية"
   }
 }

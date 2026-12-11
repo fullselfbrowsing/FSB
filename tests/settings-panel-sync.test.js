@@ -48,10 +48,7 @@ function sameJson(a, b) {
 
 const OPTIONS_PATH = path.join(__dirname, '..', 'extension', 'ui', 'options.js');
 const OPTIONS_SOURCE = fs.readFileSync(OPTIONS_PATH, 'utf8');
-const INSTALL_IDENTITY_UI_SOURCE = fs.readFileSync(
-  path.join(__dirname, '..', 'extension', 'ui', 'install-identity-ui.js'),
-  'utf8'
-);
+
 
 // ---------------------------------------------------------------------------
 // DOM shim
@@ -155,7 +152,7 @@ function buildRegistry() {
     'debugMode', 'domOptimization', 'prioritizeViewport', 'animatedActionHighlights',
     'showSidepanelProgress', 'enableLogin', 'enableSavedPayments', 'sttProvider',
     'voiceInputEnabled', 'fsbChangeReportsEnabled',
-    'fsbMcpSessionRecordingEnabled', 'fsbPageRecordingEnabled', 'autoAnalyzeToggle', 'fsbTelemetryOptOut',
+    'fsbMcpSessionRecordingEnabled', 'fsbPageRecordingEnabled', 'autoAnalyzeToggle', 'fsbTelemetryOptOut', 'fsbFailureDiagnosticsOptOut',
     'fsbBackgroundRenderingEnabled'
   ]) {
     const el = reg(makeEl('input', id));
@@ -588,13 +585,11 @@ check(registry.get('fsbChangeReportsEnabled').checked === false && registry.get(
 check(String(registry.get('fsbMcpSessionRetentionDays').value) === '365', 'retention days clamp to 365 like the load path');
 check(registry.get('autoAnalyzeToggle').checked === false, 'autoAnalyzeToggle follows autoAnalyzeMemories');
 check(registry.get('fsbTelemetryOptOut').checked === false, 'the telemetry toggle is inverse: opted out shows unchecked');
-const ariaOff = registry.get('fsbTelemetryOptOut').getAttribute('aria-label');
-check(typeof ariaOff === 'string' && INSTALL_IDENTITY_UI_SOURCE.includes("'" + ariaOff + "'"),
-  'the telemetry aria-label matches install-identity-ui.js');
-sync.applyToForm({ fsbTelemetryOptOut: false }, c.deps);
-const ariaOn = registry.get('fsbTelemetryOptOut').getAttribute('aria-label');
-check(registry.get('fsbTelemetryOptOut').checked === true && ariaOn !== ariaOff
-  && INSTALL_IDENTITY_UI_SOURCE.includes("'" + ariaOn + "'"), 'telemetry on shows checked with the matching aria-label');
+// A stable, localized label and the native checked state announce each privacy switch.
+check(/id="fsbTelemetryOptOut"[^>]*aria-labelledby="telemetryToggleLabel"/.test(HTML), 'the usage switch uses its translated visible label');
+sync.applyToForm({ fsbTelemetryOptOut: false, fsbFailureDiagnosticsOptOut: true }, c.deps);
+check(registry.get('fsbTelemetryOptOut').checked === true && registry.get('fsbFailureDiagnosticsOptOut').checked === false,
+  'usage and failure diagnostics independently follow their opt-out preferences');
 check(PROVIDER_DEP_NAMES.every((name) => c.calls[name].length === 0), 'still no provider dep');
 
 // elementCacheSize: preset, custom, and the custom-select label sync.

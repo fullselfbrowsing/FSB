@@ -191,31 +191,39 @@ var enterpriseEpoch = 0;
 var activePost = null;
 var pendingPrivacyBoundary = null;
 var PRIVACY_PAUSED_KEY = 'fsbTelemetryEnterprisePaused';
+var REPORTING_WINDOW_KEY = 'fsbTelemetryAppliedReportingSince';
 
 async function applyPrivacyBoundary() {
   var boundary = pendingPrivacyBoundary;
   if (!boundary) return;
   var storage = _resolveStorage();
-  if (!storage) return;
-  if (boundary.initial && !boundary.enabled) {
-    var stored = await storage.get(PRIVACY_PAUSED_KEY);
-    if (!stored[PRIVACY_PAUSED_KEY]) {
+  if (!storage) throw new Error('Telemetry storage unavailable');
+  var since = boundary.time;
+  if (boundary.initial && !boundary.paused) {
+    var stored = await storage.get([PRIVACY_PAUSED_KEY, REPORTING_WINDOW_KEY]);
+    var windowChanged = boundary.since !== (stored[REPORTING_WINDOW_KEY] || 0);
+    if (!stored[PRIVACY_PAUSED_KEY] && !windowChanged) {
       if (pendingPrivacyBoundary === boundary) pendingPrivacyBoundary = null;
       return;
     }
+    // Recover the recorded opt-in time if a settings panel changed the window
+    // while this worker was asleep. A usage watermark can cross that boundary.
+    if (windowChanged && boundary.since > 0) since = boundary.since;
   }
   await storage.set({
-    [QUEUE_KEY]: [], [WATERMARK_KEY]: boundary.time, [PRIVACY_PAUSED_KEY]: boundary.enabled
+    [QUEUE_KEY]: [], [WATERMARK_KEY]: since, [PRIVACY_PAUSED_KEY]: boundary.paused,
+    [REPORTING_WINDOW_KEY]: boundary.since
   });
   if (pendingPrivacyBoundary === boundary) pendingPrivacyBoundary = null;
 }
 
 if (enterprisePolicy) {
   enterprisePolicy.subscribe(function (state, previous) {
-    if (previous && state.enabled === previous.enabled) return;
+    var paused = state.values.fsbTelemetryOptOut;
+    if (previous && paused === previous.values.fsbTelemetryOptOut && state.usageReportingSince === previous.usageReportingSince) return;
     enterpriseEpoch++;
     if (activePost) activePost.abort();
-    pendingPrivacyBoundary = { enabled: state.enabled, time: Date.now(), initial: !previous };
+    pendingPrivacyBoundary = { paused, time: Math.max(Date.now(), state.usageReportingSince), since: state.usageReportingSince, initial: !previous };
     _withLock(applyPrivacyBoundary);
   });
 }
@@ -224,7 +232,7 @@ if (enterprisePolicy) {
 // installation occurred. Releasing the preset must not resurrect that event.
 async function scheduleInstallAnnouncement() {
   if (enterprisePolicy) await enterprisePolicy.ready;
-  if (enterprisePolicy?.current.enabled) return;
+  if (enterprisePolicy?.current.values.fsbTelemetryOptOut) return;
   var epoch = enterpriseEpoch;
   setTimeout(async function () {
     if (epoch !== enterpriseEpoch) return;
@@ -236,12 +244,31 @@ async function scheduleInstallAnnouncement() {
 async function withReportingEnabled(operation) {
   if (enterprisePolicy && !enterprisePolicy.current) await enterprisePolicy.ready;
   var epoch = enterpriseEpoch;
-  var paused = enterprisePolicy?.current.enabled;
+  var paused = enterprisePolicy?.current.values.fsbTelemetryOptOut;
   return _withLock(async function () {
     await applyPrivacyBoundary();
-    if (paused || epoch !== enterpriseEpoch || enterprisePolicy?.current.enabled) return;
+    if (paused || epoch !== enterpriseEpoch || enterprisePolicy?.current.values.fsbTelemetryOptOut) return;
+    var storage = _resolveStorage();
+    if (!storage) return;
+    var allowed = await usageAuthorized();
+    var state = await storage.get(PRIVACY_PAUSED_KEY);
+    if (!allowed || state[PRIVACY_PAUSED_KEY]) {
+      await resetUsageWindow(storage, !allowed);
+      if (!allowed) return;
+    }
+    if (epoch !== enterpriseEpoch) return;
     return operation();
   }).catch(function () { /* Retry a failed privacy boundary before the next report. */ });
+}
+
+async function usageAuthorized() {
+  if (enterprisePolicy) return enterprisePolicy.canReportUsage(enterprisePolicy.current?.usageReportingSince);
+  var identity = _resolveIdentity();
+  return !!identity && typeof identity.isTelemetryOptedOut === 'function' && await identity.isTelemetryOptedOut() === false;
+}
+
+function resetUsageWindow(storage, paused) {
+  return storage.set({ [QUEUE_KEY]: [], [WATERMARK_KEY]: Date.now(), [PRIVACY_PAUSED_KEY]: paused });
 }
 
 function _now() { return Date.now(); }
@@ -700,27 +727,6 @@ async function _runFlush() {
     if (!storage) return;
 
     var identity = _resolveIdentity();
-
-    // Live opt-out check (BEAT-07): read on every flush, never cached.
-    try {
-      if (identity && typeof identity.isTelemetryOptedOut === 'function') {
-        var optedOut = await identity.isTelemetryOptedOut();
-        if (optedOut === true) {
-          try {
-            if (typeof console !== 'undefined' && typeof console.debug === 'function') {
-              console.debug('[FSB Telemetry] opted out; clearing queue and skipping POST');
-            }
-          } catch (_e) { /* ignore */ }
-          // Clear queue. Alarm continues firing harmlessly.
-          await _writeQueue(storage, []);
-          return;
-        }
-      }
-    } catch (_e) {
-      // Opt-out read failure -> treat as ON (proceed). The identity module
-      // never throws in production (install-identity.js wraps internals).
-    }
-
     // Resolve install UUID. Null -> hard no-op (storage unavailable /
     // incognito SW). Identity injection point handles this; absent identity
     // means we still attempt with empty install_uuid for the install_announce
@@ -883,7 +889,11 @@ async function _runFlush() {
     var ok = false;
     var status = 0;
     try {
-      if (epoch !== enterpriseEpoch || (enterprisePolicy && enterprisePolicy.current.enabled)) return;
+      if (!(await usageAuthorized())) {
+        await resetUsageWindow(storage, true);
+        return;
+      }
+      if (epoch !== enterpriseEpoch || enterprisePolicy?.current.values.fsbTelemetryOptOut) return;
       activePost = enterprisePolicy ? new AbortController() : null;
       var response = await fetchFn(TELEMETRY_ENDPOINT, {
         signal: activePost ? activePost.signal : undefined,

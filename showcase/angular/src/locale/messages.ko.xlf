@@ -10591,8 +10591,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 10, 2026</source>
-        <target state="translated">최종 업데이트: 2026년 12월 10일</target>
+        <source>Last updated: December 11, 2026</source>
+        <target state="translated">최종 업데이트: 2026년 12월 11일</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -10780,6 +10780,30 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">58,59</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.failures.title" datatype="html">
+        <source>Failure diagnostics</source>
+        <target state="translated">실패 진단</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">60</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.failures.counts" datatype="html">
+        <source>Failure diagnostics are on by default. This also applies to upgrades with usage reporting enabled. Only future failures are counted. To turn them off separately, open Advanced Settings. Turning off usage reporting also stops diagnostics. For reliability work, we keep daily counts for 90 days, grouped by extension version, operation, cause and recovery status. A report may say that a selector was used. It excludes the selector, page addresses, transcripts, tool inputs, raw errors and identifiers. Enterprise Mode and Global Privacy Control also disable diagnostics.</source>
+        <target state="translated">실패 진단은 기본으로 켜져 있습니다. 사용 통계 전송이 켜져 있으면 업데이트 시에도 적용됩니다. 이후에 발생하는 실패만 집계합니다. 고급 설정에서 따로 끌 수 있습니다. 사용 통계 전송을 끄면 진단도 중단됩니다. 안정성 개선을 위해 확장 프로그램 버전, 작업, 원인, 복구 상태별 일일 건수를 90일간 보관합니다. 보고서에는 선택자 사용 여부가 포함될 수 있습니다. 선택자 자체, 페이지 주소, 대화 기록, 도구 입력값, 원본 오류 메시지, 식별자는 포함되지 않습니다. 엔터프라이즈 모드나 Global Privacy Control을 사용해도 진단이 중단됩니다.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">61</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.failures.hosting" datatype="html">
+        <source>The diagnostics service does not log requests or use their network addresses to look up locations. Our hosting provider, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, may keep client IP addresses in sampled troubleshooting traces for up to 60 days.</source>
+        <target state="translated">진단 서비스는 요청을 기록하거나 네트워크 주소를 사용해 위치를 조회하지 않습니다. 호스팅 제공업체인 <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>는 문제 해결을 위해 표본으로 수집한 추적 기록에 클라이언트 IP 주소를 최대 60일간 보관할 수 있습니다.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">62</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.eraseTitle" datatype="html">

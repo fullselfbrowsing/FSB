@@ -5852,5 +5852,17 @@
   },
   "panel_07a1f278b0": {
     "message": "Examiner un modèle 3D."
+  },
+  "failure_diagnostics_label": {
+    "message": "Partager les diagnostics d’échec"
+  },
+  "failure_diagnostics_description": {
+    "message": "Aidez-nous à améliorer FSB en partageant le nombre d’actions qui ont échoué et leurs causes. Ces rapports excluent votre historique de navigation, les transcriptions et les données saisies dans les outils."
+  },
+  "failure_diagnostics_master": {
+    "message": "Désactivé tant que l’envoi des données d’utilisation est désactivé"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "Désactivé par le contrôle global de confidentialité"
   }
 }

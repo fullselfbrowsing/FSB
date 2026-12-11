@@ -5852,5 +5852,17 @@
   },
   "panel_07a1f278b0": {
     "message": "3Dモデルを確認する。"
+  },
+  "failure_diagnostics_label": {
+    "message": "失敗の診断情報を共有"
+  },
+  "failure_diagnostics_description": {
+    "message": "失敗した操作の件数と原因を共有して、FSB の改善にご協力ください。閲覧履歴、会話の記録、ツールへの入力はレポートに含まれません。"
+  },
+  "failure_diagnostics_master": {
+    "message": "使用状況の送信がオフのため無効です"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "グローバルプライバシーコントロールにより無効です"
   }
 }

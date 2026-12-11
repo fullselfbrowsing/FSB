@@ -5,7 +5,7 @@
  * extension/config/config.js): the single source of truth for MCP settings
  * reads and writes (D-08).
  *
- * Covers the 35-key contract (D-09), secret masking (D-10), origin-only
+ * Covers the 36-key contract (D-09), secret masking (D-10), origin-only
  * endpoint reads (D-11), the oneway safety switches, the unset value of an
  * enum (fsbUiLocale 'auto'), effective defaults and read purity (D-12), strict
  * value-free parsing (D-04, D-14), the test-only fixture factory (D-17) and
@@ -100,6 +100,7 @@ const EXPECTED_ENTRIES = [
   { key: 'fsbPageRecordingEnabled', type: 'boolean', cls: 'oneway', default: true, safe: true },
   { key: 'autoAnalyzeMemories', type: 'boolean', cls: 'writable', default: true },
   { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
+  { key: 'fsbFailureDiagnosticsOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
   { key: 'fsbBackgroundRenderingEnabled', type: 'boolean', cls: 'writable', default: true },
   { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'top-right',
     values: ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] },
@@ -118,6 +119,7 @@ const ONEWAY_SAFE = {
   fsbMcpSessionRetentionDays: 'raise',
   fsbPageRecordingEnabled: true,
   fsbTelemetryOptOut: true,
+  fsbFailureDiagnosticsOptOut: true,
 };
 const ONEWAY_KEYS = Object.keys(ONEWAY_SAFE);
 const EXPECTED_READ_ONLY = EXPECTED_KEYS.filter((key) => SECRET_KEYS.includes(key) || ENDPOINT_KEYS.includes(key));
@@ -188,17 +190,16 @@ for (const name of ['create', 'originOnly', 'safeKeyLabel']) {
   check(typeof schema[name] === 'function', `static ${name} is a function`);
 }
 
-// Pill placement adds fsbPillPosition. captchaSolverEnabled and captchaApiKey
-// went with the 2Captcha solver (34). The background rendering switch makes 35.
-console.log('\n--- the 35-key contract (D-09) ---');
-checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 35 contract keys in order');
-check(schema.keys().length === 35, 'there are exactly 35 keys');
+// Failure diagnostics adds a separate switch that an MCP caller may only turn off.
+console.log('\n--- the 36-key contract (D-09) ---');
+checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 36 contract keys in order');
+check(schema.keys().length === 36, 'there are exactly 36 keys');
 checkDeep(schema.readOnlyKeys(), EXPECTED_READ_ONLY, 'readOnlyKeys() lists the 6 secrets and 2 endpoints in entry order');
 check(schema.readOnlyKeys().length === 8, 'there are exactly 8 read-only keys');
-check(schema.keys().filter((key) => schema.isWritable(key)).length === 27, '27 keys are writable (6 of them oneway)');
+check(schema.keys().filter((key) => schema.isWritable(key)).length === 28, '28 keys are writable (7 of them oneway)');
 checkDeep(schema.entries.filter((entry) => entry.cls === 'oneway').map((entry) => entry.key), ONEWAY_KEYS,
-  'the oneway class holds exactly the six safety switches, in entry order');
-check(schema.entries.length === 35, 'entries holds 35 entries');
+  'the oneway class holds exactly the seven safety switches, in entry order');
+check(schema.entries.length === 36, 'entries holds 36 entries');
 EXPECTED_ENTRIES.forEach((expected, index) => {
   const entry = schema.entries[index];
   checkDeep({ ...entry }, expected, `entry ${index + 1} ${expected.key} matches the contract`);
@@ -257,10 +258,10 @@ check(throwsTypeError(() => { schema.entries.push({ key: 'x' }); }), 'pushing in
 check(throwsTypeError(() => { schema.entries[0].key = 'hijacked'; }), 'renaming a production entry throws in strict mode');
 check(throwsTypeError(() => { schema.get('sttProvider').values.push('other'); }), 'extending an enum throws in strict mode');
 check(throwsTypeError(() => { schema.CODES.UNKNOWN_KEY = 'x'; }), 'CODES cannot be rewritten');
-check(schema.keys().length === 35 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
+check(schema.keys().length === 36 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
 const keysCopy = schema.keys();
 keysCopy.push('extra');
-check(schema.keys().length === 35, 'keys() returns a fresh array each call');
+check(schema.keys().length === 36, 'keys() returns a fresh array each call');
 
 console.log('\n--- get / isWritable / safeKeyLabel ---');
 check(schema.get('apiKey') === schema.entries[4], 'get(apiKey) returns its entry');
@@ -553,9 +554,9 @@ const fixture = schema.create([
 check(fixture !== schema, 'create returns a new instance');
 check(Object.isFrozen(fixture) && Object.isFrozen(fixture.entries), 'the fixture instance and its entries are frozen');
 check(fixture.keys().includes(FIXTURE_KEY), 'the fixture schema lists the fixture key');
-check(fixture.keys().length === 36, 'the fixture schema has 36 keys');
+check(fixture.keys().length === 37, 'the fixture schema has 37 keys');
 check(!schema.keys().includes(FIXTURE_KEY) && schema.get(FIXTURE_KEY) === null, 'the production schema does not see the fixture key');
-check(schema.keys().length === 35, 'the production schema still has 35 keys');
+check(schema.keys().length === 36, 'the production schema still has 36 keys');
 check(fixture.isWritable(FIXTURE_KEY) === true, 'the fixture key is writable');
 check(fixture.projectAll({}, {}).settings[FIXTURE_KEY] === false, 'the fixture key reads its default');
 check(fixture.projectAll({ [FIXTURE_KEY]: true }, {}).settings[FIXTURE_KEY] === true, 'the fixture key reads a stored value');
@@ -599,7 +600,7 @@ const BAD_ENTRIES = [
 for (const [label, entries] of BAD_ENTRIES) {
   check(throwsTypeError(() => schema.create(entries)), `create rejects ${label}`);
 }
-check(schema.keys().length === 35, 'rejected create calls leave the production schema untouched');
+check(schema.keys().length === 36, 'rejected create calls leave the production schema untouched');
 
 console.log('\n--- config.js scope safety ---');
 const topLevel = CONFIG_SOURCE.split('\n').filter((line) => /^(const|let|class|function|var) /.test(line));
@@ -645,7 +646,7 @@ try {
   swError = err;
 }
 check(swError === null, `config.js loads in an SW-like scope${swError ? ` (${swError.message})` : ''}`);
-check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 35, 'the SW scope exposes self.FsbSettingsSchema');
+check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 36, 'the SW scope exposes self.FsbSettingsSchema');
 check(vm.runInContext('typeof FsbAgentCapRecommendation === "undefined" && typeof FsbDelegationProviders === "undefined"', swContext),
   'config.js does not need the SW-only globals at load');
 check(chromeCalls === 1, 'loading config.js makes only the Config cache listener chrome call');
@@ -1577,6 +1578,9 @@ const WRITER_EXCLUSIONS = {
   fsbEnterpriseMode: 'only the employee or Chrome managed policy can change Enterprise mode',
   fsbAuditLog: 'the capability audit trail',
   fsbDiscoveryCache: 'model discovery results; writing it would let a client add model ids modelName then accepts',
+  fsbUsageReportingSince: 'the first reportable time after a privacy preference changed',
+  fsbTelemetryQueue: 'unsent usage reports discarded when the reporting window closes',
+  fsbFailureDiagnosticsConsentGeneration: 'local reporting window for failure counts',
   fsbUsageData: 'usage analytics the dashboard charts',
   fsbCurrentModel: 'usage analytics the dashboard charts',
   fsb_memories: 'saved memories and their index',
@@ -1713,7 +1717,8 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   check(Object.values(WRITER_EXCLUSIONS).every((reason) => typeof reason === 'string' && reason.length >= 12), 'every exclusion states a reason');
   checkDeep([...(report.written.get('fsbUiLocale') || [])].map((where) => where.split(':')[0]),
     ['extension/utils/ui-locale.js', 'extension/utils/ui-locale.js'], 'fsbUiLocale is found through the ui-locale.js storage alias (set and remove)');
-  check((report.written.get('fsbTelemetryOptOut') || []).length === 2, 'fsbTelemetryOptOut is found in install-identity.js and install-identity-ui.js');
+  check((report.written.get('fsbTelemetryOptOut') || []).length === 1, 'the master switch uses the identity writer to reset its reporting window');
+  check((report.written.get('fsbFailureDiagnosticsOptOut') || []).length === 1, 'the diagnostics switch writes the child preference');
   for (const key of ['enableLogin', 'enableSavedPayments']) {
     checkDeep((report.written.get(key) || []).map((where) => where.split(':')[0]), ['extension/ui/vault-page.js'],
       `${key} is found only in the Vault page's saveSwitch, through its computed key`);

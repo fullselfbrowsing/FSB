@@ -77,11 +77,12 @@
     };
   }
 
-  function create({ storage, model, enabled, now = Date.now, uuid = () => crypto.randomUUID(), indexedDB = globalThis.indexedDB }) {
+  function create({ storage, model, enabled, canSend = enabled, reportingSince, now = Date.now, uuid = () => crypto.randomUUID(), indexedDB = globalThis.indexedDB }) {
     const ledger = storeFactory.create(storage, indexedDB);
     let chain = Promise.resolve();
     let epoch = 0;
     let post = null;
+    let ledgerSince;
     const liveCalls = new Map();
     const worker = uuid();
 
@@ -161,6 +162,17 @@
       const generation = epoch;
       return serialize(async () => {
         if (!(await enabled()) || generation !== epoch) return;
+        // A preference can change while the worker is asleep and the ledger is closed.
+        const since = reportingSince?.();
+        if (since !== undefined && since !== ledgerSince) {
+          const saved = await storage.get('fsbTaskReportingSince');
+          if ((saved.fsbTaskReportingSince ?? 0) !== since) {
+            await ledger.clear();
+            await storage.set({ fsbTaskReportingSince: since });
+          }
+          ledgerSince = since;
+          if (generation !== epoch) return;
+        }
         return ledger.run(async records => {
           if (generation !== epoch) return;
           const value = await operation(records, now());
@@ -380,7 +392,12 @@
         });
         for (const task of batch ?? []) {
           const r = task.report;
-          if (generation !== epoch || !(await enabled())) break;
+          const permitted = await canSend();
+          if (generation !== epoch) break;
+          if (!permitted) {
+            await clear();
+            break;
+          }
           const res = await fetchFn(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -412,6 +429,9 @@
   const accounting = create({
     storage,
     model: globalThis.FsbSessionModel,
+    reportingSince: () => policy?.current?.usageReportingSince,
+    canSend: policy ? () => globalThis.navigator?.globalPrivacyControl !== true &&
+      policy.canReportUsage(policy.current?.usageReportingSince) : undefined,
     enabled: async () => {
       await policy?.ready;
       if (globalThis.navigator?.globalPrivacyControl === true) return false;

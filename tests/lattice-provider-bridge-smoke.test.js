@@ -652,7 +652,8 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // Enterprise mode resolves the privacy policy before telemetry and recorders load.
   const importScriptsCount = (bgSource.match(/importScripts/g) || []).length;
   // Retiring the site guide registry and its guidance files removes 94 worker imports.
-  passAssertEqual(importScriptsCount, 235, 'background.js retains its remaining worker loads');
+  // Failure diagnostics loads its schema, collector and classifier together.
+  passAssertEqual(importScriptsCount, 236, 'background.js retains its remaining worker loads');
   // Companion call-site-only count (regex requires open paren): Phase 5 baseline
   // was 150 actual importScripts() calls; Phase 6 adds 1 -> 151; Phase 8 adds 1 -> 152;
   // Phase 14 adds 2 (trigger-store + trigger-lifecycle) -> 154; Phase 15 adds 2
@@ -709,7 +710,8 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // The dialog watch's load -> 324. The shared Enterprise mode controller adds one.
   const importScriptsCallSites = (bgSource.match(/importScripts\(/g) || []).length;
   // Retiring the site guide registry and its guidance files removes 94 worker imports.
-  passAssertEqual(importScriptsCallSites, 232, 'background.js retains its remaining worker import calls');
+  // The diagnostics modules share a single worker import.
+  passAssertEqual(importScriptsCallSites, 233, 'background.js retains its remaining worker import calls');
   passAssertEqual((bgSource.match(/importScripts\(['"]utils\/debugger-sessions\.js['"]\)/g) || []).length, 1,
     'debugger session manager is loaded exactly once');
   const lineLease = bgLines.findIndex(line => /importScripts\(['"]utils\/cdp-lease\.js['"]\)/.test(line));

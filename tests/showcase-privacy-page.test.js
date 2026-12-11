@@ -45,12 +45,22 @@ test('the short current policy has navigable sections and stable public bookmark
   assert.ok(history);
   const body = html.slice(0, history.index);
   const wordCount = prose(body.replace(/<!--[\s\S]*?-->/g, '')).split(/\s+/).length;
-  assert.ok(wordCount >= 800 && wordCount <= 1200, 'current policy length: ' + wordCount);
+  // Include the distinct diagnostics retention and hosting disclosure in the current policy.
+  assert.ok(wordCount >= 800 && wordCount <= 1300, 'current policy length: ' + wordCount);
   assert.match(html, /class="privacy-callout"[^>]*>\s*<h2[^>]*>TL;DR<\/h2>\s*<p[^>]*i18n="@@privacy\.current\.overview"/);
   assert.match(current('overview'), /encrypted vault stays in your browser/i);
   assert.match(current('overview'), /never uploads your browsing history or saved session logs to its servers/i);
   assert.match(current('overview'), /provider or connected agent.*screenshots/i);
   assert.match(current('overview'), /by default.*Advanced Settings/);
+});
+
+test('failure diagnostics disclose scope, controls, retention and the hosting boundary', () => {
+  const counts = live.get('privacy.failures.counts');
+  assert.match(counts, /on by default.*Advanced Settings.*usage reporting also stops diagnostics/);
+  assert.match(counts, /daily counts for 90 days/);
+  assert.match(counts, /excludes.*tool inputs.*raw errors and identifiers/);
+  assert.match(live.get('privacy.failures.hosting'), /Fly\.io.*client IP addresses.*sampled troubleshooting traces for up to 60 days/);
+  assert.match(html, /href="https:\/\/fly\.io\/legal\/security-questionnaire\/"/);
 });
 
 test('task data, memory, and microphone disclosures name the recipients', () => {

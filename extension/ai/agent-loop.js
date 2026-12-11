@@ -1418,6 +1418,9 @@ async function runAgentLoop(sessionId, options) {
 
   } catch (error) {
     console.error('[AgentLoop] Failed to initialize agent loop:', error);
+    if (activeSessions.get(sessionId) === session && session.status === 'running' && !session.isTerminating) {
+      globalThis.FsbFailureClassifier?.terminal('setup');
+    }
     session.status = 'error';
     session.error = error.message;
     if (typeof options.endSessionOverlays === 'function') {
@@ -1474,6 +1477,7 @@ async function runAgentIteration(sessionId, options) {
   var handleDataTool = options.handleDataTool;
   var resolveAuthWall = options.resolveAuthWall;
   var hooks = options.hooks;
+  let inProviderRequest = false;
 
   // Helper: save session to automation logger so MCP list_sessions/get_session_detail can find it
   function saveToLogger(sid, sess, status) {
@@ -1656,7 +1660,11 @@ async function runAgentIteration(sessionId, options) {
   }
 
   // Helper: full session finalization (overlays + logger + sidepanel + cleanup)
-  async function finalizeSession(sid, sess, terminal) {
+  async function finalizeSession(sid, sess, terminal, providerStatus) {
+    if (terminal?.outcome === 'error') {
+      globalThis.FsbFailureClassifier?.terminal(inProviderRequest ? 'provider' : 'task', providerStatus,
+        Array.isArray(sess.actionHistory) && sess.actionHistory.length > 0);
+    }
     if (_al_ScreenshotAttachments && typeof _al_ScreenshotAttachments.discard === 'function') {
       _al_ScreenshotAttachments.discard(sid);
     }
@@ -1995,6 +2003,7 @@ async function runAgentIteration(sessionId, options) {
       // at the end_turn + normal-iteration persist tails, not this property assignment
       // (which is cheap + always-on).
       session._currentStepName = 'BEFORE_API_REQUEST';
+      inProviderRequest = true;
       try {
         response = await callProviderWithTools(
           providerInstance, model, null, outboundTurnMessages, session.tools, providerKey
@@ -2007,6 +2016,7 @@ async function runAgentIteration(sessionId, options) {
           ? _al_ScreenshotAttachments.classifyImageRejection(imageRequestError)
           : null;
         if (!imageFallbackCode) throw imageRequestError;
+        inProviderRequest = false;
 
         // Retry exactly once, text-only, only for a likely image/shape/size
         // rejection. Authentication, rate limits, network, and server errors
@@ -2019,11 +2029,13 @@ async function runAgentIteration(sessionId, options) {
         await persist(sessionId, session);
         if (!stillRunning()) return;
         var textOnlyRetryMessages = buildTurnMessages(session);
+        inProviderRequest = true;
         response = await callProviderWithTools(
           providerInstance, model, null, textOnlyRetryMessages, session.tools, providerKey
         );
         pendingScreenshotAttachments = [];
       }
+      inProviderRequest = false;
       if (!stillRunning()) return;
       if (pendingScreenshotAttachments.length > 0
           && _al_ScreenshotAttachments
@@ -2285,6 +2297,7 @@ async function runAgentIteration(sessionId, options) {
           navigationTriggered: false, result: null
         };
         toolResults.push({ callId: call.id, name: call.name, result: result });
+        globalThis.FsbFailureClassifier?.action(call.name, call.args, result, false, 'invalid_arguments');
         await globalThis.fsbTaskTokens?.end(tokenCall, result);
         // ADOPT-04: Use ActionHistory instance or fallback to raw array
         if (session._actionHistory) {
@@ -2327,6 +2340,7 @@ async function runAgentIteration(sessionId, options) {
             navigationTriggered: false, result: null
           };
           toolResults.push({ callId: call.id, name: call.name, result: result });
+          globalThis.FsbFailureClassifier?.action(call.name, call.args, result, false, 'permission_denied');
           await globalThis.fsbTaskTokens?.end(tokenCall, result);
           // ADOPT-04: Use ActionHistory instance or fallback to raw array
           if (session._actionHistory) {
@@ -2837,6 +2851,7 @@ async function runAgentIteration(sessionId, options) {
         } catch (_recErr) { /* best-effort */ }
       }
 
+      globalThis.FsbFailureClassifier?.action(call.name, call.args, result);
       await globalThis.fsbTaskTokens?.end(tokenCall, result);
 
       // Phase 10 FINT-17/FINT-18 -- record autopilot dispatch row with
@@ -3161,7 +3176,7 @@ async function runAgentIteration(sessionId, options) {
       });
       applyTerminalOutcome(session, authErrorOutcome);
       await persist(sessionId, session);
-      await finalizeSession(sessionId, session, authErrorOutcome);
+      await finalizeSession(sessionId, session, authErrorOutcome, errStatus);
       return;
     }
 
@@ -3175,7 +3190,7 @@ async function runAgentIteration(sessionId, options) {
       applyTerminalOutcome(session, badRequestOutcome);
       console.error('[AgentLoop] 400 Bad Request -- check tool definitions or request format:', errorDetail);
       await persist(sessionId, session);
-      await finalizeSession(sessionId, session, badRequestOutcome);
+      await finalizeSession(sessionId, session, badRequestOutcome, errStatus);
       return;
     }
 
@@ -3204,7 +3219,7 @@ async function runAgentIteration(sessionId, options) {
     });
     applyTerminalOutcome(session, apiErrorOutcome);
     await persist(sessionId, session);
-    await finalizeSession(sessionId, session, apiErrorOutcome);
+    await finalizeSession(sessionId, session, apiErrorOutcome, errStatus);
   }
 }
 

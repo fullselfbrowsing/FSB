@@ -53,7 +53,7 @@ Leave blank unless you have a YouTube demo video ready.
 
 ## Data Collection
 
-FSB v0.9.69 collects opt-out anonymous usage telemetry so the project can publish aggregate adoption metrics (total installs, active sessions, token throughput) at https://full-selfbrowsing.com/stats. Telemetry never touches the pages you browse and can be disabled in one click from the Control Panel.
+FSB collects opt-out anonymous usage telemetry so the project can publish aggregate adoption metrics (total installs, active sessions, token throughput) at https://full-selfbrowsing.com/stats. Telemetry never touches the pages you browse and can be disabled in one click from the Control Panel.
 
 What FSB collects:
 
@@ -62,6 +62,8 @@ What FSB collects:
 - The name of the model used (grok-4-fast, claude-opus-4, …) — drawn from a fixed allowlist.
 - Browser-call token estimates and separate whole-task token reports. Each task report includes a random receipt ID, completion minute, client, tool-use category, and measured or estimated tokens. Estimates include a model version and range. Measured reports include cache hits when available.
 - A count of active FSB agents on the install (an integer).
+
+Share failure diagnostics is on by default in Advanced Settings. It sends counts of failures by extension version, operation, cause and recovery status, sometimes including how a target was selected. Reports exclude identifiers, browsing history, transcripts, selectors, tool inputs and raw errors. Turning off usage reporting also stops diagnostics. FSB keeps only daily diagnostic counts for 90 days. The hosting provider, Fly.io, may retain client IPs in sampled troubleshooting traces for up to 60 days.
 
 What FSB does NOT collect:
 

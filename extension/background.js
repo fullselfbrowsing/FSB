@@ -9,6 +9,7 @@ importScripts('utils/install-identity.js');
 // runs MCP-only: no side panel, popup chat or built-in autopilot.
 importScripts('utils/platform-adapter.js');
 importScripts('utils/enterprise-mode.js');
+importScripts('shared/failure-diagnostics-schema.js', 'utils/failure-diagnostics.js', 'utils/failure-classifier.js');
 importScripts('config/config.js');
 importScripts('config/init-config.js');
 importScripts('config/secure-config.js');
@@ -13211,6 +13212,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
         // Clean up the session
         const session = activeSessions.get(sessionId);
         if (session) {
+          globalThis.FsbFailureClassifier?.missingContent();
           session.status = 'failed';
           const duration = Date.now() - session.startTime;
           automationLogger.logSessionEnd(sessionId, 'failed', 0, duration);
@@ -20723,6 +20725,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   // try/catch wraps the flush -- a telemetry crash must NEVER kill the
   // alarm dispatcher (threat T-272-04).
   if (alarm && alarm.name === 'fsb-telemetry-beat') {
+    const diagnostics = globalThis.fsbFailureDiagnostics?.flush();
     setTimeout(function () {
       try {
         if (globalThis.fsbTelemetryCollector && typeof globalThis.fsbTelemetryCollector.flush === 'function') {
@@ -20730,7 +20733,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
         }
       } catch (_e) { /* swallow per defence in depth */ }
     }, Math.floor(Math.random() * 30000));
-    return;
+    return diagnostics;
   }
 
   // Quick 260728-k2v: toolbar icon watchdog. A worker killed mid-cycle leaves
@@ -20906,7 +20909,7 @@ fsbApplySidePanelAvailability();
 
 async function seedUsageTelemetryIdentity() {
   await globalThis.FsbEnterpriseMode.ready;
-  if (globalThis.FsbEnterpriseMode.current.enabled) return;
+  if (globalThis.FsbEnterpriseMode.current?.values.fsbTelemetryOptOut !== false) return;
   try {
     await globalThis.fsbInstallIdentity.getOrCreateInstallUuid();
   } catch (error) {

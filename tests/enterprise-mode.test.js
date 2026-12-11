@@ -6,7 +6,7 @@ const { join } = require('node:path');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
-function browser(local = {}, managed = {}) {
+function browser(local = {}, managed = {}, gpc = false) {
   const listeners = [];
   const posts = [];
   let time = 1_800_000_000_000;
@@ -36,7 +36,7 @@ function browser(local = {}, managed = {}) {
     onChanged: { addListener: listener => listeners.push(listener) }
   };
   const ctx = vm.createContext({
-    chrome: { storage }, console, crypto: require('node:crypto').webcrypto,
+    chrome: { storage }, console, crypto: require('node:crypto').webcrypto, navigator: { globalPrivacyControl: gpc },
     Date: class extends Date { static now() { return time; } },
     AbortController, TextEncoder, setTimeout, clearTimeout,
     fetch: async (_endpoint, request) => {
@@ -78,6 +78,135 @@ test('employee and IT precedence, policy removal, retained preferences and cold 
   assert.equal(read().enabled, false);
   assert.equal(read().values.fsbTelemetryOptOut, false);
   assert.deepEqual(prefs, { fsbPageRecordingEnabled: false, fsbTelemetryOptOut: false, fsbEnterpriseMode: false });
+});
+
+test('failure diagnostics follows the master, its own preference, GPC and enterprise policy', async () => {
+  const b = browser();
+  await b.policy.ready;
+  const blocked = () => b.policy.current.values.fsbFailureDiagnosticsOptOut;
+  assert.equal(blocked(), false);
+  await b.storage.local.set({ fsbFailureDiagnosticsOptOut: true });
+  assert.equal(blocked(), true);
+  assert.equal(b.policy.current.values.fsbTelemetryOptOut, false);
+  await b.storage.local.set({ fsbTelemetryOptOut: true, fsbFailureDiagnosticsOptOut: false });
+  assert.equal(blocked(), true);
+  await b.storage.local.set({ fsbTelemetryOptOut: false });
+  assert.equal(blocked(), false);
+  await b.storage.managed.set({ EnterpriseMode: true });
+  assert.equal(blocked(), true);
+  await b.storage.managed.set({ EnterpriseMode: undefined });
+  assert.equal(blocked(), false);
+  const privateBrowser = browser({}, {}, true);
+  await privateBrowser.policy.ready;
+  assert.equal(privateBrowser.policy.current.values.fsbFailureDiagnosticsOptOut, true);
+  assert.equal(privateBrowser.policy.current.values.fsbTelemetryOptOut, false);
+});
+
+test('diagnostic authorization checks durable preferences while storage notifications are delayed', async () => {
+  const local = {};
+  const managed = {};
+  const b = browser(local, managed);
+  const allowed = (generation = null) => b.policy.canReportFailures(generation);
+  await b.policy.ready;
+  assert.equal(await allowed(), true);
+  local.fsbTelemetryOptOut = true;
+  assert.equal(b.policy.current.values.fsbTelemetryOptOut, false);
+  assert.equal(await allowed(), false);
+  assert.equal(await b.policy.canReportUsage(0), false);
+  local.fsbTelemetryOptOut = false;
+  local.fsbFailureDiagnosticsOptOut = true;
+  assert.equal(await allowed(), false);
+  assert.equal(await b.policy.canReportUsage(0), true);
+  delete local.fsbFailureDiagnosticsOptOut;
+  local.fsbEnterpriseMode = true;
+  assert.equal(await allowed(), false);
+  managed.EnterpriseMode = false;
+  assert.equal(await allowed(), true);
+  managed.EnterpriseMode = true;
+  assert.equal(await allowed(), false);
+  assert.equal(await b.policy.canReportUsage(0), false);
+  delete managed.EnterpriseMode;
+  delete local.fsbEnterpriseMode;
+  local.fsbFailureDiagnosticsConsentGeneration = 'changed-while-asleep';
+  assert.equal(await allowed(), false);
+  assert.equal(await allowed('changed-while-asleep'), false);
+  await b.storage.local.set({ fsbFailureDiagnosticsConsentGeneration: 'next-window' });
+  assert.equal(await allowed('next-window'), true);
+  b.ctx.navigator.globalPrivacyControl = true;
+  assert.equal(await allowed('next-window'), false);
+  b.ctx.navigator.globalPrivacyControl = false;
+  b.storage.managed.get = async () => { throw new Error('unavailable'); };
+  assert.equal(await allowed('next-window'), false);
+});
+
+test('usage collectors discard queued data when Chrome has committed a managed opt-out before notifying the worker', async () => {
+  const managed = {};
+  const b = browser({}, managed);
+  b.load('utils/install-identity.js');
+  b.load('utils/telemetry-collector.js');
+  const collector = b.ctx.fsbTelemetryCollector;
+  await collector.enqueue({ event_type: 'install_announce' });
+  managed.EnterpriseMode = true;
+  assert.equal(b.policy.current.enabled, false);
+  await collector.flush();
+  assert.equal(b.posts.length, 0);
+  assert.equal(await collector.getPendingCount(), 0);
+  await b.storage.local.set({ fsbUsageData: [{ source: 'mcp', ts: b.tick(), tokens_in: 99 }] });
+  managed.EnterpriseMode = false;
+  b.tick();
+  await collector.flush();
+  assert.deepEqual(b.posts.flat().map(event => event.tokens_in), [0]);
+});
+
+test('master opt-out aborts a live usage send and excludes the disabled window from resumed reports', async () => {
+  const b = browser();
+  b.load('utils/install-identity.js');
+  b.load('utils/telemetry-collector.js');
+  const collector = b.ctx.fsbTelemetryCollector;
+  const priorFetch = b.ctx.fetch;
+  let started;
+  const sending = new Promise(resolve => { started = resolve; });
+  b.ctx.fetch = (_, { signal }) => new Promise((_, reject) => {
+    started(signal);
+    signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+  });
+  const flush = collector.flush();
+  const signal = await sending;
+  await b.ctx.fsbInstallIdentity.setTelemetryOptOut(true);
+  assert.ok(signal.aborted);
+  await flush;
+  const generation = b.policy.current.failureDiagnosticsGeneration;
+  await b.storage.local.set({ fsbUsageData: [{ ts: b.tick(), source: 'mcp', client: 'Codex', tokens_in: 99 }] });
+  await collector.enqueue({ event_type: 'install_announce' });
+  await collector.flush();
+  assert.equal(await collector.getPendingCount(), 0);
+  b.tick();
+  await b.ctx.fsbInstallIdentity.setTelemetryOptOut(false);
+  assert.notEqual(b.policy.current.failureDiagnosticsGeneration, generation);
+  const privateRow = b.local.fsbUsageData[0];
+  await b.storage.local.set({ fsbUsageData: [privateRow, { ...privateRow, ts: b.tick(), tokens_in: 3 }] });
+  b.ctx.fetch = priorFetch;
+  await collector.flush();
+  assert.deepEqual(b.posts.flat().map(event => event.tokens_in), [3]);
+});
+
+test('a cold worker discards a stale usage queue and keeps activity after the saved opt-in time', async () => {
+  const resume = 1_799_999_999_000;
+  const b = browser({
+    fsbUsageReportingSince: resume,
+    fsbTelemetryAppliedReportingSince: resume - 60000,
+    fsbTelemetryLastBeatTs: resume + 50,
+    fsbTelemetryQueue: [{ event_type: 'periodic', ts_minute: resume, tokens_in: 92 }],
+    fsbUsageData: [
+      { source: 'mcp', client: 'Codex', ts: resume - 1, tokens_in: 90 },
+      { source: 'mcp', client: 'Codex', ts: resume + 1, tokens_in: 3 }
+    ]
+  });
+  b.load('utils/install-identity.js');
+  b.load('utils/telemetry-collector.js');
+  await b.ctx.fsbTelemetryCollector.flush();
+  assert.deepEqual(b.posts.flat().map(event => event.tokens_in), [3]);
+  assert.equal(b.local.fsbTelemetryAppliedReportingSince, resume);
 });
 
 test('install and retries are suppressed; protected metrics cannot be reported later', async () => {
@@ -149,6 +278,33 @@ test('managed MCP settings reads and writes use the effective policy for the bro
   assert.equal((await get('fsbPageRecordingEnabled')).writable, true);
 });
 
+test('MCP can opt out without resetting unrelated usage or enabling either reporting channel', async () => {
+  const b = browser();
+  b.load('utils/install-identity.js');
+  b.load('utils/telemetry-collector.js');
+  b.load('config/config.js');
+  b.load('ws/mcp-tool-dispatcher.js');
+  const set = (key, value) => b.ctx.handleSetSettingMessageRoute({
+    payload: { key, value: String(value), agentId: 'test' }, client: { _isDelegationScopedInbound: () => false }
+  });
+  const collector = b.ctx.fsbTelemetryCollector;
+  await collector.enqueue({ event_type: 'install_announce' });
+  assert.equal((await set('fsbFailureDiagnosticsOptOut', true)).success, true);
+  assert.equal(b.policy.current.values.fsbFailureDiagnosticsOptOut, true);
+  assert.equal(b.policy.current.values.fsbTelemetryOptOut, false);
+  assert.equal(await collector.getPendingCount(), 1);
+  assert.equal((await set('fsbFailureDiagnosticsOptOut', false)).code, 'SETTING_PROTECTED_KEY');
+  assert.equal((await set('fsbTelemetryOptOut', true)).success, true);
+  await collector.flush();
+  assert.equal(await collector.getPendingCount(), 0);
+  assert.equal(b.posts.length, 0);
+  assert.equal((await set('fsbTelemetryOptOut', false)).code, 'SETTING_PROTECTED_KEY');
+  await b.ctx.fsbInstallIdentity.setTelemetryOptOut(false);
+  await collector.flush();
+  assert.equal(b.posts.length, 1);
+  assert.equal(b.policy.current.values.fsbFailureDiagnosticsOptOut, true);
+});
+
 test('activation stops a live MCP recording and drops queued telemetry at the same boundary', async () => {
   const b = browser();
   b.load('utils/install-identity.js');
@@ -194,6 +350,7 @@ test('a live settings panel follows managed on, managed off, and policy removal'
   }
   b.ctx.document = { readyState: 'complete', getElementById: element };
   b.ctx.fsbUiLocale = { fill: (node, key, english) => { node.textContent = english; } };
+  b.load('utils/install-identity.js');
   b.load('ui/install-identity-ui.js');
   await b.policy.ready;
   const toggle = element('fsbEnterpriseMode');
@@ -221,6 +378,26 @@ test('a live settings panel follows managed on, managed off, and policy removal'
   assert.equal(b.local.fsbEnterpriseMode, false);
   assert.equal(sessions.checked, true);
   assert.equal(page.checked, false);
+  const usage = element('fsbTelemetryOptOut');
+  const diagnostics = element('fsbFailureDiagnosticsOptOut');
+  assert.equal(diagnostics.checked, true);
+  assert.equal(diagnostics.disabled, false);
+  diagnostics.checked = false;
+  const priorGeneration = b.policy.current.failureDiagnosticsGeneration;
+  await diagnostics.events.change();
+  assert.equal(b.local.fsbFailureDiagnosticsOptOut, true);
+  assert.notEqual(b.policy.current.failureDiagnosticsGeneration, priorGeneration);
+  assert.equal(usage.checked, true);
+  usage.checked = false;
+  await usage.events.change();
+  assert.equal(diagnostics.checked, false);
+  assert.equal(diagnostics.disabled, true);
+  assert.equal(element(diagnostics.id + 'Status').textContent, 'Disabled while usage reporting is off');
+  usage.checked = true;
+  await usage.events.change();
+  assert.equal(diagnostics.disabled, false);
+  assert.equal(diagnostics.checked, false);
+  assert.equal(b.local.fsbFailureDiagnosticsOptOut, true);
 });
 
 test('enabling Enterprise mode seals runs left open by an earlier individual replay opt-out', async () => {
