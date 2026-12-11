@@ -113,7 +113,9 @@ async function opened(ws: WebSocket): Promise<boolean> {
 async function withBridge(
   fn: (bridge: WebSocketBridge, url: string) => Promise<void>,
 ): Promise<void> {
-  const bridge = new WebSocketBridge({ port: 0, handshakeTimeoutMs: 4_000 });
+  // 0.95.0 holds an extension socket until its first state frame or the
+  // identify timer. The sockets here send no state frame, so the wait is off.
+  const bridge = new WebSocketBridge({ port: 0, handshakeTimeoutMs: 4_000, extensionIdentifyTimeoutMs: 0 });
   await bridge.connect();
   try {
     const port = boundPort(bridge);
