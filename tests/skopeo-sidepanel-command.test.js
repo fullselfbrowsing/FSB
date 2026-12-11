@@ -216,7 +216,11 @@ function createChromeHarness(options = {}) {
   const runtimes = new Map();
   const runtimeOnMessage = createEvent();
   const commandEvent = createEvent();
-  const updatedEvent = createEvent();
+  const webNavigation = {
+    onCommitted: createEvent(),
+    onHistoryStateUpdated: createEvent(),
+    onReferenceFragmentUpdated: createEvent()
+  };
   const removedEvent = createEvent();
   const routerCalls = [];
   const gateManagers = [];
@@ -265,8 +269,8 @@ function createChromeHarness(options = {}) {
       }
     },
     commands: { onCommand: commandEvent },
+    webNavigation,
     tabs: {
-      onUpdated: updatedEvent,
       onRemoved: removedEvent,
       async get(tabId) {
         getCalls.push(tabId);
@@ -472,7 +476,7 @@ function createChromeHarness(options = {}) {
     runtimes,
     routerCalls,
     gateManagers,
-    events: { runtimeOnMessage, commandEvent, updatedEvent, removedEvent },
+    events: { runtimeOnMessage, commandEvent, removedEvent },
     sendWorkerMessage,
     flush
   };
@@ -973,20 +977,16 @@ function createControlledRouteHarness(options = {}) {
   return { harness, deliveries };
 }
 
-function emitUrlOnlyUpdate(harness, tabId, rawUrl) {
+function emitHistoryUpdate(harness, tabId, rawUrl) {
   const tab = harness.tabs.get(tabId);
   harness.tabs.set(tabId, { ...tab, url: rawUrl });
-  harness.events.updatedEvent.emit(tabId, { url: rawUrl }, { ...tab, url: rawUrl });
+  harness.chrome.webNavigation.onHistoryStateUpdated.emit({ tabId, frameId: 0, url: rawUrl });
 }
 
 function emitHardNavigation(harness, tabId, rawUrl) {
   const tab = harness.tabs.get(tabId);
   harness.tabs.set(tabId, { ...tab, url: rawUrl });
-  harness.events.updatedEvent.emit(
-    tabId,
-    { status: 'loading', url: rawUrl },
-    { ...tab, url: rawUrl, status: 'loading' }
-  );
+  harness.chrome.webNavigation.onCommitted.emit({ tabId, frameId: 0, url: rawUrl });
 }
 
 async function waitForRouteDeliveries(harness, deliveries, count) {
@@ -1628,7 +1628,16 @@ async function assertNavigationAndReinjection(backgroundSource) {
   const commitsBeforeRoute = harness.tabMessages.filter((entry) => entry.message.action === 'skopeo:commit').length;
   const broadcastsBeforeRoute = harness.broadcasts.length;
 
-  harness.events.updatedEvent.emit(11, { url: 'https://example.test/a2' }, { id: 11, url: 'https://example.test/a2' });
+  const childFrame = { tabId: 11, frameId: 1, url: 'https://example.test/frame' };
+  harness.chrome.webNavigation.onCommitted.emit(childFrame);
+  harness.chrome.webNavigation.onHistoryStateUpdated.emit(childFrame);
+  harness.chrome.webNavigation.onReferenceFragmentUpdated.emit(childFrame);
+  await harness.flush();
+  assert.equal(storageRecord(harness, 11).status, 'active', 'subframe navigation preserves the session');
+  assert.ok(!harness.tabMessages.some(entry => entry.message.action === 'skopeo:route-change'),
+    'subframe navigation cannot change the top-level route');
+
+  emitHistoryUpdate(harness, 11, 'https://example.test/a2');
   await harness.flush();
   assert.equal(storageRecord(harness, 11).status, 'active', 'URL-only update keeps the active generation alive');
   assert.equal(storageRecord(harness, 11).generation, firstGeneration, 'URL-only update does not allocate a generation');
@@ -1643,18 +1652,18 @@ async function assertNavigationAndReinjection(backgroundSource) {
   );
 
   harness.runtimes.get(11).terminateFailure = true;
-  harness.events.updatedEvent.emit(11, { status: 'loading', url: 'https://example.test/a3' }, { id: 11, url: 'https://example.test/a3' });
+  emitHardNavigation(harness, 11, 'https://example.test/a3');
   await harness.flush();
   assert.equal(storageRecord(harness, 11).status, 'off', 'loading/hard navigation ends generation despite removed runtime listener');
   assert.equal(harness.executeCalls.length, injectionsBeforeNavigation, 'hard navigation does not reinject');
   assert.equal(
     harness.tabMessages.filter((entry) => entry.message.action === 'skopeo:route-change').length,
     1,
-    'loading plus URL evidence stays terminal and cannot also route'
+    'a new document ends the session without a same-document route handoff'
   );
   assert.deepEqual(resourceSnapshot(harness, 11), ZERO_RESOURCES);
 
-  harness.events.updatedEvent.emit(11, { url: 'https://example.test/off' }, { id: 11, url: 'https://example.test/off' });
+  emitHistoryUpdate(harness, 11, 'https://example.test/off');
   await harness.flush();
   assert.equal(
     harness.tabMessages.filter((entry) => entry.message.action === 'skopeo:route-change').length,
@@ -1675,7 +1684,7 @@ async function assertNavigationAndReinjection(backgroundSource) {
     { id: harness.chrome.runtime.id, tab: { id: 11 } }
   );
   const routeCountBeforeRestricted = harness.tabMessages.filter((entry) => entry.message.action === 'skopeo:route-change').length;
-  harness.events.updatedEvent.emit(11, { url: 'chrome://settings/' }, { id: 11, url: 'chrome://settings/' });
+  emitHistoryUpdate(harness, 11, 'chrome://settings/');
   await harness.flush();
   assert.equal(storageRecord(harness, 11).status, 'off', 'restricted URL evidence remains terminal');
   assert.equal(harness.executeCalls.length, injectionsBeforeNavigation + 1, 'restricted navigation cannot reinject');
@@ -1697,8 +1706,8 @@ async function exerciseNewestFirstRouteRace(backgroundSource, controllerOptions 
   const generation = await activateProductionTab(controller, harness, 11);
   await seedPendingRouteState(controller, harness, 11, generation, 'newest_first');
 
-  emitUrlOnlyUpdate(harness, 11, 'https://example.test/a2');
-  emitUrlOnlyUpdate(harness, 11, 'https://example.test/a3');
+  emitHistoryUpdate(harness, 11, 'https://example.test/a2');
+  emitHistoryUpdate(harness, 11, 'https://example.test/a3');
   await waitForRouteDeliveries(harness, deliveries, 2);
   assert.deepEqual(
     deliveries.map((delivery) => delivery.response.contextEpoch),
@@ -1742,8 +1751,8 @@ async function assertSameDocumentRouteSequencing(backgroundSource) {
     await controller.ready;
     const generation = await activateProductionTab(controller, harness, 11);
     await seedPendingRouteState(controller, harness, 11, generation, 'oldest_first');
-    emitUrlOnlyUpdate(harness, 11, 'https://example.test/a2');
-    emitUrlOnlyUpdate(harness, 11, 'https://example.test/a3');
+    emitHistoryUpdate(harness, 11, 'https://example.test/a2');
+    emitHistoryUpdate(harness, 11, 'https://example.test/a3');
     await waitForRouteDeliveries(harness, deliveries, 2);
     const beforeReplies = productionRouteSnapshot(controller, harness, 11);
 
@@ -1774,8 +1783,8 @@ async function assertSameDocumentRouteSequencing(backgroundSource) {
     await controller.ready;
     const generationA = await activateProductionTab(controller, harness, 11);
     const generationB = await activateProductionTab(controller, harness, 22);
-    emitUrlOnlyUpdate(harness, 11, 'https://example.test/a2');
-    emitUrlOnlyUpdate(harness, 22, 'https://example.test/b2');
+    emitHistoryUpdate(harness, 11, 'https://example.test/a2');
+    emitHistoryUpdate(harness, 22, 'https://example.test/b2');
     await waitForRouteDeliveries(harness, deliveries, 2);
     const routeA = deliveries.find((delivery) => delivery.tabId === 11);
     const routeB = deliveries.find((delivery) => delivery.tabId === 22);
@@ -1802,7 +1811,7 @@ async function assertSameDocumentRouteSequencing(backgroundSource) {
     const controller = bootProductionController(backgroundSource, harness);
     await controller.ready;
     const firstGeneration = await activateProductionTab(controller, harness, 11);
-    emitUrlOnlyUpdate(harness, 11, 'https://example.test/a2');
+    emitHistoryUpdate(harness, 11, 'https://example.test/a2');
     await waitForRouteDeliveries(harness, deliveries, 1);
     await controller.toggleTab(11);
     const secondGeneration = await activateProductionTab(controller, harness, 11);
@@ -1828,14 +1837,14 @@ async function assertSameDocumentRouteSequencing(backgroundSource) {
     },
     {
       label: 'origin change',
-      apply: async (_controller, harness) => { emitUrlOnlyUpdate(harness, 11, 'https://other.test/a3'); }
+      apply: async (_controller, harness) => { emitHistoryUpdate(harness, 11, 'https://other.test/a3'); }
     }
   ]) {
     const { harness, deliveries } = createControlledRouteHarness();
     const controller = bootProductionController(backgroundSource, harness);
     await controller.ready;
     await activateProductionTab(controller, harness, 11);
-    emitUrlOnlyUpdate(harness, 11, 'https://example.test/a2');
+    emitHistoryUpdate(harness, 11, 'https://example.test/a2');
     await waitForRouteDeliveries(harness, deliveries, 1);
     await terminalCase.apply(controller, harness);
     await waitForStoredStatus(harness, 11, 'off');

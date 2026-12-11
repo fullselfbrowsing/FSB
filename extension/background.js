@@ -8306,17 +8306,17 @@ const SKOPEO_LOCALE_FILES = Object.freeze([
       Promise.resolve(turnOffEverywhere()).catch(function () {});
     });
   }
-  if (chrome.tabs && chrome.tabs.onUpdated) {
-    chrome.tabs.onUpdated.addListener(function (tabId, changeInfo) {
-      if (!changeInfo || typeof changeInfo !== 'object' || Array.isArray(changeInfo)) return;
-      if (changeInfo.status === 'loading') {
-        Promise.resolve(handleNavigation(tabId)).catch(function () {});
-        return;
-      }
-      if (exactKeys(changeInfo, ['url']) && typeof changeInfo.url === 'string') {
-        Promise.resolve(handleSameDocumentRoute(tabId, changeInfo.url)).catch(function () {});
-      }
+  // Chrome reports "loading" for both pushState and a new document.
+  // Only the top-level document owns this tab's Skopeo session.
+  if (chrome.webNavigation) {
+    chrome.webNavigation.onCommitted.addListener(function (details) {
+      if (details.frameId === 0) handleNavigation(details.tabId).catch(function () {});
     });
+    function onSameDocumentNavigation(details) {
+      if (details.frameId === 0) handleSameDocumentRoute(details.tabId, details.url).catch(function () {});
+    }
+    chrome.webNavigation.onHistoryStateUpdated.addListener(onSameDocumentNavigation);
+    chrome.webNavigation.onReferenceFragmentUpdated.addListener(onSameDocumentNavigation);
   }
   if (chrome.tabs && chrome.tabs.onRemoved) {
     chrome.tabs.onRemoved.addListener(function (tabId) {

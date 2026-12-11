@@ -2363,7 +2363,6 @@ async function runDevToolsContracts(resolution, tempRoot, fixtureUrl) {
       () => chromeStderr
     );
     cdp = await openCdpClient(endpoint);
-    await testPageRanking(cdp);
     // Keep the fixture in a live foreground tab until its frame and layout checks finish.
     const result = await readBrowserResult(cdp, fixtureUrl, 'Skopeo shell', 'skopeo-contract-result');
     const loaded = await cdp.command('Extensions.loadUnpacked', { path: prepared.extensionRoot });
@@ -2390,6 +2389,7 @@ async function runDevToolsContracts(resolution, tempRoot, fixtureUrl) {
       path: fs.realpathSync(prepared.extensionRoot),
       enabled: true
     }, 'real Chrome reports the loaded production extension manifest and path');
+    await testPageRanking(cdp, prepared.extensionId);
     const trusted = await readBrowserResult(
       cdp,
       'chrome-extension://' + prepared.extensionId + '/browser-contract-trusted.html',
