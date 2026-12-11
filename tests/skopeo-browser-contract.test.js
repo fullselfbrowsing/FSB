@@ -161,7 +161,7 @@ function fixtureHtml(scriptUrls) {
   <pre id="skopeo-contract-result"></pre>
   <script>
     // A production script that fails to load is recorded on the result node,
-    // so an empty dump can be told apart from a stalled fixture.
+    // so a load error can be told apart from a stalled fixture.
     document.addEventListener('error', function (event) {
       var target = event && event.target;
       if (!target || !target.src) return;
@@ -610,8 +610,7 @@ function fixtureHtml(scriptUrls) {
       };
     }
 
-    // Counts frame waits on the result node, so a dump taken while Chrome has
-    // stopped producing frames says which wait never returned.
+    // Counts frame waits on the result node, so a timeout reports which wait never returned.
     var frameWaits = 0;
     function nextAnimationFrame(windowRef) {
       frameWaits += 1;
@@ -2058,21 +2057,6 @@ function fixtureHtml(scriptUrls) {
 </html>`;
 }
 
-function parseResult(serializedDom) {
-  const errorMatch = serializedDom.match(/id="skopeo-contract-result"[^>]*data-error="([^"]+)"/);
-  if (errorMatch) assert.fail('Chrome fixture failed: ' + decodeURIComponent(errorMatch[1]));
-  const match = serializedDom.match(/id="skopeo-contract-result"[^>]*data-json="([^"]+)"/);
-  const progressMatch = serializedDom.match(/id="skopeo-contract-result"[^>]*data-progress="([^"]+)"/);
-  const loadErrorMatch = serializedDom.match(/id="skopeo-contract-result"[^>]*data-load-error="([^"]+)"/);
-  const frameWaitMatch = serializedDom.match(/id="skopeo-contract-result"[^>]*data-frame-wait="([^"]+)"/);
-  assert.ok(match, 'Chrome dump contains the escaped Skopeo result node (last progress: ' +
-    (progressMatch ? progressMatch[1] : 'unavailable') +
-    (loadErrorMatch ? '; failed to load ' + decodeURIComponent(loadErrorMatch[1]) : '') +
-    (frameWaitMatch ? '; frame waits started: ' + frameWaitMatch[1] : '') +
-    '; dump bytes: ' + serializedDom.length + ')');
-  return JSON.parse(decodeURIComponent(match[1]));
-}
-
 function assertExactZero(snapshot, label) {
   assert.deepEqual(Object.keys(snapshot), RESOURCE_KEYS, label + ' exposes exactly eleven categories');
   for (const key of RESOURCE_KEYS) assert.equal(snapshot[key], 0, label + ' keeps ' + key + ' at zero');
@@ -2192,7 +2176,7 @@ function openCdpClient(endpoint) {
   });
 }
 
-async function readStorageSentinel(cdp, targetUrl, label) {
+async function readBrowserResult(cdp, targetUrl, label, resultId) {
   const created = await cdp.command('Target.createTarget', { url: targetUrl });
   assert.ok(created.targetId, label + ' creates a Chrome target');
   try {
@@ -2206,13 +2190,19 @@ async function readStorageSentinel(cdp, targetUrl, label) {
     let lastValue = null;
     while (Date.now() < deadline) {
       const evaluated = await cdp.command('Runtime.evaluate', {
-        expression: "(() => { const node = document.getElementById('storage-contract-result'); return node ? { json: node.getAttribute('data-json'), error: node.getAttribute('data-error'), ready: document.readyState, href: location.href } : { missing: true, ready: document.readyState, href: location.href }; })()",
+        expression: `(() => {
+          const node = document.getElementById(${JSON.stringify(resultId)});
+          return node ? { ...node.dataset } : { ready: document.readyState, href: location.href };
+        })()`,
         returnByValue: true
       }, attached.sessionId);
       if (evaluated.exceptionDetails) {
         assert.fail(label + ' evaluation failed: ' + JSON.stringify(evaluated.exceptionDetails));
       }
       lastValue = evaluated.result && evaluated.result.value;
+      if (lastValue && lastValue.loadError) {
+        assert.fail(label + ' could not load ' + decodeURIComponent(lastValue.loadError));
+      }
       if (lastValue && lastValue.error) {
         assert.fail(label + ' failed: ' + decodeURIComponent(lastValue.error));
       }
@@ -2338,7 +2328,7 @@ function prepareStorageSentinelExtension(tempRoot) {
   };
 }
 
-async function runDevToolsContracts(resolution, tempRoot) {
+async function runDevToolsContracts(resolution, tempRoot, fixtureUrl) {
   const server = startLoopbackFixture(tempRoot);
   const profilePath = path.join(tempRoot, 'profile-storage-boundary');
   let chromeStderr = '';
@@ -2346,6 +2336,7 @@ async function runDevToolsContracts(resolution, tempRoot) {
   const child = childProcess.spawn(resolution.executable, [
     '--headless=new',
     '--enable-unsafe-extension-debugging',
+    '--window-size=1024,768',
     '--remote-debugging-port=0',
     '--disable-background-networking',
     '--disable-component-update',
@@ -2373,6 +2364,8 @@ async function runDevToolsContracts(resolution, tempRoot) {
     );
     cdp = await openCdpClient(endpoint);
     await testPageRanking(cdp);
+    // Keep the fixture in a live foreground tab until its frame and layout checks finish.
+    const result = await readBrowserResult(cdp, fixtureUrl, 'Skopeo shell', 'skopeo-contract-result');
     const loaded = await cdp.command('Extensions.loadUnpacked', { path: prepared.extensionRoot });
     assert.equal(loaded.id, prepared.extensionId,
       'DevTools loads the deterministic production extension identity');
@@ -2397,13 +2390,14 @@ async function runDevToolsContracts(resolution, tempRoot) {
       path: fs.realpathSync(prepared.extensionRoot),
       enabled: true
     }, 'real Chrome reports the loaded production extension manifest and path');
-    const trusted = await readStorageSentinel(
+    const trusted = await readBrowserResult(
       cdp,
       'chrome-extension://' + prepared.extensionId + '/browser-contract-trusted.html',
-      'trusted extension storage sentinel'
+      'trusted extension storage sentinel', 'storage-contract-result'
     );
-    const content = await readStorageSentinel(cdp, server.url, 'isolated content storage sentinel');
-    return { content, trusted, extensionLoaded: true, liveDriveContacted: false };
+    const content = await readBrowserResult(cdp, server.url, 'isolated content storage sentinel', 'storage-contract-result');
+    result.storageBoundary = { content, trusted, extensionLoaded: true, liveDriveContacted: false };
+    return result;
   } finally {
     if (cdp) cdp.close();
     if (child.exitCode === null) child.kill('SIGKILL');
@@ -2434,62 +2428,8 @@ async function runChromeContract() {
   };
   try {
     fs.writeFileSync(fixturePath, fixtureHtml(scriptUrls), 'utf8');
-    // Headless --dump-dom sometimes snapshots the page before the fixture
-    // script has finished (no result yet, with or without data-progress), even
-    // when the same build passes seconds earlier. Only a dump without a result
-    // is retried, each time with a fresh profile; a fixture error or a wrong
-    // result still fails at once, and a real hang fails every attempt.
-    function runAt(width, height, label) {
-      const attempts = 3;
-      for (let attempt = 1; ; attempt += 1) {
-        const run = dumpAt(width, height, label + (attempt === 1 ? '' : '-retry' + attempt));
-        const noResult = !/id="skopeo-contract-result"[^>]*data-(?:json|error)="/.test(run.stdout);
-        if (noResult && attempt < attempts) continue;
-        try {
-          return parseResult(run.stdout);
-        } catch (error) {
-          if (noResult) error.message += '\nChrome stderr (last 1500 characters, attempt ' + attempt + '):\n' + run.stderr.slice(-1500);
-          throw error;
-        }
-      }
-    }
-    function dumpAt(width, height, label) {
-      const run = childProcess.spawnSync(resolution.executable, [
-        '--headless=new',
-        '--run-all-compositor-stages-before-draw',
-        '--disable-background-networking',
-        '--disable-component-update',
-        '--disable-default-apps',
-        '--disable-sync',
-        '--metrics-recording-only',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--no-pings',
-        '--allow-file-access-from-files',
-        '--force-device-scale-factor=1',
-        '--window-size=' + width + ',' + height,
-        // Headless virtual time also advances with compositor frames, so on a
-        // busy CI runner a 5 s budget can end mid-flow; the dump then lacks the
-        // result node. The budget and the process cap leave headroom.
-        '--virtual-time-budget=15000',
-        '--user-data-dir=' + path.join(tempRoot, 'profile-' + label),
-        '--dump-dom',
-        url.pathToFileURL(fixturePath).href
-      ], {
-        cwd: path.resolve(__dirname, '..'),
-        encoding: 'utf8',
-        maxBuffer: 10 * 1024 * 1024,
-        timeout: 30000,
-        killSignal: 'SIGKILL'
-      });
-      const expectedDumpTimeout = !!(run.error && run.error.code === 'ETIMEDOUT' && run.stdout);
-      assert.ok(!run.error || expectedDumpTimeout, 'local Chrome process launches successfully: ' + String(run.error || ''));
-      if (!expectedDumpTimeout) assert.equal(run.status, 0, 'local Chrome exits successfully\n' + String(run.stderr || ''));
-      return { stdout: String(run.stdout || ''), stderr: String(run.stderr || '') };
-    }
-    const storageBoundary = await runDevToolsContracts(resolution, tempRoot);
-    const result = runAt(1024, 768, 'normal');
-    result.storageBoundary = storageBoundary;
+    const result = await runDevToolsContracts(resolution, tempRoot, url.pathToFileURL(fixturePath).href);
+    const storageBoundary = result.storageBoundary;
 
     assert.equal(storageBoundary.extensionLoaded, true,
       'Chrome loads the production extension for the storage boundary sentinel');
