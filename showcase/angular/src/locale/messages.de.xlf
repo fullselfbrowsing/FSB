@@ -4326,12 +4326,20 @@
           <context context-type="linenumber">35</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="blog.chrome.permissions.notifications" datatype="html">
+        <source>Show local Skopeo alerts for contract deadlines.</source>
+        <target state="translated">Lokale Skopeo-Benachrichtigungen für Vertragsfristen anzeigen.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">36</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="blog.chrome.permissions.clipboardWrite" datatype="html">
         <source>Write copy-to-clipboard results from automation.</source>
         <target state="translated">Ergebnisse der Automatisierung in die Zwischenablage schreiben.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">36</context>
+          <context context-type="linenumber">37</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.offscreen" datatype="html">
@@ -4339,7 +4347,7 @@
         <target state="translated">Die Sprachaufnahme für die Spracherkennung in einem verborgenen Dokument betreiben, da Service Worker kein Audio direkt aufnehmen können.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">37</context>
+          <context context-type="linenumber">38</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.nativeMessaging" datatype="html">
@@ -4347,7 +4355,7 @@
         <target state="translated">Den optionalen lokalen Agentendienst über den Native-Messaging-Host von Chrome starten.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">38</context>
+          <context context-type="linenumber">39</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.system.memory" datatype="html">
@@ -4355,7 +4363,7 @@
         <target state="translated">Den insgesamt installierten Arbeitsspeicher (RAM) auslesen, um ein Limit für gleichzeitig aktive Agenten vorzuschlagen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">39</context>
+          <context context-type="linenumber">40</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.hostAccess" datatype="html">
@@ -4363,7 +4371,7 @@
         <target state="translated">Auf den von dir besuchten Websites Web-Automatisierung ausführen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">40</context>
+          <context context-type="linenumber">41</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.signins" datatype="html">
@@ -4371,7 +4379,7 @@
         <target state="translated">Anmeldungen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">45</context>
+          <context context-type="linenumber">46</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.setup" datatype="html">
@@ -4379,7 +4387,7 @@
         <target state="translated">Einrichtung</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">46</context>
+          <context context-type="linenumber">47</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.visibility" datatype="html">
@@ -4387,7 +4395,7 @@
         <target state="translated">Sichtbarkeit</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">47</context>
+          <context context-type="linenumber">48</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.isolation" datatype="html">
@@ -4395,7 +4403,7 @@
         <target state="translated">Trennung der Agenten</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">48</context>
+          <context context-type="linenumber">49</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.sandbox" datatype="html">
@@ -4403,7 +4411,7 @@
         <target state="translated">Sandbox oder Headless-Browser</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">52</context>
+          <context context-type="linenumber">53</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.sandboxSignins" datatype="html">
@@ -4411,7 +4419,7 @@
         <target state="translated">Standardmäßig frische Sitzung</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">53</context>
+          <context context-type="linenumber">54</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.sandboxSetup" datatype="html">
@@ -4419,7 +4427,7 @@
         <target state="translated">Browser oder Kontext starten</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">54</context>
+          <context context-type="linenumber">55</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.sandboxVisibility" datatype="html">
@@ -4427,7 +4435,7 @@
         <target state="translated">Screenshots, Traces oder ein sichtbares Browserfenster</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">55</context>
+          <context context-type="linenumber">56</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.sandboxIsolation" datatype="html">
@@ -4435,7 +4443,7 @@
         <target state="translated">Getrennte Browser-Kontexte</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">56</context>
+          <context context-type="linenumber">57</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.cdp" datatype="html">
@@ -4443,7 +4451,7 @@
         <target state="translated">Verbindung über CDP</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">59</context>
+          <context context-type="linenumber">60</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.cdpSignins" datatype="html">
@@ -4451,7 +4459,7 @@
         <target state="translated">Sitzungen im Debug-Profil</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">60</context>
+          <context context-type="linenumber">61</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.cdpSetup" datatype="html">
@@ -4459,7 +4467,7 @@
         <target state="translated">Chrome mit aktiviertem Remote-Debugging starten</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">61</context>
+          <context context-type="linenumber">62</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.cdpVisibility" datatype="html">
@@ -4467,7 +4475,7 @@
         <target state="translated">Browserfenster im Debug-Modus oder Client-Protokolle</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">62</context>
+          <context context-type="linenumber">63</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.cdpIsolation" datatype="html">
@@ -4475,7 +4483,7 @@
         <target state="translated">Client verwaltet Kontexte oder Tabs</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">63</context>
+          <context context-type="linenumber">64</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.extension" datatype="html">
@@ -4483,7 +4491,7 @@
         <target state="translated">FSB-Erweiterung</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">66</context>
+          <context context-type="linenumber">67</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.extensionSignins" datatype="html">
@@ -4491,7 +4499,7 @@
         <target state="translated">Bestehende Chrome-Anmeldungen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">67</context>
+          <context context-type="linenumber">68</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.extensionSetup" datatype="html">
@@ -4499,7 +4507,7 @@
         <target state="translated">Erweiterung zu deinem Profil hinzufügen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">68</context>
+          <context context-type="linenumber">69</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.extensionVisibility" datatype="html">
@@ -4507,7 +4515,7 @@
         <target state="translated">Client-Anzeige auf der Seite</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">69</context>
+          <context context-type="linenumber">70</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.extensionIsolation" datatype="html">
@@ -4515,7 +4523,7 @@
         <target state="translated">Eigene Tabs pro Agent</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">70</context>
+          <context context-type="linenumber">71</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.extension.client" datatype="html">
@@ -4523,7 +4531,7 @@
         <target state="translated">Aufrufender MCP-Client</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">86</context>
+          <context context-type="linenumber">87</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.extension.extension" datatype="html">
@@ -4531,7 +4539,7 @@
         <target state="translated">FSB-Erweiterung</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">88</context>
+          <context context-type="linenumber">89</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.extension.page" datatype="html">
@@ -4539,7 +4547,7 @@
         <target state="translated">Aktive Webseite</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">89</context>
+          <context context-type="linenumber">90</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.card.short" datatype="html">
@@ -10695,7 +10703,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">62,65</context>
+          <context context-type="linenumber">99,102</context>
         </context-group>
       </trans-unit>
       <trans-unit id="PRIVACY_TELEMETRY_LIMITED_USE_HEADING" datatype="html">
@@ -10715,7 +10723,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">65,67</context>
+          <context context-type="linenumber">102,104</context>
         </context-group>
       </trans-unit>
       <trans-unit id="PRIVACY_TELEMETRY_AGGREGATED_HEADING" datatype="html">
@@ -11050,12 +11058,204 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="linenumber">43,45</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.title" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Jev<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> fast mode (optional, off by default)</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Jev<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Schnellmodus (optional, standardmäßig aus)</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">46,47</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.intro" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Jev<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> fast mode is an optional, experimental setting for <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s autopilot. When it is on, the autopilot sends a short description of the current step to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s server, which asks <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TypeSafe AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Jev<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> model to pick simple clicks faster.</source>
+        <target state="translated">Der <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Jev<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Schnellmodus ist eine optionale, experimentelle Einstellung für den Autopiloten von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Ist er eingeschaltet, sendet der Autopilot eine kurze Beschreibung des aktuellen Schritts an den Server von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, der <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TypeSafe AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> bittet, mit seinem <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Jev<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Modell einfache Klicks schneller auszuwählen.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">47,48</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.control" datatype="html">
+        <source>Fast mode is off by default. You can turn it on or off in Advanced Settings in the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> Control Panel, and you can turn it off at any time; while it is off, nothing is sent. An <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> client connected to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> can also change this setting through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s settings tool.</source>
+        <target state="translated">Der Schnellmodus ist standardmäßig aus. Sie können ihn in den erweiterten Einstellungen im <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Bedienfeld ein- oder ausschalten und jederzeit wieder ausschalten; solange er aus ist, wird nichts gesendet. Auch ein <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Client, der mit <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> verbunden ist, kann diese Einstellung über das Einstellungswerkzeug von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ändern.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">48,49</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.calibration" datatype="html">
+        <source>Fast mode is experimental. Until <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> has calibrated it, fast mode acts on nothing, though a task may still send one step description before it stops asking.</source>
+        <target state="translated">Der Schnellmodus ist experimentell. Bis <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ihn kalibriert hat, führt er keine Aktionen aus; eine Aufgabe kann jedoch noch eine Schrittbeschreibung senden, bevor er aufhört nachzufragen.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">49,50</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.scope" datatype="html">
+        <source>Fast mode does not change what <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sends to the AI provider you chose (see External Services above). That provider still plans, types and reads, and after fast steps it gets the same kind of page description it gets with fast mode off; those descriptions can include the contents of form fields. The lists below cover only what fast mode sends to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s server, and through it to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TypeSafe AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> or <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</source>
+        <target state="translated">Der Schnellmodus ändert nichts daran, was <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> an den von Ihnen gewählten KI-Anbieter sendet (siehe „Externe Dienste“ oben). Dieser Anbieter plant, tippt und liest weiterhin und erhält nach Schnellschritten dieselbe Art von Seitenbeschreibung wie bei ausgeschaltetem Schnellmodus; diese Beschreibungen können den Inhalt von Formularfeldern enthalten. Die folgenden Listen beschreiben nur, was der Schnellmodus an den Server von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> und über ihn an <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TypeSafe AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> oder <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sendet.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">50,52</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.sent.title" datatype="html">
+        <source>What fast mode sends to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s server</source>
+        <target state="translated">Was der Schnellmodus an den Server von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sendet</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">52,53</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.sent.li.1" datatype="html">
+        <source>Your task text</source>
+        <target state="translated">Ihr Aufgabentext</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">54,55</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.sent.li.2" datatype="html">
+        <source>The page origin and path, without the query string or fragment</source>
+        <target state="translated">Ursprung und Pfad der Seite, ohne Query-String oder Fragment</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">55,56</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.sent.li.3" datatype="html">
+        <source>The page title</source>
+        <target state="translated">Der Seitentitel</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">56,57</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.sent.li.4" datatype="html">
+        <source>A short excerpt of visible text; fast mode leaves out form fields and text you are editing</source>
+        <target state="translated">Ein kurzer Auszug des sichtbaren Texts; Formularfelder und Text, den Sie gerade bearbeiten, lässt der Schnellmodus weg</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">57,58</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.sent.li.5" datatype="html">
+        <source>The labels and roles of visible buttons, links and fields</source>
+        <target state="translated">Beschriftungen und Rollen sichtbarer Schaltflächen, Links und Felder</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">58,59</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.sent.li.6" datatype="html">
+        <source>A short record of recent simple steps: the kind of action, which listed control it used and whether the page changed</source>
+        <target state="translated">Ein kurzes Protokoll der letzten einfachen Schritte: die Art der Aktion, welches aufgelistete Bedienelement verwendet wurde und ob sich die Seite geändert hat</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">59,62</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.notSent.title" datatype="html">
+        <source>What is never sent to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s server</source>
+        <target state="translated">Was niemals an den Server von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> gesendet wird</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">62,63</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.notSent.li.1" datatype="html">
+        <source>Anything typed into fields, or any field value</source>
+        <target state="translated">Alles, was in Felder eingegeben wird, und jeder Feldwert</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">64,65</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.notSent.li.2" datatype="html">
+        <source>Passwords, payment, hidden and file fields, and fields <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> filled from your saved passwords or payment methods</source>
+        <target state="translated">Passwort-, Zahlungs-, versteckte und Dateifelder sowie Felder, die <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> aus Ihren gespeicherten Passwörtern oder Zahlungsmethoden ausgefüllt hat</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">65,66</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.notSent.li.3" datatype="html">
+        <source>URL query strings and fragments</source>
+        <target state="translated">Query-Strings und Fragmente von URLs</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">66,67</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.notSent.li.4" datatype="html">
+        <source>Cookies, API keys and credentials</source>
+        <target state="translated">Cookies, API-Schlüssel und Zugangsdaten</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">67,69</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.secrets" datatype="html">
+        <source>Secrets that match <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s patterns are removed from the text first. If your task text itself contains such a secret, nothing is sent for that task.</source>
+        <target state="translated">Geheimnisse, die den Mustern von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> entsprechen, werden zuerst aus dem Text entfernt. Enthält Ihr Aufgabentext selbst ein solches Geheimnis, wird für diese Aufgabe nichts gesendet.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">69,71</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.recipients" datatype="html">
+        <source>Fast mode&apos;s requests go to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s server at <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>full-selfbrowsing.com<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, which asks <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TypeSafe AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Jev<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> model for the decision, either directly or through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. The extension itself never contacts either service for this feature and holds no key for them.</source>
+        <target state="translated">Die Anfragen des Schnellmodus gehen an den Server von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> unter <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>full-selfbrowsing.com<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, der die Entscheidung bei <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TypeSafe AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> und dessen <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Jev<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Modell anfragt, entweder direkt oder über <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Die Erweiterung selbst kontaktiert für diese Funktion keinen der beiden Dienste und besitzt keinen Schlüssel für sie.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">71,72</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.retention" datatype="html">
+        <source>For each fast-mode decision, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s server keeps a record without any request content for 7 days: the time, model version, calibration status, element count, request size, token counts, cost, latency and outcome. It also keeps daily totals for 365 days. Neither ever holds your task text, page address, page title, page text, control labels, install hash key or IP address. These records are kept apart from the Anonymous Usage Telemetry described below, whose lists cover telemetry only.</source>
+        <target state="translated">Für jede Entscheidung im Schnellmodus speichert der Server von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 7 Tage lang einen Datensatz ohne jeglichen Anfrageinhalt: Zeitpunkt, Modellversion, Kalibrierungsstatus, Anzahl der Elemente, Anfragegröße, Token-Anzahl, Kosten, Latenz und Ergebnis. Außerdem speichert er 365 Tage lang Tagessummen. Keiner davon enthält jemals Ihren Aufgabentext, die Seitenadresse, den Seitentitel, Seitentext, Beschriftungen von Bedienelementen, den Hash-Schlüssel der Installation oder die IP-Adresse. Diese Datensätze werden getrennt von der unten beschriebenen anonymen Nutzungstelemetrie geführt, deren Listen nur die Telemetrie betreffen.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">72,73</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.typesafe" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TypeSafe AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> states that it does not train or fine-tune models on these requests and that its service is hosted in the United States. Under its privacy policy, it keeps data as long as reasonably necessary to provide its services.</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TypeSafe AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> gibt an, keine Modelle mit diesen Anfragen zu trainieren oder feinabzustimmen und seinen Dienst in den Vereinigten Staaten zu hosten. Laut seiner Datenschutzrichtlinie bewahrt es Daten so lange auf, wie es für die Erbringung seiner Dienste vernünftigerweise erforderlich ist.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">73,74</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.openrouter" datatype="html">
+        <source>If a request goes through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> keeps <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s prompt logging turned off for its account.</source>
+        <target state="translated">Läuft eine Anfrage über <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, hält <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> die Prompt-Protokollierung von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> für sein Konto ausgeschaltet.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">74,76</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.limitedUse.title" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Limited Use<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> statement for fast mode</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Limited Use<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Erklärung für den Schnellmodus</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">76,77</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.section.jevFastMode.limitedUse.body" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s use of information received through fast mode complies with the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome Web Store<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> User Data Policy, including the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Limited Use<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> requirements. This information is used only to choose simple steps for the task you started, and it is transferred to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TypeSafe AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, directly or through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, only to provide that feature. It is never sold, never used for advertising or to determine creditworthiness, and it is not read by people except as that policy allows.</source>
+        <target state="translated">Die Nutzung von Informationen, die <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> über den Schnellmodus erhält, entspricht der Nutzerdatenrichtlinie des <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome Web Store<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> einschließlich der <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Limited Use<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Anforderungen. Diese Informationen werden nur verwendet, um einfache Schritte für die von Ihnen gestartete Aufgabe auszuwählen, und nur zur Bereitstellung dieser Funktion an <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TypeSafe AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> übermittelt, direkt oder über <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Sie werden niemals verkauft, niemals für Werbung oder zur Bestimmung der Kreditwürdigkeit verwendet und nicht von Menschen gelesen, außer soweit diese Richtlinie es erlaubt.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">77,79</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="privacy.current.storageTitle" datatype="html">
         <source>What <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> saves on your device</source>
         <target state="translated">Was <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> auf deinem Gerät speichert</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">45,46</context>
+          <context context-type="linenumber">82,83</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.storage" datatype="html">
@@ -11063,7 +11263,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Die Erweiterung speichert Einstellungen und Erinnerungen in deinem Browser. Sie verschlüsselt die <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>API<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Schlüssel und verwendet sie zur Authentifizierung beim eingestellten Anbieter. Der Autopilot kann diesen Anbieter nutzen, um aus erledigten Aufgaben Erinnerungen für spätere Durchläufe zu erstellen. Öffne im Kontrollzentrum <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Gedächtnis<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, um einzelne Einträge anzusehen oder alle zu löschen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">46,47</context>
+          <context context-type="linenumber">83,84</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.vaultTitle" datatype="html">
@@ -11071,7 +11271,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Gespeicherte Zugangsdaten und Karten</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">47,48</context>
+          <context context-type="linenumber">84,85</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.vault" datatype="html">
@@ -11079,7 +11279,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Der <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Tresor verschlüsselt Zugangsdaten, Schlüssel für Einmalcodes und Zahlungskarten in deinem Browser mit <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AES-256<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Du entsperrst ihn mit deiner PIN. Wenn du den Browser schließt, wird er wieder gesperrt. Du legst fest, welche Gruppen Agenten verwenden dürfen. Wenn du erstmals Zugangsdaten oder eine Karte speicherst oder importierst, wird die jeweilige Ausfüllfunktion aktiviert. Beide Einstellungen kannst du auf der Tresorseite abschalten.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">48,49</context>
+          <context context-type="linenumber">85,86</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.fills" datatype="html">
@@ -11087,7 +11287,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Bei einem Zugang sehen Agenten Titel, Website, Benutzernamen, Gruppe und ob ein Einmalcode eingerichtet ist. Bei einer Karte sehen sie Titel, Marke, letzte vier Ziffern, Namen des Karteninhabers und Ablaufdatum. Der Tresor trägt Passwörter, Einmalcodes, vollständige Kartennummern und gespeicherte Prüfnummern direkt auf der Zielseite ein, wo die Website sie lesen kann. Er gibt diese Werte nie an den Agenten zurück. Gespeicherte Zugangsdaten werden nur auf der zugehörigen Website eingetragen. Das Ausfüllen von Kartendaten erfordert jedes Mal deine Zustimmung und eine sichere <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Seite.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">49,50</context>
+          <context context-type="linenumber">86,87</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.vaultDeletion" datatype="html">
@@ -11095,7 +11295,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Du kannst einzelne Einträge löschen oder den ganzen Tresor zurücksetzen. Nach zwei weiteren Speichervorgängen verschwinden gelöschte Einträge auch aus den beiden Wiederherstellungskopien. Beim Zurücksetzen werden diese Kopien sofort gelöscht. Eine exportierte Tresordatei hat ein eigenes Passwort. Du entscheidest, ob du sie aufbewahrst oder löschst.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">50,51</context>
+          <context context-type="linenumber">87,88</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.recordingsTitle" datatype="html">
@@ -11103,7 +11303,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Verlauf, Aufzeichnungen und Screenshots</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">51,52</context>
+          <context context-type="linenumber">88,89</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.recordings" datatype="html">
@@ -11111,7 +11311,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Dein Browser speichert den Sitzungsverlauf. Er kann Seitenadressen, Aktionen und gewöhnlichen eingegebenen Text enthalten. Ein verbundener Agent kann Details früherer Sitzungen und die Schritte zu ihrer Wiedergabe anfordern. Seitenaufzeichnungen speichern Änderungen an der Seite lokal und maskieren Felder, die wie Passwort- oder Zahlungsfelder aussehen. Zur Wiedergabe kann der Player öffentliche Bilder und Stylesheets von den ursprünglichen Websites laden.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">52,53</context>
+          <context context-type="linenumber">89,90</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.replay" datatype="html">
@@ -11119,7 +11319,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Unter „Erweiterte Einstellungen“ kannst du Seitenaufzeichnungen und die <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Sitzungswiedergabe getrennt abschalten. Für die Wiedergabe werden standardmäßig bis zu 50 der letzten Sitzungen für 30 Tage aufbewahrt. Du kannst eine Frist von 1 bis 365 Tagen wählen. Der Autopilot behält seine eigenen 50 letzten Sitzungen, bis du sie löschst oder neuere Sitzungen sie ersetzen. Im Sitzungsverlauf kannst du eine Sitzung samt Seitenaufzeichnung löschen. Der lokale Dienst gibt angeforderte Screenshots an den Client zurück und löscht seine eigenen Bilddateien nach sieben Tagen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">53,55</context>
+          <context context-type="linenumber">90,92</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.statsTitle" datatype="html">
@@ -11127,7 +11327,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Nutzungsstatistiken</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">55,56</context>
+          <context context-type="linenumber">92,93</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.usage" datatype="html">
@@ -11135,7 +11335,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Die technische Telemetrie erfasst niemals den Browserverlauf, Sitzungsprotokolle, Seitenadressen oder -inhalte, Anweisungen, Antworten, Screenshots, Kontaktdaten, Passwörter, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>API<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Schlüssel oder Zahlungsdaten. Eine zufällige Installationskennung verknüpft die Berichte derselben Installation. Die Berichte enthalten Ereignistyp und Uhrzeit auf die Minute genau, Client- und Modellnamen, die Gesamtzahl der Ein- und Ausgabetokens sowie die Anzahl aktiver Agenten.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">56,57</context>
+          <context context-type="linenumber">93,94</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.region" datatype="html">
@@ -11143,7 +11343,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Der Server verwendet deine <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>IP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Adresse, um Anfragen zu begrenzen und mithilfe von <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://db-ip.com&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DB-IP<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> ungefähr die Stadt, den Bundesstaat oder die Provinz sowie das Land zu bestimmen. Er speichert einen mit täglich wechselndem Salt berechneten Hashwert, die Region und die Adressfamilie. Die Adresse selbst verwirft er anschließend. In den öffentlichen Statistiken erscheint eine Region erst ab fünf Installationen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">57,58</context>
+          <context context-type="linenumber">94,95</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention" datatype="html">
@@ -11151,7 +11351,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Einzelne Ereignisse werden nach 7 Tagen gelöscht. Tageswerte je Installation einschließlich der Region verfallen nach 365 Tagen. Öffentliche Gesamtwerte über alle Installationen hinweg bleiben unbefristet erhalten.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">58,59</context>
+          <context context-type="linenumber">95,96</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.eraseTitle" datatype="html">
@@ -11159,7 +11359,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Berichte abschalten oder Daten löschen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">59,60</context>
+          <context context-type="linenumber">96,97</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.optout" datatype="html">
@@ -11167,7 +11367,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Um weitere Berichte sofort zu stoppen, öffne im Kontrollzentrum „Erweiterte Einstellungen“ und schalte <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Anonyme Nutzungsdaten senden<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> aus.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">60,61</context>
+          <context context-type="linenumber">97,98</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.erase" datatype="html">
@@ -11175,7 +11375,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Um bereits mit deiner Installation verknüpfte Berichte zu löschen, untersuche das Kontrollzentrum der Erweiterung mit <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome DevTools<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Öffne unter „Anwendung“ den Erweiterungsspeicher und wähle den lokalen Speicher der Erweiterung. Kopiere den Wert von <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsbInstallUuid<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>. Führe den folgenden Befehl in einem Terminal aus und ersetze <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&lt;your-uuid&gt;<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> durch diesen Wert.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">61,62</context>
+          <context context-type="linenumber">98,99</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.siteTitle" datatype="html">
@@ -11183,7 +11383,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Website-Einstellungen und Kontakt</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">67,68</context>
+          <context context-type="linenumber">104,105</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.cookie" datatype="html">
@@ -11191,7 +11391,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Die Website merkt sich deine Sprache im lokalen Speicher. Ein eigenes Cookie namens <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsb-locale<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> speichert diese Auswahl ein Jahr lang. Beides kannst du in den Website-Dateneinstellungen deines Browsers löschen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">68,69</context>
+          <context context-type="linenumber">105,106</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contact" datatype="html">
@@ -11199,7 +11399,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Bei Fragen zu dieser Datenschutzerklärung kannst du auf <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/issues&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> ein Issue eröffnen. Issues sind öffentlich.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">69,71</context>
+          <context context-type="linenumber">106,108</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.historyTitle" datatype="html">
@@ -11207,7 +11407,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Frühere Fassungen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">71,72</context>
+          <context context-type="linenumber">108,109</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.legacy" datatype="html">
@@ -11215,7 +11415,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Die <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;privacy#november-30-remote-dashboard&quot;&gt;"/>Fassung vom 30. November<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> beschreibt, wie das inzwischen eingestellte Remote-Dashboard und sein Dienst zur Übertragung der Live-Vorschau Daten verarbeitet haben.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">72,73</context>
+          <context context-type="linenumber">109,110</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.og.imageAlt" datatype="html">

@@ -84,3 +84,6 @@ graphify-out/.graphify_analysis.json
 
 # local secrets directory
 .secrets/
+
+# Phase 66 -- raw benchmark captures (may contain page content; D-21)
+scripts/bench/.local/

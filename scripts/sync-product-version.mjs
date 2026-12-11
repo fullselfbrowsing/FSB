@@ -5,6 +5,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { compatPairLine } from './lib/mcp-extension-compat.mjs';
+
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(
   process.env.FSB_VERSION_SYNC_ROOT || resolve(scriptDirectory, '..'),
@@ -281,7 +283,9 @@ function setMcpReadmeSurfaces(extensionVersion, mcpVersion) {
     /^git tag mcp-v\d+\.\d+\.\d+ && git push origin mcp-v\d+\.\d+\.\d+$/gmu,
     `git tag mcp-v${mcpVersion} && git push origin mcp-v${mcpVersion}`,
     'current MCP release tag');
-  return pair || tag;
+  const minimum = replaceExactly(guide, /^Compatibility for this release: .*$/gmu,
+    compatPairLine(mcpVersion), 'minimum extension version');
+  return pair || tag || minimum;
 }
 
 function setExtensionPublicSurfaces(version) {
@@ -557,6 +561,7 @@ function collectParityErrors() {
     }
   }
 
+  contains('mcp/docs/releases.md', compatPairLine(mcpVersion), 'minimum extension version');
   contains('mcp/docs/releases.md',
     `This source release pairs MCP \`${mcpVersion}\` with extension \`${extensionVersion}\`.`,
     'documented compatibility pair');

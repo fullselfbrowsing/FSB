@@ -5,6 +5,7 @@ import type { MCPMessageType } from '../types.js';
 import { AgentScope } from '../agent-scope.js';
 import { connectedBrowserSummary, sendAgentScopedBridgeMessage } from '../agent-bridge.js';
 import { mapFSBError } from '../errors.js';
+import { mcpToolDescription, mcpParamDescriptions } from './descriptions.js';
 import { isReadOnlyTool } from './annotations.js';
 import {
   BROWSER_ARGUMENT_TOOLS,
@@ -121,7 +122,7 @@ export function registerReadOnlyTools(
   const readOnlyTools = TOOL_REGISTRY.filter(t => t._readOnly);
 
   for (const tool of readOnlyTools) {
-    const zodShape = jsonSchemaToZod(tool.inputSchema);
+    const zodShape = jsonSchemaToZod(tool.inputSchema, mcpParamDescriptions(tool.name));
     const messageBuilder = MESSAGE_TYPE_MAP[tool.name];
 
     if (!messageBuilder) {
@@ -132,7 +133,7 @@ export function registerReadOnlyTools(
 
     server.tool(
       tool.name,
-      tool.description,
+      mcpToolDescription(tool.name, tool.description),
       withBrowserArgument(tool.name, zodShape),
       async (rawParams: Record<string, unknown>) => {
         if (!bridge.isConnected) {

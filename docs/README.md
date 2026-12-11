@@ -21,3 +21,5 @@ The [extension changelog](../CHANGELOG.md) and [MCP changelog](../mcp/CHANGELOG.
 ## Acknowledgements
 
 OpenTabs inspired FSB’s catalog of first-party browser operations. The vault reads and writes KeePass files with kdbxweb, hash-wasm, @xmldom/xmldom, and fflate. KeePassXC provides the reference for vault interoperability and site matching. [Bundled licenses](../extension/lib/licenses/)
+
+**Graphify Labs / Graphify** informed the local graph design through a conceptual-only review of [Graphify](https://github.com/Graphify-Labs/graphify) at commit `abff1b1ca4052fcf9d955c5f6a034088723f4536`. The reviewed project is MIT licensed, with upstream copyright `Copyright 2026 Safi Shamsi`. Reviewed files: `LICENSE`, `docs/how-it-works.md`, `ARCHITECTURE.md`, `graphify/ids.py`, `graphify/validate.py`, and `graphify/cache.py`. Conceptual influences: bounded extraction, validate-before-build, evidence-bearing records/relations, fingerprints, and traversal. Integration status: no copied code; no runtime dependency. Copied-code inventory: empty (`[]`).

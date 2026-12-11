@@ -44,10 +44,15 @@ class Config {
       prioritizeViewport: true,
       animatedActionHighlights: true,
       showSidepanelProgress: false,
+      fsbJevFastModeEnabled: false, // Phase 68: autopilot fast mode, off by default
 
       // Credential Manager (Beta)
       enableLogin: false,
       enableSavedPayments: false,
+
+      // Skopeo truth evaluation remains closed until explicitly configured.
+      skopeoTruthTimezoneBinding: null,
+      skopeoTruthCalendars: []
     };
 
     // PERF: In-memory config cache with TTL to avoid repeated chrome.storage reads
@@ -272,6 +277,19 @@ class Config {
   async getAll() {
     return await this.loadFromStorage();
   }
+
+  async getTruthEvaluationSettingsFresh() {
+    const keys = ['skopeoTruthTimezoneBinding', 'skopeoTruthCalendars'];
+    const stored = await chrome.storage.local.get(keys);
+    return {
+      skopeoTruthTimezoneBinding: Object.prototype.hasOwnProperty.call(
+        stored, 'skopeoTruthTimezoneBinding'
+      ) ? stored.skopeoTruthTimezoneBinding : this.defaults.skopeoTruthTimezoneBinding,
+      skopeoTruthCalendars: Object.prototype.hasOwnProperty.call(
+        stored, 'skopeoTruthCalendars'
+      ) ? stored.skopeoTruthCalendars : this.defaults.skopeoTruthCalendars
+    };
+  }
   
   // Update specific configuration values
   async update(updates) {
@@ -434,7 +452,11 @@ if (typeof module !== 'undefined' && module.exports) {
     // and is stored as no key at all, so writing it removes the key. Keep the
     // list in step with PUBLIC_LOCALES there (a parity test pins it).
     { key: 'fsbUiLocale', type: 'enum', cls: 'writable', default: 'auto',
-      values: ['auto', 'en', 'es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' }
+      values: ['auto', 'en', 'es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' },
+    // The Skopeo switch in Advanced Settings, written outside saveSettings; on by default.
+    { key: 'fsbSkopeoEnabled', type: 'boolean', cls: 'writable', default: true },
+    // Phase 68 (AUTO-01): the autopilot fast mode switch, off by default.
+    { key: 'fsbJevFastModeEnabled', type: 'boolean', cls: 'writable', default: false }
   ];
 
   function hasOwn(obj, key) {

@@ -20,7 +20,7 @@
  * (Pitfall 1), the toolbar icon classes them, the client's real fail-closed
  * _isDelegationScopedInbound gates writes (D-20), and the source contracts:
  * no chrome.runtime.onMessage path names the types and _handleGetConfig is
- * unchanged by this work (pinned at the f62ab8d8e base) (D-06, D-21).
+ * unchanged by this work (pinned at the merged config reader) (D-06, D-21).
  *
  * Part C (plan 66.1-06) covers session recording (D-18, D-19, Pitfalls 3-5):
  * - the dispatcher's recording sanitizers
@@ -359,8 +359,8 @@ async function partA() {
     const response = await getSettings({ agentId: 'agent_ok' });
     check(response && response.success === true, 'read-all succeeds');
     const settings = (response && response.settings) || {};
-    // 34 keys: the 2Captcha solver's two settings left, and pill position joined.
-    check(Object.keys(settings).length === 34, 'read-all returns the 34 schema keys (got ' + Object.keys(settings).length + ')');
+    // 36 keys: the 2Captcha solver's two settings left, and pill position joined.
+    check(Object.keys(settings).length === 36, 'read-all returns the 36 schema keys (got ' + Object.keys(settings).length + ')');
     check(Array.isArray(response.readOnly) && response.readOnly.length === 8, 'read-all lists the 8 read-only keys');
     checkDeep(response.readOnly, PRODUCTION_SCHEMA.readOnlyKeys(), 'readOnly is the schema read-only list');
     for (const key of SECRET_KEYS.filter((k) => k !== 'openrouterApiKey')) {
@@ -923,6 +923,26 @@ async function partA() {
     const goneWrite = await setSetting(writePayload('fsbFixtureFastMode', 'true'));
     check(isFailure(goneWrite, 'SETTING_UNKNOWN_KEY'), 'the production schema refuses to write the fixture key');
   });
+
+  // Phase 68 (AUTO-01 SC1): the real switch is one stored value, reached
+  // through the production schema alone, with no MCP change.
+  await runSection('the fast-mode switch is one stored value (Phase 68, AUTO-01)', async () => {
+    const KEY = 'fsbJevFastModeEnabled';
+    check(PRODUCTION_SCHEMA.keys().includes(KEY) && !PRODUCTION_SCHEMA.keys().includes('fsbFixtureFastMode'),
+      'the production schema has the switch and still not the fsbFixtureFastMode fixture');
+    resetStorage({});
+    const all = await getSettings({ agentId: 'agent_ok' });
+    check(all && all.success === true && all.settings && all.settings[KEY] === false,
+      'read-all reports fsbJevFastModeEnabled as false when storage is empty');
+    const one = await getSettings({ agentId: 'agent_ok', key: KEY });
+    checkDeep(one, { success: true, key: KEY, value: false, type: 'boolean', writable: true }, 'read-one describes the switch');
+    const write = await setSetting(writePayload(KEY, 'true'));
+    checkDeep(write, { success: true, key: KEY, value: true, previous: false, changed: [KEY] },
+      "a write of 'true' succeeds with changed ['fsbJevFastModeEnabled']");
+    checkDeep(fakeStorage.setCalls, [{ [KEY]: true }], 'the write stores exactly {fsbJevFastModeEnabled: true}');
+    const after = await getSettings({ agentId: 'agent_ok', key: KEY });
+    check(after && after.success === true && after.value === true, 'read-one then reports true');
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -932,9 +952,8 @@ async function partA() {
 
 const BRIDGE_CLIENT_PATH = path.join(ROOT, 'extension', 'ws', 'mcp-bridge-client.js');
 // sha256 of the `async _handleGetConfig() {` method text (up to the next
-// `async _handleGetSiteGuides(`) at f62ab8d8e, the base the settings tool was
-// built on. fsb://config stays byte-identical (D-21).
-const HANDLE_GET_CONFIG_SHA256_BASE = '9def5ad883d52d16a42d2039727fbd200872900df19a357f6688756854ade1f8';
+// `async _handleGetSiteGuides(`) with Jev session measurement included. fsb://config stays byte-identical (D-21).
+const HANDLE_GET_CONFIG_SHA256_BASE = '4de2a8ab83d3fd2a2af84c9be0a4cf452ccb2dea2bc4d0b48422911d6f5c8ab2';
 // Files under extension/ that may name the two settings message types. A new
 // holder must be a reviewed addition here; a chrome.runtime.onMessage handler
 // never may (D-06, T-66.1-11).
@@ -1218,7 +1237,7 @@ async function partB() {
     const configEnd = bridgeSource.indexOf('\n  async _handleGetSiteGuides(', configStart);
     const configText = configStart === -1 || configEnd === -1 ? '' : bridgeSource.slice(configStart, configEnd);
     const configHash = crypto.createHash('sha256').update(configText).digest('hex');
-    check(configHash === HANDLE_GET_CONFIG_SHA256_BASE, '_handleGetConfig is byte-identical to the f62ab8d8e base (got ' + configHash + ')');
+    check(configHash === HANDLE_GET_CONFIG_SHA256_BASE, '_handleGetConfig is byte-identical to the merged config reader (got ' + configHash + ')');
 
     const contracts = dispatcher.getMcpRouteContracts().messageRoutes;
     checkDeep(contracts['mcp:get-settings'], { routeFamily: 'settings', handler: 'handleGetSettingsMessageRoute' },

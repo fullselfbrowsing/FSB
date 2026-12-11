@@ -4,6 +4,8 @@ Start by opening a task tab. Pass its ID to the read and action tools. When a us
 
 [Tool families](#tools) · [Trigger watchers](#trigger-watchers) · [Browser and profile selection](#several-browsers-and-profiles-on-one-server) · [Tab ownership](#multi-agent-contract) · [Resources and prompts](#resources-and-prompts)
 
+For an action that publishes an optional `expect` argument, include the condition you want to check after the action. For example, `{"expect":{"url_includes":"/confirmation"}}` checks the resulting URL. Read the returned `expect_result` before deciding whether to repeat the action. An older extension can report `uncertain` with the reason `extension_unsupported`.
+
 ## Visual Session Lifecycle
 
 Action tools show the client and a short reason in the task tab. FSB starts the overlay on the first action and refreshes it when the next action arrives. Read-only tools can inspect the tab without extending the overlay.

@@ -646,9 +646,9 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // cross-site pattern module and the site map converter and refiner -> 324.
   // The platform adapter (utils/platform-adapter.js), which switches Chrome to
   // MCP-only while the built-in AI is off, loads right after install-identity
-  // -> 325.
+  // -> 325. The Jev and Skopeo modules bring the combined total to 367.
   const importScriptsCount = (bgSource.match(/importScripts/g) || []).length;
-  passAssertEqual(importScriptsCount, 325, 'background.js importScripts count includes the retained debugger session manager');
+  passAssertEqual(importScriptsCount, 367, 'background.js importScripts count includes the retained debugger session manager');
   // Companion call-site-only count (regex requires open paren): Phase 5 baseline
   // was 150 actual importScripts() calls; Phase 6 adds 1 -> 151; Phase 8 adds 1 -> 152;
   // Phase 14 adds 2 (trigger-store + trigger-lifecycle) -> 154; Phase 15 adds 2
@@ -702,14 +702,46 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // The secret-value record's own load is call site 325. The page recorder
   // adds one -> 326. Removing the site crawler's five loads -> 321. The
   // platform adapter's load -> 322.
+  // The Jev and Skopeo loads add 40 call sites to the release worker.
   const importScriptsCallSites = (bgSource.match(/importScripts\(/g) || []).length;
-  passAssertEqual(importScriptsCallSites, 322, 'background.js importScripts() call sites include the retained debugger session manager');
+  passAssertEqual(importScriptsCallSites, 362, 'background.js importScripts() call sites include the retained debugger session manager');
   passAssertEqual((bgSource.match(/importScripts\(['"]utils\/debugger-sessions\.js['"]\)/g) || []).length, 1,
     'debugger session manager is loaded exactly once');
   const lineLease = bgLines.findIndex(line => /importScripts\(['"]utils\/cdp-lease\.js['"]\)/.test(line));
   const lineSessions = bgLines.findIndex(line => /importScripts\(['"]utils\/debugger-sessions\.js['"]\)/.test(line));
   passAssert(lineLease >= 0 && lineSessions > lineLease,
     'debugger session manager loads after its CDP lease dependency');
+
+  const corpusLoadOrder = [
+    'utils/capability-fetch.js',
+    'utils/skopeo-corpus-schema.js',
+    'utils/skopeo-corpus-store.js',
+    'utils/skopeo-drive-corpus-transport.js',
+    'utils/skopeo-drive-authority.js',
+    'utils/skopeo-corpus-controller.js',
+    'utils/skopeo-drive-reconciler.js'
+  ].map(file => bgLines.findIndex(line => line.includes("importScripts('" + file + "')")));
+  passAssert(
+    corpusLoadOrder.every((line, index) => line >= 0 && (index === 0 || line > corpusLoadOrder[index - 1])),
+    'order: capability-fetch -> corpus schema -> store -> transport -> authority -> controller -> reconciler'
+  );
+  const hudLoadOrder = [
+    'utils/skopeo-truth-engine.js',
+    'utils/skopeo-ask-schema.js',
+    'utils/skopeo-ask-engine.js',
+    'utils/skopeo-decision-policy-store.js',
+    'utils/skopeo-decision-policy.js',
+    'utils/skopeo-alert-schema.js',
+    'utils/skopeo-alert-store.js',
+    'utils/skopeo-alert-engine.js',
+    'utils/skopeo-alert-runtime.js',
+    'utils/skopeo-hud-schema.js',
+    'utils/skopeo-hud-projector.js'
+  ].map(file => bgLines.findIndex(line => line.includes("importScripts('" + file + "')")));
+  passAssert(
+    hudLoadOrder.every((line, index) => line >= 0 && (index === 0 || line === hudLoadOrder[index - 1] + 1)),
+    'order: truth -> Ask -> policy -> alert -> HUD modules is exactly-once and adjacent'
+  );
 
   const lineCli = bgLines.findIndex(l => /importScripts\(['"]ai\/cli-parser\.js['"]\)/.test(l));
   const lineBridge = bgLines.findIndex(l => /importScripts\(['"]ai\/lattice-provider-bridge\.js['"]\)/.test(l));

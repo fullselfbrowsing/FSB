@@ -17,6 +17,7 @@
     "debugger",
     "webNavigation",
     "alarms",
+    "notifications",
     "clipboardWrite",
     "offscreen",
     "nativeMessaging",
@@ -41,6 +42,15 @@
       "16": "assets/icon16.png",
       "48": "assets/icon48.png",
       "128": "assets/icon128.png"
+    }
+  },
+  "commands": {
+    "toggle-skopeo-current-tab": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Space",
+        "mac": "Alt+Space"
+      },
+      "description": "Toggle Skopeo in current tab"
     }
   },
   "options_page": "ui/control_panel.html",

@@ -1,3 +1,4 @@
+import { LIST_BROWSERS_DESCRIPTION } from './descriptions.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { WebSocketBridge } from '../bridge.js';
 import type { TaskQueue } from '../queue.js';
@@ -19,17 +20,7 @@ const BROWSER_DETAIL_TIMEOUT_MS = 2_500;
 const MAX_TITLE_LENGTH = 200;
 const MAX_URL_LENGTH = 500;
 
-export const LIST_BROWSERS_DESCRIPTION =
-  'List every browser FSB is running in on this machine: each Chrome profile that has the extension, other Chromium browsers '
-  + '(Edge, Brave, Arc), and Safari. Each entry gives the `browser` value that names it; the browser and profile as the browser shows them '
-  + '(`browserName` such as Chrome or Brave, `profileName`, and `profileDirectory`, which tells apart two profiles with the same name), '
-  + 'present when FSB can read them from the browser\'s own files on this machine, for Chrome, Edge, Brave and Chromium; its extension version; '
-  + 'its regular window and tab counts and the front tab when it is outside Incognito. These details are null when the extension cannot confirm Incognito was excluded. '
-  + '`otherProfiles` lists profiles that have FSB installed but are not connected, and why. '
-  + 'Call it before your first open_tab when the user names a browser or profile, or when the work belongs somewhere other than where you are. '
-  + 'Then pass that `browser` value to open_tab, list_tabs or run_task: your later calls stay in that browser, and each agent chooses for itself, '
-  + 'so several agents can work in different browsers and profiles at once. Read-only: it opens nothing and does not move you. '
-  + 'Related: list_tabs (the tabs of one browser), open_tab (start working in one).';
+export { LIST_BROWSERS_DESCRIPTION };
 
 type BrowserDetails = {
   windows: number | null;

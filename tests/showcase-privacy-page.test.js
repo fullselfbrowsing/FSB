@@ -44,7 +44,9 @@ test('the short current policy has navigable sections and stable public bookmark
   const history = html.match(/<h2\b[^>]*i18n="@@privacy\.current\.historyTitle"/);
   assert.ok(history);
   const body = html.slice(0, history.index);
-  const wordCount = prose(body.replace(/<!--[\s\S]*?-->/g, '')).split(/\s+/).length;
+  const fastMode = /<details id="jev-fast-mode">[\s\S]*?<\/details>/.exec(body);
+  assert.ok(fastMode && fastMode[0].includes('privacy.section.jevFastMode.retention'), 'optional fast mode discloses retention');
+  const wordCount = prose(body.replace(fastMode[0], '').replace(/<!--[\s\S]*?-->/g, '')).split(/\s+/).length;
   assert.ok(wordCount >= 800 && wordCount <= 1200, 'current policy length: ' + wordCount);
   assert.match(html, /class="privacy-callout"[^>]*>\s*<h2[^>]*>TL;DR<\/h2>\s*<p[^>]*i18n="@@privacy\.current\.overview"/);
   assert.match(current('overview'), /encrypted vault stays in your browser/i);

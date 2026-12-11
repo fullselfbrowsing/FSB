@@ -1,3 +1,4 @@
+import { MCP_COMMON_PARAM_DESCRIPTIONS } from './descriptions.js';
 /**
  * Schema Bridge: CJS tool-definitions.js -> ESM MCP server
  *
@@ -82,10 +83,7 @@ export const getToolsByRoute: (route: string) => ToolDefinition[] = toolDefs.get
  */
 export const BROWSER_ARGUMENT_TOOLS: ReadonlySet<string> = new Set(['open_tab', 'list_tabs', 'run_task']);
 
-export const BROWSER_ARGUMENT_DESCRIPTION =
-  'Which connected browser or profile to use: a `browser` value from list_browsers (for example "chrome-4187c196"), '
-  + 'or "chrome" / "safari" for the one of that kind you are in or would start in. Omit it to stay in the browser you are already using. '
-  + 'Naming one makes it your browser for the calls that follow. If it is not connected the call fails; it is never sent to another browser.';
+export const BROWSER_ARGUMENT_DESCRIPTION = MCP_COMMON_PARAM_DESCRIPTIONS.browser;
 
 export function browserArgument(): z.ZodTypeAny {
   return z.string().optional().describe(BROWSER_ARGUMENT_DESCRIPTION);
@@ -113,9 +111,14 @@ export function splitBrowserArgument(
  * that McpServer.tool() expects as its third argument.
  *
  * Handles: string, number, integer, boolean, string enums, defaults, optionals.
+ *
+ * Phase 69 D-07: `paramDescriptions` optionally replaces a property's
+ * description text (MCP-only wording from ./descriptions.ts). Only the
+ * `.describe()` argument changes; without the map the output is unchanged.
  */
 export function jsonSchemaToZod(
   inputSchema: ToolDefinition['inputSchema'],
+  paramDescriptions?: Readonly<Record<string, string>>,
 ): Record<string, z.ZodTypeAny> {
   const shape: Record<string, z.ZodTypeAny> = {};
   const required = new Set(inputSchema.required || []);
@@ -152,8 +155,12 @@ export function jsonSchemaToZod(
         zodType = z.any();
     }
 
-    if (prop.description) {
-      zodType = zodType.describe(prop.description);
+    const override = paramDescriptions && Object.prototype.hasOwnProperty.call(paramDescriptions, key)
+      ? paramDescriptions[key]
+      : undefined;
+    const description = (typeof override === 'string' && override.length > 0) ? override : prop.description;
+    if (description) {
+      zodType = zodType.describe(description);
     }
 
     if (prop.default !== undefined) {

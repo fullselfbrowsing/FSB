@@ -2030,7 +2030,8 @@ async function checkChangeReport() {
   const password = field({ id: 'pw', type: 'password' }, PASSWORD, false);
   const pin = field({ id: 'pin' }, '4321', true);
   const name = field({ id: 'ccname' }, 'Ann Lee', false);
-  const inputs = [card, password, pin, name];
+  const mirror = field({ id: 'summary' }, CARD_NUMBER, false);
+  const inputs = [card, password, pin, name, mirror];
   const observers = [];
   const root = { tagName: 'FORM', className: '', textContent: '', parentElement: null, getAttribute: () => null };
   const context = {
@@ -2046,6 +2047,7 @@ async function checkChangeReport() {
   const page = vm.runInNewContext(`${harvestSource()}\n({ start: _fsbHarvestStartInPage, stop: _fsbHarvestStopInPage })`, context);
   const started = page.start(null, 't', Date.now() + 1000);
   card.value += 'x';
+  mirror.value += 'x';
   password.value += 'x';
   name.value += ' Jr';
   observers[0].callback([
@@ -2054,16 +2056,17 @@ async function checkChangeReport() {
     { type: 'attributes', attributeName: 'class', oldValue: 'empty', target: password },
   ]);
   const stopped = page.stop('t');
-  check(started.ok && started.beforeState.inputValues.pw === '[hidden]' && started.beforeState.inputValues.pin === '[hidden]'
-      && started.beforeState.inputValues.ccname === 'Ann Lee', 'in the page, a password box and a field drawn as dots read as [hidden]; the name as it is');
+  check(started.ok && started.beforeState.inputValues.pw === '[redacted]' && started.beforeState.inputValues.pin === '[redacted]'
+      && started.beforeState.inputValues.ccname === 'Ann Lee', 'in the page, a password box and a field drawn as dots are redacted; the name as it is');
   const old = stopped.mutations.map((record) => record.oldValue);
-  check(old[0] === '[hidden]' && old[2] === 'empty', "a password box's mirrored value attribute loses its earlier value; its class keeps it");
+  check(old[0] === '[redacted]' && old[2] === 'empty', "a password box's mirrored value attribute loses its earlier value; its class keeps it");
   const { buildChangeReport } = require('../extension/utils/action-verification.js');
   const { registry } = makeRegistry();
   registry.note(41, [CARD_NUMBER, PASSWORD]);
   const report = registry.scrub(null, buildChangeReport(started.beforeState, stopped.afterState, stopped.mutations, { settleMs: 0 }));
   check(!/4111|Sup3r|Passw0rd/.test(JSON.stringify(report)) && report.inputs_changed.ccname && report.inputs_changed.ccnum
-      && report.inputs_changed.ccnum.before === '[hidden]' && report.inputs_changed.ccnum.after === '[hidden]x',
+      && report.inputs_changed.ccnum.before === '[redacted]' && report.inputs_changed.ccnum.after === '[redacted]'
+      && report.inputs_changed.summary.before === '[hidden]' && report.inputs_changed.summary.after === '[hidden]x',
   'scrubbed, the report the agent reads holds no filled value, in a field FSB does not see as secret too, and still shows the changes');
 }
 
@@ -2178,7 +2181,7 @@ function checkHiddenOnBothSides() {
   box.setAttribute('type', 'text');
   const stopped = harvest.stop('t');
   const report = buildChangeReport(started.beforeState, stopped.afterState, stopped.mutations, {});
-  check(started.beforeState.inputValues.pw === '[hidden]' && stopped.afterState.inputValues.pw === 'Typed-By-User-Pw9' && !report.inputs_changed.pw,
+  check(started.beforeState.inputValues.pw === '[redacted]' && stopped.afterState.inputValues.pw === '[redacted]' && !report.inputs_changed.pw,
     'with no content script loaded, a password box the page turns into a text field mid-action is still left out of the report');
 }
 

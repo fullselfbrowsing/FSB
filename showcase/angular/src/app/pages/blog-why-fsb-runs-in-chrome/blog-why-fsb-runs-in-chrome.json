@@ -21,6 +21,7 @@
     "debugger",
     "webNavigation",
     "alarms",
+    "notifications",
     "clipboardWrite",
     "offscreen",
     "nativeMessaging",

@@ -1407,7 +1407,7 @@ test('MV3 public navigation recovers owned tabs before and after keyboard input'
 });
 
 // Pointer capture, popover stacking and centered width transitions require a
-// real browser. Only the extension storage and Stop message are simulated.
+// real browser. Simulate the service worker's replies and position broadcasts.
 test('the live pill docks at six positions and saves only completed user drags', { skip: !chrome }, async () => {
   const url = 'data:text/html,' + encodeURIComponent('<title>pill-placement</title><button>Page control</button>');
   const { ws, close } = await openFixture('pill-placement', url);
@@ -1421,20 +1421,21 @@ test('the live pill docks at six positions and saves only completed user drags',
       window.FSB = { _modules: {}, logger: console };
       const writes = [], messages = [];
       let initial, changed;
-      window.chrome = {
-        storage: {
-          onChanged: { addListener(listener) { changed = listener; } },
-          local: {
-            get: () => new Promise(resolve => { initial = resolve; }),
-            async set({ fsbPillPosition }) {
-              writes.push(fsbPillPosition);
-              changed({ fsbPillPosition: { newValue: fsbPillPosition } }, 'local');
-            }
+      window.chrome.runtime = {
+        onMessage: { addListener(listener) { changed = listener; } },
+        async sendMessage(message) {
+          if (message.action === 'fsb:pill-position-get') {
+            return new Promise(resolve => { initial = resolve; });
           }
-        },
-        runtime: { sendMessage(message) { messages.push(message.action); } }
+          if (message.action === 'fsb:pill-position-set') {
+            writes.push(message.position);
+            choose(message.position);
+            return { ok: true };
+          }
+          messages.push(message.action);
+        }
       };
-      function choose(value) { changed({ fsbPillPosition: { newValue: value } }, 'local'); }
+      function choose(position) { changed({ action: 'fsb:pill-position-changed', position }); }
       ${read('utils/pill-position.js')}
       ${read('content/pill-placement.js')}
       ${read('content/visual-feedback.js')}
@@ -1444,7 +1445,7 @@ test('the live pill docks at six positions and saves only completed user drags',
       const { area, dock, preview } = pill.placement;
     `);
     assert.equal(await evaluate(ws, 'area.hidden'), true, 'first paint waits for storage');
-    await evaluate(ws, "choose('bottom-center'); initial({ fsbPillPosition: 'top-left' });");
+    await evaluate(ws, "choose('bottom-center'); initial({ position: 'top-left' });");
     assert.equal(await evaluate(ws, 'pill.placement.position'), 'bottom-center', 'a late initial read cannot undo a change');
 
     const rect = () => evaluate(ws, 'dock.getBoundingClientRect().toJSON()');

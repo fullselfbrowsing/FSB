@@ -33,6 +33,7 @@ export class BlogWhyFsbRunsInChromePageComponent {
     'debugger': $localize`:@@blog.chrome.permissions.debugger:Use the Chrome DevTools Protocol for coordinate input, screenshots, uploads, and recovery from hung pages.`,
     'webNavigation': $localize`:@@blog.chrome.permissions.webNavigation:Observe when navigation starts and finishes so automation waits for the right moment.`,
     'alarms': $localize`:@@blog.chrome.permissions.alarms:Schedule background housekeeping.`,
+    'notifications': $localize`:@@blog.chrome.permissions.notifications:Show local Skopeo alerts for contract deadlines.`,
     'clipboardWrite': $localize`:@@blog.chrome.permissions.clipboardWrite:Write copy-to-clipboard results from automation.`,
     'offscreen': $localize`:@@blog.chrome.permissions.offscreen:Host the speech-to-text recorder in a hidden document because service workers cannot capture audio directly.`,
     'nativeMessaging': $localize`:@@blog.chrome.permissions.nativeMessaging:Start the optional local agent service through Chrome’s native messaging host.`,

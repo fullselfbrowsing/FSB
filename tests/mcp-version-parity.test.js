@@ -42,12 +42,12 @@ const prePhase57MessageTypes = [
 ];
 const prePhase61ExtensionPermissions = [
   'activeTab', 'scripting', 'storage', 'unlimitedStorage', 'tabs', 'windows',
-  'sidePanel', 'debugger', 'webNavigation', 'alarms', 'clipboardWrite',
+  'sidePanel', 'debugger', 'webNavigation', 'alarms', 'notifications', 'clipboardWrite',
   'offscreen', 'system.memory',
 ];
 const phase63ExtensionPermissions = [
   'activeTab', 'scripting', 'storage', 'unlimitedStorage', 'tabs', 'windows',
-  'sidePanel', 'debugger', 'webNavigation', 'alarms', 'clipboardWrite',
+  'sidePanel', 'debugger', 'webNavigation', 'alarms', 'notifications', 'clipboardWrite',
   'offscreen', 'nativeMessaging', 'system.memory',
 ];
 const phase63ExactProductionDependencies = Object.freeze({

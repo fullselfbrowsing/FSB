@@ -324,7 +324,7 @@ async function run() {
     assert.match(tools.use_payment_method.description, /FSB asks the user to approve the fill on the page itself, showing the merchant and the card/);
     assert.match(tools.use_payment_method.description, /asks for their vault PIN in the same prompt if the vault is locked/);
     assert.match(tools.use_payment_method.description, /Omit payment_method_id to let the user choose the card in that prompt/);
-    assert.match(tools.use_payment_method.description, /you do not need to ask for one in chat, but tell the user in this conversation which merchant you are filling a card for/);
+    assert.match(tools.use_payment_method.description, /name the merchant in chat/i);
     assert.match(tools.use_payment_method.description, /Never ask for a card number, security code or PIN in chat/);
     assert.ok(!/side panel/.test(tools.use_payment_method.description), 'MCP card fills are approved on the page');
     assert.match(tools.list_payment_methods.description, /payments_disabled/);

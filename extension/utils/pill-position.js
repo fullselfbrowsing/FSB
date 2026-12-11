@@ -24,18 +24,31 @@
     return () => listeners.delete(listener);
   }
 
+  const transport = global.FsbPanelPillPosition || {
+    async read() {
+      const reply = await chrome.runtime.sendMessage({ action: 'fsb:pill-position-get' });
+      return reply?.position;
+    },
+    async write(value) {
+      const reply = await chrome.runtime.sendMessage({ action: 'fsb:pill-position-set', position: value });
+      if (!reply?.ok) throw new Error('Could not save the pill position');
+    },
+    listen(notify) {
+      chrome.runtime.onMessage.addListener(message => {
+        if (message?.action === 'fsb:pill-position-changed') notify(message.position);
+      });
+    },
+  };
+
   async function save(value) {
     if (!positions.includes(value)) throw new RangeError('fsbPillPosition');
-    await chrome.storage.local.set({ fsbPillPosition: value });
+    await transport.write(value);
   }
 
   global.FsbPillPosition = Object.freeze({ positions, subscribe, save, get current() { return position; } });
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.fsbPillPosition) receive(changes.fsbPillPosition.newValue);
-  });
-  // A change received during startup is newer than the initial read.
-  chrome.storage.local.get('fsbPillPosition').then(
-    stored => { if (!loaded) receive(stored.fsbPillPosition); },
+  transport.listen(receive);
+  transport.read().then(
+    value => { if (!loaded) receive(value); },
     () => { if (!loaded) receive(undefined); }
   );
 })(globalThis);

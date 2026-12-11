@@ -6055,11 +6055,13 @@ const tools = {
     if (usernameField && username) {
       credentialSetValue(usernameField, username);
       filled.push('username');
+      if (typeof FSB.noteVaultFilled === 'function') FSB.noteVaultFilled(usernameField);
     }
 
     if (passwordField && password && secretFormOk(passwordField)) {
       credentialSetValue(passwordField, password);
       filled.push('password');
+      if (typeof FSB.noteVaultFilled === 'function') FSB.noteVaultFilled(passwordField);
     }
 
     let splitCode = null;
@@ -6390,7 +6392,10 @@ const tools = {
     const previous = elements.map((element) => element.value);
     for (const values of fitting) {
       const writes = elements.map((element, index) => ({ element, value: values[index] }));
-      for (const { element, value } of writes) assignCredentialValue(element, value);
+      for (const { element, value } of writes) {
+        if (typeof FSB.noteVaultFilled === 'function') FSB.noteVaultFilled(element);
+        assignCredentialValue(element, value);
+      }
       const fits = paymentWritesAccepted(writes);
       if (fits) {
         for (const element of elements) notifyCredentialChange(element);

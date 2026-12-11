@@ -1,3 +1,4 @@
+import { mcpToolDescription, mcpParamDescription } from './descriptions.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { WebSocketBridge } from '../bridge.js';
@@ -92,7 +93,7 @@ export function registerVaultTools(
   // gate enforces ownership). The list tools stay tab-agnostic.
   server.tool(
     'list_credentials',
-    'List the logins saved in the user\'s FSB vault, the password vault built into the FSB extension (KeePassXC-compatible). Returns id, title, saved website domains, username, group and whether a one-time code is saved for each login -- passwords and one-time codes are never included. An empty list means nothing is saved yet; fill_credential still works and lets the user sign in on the page. If the vault is locked, the call fails with vault_locked: call fill_credential instead, which asks the user for their vault PIN on the page. Use fill_credential to sign in.',
+    mcpToolDescription('list_credentials'),
     {},
     async () => {
       if (!bridge.isConnected) {
@@ -110,11 +111,11 @@ export function registerVaultTools(
 
   server.tool(
     'fill_credential',
-    'Sign in on the agent\'s tab with a login from the user\'s FSB vault, the password vault built into the FSB extension (KeePassXC-compatible). FSB first reads the page to see which sign-in fields it shows, then fills them: username or email, password, a one-time (TOTP) code when the saved login has one, and any other field a sign-in may ask for that the login holds -- a site PIN, a customer, account or company number, a memorable word, a security-question answer, a date of birth or a postcode. On a two-step sign-in it fills what the current page shows and the result says step: "identifier"; submit, then call it again on the next page, and again on a two-factor code page. The login is chosen from the tab\'s real URL, never from a parameter, and FSB types the values into the page; they never appear in this tool\'s result. If the vault is locked, FSB first asks the user for their vault PIN on the page. If nothing is saved for the site, or the saved login lacks a field the page asks for, FSB asks the user on the page for exactly those fields, and to save them to their FSB vault (choosing a PIN the first time); each step waits up to 2 minutes, and the result says by: "you" and saved: true or false. If they decline, the call fails with credential_not_provided. A page with no sign-in fields fails at once with reason no_login_fields. A step only the user can take (characters picked from a password, an on-screen keypad, a CAPTCHA, a QR code, an app approval, a card reader, a passkey) fails with reason needs_person and a needsPerson list: let the user do that step. unfilled in a result lists fields left empty, such as a code sent by SMS. Never ask for a password, PIN or code in chat, nor for a memorable word or security answer. If several logins match, the call fails with the candidates; pass credential_id (from list_credentials or that error) to pick one. Does not press submit. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED. Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
+    mcpToolDescription('fill_credential'),
     {
-      credential_id: z.string().max(140).optional().describe('Optional. A login id from list_credentials. It must still be saved for the tab\'s site, otherwise the fill is refused.'),
-      domain: z.string().optional().describe('Ignored. The site is always derived from the resolved tab URL. Kept for backward compatibility.'),
-      tab_id: z.coerce.number().int().positive().finite().optional().describe('Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple.'),
+      credential_id: z.string().max(140).optional().describe(mcpParamDescription('fill_credential', 'credential_id')),
+      domain: z.string().optional().describe(mcpParamDescription('fill_credential', 'domain')),
+      tab_id: z.coerce.number().int().positive().finite().optional().describe(mcpParamDescription('fill_credential', 'tab_id')),
     },
     async ({ credential_id, domain, tab_id }) => {
       if (!bridge.isConnected) {
@@ -139,7 +140,7 @@ export function registerVaultTools(
 
   server.tool(
     'list_payment_methods',
-    'List the payment cards saved in the user\'s FSB vault, the password vault built into the FSB extension. Returns id, title, card brand, last 4 digits, cardholder name, and expiry month/year -- full card numbers and security codes are never included. Fails with payments_disabled when the user has turned saved cards off, and with vault_locked when the vault is locked: then call use_payment_method without payment_method_id instead (FSB asks the user for their vault PIN on the page and lets them choose the card). Use use_payment_method to fill a checkout form.',
+    mcpToolDescription('list_payment_methods'),
     {},
     async () => {
       if (!bridge.isConnected) {
@@ -161,10 +162,10 @@ export function registerVaultTools(
   // site.
   server.tool(
     'use_payment_method',
-    'Fill the checkout form on the agent\'s tab with a card from the user\'s FSB vault, the password vault built into the FSB extension. FSB asks the user to approve the fill on the page itself, showing the merchant and the card (title, brand, last 4, expiry), and asks for their vault PIN in the same prompt if the vault is locked; each step waits up to 2 minutes, and the call fails with payment_not_approved if they decline or do not answer. Omit payment_method_id to let the user choose the card in that prompt. FSB\'s prompt is the approval, so you do not need to ask for one in chat, but tell the user in this conversation which merchant you are filling a card for (and which card, if you picked one). Never ask for a card number, security code or PIN in chat. FSB fills only https pages, and only while the tab stays on the site it was on (taken from the tab URL, not this request); the card number and security code never appear in the result. Never submits the payment. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED. Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
+    mcpToolDescription('use_payment_method'),
     {
-      payment_method_id: z.string().max(140).optional().describe('Optional. ID of the card to use (from list_payment_methods). Omit it to let the user choose the card in FSB\'s prompt on the page.'),
-      tab_id: z.coerce.number().int().positive().finite().optional().describe('Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple.'),
+      payment_method_id: z.string().max(140).optional().describe(mcpParamDescription('use_payment_method', 'payment_method_id')),
+      tab_id: z.coerce.number().int().positive().finite().optional().describe(mcpParamDescription('use_payment_method', 'tab_id')),
     },
     async ({ payment_method_id, tab_id }) => {
       if (!bridge.isConnected) {

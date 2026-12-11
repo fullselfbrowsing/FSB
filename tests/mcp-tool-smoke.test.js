@@ -58,6 +58,10 @@ const retiredTools = ['start_visual_session', 'end_visual_session', 'back'];
 // the sidecar contract here, once per call, then strip it so the routing
 // assertions below stay about routing.
 const RECORDING_SIDECAR_FIELDS = ['recordingCallId', 'recordingRunId', 'recordingLeaseMs'];
+// Phase 69 D-15: the same-call `expect` check also travels as a top-level
+// sidecar, but only when the caller sent one. This suite never sends it, so no
+// captured payload may carry it (tests/expect-parity.test.js pins this line).
+const EXPECT_SIDECAR_FIELDS = ['expect'];
 const RECORDING_UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -72,6 +76,12 @@ function describeSidecar(payload) {
 function normalizeRecordingSidecar(toolName, call) {
   const payload = call && call.message && call.message.payload;
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return call;
+
+  const expectLeaked = EXPECT_SIDECAR_FIELDS
+    .filter((field) => Object.prototype.hasOwnProperty.call(payload, field));
+  assert(expectLeaked.length === 0,
+    `${toolName} sends no expect sidecar when the caller sent none`
+      + (expectLeaked.length === 0 ? '' : ` (unexpected: ${expectLeaked.join(', ')})`));
 
   // buildAgentPayload() sets agentId and the correlation fields together, so
   // agentId is the discriminator for whether the sidecar must be present.
@@ -234,6 +244,7 @@ async function run() {
   assert(typeof autopilotModule.registerAutopilotTools === 'function', 'build/tools/autopilot.js exports registerAutopilotTools');
   assert(typeof triggersModule.registerTriggerTools === 'function', 'build/tools/triggers.js exports registerTriggerTools');
   assert(typeof observabilityModule.registerObservabilityTools === 'function', 'build/tools/observability.js exports registerObservabilityTools');
+  assert(typeof settingsModule.registerSettingsTool === 'function', 'build/tools/settings.js exports registerSettingsTool');
   const runtimeTools = Object.keys(runtimeModule.createRuntime().server._registeredTools || {});
   for (const toolName of retiredTools) {
     assert(!runtimeTools.includes(toolName), `createRuntime does not register the retired ${toolName} tool`);
