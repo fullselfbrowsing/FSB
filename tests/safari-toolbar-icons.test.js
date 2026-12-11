@@ -29,7 +29,7 @@
  *      on those frames, and the classifier still calls the original tile
  *      grayscale (so they are the checks we think they are);
  *   6. transformManifest() points action.default_icon at exactly these files
- *      and leaves the extension icon (`icons`) on the original tile;
+ *      and points the Settings icon (`icons`) at rimmed 16/48/128 assets;
  *   7. the Mac app's icon (AppIcon.appiconset, and the Icon.png its window
  *      shows) is exactly what scripts/generate-safari-app-icons.mjs makes of
  *      the dark logo: Apple's tile shape with transparent corners, the lockup
@@ -148,15 +148,15 @@ function luminance({ rgba }) {
 
 (async function run() {
   const importScript = (name) => import(pathToFileURL(path.join(ROOT, 'scripts', name)).href);
-  const { transformManifest, SAFARI_TOOLBAR_ICON_SIZES } = await importScript('build-safari.mjs');
+  const { transformManifest, SAFARI_TOOLBAR_ICON_SIZES, SAFARI_SETTINGS_ICON_SIZES, SAFARI_ICON_SIZES } = await importScript('build-safari.mjs');
   const { decodePng, encodePng, samePng } = await importScript('build-icon-corners.mjs');
   const generator = await importScript('generate-safari-toolbar-icons.mjs');
   const iconSrc = fs.readFileSync(path.join(ROOT, 'extension', 'utils', 'action-icon.js'), 'utf8');
-  const files = SAFARI_TOOLBAR_ICON_SIZES.map((size) => path.join(ASSETS, `safari-toolbar-${size}.png`));
+  const files = SAFARI_ICON_SIZES.map((size) => path.join(ASSETS, `safari-toolbar-${size}.png`));
   const ringFor = (size) => generator.ringMask(size, generator.radiusFor(size), generator.rimWidth(size));
 
   console.log('\n=== 1. each toolbar icon is Chrome\'s tile with the rim ===');
-  for (const size of SAFARI_TOOLBAR_ICON_SIZES) {
+  for (const size of SAFARI_ICON_SIZES) {
     const file = path.join(ASSETS, `safari-toolbar-${size}.png`);
     passAssert(fs.existsSync(file), `safari-toolbar-${size}.png exists`);
     if (!fs.existsSync(file)) continue;
@@ -333,7 +333,11 @@ function luminance({ rgba }) {
   passAssert(JSON.stringify(out.action.default_icon) === JSON.stringify(expected),
     'action.default_icon is the safari-toolbar set');
   passAssert(['16', '19', '32', '38'].every((s) => out.action.default_icon[s]), 'including the 19 and 38 Safari asks for');
-  passAssert(JSON.stringify(out.icons) === JSON.stringify(src.icons), 'icons keep the original tile for Safari Settings');
+  // Regression: Settings tints the original grayscale tile into a solid square.
+  const settingsIcons = Object.fromEntries(SAFARI_SETTINGS_ICON_SIZES.map((s) => [String(s), `assets/safari-toolbar-${s}.png`]));
+  passAssert(JSON.stringify(out.icons) === JSON.stringify(settingsIcons), 'Settings uses the rimmed 16/48/128 icons');
+  passAssert(JSON.stringify(src.icons).indexOf('safari-toolbar') === -1,
+    'the Chrome settings icons retain the original tile');
   passAssert(JSON.stringify(src.action.default_icon).indexOf('safari-toolbar') === -1,
     'the Chrome manifest still uses the original tile');
 

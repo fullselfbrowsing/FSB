@@ -181,8 +181,9 @@ the margin: the same color measures about 14% less on a wide-gamut display.
   `extension/assets/safari-toolbar-{16,19,32,38,48,64}.png`, written by
   `node scripts/generate-safari-toolbar-icons.mjs` from `icon16.png`,
   `icon48.png` and `icon128.png`. 16/32 and 19/38 are the toolbar's 1x and 2x,
-  depending on the macOS version. `icons` keeps the original tile, which Safari
-  Settings shows untinted.
+  depending on the macOS version. `icons` uses the same rimmed artwork at
+  16, 48 and 128 pixels for Safari Settings > Extensions; grayscale originals
+  can be tinted into a solid square there too. See [decision 0038](../design-system/decisions/0038-safari-settings-icon-uses-the-coloured-rim.md).
 - The animated toolbar draws Chrome's frames: the same tiles, corners, motions
   and theme choice, plus the black tile's lifted twin, shown only where FSB
   can't act (below). `utils/action-icon.js` adds the same rim (`TOOLBAR_RIM`)
@@ -257,7 +258,7 @@ tile, the events, and the clock kept across a swap.
 
 ## App icon
 
-FSB.app's icon is what the Finder, the Dock, Safari Settings and an App Store
+FSB.app's icon is what the Finder, the Dock and an App Store
 listing show. `node scripts/generate-safari-app-icons.mjs` writes it (`--check`
 reports drift), and [decision 0036](../design-system/decisions/0036-mac-app-icon-is-the-dark-logo-on-apples-tile.md)
 records why it looks the way it does:

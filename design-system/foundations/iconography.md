@@ -12,6 +12,10 @@ Font Awesome 6.6 Free, provider marks as SVG, no emoji. See [0005](../decisions/
 - **MUST NOT** show the logo, icon or colours of an app FSB only works with, such as KeePassXC or KeePass; name it in plain text ([0019](../decisions/0019-name-keepass-as-a-format.md)).
 - **MUST** give icon-only buttons an accessible name (`aria-label`).
 
+- **Safari extension icons** use the existing colored rim in both `action.default_icon`
+  and manifest `icons`. The Settings page must preserve the FSB lettering as the
+  toolbar does; see [0038](../decisions/0038-safari-settings-icon-uses-the-coloured-rim.md).
+
 ## Tokens
 
 None. Icons take the text colour or the accent.

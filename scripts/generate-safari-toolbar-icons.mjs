@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Writes the Safari toolbar icons, extension/assets/safari-toolbar-<size>.png.
+ * Writes the Safari toolbar and Extensions settings icons, extension/assets/safari-toolbar-<size>.png.
  *
  *   node scripts/generate-safari-toolbar-icons.mjs          rewrite whatever differs
  *   node scripts/generate-safari-toolbar-icons.mjs --check  exit 1 if anything would change
@@ -24,7 +24,7 @@
  * of FSB's tiles, so the static icon and the frames match.
  *
  * Sizes: 16/32 and 19/38 (the toolbar's 1x and 2x, depending on the macOS version), plus 48
- * and 64 (SAFARI_TOOLBAR_ICON_SIZES in scripts/build-safari.mjs). 16 and 48 come from
+ * and 64, plus 128 for Extensions settings (SAFARI_ICON_SIZES in scripts/build-safari.mjs). 16 and 48 come from
  * icon16.png and icon48.png, which were drawn for those sizes; the rest are reduced from
  * icon128.png by area averaging in premultiplied alpha, so the rounded corners scale with
  * the artwork. Run scripts/build-icon-corners.mjs first when the artwork changes.
@@ -37,7 +37,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { RADIUS_128, decodePng, encodePng, samePng } from './build-icon-corners.mjs';
-import { SAFARI_TOOLBAR_ICON_SIZES } from './build-safari.mjs';
+import { SAFARI_ICON_SIZES } from './build-safari.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -160,7 +160,7 @@ export function toolbarIcon(size, read = (relative) => readFileSync(path.join(RO
 function main() {
   const check = process.argv.includes('--check');
   const stale = [];
-  for (const size of SAFARI_TOOLBAR_ICON_SIZES) {
+  for (const size of SAFARI_ICON_SIZES) {
     const relative = targetFor(size);
     const file = path.join(ROOT, relative);
     const bytes = toolbarIcon(size);

@@ -56,6 +56,11 @@ const MCP_BRIDGE_URL = 'ws://localhost:7225';
 // toolbar's 1x and 2x, depending on the macOS version; utils/action-icon.js
 // draws its animated frames from the 16 and 32.
 export const SAFARI_TOOLBAR_ICON_SIZES = [16, 19, 32, 38, 48, 64];
+// The Extensions settings page uses manifest.icons, not action.default_icon.
+export const SAFARI_SETTINGS_ICON_SIZES = [16, 48, 128];
+export const SAFARI_ICON_SIZES = [...new Set([
+  ...SAFARI_TOOLBAR_ICON_SIZES, ...SAFARI_SETTINGS_ICON_SIZES
+])];
 
 // Paths never copied into the Safari build, with the reason each is excluded.
 // tests/safari-source-parity.test.js asserts this list is exhaustive.
@@ -102,8 +107,11 @@ export function transformManifest(manifest) {
   // white icon*.png tiles came out as a solid square. The toolbar gets Chrome's
   // own rounded tile with a rim: its outermost pixel moves 16% toward FSB
   // orange, just enough color for Safari to show the tile as drawn
-  // (scripts/generate-safari-toolbar-icons.mjs). `icons` keeps the original
-  // tile: Safari Settings shows it untinted.
+  // (scripts/generate-safari-toolbar-icons.mjs). Settings also tints grayscale
+  // icons, so its manifest.icons must use the rimmed assets too.
+  out.icons = Object.fromEntries(
+    SAFARI_SETTINGS_ICON_SIZES.map((size) => [String(size), `assets/safari-toolbar-${size}.png`])
+  );
   out.action = {
     ...(out.action ?? {}),
     default_icon: Object.fromEntries(
