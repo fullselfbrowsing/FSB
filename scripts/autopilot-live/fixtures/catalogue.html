@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Seed Catalogue</title>
+<style>body{font:15px/1.4 sans-serif;max-width:800px;margin:24px auto;padding:0 16px}li{padding:4px 0}nav a{margin-right:12px}</style></head>
+<body>
+<h1>Seed Catalogue</h1>
+<p id="where"></p>
+<ol id="list"></ol>
+<nav id="nav"></nav>
+<script>
+const titles = ['Amber Squash', 'Bristol Kale', 'Coral Radish', 'Dune Melon', 'Elder Beans',
+  'Frost Lettuce', 'Garnet Beet', 'Harbour Leek', 'Iris Pea', 'Jade Courgette',
+  'Kestrel Carrot', 'Linden Chard', 'Marrow Prince', 'Nettle Spinach', 'Opal Onion',
+  'Pepper Lantern', 'Quill Fennel', 'Rowan Tomato', 'Sorrel Wild', 'Thistle Artichoke'];
+const perPage = 5, pages = Math.ceil(titles.length / perPage);
+const page = Math.min(pages, Math.max(1, Number(new URLSearchParams(location.search).get('page')) || 1));
+document.getElementById('where').textContent = 'Page ' + page + ' of ' + pages;
+const list = document.getElementById('list');
+list.start = (page - 1) * perPage + 1;
+list.innerHTML = titles.slice((page - 1) * perPage, page * perPage).map((t) => '<li>' + t + '</li>').join('');
+const nav = [];
+if (page > 1) nav.push('<a href="?page=' + (page - 1) + '">Previous</a>');
+if (page < pages) nav.push('<a href="?page=' + (page + 1) + '">Next</a>');
+document.getElementById('nav').innerHTML = nav.join('');
+window.__fixtureState = () => ({ page });
+</script>
+</body></html>
