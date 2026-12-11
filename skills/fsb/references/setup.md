@@ -26,7 +26,8 @@ npx -y fsb-mcp-server@latest install --list
 npx -y fsb-mcp-server@latest install --claude-code
 ```
 
-Replace the example flag with the one printed for the intended host. File-based flags
+Replace the example flag with the one printed for the intended host. With no flag,
+`npx -y fsb-mcp-server@latest install` sets up every agent it detects on the machine. File-based flags
 include --claude-desktop, --cursor, --vscode, --antigravity, --cline, --zed, --codex,
 --gemini, --continue, --roo-code, --kilo-code, --goose, --amazon-q, --amp, --boltai
 and --opencode. Claude Code uses its CLI. Restart or reload the client after installation.

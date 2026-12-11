@@ -8,7 +8,7 @@ Common file or CLI targets:
 |------|--------|
 | `--claude-desktop` | Claude Desktop |
 | `--claude-code` | Claude Code |
-| `--cursor` | Cursor |
+| `--cursor` | Grok Build (formerly Cursor) |
 | `--vscode` | VS Code |
 | `--antigravity` | Antigravity |
 | `--cline` | Cline (VS Code, JetBrains, CLI) |
@@ -24,7 +24,15 @@ Common file or CLI targets:
 | `--boltai` | BoltAI |
 | `--opencode` | OpenCode |
 
+Cursor is now called Grok Build. Its desktop app still reads `~/.cursor/mcp.json`, so the flag is still `--cursor`.
+
 Instruction-only or UI-driven targets include JetBrains, ChatGPT, Claude.ai, and Warp. Run `install --list` to see the current registry, config paths, and detection status on your machine.
+
+### Install with no flag
+
+`npx -y fsb-mcp-server@latest install` names no platform, so it goes to every agent the installer detects on the machine. A file-based agent counts as detected when its config file, or the folder that holds it, exists. Claude Code counts when its `claude` command answers. The run lists what it found, writes each config, and ends with one summary and the agents it did not find. To set up an agent it did not detect, name its flag. When it detects none, it sets up the native helper and prints the usage.
+
+`--all` differs in two ways: it also tries Claude Code when the `claude` command is missing, and it prints a line for each platform it skips.
 
 ### Agent Skill
 
@@ -43,6 +51,19 @@ Use `--dry-run` to preview paths or `--no-skill` to choose the standalone server
 Uninstall with the same installer that supplied the bundle. The npm uninstaller keeps
 edited files and reports any marketplace installation managed by Claude.
 
+For the other agents, `install` places the plain skill folder, `fsb/`, in the user-level skills folder the agent's own documentation names:
+
+| Platform flags | Skills folder |
+|---|---|
+| `--cursor`, `--codex`, `--zed`, `--gemini`, `--goose`, `--opencode`, `--roo-code`, `--kilo-code`, `--amp` | `~/.agents/skills` |
+| `--cline` | `~/.cline/skills` |
+| `--vscode` | `~/.copilot/skills` |
+| `--antigravity` | `~/.gemini/config/skills` (`~/.gemini/antigravity/skills` for older releases) |
+
+One copy in `~/.agents/skills` serves every agent that reads that folder, so none of them lists the skill twice. Claude Desktop, Continue, Amazon Q, BoltAI and the instruction-only targets get the server alone: they have no documented user-level skills folder, or take skills by upload. `--no-skill` configures the server without writing the skill.
+
+The installer records the files it wrote in `fsb/.fsb-install.json`. A reinstall replaces only those files, and leaves alone a file you edited and a folder another tool linked in. `uninstall --<platform>` removes the skill once no other agent that reads the same folder still has FSB, and keeps edited files.
+
 The [FSB Agent Skill](https://github.com/fullselfbrowsing/FSB/blob/main/skills/fsb/SKILL.md) covers setup, tab ownership, browser actions and verification for MCP agents. For OpenClaw, configure the stdio server in the host's native format using the [setup reference](https://github.com/fullselfbrowsing/FSB/blob/main/skills/fsb/references/setup.md).
 
 Run `npm run package:skill` from the repository root to build `dist/skill/FSB-Skill-<version>.zip`. The archive contains the installable `fsb/` folder.
@@ -56,7 +77,7 @@ command: npx
 args: -y fsb-mcp-server@latest
 ```
 
-For file-based targets, existing config files are parsed, updated, and serialized back in the platform's expected format: JSON, JSONC, TOML, or YAML. Cline entries also set `timeout: 1800`, and reinstalling keeps the `timeout`, `disabled`, and `autoApprove` settings Cline stores on the entry. For Claude Code, the installer places the skill and server definition in the active profile. With `--no-skill` it uses `claude mcp add --scope user` for the standalone server. For instruction-only targets, it prints steps instead of guessing at a private config path.
+For file-based targets, existing config files are parsed, updated, and serialized back in the platform's expected format: JSON, JSONC, TOML, or YAML. Cline entries also set `timeout: 1800`, and reinstalling keeps the `timeout`, `disabled`, and `autoApprove` settings Cline stores on the entry. For Claude Code, the installer places the skill and server definition in the active profile. With `--no-skill` it uses `claude mcp add --scope user` for the standalone server. For the other agents with a skills folder it writes the config entry and then the skill. For instruction-only targets, it prints steps instead of guessing at a private config path.
 
 Use `--dry-run` before `--all` when you want to see planned writes without changing files.
 
@@ -76,7 +97,7 @@ command = "npx"
 args = ["-y", "fsb-mcp-server@latest"]
 ```
 
-Claude Desktop, Cursor (`~/.cursor/mcp.json`), and most JSON-based clients:
+Claude Desktop, Grok Build (formerly Cursor, `~/.cursor/mcp.json`), and most JSON-based clients:
 
 ```json
 {
@@ -87,6 +108,12 @@ Claude Desktop, Cursor (`~/.cursor/mcp.json`), and most JSON-based clients:
     }
   }
 }
+```
+
+Grok Build in the terminal (`grok`) also loads `~/.cursor/mcp.json` and `~/.claude.json` by default, so installing for the desktop app or Claude Code reaches it too. To add FSB to the terminal app alone:
+
+```bash
+grok mcp add fsb -- npx -y fsb-mcp-server@latest
 ```
 
 VS Code uses the `servers` root key and requires `type: "stdio"`:
@@ -117,7 +144,7 @@ Cline (`~/.cline/data/settings/cline_mcp_settings.json`) is shared by the Cline 
 }
 ```
 
-After editing config files, restart or reload the host client if tools do not appear. Claude Code is usually active immediately after `claude mcp add`; Cursor, Claude Desktop, VS Code, and Antigravity often need a restart, refresh, or trust/start action in their MCP UI.
+After editing config files, restart or reload the host client if tools do not appear. Claude Code is usually active immediately after `claude mcp add`; Grok Build (formerly Cursor), Claude Desktop, VS Code, and Antigravity often need a restart, refresh, or trust/start action in their MCP UI.
 ## OpenCode, OpenClaw, and other hosts
 
 For OpenCode, use `install --opencode` or add a local server entry:

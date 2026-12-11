@@ -420,13 +420,15 @@ export function formatDoctor(diagnostics: DiagnosticsSnapshot): string {
 }
 
 function buildCursorDeeplink(): string {
+  // An install link carries one server's config, base64-encoded, with the
+  // server name in its own parameter. Grok Build, formerly Cursor, kept the
+  // cursor:// scheme and handler id when it was renamed.
   const config = {
-    fsb: {
-      command: 'npx',
-      args: ['-y', 'fsb-mcp-server@latest'],
-    },
+    command: 'npx',
+    args: ['-y', 'fsb-mcp-server@latest'],
   };
-  return `cursor://anysphere.cursor-deeplink/mcp/install?name=fsb&config=${encodeURIComponent(JSON.stringify(config))}`;
+  const encoded = Buffer.from(JSON.stringify(config)).toString('base64');
+  return `cursor://anysphere.cursor-deeplink/mcp/install?name=fsb&config=${encodeURIComponent(encoded)}`;
 }
 
 function printSetup(): void {

@@ -44,11 +44,11 @@ Manual browser actions (`navigate`, `open_tab`, `click`, `type_text`, `execute_j
   | Claude Code, Claude Desktop, claude.ai | `Claude` |
   | Codex (CLI, app, IDE) | `Codex` |
   | ChatGPT | `ChatGPT` |
-  | Cursor | `Cursor` |
+  | Cursor, now the Grok Build desktop app | `Cursor` |
   | Gemini CLI | `Gemini` |
   | GitHub Copilot | `Copilot` |
   | Other agents in VS Code | `VS Code` |
-  | Grok Build | `Grok` |
+  | Grok Build in the terminal (`grok`) | `Grok` |
   | Grok Bot | `Grok Bot` |
 
   Other accepted labels include Antigravity, Cline, Cody, Continue, Dots, Eclipse, Goose,

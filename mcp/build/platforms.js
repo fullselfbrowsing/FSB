@@ -13,6 +13,12 @@ function vsCodeGlobalStorage(publisherId, settingsFile) {
 }
 const CLINE_MCP_SETTINGS_FILE = 'cline_mcp_settings.json';
 /**
+ * The cross-agent skills folder. Each client mapped to it documents it as a
+ * user-level location, so one copy of the skill serves all of them and none
+ * of them sees the skill twice.
+ */
+const SHARED_SKILLS_DIR = join(home, '.agents', 'skills');
+/**
  * Cline's VS Code extension, JetBrains plugin, and CLI all read one MCP
  * settings file under ~/.cline. Resolve it with the same environment
  * overrides Cline honors, in the same precedence order.
@@ -76,8 +82,10 @@ export const PLATFORMS = {
         installMode: 'cli',
         mergeStrategy: 'object-map',
     },
+    // Cursor was renamed Grok Build in November 2026. Its desktop app still reads
+    // ~/.cursor/mcp.json, so the key, the flag and the paths keep the old name.
     'cursor': {
-        displayName: 'Cursor',
+        displayName: 'Grok Build (Cursor)',
         flag: 'cursor',
         format: 'json',
         serverMapKey: 'mcpServers',
@@ -88,6 +96,7 @@ export const PLATFORMS = {
         },
         installMode: 'file',
         mergeStrategy: 'object-map',
+        skillsDir: SHARED_SKILLS_DIR,
     },
     'vscode': {
         displayName: 'VS Code',
@@ -101,6 +110,7 @@ export const PLATFORMS = {
         },
         installMode: 'file',
         mergeStrategy: 'object-map',
+        skillsDir: join(home, '.copilot', 'skills'),
     },
     'antigravity': {
         displayName: 'Antigravity',
@@ -114,6 +124,7 @@ export const PLATFORMS = {
         },
         installMode: 'file',
         mergeStrategy: 'object-map',
+        skillsDir: join(home, '.gemini', 'config', 'skills'),
     },
     'cline': {
         displayName: 'Cline',
@@ -123,6 +134,7 @@ export const PLATFORMS = {
         configPath: clineMcpSettingsPaths(),
         installMode: 'file',
         mergeStrategy: 'object-map',
+        skillsDir: join(home, '.cline', 'skills'),
         // Cline's MCP panel writes these onto the entry: the server toggle,
         // per-tool auto-approval, and the timeout picker.
         preservedEntryKeys: ['timeout', 'disabled', 'autoApprove'],
@@ -139,6 +151,7 @@ export const PLATFORMS = {
         },
         installMode: 'file',
         mergeStrategy: 'object-map',
+        skillsDir: SHARED_SKILLS_DIR,
     },
     'codex': {
         displayName: 'Codex CLI',
@@ -152,6 +165,7 @@ export const PLATFORMS = {
         },
         installMode: 'file',
         mergeStrategy: 'object-map',
+        skillsDir: SHARED_SKILLS_DIR,
     },
     'gemini': {
         displayName: 'Gemini CLI',
@@ -165,6 +179,7 @@ export const PLATFORMS = {
         },
         installMode: 'file',
         mergeStrategy: 'object-map',
+        skillsDir: SHARED_SKILLS_DIR,
     },
     'continue': {
         displayName: 'Continue',
@@ -188,6 +203,7 @@ export const PLATFORMS = {
         configPath: vsCodeGlobalStorage('rooveterinaryinc.roo-cline', 'mcp_settings.json'),
         installMode: 'file',
         mergeStrategy: 'object-map',
+        skillsDir: SHARED_SKILLS_DIR,
     },
     'kilo-code': {
         displayName: 'Kilo Code',
@@ -197,6 +213,7 @@ export const PLATFORMS = {
         configPath: vsCodeGlobalStorage('kilocode.kilo-code', 'mcp_settings.json'),
         installMode: 'file',
         mergeStrategy: 'object-map',
+        skillsDir: SHARED_SKILLS_DIR,
     },
     'goose': {
         displayName: 'Goose',
@@ -210,6 +227,7 @@ export const PLATFORMS = {
         },
         installMode: 'file',
         mergeStrategy: 'named-array',
+        skillsDir: SHARED_SKILLS_DIR,
     },
     'amazon-q': {
         displayName: 'Amazon Q',
@@ -236,6 +254,7 @@ export const PLATFORMS = {
         },
         installMode: 'file',
         mergeStrategy: 'object-map',
+        skillsDir: SHARED_SKILLS_DIR,
     },
     'boltai': {
         displayName: 'BoltAI',
@@ -263,6 +282,7 @@ export const PLATFORMS = {
         },
         installMode: 'file',
         mergeStrategy: 'object-map',
+        skillsDir: SHARED_SKILLS_DIR,
     },
     // ── Instructions-only platforms (4) ─────────────��────────────────────
     'jetbrains': {
@@ -446,6 +466,23 @@ export function resolvePlatformTarget(platformKey) {
         variant: target.variant,
         detected: detected !== undefined,
     };
+}
+/**
+ * The folder a platform loads agent skills from, or null when it has none.
+ * Antigravity's older releases keep skills beside their older config file.
+ *
+ * @param platformKey - Platform key (e.g., 'cursor', 'antigravity')
+ * @param variant - Variant of the resolved config target, if any
+ * @returns Absolute path to the skills folder, or null
+ */
+export function resolvePlatformSkillsDir(platformKey, variant = null) {
+    const skillsDir = PLATFORMS[platformKey]?.skillsDir;
+    if (!skillsDir)
+        return null;
+    if (platformKey === 'antigravity' && variant === 'legacy') {
+        return join(home, '.gemini', 'antigravity', 'skills');
+    }
+    return skillsDir;
 }
 /**
  * Resolves the config file path for a given platform on the current OS.
