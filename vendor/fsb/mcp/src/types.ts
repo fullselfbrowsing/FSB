@@ -135,7 +135,9 @@ export interface ExtensionAttachmentState {
 // The family a browser belongs to, known by the scheme of the Origin its
 // extension connects with. Every Chromium browser (Chrome, Edge, Brave, Arc)
 // is 'chrome': they share a scheme, and nothing on the wire tells them apart.
-export type BrowserKind = 'chrome' | 'safari';
+// 'android' is a paired phone. Its Origin is fsb-device://<device id>, and it
+// is reached only by a call that names it.
+export type BrowserKind = 'chrome' | 'safari' | 'android';
 
 /**
  * One browser attached to the hub: one extension in one profile. `key` is what
@@ -160,6 +162,9 @@ export interface BrowserRosterEntry {
   // When this browser was first attached. Unlike connectedAt it is kept across
   // a worker restart. Absent from a hub that predates it.
   since?: number;
+  // A phone only: how it reached this machine. 'usb' is the hub port through
+  // adb reverse, 'wifi' is the Wi-Fi listener. Absent for a browser.
+  link?: 'usb' | 'wifi';
 }
 
 /** Why a browser that tried to attach is not in the roster. */

@@ -1,4 +1,5 @@
 import { FSB_EXTENSION_BRIDGE_URL } from './version.js';
+import { PHONE_ONLY_HINT, onlyPhonesConnected } from './browser-routing.js';
 
 export const FSB_ERROR_MESSAGES: Record<string, string> = {
   'extension_not_connected':
@@ -375,6 +376,15 @@ function buildLayeredDetail(
       const refusal = typeof fsbResult?.refusalReason === 'string' ? fsbResult.refusalReason : '';
       const others = connectedBrowsers.filter((name) => name !== browserName);
       const where = browserName || 'the browser this call belongs to';
+      // The call named no browser and only phones are attached. A phone is
+      // never chosen for such a call, so the caller is told how to name it.
+      if (!browserName && onlyPhonesConnected(connectedBrowsers)) {
+        return {
+          detected: LAYER_LABELS.browserChoice,
+          why: 'This call names no browser, and nothing but a phone is connected. It was not sent.',
+          nextAction: PHONE_ONLY_HINT,
+        };
+      }
       return {
         detected: LAYER_LABELS.browserChoice,
         why: refusal === 'extension_origin_pin_mismatch'
