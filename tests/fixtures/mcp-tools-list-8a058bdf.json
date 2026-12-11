@@ -1,7 +1,7 @@
 {
   "meta": {
     "sourceCommit": "8a058bdf0d17c1e3e79ec3104cc1996326b4c402",
-    "sdkVersion": "1.29.0",
+    "sdkVersion": "1.32.2",
     "zodVersion": "3.25.76",
     "command": "node scripts/mcp/tools-list-baseline.mjs --write",
     "count": 72,
