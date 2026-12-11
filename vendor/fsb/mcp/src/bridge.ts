@@ -29,6 +29,7 @@ import {
   authenticateBridgeProtocols,
   bindAllowedExtensionOrigin,
   readBridgeAuthState,
+  type DeviceRecord,
 } from './bridge-auth.js';
 import { logBridgeEvent } from './bridge-events.js';
 import { probeDaemonHealth } from './daemon-health.js';
@@ -42,6 +43,8 @@ import {
   isBrowserKind,
   pickDefaultBrowser,
 } from './browser-routing.js';
+import { compareSecret, parseDeviceOrigin } from './phone/device-session.js';
+import { consumePairingToken } from './phone/pair-qr.js';
 
 interface PendingRequest {
   resolve: (value: MCPResponse) => void;
@@ -76,6 +79,10 @@ interface ExtensionSlot {
   lastBrowserStateAt: number;
   connectedAt: number;
   since: number;
+  // A phone only (kind 'android'): the paired device this slot is, and how it
+  // reached this process. 'usb' is the hub port, 'wifi' is the Wi-Fi listener.
+  deviceId?: string;
+  link?: 'usb' | 'wifi';
 }
 
 /**
@@ -136,6 +143,13 @@ const MAX_REFUSAL_REASON_LENGTH = 64;
 const BROWSER_REFUSAL_TTL_MS = 120_000;
 const PIN_REFUSAL = 'extension_origin_pin_mismatch';
 const SAFARI_EXTENSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*(?: \([A-Za-z0-9]+\))?$/;
+// A phone's Origin is this and its device id. The slot it becomes keeps that
+// Origin, so no browser Origin can ever be mistaken for it.
+const DEVICE_ORIGIN_PREFIX = 'fsb-device://';
+// Compared against when a device has no binding, so that a device id nobody
+// paired takes as long to refuse as a wrong secret. It is not a valid secret
+// for anything: a match against it is still refused for want of a binding.
+const NO_DEVICE_SECRET = 'A'.repeat(43);
 
 function browserKindOf(origin: string): BrowserKind {
   return origin.startsWith('safari-web-extension://') ? 'safari' : 'chrome';
@@ -149,6 +163,9 @@ interface AcceptedSocketMetadata {
   // The browser this socket was attached as. Kept after the socket is
   // replaced, so its late answers are still known to come from that browser.
   browserKey?: string | null;
+  // Set for a phone's socket and for no other. Such a socket has no browser
+  // Origin and never holds extension authority.
+  deviceId?: string;
 }
 
 interface ActiveExtRequest {
@@ -795,17 +812,24 @@ export class WebSocketBridge {
     return address && typeof address === 'object' ? address.port : 0;
   }
 
-  // D-07 stand-in. Plan 10-02 replaces it with the code that makes an
-  // authenticated phone socket a slot. Until then there is nowhere to put the
-  // socket, so it is closed: no frame is sent and nothing is registered.
+  /**
+   * Take in a phone socket that another listener of this process has already
+   * authenticated: the Wi-Fi listener, which checks the pairing code or the
+   * stored secret itself. The caller vouches for the device with
+   * `authenticated: true`, and nothing else gets a socket in this way.
+   */
   attachAuthenticatedDevice(
     socket: WsWebSocket,
     identity: { authenticated: true; deviceId: string },
   ): void {
-    if (identity.authenticated !== true) {
+    if (
+      identity?.authenticated !== true
+      || typeof identity.deviceId !== 'string'
+      || parseDeviceOrigin(`${DEVICE_ORIGIN_PREFIX}${identity.deviceId}`) === null
+    ) {
       throw new Error('identity is not authenticated');
     }
-    socket.close(1013, 'phone slot not available');
+    this._attachDevice(socket, identity.deviceId, 'wifi');
   }
 
   get topology(): BridgeTopologyState {
@@ -886,7 +910,28 @@ export class WebSocketBridge {
       focusedAt: slot.focusedAt,
       connectedAt: slot.connectedAt,
       since: slot.since,
+      ...(slot.kind === 'android' ? this._phoneRosterFields(slot) : {}),
     }));
+  }
+
+  /**
+   * What a phone's roster entry says in place of an extension's fields. A
+   * phone has no extension, reports no windows and no focus, and is named
+   * after its device. It is authorized because it proved its own secret:
+   * the socket flag the browsers' answer reads is about extension authority,
+   * which a phone never has.
+   */
+  private _phoneRosterFields(slot: ExtensionSlot): Partial<BrowserRosterEntry> {
+    return {
+      kind: 'android',
+      extensionId: null,
+      extensionVersion: null,
+      installInstanceId: slot.deviceId ?? null,
+      windows: null,
+      authorized: true,
+      focusedAt: null,
+      ...(slot.link ? { link: slot.link } : {}),
+    };
   }
 
   /**
@@ -1002,7 +1047,15 @@ export class WebSocketBridge {
     return new Promise<void>((resolve, reject) => {
       const wss = new WebSocketServer({
         noServer: true,
-        handleProtocols: (protocols) => protocols.has(FSB_EXT_PROTOCOL) ? FSB_EXT_PROTOCOL : false,
+        handleProtocols: (protocols, request) => {
+          // The phone app offers no subprotocol. A phone that does offer some
+          // is answered as it always was, so its upgrade completes: it is not
+          // an extension whichever one it is given (_classifyUpgrade).
+          if (this._deviceIdOfUpgrade(request) !== null && !protocols.has(FSB_EXT_PROTOCOL)) {
+            return protocols.values().next().value || false;
+          }
+          return protocols.has(FSB_EXT_PROTOCOL) ? FSB_EXT_PROTOCOL : false;
+        },
       });
       const httpServer = createServer((_req, res) => {
         res.writeHead(404, { 'content-type': 'text/plain' });
@@ -1274,6 +1327,16 @@ export class WebSocketBridge {
       return null;
     }
 
+    // A phone names its device in its Origin. It is asked first: the browser
+    // parser below refuses the scheme, and the extension-origin pin is about
+    // browsers only. The socket is no extension candidate and holds no
+    // extension authority. It proves itself with its first frame
+    // (_holdDeviceCandidate) before it is anything at all.
+    const deviceId = this._deviceIdOfUpgrade(req);
+    if (deviceId !== null) {
+      return { browserOrigin: null, extAuthorized: false, sessionId: null, unauthorizedSent: false, deviceId };
+    }
+
     const browserOrigin = this._parseBrowserOrigin(req);
     if (browserOrigin === false) return null;
     const state = readBridgeAuthState();
@@ -1393,6 +1456,13 @@ export class WebSocketBridge {
       return;
     }
 
+    // A phone that is already paired. It is held for its device:auth frame and
+    // never becomes an extension candidate.
+    if (metadata.deviceId) {
+      this._holdDeviceCandidate(ws, metadata.deviceId);
+      return;
+    }
+
     if (metadata.browserOrigin) {
       this._acceptExtensionSocket(ws, metadata.browserOrigin);
       return;
@@ -1406,6 +1476,11 @@ export class WebSocketBridge {
       identified = true;
       clearTimeout(handshakeTimer);
       this.handshakeTimers.delete(ws);
+      // A phone pairing with a code has no device id yet, so no Origin either.
+      if (this._isDevicePairFrame(raw)) {
+        this._acceptDevicePair(ws, raw);
+        return;
+      }
       const hello = this._parseRelayHello(raw);
       if (!hello) {
         ws.close(1008, 'Relay handshake required');
@@ -1795,6 +1870,230 @@ export class WebSocketBridge {
     });
     slot.closeCause = `extension_reaped_${reason}`;
     ws.terminate();
+  }
+
+  // --------------------------------------------------------------------------
+  // Phones
+  // --------------------------------------------------------------------------
+  //
+  // A paired phone is a browser of kind 'android' in the same slots map. What
+  // is here gets a phone's socket as far as the slot code above and no
+  // further: which device it is, that it proved it, and what it may say once
+  // it is attached. Registration, replacement, liveness, the roster broadcast
+  // and the close handling are _registerExtensionClient's, as for a browser.
+
+  /** The device a socket's Origin names, or null when its Origin is anything else. */
+  private _deviceIdOfUpgrade(req: IncomingMessage): string | null {
+    const originHeader = this._singleRawHeader(req, 'origin');
+    // Absent, sent twice, or not what Node parsed: not a phone's. The browser
+    // parser is asked next and refuses whatever it does not know.
+    if (!originHeader || originHeader !== req.headers.origin) return null;
+    const origin = parseDeviceOrigin(originHeader);
+    return origin === null ? null : origin.slice(DEVICE_ORIGIN_PREFIX.length);
+  }
+
+  /**
+   * Hold a socket whose Origin names a device until its first frame, which
+   * has to be device:auth with that device's stored secret. Until then it is
+   * sent nothing and nothing is routed to it.
+   */
+  private _holdDeviceCandidate(ws: WsWebSocket, originDeviceId: string): void {
+    let identified = false;
+    const finish = (): boolean => {
+      if (identified) return false;
+      identified = true;
+      clearTimeout(timer);
+      this.handshakeTimers.delete(ws);
+      return true;
+    };
+    const onMessage = (data: Buffer | string): void => {
+      if (!finish()) return;
+      ws.off('message', onMessage);
+      this._authenticateDevice(ws, originDeviceId, typeof data === 'string' ? data : data.toString());
+    };
+    const timer = setTimeout(() => {
+      if (!finish()) return;
+      ws.off('message', onMessage);
+      this._closeDeviceUnauthenticated(ws);
+    }, this.handshakeTimeoutMs);
+    this.handshakeTimers.set(ws, timer);
+    ws.on('message', onMessage);
+    ws.on('close', () => {
+      finish();
+    });
+    ws.on('error', () => {
+      // Network errors only. Nothing the socket sent is logged.
+    });
+  }
+
+  private _authenticateDevice(ws: WsWebSocket, originDeviceId: string, raw: string): void {
+    let parsed: Record<string, unknown> | null = null;
+    try {
+      const value = JSON.parse(raw) as unknown;
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        parsed = value as Record<string, unknown>;
+      }
+    } catch {
+      parsed = null;
+    }
+    const payload = parsed?.payload;
+    const secret = payload && typeof payload === 'object' && !Array.isArray(payload)
+      ? (payload as Record<string, unknown>).secret
+      : undefined;
+    if (
+      parsed?.type !== 'device:auth'
+      || typeof secret !== 'string'
+      || !this._deviceSecretMatches(originDeviceId, secret)
+    ) {
+      this._closeDeviceUnauthenticated(ws);
+      return;
+    }
+    this._attachDevice(ws, originDeviceId, 'usb');
+  }
+
+  /** A device's stored binding, or null when it was never paired or has been removed. */
+  private _deviceBinding(deviceId: string): DeviceRecord | null {
+    return readBridgeAuthState()?.devices?.find((entry) => entry.deviceId === deviceId) ?? null;
+  }
+
+  /** Whether a device is still paired: it has a binding, and the binding has not run out. */
+  private _deviceBindingLive(deviceId: string, record = this._deviceBinding(deviceId)): boolean {
+    return record !== null && !(typeof record.expiresAt === 'number' && Date.now() > record.expiresAt);
+  }
+
+  private _deviceSecretMatches(deviceId: string, secret: string): boolean {
+    const record = this._deviceBinding(deviceId);
+    const matches = compareSecret(record?.secret ?? NO_DEVICE_SECRET, secret);
+    return matches && this._deviceBindingLive(deviceId, record);
+  }
+
+  /** Where every failed pairing or authentication ends: closed, and sent nothing. */
+  private _closeDeviceUnauthenticated(ws: WsWebSocket, reason = 'authentication failed'): void {
+    if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+      ws.close(1008, reason);
+    }
+  }
+
+  private _isDevicePairFrame(raw: string): boolean {
+    try {
+      const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+      return parsed !== null && typeof parsed === 'object' && parsed.type === 'device:pair';
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * An Origin-less socket whose first frame is device:pair. A live code is
+   * spent once and the binding it makes is stored. The phone is then told its
+   * device id and its secret, on this socket and on no other: the secret is
+   * in no log line and in no frame to anything else.
+   */
+  private _acceptDevicePair(ws: WsWebSocket, raw: string): void {
+    let token = '';
+    try {
+      const payload = (JSON.parse(raw) as Record<string, unknown>).payload;
+      if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+        const value = (payload as Record<string, unknown>).token;
+        if (typeof value === 'string') token = value;
+      }
+    } catch {
+      token = '';
+    }
+    // A new pairing is a new device and needs a slot of its own. Asked before
+    // the code is spent, so a full hub leaves the code good for a later try.
+    if (this.slots.size >= MAX_BROWSER_SLOTS) {
+      ws.close(1013, 'Too many browsers attached');
+      return;
+    }
+    const result = consumePairingToken({ token, now: Date.now() });
+    if (!result.ok) {
+      this._closeDeviceUnauthenticated(ws, 'Pairing token rejected');
+      return;
+    }
+    if (!this._attachDevice(ws, result.deviceId, 'usb')) return;
+    ws.send(JSON.stringify({
+      type: 'device:paired',
+      payload: {
+        deviceId: result.deviceId,
+        secret: result.secret,
+        expiresAt: result.expiresAt,
+      },
+    }));
+  }
+
+  /**
+   * Make an authenticated phone socket a browser of kind android. Every way
+   * in ends here: device:auth and device:pair on the hub port ('usb'), and a
+   * socket the Wi-Fi listener hands over ('wifi'). The key comes from the
+   * same rules as a browser's and the registration is the same code, so the
+   * same device coming back takes its slot over under the key it had.
+   *
+   * False when the socket was turned away. It is then closed with 1013 and
+   * nothing was registered.
+   */
+  private _attachDevice(ws: WsWebSocket, deviceId: string, link: 'usb' | 'wifi'): boolean {
+    if (ws.readyState !== WebSocket.OPEN) return false;
+    const origin = `${DEVICE_ORIGIN_PREFIX}${deviceId}`;
+    const installId = compactInstallId(deviceId);
+    const identity = this._identityOf('android', origin, installId);
+
+    // A phone takes one of the hub's browser slots. The same device coming
+    // back takes its own over and needs no free one.
+    const held = this.identityKeys.get(identity);
+    if (!(held !== undefined && this.slots.has(held)) && this.slots.size >= MAX_BROWSER_SLOTS) {
+      ws.close(1013, 'Too many browsers attached');
+      return false;
+    }
+    const key = this._keyFor('android', origin, identity, installId);
+    if (!key) {
+      ws.close(1013, 'No browser key available');
+      return false;
+    }
+
+    // Written for every phone socket, also one the hub port classified. A
+    // socket from the Wi-Fi listener was never through this server's upgrade
+    // gate and has no entry at all, and the registration needs one to record
+    // which browser the socket answers as. Whatever was there, a phone's
+    // socket has no browser Origin and no extension authority.
+    this.acceptedSocketMetadata.set(ws, {
+      browserOrigin: null,
+      extAuthorized: false,
+      sessionId: null,
+      unauthorizedSent: false,
+      deviceId,
+    });
+
+    ws.removeAllListeners('message');
+    ws.on('message', (data: Buffer | string) => {
+      this._handlePhoneMessage(ws, typeof data === 'string' ? data : data.toString());
+    });
+    if (ws.listenerCount('error') === 0) {
+      ws.on('error', () => {
+        // Network errors only. Nothing the phone sent is logged.
+      });
+    }
+
+    // The slot is built from this name, so the device and its link are on it
+    // by the time the registration broadcasts the roster.
+    const named: Pick<ExtensionSlot, 'key' | 'kind' | 'origin' | 'identity' | 'deviceId' | 'link'> = {
+      key,
+      kind: 'android',
+      origin,
+      identity,
+      deviceId,
+      link,
+    };
+    this._registerExtensionClient(ws, named, null);
+    return this.slots.get(key)?.socket === ws;
+  }
+
+  /**
+   * Everything an attached phone sends comes here and nowhere else, so a
+   * phone's frame never reaches the extension handler by default.
+   */
+  private _handlePhoneMessage(_ws: WsWebSocket, _raw: string): void {
+    // Nothing is accepted from a phone yet: no reply, no close, no state change.
   }
 
   private _registerRelayClient(ws: WsWebSocket, hello: RelayHello): void {
