@@ -1,13 +1,13 @@
 # Stage 0 results: today's loop under a scripted model
 
-Recorded 2026-11-16 against `a8c8a32a0`. No extension code was changed in stage 0. The branch was rebased on 2026-12-03 onto `1c5b9e8f` (the 0.9.96 hot patch, #166, with the first two findings below fixed); the suite passes there unchanged.
+Recorded 2026-11-16 against `a8c8a32a0`. No extension code was changed in stage 0. The branch was rebased on 2026-12-03 onto `1c5b9e8f` (the 0.9.96 hot patch, #166, with the first two findings below fixed); the suite passes there unchanged. On 2026-12-11 main (v0.9.99, #173) was merged into #166. v0.9.99 changed three pinned behaviours of today's loop, so those scenarios now pin the new behaviour; the rows below say which.
 
 ## What was built
 
 | Piece | File | Notes |
 |---|---|---|
 | Harness | `tests/fixtures/loop-harness.js` | Virtual clock, strict scripted model, fake `chrome` and page, three wire shapes, two loaders |
-| Scenarios | `tests/agent-loop-legacy-e2e.test.js` | 34 scenarios, 18 tagged "expected to change" |
+| Scenarios | `tests/agent-loop-legacy-e2e.test.js` | 34 scenarios, 16 tagged "expected to change" (18 before the v0.9.99 merge) |
 | Fault tool | `tests/tools/legacy-loop-faults.js` | 40 one-site faults, planted one at a time |
 | Live cache check | `scripts/check-provider-cache.mjs` | Opt-in, key-gated, `npm run test:provider-cache:live` |
 
@@ -31,13 +31,13 @@ Each row is pinned by a scenario. "Change" marks the ones tagged "expected to ch
 | Endings | An empty reply ends the run as a success reading "Task completed." | yes |
 | Endings | `complete_task` in the same reply as a failed click is accepted; the model never sees the failure | yes |
 | Endings | A failure before the first step parks the session in `error` and sends no terminal message. The scenario uses an LM Studio model that is not configured; `handleStartAutomation` resolves that model before it creates a session, so the extension does not reach this path today | yes |
-| Stop | A stop during a tool call still runs the next call in the reply, persists the stopped session again, and sends a second terminal message (`session_not_found`) | yes |
-| Stop | A stop during the model call still runs the reply's tools two seconds later | yes |
+| Stop | A stop during a tool call ends the run before the next call in the reply, with one terminal message. Until v0.9.99 the next call still ran, the stopped session was persisted again, and a second terminal message (`session_not_found`) followed | fixed in v0.9.99 |
+| Stop | A stop during the model call runs none of the reply's tools. Until v0.9.99 they still ran two seconds later | fixed in v0.9.99 |
 | Delivery | A page with no receiver is reported to the model as a successful click that navigated | yes |
 | Delivery | Truncated tool arguments get a paired error and are not run | no |
 | Requests | The task and the page address ride in the system prompt; the first user turn is the placeholder "Begin." | yes |
 | Requests | From the second request on, the Anthropic and Gemini shapes open with the assistant's tool call, not a user turn | yes |
-| Requests | All 57 registry tools are declared, including narration and trigger tools; the two capability tools are named in the prompt but not declared, and the prompt names `run_task` | yes |
+| Requests | All 57 registry tools are declared, including narration and trigger tools, plus the two vault card tools v0.9.99 added (`list_payment_methods`, `fill_payment_method`), 59 in all; the two capability tools are named in the prompt but not declared, and the prompt names `run_task` | yes |
 | Context | Only the last 12 messages are sent (widened to whole steps), plus a summary of the last 8 omitted messages, one line each. A ten-page collection no longer holds page one by the last request | yes |
 | Context | A follow-up run in the same conversation starts with nothing from the previous run | yes |
 | Limits | A step limit of N allows N minus 1 model calls. The result text is the harness message | yes |

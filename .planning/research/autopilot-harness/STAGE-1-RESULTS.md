@@ -121,3 +121,14 @@ These need a real browser, real providers or both. They are stage 2.
 - **Snapshot refs.** They no longer restart at `e1` on every snapshot, for the old loop and MCP clients too. See the review table.
 - **The MCP snapshot lookup after a reconnect** used to find nothing outside the tests, because snapshots are stored under the session id and were looked up by agent id. It now finds an unfinished one.
 - **`current_url` and `last_action` in the MCP heartbeat** have values under the new loop. Under the old loop they are still always empty.
+
+## What v0.9.99 added to the old loop that the new loop lacks
+
+Recorded 2026-12-11, when main (v0.9.99, #173) was merged into #166. v0.9.99 gave the old loop four things the new loop does not have yet. The new loop stays behind `fsbLoopEngine`, and Chrome runs MCP-only (`CHROME_BUILT_IN_AI = false`), so none of this reaches a user today, but each is needed before the new loop replaces the old one.
+
+- **The second secret scrub.** Both loops call `executeTool`, which scrubs every result for its tab (`autopilotScrubbedResult`). The old loop scrubs the result again for the tab the call started on before it joins the conversation (`_al_scrubSecrets`). The new loop relies on the executor alone.
+- **The vault card tools.** The old loop declares `list_payment_methods` and `fill_payment_method` (`AUTOPILOT_VAULT_TOOLS`), 59 tools in all. The new loop declares the 57 registry tools.
+- **Sign-in on a login page.** `handleStartAutomation` passes `signInOnLoginPage` (`fsbAutopilotSignIn`) to both loops. Only the old loop calls it.
+- **Page recording.** The old loop notes each action's start and end with `FsbPageRecorderHost` and finalizes the recording when the run ends. The new loop records nothing.
+
+v0.9.99 also made the old loop check that the run is still going after each wait, so a stop now holds (see the stage 0 record). The new loop already did.
