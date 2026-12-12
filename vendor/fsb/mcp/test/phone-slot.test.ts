@@ -694,6 +694,50 @@ describe('phone slot entry', { concurrency: false }, () => {
     }
   });
 
+  test('attachAuthenticatedDevice refuses a device with no live binding: closed with 1008, false, sent nothing, and not listed', async () => {
+    const bound = device();
+    const expired = device(mintDeviceId(), Date.now() - 1_000);
+    seed([bound, expired]);
+    const side = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+    await new Promise<void>((resolve) => side.once('listening', () => resolve()));
+    try {
+      await withHub(async (hub) => {
+        const accept = async (): Promise<{ phone: Peer; serverSocket: WebSocket }> => {
+          const accepted = new Promise<WebSocket>((resolve) => side.once('connection', (socket) => resolve(socket)));
+          const client = new WebSocket(`ws://127.0.0.1:${(side.address() as { port: number }).port}`);
+          hub.track(client);
+          const phone = new Peer(client);
+          assert.equal(await phone.opened, true);
+          return { phone, serverSocket: await accepted };
+        };
+        const attach = hub.bridge.attachAuthenticatedDevice.bind(hub.bridge);
+
+        for (const deviceId of [mintDeviceId(), expired.deviceId]) {
+          const { phone, serverSocket } = await accept();
+          assert.equal(attach(serverSocket, { authenticated: true, deviceId }), false, deviceId);
+          assert.equal((await phone.whenClosed()).code, 1008);
+          assert.deepEqual(phone.frames, []);
+          assert.deepEqual(hub.phones(), []);
+        }
+
+        // A binding removed after the listener read it is refused the same way.
+        rewriteDevices(() => []);
+        const removed = await accept();
+        assert.equal(attach(removed.serverSocket, { authenticated: true, deviceId: bound.deviceId }), false);
+        assert.equal((await removed.phone.whenClosed()).code, 1008);
+        assert.deepEqual(hub.phones(), []);
+
+        // A live binding is taken in.
+        rewriteDevices(() => [bound]);
+        const live = await accept();
+        assert.equal(attach(live.serverSocket, { authenticated: true, deviceId: bound.deviceId }), true);
+        assert.deepEqual(hub.phones().map((entry) => entry.installInstanceId), [bound.deviceId]);
+      });
+    } finally {
+      await new Promise<void>((resolve) => side.close(() => resolve()));
+    }
+  });
+
   test('a phone that pairs and authenticates through the Wi-Fi listener is a wifi entry', async () => {
     seed();
     await withHub(async (hub) => {

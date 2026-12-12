@@ -920,7 +920,8 @@ export class WebSocketBridge {
    * socket server.
    *
    * True when the socket now holds a slot. False when it was turned away: it
-   * has then been closed with 1013 and nothing was registered.
+   * has then been closed and nothing was registered. 1008 when the device has
+   * no live binding in the phone pairing file, 1013 when there is no room.
    */
   attachAuthenticatedDevice(
     socket: WsWebSocket,
@@ -935,6 +936,12 @@ export class WebSocketBridge {
     }
     if (identity.link !== undefined && identity.link !== 'usb' && identity.link !== 'wifi') {
       throw new Error('identity link is not usb or wifi');
+    }
+    // The caller's word is not taken for the binding: a device that is not
+    // paired here, or whose pairing has run out, gets no slot and is sent nothing.
+    if (!this._deviceBindingLive(identity.deviceId)) {
+      this._closeDeviceUnauthenticated(socket);
+      return false;
     }
     return this._attachDevice(socket, identity.deviceId, identity.link ?? 'wifi', 'listener');
   }
