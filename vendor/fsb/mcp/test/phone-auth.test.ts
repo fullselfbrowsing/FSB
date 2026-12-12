@@ -851,7 +851,7 @@ describe('the phone state file', { concurrency: false }, () => {
     }
   });
 
-  test('records already in the phone file are kept, and the shared file adds only what is new', () => {
+  test('records already in the phone file are kept, the shared file adds only phones and a cap that are new, and no code', () => {
     fresh();
     const inBoth = device();
     const onlyInPhone = device();
@@ -873,13 +873,17 @@ describe('the phone state file', { concurrency: false }, () => {
       fsbAgentCap: 9,
     }));
 
-    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: true, devices: 2, pairingTokens: 2, agentCap: true });
+    // A phone file that is there may be one a run that was stopped wrote, and
+    // a code spent from it since must not come back: no code is carried into
+    // it. The count is of the shared file's codes that the phone file holds.
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: true, devices: 2, pairingTokens: 1, agentCap: true });
     assert.deepEqual(parsedFile(getPhoneAuthPath()), {
       version: 1,
       devices: [inBoth, onlyInPhone, onlyInShared],
-      pairingTokens: [codeInBoth, codeOnlyInShared],
+      pairingTokens: [codeInBoth],
       fsbAgentCap: 3,
     });
+    assert.equal(readFileSync(getPhoneAuthPath(), 'utf8').includes(codeOnlyInShared.token), false);
     assert.equal(readFileSync(getPhoneAuthPath(), 'utf8').includes(otherSecret), false);
     assert.equal(readFileSync(getBridgeAuthPath(), 'utf8'), `${JSON.stringify(values)}\n`);
 
@@ -1050,6 +1054,66 @@ describe('the phone state file', { concurrency: false }, () => {
     assert.equal(sharedText, `${JSON.stringify(second)}\n`);
     assert.equal(sharedText.includes(first.sessionSecret), false);
     assert.deepEqual(facts(getPhoneAuthPath()), phoneBefore);
+  });
+
+  test('a run stopped between its two writes cannot bring a spent code back, and a code that ran out is not carried', () => {
+    fresh();
+    const paired = device();
+    const spent = code();
+    const ranOut = { ...code(), exp: Date.now() - 1 };
+    writeShared(wide(session(), { devices: [paired], pairingTokens: [spent, ranOut] }));
+
+    // The run is stopped in the gap: the phone file is written, the shared file still holds the codes.
+    assert.throws(() => migratePhoneStateFromBridgeAuth({
+      afterPhoneFileWritten: () => {
+        throw new Error('the process was stopped');
+      },
+    }), /^Error: the process was stopped$/);
+    assert.deepEqual(parsedFile(getPhoneAuthPath()), { version: 1, devices: [paired], pairingTokens: [spent] });
+    assert.equal(readFileSync(getBridgeAuthPath(), 'utf8').includes(spent.token), true);
+
+    // Another process, which had settled, spends the code from the phone file.
+    writeFileSync(
+      getPhoneAuthPath(),
+      `${JSON.stringify({ version: 1, devices: [paired, device()], pairingTokens: [] })}\n`,
+      { encoding: 'utf8', mode: 0o600 },
+    );
+
+    // The next run finishes the move and does not bring the code back.
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: true, devices: 1, pairingTokens: 0, agentCap: false });
+    assert.deepEqual(readPairingTokens(), []);
+    assert.deepEqual(Object.keys(parsedFile(getBridgeAuthPath())), STOCK_KEYS);
+    fresh();
+  });
+
+  test('a shared file that is as it was read and cannot be rewritten is answered once, and the move is not tried again', () => {
+    fresh();
+    const values = session();
+    const text = writeShared(wide(values, { devices: [device()], pairingTokens: [code()] }));
+    const realRename = fs.renameSync;
+    let sharedRewrites = 0;
+    fs.renameSync = ((from: fs.PathLike, to: fs.PathLike): void => {
+      if (String(to) === getBridgeAuthPath()) {
+        sharedRewrites += 1;
+        throw Object.assign(new Error('EACCES: permission denied, rename'), { code: 'EACCES' });
+      }
+      realRename(from, to);
+    }) as typeof fs.renameSync;
+    syncBuiltinESMExports();
+    const lines: string[] = [];
+    try {
+      assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: false, reason: 'shared-file-unwritable' });
+      assert.equal(sharedRewrites, 1);
+      // The start call, which runs the move again only while another writer changes the file.
+      migratePhoneStateAtStart({ stderr: (line) => lines.push(line) });
+      assert.equal(sharedRewrites, 2, 'one run, not three');
+    } finally {
+      fs.renameSync = realRename;
+      syncBuiltinESMExports();
+    }
+    assert.equal(readFileSync(getBridgeAuthPath(), 'utf8'), text);
+    assert.deepEqual(leftoverTempFiles(), []);
+    fresh();
   });
 
   test('a shared file removed while the migration runs is not made again', () => {

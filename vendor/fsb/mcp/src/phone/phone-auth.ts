@@ -82,6 +82,7 @@ export type PhoneMigrationResult =
       | 'phone-file-unreadable'
       | 'phone-file-unwritable'
       | 'phone-file-busy'
+      | 'shared-file-unwritable'
       | 'shared-file-changed';
   };
 
@@ -604,14 +605,22 @@ function isWideSharedState(value: Record<string, unknown>): value is Record<stri
  *
  * The phone file is written first, so a run that stops halfway has lost
  * nothing. What is already in the phone file is kept: a device is added when
- * its id is not there, a code when its token is not there, and the cap when
- * none is stored. The shared file is then written back with upstream's five
- * keys in upstream's order, each value as it was read.
+ * its id is not there, and the cap when none is stored. Pairing codes are
+ * carried only into a phone file that is not there yet, and only codes that
+ * can still be spent: a phone file that is there may be one an earlier run
+ * wrote before it was stopped, and a code spent from it since must not come
+ * back from the shared file. The shared file is then written back with
+ * upstream's five keys in upstream's order, each value as it was read.
  *
  * A shared file that is absent is never made. One that does not validate
  * under the old shape is left byte for byte as it was. One that changed
  * between the read and the rewrite is left as the other writer made it, and
- * the answer says so, so the caller can run the move again.
+ * the answer says so, so the caller can run the move again. One that is still
+ * as it was read and cannot be written is answered shared-file-unwritable,
+ * which is not tried again.
+ *
+ * The counts are of the shared file's phones, and of its pairing codes that
+ * are in the phone file when the run ends.
  *
  * The seam is for tests: it is called in the gap between the two writes.
  */
@@ -642,6 +651,9 @@ export function migratePhoneStateFromBridgeAuth(
   const sharedCap = typeof shared.fsbAgentCap === 'number' ? shared.fsbAgentCap : undefined;
 
   const phonePath = getPhoneAuthPath();
+  const now = Date.now();
+  // The shared file's codes that are in the phone file when the step ends.
+  let codesStored = 0;
   // The phone file is read and merged into under its lock, as every other
   // write of it is.
   let phoneStep: PhoneMigrationResult | null;
@@ -664,7 +676,8 @@ export function migratePhoneStateFromBridgeAuth(
         devices.push(record);
         added = true;
       }
-      for (const record of sharedTokens) {
+      const carried = phoneRead.kind === 'absent' ? sharedTokens.filter((record) => record.exp >= now) : [];
+      for (const record of carried) {
         if (pairingTokens.some((entry) => entry.token === record.token)) continue;
         pairingTokens.push(record);
         added = true;
@@ -677,18 +690,22 @@ export function migratePhoneStateFromBridgeAuth(
 
       // Nothing new means nothing to write, so a run that is tried again does
       // not rewrite the phone file.
+      let final = stored;
       if (added) {
         try {
-          writePhoneFile(phonePath, {
+          final = writePhoneFile(phonePath, {
             version: 1,
             devices,
             pairingTokens,
             ...(fsbAgentCap !== undefined ? { fsbAgentCap } : {}),
-          }, Date.now());
+          }, now);
         } catch {
           return { moved: false, reason: 'phone-file-unwritable' };
         }
       }
+      codesStored = sharedTokens.filter((record) => (
+        final.pairingTokens.some((entry) => entry.token === record.token)
+      )).length;
       return null;
     });
   } catch (error) {
@@ -714,13 +731,18 @@ export function migratePhoneStateFromBridgeAuth(
   try {
     writePrivateFile(sharedPath, `${JSON.stringify(session)}\n`, true);
   } catch {
-    return changed;
+    // A file another writer changed is that writer's. One that is still as it
+    // was read could not be written: that is not tried again in this process.
+    const after = readRegularFile(sharedPath);
+    return after.kind === 'text' && after.text === first.text
+      ? { moved: false, reason: 'shared-file-unwritable' }
+      : changed;
   }
 
   return {
     moved: true,
     devices: sharedDevices.length,
-    pairingTokens: sharedTokens.length,
+    pairingTokens: codesStored,
     agentCap: sharedCap !== undefined,
   };
 }
