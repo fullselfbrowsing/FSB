@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import type { Server } from 'node:http';
 import { describe, test } from 'node:test';
 import WebSocket, { WebSocketServer } from 'ws';
+import { sendAgentScopedBridgeMessage } from '../src/agent-bridge.js';
 import { AgentScope } from '../src/agent-scope.js';
 import { FSB_EXT_PROTOCOL, resetBridgePairing } from '../src/bridge-auth.js';
 import { bridgeDisconnectReason, WebSocketBridge, type WebSocketBridgeOptions } from '../src/bridge.js';
@@ -468,11 +469,17 @@ describe('a phone at the hub, reached through a relay', { concurrency: false }, 
       const hub = await stage.hub();
       const phone = await stage.usbPhone(hub, record);
       const relay = await stage.relayOf(hub);
+      // The hub carries a frame only for an agent that holds a place against the phone.
+      const agentId = mintAgentId();
+      await relay.sendAndWait(
+        { type: 'agent:register', payload: { agentId }, browser: keyFor(record) },
+        { timeout: 2_000 },
+      );
 
       const call = relay.sendAndWait(
         {
           type: 'mcp:fill-credential',
-          payload: { credential_id: CREDENTIAL_ID, ref: 'e12', agentId: 'agent-1', recordingCallId: 'call-1' },
+          payload: { credential_id: CREDENTIAL_ID, ref: 'e12', agentId, recordingCallId: 'call-1' },
           browser: keyFor(record),
         },
         { timeout: 2_000 },
@@ -1494,5 +1501,264 @@ describe('a phone this process holds itself, in every mode', { concurrency: fals
         assert.equal(bridge.isConnected, false);
       }
     });
+  });
+});
+
+/** What a frame is answered with when the agent it names holds no place against the phone. */
+const NOT_REGISTERED = {
+  success: false,
+  error: 'AGENT_NOT_REGISTERED',
+  errorCode: 'AGENT_NOT_REGISTERED',
+  code: 'AGENT_NOT_REGISTERED',
+};
+
+/** One call of a session's own, as a tool handler makes it, to the browser it names. */
+function callAs(bridge: WebSocketBridge, session: AgentScope, browser: string): Promise<Frame> {
+  const call = sendAgentScopedBridgeMessage(bridge, session, 'mcp:get-tabs', {}, { browser, timeout: 2_000 });
+  call.catch(() => {});
+  return call;
+}
+
+/** The phone's socket closes and the same device comes back on a new one. Every place against it is given back first. */
+async function comeBack(stage: Stage, hub: WebSocketBridge, phone: Peer, record: DeviceRecord): Promise<Peer> {
+  phone.socket.close();
+  await phone.whenClosed();
+  assert.equal(await until(() => claimedAgentIds().length === 0), true, 'the closed slot gave its places back');
+  assert.equal(await until(() => !hub.isConnectedTo(keyFor(record))), true);
+  return stage.usbPhone(hub, record);
+}
+
+describe('an agent\'s place against a phone', { concurrency: false }, () => {
+  test('a frame from an agent that holds no place is answered AGENT_NOT_REGISTERED, here and to a relay, and the phone is sent nothing', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const first = await stage.usbPhone(hub, record);
+      const relay = await stage.relayOf(hub);
+      const key = keyFor(record);
+      const [local, remote] = [mintAgentId(), mintAgentId()];
+      await hub.sendAndWait({ type: 'agent:register', payload: { agentId: local }, browser: key }, { timeout: 2_000 });
+      await relay.sendAndWait({ type: 'agent:register', payload: { agentId: remote }, browser: key }, { timeout: 2_000 });
+      assert.deepEqual(claimedAgentIds().sort(), [local, remote].sort());
+
+      const phone = await comeBack(stage, hub, first, record);
+      assert.equal(await until(() => relay.isConnectedTo(key)), true);
+
+      // Both ids were registered against the socket that closed. Neither holds a place now.
+      const here = await hub.sendAndWait(
+        { type: 'mcp:get-tabs', payload: { agentId: local }, browser: key },
+        { timeout: 2_000 },
+      );
+      assert.deepEqual(here, NOT_REGISTERED);
+      const there = await relay.sendAndWait(
+        { type: 'mcp:get-tabs', payload: { agentId: remote }, browser: key },
+        { timeout: 2_000 },
+      );
+      assert.deepEqual(there, NOT_REGISTERED);
+      // An id that never registered anywhere is answered the same.
+      assert.deepEqual(
+        await relay.sendAndWait(
+          { type: 'mcp:execute-action', payload: { tool: 'click', params: {}, agentId: mintAgentId() }, browser: key },
+          { timeout: 2_000 },
+        ),
+        NOT_REGISTERED,
+      );
+
+      await phone.settle();
+      assert.deepEqual(phone.frames, []);
+      assert.deepEqual(claimedAgentIds(), []);
+      assert.equal(hub.isIdle(), true);
+      assert.equal(relay.isIdle(), true);
+    });
+  });
+
+  test('after a phone comes back a session\'s next call registers again and is carried under its new identity', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const first = await stage.usbPhone(hub, record);
+      const relay = await stage.relayOf(hub);
+      const key = keyFor(record);
+      const session = new AgentScope({ environment: {} });
+
+      const before = callAs(relay, session, key);
+      const carried = await first.answer('mcp:get-tabs', { success: true, windows: [] });
+      assert.equal((await before).success, true);
+      const stale = (carried.payload as Frame).agentId as string;
+      assert.deepEqual(claimedAgentIds(), [stale]);
+
+      const phone = await comeBack(stage, hub, first, record);
+      assert.equal(await until(() => relay.isConnectedTo(key)), true);
+
+      const after = callAs(relay, session, key);
+      const again = await phone.answer('mcp:get-tabs', { success: true, windows: [] });
+      assert.equal((await after).success, true);
+      const fresh = (again.payload as Frame).agentId as string;
+      assert.notEqual(fresh, stale);
+      assert.deepEqual(claimedAgentIds(), [fresh]);
+      // The frame under the old identity was never written to the phone.
+      await phone.settle();
+      assert.equal(phone.received('mcp:get-tabs').length, 1);
+    });
+  });
+
+  test('with a cap of one, a session from before the phone came back cannot drive it beside the session that holds the place', async () => {
+    const record = device();
+    seed([record], 1);
+    try {
+      await onStage(async (stage) => {
+        const hub = await stage.hub();
+        const first = await stage.usbPhone(hub, record);
+        const relay = await stage.relayOf(hub);
+        const key = keyFor(record);
+        const [early, late] = [new AgentScope({ environment: {} }), new AgentScope({ environment: {} })];
+
+        const before = callAs(relay, early, key);
+        await first.answer('mcp:get-tabs', { success: true, windows: [] });
+        assert.equal((await before).success, true);
+
+        const phone = await comeBack(stage, hub, first, record);
+        assert.equal(await until(() => relay.isConnectedTo(key)), true);
+
+        // Another session takes the one place there is.
+        const holder = callAs(hub, late, key);
+        const held = await phone.answer('mcp:get-tabs', { success: true, windows: [] });
+        assert.equal((await holder).success, true);
+        const holderId = (held.payload as Frame).agentId as string;
+        assert.deepEqual(claimedAgentIds(), [holderId]);
+
+        // The first session still has the id it was given before. Its call is
+        // not carried under it, and its registration is refused by the cap.
+        await assert.rejects(callAs(relay, early, key), /AGENT_CAP_REACHED/);
+        await phone.settle();
+        assert.equal(phone.received('mcp:get-tabs').length, 1);
+        assert.deepEqual(claimedAgentIds(), [holderId]);
+      });
+    } finally {
+      setAgentCap(8);
+    }
+  });
+
+  test('the places a relay\'s sessions hold are given back when that relay goes away, and the phone stays', async () => {
+    const record = device();
+    seed([record], 3);
+    try {
+      await onStage(async (stage) => {
+        const hub = await stage.hub();
+        const phone = await stage.usbPhone(hub, record);
+        const relay = await stage.relayOf(hub);
+        const key = keyFor(record);
+
+        const own = mintAgentId();
+        await hub.sendAndWait({ type: 'agent:register', payload: { agentId: own }, browser: key }, { timeout: 2_000 });
+        const scoped = await new AgentScope({ environment: {} }).forBrowser(key).ensure(relay);
+        const named = mintAgentId();
+        await relay.sendAndWait({ type: 'agent:register', payload: { agentId: named }, browser: key }, { timeout: 2_000 });
+        assert.deepEqual(claimedAgentIds().sort(), [own, scoped, named].sort());
+
+        // The cap is full, and nobody has been quiet for long.
+        const full = await stage.relayOf(hub);
+        const refused = await full.sendAndWait(
+          { type: 'agent:register', payload: { agentId: mintAgentId() }, browser: key },
+          { timeout: 2_000 },
+        );
+        assert.equal(refused.errorCode, 'AGENT_CAP_REACHED');
+
+        relay.disconnect();
+        assert.equal(await until(() => claimedAgentIds().length === 1), true, 'the relay\'s two places were given back');
+        // The hub's own session keeps its place, and the phone its socket.
+        assert.deepEqual(claimedAgentIds(), [own]);
+        assert.equal(hub.isConnectedTo(key), true);
+        assert.equal(phone.socket.readyState, WebSocket.OPEN);
+
+        // A relay that joins now finds room.
+        const newcomer = mintAgentId();
+        assert.deepEqual(
+          await full.sendAndWait({ type: 'agent:register', payload: { agentId: newcomer }, browser: key }, { timeout: 2_000 }),
+          { success: true, agentId: newcomer, agentIdShort: newcomer.slice(0, 8) },
+        );
+        assert.deepEqual(claimedAgentIds().sort(), [own, newcomer].sort());
+
+        await phone.settle();
+        assert.deepEqual(phone.frames, []);
+      });
+    } finally {
+      setAgentCap(8);
+    }
+  });
+
+  test('when the cap is reached an agent that has long sent nothing gives its place to a newcomer and is told so on its next call', async () => {
+    const record = device();
+    seed([record], 1);
+    try {
+      await onStage(async (stage) => {
+        const hub = await stage.hub({ phoneAgentIdleMs: 400 });
+        const phone = await stage.usbPhone(hub, record);
+        const key = keyFor(record);
+
+        const quiet = mintAgentId();
+        await hub.sendAndWait({ type: 'agent:register', payload: { agentId: quiet }, browser: key }, { timeout: 2_000 });
+        const used = hub.sendAndWait({ type: 'mcp:get-tabs', payload: { agentId: quiet }, browser: key }, { timeout: 2_000 });
+        used.catch(() => {});
+        await phone.answer('mcp:get-tabs', { success: true });
+        assert.deepEqual(await used, { success: true });
+        assert.deepEqual(claimedAgentIds(), [quiet]);
+
+        await delay(450);
+
+        const newcomer = mintAgentId();
+        assert.deepEqual(
+          await hub.sendAndWait({ type: 'agent:register', payload: { agentId: newcomer }, browser: key }, { timeout: 2_000 }),
+          { success: true, agentId: newcomer, agentIdShort: newcomer.slice(0, 8) },
+        );
+        assert.deepEqual(claimedAgentIds(), [newcomer]);
+
+        // The newcomer registered a moment ago. It is not idle, so the cap holds against a third.
+        await assert.rejects(
+          hub.sendAndWait({ type: 'agent:register', payload: { agentId: mintAgentId() }, browser: key }, { timeout: 2_000 }),
+          /AGENT_CAP_REACHED/,
+        );
+
+        // The agent that lost its place is told so, and its frame is not carried.
+        assert.deepEqual(
+          await hub.sendAndWait({ type: 'mcp:get-tabs', payload: { agentId: quiet }, browser: key }, { timeout: 2_000 }),
+          NOT_REGISTERED,
+        );
+        await phone.settle();
+        assert.equal(phone.received('mcp:get-tabs').length, 1);
+        assert.deepEqual(claimedAgentIds(), [newcomer]);
+      });
+    } finally {
+      setAgentCap(8);
+    }
+  });
+
+  test('an agent that is quiet keeps its place while the cap has room', async () => {
+    const record = device();
+    seed([record], 2);
+    try {
+      await onStage(async (stage) => {
+        const hub = await stage.hub({ phoneAgentIdleMs: 20 });
+        const phone = await stage.usbPhone(hub, record);
+        const key = keyFor(record);
+
+        const quiet = mintAgentId();
+        await hub.sendAndWait({ type: 'agent:register', payload: { agentId: quiet }, browser: key }, { timeout: 2_000 });
+        await delay(60);
+        const second = mintAgentId();
+        await hub.sendAndWait({ type: 'agent:register', payload: { agentId: second }, browser: key }, { timeout: 2_000 });
+        assert.deepEqual(claimedAgentIds().sort(), [quiet, second].sort());
+
+        const call = hub.sendAndWait({ type: 'mcp:get-tabs', payload: { agentId: quiet }, browser: key }, { timeout: 2_000 });
+        call.catch(() => {});
+        const frame = await phone.answer('mcp:get-tabs', { success: true });
+        assert.equal((frame.payload as Frame).agentId, quiet);
+        assert.deepEqual(await call, { success: true });
+      });
+    } finally {
+      setAgentCap(8);
+    }
   });
 });

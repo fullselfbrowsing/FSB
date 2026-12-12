@@ -101,6 +101,10 @@ export interface BridgeOptions {
   // How long a browser that was turned away for any reason but the pin stays
   // listed after its last try. Tests shorten it.
   browserRefusalTtlMs?: number;
+  // A phone only: how long an agent registered against a phone may send it
+  // nothing before its place under the agent cap may be given to a newcomer
+  // that the cap would otherwise refuse. Tests shorten it.
+  phoneAgentIdleMs?: number;
   allowedBrowserOrigins?: string[];
   capabilities?: BridgeCapability[];
   handleExtRequest?: ExtRequestHandler;

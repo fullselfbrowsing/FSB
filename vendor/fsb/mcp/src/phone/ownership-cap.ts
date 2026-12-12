@@ -3,6 +3,14 @@ import { readAgentCap, writeAgentCap } from './phone-auth.js';
 const DEFAULT_CAP = 8;
 const MIN_CAP = 1;
 const MAX_CAP = 64;
+/**
+ * How long an agent may send a phone nothing before its place under the cap
+ * may be given to a newcomer the cap would otherwise refuse. It is longer
+ * than the longest call a phone serves, so an agent with a call in flight is
+ * never counted as gone. An agent that lost its place this way is told so on
+ * its next call and registers again.
+ */
+export const AGENT_IDLE_RELEASE_MS = 10 * 60_000;
 const claimed = new Set<string>();
 
 export type ClaimResult =

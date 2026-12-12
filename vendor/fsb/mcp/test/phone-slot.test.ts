@@ -1627,6 +1627,9 @@ describe('sends to a phone', { concurrency: false }, () => {
     await withHub(async (hub) => {
       const phone = await hub.attach(record);
       const key = keyOf(hub, record);
+      // A frame is carried only for an agent that holds a place against the phone.
+      const agentId = mintAgentId();
+      await hub.bridge.sendAndWait({ type: 'agent:register', payload: { agentId }, browser: key }, { timeout: 2_000 });
 
       const call = hub.bridge.sendAndWait(
         {
@@ -1634,7 +1637,7 @@ describe('sends to a phone', { concurrency: false }, () => {
           payload: {
             credential_id: CREDENTIAL_ID,
             ref: 'e12',
-            agentId: 'agent-1',
+            agentId,
             recordingCallId: 'call-1',
             connectionId: 'connection-1',
           },
@@ -1658,7 +1661,10 @@ describe('sends to a phone', { concurrency: false }, () => {
     await withHub(async (hub) => {
       const phone = await hub.attach(record);
       const key = keyOf(hub, record);
-      const payload = { tool: 'click', params: { selector: 'e5' }, agentId: 'agent-1', recordingCallId: 'call-1' };
+      // A frame is carried only for an agent that holds a place against the phone.
+      const agentId = mintAgentId();
+      await hub.bridge.sendAndWait({ type: 'agent:register', payload: { agentId }, browser: key }, { timeout: 2_000 });
+      const payload = { tool: 'click', params: { selector: 'e5' }, agentId, recordingCallId: 'call-1' };
 
       const call = hub.bridge.sendAndWait(
         { type: 'mcp:execute-action', payload, browser: key },
@@ -1667,7 +1673,7 @@ describe('sends to a phone', { concurrency: false }, () => {
       call.catch(() => {});
       const frame = await phone.take((candidate) => candidate.type === 'mcp:execute-action');
       assert.deepEqual(frame.payload, payload);
-      assert.equal((frame.payload as Frame).agentId, 'agent-1');
+      assert.equal((frame.payload as Frame).agentId, agentId);
 
       phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true } });
       assert.deepEqual(await call, { success: true });
