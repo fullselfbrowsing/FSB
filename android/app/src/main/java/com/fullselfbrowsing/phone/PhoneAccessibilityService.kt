@@ -142,7 +142,8 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.actionHandler = ::dispatchAction
             client.perceptionHandler = { raw -> dispatchPerception(raw) }
             client.phoneToolHandler = { raw ->
-                vault.handle(raw) ?: capabilities.handle(raw) ?: recording.handle(raw) ?: dispatchObservation(raw)
+                diagnostics(raw) ?: vault.handle(raw) ?: capabilities.handle(raw) ?: recording.handle(raw)
+                    ?: dispatchObservation(raw)
             }
             client.privateSurfaceVisible = {
                 deviceUiVisible() || capabilities.busy || recording.busy || approvedAction != null
@@ -646,6 +647,25 @@ class PhoneAccessibilityService : AccessibilityService() {
         val launchable = catalog.list().filter { it.packageName != packageName && !NoGoList.refuses(it.packageName) }
             .map { mapOf("package" to it.packageName, "title" to DataMark.wrap(secrets.redactVault(it.label))) }
         return HandleResult(true, null, mapOf("tabs" to tabs, "launchableApps" to launchable))
+    }
+
+    /** Answers the server's question about this phone. Nothing from a window's content leaves here. */
+    private fun diagnostics(raw: String): HandleResult? {
+        if (EnvelopeCodec.field(raw, "type") != Diagnostics.TYPE) return null
+        if (recordingBlocked()) return HandleResult(false, "observation_unavailable")
+        val foreground = foregroundInfo()
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
+        return HandleResult(
+            true,
+            null,
+            Diagnostics.payload(
+                model = Build.MODEL.orEmpty(),
+                appVersion = version,
+                foregroundPackage = foreground.packageName,
+                foregroundLabel = secrets.redactVault(foreground.label),
+                windowCount = appWindows().size,
+            ),
+        )
     }
 
     private fun packageForWindow(id: Int): String? {

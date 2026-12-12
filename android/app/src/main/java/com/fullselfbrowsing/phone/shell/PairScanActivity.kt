@@ -89,7 +89,8 @@ class PairScanActivity : ComponentActivity() {
                             else requestCamera()
                         }
                     }
-                    Panel { Text("IN YOUR TERMINAL", fontFamily = mono); Text("fsb-mcp-server --phone", fontFamily = mono)
+                    Panel { Text("IN YOUR TERMINAL", fontFamily = mono); Text("fsb-mcp-server pair --phone", fontFamily = mono)
+                        Text("Or ask your agent to pair a phone.")
                         Text("The code expires in about 60 seconds.") }
                     Secondary("Cancel") { finish() }
                 }

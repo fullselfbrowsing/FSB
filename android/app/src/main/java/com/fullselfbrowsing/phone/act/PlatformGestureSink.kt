@@ -185,6 +185,10 @@ class PlatformGestureSink(
         didPerform = !surfaceProtected() && service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
     }
 
+    private fun recents() {
+        didPerform = !surfaceProtected() && service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
+    }
+
     override fun openUrl(url: String) {
         val parsed = try {
             Uri.parse(url)
@@ -238,6 +242,10 @@ class PlatformGestureSink(
             }
             "home", "keycode_home" -> {
                 home()
+                didPerform
+            }
+            "recents", "keycode_app_switch" -> {
+                recents()
                 didPerform
             }
             "dpad_down", "dpad_right" -> performOn(armedRef) { node ->
