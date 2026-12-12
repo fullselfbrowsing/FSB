@@ -1,8 +1,9 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname } from 'node:path';
+import fs, { existsSync, readFileSync, statSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
@@ -11,8 +12,14 @@ import { WebSocketBridge } from '../src/bridge.js';
 import { browserKeyCandidates } from '../src/browser-routing.js';
 import { listLanAddresses, pickLanAddress, resolveLanAddress } from '../src/phone/lan-address.js';
 import { getLanIdentityPath } from '../src/phone/lan-identity.js';
-import { consumePairingToken, dialServedBy, issuePairingToken, renderTerminal } from '../src/phone/pair-qr.js';
-import { phoneFile, storedCodes, storedDevices } from './phone-state.js';
+import {
+  consumePairingToken,
+  dialServedBy,
+  issuePairingToken,
+  renderTerminal,
+  voidPairingToken,
+} from '../src/phone/pair-qr.js';
+import { phoneFile, phoneFilePath, seedPhoneState, storedCodes, storedDevices } from './phone-state.js';
 
 const NOW = 1_700_000_000_000;
 const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
@@ -375,6 +382,50 @@ describe('pair qr', { concurrency: false }, () => {
     // The cable listener serves a cable code as the hub port does.
     const second = issuePairingToken({ now: NOW, dial: 'ws://127.0.0.1:7225' });
     assert.equal(consumePairingToken({ token: second.token, now: NOW, transport: 'cable' }).ok, true);
+  });
+
+  test('a code issued while another code is spent or cancelled is kept, and the one spent does not come back', () => {
+    const CABLE = 'ws://127.0.0.1:7225';
+    const lock = join(dirname(phoneFilePath()), 'phone-auth.lock');
+    const operations: Array<[string, (token: string) => void]> = [
+      ['spent', (token) => {
+        assert.equal(consumePairingToken({ token, now: NOW + 1_000, transport: 'hub' }).ok, true);
+      }],
+      ['spent after it ran out', (token) => {
+        assert.equal(consumePairingToken({ token, now: NOW + 120_000, transport: 'hub' }).ok, false);
+      }],
+      ['cancelled', (token) => voidPairingToken(token)],
+    ];
+    for (const [what, operation] of operations) {
+      seedPhoneState([]);
+      const spent = issuePairingToken({ now: NOW, dial: CABLE }).token;
+      let issued: string | null = null;
+
+      // Another writer issues a code just before this one takes the lock:
+      // after anything it read outside the lock, and before what it writes.
+      const realOpen = fs.openSync;
+      fs.openSync = ((...args: Parameters<typeof fs.openSync>): number => {
+        if (issued === null && String(args[0]) === lock) {
+          issued = '';
+          issued = issuePairingToken({ now: NOW, dial: CABLE }).token;
+        }
+        return realOpen(...args);
+      }) as typeof fs.openSync;
+      syncBuiltinESMExports();
+      try {
+        operation(spent);
+      } finally {
+        fs.openSync = realOpen;
+        syncBuiltinESMExports();
+      }
+
+      assert.ok(issued, `the other writer ran while the code was ${what}`);
+      const tokens = storedCodes().map((entry) => entry.token);
+      assert.ok(tokens.includes(issued as string), `the code issued meanwhile is kept when another is ${what}`);
+      assert.equal(tokens.includes(spent), false, `the code ${what} stays out of the list`);
+      assert.equal(existsSync(lock), false);
+    }
+    seedPhoneState([]);
   });
 
   test('a cable code is a dial of this computer\'s loopback and nothing else', () => {

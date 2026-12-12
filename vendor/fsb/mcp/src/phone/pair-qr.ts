@@ -4,7 +4,6 @@ import { mintDeviceId, mintDeviceSecret } from './device-session.js';
 import {
   readPairingTokens,
   updatePhoneAuthState,
-  type DeviceRecord,
   type PairingTokenRecord,
 } from './phone-auth.js';
 
@@ -86,22 +85,19 @@ function announceConsumed(token: string): void {
   }
 }
 
-/**
- * Stores the code list in the phone pairing file, and one more binding when a
- * phone has just paired, in the same write. Every other field of the file is
- * kept. The browser pairing session is in another file and is not touched.
- */
-function persist(tokens: PairingTokenRecord[], paired?: DeviceRecord): void {
-  updatePhoneAuthState((state) => ({
-    ...state,
-    pairingTokens: tokens,
-    ...(paired ? { devices: [...state.devices, paired] } : {}),
-  }));
+// Every change to the code list is made inside updatePhoneAuthState, to the
+// list it has just read under the file's lock, so a code another process
+// issued or spent in the meantime is neither lost nor brought back. Every
+// other field of the file is kept. The browser pairing session is in another
+// file and is not touched.
+
+/** Whether a code is stored. Asked before the lock is taken, so a code that is not there writes nothing. */
+function isStored(token: string): boolean {
+  return readPairingTokens().some((entry) => entry.token === token);
 }
 
-/** The codes the phone pairing file holds. A code whose file is lost is gone. */
-function loadTokens(): PairingTokenRecord[] {
-  return readPairingTokens();
+function withoutToken(tokens: PairingTokenRecord[], token: string): PairingTokenRecord[] {
+  return tokens.filter((entry) => entry.token !== token);
 }
 
 export function issuePairingToken(input: {
@@ -119,12 +115,10 @@ export function issuePairingToken(input: {
     dial: input.dial,
     ...(input.fp ? { fp: input.fp } : {}),
   };
-  const tokens = loadTokens();
   // The stored record keeps exactly token, exp, and dial. The purpose and the
   // fingerprint travel in the QR only.
-  const record = { token, exp: payload.exp, dial: payload.dial };
-  tokens.push(record);
-  persist(tokens);
+  const record: PairingTokenRecord = { token, exp: payload.exp, dial: payload.dial };
+  updatePhoneAuthState((state) => ({ ...state, pairingTokens: [...state.pairingTokens, record] }));
   return payload;
 }
 
@@ -138,24 +132,24 @@ export function consumePairingToken(input: {
    */
   transport: PairingTransport;
 }): ConsumeResult {
-  const tokens = loadTokens();
-  const index = tokens.findIndex((entry) => entry.token === input.token);
-  if (index === -1) return { ok: false };
-  const entry = tokens[index];
-  if (!dialServedBy(entry.dial, input.transport)) return { ok: false };
-  tokens.splice(index, 1);
-  if (input.now > entry.exp) {
-    persist(tokens);
-    announceConsumed(entry.token);
-    return { ok: false };
-  }
-  const deviceId = mintDeviceId();
-  const secret = mintDeviceSecret();
-  const expiresAt = input.now + SIXTY_DAYS_MS;
-  // The code leaves the list and the binding joins it in one write.
-  persist(tokens, { deviceId, secret, expiresAt });
-  announceConsumed(entry.token);
-  return { ok: true, deviceId, secret, expiresAt };
+  if (!isStored(input.token)) return { ok: false };
+  let result: ConsumeResult = { ok: false };
+  let spent = false;
+  // Decided again on the list read under the lock: another process may have
+  // spent or cancelled the code since it was asked about.
+  updatePhoneAuthState((state) => {
+    const entry = state.pairingTokens.find((candidate) => candidate.token === input.token);
+    if (!entry || !dialServedBy(entry.dial, input.transport)) return null;
+    spent = true;
+    const pairingTokens = withoutToken(state.pairingTokens, input.token);
+    if (input.now > entry.exp) return { ...state, pairingTokens };
+    const paired = { deviceId: mintDeviceId(), secret: mintDeviceSecret(), expiresAt: input.now + SIXTY_DAYS_MS };
+    result = { ok: true, ...paired };
+    // The code leaves the list and the binding joins it in one write.
+    return { ...state, pairingTokens, devices: [...state.devices, paired] };
+  });
+  if (spent) announceConsumed(input.token);
+  return result;
 }
 
 /**
@@ -164,11 +158,12 @@ export function consumePairingToken(input: {
  * stored is left alone and nothing is written.
  */
 export function voidPairingToken(token: string): void {
-  const tokens = loadTokens();
-  const index = tokens.findIndex((entry) => entry.token === token);
-  if (index === -1) return;
-  tokens.splice(index, 1);
-  persist(tokens);
+  if (!isStored(token)) return;
+  updatePhoneAuthState((state) => (
+    state.pairingTokens.some((entry) => entry.token === token)
+      ? { ...state, pairingTokens: withoutToken(state.pairingTokens, token) }
+      : null
+  ));
 }
 
 /** The text a pairing QR carries. The terminal code and the image encode this same string. */

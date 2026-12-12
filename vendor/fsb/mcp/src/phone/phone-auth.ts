@@ -81,6 +81,7 @@ export type PhoneMigrationResult =
       | 'shared-file-invalid'
       | 'phone-file-unreadable'
       | 'phone-file-unwritable'
+      | 'phone-file-busy'
       | 'shared-file-changed';
   };
 
@@ -91,6 +92,23 @@ export type PhoneMigrationResult =
  */
 export const PHONE_FILE_UNREADABLE =
   'The phone pairing file ~/.fsb/phone-auth.json is there and this build cannot read it, so it was left as it is and nothing was written';
+
+/**
+ * What a write says when another process held the phone file's lock for as
+ * long as a write waits. Nothing was written, and the caller may try again.
+ */
+export const PHONE_FILE_BUSY =
+  'The phone pairing file ~/.fsb/phone-auth.json is being changed by another FSB process, so nothing was written. Try again in a moment';
+
+// Every read-change-write of the phone file holds ~/.fsb/phone-auth.lock,
+// made with an exclusive create. Several processes write the file: each stdio
+// server, a serve process, pair --phone, and install --phone. A write waits a
+// short while for another to finish, and a lock older than a write could ever
+// take was left by a process that stopped, and is removed.
+const LOCK_NAME = 'phone-auth.lock';
+const LOCK_WAIT_MS = 500;
+const LOCK_RETRY_MS = 10;
+const LOCK_STALE_MS = 5_000;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -308,6 +326,71 @@ function stateToChange(path: string): PhoneAuthState {
   throw new Error(PHONE_FILE_UNREADABLE);
 }
 
+/** Blocks this thread for `ms`. The writes are synchronous, and so is their wait for the lock. */
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/** Removes a lock left by a process that stopped. True when there is no lock there now. */
+function clearStaleLock(lockPath: string): boolean {
+  let lock;
+  try {
+    lock = lstatSync(lockPath);
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT';
+  }
+  if (Date.now() - lock.mtimeMs < LOCK_STALE_MS) return false;
+  try {
+    unlinkSync(lockPath);
+  } catch {
+    // Another waiter removed it first.
+  }
+  return true;
+}
+
+/**
+ * Runs `step` holding the phone file's lock, and removes the lock when the
+ * step returns or throws. The lock is made in the private directory only:
+ * never through a link, and a link or a non-directory at ~/.fsb is refused.
+ * A lock held by another process is waited on for a short while and then
+ * refused with PHONE_FILE_BUSY.
+ */
+function withPhoneFileLock<T>(path: string, step: () => T): T {
+  const directory = dirname(path);
+  mkdirSync(directory, { recursive: true, mode: DIRECTORY_MODE });
+  const directoryStat = lstatSync(directory);
+  if (directoryStat.isSymbolicLink() || !directoryStat.isDirectory()) {
+    throw new Error('Pairing state directory is unavailable');
+  }
+  const lockPath = join(directory, LOCK_NAME);
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    try {
+      closeSync(openSync(
+        lockPath,
+        constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | constants.O_NOFOLLOW,
+        FILE_MODE,
+      ));
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw new Error('Pairing state lock is unavailable');
+    }
+    if (clearStaleLock(lockPath)) continue;
+    if (Date.now() >= deadline) throw new Error(PHONE_FILE_BUSY);
+    sleepSync(LOCK_RETRY_MS);
+  }
+  try {
+    return step();
+  } finally {
+    try {
+      unlinkSync(lockPath);
+    } catch {
+      // Nothing more can be done about a lock that cannot be removed: it is
+      // stale after LOCK_STALE_MS and the next writer removes it.
+    }
+  }
+}
+
 function writePhoneFile(path: string, state: PhoneAuthState): void {
   if (!isPhoneAuthState(state)) {
     // The message names no value from the state it was given.
@@ -345,21 +428,30 @@ export function readPhoneAuthState(): PhoneAuthState {
 export function savePhoneAuthState(state: PhoneAuthState): void {
   migrateOnce();
   const path = getPhoneAuthPath();
-  stateToChange(path);
-  writePhoneFile(path, state);
+  withPhoneFileLock(path, () => {
+    stateToChange(path);
+    writePhoneFile(path, state);
+  });
 }
 
 /**
  * Reads the phone file, applies the change, saves the result, and returns
- * what it saved. A file that is there and that this build cannot read is
- * refused: the change is not applied and nothing is written.
+ * what it saved, all while holding the file's lock, so the change is made to
+ * what the file holds and no other process writes in between. A change that
+ * returns null writes nothing, and the state read is returned. A file that is
+ * there and that this build cannot read is refused: the change is not applied
+ * and nothing is written.
  */
-export function updatePhoneAuthState(change: (state: PhoneAuthState) => PhoneAuthState): PhoneAuthState {
+export function updatePhoneAuthState(change: (state: PhoneAuthState) => PhoneAuthState | null): PhoneAuthState {
   migrateOnce();
   const path = getPhoneAuthPath();
-  const next = change(stateToChange(path));
-  writePhoneFile(path, next);
-  return next;
+  return withPhoneFileLock(path, () => {
+    const current = stateToChange(path);
+    const next = change(current);
+    if (next === null) return current;
+    writePhoneFile(path, next);
+    return next;
+  });
 }
 
 /** A phone's stored binding, or null when it was never paired or has been removed. */
@@ -520,47 +612,60 @@ export function migratePhoneStateFromBridgeAuth(
   const sharedCap = typeof shared.fsbAgentCap === 'number' ? shared.fsbAgentCap : undefined;
 
   const phonePath = getPhoneAuthPath();
-  // A phone file this build cannot read is not merged into from nothing: both
-  // files are left as they are, and the phone keys stay in the shared file. A
-  // link or a directory there is refused as the write would refuse it.
-  const phoneRead = readPhoneFile(phonePath);
-  if (phoneRead.kind === 'unusable') {
-    return { moved: false, reason: phoneRead.notAFile ? 'phone-file-unwritable' : 'phone-file-unreadable' };
-  }
-  const stored = readableState(phoneRead);
-  const devices = [...stored.devices];
-  const pairingTokens = [...stored.pairingTokens];
-  let added = false;
-  for (const record of sharedDevices) {
-    if (devices.some((entry) => entry.deviceId === record.deviceId)) continue;
-    devices.push(record);
-    added = true;
-  }
-  for (const record of sharedTokens) {
-    if (pairingTokens.some((entry) => entry.token === record.token)) continue;
-    pairingTokens.push(record);
-    added = true;
-  }
-  let fsbAgentCap = stored.fsbAgentCap;
-  if (fsbAgentCap === undefined && sharedCap !== undefined) {
-    fsbAgentCap = sharedCap;
-    added = true;
-  }
+  // The phone file is read and merged into under its lock, as every other
+  // write of it is.
+  let phoneStep: PhoneMigrationResult | null;
+  try {
+    phoneStep = withPhoneFileLock(phonePath, (): PhoneMigrationResult | null => {
+      // A phone file this build cannot read is not merged into from nothing:
+      // both files are left as they are, and the phone keys stay in the
+      // shared file. A link or a directory there is refused as the write
+      // would refuse it.
+      const phoneRead = readPhoneFile(phonePath);
+      if (phoneRead.kind === 'unusable') {
+        return { moved: false, reason: phoneRead.notAFile ? 'phone-file-unwritable' : 'phone-file-unreadable' };
+      }
+      const stored = readableState(phoneRead);
+      const devices = [...stored.devices];
+      const pairingTokens = [...stored.pairingTokens];
+      let added = false;
+      for (const record of sharedDevices) {
+        if (devices.some((entry) => entry.deviceId === record.deviceId)) continue;
+        devices.push(record);
+        added = true;
+      }
+      for (const record of sharedTokens) {
+        if (pairingTokens.some((entry) => entry.token === record.token)) continue;
+        pairingTokens.push(record);
+        added = true;
+      }
+      let fsbAgentCap = stored.fsbAgentCap;
+      if (fsbAgentCap === undefined && sharedCap !== undefined) {
+        fsbAgentCap = sharedCap;
+        added = true;
+      }
 
-  // Nothing new means nothing to write, so a run that is tried again does not
-  // rewrite the phone file.
-  if (added) {
-    try {
-      writePhoneFile(phonePath, {
-        version: 1,
-        devices,
-        pairingTokens,
-        ...(fsbAgentCap !== undefined ? { fsbAgentCap } : {}),
-      });
-    } catch {
-      return { moved: false, reason: 'phone-file-unwritable' };
-    }
+      // Nothing new means nothing to write, so a run that is tried again does
+      // not rewrite the phone file.
+      if (added) {
+        try {
+          writePhoneFile(phonePath, {
+            version: 1,
+            devices,
+            pairingTokens,
+            ...(fsbAgentCap !== undefined ? { fsbAgentCap } : {}),
+          });
+        } catch {
+          return { moved: false, reason: 'phone-file-unwritable' };
+        }
+      }
+      return null;
+    });
+  } catch (error) {
+    // A lock another process holds is tried again; a lock that cannot be made is not.
+    return { moved: false, reason: (error as Error).message === PHONE_FILE_BUSY ? 'phone-file-busy' : 'phone-file-unwritable' };
   }
+  if (phoneStep !== null) return phoneStep;
 
   seams.afterPhoneFileWritten?.();
 
@@ -590,9 +695,13 @@ export function migratePhoneStateFromBridgeAuth(
   };
 }
 
-/** Whether a run settled the question for this process. A shared file that changed under a run is tried again. */
+/**
+ * Whether a run settled the question for this process. A shared file that
+ * changed under a run, and a phone file another process was writing, are
+ * tried again.
+ */
 function settles(result: PhoneMigrationResult): boolean {
-  return result.moved || result.reason !== 'shared-file-changed';
+  return result.moved || (result.reason !== 'shared-file-changed' && result.reason !== 'phone-file-busy');
 }
 
 let migrationSettled = false;

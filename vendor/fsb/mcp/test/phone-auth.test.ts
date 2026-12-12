@@ -26,6 +26,7 @@ import {
   getPhoneAuthPath,
   migratePhoneStateAtStart,
   migratePhoneStateFromBridgeAuth,
+  PHONE_FILE_BUSY,
   PHONE_FILE_UNREADABLE,
   readAgentCap,
   readPairingTokens,
@@ -288,6 +289,83 @@ describe('the phone state file', { concurrency: false }, () => {
     savePhoneAuthState({ version: 1, devices: [one], pairingTokens: [] });
     assert.equal(lstatSync(fsbDirectory()).mode & 0o777, 0o700);
     assert.equal(lstatSync(path).mode & 0o777, 0o600);
+  });
+
+  test('two writers: one that starts while another is between its read and its write is refused, and no change that returned is lost', () => {
+    fresh();
+    writeAgentCap(4);
+    const first = device();
+    const second = device();
+    const path = getPhoneAuthPath();
+
+    // The second writer runs in the gap the first leaves between reading the
+    // file and renaming its new text over it, as a second process can.
+    const realRename = fs.renameSync;
+    let secondOutcome = 'not run';
+    let armed = true;
+    fs.renameSync = ((from: fs.PathLike, to: fs.PathLike): void => {
+      if (armed && String(to) === path) {
+        armed = false;
+        try {
+          updatePhoneAuthState((state) => ({ ...state, devices: [...state.devices, second] }));
+          secondOutcome = 'returned';
+        } catch (error) {
+          secondOutcome = (error as Error).message;
+        }
+      }
+      realRename(from, to);
+    }) as typeof fs.renameSync;
+    syncBuiltinESMExports();
+    const started = Date.now();
+    try {
+      updatePhoneAuthState((state) => ({ ...state, devices: [...state.devices, first] }));
+    } finally {
+      fs.renameSync = realRename;
+      syncBuiltinESMExports();
+    }
+
+    // Every change that returned is in the file.
+    const stored = readPhoneAuthState().devices.map((entry) => entry.deviceId);
+    assert.ok(stored.includes(first.deviceId), 'the first write is stored');
+    if (secondOutcome === 'returned') assert.ok(stored.includes(second.deviceId), 'the second write returned and was lost');
+    // And the second was refused, after a wait, with nothing from the file in the message.
+    assert.equal(secondOutcome, PHONE_FILE_BUSY);
+    assert.ok(Date.now() - started >= 400, 'the second writer waited for the lock before it gave up');
+    assert.equal(readAgentCap(), 4);
+    assert.deepEqual(readdirSync(fsbDirectory()), ['phone-auth.json'], 'the lock is removed when the write ends');
+  });
+
+  test('a lock another process holds is waited on and then refused; one left by a process that stopped is removed', () => {
+    fresh();
+    writeAgentCap(4);
+    const path = getPhoneAuthPath();
+    const lock = join(fsbDirectory(), 'phone-auth.lock');
+
+    // A lock made a moment ago belongs to a writer that is still at work.
+    writeFileSync(lock, '', { mode: 0o600 });
+    const before = facts(path);
+    const started = Date.now();
+    assert.throws(() => writeAgentCap(2), (error: Error) => error.message === PHONE_FILE_BUSY);
+    assert.ok(Date.now() - started >= 400, 'the write waited before it gave up');
+    assert.ok(Date.now() - started < 3_000, 'the wait is short');
+    assert.deepEqual(facts(path), before);
+    assert.equal(existsSync(lock), true, 'another process\'s lock is not removed while it is fresh');
+    assert.deepEqual(leftoverTempFiles(), []);
+
+    // The same lock, last touched a minute ago, was left by a process that stopped.
+    const aMinuteAgo = new Date(Date.now() - 60_000);
+    fs.utimesSync(lock, aMinuteAgo, aMinuteAgo);
+    writeAgentCap(2);
+    assert.equal(readAgentCap(), 2);
+    assert.equal(existsSync(lock), false, 'the stale lock is gone, and so is the one this write took');
+
+    // A write that throws inside the lock still gives it back.
+    assert.throws(() => updatePhoneAuthState(() => {
+      throw new Error('the change failed');
+    }), /^Error: the change failed$/);
+    assert.equal(existsSync(lock), false);
+    writeAgentCap(3);
+    assert.equal(readAgentCap(), 3);
   });
 
   test('a write that fails leaves the old file as it was and no temporary file behind', () => {
