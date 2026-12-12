@@ -8,11 +8,15 @@ import java.io.File
 
 class PairCopyTest {
     @Test
-    fun pairingPanelNamesTheCommandThatPairsAndAskingTheAgent() {
+    fun pairingPanelLeadsWithAskingTheAgentAndNamesTheCommandAsTheDocsWriteIt() {
         val screen = screen()
-        assertTrue(screen.contains("fsb-mcp-server pair --phone"))
-        assertTrue(screen.contains("Or ask your agent to pair a phone."))
+        assertTrue(screen.contains("Ask your agent to pair a phone."))
+        assertTrue(screen.contains("node vendor/fsb/mcp/build/index.js pair --phone"))
         assertTrue(screen.contains("The code expires in about 60 seconds."))
+        // The package is private: a stock fsb-mcp-server on the path ignores --phone.
+        assertFalse(screen.contains("fsb-mcp-server pair --phone"))
+        val docs = File(root(), "docs/android-distribution.md").readText()
+        assertTrue(docs.contains("node vendor/fsb/mcp/build/index.js pair --phone"))
     }
 
     @Test
@@ -22,26 +26,27 @@ class PairCopyTest {
     }
 
     @Test
-    fun theThreeLinesSitInOnePanelUnderTheTerminalHeading() {
+    fun theAgentLeadsAndTheCommandFollowsInOnePanel() {
         val screen = screen()
-        val heading = screen.indexOf("\"IN YOUR TERMINAL\"")
-        val command = screen.indexOf("\"fsb-mcp-server pair --phone\"")
-        val agent = screen.indexOf("\"Or ask your agent to pair a phone.\"")
+        val agent = screen.indexOf("\"Ask your agent to pair a phone.\"")
+        val heading = screen.indexOf("\"OR IN YOUR TERMINAL\"")
+        val command = screen.indexOf("\"node vendor/fsb/mcp/build/index.js pair --phone\"")
         val expiry = screen.indexOf("\"The code expires in about 60 seconds.\"")
-        assertTrue(heading >= 0)
+        assertTrue(agent >= 0)
+        assertTrue(heading > agent)
         assertTrue(command > heading)
-        assertTrue(agent > command)
-        assertTrue(expiry > agent)
-        val panel = screen.lastIndexOf("Panel {", heading)
+        assertTrue(expiry > command)
+        val panel = screen.lastIndexOf("Panel {", agent)
         assertTrue(panel >= 0)
-        // One panel opens before the heading and none opens or closes before the last line.
+        // One panel opens before the first line and none opens or closes before the last line.
         val inside = screen.substring(panel + "Panel {".length, expiry)
         assertEquals(-1, inside.indexOf("Panel {"))
         assertEquals(-1, inside.indexOf('}'))
     }
 
     private fun screen(): String {
-        val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
-        return File(root, "android/app/src/main/java/com/fullselfbrowsing/phone/shell/PairScanActivity.kt").readText()
+        return File(root(), "android/app/src/main/java/com/fullselfbrowsing/phone/shell/PairScanActivity.kt").readText()
     }
+
+    private fun root(): String = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
 }
