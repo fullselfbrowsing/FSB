@@ -3,11 +3,16 @@ import type { WebSocketBridge } from '../bridge.js';
 import type { TaskQueue } from '../queue.js';
 import type { MCPMessageType } from '../types.js';
 import { AgentScope } from '../agent-scope.js';
-import { sendAgentScopedBridgeMessage } from '../agent-bridge.js';
+import { connectedBrowserSummary, sendAgentScopedBridgeMessage } from '../agent-bridge.js';
 import { mapFSBError } from '../errors.js';
-import { TOOL_REGISTRY, jsonSchemaToZod } from './schema-bridge.js';
-import { buildGetDomPayload, normalizeRefSelector } from '../phone/ref-selector.js';
-import { passThroughTabs } from '../phone/ownership-cap.js';
+import { isReadOnlyTool } from './annotations.js';
+import {
+  BROWSER_ARGUMENT_TOOLS,
+  TOOL_REGISTRY,
+  jsonSchemaToZod,
+  splitBrowserArgument,
+  withBrowserArgument,
+} from './schema-bridge.js';
 
 // ---------------------------------------------------------------------------
 // Bridge message type mapping
@@ -35,15 +40,15 @@ const MESSAGE_TYPE_MAP: Record<
   }),
   get_text: (p) => ({
     type: 'mcp:execute-action',
-    payload: { tool: 'getText', params: normalizeRefSelector({ selector: p.selector, ...(p.tab_id !== undefined ? { tab_id: p.tab_id } : {}) }) },
+    payload: { tool: 'getText', params: { selector: p.selector, ...(p.tab_id !== undefined ? { tab_id: p.tab_id } : {}) } },
   }),
   get_attribute: (p) => ({
     type: 'mcp:execute-action',
-    payload: { tool: 'getAttribute', params: normalizeRefSelector({ selector: p.selector, attribute: p.attribute, ...(p.tab_id !== undefined ? { tab_id: p.tab_id } : {}) }) },
+    payload: { tool: 'getAttribute', params: { selector: p.selector, attribute: p.attribute, ...(p.tab_id !== undefined ? { tab_id: p.tab_id } : {}) } },
   }),
   get_dom_snapshot: (p) => ({
     type: 'mcp:get-dom',
-    payload: buildGetDomPayload(p),
+    payload: { maxElements: p.maxElements, ...(p.tab_id !== undefined ? { tab_id: p.tab_id } : {}) },
   }),
   list_tabs: () => ({
     type: 'mcp:get-tabs',
@@ -128,11 +133,15 @@ export function registerReadOnlyTools(
     server.tool(
       tool.name,
       tool.description,
-      zodShape,
-      async (params: Record<string, unknown>) => {
+      withBrowserArgument(tool.name, zodShape),
+      async (rawParams: Record<string, unknown>) => {
         if (!bridge.isConnected) {
           return mapFSBError({ success: false, error: 'extension_not_connected' });
         }
+        // The browser argument is this server's routing, not part of the call.
+        const { browser, params } = BROWSER_ARGUMENT_TOOLS.has(tool.name)
+          ? splitBrowserArgument(rawParams)
+          : { browser: undefined, params: rawParams };
         return queue.enqueue(tool.name, async () => {
           const targetTabId = typeof params.tab_id === 'number' ? params.tab_id : null;
           const built = messageBuilder(params);
@@ -141,8 +150,18 @@ export function registerReadOnlyTools(
             agentScope,
             built.type,
             built.payload as Record<string, unknown>,
-            { timeout, targetTabId },
+            { timeout, targetTabId, browser, readsOnly: isReadOnlyTool(tool.name) },
           );
+          // A tab listing shows one browser's tabs. With several attached it
+          // also says which ones there are, so an agent can ask for another
+          // without any call being sent to all of them.
+          if (tool.name === 'list_tabs' && result && result.success !== false) {
+            const browsers = connectedBrowserSummary(
+              bridge,
+              typeof result.browser === 'string' ? result.browser : null,
+            );
+            if (browsers) result.browsers = browsers;
+          }
           // fail_task reports the task's outcome with success:false even when
           // the dispatcher successfully recorded it. Treat only that canonical
           // lifecycle envelope as an acknowledgement; genuine tool failures
@@ -156,9 +175,6 @@ export function registerReadOnlyTools(
             return {
               content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
             };
-          }
-          if (tool.name === 'list_tabs' && Array.isArray(result.tabs)) {
-            result.tabs = passThroughTabs(result.tabs);
           }
           return mapFSBError(result);
         });

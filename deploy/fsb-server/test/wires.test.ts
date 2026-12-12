@@ -114,12 +114,12 @@ function initializeBody(protocolVersion: string, id: number) {
 }
 
 describe('mcp wires', { concurrency: false }, () => {
-  test('the front door is mounted and the clone pin stays 1.29.0', () => {
+  test('the front door is mounted and the clone pin stays 1.32.2', () => {
     assert.equal(typeof attachFrontDoor, 'function');
     const pkg = JSON.parse(readFileSync(join(repoRoot, 'vendor/fsb/mcp/package.json'), 'utf8')) as {
       dependencies?: Record<string, string>;
     };
-    assert.equal(pkg.dependencies?.['@modelcontextprotocol/sdk'], '1.29.0');
+    assert.equal(pkg.dependencies?.['@modelcontextprotocol/sdk'], '1.32.2');
     assert.equal(pkg.dependencies?.['@modelcontextprotocol/server'], undefined);
   });
 

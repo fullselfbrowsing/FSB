@@ -1,745 +1,291 @@
-# FSB MCP Server
+# FSB MCP server
 
 <div align="center">
+  <a href="https://full-selfbrowsing.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/fsb-logo-dark.svg#still">
+      <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/fsb-logo-light.svg#still">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fsb-logo-dark.svg">
+      <img src="docs/assets/fsb-logo-light.svg" alt="FSB · Full Self Browsing" width="200" height="100">
+    </picture>
+  </a>
+  <p align="center">
+    <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing"></a>
+    <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/badge/npm-fsb--mcp--server-0078D4?style=for-the-badge" alt="fsb-mcp-server on npm"></a>
+    <a href="#architecture"><img src="https://img.shields.io/badge/MCP-Server-00B4D8?style=for-the-badge" alt="MCP server architecture"></a>
+    <a href="https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="MIT license"></a>
+  </p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/fullselfbrowsing/FSB/main/extension/assets/fsb_logo_dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/fullselfbrowsing/FSB/main/extension/assets/fsb_logo_light.png" />
-  <img src="https://raw.githubusercontent.com/fullselfbrowsing/FSB/main/extension/assets/fsb_logo_light.png" alt="FSB: Full Self Browsing" width="200" />
-</picture>
+**FSB gives your AI agent tools to work in the browser you’re already signed into.**
 
-![FSB](https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge)
-[![npm](https://img.shields.io/npm/v/fsb-mcp-server?style=for-the-badge&color=0078D4)](https://www.npmjs.com/package/fsb-mcp-server)
-![MCP](https://img.shields.io/badge/MCP-Server-00B4D8?style=for-the-badge)
-![License](https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge)
-
-**Control your browser from any MCP client.**
-
-*Manual browser tools, capabilities, trigger watchers, visual sessions, autopilot, vault, and observability for the FSB Chrome Extension.*
-
-[Quick Start](#quick-start) · [Trigger Watchers](#trigger-watchers) · [Tools](#tools) · [Diagnostics](#diagnostics) · [Architecture](#architecture)
+[Quick start](#quick-start) · [First tool call](#try-your-first-task) · [Tools](#tools) · [Architecture](#architecture) · [Diagnostics](#diagnostics)
 
 </div>
 
----
+The client’s model chooses the actions. This local Model Context Protocol server connects those calls to the FSB extension, which reads and acts on the page. The browser’s text, links, and action results return to the same conversation. [Client directory](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md) · [Browser tool reference](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md)
 
-## What It Is
+<a id="what-it-is"></a>
+<a id="whats-new-in-v0950"></a>
+<a id="whats-new-in-v0115"></a>
+<a id="whats-new-in-v0112"></a>
+<a id="whats-new-in-v0111"></a>
+<a id="whats-new-in-v0110"></a>
+<a id="whats-new-in-v0100"></a>
+<a id="whats-new-in-v080"></a>
+<a id="whats-new-in-v074"></a>
 
-`fsb-mcp-server` connects MCP clients such as Claude Desktop, Claude Code, Codex, Cursor, VS Code, Antigravity, Zed, Cline, Gemini CLI, Continue, and others to the FSB Chrome extension.
+## Which model runs the task?
 
-The server supports two operating styles:
+For direct MCP use, the model already connected to Claude Code, Codex, Cursor, or your other client does the reasoning. It chooses each tool and can inspect the result before its next call. You can also explicitly delegate a whole task to the extension’s configured provider with `run_task`. FSB extension 0.9.99 runs MCP-only in Chrome, as the Safari build does, so for now the extension refuses `run_task` with `capability_unavailable` and your client drives the direct tools. [Release compatibility](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md)
 
-- **Manual mode**: the MCP client chooses each step with tools such as `navigate`, `read_page`, `get_dom_snapshot`, `click`, `type_text`, `execute_js`, and `scroll`.
-- **Autopilot mode**: the MCP client calls `run_task`, and FSB's built-in AI loop decides the browser steps.
+<a id="supported-clients"></a>
+<a id="openclaw"></a>
+<a id="agent-skill"></a>
+<a id="installer-behavior"></a>
+<a id="prerequisites"></a>
+<a id="one-command-install"></a>
+<a id="manual-setup"></a>
 
-It also supports trigger watchers, visible client-owned visual sessions, capability search/invoke, vault autofill tools, session logs, memory search, and diagnostic commands.
+## Quick start
 
-Use this package when you want your AI client to drive the browser directly while still using FSB's DOM analysis, selector handling, visual overlay, action verification, session logging, memory, and vault boundaries.
+Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) in the profile you use for the task. Keep a normal browser window open. Use desktop Chromium 116+ and Node.js 18.20+ with `npx` on the same computer.
 
-> **PhantomStream (engineering milestone 0.12.0):** the dashboard live-preview and remote-control relay are now powered by the published `@full-self-browsing/phantom-stream` package on the extension and showcase side. This is an internal capture/renderer/transport change — the MCP tool schemas, routes, and bridge contracts in this server are unchanged.
+<!-- install-picker:start -->
+<details open>
+<summary><strong>Choose your client</strong><br>
+  <picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-dark.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-light.svg#still">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-dark.svg#still">
+    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-light.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/install-picker-compact-dark.svg">
+    <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">
+    <img src="docs/assets/install-picker-compact-light.svg" alt="The install command cycles through Claude Code, Codex, and Cursor.">
+  </picture>
+</summary>
 
-### What's New In v0.11.5
+<details>
+<summary><strong>Claude Code</strong></summary>
 
-- `install --cline` writes `~/.cline/data/settings/cline_mcp_settings.json`, the settings file Cline's VS Code extension, JetBrains plugin, and CLI share. Earlier versions wrote a VS Code extension-storage file that current Cline ignores after its one-time import, so rerun the install if FSB never appeared in Cline.
-- Cline entries set `timeout: 1800` (seconds) so long `run_task` calls are not cut off by Cline's fixed 60-second request timeout.
-- Reinstalling keeps the `timeout`, `disabled`, and `autoApprove` settings Cline stores on the `fsb` entry.
-- `start_visual_session`, `end_visual_session`, and `back` are no longer registered, so the server lists 69 tools. Use `go_back` in place of `back`.
-- When `CLINE_MCP_SETTINGS_PATH`, `CLINE_DATA_DIR`, or `CLINE_DIR` points at a directory that does not exist yet, `install --cline` reports it instead of editing the legacy settings file. Reinstalling no longer rewrites a Cline or Continue config whose keys only changed order.
-- `install --antigravity` replaces `install --windsurf` and writes `~/.gemini/config/mcp_config.json`, falling back to `~/.gemini/antigravity/mcp_config.json` on older Antigravity releases. An empty config file is treated as an empty config.
-- Action tools accept `Muse`, `Grok Bot`, and `Dots` as `client` labels and no longer accept `Windsurf`.
-- Grok Build is verified against the `grok-acp-v1` integration contract instead of one exact version (see [Grok Build as the extension's AI provider](#grok-build-as-the-extensions-ai-provider)). Rerun the native-host installation after updating so the staged runtime gets the new checks.
-- **Compatibility:** `fsb-mcp-server` 0.11.5 requires FSB extension 0.9.95 or newer for `mcp:task-status`. Upgrade the extension and restart the MCP host together.
-
-### What's New In v0.11.2
-
-- The FSB dark logo ships with the MCP package and is advertised as an embedded PNG server icon. Update the package and restart the MCP host to make it available to clients that render MCP icons.
-- The MCP Registry uses the matching hosted dark logo. Rendering remains client-controlled.
-- **0.11.2 compatibility:** `fsb-mcp-server` 0.11.2 requires FSB extension 0.9.92 or newer for `mcp:task-status`. Upgrade the extension and restart the MCP host together.
-
-### What's New In v0.11.1
-
-This patch accompanies the bridge reliability and editing fixes in FSB extension 0.9.92. Full details live in `CHANGELOG.md`.
-
-- Stale extension sockets are reaped so bridge connections can recover across service-worker restarts.
-- The server shuts down when its MCP host closes the stdio pipe instead of leaving an orphaned bridge owner.
-- Bounded lifecycle diagnostics explain attachment failures, pairing mismatches, revocations, and shutdown causes through `doctor`, `status`, and health responses.
-- Action routing distinguishes undelivered requests from uncertain mutations and avoids repeating an action whose outcome is unknown.
-- Local HTTP runtime references support both numeric IPv4 and IPv6 loopback endpoints while preserving loopback-only access.
-- **0.11.1 compatibility:** `fsb-mcp-server` 0.11.1 requires FSB extension 0.9.92 or newer for `mcp:task-status`. Upgrade the extension and restart the MCP host together.
-
-### What's New In v0.11.0
-
-This is the terminal task-outcome handoff release. Full details live in `CHANGELOG.md`.
-
-- `complete_task`, `partial_task`, and `fail_task` are now callable MCP tools rather than shared-registry schemas without a server bridge route.
-- The new `mcp:task-status` bridge message preserves agent ownership context and optional `tab_id` while handing a client-authored terminal summary to the extension's local MCP task memory.
-- Terminal outcome calls serialize behind pending browser mutations, so the summary cannot overtake the final action it describes.
-- A confirmed `fail_task` response remains `success:false` as task data but is returned as a normal MCP tool acknowledgement rather than a transport error.
-- **0.11.0 compatibility:** `fsb-mcp-server` 0.11.0 requires FSB extension 0.9.91 or newer for `mcp:task-status`.
-
-### What's New In v0.10.0
-
-This is the trigger watchers release. Full details live in `CHANGELOG.md`.
-
-- New MCP tools: `trigger`, `stop_trigger`, `get_trigger_status`, and `list_triggers`.
-- `trigger` watches one selector and condition in the caller's owned tab. It defaults to blocking mode with 30s progress heartbeats, a 120s timeout, and a 240s safety auto-detach ceiling.
-- `detached:true` returns immediately with a `trigger_id`; callers can poll with `get_trigger_status`, list with `list_triggers`, or cancel with `stop_trigger`.
-- Watch modes: `live-observe` uses in-page mutation observation without reload; `refresh-poll` reloads the owned tab in the background and coalesces same-tab due watches into one reload.
-- `rearm_on_fire:true` keeps a watch armed after fire, with hysteresis for numeric conditions. Default behavior remains fire once.
-- Trigger output is notify-only to the caller. FSB does not send desktop/browser/email/SMS/Slack push notifications and does not run auto-act workflows.
-
-### What's New In v0.8.0
-
-This is the FSB v0.9.60 milestone release. The headline change is the new multi-agent tab concurrency contract; full details live in `CHANGELOG.md`.
-
-- Multi-agent tab concurrency: per-session/task `agent_id` is FSB-issued (`crypto.randomUUID()`); MCP callers do not supply it.
-- Tab-ownership enforcement on every MCP tool dispatch. Cross-agent calls reject with `TAB_NOT_OWNED`. Incognito tabs reject with `TAB_INCOGNITO_NOT_SUPPORTED`. Cross-window tabs reject with `TAB_OUT_OF_SCOPE`.
-- Configurable concurrency cap (default 8, range 1-64) persisted in `chrome.storage.local`. The (N+1)th claim rejects with `AGENT_CAP_REACHED { cap, active }`.
-- Per-bindTab `ownership_token` (fresh `crypto.randomUUID()` per binding) prevents tab-ID-reuse exploitation when Chrome recycles a closed tab's ID.
-- Forced-new-tab pooling via `chrome.tabs.onCreated + openerTabId`: opening a forced-new tab does not consume a cap slot.
-- Lock release on task or session end, MCP client disconnect (after a 10s reconnect grace keyed by `connection_id`), or user closing the tab. There is no idle timeout.
-- Service-worker eviction recovery: agent registry mirrors to `chrome.storage.session` write-through; on SW wake, `hydrate()` reconciles persisted records against `chrome.tabs.query()` and reaps ghost records.
-- New `back` MCP tool: ownership-gated, single-step browser-history back. Returns one of five typed status codes: `ok`, `no_history`, `cross_origin`, `bf_cache`, `fragment_only`.
-- `run_task` now returns when the underlying automation actually completes (Phase 236 reborn). The 300s ceiling has been raised to a 600s safety net at both the server and the bridge.
-- 30s heartbeat ticks emitted via `notifications/progress` with rich fields under `params._meta` (`alive`, `step`, `elapsed_ms`, `current_url`, `ai_cycles`, `last_action`). MCP host clients no longer hit per-tool timeouts on long automations.
-- Task lifecycle persisted in `chrome.storage.session` keyed by `task_id`. On SW eviction the server emits a `partial_outcome` with `disposition: 'sw_evicted'` if the bridge cannot recover.
-- Background-tab execution: most tools no longer steal focus. Only tools that genuinely require focus opt in via the per-tool `_forceForeground` flag in `tool-definitions.js`. Today only `switch_tab` opts in.
-- UI: page overlay badge appends a short `agent_id` suffix; sidepanel and popup show a read-only "owned by Agent X" chip on owned tabs.
-- Dependencies: `@modelcontextprotocol/sdk` `^1.27.1` -> `^1.29.0`. Zod stays on `^3.x`.
-
-### What's New In v0.7.4
-
-- Bridge lifecycle reconnect across service worker wakes.
-- Hub/relay coordination for multiple MCP server instances.
-- Route-aware tool dispatch and centralized parameter mapping.
-- Layered diagnostics through `doctor` and `status --watch`.
-- Persistent visual session glow across content script reinjection.
-- Secure vault tools that avoid sending raw secrets over the bridge.
-- One-command installer coverage for 21 platforms.
-
-Background-agent MCP tools were retired with the extension's background-agent sunset. The last tool left in that module, `back`, duplicated `go_back` and has been removed.
-
----
-
-## Supported Clients
-
-The installer knows about 21 platform targets. Some are file-based, some delegate to a native CLI, and some print manual instructions when the host does not expose a safe config file.
-
-Common file or CLI targets:
-
-| Flag | Client |
-|------|--------|
-| `--claude-desktop` | Claude Desktop |
-| `--claude-code` | Claude Code |
-| `--cursor` | Cursor |
-| `--vscode` | VS Code |
-| `--antigravity` | Antigravity |
-| `--cline` | Cline (VS Code, JetBrains, CLI) |
-| `--zed` | Zed |
-| `--codex` | Codex CLI / Codex IDE |
-| `--gemini` | Gemini CLI |
-| `--continue` | Continue |
-| `--roo-code` | Roo Code |
-| `--kilo-code` | Kilo Code |
-| `--goose` | Goose |
-| `--amazon-q` | Amazon Q |
-| `--amp` | Amp |
-| `--boltai` | BoltAI |
-| `--opencode` | OpenCode |
-
-Instruction-only or UI-driven targets include JetBrains, ChatGPT, Claude.ai, and Warp. Run `install --list` to see the current registry, config paths, and detection status on your machine.
-
-### OpenClaw
-
-The canonical OpenClaw onboarding path is the FSB skill at `skills/FSB Skill/` in the repo root. Loading the skill into a fresh OpenClaw runs the doctor flow, prints the canonical OpenClaw stdio config block for the user to paste into OpenClaw's MCP config, and offers confirmation-based install for any other MCP hosts detected on the same machine. The bare `--openclaw` install flag in this CLI stays manual / unsupported because OpenClaw's MCP config schema is still unstable across builds; the skill prints and the user pastes, never auto-writes the OpenClaw config.
-
-To build a reproducible publish artifact for ClawHub, run `npm run package:skill` from the repo root. It zips `skills/FSB Skill/` into `dist/skill/FSB-Skill-<version>.zip` (version stamped from `SKILL.md` frontmatter). Publishing is user-gated: `clawhub login` and then `clawhub publish "skills/FSB Skill"`. See `.planning/v0.9.61-CLAWHUB-PUBLISH-QA.md` for the pre-publish QA checklist.
-
-### Installer Behavior
-
-The installer writes the smallest config entry needed for the selected platform:
-
-```text
-command: npx
-args: -y fsb-mcp-server@latest
+```sh
+npx -y fsb-mcp-server@latest install --claude-code
 ```
 
-For file-based targets, existing config files are parsed, updated, and serialized back in the platform's expected format: JSON, JSONC, TOML, or YAML. Cline entries also set `timeout: 1800`, and reinstalling keeps the `timeout`, `disabled`, and `autoApprove` settings Cline stores on the entry. For Claude Code, the installer delegates to the `claude mcp add --scope user` CLI command. For instruction-only targets, it prints steps instead of guessing at a private config path.
+Restart Claude Code, open `/mcp`, and look for `fsb`. Or install the [Full Self Browsing plugin](https://github.com/fullselfbrowsing/fsb-claude-plugin), which adds the FSB skill with a pinned server: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Use one or the other.
 
-Use `--dry-run` before `--all` when you want to see planned writes without changing files.
+</details>
+<details>
+<summary><strong>Codex</strong></summary>
 
----
-
-## Prerequisites
-
-- Node.js 18+
-- Chromium 116+ in a supported stable desktop browser: Chrome, Edge, Brave, or Chromium
-- FSB extension installed and active in that browser
-- A normal webpage open in the selected browser for page-reading and interaction tools
-
-Chrome internal pages such as `chrome://extensions` cannot be controlled by content scripts. Use `list_tabs`, `navigate`, or `open_tab` to move back to a normal page.
-
----
-
-## Quick Start
-
-FSB uses two local endpoints:
-
-| Endpoint | Purpose |
-|----------|---------|
-| `ws://localhost:7225` | Extension bridge. The browser extension connects here. |
-| `http://127.0.0.1:7226/mcp` | Optional Streamable HTTP MCP endpoint for clients that support it. |
-
-The extension pairing contract did not change in `0.7.4`. Streamable HTTP is an additional client entrypoint; the extension still talks to the local WebSocket bridge.
-
-### One Command Install
-
-```bash
-npx -y fsb-mcp-server@latest install --claude-desktop
-npx -y fsb-mcp-server@latest install --claude-code
-npx -y fsb-mcp-server@latest install --cursor
-npx -y fsb-mcp-server@latest install --vscode
-npx -y fsb-mcp-server@latest install --antigravity
+```sh
 npx -y fsb-mcp-server@latest install --codex
+```
+
+Start a fresh Codex session. In the CLI, open `/mcp` and find `fsb`.
+
+</details>
+<details>
+<summary><strong>Cursor</strong></summary>
+
+```sh
+npx -y fsb-mcp-server@latest install --cursor
+```
+
+Reload Cursor and open MCP tools in Cursor Settings.
+
+</details>
+<details>
+<summary><strong>More clients</strong> · VS Code, Claude Desktop, Antigravity, OpenCode, Cline, and OpenClaw</summary>
+
+**Claude Desktop**
+
+```sh
+npx -y fsb-mcp-server@latest install --claude-desktop
+```
+
+**VS Code**
+
+```sh
+npx -y fsb-mcp-server@latest install --vscode
+```
+
+**Antigravity**
+
+```sh
+npx -y fsb-mcp-server@latest install --antigravity
+```
+
+**OpenCode**
+
+```sh
+npx -y fsb-mcp-server@latest install --opencode
+```
+
+**Cline**
+
+```sh
 npx -y fsb-mcp-server@latest install --cline
+```
+
+**OpenClaw**
+
+Add the following as a stdio MCP server command in your host configuration.
+
+```sh
+npx -y fsb-mcp-server@latest
+```
+
+**All supported clients**
+
+```sh
 npx -y fsb-mcp-server@latest install --all
 ```
 
-Useful installer commands:
+</details>
+</details>
+<!-- install-picker:end -->
 
-```bash
-npx -y fsb-mcp-server@latest install --list
-npx -y fsb-mcp-server@latest install --all --dry-run
-npx -y fsb-mcp-server@latest uninstall --cursor
-```
+Reload your client and open its MCP tools. Look for the FSB server with `open_tab` and `get_text`. Some hosts display a prefix such as `fsb` on each tool name.
 
-`install --list` shows all supported platform flags and whether the target config was detected.
+For the full directory run `npx -y fsb-mcp-server@latest install --list`. Append `--dry-run` to an install command to preview what it writes. If your host accepts a manual stdio entry, use `npx` as the command and `["-y", "fsb-mcp-server@latest"]` as its arguments. [Platform-specific configurations and agent skills](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md)
 
-### Native Messaging Host
+## Try your first task
 
-The native messaging host targets one browser per owned runtime. Chrome is the default, so existing commands and Chrome registrations continue to work:
+> Open FSB’s About page in a new tab. Find the demo trailer and give me its title and YouTube link.
 
-```bash
-npx -y fsb-mcp-server@latest install --native-host
-npx -y fsb-mcp-server@latest uninstall --native-host
-```
+A client can make the following calls against the public [FSB About page](https://full-selfbrowsing.com/about). These examples use Codex. For Claude Code set `client` to `Claude`, or use `Cursor` in Cursor. The short `visual_reason` appears on the page while FSB acts.
 
-Select another supported browser with `--browser`:
-
-```bash
-npx -y fsb-mcp-server@latest install --native-host --browser chrome
-npx -y fsb-mcp-server@latest install --native-host --browser edge --extension-id <extension-id>
-npx -y fsb-mcp-server@latest install --native-host --browser brave --extension-id <extension-id>
-npx -y fsb-mcp-server@latest install --native-host --browser chromium --extension-id <extension-id>
-npx -y fsb-mcp-server@latest uninstall --native-host --browser edge
-```
-
-Extension IDs are browser-installation-specific. Omitted `--extension-id` uses the published Chrome Web Store ID, `badgafnfchcihdfnjneklogedcdkmjfk`. For Edge, Brave, Chromium, or an unpacked build, copy the 32-character lowercase ID shown on that browser's extensions page and pass it with `--extension-id`.
-
-The browser selector controls the user-scoped native-messaging registration location. To switch browsers, uninstall the browser target reported by `doctor` first; cross-target install and uninstall requests refuse without changing either registration.
-
-### Grok Build as the extension's AI provider
-
-Choose **Settings → AI Provider → Harness Adapters → Grok Build**, then use **Connect SuperGrok** to sign in to FSB's private OAuth profile. This lets the extension delegate browser tasks to the local Grok CLI. Installing FSB into an MCP client is a separate setup direction.
-
-FSB verifies the `grok-acp-v1` integration contract rather than requiring one exact Grok release. The checks cover ACP v1, HTTP MCP support, session cleanup, isolated configuration, and the required strict sandbox. New CLI versions, including new majors, can work automatically when those checks pass. A **Verified** badge means the installed CLI passed runtime checks; it does not claim that every future upstream behavior has been fixture-tested.
-
-The private profile stays under `~/.fsb/agent-providers/grok/`. Upgrading the integration preserves its OAuth credentials and owned-session journal. Your normal Grok profile is separate. Connection/status checks do not send model prompts or initiate browser sign-in.
-
-If the CLI refuses its strict sandbox, FSB reports `sandbox_unavailable` rather than a version error. For example, a Docker socket symlink can prevent Grok from constructing its sandbox. Resolve the reported environment problem before retrying; FSB does not switch to a weaker sandbox automatically.
-
-The native helper stages its own package runtime. Updating an extension or source checkout does not update that installed copy. After a fixed package is published, rerun the native-host installation command above with the same browser and extension ID, then restart the local FSB service and retry the connection test. Before publication, `@latest` still installs the previously published runtime.
-
-Maintainers can build the MCP package and run `node scripts/check-grok-compatibility.mjs --binary /absolute/path/to/grok` from the repository root. It uses a disposable unauthenticated profile, prints a bounded JSON verdict, and makes no inference requests. The weekly/manual **Grok CLI compatibility** workflow runs the same check against the official stable CLI on macOS and Linux.
-
-### Manual Setup
-
-Claude Code:
-
-```bash
-claude mcp add --scope user fsb -- npx -y fsb-mcp-server@latest
-```
-
-Codex CLI / Codex IDE (`~/.codex/config.toml`):
-
-```toml
-[mcp_servers.fsb]
-command = "npx"
-args = ["-y", "fsb-mcp-server@latest"]
-```
-
-Claude Desktop, Cursor (`~/.cursor/mcp.json`), and most JSON-based clients:
+**Open a task tab** with `open_tab`.
 
 ```json
-{
-  "mcpServers": {
-    "fsb": {
-      "command": "npx",
-      "args": ["-y", "fsb-mcp-server@latest"]
-    }
-  }
-}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
 ```
 
-VS Code uses the `servers` root key and requires `type: "stdio"`:
+Use the returned `tabId` for subsequent reads. The examples use `42` as an example ID. A page snapshot can identify the trailer article and its watch link when exploring a new layout.
+
+**Read the title** with `get_text`.
 
 ```json
-{
-  "servers": {
-    "fsb": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "fsb-mcp-server@latest"]
-    }
-  }
-}
+{"tab_id":42,"selector":".video-demo-copy h3"}
 ```
 
-Cline (`~/.cline/data/settings/cline_mcp_settings.json`) is shared by the Cline VS Code extension, JetBrains plugin, and CLI. The installer honors `CLINE_MCP_SETTINGS_PATH`, `CLINE_DATA_DIR`, and `CLINE_DIR` the way Cline does, and falls back to the VS Code extension-storage file used by older Cline builds only when no override is set and no shared settings directory exists. `timeout` is in seconds: Cline applies one fixed timeout per request, 60 seconds by default, which would cut off a long `run_task`.
+**Read the watch URL** with `get_attribute`.
 
 ```json
-{
-  "mcpServers": {
-    "fsb": {
-      "command": "npx",
-      "args": ["-y", "fsb-mcp-server@latest"],
-      "timeout": 1800
-    }
-  }
-}
+{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
 ```
 
-After editing config files, restart or reload the host client if tools do not appear. Claude Code is usually active immediately after `claude mcp add`; Cursor, Claude Desktop, VS Code, and Antigravity often need a restart, refresh, or trust/start action in their MCP UI.
+The answer is **FSB Demo: AI Browser Automation in Chrome** and the [YouTube watch link](https://www.youtube.com/watch?v=osNHSquClo0). The result comes from the heading text and the link’s destination. You can repeat this pattern on a signed-in dashboard to retrieve a report title and its download link.
 
-### Local Streamable HTTP
+<details>
+<summary>Find the selector on another page</summary>
 
-```bash
-npx -y fsb-mcp-server@latest serve
-```
+Start with `get_page_snapshot` and the task’s tab ID to see the page layout. Use `get_dom_snapshot` when you need a selector for a particular control. For text inside an element, use `get_text`. For a destination stored on a link, request its `href` with `get_attribute`. An element’s visible label and its destination can differ, as they do for the trailer’s **Watch on YouTube** link.
 
-Default endpoint:
+A client that supports MCP resources can also read `fsb://site-guides` for guidance on familiar sites. [Resource and prompt directory](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md#resources-and-prompts)
 
-```text
-http://127.0.0.1:7226/mcp
-```
+</details>
 
-Health check:
-
-```text
-http://127.0.0.1:7226/health
-```
-
-`serve` accepts loopback binds only (`127.0.0.1`, `localhost`, or `::1`). Local MCP clients must send a matching loopback `Host` and no `Origin` header; browser-origin requests are rejected, including health and preflight requests. If an HTTP client fails after a server restart, reconnect it to the printed local endpoint and create a new MCP session. `/health` reports bridge topology and the attached extension identity without requiring a session.
-
----
+<a id="local-streamable-http"></a>
+<a id="common-failure-modes"></a>
+<a id="restricted-tabs"></a>
+<a id="native-messaging-host"></a>
+<a id="grok-build-as-the-extensions-ai-provider"></a>
 
 ## Diagnostics
 
-Start with diagnostics before reinstalling:
+For a connection check, run `npx -y fsb-mcp-server@latest doctor`. It identifies the browser connection, active extension, and next action. `npx -y fsb-mcp-server@latest status --watch` shows changes as clients or browser windows open. A provider configuration message concerns the extension’s autopilot. Direct tool calls use the client’s model.
 
-```bash
-npx -y fsb-mcp-server@latest doctor
-npx -y fsb-mcp-server@latest status
-npx -y fsb-mcp-server@latest status --watch
-npx -y fsb-mcp-server@latest wait-for-extension
-```
+The browser bridge listens on port 7225. The optional local HTTP service exposes its health check at `http://127.0.0.1:7226/health`. [Transports, diagnostics, and native host setup](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/runtime.md)
 
-Recommended release or host smoke flow:
-
-```bash
-npm run test:mcp-smoke
-npx -y fsb-mcp-server@latest doctor
-npx -y fsb-mcp-server@latest status --watch
-```
-
-`doctor` reports the primary failing layer: package, bridge, authorization, extension, active tab, content script, or configuration. Only restart or reinstall the client when the reported layer points there.
-
-`doctor` and `status` show the extension ID, extension version, persistent install instance ID, connection time, and normal-window count. The tab count comes from the diagnostic route. `NO_BROWSER_WINDOW` means the attached profile has no normal browser window; open one there. `ORIGIN_PIN_MISMATCH` means the bridge is pinned to a different extension ID; run `npx -y fsb-mcp-server@latest pair --reset` and pair again. The bridge serves one attached extension profile at a time and does not switch profiles automatically. MCP server and extension versions are released independently; compare their reported versions with each component's requirements.
-
-The bridge also keeps its own journal at `~/.fsb/agent-runtime/bridge-events.jsonl`. Everything else the bridge prints goes to the stderr of whichever server won the race for port 7225, which is often a session that has since exited, so this file is usually the only surviving record of why a socket was refused, revoked, replaced, or dropped. Repeated identical events are coalesced into one line per minute carrying a `suppressed` count, so a retry loop stays legible instead of filling the file.
-
-### Common Failure Modes
-
-| Symptom | First check |
-|---------|-------------|
-| No tools in client | Confirm the client config and restart/reload the host. |
-| Tools exist but all calls fail | Run `doctor` and confirm the extension is connected. |
-| The extension will not attach, and reinstalling it does not help | The bridge pairing is bound to one extension id, and reinstalling as an unpacked build mints a new one, which deepens the mismatch. Check `bridge-events.jsonl` for `upgrade_rejected_origin_pin`, then run `npx -y fsb-mcp-server@latest pair --reset`. |
-| A tool reports `sw_evicted` but the browser is clearly fine | Read the `disconnect_reason` alongside it. `extension_auth_revoked` means the pairing was rejected, not that the worker was evicted. |
-| Page reads fail | Make sure the active tab is a normal webpage, not `chrome://`, `edge://`, or the web store. |
-| Page reads return `PAGE_UNRESPONSIVE` | Use `navigate` or `close_tab` to recover the hung tab. Inspect the page before repeating an action whose result says `outcome: "unknown"` and `mayHaveExecuted: true`. |
-| Clicks do nothing | Refresh DOM refs with `get_dom_snapshot`, then try `click_at` or `execute_js` where appropriate. |
-| A task is stuck | Use `get_task_status`, then `stop_task` if it is still running. |
-| Visual overlay remains | Send the last action with `is_final:true`, wait for the 60s idle auto-clear, or reload the tab. |
-
-For local development, run `npm --prefix mcp run build` after TypeScript changes. The root `npm run test:mcp-smoke` command builds the MCP package before exercising lifecycle and tool smoke tests.
-
-### Restricted Tabs
-
-Chrome blocks content script injection on browser-internal pages and some privileged surfaces. When that happens, page-reading and interaction tools will report a restricted-tab recovery message instead of pretending the page is empty.
-
-Safe recovery tools usually include:
-
-- `list_tabs`
-- `open_tab`
-- `switch_tab`
-- `navigate`
-- `go_back`
-- `go_forward`
-- `refresh`
-
-Move to a normal `http` or `https` page before calling DOM tools such as `read_page`, `get_dom_snapshot`, or `click`.
-
----
-
-## Visual Session Lifecycle
-
-> **v0.9.0 breaking change** -- The explicit `start_visual_session` and `end_visual_session` tools were REMOVED in v0.9.0. Action tools now require `visual_reason` + `client` fields; the visual session is created implicitly on the first action call, refreshed on a sliding 60-second window, and cleared by `is_final: true` (immediate) or 60 seconds of silence (auto-clear). The two names are no longer registered at all, so they do not appear in `tools/list`. See [CHANGELOG.md](./CHANGELOG.md#v0.9.0) for the migration recipe with concrete before/after code.
-
-Use the implicit visual session when your MCP client controls the browser and you still want FSB's visible trusted overlay. The session is per-tab and per-agent; the v0.9.60 ownership gate (`TAB_NOT_OWNED`) fires before any session state is touched.
-
-1. Call any action tool (`click`, `type_text`, `navigate`, ...) with the required field bundle: `visual_reason` (short human-readable string for the overlay) and `client` (allowlisted badge label such as `Codex`, `Claude`, `ChatGPT`, `Gemini`, `Cursor`, `Antigravity`, `OpenCode`, `OpenClaw`, `Grok`, `Perplexity`, `Cline`, `Muse`, `Grok Bot`, or `Dots`).
-2. Drive the page with subsequent action tools. Each call re-arms the 60-second sliding window so the overlay stays alive as long as actions keep arriving.
-3. On the LAST action of the task, set `is_final: true`. The overlay clears immediately after the action's `change_report` resolves -- no 60-second wait.
-
-Example:
-
-```text
-navigate(url="https://example.com/cart", visual_reason="Complete checkout", client="Codex")
-click(selector="text=Checkout", visual_reason="Complete checkout", client="Codex")
-type_text(selector="#email", text="user@example.com", visual_reason="Complete checkout", client="Codex", is_final=true)
-```
-
-If the task ends without an explicit `is_final: true` signal, the overlay auto-clears after 60 seconds of no further carrying action calls. Read-only tools (`read_page`, `get_dom_snapshot`, `get_text`, ...) do NOT carry the field bundle and do NOT re-arm the sliding window -- reads stay silent by design.
-
-A client that still calls `start_visual_session` or `end_visual_session` gets its MCP host's unknown-tool error. See `mcp/CHANGELOG.md` v0.9.0 for the full migration recipe and the typed-error catalogue (`VISUAL_FIELDS_REQUIRED`, `BADGE_NOT_ALLOWED`).
-
-Use `run_task` only when the user explicitly wants FSB autopilot to decide and execute the steps -- autopilot manages its own overlay lifecycle internally and is NOT affected by the v0.9.0 implicit-contract change.
-
-### Manual Tool Selection
-
-For most browser work, start read-only and then choose the smallest mutating tool:
-
-- Use `read_page` when text is enough.
-- Use `get_dom_snapshot` when selectors, inputs, forms, buttons, and refs matter.
-- Use `get_page_snapshot` when an agent needs a compact planning view.
-- Use `get_site_guide` when a site has known workflow quirks or selectors.
-- Use `execute_js` for robust DOM reads and simple DOM-triggered actions.
-- Use native tools such as `type_text`, `press_key`, `click`, and `drag` when frameworks need real events.
-- Use coordinate tools for canvas, maps, overlays, and controls that do not expose useful DOM selectors.
-
-Manual mode keeps the external AI client in control. Autopilot mode delegates control to FSB's internal loop and is better for user requests that explicitly say to let FSB run the task.
-
-### Queueing Model
-
-Mutation tools are serialized through a task queue. This prevents overlapping browser actions when multiple clients or repeated calls arrive close together. Read-only tools can bypass the queue where safe, allowing status or page inspection while a longer mutation is running.
-
-Longer-running tools have timeout overrides. For example, spreadsheet operations can take more time than a normal click because they may type many cells. Autopilot also has a longer timeout because it runs multiple turns inside the extension.
-
----
-
-## Trigger Watchers
-
-Trigger Watchers let an MCP caller watch one DOM element and condition while keeping the browser as the source of truth. They are useful for prices, availability text, counters, queue states, and other page values that should fire when a visible or extracted value changes.
-
-| Tool | Purpose |
-|------|---------|
-| `trigger` | Arm one selector plus condition on the caller's owned tab. |
-| `stop_trigger` | Cancel a watch and clear its lifecycle work. |
-| `get_trigger_status` | Read one watch snapshot, including current status and last event. |
-| `list_triggers` | List visible watches, defaulting to active and attention states. |
-
-Use `live-observe` when the page updates in place and you do not want a reload. It uses an in-page observer plus pulse feedback. Use `refresh-poll` when the value only changes after reload; FSB reloads the owned tab in the background by tab id, waits for readiness, reads the selector, and evaluates the condition. Same-tab due refresh-poll watches share one reload per batch, while watches on other tabs reload independently.
-
-`trigger` defaults to blocking mode. The MCP server pre-generates a `trigger_id`, emits 30s progress heartbeats while waiting, uses a 120s default timeout, and auto-detaches at a 240s safety ceiling. Pass `detached:true` to return immediately and poll later with `get_trigger_status` or `list_triggers`. Outcomes include `fired`, `timed_out`, `detached`, and typed errors.
-
-Default trigger behavior is fire-once. Pass `rearm_on_fire:true` to keep the watch armed after a fire; numeric threshold and percent-change conditions use hysteresis so a rearmed trigger does not repeatedly fire on the same satisfied edge. Snapshots also clean up on timeout, TTL expiry, tab close, explicit stop, and owner release after reconnect grace.
-
-Trigger Watchers are local and session-bound. Chrome and the FSB extension must stay open and connected; this is not server-side monitoring and it does not resume across browser restart. Results are notify-only to the MCP caller: FSB reports the event, and the caller decides whether to act. There is no desktop/browser/email/SMS/Slack push delivery and no auto-act-on-fire workflow engine.
-
-Restricted pages such as `chrome://` surfaces cannot be watched by content scripts. Those cases report structured blocked-page attention (`TRIGGER_PAGE_BLOCKED`) instead of staging page text. A tab cannot have active `live-observe` and `refresh-poll` watches at the same time; the opposite-mode request returns `TRIGGER_TAB_WATCH_CONFLICT`. Same-mode co-location is allowed.
-
-The extension enforces trigger concurrency with `fsbTriggerCap`, configurable in the control panel. Default is `8`, range is `1..64`. Active usage includes armed watches plus attention states such as `needs_attention` and `blocked`; terminal states such as `fired`, `timed_out`, and `stopped` do not count as active cap usage.
-
----
-
-## Multi-Agent Contract (v0.8.0)
-
-Starting with `0.8.0`, FSB supports multiple concurrent MCP agents driving distinct tabs in the same Chrome profile. The contract is enforced inside the extension; MCP clients only need to know the rules.
-
-### Agent identity
-
-- `agent_id` is required but server-issued. The FSB extension mints it via `crypto.randomUUID()` and captures it through the `agent:register` bridge route on first tool dispatch. MCP clients do not pass `agent_id` themselves; if they try, the server ignores the supplied value and uses its own.
-- `tab_id` is agent-scoped. Once an agent claims a tab, only that agent can address it. The mapping is per-bindTab and rebinding mints a fresh `ownership_token`, so a tab ID that Chrome later recycles cannot be hijacked by another agent.
-- A `connection_id` is minted at every WebSocket `onopen` and reflected on `agent:register` responses. It is the correlation key for the 10s reconnect grace window.
-
-### Concurrency cap
-
-- The extension enforces a configurable cap on the number of concurrent agents. Default is `8`, range is `1-64`. The current value is persisted in `chrome.storage.local` under the key `fsbAgentCap` and exposed in `control_panel.html` (Advanced Settings) as the Agent Concurrency card.
-- The (N+1)th agent claim rejects with the typed error `AGENT_CAP_REACHED { cap, active }`.
-- Forced-new-tab pooling: a tab opened with `openerTabId` set to an existing agent's tab joins that agent's pool and does not consume an additional cap slot.
-
-### Ownership enforcement
-
-Every MCP tool dispatch passes through the gate in `extension/ws/mcp-tool-dispatcher.js`. Cross-boundary calls reject with typed errors:
-
-| Error code | Condition |
-|------------|-----------|
-| `TAB_NOT_OWNED` | The calling agent does not own the target tab. |
-| `TAB_INCOGNITO_NOT_SUPPORTED` | The target tab is in an incognito window. |
-| `TAB_OUT_OF_SCOPE` | The target tab is in a window the calling agent has not bound. |
-
-### Lock release
-
-An agent's tab lock releases on any of:
-
-- The driving task or visual session ends.
-- The MCP client disconnects and does not reconnect within the 10s `RECONNECT_GRACE_MS` window keyed by `connection_id`.
-- The user closes the tab (`chrome.tabs.onRemoved`).
-
-There is no idle timeout. An idle agent keeps its tab indefinitely until one of the events above occurs.
-
-### Resilience: heartbeat + persistence + sw_evicted recovery
-
-- `run_task` emits a 30s heartbeat via `notifications/progress`. Each tick carries rich fields under `params._meta`: `alive`, `step`, `elapsed_ms`, `current_url`, `ai_cycles`, `last_action`. Long automations no longer trip per-tool timeouts in MCP host clients.
-- Task lifecycle is persisted in `chrome.storage.session` keyed by `task_id`. On service-worker eviction during a long task, the bridge reconciles in-flight tasks on reconnect.
-- If the bridge cannot recover after eviction, the server resolves `run_task` with a structured `partial_outcome` whose `disposition` is `'sw_evicted'`. The hint string is the literal `lifecycle event missing -- audit cleanup paths`.
-- The agent registry mirrors to `chrome.storage.session` write-through; on SW wake, `hydrate()` reconciles persisted records against `chrome.tabs.query()` and reaps ghost records before servicing any request.
-
-### Going back in history
-
-Use `go_back` and `go_forward`. Both are ownership-gated, run on background tabs without stealing focus, and return the resulting URL. The separate `back` tool, which duplicated `go_back`, has been removed.
-
-### Background-tab execution
-
-Most tools execute on background tabs without stealing focus. Tools that genuinely require focus opt in via the per-tool `_forceForeground` flag in `extension/ai/tool-definitions.js`. As of `0.8.0`, only `switch_tab` opts in. The dispatcher gate lives in both `extension/ws/mcp-tool-dispatcher.js` (`handleSwitchTabRoute`) and `extension/ai/tool-executor.js` (`case 'switch_tab'`).
-
----
+<a id="visual-session-lifecycle"></a>
+<a id="manual-tool-selection"></a>
+<a id="queueing-model"></a>
+<a id="trigger-watchers"></a>
+<a id="several-browsers-and-profiles-on-one-server"></a>
+<a id="seeing-what-is-connected"></a>
+<a id="how-a-calls-browser-is-chosen"></a>
+<a id="what-an-agent-sees"></a>
+<a id="how-a-browser-is-told-apart"></a>
+<a id="how-profiles-are-named"></a>
+<a id="pairing-and-versions"></a>
+<a id="multi-agent-contract-v080"></a>
+<a id="agent-identity"></a>
+<a id="concurrency-cap"></a>
+<a id="ownership-enforcement"></a>
+<a id="lock-release"></a>
+<a id="resilience-heartbeat--persistence--sw_evicted-recovery"></a>
+<a id="going-back-in-history"></a>
+<a id="background-tab-execution"></a>
+<a id="autopilot-3"></a>
+<a id="trigger-watchers-4"></a>
+<a id="manual-browser-control-37"></a>
+<a id="read-only-8"></a>
+<a id="task-outcome-3"></a>
+<a id="developer--uat-1"></a>
+<a id="capabilities-2"></a>
+<a id="observability-and-replay-7"></a>
+<a id="vault-4"></a>
+<a id="settings-1"></a>
+<a id="browsers-and-profiles-1"></a>
+<a id="tool-count-contract"></a>
+<a id="the-fsb-vault-for-logins-and-cards"></a>
 
 ## Tools
 
-`fsb-mcp-server` registers 69 tools.
+Keep a task’s returned tab ID with its results. When another agent starts a task, it gets its own identity and can open its own tab. In a release with multi-browser routing, `list_browsers` shows the available browsers and profiles. Pass the returned browser name to `open_tab` to choose where the work takes place. The [compatibility guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) identifies which pair supports this.
 
-### Autopilot (3)
+- **Read and interact.** Inspect text, forms, and links, take a screenshot, or act on a specific element. Keep the task tab’s ID as you move between pages.
+- **Use an app’s capabilities.** Search for an operation by intent and inspect its readiness before invoking it in a signed-in tab.
+- **Watch a change.** Arm a trigger on a page element and read its status from the client. [Watcher conditions and timing](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md#trigger-watchers)
+- **Use saved information.** The FSB vault fills a login inside the extension. FSB asks you to choose or approve a card when a task needs one.
+- **Review a run.** Open the session record to inspect actions, timing, and available replay data.
 
-| Tool | Purpose |
-|------|---------|
-| `run_task` | Let FSB's AI perform a natural language browser task end to end. |
-| `stop_task` | Cancel the active automation task. |
-| `get_task_status` | Check task progress, phase, and ETA. |
-
-### Trigger Watchers (4)
-
-| Tool | Purpose |
-|------|---------|
-| `trigger` | Arm a one-element watch with blocking or detached reporting. |
-| `stop_trigger` | Stop an armed or attention-state trigger. |
-| `get_trigger_status` | Read one trigger snapshot and latest event. |
-| `list_triggers` | List visible triggers, defaulting to active and attention states. |
-
-### Manual Browser Control (37)
-
-| Group | Tools |
-|-------|-------|
-| Power | `execute_js` |
-| Navigation | `navigate`, `search`, `go_back`, `go_forward`, `refresh` |
-| Interaction | `click`, `type_text`, `press_enter`, `press_key`, `select_option`, `check_box`, `hover`, `right_click`, `double_click`, `select_text_range`, `drag_drop`, `drop_file`, `upload_file`, `focus`, `clear_input` |
-| Scrolling | `scroll`, `scroll_to_top`, `scroll_to_bottom`, `scroll_to_element` |
-| Tabs | `open_tab`, `switch_tab`, `close_tab` |
-| Spreadsheets | `fill_sheet` |
-| Coordinates and mutation | `click_at`, `click_and_hold`, `drag`, `drag_variable_speed`, `scroll_at`, `insert_text`, `double_click_at`, `set_attribute` |
-
-Notes:
-
-- `execute_js` is powerful but should still be verified with a read-only tool after it changes page state.
-- `type_text` is preferred over setting `.value` manually for React, Angular, Vue, and similar controlled inputs.
-- `select_option` only targets native `<select>` elements; use click patterns for custom dropdowns.
-- `fill_sheet` can take longer than normal tools and uses a longer timeout.
-- `upload_file(selector, file_path, tab_id?)` sets an absolute local disk path on a real `<input type="file">`, including inputs hidden behind styled dropzones. It uses a sensitive-path denylist and audit record; use `drop_file` for synthetic drag/drop cases or pure drag-only zones without a file input.
-
-### Read Only (8)
-
-| Tool | Purpose |
-|------|---------|
-| `read_page` | Read visible page text. |
-| `get_text` | Read text from a selected element. |
-| `get_attribute` | Read an attribute from a selected element. |
-| `get_dom_snapshot` | Get structured DOM elements, refs, selectors, and forms. |
-| `get_page_snapshot` | Get a compact page snapshot for agent planning. |
-| `get_site_guide` | Retrieve site-specific automation guidance. |
-| `list_tabs` | List open tabs. |
-| `read_sheet` | Read spreadsheet ranges. |
-
-### Task Outcome (3)
-
-| Tool | Purpose |
-|------|---------|
-| `complete_task` | Report that the task is fully done, with a summary. |
-| `partial_task` | Report useful work that an external blocker stopped short of the final step. |
-| `fail_task` | Report that the task cannot be completed, and why. |
-
-### Developer / UAT (1)
-
-| Tool | Purpose |
-|------|---------|
-| `capture_screenshot` | Capture Chromium's live composited viewport, full page, exact region, or selected element as a lossless PNG. |
-
-The screenshot excludes browser chrome and the desktop. FSB overlays are hidden by default and restored after capture. The MCP result contains both a native image block and a uniquely named private file under `~/.fsb/screenshots` (directory `0700`, file `0600`); matching files older than seven days are removed automatically. The path can be passed directly to `upload_file`. Screenshot pixels can contain sensitive visible page data, so upload or share the file only with a trusted destination. Autopilot uses the same capture engine but keeps image bytes in memory only and creates no filesystem artifact.
-
-### Capabilities (2)
-
-| Tool | Purpose |
-|------|---------|
-| `search_capabilities` | Search the 128-app capability catalog by intent and return schema-on-hit results with readiness labels. |
-| `invoke_capability` | Invoke a selected verified T1/T1b capability in the authenticated browser session with validated params, origin denylist checks, recipe signatures, mutation serialization, and no-secrets audit records. Guarded or catalog-tail hits return typed pending/fallback responses rather than pretending to execute. |
-
-`search_capabilities` is broader than direct API execution. Results can be `t1-ready`, `t1-guarded-fail-closed`, `learn-pending`, or `discovery-pending`. Non-denied origins are allowed under Auto for ordinary invoke; sensitive origins are flagged and audited; network-capture discovery on sensitive origins still requires extra confirmation; denylisted origins remain blocked.
-
-### Observability and Replay (7)
-
-| Tool | Purpose |
-|------|---------|
-| `list_sessions` | List past automation sessions. |
-| `get_session_detail` | Inspect a specific session. |
-| `get_session_replay` | Inspect the verified, receipt-free replay manifest, logical tabs, and step risks. |
-| `replay_session` | Request one exact-manifest approval in the FSB side panel; FSB opens the recorded tabs automatically after approval. |
-| `get_logs` | Read recent or session-scoped logs. |
-| `search_memory` | Search FSB memory for relevant past experience. |
-| `get_memory_stats` | Inspect memory counts and storage usage. |
-
-One MCP task is recorded as one history session even when it uses several tabs. `complete_task`, `partial_task`, or `fail_task` closes that logical recording; `is_final` only clears the visual overlay, and idle expiry is the fallback when a client omits a terminal task tool.
-
-### Vault (4)
-
-| Tool | Purpose |
-|------|---------|
-| `list_credentials` | List saved credential metadata without passwords. |
-| `fill_credential` | Fill a login form with an unlocked saved credential. |
-| `list_payment_methods` | List saved payment metadata without full card data. |
-| `use_payment_method` | Fill checkout data after user confirmation. |
-
-Vault responses expose metadata only. Passwords, full card numbers, and CVV values are resolved inside the extension and are not returned to the MCP client.
-
-### Tool Count Contract
-
-The public count is intentionally based on registered MCP handlers, not every internal helper in the extension. The extension's canonical registry also contains task-lifecycle signals and internal context tools used by the browser runtime. The MCP README documents the tool surface an MCP client can call. `tests/mcp-version-parity.test.js` counts the tools the built server registers and fails when any published count disagrees.
-
----
+[Tool families, parameters, browser profiles, resources, and prompts](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md)
 
 ## Architecture
 
-```mermaid
-graph TD
-    A["MCP Client"] -->|"stdio or Streamable HTTP"| B["fsb-mcp-server"]
-    B -->|"WebSocket ws://localhost:7225"| C["FSB Chrome Extension"]
-    C -->|"DOM analysis + action execution"| D["Active Web Page"]
+The usual client starts `fsb-mcp-server` over stdio. Streamable HTTP clients reach the same tools through the local HTTP endpoint. The extension’s WebSocket carries tool calls to the browser and returns the task tab’s results.
 
-    subgraph Surface["Tool Surface"]
-      V["Visual sessions"]
-      M["Manual tools"]
-      R["Read-only tools"]
-      O["Observability"]
-      P["Vault"]
-      C["Capabilities"]
-      T["Autopilot"]
-      W["Trigger watchers"]
-      U["Developer / UAT"]
-    end
+<p align="center">
+  <a href="https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/runtime.md#bridge-architecture">
+    <picture>
+      <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-dark.svg#still">
+      <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-light.svg#still">
+      <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-dark.svg#still">
+      <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-light.svg#still">
+      <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/local-connection-compact-dark.svg">
+      <source media="(max-width: 560px)" srcset="docs/assets/local-connection-compact-light.svg">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/local-connection-dark.svg">
+      <source media="(prefers-color-scheme: light)" srcset="docs/assets/local-connection-light.svg">
+      <img src="docs/assets/local-connection-compact-light.svg" alt="The AI client calls the local server over stdio. The extension connects over WebSocket, reads the task tab, and returns the result.">
+    </picture>
+  </a>
+</p>
 
-    B --- Surface
-```
+<details>
+<summary><strong>Follow a page read and its return value</strong></summary>
 
-Multiple MCP clients can connect at once. The first server instance becomes the hub on port 7225; later instances become relay clients. If the hub exits, a relay can promote to hub.
+| Where | What happens when the agent calls `get_attribute` |
+| --- | --- |
+| Client | Sends the tab ID, selector, and attribute name from the current task. |
+| Local server | Validates the tool arguments and sends the request across the browser bridge. |
+| Extension and task tab | Routes the read to the tab’s content script, which gets the matching element’s `href`. |
+| Client | Receives the URL as the tool result. Its model can quote that link or use it in the next call. |
 
-The server also exposes live resources:
+For a whole delegated task, `run_task` starts the extension’s own agent loop. The tab, browser tools, and session history still live in the extension. [Bridge architecture and full tool diagram](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/runtime.md#bridge-architecture)
 
-| Resource | URI |
-|----------|-----|
-| Current Page DOM | `browser://dom/snapshot` |
-| Open Tabs | `browser://tabs` |
-| Site Guides | `fsb://site-guides` |
-| FSB Memory | `fsb://memory` |
-| Extension Config | `fsb://config` |
+</details>
 
-Resources are read-only views intended to help agents understand the browser state without issuing an action. They are complementary to tools; they do not replace the tool calls needed for navigation or interaction.
+<a id="development"></a>
+<a id="package-contents"></a>
+<a id="versioning"></a>
+<a id="releasing-0115"></a>
+<a id="releasing-0950"></a>
+<a id="links"></a>
 
----
+## Package guides
 
-## Development
-
-From the repo root:
-
-```bash
-npm --prefix mcp install
-npm --prefix mcp run build
-npm run test:mcp-smoke
-```
-
-Useful package commands:
-
-```bash
-npm --prefix mcp run dev
-npm --prefix mcp run doctor
-npm --prefix mcp run status
-npm --prefix mcp run serve
-```
-
-Release checks should verify:
-
-- `mcp/package.json`, `mcp/package-lock.json`, `mcp/server.json`, `mcp/src/version.ts`, and the tracked `mcp/build/version.*` artifacts agree.
-- `mcp/CHANGELOG.md` and the current release instructions describe that same package version.
-- `mcp/README.md` tool counts match the registered runtime surface.
-- `mcp/src/tools/schema-bridge.ts` still loads the generated `ai/tool-definitions.cjs`.
-- Root tests still cover route contracts and setup guidance.
-- The npm package includes `build/`, `ai/`, `README.md`, and `server.json`.
-
-### Package Contents
-
-The npm package publishes built JavaScript from `build/`, the copied CommonJS tool definitions under `ai/`, package metadata, `server.json`, and this README. The TypeScript source remains in the repository.
-
-The build command copies `extension/ai/tool-definitions.js` into `mcp/ai/tool-definitions.cjs`. That keeps the MCP server aligned with the extension action registry without duplicating schemas by hand.
-
-### Versioning
-
-The MCP package has its own version (`0.11.5`) because it is published independently from the extension release (`0.9.95`). Use `npm run version:set:mcp -- X.Y.Z` for MCP releases and `npm run version:set:extension -- X.Y.Z` for extension releases; `npm run version:check` verifies both domains without requiring them to match.
-
-Compatibility for this release: MCP 0.11.5 requires extension 0.9.95 or newer for the `mcp:task-status` route used by `complete_task`, `partial_task`, and `fail_task`. Existing `0.10.0` tool routes remain additive and unchanged.
-
-Contract-sensitive changes should be covered by tests before publishing:
-
-- route names and bridge message types
-- parameter transforms between MCP names and FSB internal action names
-- installer platform config writers
-- restricted-tab recovery messages
-- visual-session token lifecycle
-- vault redaction boundaries
-- multi-agent contract: `agent_id` capture, ownership gate, configurable cap, ownership tokens
-- trigger contract: `trigger`, `stop_trigger`, `get_trigger_status`, `list_triggers`, blocking/detached reporting, and local browser-open limits
-- terminal task-outcome contract: `mcp:task-status`, agent/ownership context, serialized lifecycle ordering, and `fail_task` acknowledgement semantics
-
-### Releasing 0.11.5
-
-This 0.11.5 build is release-prep ready. Merging a new MCP version into `main` automatically publishes the verified npm package to `latest` and creates its `mcp-vX.Y.Z` tag and GitHub release. Main pushes whose MCP version is already published skip publishing. Bump the MCP version with `npm run version:set:mcp -- X.Y.Z` before merging a new release.
-
-To publish:
-
-- Preferred: merge the versioned release into `main`; the npm workflow builds the Windows native-host artifacts, verifies the packed payload, publishes to npm, and creates the release automatically.
-- Explicit tag alternative: for an unpublished version already on `main`, run `git tag mcp-v0.11.5 && git push origin mcp-v0.11.5`. Tag-triggered releases still require the tag to match the package version and reject an already-published version.
-- Manual MCP fallback: from the release commit, run `cd mcp && npm publish --tag latest` only after confirming `npm whoami`, `npm --prefix mcp run build`, and the MCP smoke/parity/schema gates all pass.
-
-Use the release workflow for normal releases so the native-host packaging and integrity checks run before publication.
-
----
-
-## Links
-
-- [FSB Chrome Extension](https://github.com/fullselfbrowsing/FSB)
-- [npm package](https://www.npmjs.com/package/fsb-mcp-server)
-- [Issues](https://github.com/fullselfbrowsing/FSB/issues)
-- [License](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE)
-
-<div align="center">
-
-*Built by [Lakshman Turlapati](https://github.com/LakshmanTurlapati)*
-
-</div>
+The installed package includes `docs/clients.md`, `docs/browser-tools.md`, `docs/runtime.md`, and `docs/releases.md` for offline use. [Compatibility and development](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) · [Extension guide](https://github.com/fullselfbrowsing/FSB/blob/main/extension/README.md) · [MIT license](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE)

@@ -26,6 +26,7 @@ Granularity is standard. Mode is mvp. Execution is sequential and YOLO: log a mi
 - [x] **Phase 7: Distribution record** - Signed APK, ADB as the documented default, Play left as a written decision (completed 2026-12-11)
 - [x] **Phase 8: Wi-Fi pairing** - Pair and drive a phone on the same Wi-Fi with no cable, over a pinned TLS listener (completed 2026-12-11)
 - [x] **Phase 9: Session playback** - Watch a recorded session on the phone: a still at every agent action with FSB's overlay re-drawn live, in place of the action replay (completed 2026-12-11)
+- [ ] **Phase 10: One server** - One MCP server where a paired phone is another browser, on the vendored server moved to upstream 0.95.0
 
 ## Phase Details
 
@@ -325,9 +326,71 @@ Plans:
 
 Screen video, MediaProjection, fetching a recording from the terminal, export to the gallery, and motion inside the app between stills are not in this phase.
 
+**After the merge with Phase 10 (quick task 261212-li5, 2026-12-12):** on the one server, get_session_replay and replay_session are in the tool list, because the list is the browser's too. Called on a phone, either is refused with TOOL_NOT_ON_PHONE and a hint, and nothing is sent. That replaces the TOOL_ABSENT of success criterion 5; the rest of that criterion stands.
+
+### Phase 10: One server
+
+**Goal:** One MCP server. The vendored server moves to upstream 0.95.0, a paired phone is a third browser kind (android) beside chrome and safari, the agent picks it with the same browser argument, and an agent can pair a phone from chat by showing the QR as an image. The --phone flag is only for install and pairing.
+**Mode:** mvp
+**Depends on**: Phase 8
+**Requirements**: OS-BASE, OS-NOFLAG, OS-SLOT, OS-LIST, OS-REFUSE, OS-ADAPT, OS-PAIR, OS-LAN-START, OS-RELAY, OS-DIFF, OS-PHONE
+**Success Criteria** (what must be TRUE):
+
+  1. vendor/fsb/mcp is upstream 0.95.0 at 1a9abc52db57d1365b9d6318aa908f20d24afc82, recorded in vendor/fsb/UPSTREAM.md, plus the phone work, and a hub test with a fake extension socket shows stock browser behaviour unchanged.
+  2. The running server takes no phone flag. stdio --phone is accepted and ignored with one stderr line. install --phone and pair --phone still work.
+  3. An authenticated phone socket is a slot of kind android. list_browsers lists it, browser: "android" or its key routes a session to it, later calls in that session stay on it, and a phone is never the default target.
+  4. A browser-only tool called on a phone is refused with TOOL_NOT_ON_PHONE and nothing is sent. The extra back tool is gone.
+  5. pair_phone returns the QR as a PNG image block, the path of a saved PNG, and a text QR. The code works once, lasts 60 seconds, and a second code voids the first.
+  6. A second server process lists and reaches the phone through the hub, and a phone attached to this process is still reachable when a stock FSB server owns port 7225.
+  7. runtime.ts, tools/manual.ts, and tools/read-only.ts differ from upstream by a few lines at most.
+  8. If no phone is available for the by-hand check, that gap is logged in android/DEVICE-GAP.md and the automated checks still pass.
+
+**Plans:** 7/7 plans complete
+
+Plans:
+**Wave 1**
+
+- [x] 10-01-PLAN.md — Move the vendored server to upstream 0.95.0, re-apply the small edits, and show stock hub behaviour with a fake extension
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [x] 10-02-PLAN.md — The android kind and the never-default rule, a phone socket as a slot after it authenticates, liveness, accepted frames, and the pin exemption
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [x] 10-03-PLAN.md — Sends to a phone with the bridge answering agent:register, the phone through a relay, and a local phone reachable in every bridge mode
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [x] 10-04-PLAN.md — The phone adapter and its hook, TOOL_NOT_ON_PHONE, the vault arguments, the phone prompt, and the remaining red tests
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [x] 10-05-PLAN.md — The phone in list_browsers, pair_phone from chat, the Wi-Fi listener with no flag, and the ignored --phone flag
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [x] 10-06-PLAN.md — Phone diagnostics and recents, the relay harness, records, full verification, and the device gap
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [x] 10-07-PLAN.md — Gap closure for OS-BASE and OS-RELAY: phone state in ~/.fsb/phone-auth.json, bridge-auth.ts and the native-host bootstrap back to upstream text, the one-time migration, and the tests that show the browser pairing file untouched
+
+**Research:** skip — the owner-approved plan and its research file name the files, the routing model, and the tests.
+
+**Status after 10-06:** all six plans are executed and the phase is not marked complete. Success criteria 1 and 6 are not fully shown: OS-BASE and OS-RELAY are left open in REQUIREMENTS.md with the reason under each. Nothing was run on a phone or against a stock FSB server; see android/DEVICE-GAP.md. The code review and the phase verification are still to come.
+
+**Gap closure planned (10-07):** one plan in wave 7 is planned to close the two gaps behind OS-BASE and OS-RELAY. Both trace to phone state in the shared ~/.fsb/bridge-auth.json (10-CONTEXT.md D-46 to D-50, deferred-items.md items 1 and 6). It was executed on 2026-12-11; see the next paragraph. No step in it starts a real stock FSB server; that check stays in android/DEVICE-GAP.md.
+
+**Status after 10-07:** all seven plans are executed and the phase is not marked complete. Plan 10-07 closed the two gaps behind success criteria 1 and 6. Phone bindings, pairing codes, and the agent cap are in ~/.fsb/phone-auth.json. bridge-auth.ts and native-host/bootstrap.ts are upstream's bytes again. A ~/.fsb/bridge-auth.json that still holds phone keys from an earlier build is moved once, at the start of every command, before the command reads it. OS-BASE and OS-RELAY are ticked in REQUIREMENTS.md by the evidence rule in 10-07-PLAN.md, with what was not run under each. The vendored suite ended at 321 tests with 0 fail, 0 cancelled, and 0 skipped, and the relay harness at 34 of 34. Still not run: a real stock FSB server beside this build, a phone, an emulator, and a real MCP client. The tick on OS-RELAY reached a phone on this process's Wi-Fi listener and no further. The step to run by hand is in android/DEVICE-GAP.md.
+
+**Status after the code review (2026-12-12):** the deep review found 48 issues (5 critical, 22 warnings, 21 info) and a re-review of the fixes found 5 more. All critical and warning findings are fixed; 16 of 21 info items are fixed and 5 are left with a reason (10-REVIEW-FIX.md, 10-REVIEW-FIX-2.md). The cable link no longer tunnels the hub port: `adb reverse tcp:7225 tcp:7228` ends at a loopback listener that takes only a phone (D-51 to D-55), so no app on the phone can reach the hub's relay role, and a cable phone attaches whatever owns port 7225. The vendored suite is 431 tests with 0 fail, the relay harness 34 of 34, the Android unit tests 120 with 0 failures and 1 skipped by design, and the Wi-Fi interop check passes. Phase verification (10-VERIFICATION.md) is human_needed: every success criterion holds in the code, and the checks that need a phone or a real stock FSB server are in 10-HUMAN-UAT.md. The phase stays unmarked until the owner approves.
+
+RD-LONGACTION and RD-FCM stay open and are not in this phase. Session playback (Phase 9) removes get_session_replay and replay_session; this phase builds nothing new on those two tools.
+
 ## Coverage
 
-134/134 v1 requirements mapped to exactly one phase. Unmapped: 0. No v2. Phase 8 was added after the integration audit to close TS-LAN. Phase 9 was added on 2026-12-11 to replace the Phase 6 action replay with look-only playback; it adds the five RD-PLAYBACK requirements.
+145/145 v1 requirements mapped to exactly one phase. Unmapped: 0. No v2. Phase 8 was added after the integration audit to close TS-LAN. Phase 9 was added on 2026-12-11 to replace the Phase 6 action replay with look-only playback; it adds the five RD-PLAYBACK requirements. Phase 10 was added on 2026-12-11 with eleven OS requirements for the one-server work.
 
 | Phase | Count | Closes |
 |-------|------:|--------|
@@ -340,6 +403,7 @@ Screen video, MediaProjection, fetching a recording from the terminal, export to
 | 7. Distribution record | 2/2 | Complete | 2026-12-11 |
 | 8. Wi-Fi pairing | 3/3 | Complete    | 2026-12-11 |
 | 9. Session playback | 3/3 | Complete    | 2026-12-11 |
+| 10. One server | 7/7 | In Progress | - |
 
 Split work, not a second mapping: The separate listener for TS-LAN is proven in Phase 2; that ID closes in Phase 8, when the listener starts in production and the phone dials it. TS-REPO closes in Phase 2 and is re-checked in Phase 1 and Phase 7. The server half of TS-QR and TS-NEARBY is proven in Phase 2; those IDs close in Phase 3. TOOL-A16, TOOL-A17, and TOOL-A18 close in Phase 4 and stay unadvertised in Phase 3. RD-DESIGN closes in Phase 3; later surfaces reuse those tokens.
 
@@ -350,7 +414,7 @@ The GSD integration audit reopened Phase 2 for the cable-free LAN entry point an
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10. Phase 9 and Phase 10 were built at the same time in two workspaces, both after Phase 8, and merged by quick task 261212-li5.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -363,3 +427,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 7. Distribution record | 2/2 | Complete | 2026-12-11 |
 | 8. Wi-Fi pairing | 3/3 | Complete | 2026-12-11 |
 | 9. Session playback | 3/3 | Complete | 2026-12-11 |
+| 10. One server | 7/7 | In Progress | - |

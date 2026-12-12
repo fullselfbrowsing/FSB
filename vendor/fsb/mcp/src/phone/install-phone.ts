@@ -1,12 +1,12 @@
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { LAN_PORT, pickLanAddress, resolveLanAddress } from './lan-address.js';
+import { dirname } from 'node:path';
+import { CABLE_DIAL, CABLE_PORT, CABLE_REVERSE, LAN_PORT, pickLanAddress, resolveLanAddress } from './lan-address.js';
 import { loadOrCreateLanIdentity } from './lan-identity.js';
-import { LAN_PURPOSE, issuePairingToken, renderTerminal, type PairingPayload } from './pair-qr.js';
+import { LAN_PURPOSE, dialServedBy, issuePairingToken, renderTerminal, type PairingPayload } from './pair-qr.js';
 
-export type AdbRunner = (args: string[]) => Promise<string>;
+/** Runs adb with these arguments. An aborted signal stops the run. */
+export type AdbRunner = (args: string[], options?: { signal?: AbortSignal }) => Promise<string>;
 
 export interface InstallPhoneInput {
   serial?: string;
@@ -15,6 +15,10 @@ export interface InstallPhoneInput {
   now?: number;
   stdout?: (chunk: string) => void;
   stderr?: (chunk: string) => void;
+  /**
+   * Where to write a not-run record when no device is in state device. Only
+   * a harness that wants that file passes it; without it nothing is written.
+   */
   gapPath?: string;
   issue?: () => PairingPayload;
   render?: (payload: PairingPayload) => Promise<string>;
@@ -27,18 +31,20 @@ export interface InstallPhoneInput {
   lanAddress?: () => Promise<string | null> | string | null;
   /** Supplies the Wi-Fi certificate fingerprint. Injected by tests. */
   identity?: () => { fingerprint: string };
-  /** Reports whether the Wi-Fi listener is running on this computer. Injected by tests. */
-  probe?: () => Promise<boolean>;
+  /**
+   * Reports whether something on this computer answers on a port: the Wi-Fi
+   * listener's for a Wi-Fi code, the cable listener's for a cable code.
+   * Injected by tests.
+   */
+  probe?: (port: number) => Promise<boolean>;
 }
 
-const here = dirname(fileURLToPath(import.meta.url));
-const defaultGap = resolve(here, '../../../../../android/DEVICE-GAP.md');
 const defaultApk = 'android/app/build/outputs/apk/debug/app-debug.apk';
 
 export function installPhoneHelp(): string {
   return [
     'fsb-mcp-server install --phone [--serial <id>] [--apk <path>] [--usb] [--host <ipv4>]',
-    'Install the phone APK with adb on PATH, reverse tcp:7225, and print a 60-second QR.',
+    'Install the phone APK with adb on PATH, reverse tcp:7225 on the phone to tcp:7228 here, and print a 60-second QR.',
     'A connected phone gets a Wi-Fi code. An emulator, or --usb, gets the cable code.',
     '--host names this computer\'s private IPv4 address when the wrong one is picked.',
     'Open App info and tap Allow restricted settings. Restricted Settings still requires that tap.',
@@ -60,8 +66,20 @@ export async function installPhone(input: InstallPhoneInput = {}): Promise<numbe
   const listing = await adb(['devices']);
   const devices = parseDevices(listing);
   if (devices.length === 0) {
-    await writeGap(input.gapPath ?? defaultGap, 'adb devices listed no emulator or device in state device');
-    return 0;
+    if (input.gapPath) {
+      await writeGap(input.gapPath, 'adb devices listed no emulator or device in state device');
+      return 0;
+    }
+    // Nothing was installed, so this is said, and no file is written: a
+    // default path would land in whatever directory sits above the package.
+    stderr('adb devices lists no emulator or device in state device, so nothing was installed.\n');
+    const waiting = parseUnauthorized(listing);
+    if (waiting.length > 0) {
+      stderr(`${waiting.join(', ')} ${waiting.length === 1 ? 'is' : 'are'} listed as unauthorized: unlock the phone, accept its Allow USB debugging dialog, and run this again.\n`);
+    } else {
+      stderr('Plug the phone in with USB debugging on. A phone adb lists as unauthorized needs its Allow USB debugging dialog accepted first.\n');
+    }
+    return 1;
   }
   if (!input.serial && devices.length > 1) {
     stderr(`More than one device. Pass --serial.\n${devices.join('\n')}\n`);
@@ -75,9 +93,11 @@ export async function installPhone(input: InstallPhoneInput = {}): Promise<numbe
   const apk = input.apk ?? defaultApk;
   stdout(`Using serial ${serial}\n`);
   await adb(['-s', serial, 'install', '-r', apk]);
-  await adb(['-s', serial, 'reverse', 'tcp:7225', 'tcp:7225']);
+  // The phone's port 7225 to the cable listener on this computer, and never
+  // to the hub port: fixed strings after the serial.
+  await adb(['-s', serial, ...CABLE_REVERSE]);
   const now = input.now ?? Date.now();
-  const cable = (): PairingPayload => issuePairingToken({ now, dial: 'ws://127.0.0.1:7225' });
+  const cable = (): PairingPayload => issuePairingToken({ now, dial: CABLE_DIAL });
   let payload: PairingPayload;
   let wifiAddress: string | null = null;
   let note = '';
@@ -122,23 +142,39 @@ export async function installPhone(input: InstallPhoneInput = {}): Promise<numbe
   if (wifiAddress) {
     stdout(`This computer: ${wifiAddress}, port ${LAN_PORT}.\n`);
     stdout('The phone must be on the same Wi-Fi network as this computer. The cable can be unplugged once the phone shows it is paired.\n');
-    const listening = await (input.probe ?? defaultProbe)();
+    const listening = await (input.probe ?? defaultProbe)(LAN_PORT);
     if (!listening) {
-      stdout(`Nothing is listening on port ${LAN_PORT}. Start the MCP server with --phone before scanning.\n`);
+      stdout(`Nothing is listening on port ${LAN_PORT} yet. A running FSB MCP server opens it when it sees this code. Start your agent if it is not running.\n`);
+    }
+  } else if (dialServedBy(payload.dial, 'cable')) {
+    // The tunnel ends at the cable listener, which a running server opens
+    // when it sees this code. Without one the phone's dial reaches nothing.
+    const listening = await (input.probe ?? defaultProbe)(CABLE_PORT);
+    if (!listening) {
+      stdout(`Nothing is listening on port ${CABLE_PORT} yet. A running FSB MCP server opens its cable listener when it sees this code. Start your agent if it is not running.\n`);
     }
   }
   stdout('Open App info and tap Allow restricted settings. Restricted Settings still requires that tap.\n');
   return 0;
 }
 
-async function defaultProbe(): Promise<boolean> {
-  const { probeListener } = await import('./lan-start.js');
-  return probeListener(LAN_PORT);
+async function defaultProbe(port: number): Promise<boolean> {
+  // A running server opens the listener when it sees the code, about a second after it is written.
+  const { waitForListener } = await import('./lan-start.js');
+  return waitForListener(port);
 }
 
 export function parseDevices(listing: string): string[] {
   return listing.split(/\r?\n/).flatMap((line) => {
     const match = line.match(/^(\S+)\s+device$/);
+    return match ? [match[1]] : [];
+  });
+}
+
+/** Serials adb lists as waiting for the phone's Allow USB debugging dialog. */
+function parseUnauthorized(listing: string): string[] {
+  return listing.split(/\r?\n/).flatMap((line) => {
+    const match = line.match(/^(\S+)\s+unauthorized$/);
     return match ? [match[1]] : [];
   });
 }
@@ -158,9 +194,10 @@ async function writeGap(gapPath: string, reason: string): Promise<void> {
   await writeFile(gapPath, text);
 }
 
-function defaultAdb(args: string[]): Promise<string> {
+export function defaultAdb(args: string[], options: { signal?: AbortSignal } = {}): Promise<string> {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn('adb', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    // An aborted signal kills the child, so a run given up on cannot finish later.
+    const child = spawn('adb', args, { stdio: ['ignore', 'pipe', 'pipe'], signal: options.signal });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => { stdout += String(chunk); });

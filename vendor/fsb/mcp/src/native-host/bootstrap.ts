@@ -2,8 +2,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, normalize } from 'node:path';
 import type { NativeHostDaemonDependencies } from './platform.js';
 
-const AUTH_STATE_MAX_BYTES = 8192;
-const OPTIONAL_AUTH_STATE_KEYS = Object.freeze(['devices', 'pairingTokens', 'fsbAgentCap']);
+const AUTH_STATE_MAX_BYTES = 2048;
 const EXTENSION_ORIGIN_PATTERN = /^chrome-extension:\/\/[a-p]{32}$/u;
 const SESSION_SECRET_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
 const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/u;
@@ -28,13 +27,10 @@ function exactAuthState(value: unknown): Readonly<Record<string, unknown>> | nul
     if (Object.getPrototypeOf(value) !== Object.prototype) return null;
     const record = value as Record<string, unknown>;
     const keys = Object.keys(record).sort();
-    if (!AUTH_STATE_KEYS.every((key) => keys.includes(key))) return null;
-    const extras = keys.filter((key) => !AUTH_STATE_KEYS.includes(key));
-    if (extras.some((key) => !OPTIONAL_AUTH_STATE_KEYS.includes(key))) return null;
-    if (Object.prototype.hasOwnProperty.call(record, 'devices') && !Array.isArray(record.devices)) {
-      return null;
-    }
-    if (typeof record.allowedExtensionOrigin === 'string' && record.allowedExtensionOrigin.startsWith('fsb-device:')) {
+    if (
+      keys.length !== AUTH_STATE_KEYS.length
+      || keys.some((key, index) => key !== AUTH_STATE_KEYS[index])
+    ) {
       return null;
     }
     if (

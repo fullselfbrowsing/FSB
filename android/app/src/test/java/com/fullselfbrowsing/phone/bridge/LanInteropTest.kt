@@ -57,6 +57,9 @@ class LanInteropTest {
         client.onAuthSocketOpened = { authed.countDown() }
         client.onDisconnected = { if (authed.count == 0L) dropped.countDown() }
         client.onPairFailed = { failed.set(true) }
+        // The harness asks the question list_browsers asks a phone. On the JVM there is
+        // no service to answer it, so this stands in, with a value the harness checks.
+        client.diagnosticsHandler = { HandleResult(success = true, errorCode = null, payload = mapOf("deviceName" to "lan-interop")) }
         client.pendingDial = qr.dial
         client.sessionPurpose = qr.purpose
         client.pendingFingerprint = qr.fingerprint

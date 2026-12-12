@@ -1,0 +1,304 @@
+--- renderer/index.js
++++ renderer/index.js
+@@ -576,77 +576,85 @@
+     throw new Error('viewer-sandbox-invalid');
+   }
+ 
+-  // POST-PARSE SCRUB (plan 03-02, threat T-03-09): the srcdoc string
+-  // cannot be fragment-scrubbed before the browser parses it -- string
+-  // scrubbing is the mXSS anti-pattern (scrub-then-reparse) -- so the
+-  // PARSED mirror document is scrubbed on every load instead. Registered
+-  // FIRST so the scrub runs before the streaming flip below; reads
+-  // contentDocument fresh per call (re-snapshots replace the document).
+-  // In jsdom this listener is inert against srcdoc content (jsdom never
+-  // parses srcdoc; the one about:blank load sees an empty body) -- the
+-  // loopback glue recipe + a deliberately re-fired load event exercise it
+-  // under test, and real browsers fire it on every srcdoc load. The
+-  // sandbox assertion below stays untouched (phase criterion 3).
+-  iframe.addEventListener('load', function () {
+-    try {
+-      var scrubDoc = iframe.contentDocument;
+-      if (scrubDoc && scrubDoc.body) {
+-        // Parser-safe restore (quick task 261202-jwf): right after the parse,
+-        // before the scrub and identity pairing, with the live-document URL gate.
+-        restoreParserSafePlaceholders(scrubDoc.body, { filterUrl: restoreUrlFilter });
+-        sanitizeFragment(scrubDoc.body, sanitizeCounters, logger);
+-        // DEFENSE-IN-DEPTH (MSEC-01): the authoritative snapshot gate already
+-        // ran at the string layer (handleSnapshot) so the parser never saw a
+-        // blocked URL; this post-parse pass re-gates the parsed mirror body to
+-        // catch any asset a future write path introduces and to keep the pin
+-        // consistent on the live mirror DOM.
+-        gateFragmentAssets(scrubDoc.body);
+-        if (lastSnapshotPayload) {
+-          resetIdentityIndex(scrubDoc, lastSnapshotPayload.nodeIds || [], lastSnapshotPayload.bodyNid);
+-          installStyleSources(scrubDoc, lastSnapshotPayload.styleSources || [], { kind: 'document' });
+-          installShadowRoots(scrubDoc, lastSnapshotPayload.shadowRoots || []);
+-          installFrames(scrubDoc, lastSnapshotPayload.frames || []);
+-          // Phase 13 (MEDIA-02, Pitfall 7): apply the snapshot media[] baseline
+-          // once now that nids are paired -- the INITIAL desired state -- then
+-          // defer to the reconciler. No-op in poster/off mode (no playback).
+-          applyMediaBaseline(lastSnapshotPayload.media);
++  // Each srcdoc navigation has its own document. Its load event can wait on
++  // images or stylesheets long after its nodes can receive recorded changes.
++  var pendingDocuments = new Map();
++  var snapshotPending = false;
++
++  function cancelDocumentReads() {
++    pendingDocuments.forEach(function (cancel) { cancel(); });
++    snapshotPending = false;
++  }
++
++  function completeSnapshot() {
++    if (!snapshotPending || pendingDocuments.size) return;
++    snapshotPending = false;
++    updateScale();
++    iframe.style.display = '';
++    iframe.style.visibility = '';
++    iframe.contentWindow.scrollTo(lastSnapshotPayload.scrollX || 0, lastSnapshotPayload.scrollY || 0);
++    viewerState = 'streaming';
++    notifyLoaded();
++  }
++
++  function writeReplayDocument(frame, html, initialize) {
++    var previous = frame.contentDocument;
++    var scheduled = null;
++    var cancelPrevious = pendingDocuments.get(frame);
++    if (cancelPrevious) cancelPrevious();
++
++    function cancel() {
++      frame.removeEventListener('load', check);
++      if (scheduled !== null) win.cancelAnimationFrame(scheduled);
++      pendingDocuments.delete(frame);
++    }
++    function check() {
++      if (pendingDocuments.get(frame) !== cancel) return;
++      if (!frame.isConnected) {
++        cancel();
++        completeSnapshot();
++        return;
++      }
++      var parsed = frame.contentDocument;
++      if (parsed && parsed !== previous && parsed.URL === 'about:srcdoc' &&
++          parsed.readyState !== 'loading' && parsed.body) {
++        cancel();
++        try {
++          initialize(parsed);
++          // Activating these links after parsing lets the mirror paint immediately.
++          for (var link of parsed.head.querySelectorAll('link[rel="fsb-recorded-stylesheet"]')) {
++            link.rel = 'stylesheet';
++          }
++        } catch (error) {
++          // Discard a malformed frame so its partial DOM cannot be presented.
++          parsed.body.replaceChildren();
++          logger.warn('[Renderer] recording document could not be restored', error);
+         }
+-      }
+-    } catch (e) {
+-      logger.warn('[Renderer] post-parse scrub failed', e);
+-    }
+-  });
+-
+-  // Snapshot-load completion handler, attached ONCE at creation (before the
+-  // iframe is ever connected) rather than re-assigned per snapshot like the
+-  // reference's iframe.onload. Divergence forced by jsdom (verified
+-  // empirically this session): jsdom 29 only queues the iframe's initial
+-  // about:blank load event when a load listener already exists at insertion
+-  // time, and never re-fires load on srcdoc writes -- a per-snapshot onload
+-  // assignment therefore never runs under test. In real browsers this
+-  // listener fires on every srcdoc load with identical behavior. Guarded on
+-  // a pending snapshot so the bare about:blank load (before any snapshot)
+-  // leaves the viewer waiting.
+-  iframe.addEventListener('load', function () {
+-    if (!lastSnapshotPayload) return;
+-    updateScale();
+-    try {
+-      iframe.contentWindow.scrollTo(
+-        lastSnapshotPayload.scrollX || 0,
+-        lastSnapshotPayload.scrollY || 0
+-      );
+-    } catch (e) { /* ignore: scroll restore is best-effort */ }
+-    viewerState = 'streaming';
+-    iframe.style.display = '';
+-    // The 'loaded' event exists because handleSnapshot adopts the new
+-    // identity synchronously while the mirror document loads later, and
+-    // mutations sent before this load are dropped (or miss against the
+-    // cleared identity index). Hosts that drive snapshots themselves (the
+-    // player) wait for this event before sending that snapshot's
+-    // mutations. It is the LAST statement so the viewer is already
+-    // streaming and un-hidden when handlers run.
+-    notifyLoaded();
+-  });
++        completeSnapshot();
++      } else if (scheduled === null) {
++        scheduled = win.requestAnimationFrame(function () {
++          scheduled = null;
++          check();
++        });
++      }
++    }
++    pendingDocuments.set(frame, cancel);
++    frame.addEventListener('load', check);
++    frame.srcdoc = html;
++    check();
++  }
++
++  function initializeSnapshot(parsed) {
++    var p = lastSnapshotPayload;
++    restoreParserSafePlaceholders(parsed.body, { filterUrl: restoreUrlFilter });
++    sanitizeFragment(parsed.body, sanitizeCounters, logger);
++    gateFragmentAssets(parsed.body);
++    resetIdentityIndex(parsed, p.nodeIds || [], p.bodyNid);
++    installStyleSources(parsed, p.styleSources || [], { kind: 'document' });
++    installShadowRoots(parsed, p.shadowRoots || []);
++    installFrames(parsed, p.frames || []);
++    applyMediaBaseline(p.media);
++  }
+   root.appendChild(iframe);
+ 
+   // --- Overlay layer (host document, above the iframe, never inside the
+@@ -740,7 +748,6 @@
+   // passes to the reconciler (subsequent STREAM.MEDIA), so the baseline never
+   // re-fights live drift on a re-snapshot. Reset per snapshot identity.
+   var mediaFirstBind = new Set();
+-  var frameLoadHandlers = new WeakMap();
+   var nodeHighlightEl = null;
+   var pendingSubtreeRequests = new Map();
+   var nextSubtreeRequestId = 1;
+@@ -1382,16 +1389,6 @@
+     }
+   }
+ 
+-  function setFrameLoadHandler(frameEl, handler) {
+-    if (!frameEl || typeof frameEl.addEventListener !== 'function') return;
+-    var existing = frameLoadHandlers.get(frameEl);
+-    if (existing && typeof frameEl.removeEventListener === 'function') {
+-      frameEl.removeEventListener('load', existing);
+-    }
+-    frameEl.addEventListener('load', handler);
+-    frameLoadHandlers.set(frameEl, handler);
+-  }
+-
+   function indexFrameDocument(frameEl, framePayload) {
+     var p = framePayload || {};
+     try {
+@@ -1444,28 +1441,16 @@
+     frameEl.setAttribute('sandbox', 'allow-same-origin');
+ 
+     if (p.kind === 'same-origin') {
+-      setFrameLoadHandler(frameEl, function() {
++      writeReplayDocument(frameEl, buildSnapshotHtml(p), function () {
+         indexFrameDocument(frameEl, p);
+       });
+-      frameEl.setAttribute('srcdoc', buildSnapshotHtml(p));
+-      indexFrameDocument(frameEl, p);
+       return true;
+     }
+ 
+     if (p.kind === 'cross-origin') {
+-      setFrameLoadHandler(frameEl, function() {
+-        try {
+-          var placeholderDoc = frameEl.contentDocument;
+-          if (placeholderDoc && placeholderDoc.body) {
+-            sanitizeFragment(placeholderDoc.body, sanitizeCounters, logger);
+-          }
+-        } catch (err) {
+-          logger.warn('[Renderer] frame placeholder sanitize failed', {
+-            frameNid: p.frameNid || ''
+-          });
+-        }
++      writeReplayDocument(frameEl, buildFramePlaceholderHtml(p), function (parsed) {
++        sanitizeFragment(parsed.body, sanitizeCounters, logger);
+       });
+-      frameEl.setAttribute('srcdoc', buildFramePlaceholderHtml(p));
+       return true;
+     }
+ 
+@@ -1641,7 +1626,11 @@
+     var gatedPayload = Object.assign({}, p, {
+       html: gateSnapshotAssets(p.html, gateAsset)
+     });
+-    iframe.srcdoc = buildSnapshotHtml(gatedPayload);
++    cancelDocumentReads();
++    snapshotPending = true;
++    iframe.style.visibility = 'hidden';
++    viewerState = 'waiting';
++    writeReplayDocument(iframe, buildSnapshotHtml(gatedPayload), initializeSnapshot);
+     markLive('snapshot');
+   }
+ 
+@@ -2260,6 +2249,7 @@
+   function detach() {
+     if (detached) return;
+     detached = true;
++    cancelDocumentReads();
+     try {
+       if (typeof unsubscribe === 'function') unsubscribe();
+     } catch (err) {
+@@ -2294,7 +2284,6 @@
+     clearHighlight();
+     nodeHighlightEl = null;
+     clearIdentityIndex();
+-    frameLoadHandlers = new WeakMap();
+     lastSnapshotPayload = null;
+     active.streamSessionId = '';
+     active.snapshotId = 0;
+--- renderer/snapshot.js
++++ renderer/snapshot.js
+@@ -600,7 +600,7 @@
+   }).map(function (source) {
+     var sourceId = escapeStyleSourceId(source.sourceId || '');
+     if (source.href && !hasDangerousStylesheetUrl(source.href)) {
+-      return '<link rel="stylesheet" data-ps-style-source-id="' + sourceId +
++      return '<link rel="fsb-recorded-stylesheet" data-ps-style-source-id="' + sourceId +
+         '" href="' + String(source.href).replace(/"/g, '&quot;') + '">';
+     }
+     return '<style data-ps-style-source-id="' + sourceId + '">' +
+@@ -675,7 +675,7 @@
+   var stylesheetLinks = (p.stylesheets || [])
+     .filter(function (url) { return !hasDangerousStylesheetUrl(url); })
+     .map(function (url) {
+-      return '<link rel="stylesheet" href="' + url.replace(/"/g, '&quot;') + '">';
++      return '<link rel="fsb-recorded-stylesheet" href="' + url.replace(/"/g, '&quot;') + '">';
+     }).join('\n');
+ 
+   var inlineStyleTags = (p.inlineStyles || []).map(function (css) {
+--- player/index.js
++++ player/index.js
+@@ -203,6 +203,7 @@
+   var loadedKeyframe = -1; // keyframe index whose document is loaded, or -1
+   var loadedIdentity = null; // { streamSessionId, snapshotId } of that keyframe
+   var pending = null; // the one in-flight snapshot load
++  var recovery = null;
+   var seekToken = 0; // bumped by every seek; stale seeks stop at their next await
+   var playing = false;
+   var speed = 1;
+@@ -419,9 +420,10 @@
+     if (destroyed) return Promise.resolve();
+     var target = isFiniteNumber(ms) ? ms : 0;
+     target = Math.max(0, Math.min(duration, target));
+-    resyncedKeyframes.clear();
++    // Forward session-clock updates share one recovery budget per keyframe.
++    if (target < position) resyncedKeyframes.clear();
+     if (state === 'ended') setState('paused');
+-    return seekTo(target, false);
++    return seekTo(target, false).then(function () { return recovery; });
+   }
+ 
+   /**
+@@ -433,10 +435,13 @@
+   function requestResync() {
+     if (destroyed || loadedKeyframe < 0 || resyncedKeyframes.has(loadedKeyframe)) return;
+     resyncedKeyframes.add(loadedKeyframe);
+-    Promise.resolve().then(function () {
+-      if (!destroyed) return seekTo(position, true);
+-      return undefined;
++    var token = seekToken;
++    var task = Promise.resolve().then(function () {
++      if (!destroyed && token === seekToken) return seekTo(position, true);
++    }).finally(function () {
++      if (recovery === task) recovery = null;
+     });
++    recovery = task;
+   }
+ 
+   // --- Frame clock ---

@@ -1,16 +1,25 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname } from 'node:path';
+import fs, { existsSync, readFileSync, statSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
-import { getBridgeAuthPath, readBridgeAuthState, rotateBridgeSessionSecret, bindAllowedExtensionOrigin } from '../src/bridge-auth.js';
+import { readBridgeAuthState, rotateBridgeSessionSecret, bindAllowedExtensionOrigin } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
+import { browserKeyCandidates } from '../src/browser-routing.js';
 import { listLanAddresses, pickLanAddress, resolveLanAddress } from '../src/phone/lan-address.js';
 import { getLanIdentityPath } from '../src/phone/lan-identity.js';
-import { consumePairingToken, issuePairingToken, renderTerminal } from '../src/phone/pair-qr.js';
+import {
+  consumePairingToken,
+  dialServedBy,
+  issuePairingToken,
+  renderTerminal,
+  voidPairingToken,
+} from '../src/phone/pair-qr.js';
+import { phoneFile, phoneFilePath, seedPhoneState, storedCodes, storedDevices } from './phone-state.js';
 
 const NOW = 1_700_000_000_000;
 const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
@@ -53,14 +62,17 @@ function onceOpen(ws: WebSocket, ms = 1500): Promise<boolean> {
 }
 
 function authFile(): Record<string, unknown> {
-  return JSON.parse(readFileSync(getBridgeAuthPath(), 'utf8')) as Record<string, unknown>;
+  const parsed = phoneFile();
+  assert.ok(parsed, 'the pairing file is there');
+  return parsed;
 }
 
 const FINGERPRINT = 'q'.repeat(43);
 
 function storedTokens(): Array<Record<string, unknown>> {
-  if (!existsSync(getBridgeAuthPath())) return [];
-  return (authFile().pairingTokens as Array<Record<string, unknown>> | undefined) ?? [];
+  const parsed = phoneFile();
+  if (!parsed) return [];
+  return (parsed.pairingTokens as Array<Record<string, unknown>> | undefined) ?? [];
 }
 
 async function runCli(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
@@ -113,7 +125,7 @@ describe('pair qr', { concurrency: false }, () => {
       const spoken = `${logs.join('\n')}\n${errors.join('\n')}`;
       assert.equal(spoken.includes(payload.token), false);
 
-      const first = consumePairingToken({ token: payload.token, now: NOW + 1000 });
+      const first = consumePairingToken({ token: payload.token, now: NOW + 1000, transport: 'hub' });
       assert.equal(first.ok, true);
       if (!first.ok) return;
       assert.equal(first.expiresAt, NOW + 1000 + SIXTY_DAYS_MS);
@@ -126,18 +138,18 @@ describe('pair qr', { concurrency: false }, () => {
       const remaining = (bound.pairingTokens as Array<{ token: string }> | undefined) ?? [];
       assert.equal(remaining.some((entry) => entry.token === payload.token), false);
 
-      const replay = consumePairingToken({ token: payload.token, now: NOW + 1000 });
+      const replay = consumePairingToken({ token: payload.token, now: NOW + 1000, transport: 'hub' });
       assert.equal(replay.ok, false);
       const devicesAfterReplay = authFile().devices as unknown[];
       assert.equal(devicesAfterReplay.length, devices.length);
 
       const late = issuePairingToken({ now: NOW, dial: 'ws://127.0.0.1:7225' });
-      const atExpiry = consumePairingToken({ token: late.token, now: NOW + 60000 });
+      const atExpiry = consumePairingToken({ token: late.token, now: NOW + 60000, transport: 'hub' });
       assert.equal(atExpiry.ok, true);
       const expired = issuePairingToken({ now: NOW, dial: 'ws://127.0.0.1:7225' });
-      const tooLate = consumePairingToken({ token: expired.token, now: NOW + 60001 });
+      const tooLate = consumePairingToken({ token: expired.token, now: NOW + 60001, transport: 'hub' });
       assert.equal(tooLate.ok, false);
-      const unknown = consumePairingToken({ token: 'not-a-token', now: NOW });
+      const unknown = consumePairingToken({ token: 'not-a-token', now: NOW, transport: 'hub' });
       assert.equal(unknown.ok, false);
     } finally {
       console.log = origLog;
@@ -197,14 +209,40 @@ describe('pair qr', { concurrency: false }, () => {
       assert.equal(await onceOpen(authed), true);
       const authedFrames = collect(authed);
       authed.send(JSON.stringify({ type: 'device:auth', payload: { secret: body.secret, device: 'client-supplied' } }));
-      const authDeadline = Date.now() + 1500;
-      while (Date.now() < authDeadline) {
-        if (authedFrames.map(parsedFrame).some((frame) => frame?.type === 'agent:register')) break;
+      // The hub reads a socket's frames in order, so once it has answered this
+      // ping it has handled the auth frame sent before it.
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('the hub did not answer a ping')), 1500);
+        authed.once('pong', () => {
+          clearTimeout(timer);
+          resolve();
+        });
+        authed.ping();
+      });
+      assert.equal(authed.readyState, WebSocket.OPEN);
+      // The secret authenticates: the phone is one of the browsers, of kind
+      // android, under the key its device id gives it.
+      const key = browserKeyCandidates('android', null, body.deviceId)[0];
+      assert.match(key, /^android-[a-z0-9]{8}$/);
+      const phones = (bridge.browserRoster ?? []).filter((entry) => entry.kind === 'android');
+      assert.equal(phones.length, 1);
+      assert.equal(phones[0].key, key);
+      assert.equal(phones[0].installInstanceId, body.deviceId);
+      assert.equal(bridge.isConnectedTo(key), true);
+      // Authenticating sends it nothing. A call that names the key reaches this
+      // socket, stamped with the device id the server holds for it.
+      assert.deepEqual(authedFrames, []);
+      const pending = bridge.sendAndWait({ type: 'mcp:get-tabs', payload: {}, browser: key }, { timeout: 1500 });
+      const sendDeadline = Date.now() + 1500;
+      while (Date.now() < sendDeadline) {
+        if (authedFrames.map(parsedFrame).some((frame) => frame?.type === 'mcp:get-tabs')) break;
         await delay(20);
       }
-      const register = authedFrames.map(parsedFrame).find((frame) => frame?.type === 'agent:register');
-      assert.ok(register);
-      assert.equal(register.device, body.deviceId);
+      const sent = authedFrames.map(parsedFrame).find((frame) => frame?.type === 'mcp:get-tabs');
+      assert.ok(sent);
+      assert.equal(sent.device, body.deviceId);
+      authed.send(JSON.stringify({ id: sent.id, type: 'mcp:result', payload: { success: true, tabs: [] } }));
+      assert.equal((await pending).success, true);
       authed.terminate();
     } finally {
       ws.terminate();
@@ -228,14 +266,14 @@ describe('pair qr', { concurrency: false }, () => {
     assert.ok(entry);
     assert.deepEqual(Object.keys(entry).sort(), ['dial', 'exp', 'token']);
     assert.equal(entry.dial, dial);
-    assert.equal(readBridgeAuthState()?.pairingTokens?.some((candidate) => candidate.token === payload.token), true);
+    assert.equal(storedCodes().some((candidate) => candidate.token === payload.token), true);
 
     const usb = issuePairingToken({ now: NOW, dial: 'ws://127.0.0.1:7225' });
     assert.equal(Object.prototype.hasOwnProperty.call(usb, 'fp'), false);
-    assert.equal(consumePairingToken({ token: usb.token, now: NOW }).ok, true);
+    assert.equal(consumePairingToken({ token: usb.token, now: NOW, transport: 'hub' }).ok, true);
 
-    assert.equal(consumePairingToken({ token: payload.token, now: NOW + 1000 }).ok, true);
-    assert.equal(consumePairingToken({ token: payload.token, now: NOW + 1000 }).ok, false);
+    assert.equal(consumePairingToken({ token: payload.token, now: NOW + 1000, transport: 'wifi' }).ok, true);
+    assert.equal(consumePairingToken({ token: payload.token, now: NOW + 1000, transport: 'wifi' }).ok, false);
   });
 
   test('a code that does not fit the window is drawn at half height', async () => {
@@ -255,7 +293,7 @@ describe('pair qr', { concurrency: false }, () => {
     assert.ok(lines(fitted) + 6 <= 40);
     assert.equal(narrow, fitted);
     assert.equal(fitted.includes(payload.token), false);
-    consumePairingToken({ token: payload.token, now: NOW });
+    consumePairingToken({ token: payload.token, now: NOW, transport: 'wifi' });
   });
 
   test('the address for the code is the default route when private, then a physical interface', async () => {
@@ -312,16 +350,109 @@ describe('pair qr', { concurrency: false }, () => {
     assert.equal(await pickLanAddress({ defaultRoute: async () => '172.28.16.1', interfaces }), '192.168.1.23');
   });
 
-  test('a token is spent only on a transport that serves its dial', () => {
+  test('a token is spent only on the way in that serves its dial', () => {
     const cable = issuePairingToken({ now: NOW, dial: 'ws://127.0.0.1:7225' });
     const wifi = issuePairingToken({ now: NOW, dial: 'wss://192.168.1.23:7227', purpose: 'fsb-device-lan', fp: FINGERPRINT });
-    const overWifi = (dial: string): boolean => dial.startsWith('wss://');
-    // Refused, and left for the cable it was issued for.
-    assert.equal(consumePairingToken({ token: cable.token, now: NOW, acceptDial: overWifi }).ok, false);
-    assert.equal(storedTokens().some((entry) => entry.token === cable.token), true);
-    assert.equal(consumePairingToken({ token: cable.token, now: NOW }).ok, true);
-    assert.equal(consumePairingToken({ token: wifi.token, now: NOW, acceptDial: overWifi }).ok, true);
-    assert.equal(consumePairingToken({ token: wifi.token, now: NOW, acceptDial: overWifi }).ok, false);
+    const stored = (token: string): boolean => storedTokens().some((entry) => entry.token === token);
+    const pairedBefore = storedDevices().length;
+
+    // A cable code on the Wi-Fi listener: refused, and left for the cable it was issued for.
+    assert.equal(consumePairingToken({ token: cable.token, now: NOW, transport: 'wifi' }).ok, false);
+    assert.equal(stored(cable.token), true);
+    // A Wi-Fi code on the hub port or the cable listener: refused, and left for the Wi-Fi listener.
+    assert.equal(consumePairingToken({ token: wifi.token, now: NOW, transport: 'hub' }).ok, false);
+    assert.equal(consumePairingToken({ token: wifi.token, now: NOW, transport: 'cable' }).ok, false);
+    assert.equal(stored(wifi.token), true);
+
+    // A caller that does not say which way in it is, or names one that does
+    // not exist, is refused, and the code is left.
+    const loose = consumePairingToken as unknown as (input: Record<string, unknown>) => { ok: boolean };
+    for (const token of [cable.token, wifi.token]) {
+      assert.equal(loose({ token, now: NOW }).ok, false);
+      assert.equal(loose({ token, now: NOW, transport: 'lan' }).ok, false);
+      assert.equal(loose({ token, now: NOW, acceptDial: () => true }).ok, false);
+      assert.equal(stored(token), true);
+    }
+    assert.equal(storedDevices().length, pairedBefore, 'no refusal paired a phone');
+
+    assert.equal(consumePairingToken({ token: cable.token, now: NOW, transport: 'hub' }).ok, true);
+    assert.equal(consumePairingToken({ token: wifi.token, now: NOW, transport: 'wifi' }).ok, true);
+    assert.equal(consumePairingToken({ token: wifi.token, now: NOW, transport: 'wifi' }).ok, false);
+
+    // The cable listener serves a cable code as the hub port does.
+    const second = issuePairingToken({ now: NOW, dial: 'ws://127.0.0.1:7225' });
+    assert.equal(consumePairingToken({ token: second.token, now: NOW, transport: 'cable' }).ok, true);
+  });
+
+  test('a code issued while another code is spent or cancelled is kept, and the one spent does not come back', () => {
+    const CABLE = 'ws://127.0.0.1:7225';
+    const lock = join(dirname(phoneFilePath()), 'phone-auth.lock');
+    // Each way a code leaves the list, and the clock it works by. The other
+    // writer issues its code at that same clock, so it is a code that is live.
+    const base = Date.now();
+    const operations: Array<[string, number, (token: string) => void]> = [
+      ['spent', base + 1_000, (token) => {
+        assert.equal(consumePairingToken({ token, now: base + 1_000, transport: 'hub' }).ok, true);
+      }],
+      ['spent after it ran out', base + 120_000, (token) => {
+        assert.equal(consumePairingToken({ token, now: base + 120_000, transport: 'hub' }).ok, false);
+      }],
+      ['cancelled', base, (token) => voidPairingToken(token)],
+    ];
+    for (const [what, at, operation] of operations) {
+      seedPhoneState([]);
+      const spent = issuePairingToken({ now: base, dial: CABLE }).token;
+      let issued: string | null = null;
+
+      // Another writer issues a code just before this one takes the lock:
+      // after anything it read outside the lock, and before what it writes.
+      const realOpen = fs.openSync;
+      fs.openSync = ((...args: Parameters<typeof fs.openSync>): number => {
+        if (issued === null && String(args[0]) === lock) {
+          issued = '';
+          issued = issuePairingToken({ now: at, dial: CABLE }).token;
+        }
+        return realOpen(...args);
+      }) as typeof fs.openSync;
+      syncBuiltinESMExports();
+      try {
+        operation(spent);
+      } finally {
+        fs.openSync = realOpen;
+        syncBuiltinESMExports();
+      }
+
+      assert.ok(issued, `the other writer ran while the code was ${what}`);
+      const tokens = storedCodes().map((entry) => entry.token);
+      assert.ok(tokens.includes(issued as string), `the code issued meanwhile is kept when another is ${what}`);
+      assert.equal(tokens.includes(spent), false, `the code ${what} stays out of the list`);
+      assert.equal(existsSync(lock), false);
+    }
+    seedPhoneState([]);
+  });
+
+  test('a cable code is a dial of this computer\'s loopback and nothing else', () => {
+    for (const dial of ['ws://127.0.0.1:7225', 'ws://localhost:7225', 'ws://127.0.0.1:9', 'ws://127.0.0.1:7225/']) {
+      assert.equal(dialServedBy(dial, 'hub'), true, dial);
+      assert.equal(dialServedBy(dial, 'cable'), true, dial);
+      assert.equal(dialServedBy(dial, 'wifi'), false, dial);
+    }
+    for (const dial of ['wss://192.168.1.23:7227', 'wss://127.0.0.1:7227']) {
+      assert.equal(dialServedBy(dial, 'wifi'), true, dial);
+      assert.equal(dialServedBy(dial, 'hub'), false, dial);
+      assert.equal(dialServedBy(dial, 'cable'), false, dial);
+    }
+    // Neither kind: served by no way in.
+    for (const dial of [
+      'ws://192.168.1.23:7225', 'ws://127.0.0.1', 'ws://127.0.0.1:7225@192.168.1.23', 'ws://127.0.0.1.example:7225',
+      'ws://localhost.example:7225', 'http://127.0.0.1:7225', 'WS://127.0.0.1:7225', '', 'ws://127.0.0.1:7225/x',
+    ]) {
+      for (const transport of ['hub', 'cable', 'wifi'] as const) {
+        assert.equal(dialServedBy(dial, transport), false, `${dial} on ${transport}`);
+      }
+    }
+    assert.equal(dialServedBy('ws://127.0.0.1:7225', 'lan' as unknown as 'wifi'), false);
+    assert.equal(dialServedBy(undefined as unknown as string, 'hub'), false);
   });
 
   test('a caller-supplied host must be a private IPv4 address', async () => {

@@ -153,8 +153,11 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.contextProvider = { raw -> actionContext(raw) }
             client.actionHandler = ::dispatchAction
             client.perceptionHandler = { raw -> dispatchPerception(raw) }
+            // Asked by the bridge before its screen guard: this answer reads no screen.
+            client.diagnosticsHandler = { raw -> diagnostics(raw) }
             client.phoneToolHandler = { raw ->
-                vault.handle(raw) ?: capabilities.handle(raw) ?: recording.handle(raw) ?: dispatchObservation(raw)
+                vault.handle(raw) ?: capabilities.handle(raw) ?: recording.handle(raw)
+                    ?: dispatchObservation(raw)
             }
             client.privateSurfaceVisible = {
                 deviceUiVisible() || capabilities.busy || approvedAction != null
@@ -594,9 +597,9 @@ class PhoneAccessibilityService : AccessibilityService() {
         recordings.delete(id)
     }
 
-    private fun recordingBlocked(): Boolean =
+    private fun recordingBlocked(foregroundPackage: String = foregroundInfo().packageName): Boolean =
         supervisor.selfDisabled || locked() || bridge.dropped || deviceUiVisible() ||
-            NoGoList.refuses(foregroundInfo().packageName)
+            NoGoList.refuses(foregroundPackage)
 
     private fun dispatchPerception(raw: String): HandleResult {
         val type = EnvelopeCodec.field(raw, "type")
@@ -633,6 +636,29 @@ class PhoneAccessibilityService : AccessibilityService() {
         val launchable = catalog.list().filter { it.packageName != packageName && !NoGoList.refuses(it.packageName) }
             .map { mapOf("package" to it.packageName, "title" to DataMark.wrap(secrets.redactVault(it.label))) }
         return HandleResult(true, null, mapOf("tabs" to tabs, "launchableApps" to launchable))
+    }
+
+    /**
+     * Answers the server's question about this phone. Nothing from a window's content leaves here,
+     * and the bridge asks it before its screen guard, so a listing never reads the screen.
+     */
+    private fun diagnostics(raw: String): HandleResult? {
+        if (EnvelopeCodec.field(raw, "type") != Diagnostics.TYPE) return null
+        // Read once: the app that is checked against the blocked list is the app that is named.
+        val foreground = foregroundInfo()
+        if (recordingBlocked(foreground.packageName)) return HandleResult(false, "observation_unavailable")
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
+        return HandleResult(
+            true,
+            null,
+            Diagnostics.payload(
+                model = Build.MODEL.orEmpty(),
+                appVersion = version,
+                foregroundPackage = foreground.packageName,
+                foregroundLabel = secrets.redactVault(foreground.label),
+                windowCount = appWindows().size,
+            ),
+        )
     }
 
     private fun packageForWindow(id: Int): String? {

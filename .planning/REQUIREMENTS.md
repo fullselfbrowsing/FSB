@@ -32,7 +32,9 @@ This milestone is the whole architecture. There is no v2 backlog. "Hidden" is a 
 ### Contract
 
 - [x] **TS-ENVELOPE**: The phone speaks the existing {id, type, payload} envelope, including agent:register, mcp:execute-action, the snapshot and read types, mcp:result, and a 25-second mcp:ping. It is not a new MCP dialect.
+  - Phase 10 note: on the one server the bridge answers agent:register for a phone itself and sends the phone no registration. The envelope and the other types are as stated. OS-SLOT is the current rule.
 - [x] **TS-TOOL-SURFACE**: The --phone surface advertises FSB's tool names. Hidden tools are absent, not fake successes. Phase 4–6 tools stay unadvertised until those phases land.
+  - Phase 10 note: the server has no --phone surface any more. One server advertises upstream's tool list to every session, and a browser-only tool called on a phone is refused with TOOL_NOT_ON_PHONE with nothing sent. The remote relay's list on fsb-server still leaves the ten tools out. OS-NOFLAG and OS-REFUSE are the current rule.
 - [x] **TS-QUEUE-OWNERSHIP**: The FIFO mutation queue, read-only bypass, ownership cap of 8, and mandatory visual_reason plus allowlisted client keep working. The phone mints window handles in the existing tab shape.
 - [x] **TS-GRAMMAR**: get_page_snapshot emits FSB's markdown grammar: app-identity header, existing region order, one Keyboard line, eN refs, and the 12,000-character / 80-element defaults. Grammar changes only if the spike records a measured reason before the projector is committed.
 - [x] **TS-DISPATCH-FIELDS**: get_page_snapshot returns {success, tool, snapshot, elementCount, url, tabId}. url is app://package/activity. tabId is a window handle.
@@ -43,6 +45,7 @@ This milestone is the whole architecture. There is no v2 backlog. "Hidden" is a 
 - [x] **TS-DEFECTS**: selector:e5 resolves as a ref. get_dom_snapshot honors its advertised element cap. No persistent seen-set causes a later snapshot to omit elements.
 - [x] **TS-SCREENSHOT**: Screenshot fallback fires only on zero interactive nodes, expected text absent from the tree, an unchanged tree after an action that should have changed the screen, or an explicit capture_screenshot. JPEG, about 720 px, on demand. A secure window is a typed error. No-go packages are not screenshotted.
 - [x] **TS-BRIDGE**: The hub accepts fsb-device:// identities, keeps the Chrome slot, maps deviceClients, stamps device from the server, and authenticates a device socket before any forward traffic. The loopback constructor still throws on a non-loopback bind.
+  - Phase 10 note: an authenticated phone socket is a slot of kind android beside the browser slots, and the deviceClients map is gone. The server's device stamp, authentication before any forward traffic, and the throw on a non-loopback bind are unchanged. OS-SLOT is the current rule.
 - [x] **TS-NEARBY**: install --phone performs adb install, adb reverse tcp:7225 tcp:7225, and QR pairing. A coding agent can complete launcher to messaging app to calendar over stdio when a device or emulator is available. If it is not, the gap is logged and the phase still exits.
 - [x] **TS-QR**: A first pairing prints a single-use QR in the terminal and on any surface that already exists. The QR expires in 60 seconds. The binding lasts 60 days, or until revoke, wipe, or cache clear.
 - [x] **TS-LAN**: A cable-free nearby phone enters through a separate authenticated listener that injects a socket. The hub itself stays loopback-only.
@@ -63,6 +66,26 @@ This milestone is the whole architecture. There is no v2 backlog. "Hidden" is a 
 - [x] **TS-NOT-TOOL**: The manifest and service XML do not declare isAccessibilityTool. CI fails if that string appears.
 - [x] **TS-VISIBILITY**: Launchable apps come from queryIntentActivities(MAIN/LAUNCHER) and queries. QUERY_ALL_PACKAGES is absent.
 - [x] **TS-SDK-PIN**: The vendored server stays on @modelcontextprotocol/sdk 1.29.0. v2 packages are a relay front door only. No v1-to-v2 codemod.
+  - Phase 10 note: superseded by OS-BASE (D-04). The vendored server is on @modelcontextprotocol/sdk 1.32.2, upstream 0.95.0's pin. The other two sentences still hold: v2 packages are the relay front door only, and no codemod was run.
+### One server
+
+Added 2026-12-11 with Phase 10. The owner chose to move the vendored server to upstream 0.95.0 and make the phone a third browser kind. Where these differ from an earlier requirement (TS-TOOL-SURFACE, TS-SDK-PIN, TOOL-H01 to TOOL-H10), the earlier one keeps its record and this section is the current rule.
+
+- [x] **OS-BASE**: vendor/fsb/mcp is upstream fsb-mcp-server 0.95.0 at commit 1a9abc52db57d1365b9d6318aa908f20d24afc82, recorded in vendor/fsb/UPSTREAM.md, plus the phone work. Pins follow upstream: @modelcontextprotocol/sdk 1.32.2, ws 8.23.0, zod 3.25.76. Stock browser behaviour is unchanged.
+  - Phase 10 note (10-07): ticked. Plan 10-06 left the third sentence, "Stock browser behaviour is unchanged", open, because this build's readBridgeAuthState kept the first bridge session a process read, where upstream's returns what the file holds. Plan 10-07 removed that: phone state is in ~/.fsb/phone-auth.json, and bridge-auth.ts and native-host/bootstrap.ts are upstream's bytes again. Evidence: cmp -s exits 0 against the 0.95.0 snapshot for bridge-auth.ts, native-host/bootstrap.ts, tools/manual.ts, tools/read-only.ts, and tools/annotations.ts; hub-stock.test.ts is unchanged since 8e41ee0 and its six tests pass; in shared-file.test.ts "with no browser pairing file, pairing a phone creates none", "with a browser pairing file in place, pairing a phone leaves it byte for byte as it was", "a session another process stores later is the one the running hub sees, and phone pairing leaves it in the file", "a serve start on a browser pairing file that holds phone keys keeps the session and the bindings", and "in index.ts the migration is called before the command dispatch and before anything reads the browser pairing file" pass; the whole vendored suite ended at 321 tests, 321 pass, 0 fail, 0 cancelled, 0 skipped. The migration runs at the start of every command, before the command reads bridge-auth.json. What a browser-only user sees that upstream does not have are additions by design: pair_phone and the phone prompt in the lists, optional ref arguments on the two vault tools, one sentence in the list_browsers description, in stdio mode a one-second stat poll of phone-auth.json unless --no-lan is given, at the start of every command one read of bridge-auth.json to look for phone keys, which writes nothing when there are none, and one rewrite of that file to its five keys with unchanged values when it holds phone keys from an earlier build of this repository. Not run: a real stock FSB server, a browser, or a browser extension. The first two sentences hold as the 10-06 note recorded: the tree, its record in vendor/fsb/UPSTREAM.md, and the pins are as stated.
+- [x] **OS-NOFLAG**: The running server takes no phone flag. install --phone and pair --phone stay. stdio --phone is accepted and ignored with one stderr line.
+- [x] **OS-SLOT**: An authenticated phone socket is a slot of kind android with key android-<first 8 characters of the device id>. browser: "android" or that key routes a session to it and later calls in the session stay there. A phone is never the default target. With only a phone attached, an unnamed call fails and names the phone's browser value.
+- [x] **OS-LIST**: list_browsers lists a connected phone with its browser key, kind android, device name, app version, foreground app, window count, link type, binding expiry, and a short usage note. A paired phone that is not connected appears in otherDevices with a reason.
+- [x] **OS-REFUSE**: A browser-only tool called on a phone (hover, execute_js, upload_file, drop_file, set_attribute, fill_sheet, read_sheet, search, go_forward, refresh) is refused with TOOL_NOT_ON_PHONE and a hint, and nothing is sent to the phone. The extra back tool is gone; go_back does the same thing.
+- [x] **OS-ADAPT**: The vault, trigger, memory, recording, and capability tools accept upstream's argument names when the call goes to a phone. The conversion lives in the phone adapter. ai/tool-definitions.cjs is not edited.
+- [x] **OS-PAIR**: pair_phone returns the pairing QR as a PNG image block, a JSON text block with expiresAt, mode, address, and the path of the saved PNG, and a text QR. The code works once and lasts 60 seconds. One chat-issued code is live at a time. The PNG is saved under ~/.fsb/pairing with mode 0600 and removed on use or expiry. The long-lived secret never appears in a tool result.
+- [x] **OS-LAN-START**: The server opens the Wi-Fi listener with no flag when a phone binding exists at startup or when a Wi-Fi code is issued. --no-lan turns it off. A machine with no phone opens nothing.
+- [x] **OS-RELAY**: A second server process lists and reaches the phone through the hub. A phone attached to this process is still reachable when a stock FSB server owns port 7225.
+  - Phase 10 note (10-07): ticked. Plan 10-06 left the second sentence open, because this build wrote a phone's keys into ~/.fsb/bridge-auth.json, which a stock server accepts only with exactly its five keys. Plan 10-07 keeps phone state in ~/.fsb/phone-auth.json and leaves that file as a stock server writes it. Evidence for the first sentence: phone-list-browsers.test.ts "a second server on this computer lists the phone through the hub and reaches it". Evidence for the second: both tests in phone-held-tools.test.ts and phone-relay.test.ts "a relay with a phone of its own lists it beside the hub's browser and sends to each on its own socket", in which a server of this build that does not own the hub port lists and reaches its phone, behind this build's hub and behind a stand-in hub; shared-file.test.ts "with no browser pairing file, pairing a phone creates none" and "with a browser pairing file in place, pairing a phone leaves it byte for byte as it was", so the file a stock server validates keeps its exact shape and bytes; and shared-file.test.ts "a held phone outlives the writes a stock server makes to the browser pairing file", in which upstream's own byte-equal functions rotate, reset, and bind the session while a phone is held. All of them pass, in a vendored suite of 321 tests with 0 fail, 0 cancelled, 0 skipped. A stock hub is represented by a stand-in hub and by upstream's own state functions. The tick covers a phone on this process's Wi-Fi listener, and since the code review a phone on the cable as well: decision D-51 (review finding CR-02) moved the cable link off the hub port, so `adb reverse tcp:7225 tcp:7228` ends at this build's cable listener on 127.0.0.1:7228 and a cable phone attaches to the process that holds it whatever owns port 7225. Evidence: cable-listener.test.ts "a phone pairs through it with a cable code and is listed with link usb, and its secret then signs in through it", "a phone that came in through it stays when the hub's sockets close, and is listed again once the process is the hub", and "a relay that holds a phone on it keeps the phone through its promotion to hub, and a process that joins is told of it". After the review fixes the vendored suite is 431 tests with 0 fail. No real stock FSB server was run. The step to run by hand, with a real stock server owning port 7225 under the same home directory and its browser extension paired, is in android/DEVICE-GAP.md.
+- [x] **OS-DIFF**: runtime.ts, tools/manual.ts, and tools/read-only.ts differ from upstream 0.95.0 by a few lines at most.
+  - Phase 10 note (10-06): tools/manual.ts and tools/read-only.ts are byte-equal to the upstream snapshot. runtime.ts has four added lines and no changed line.
+- [x] **OS-PHONE**: The phone answers mcp:get-diagnostics with model, app version, foreground package and label, and window count. press_key accepts recents. The pairing screen names fsb-mcp-server pair --phone and asking the agent to pair.
+  - Phase 10 note (10-06): the code is in the app and is shown by unit tests on the JVM: the answer's six keys and its wire shape, the recents key through the executor, and the pairing copy. The service function that fills the answer and the platform call for recents are shown by checks on the source text only, because they need a running accessibility service. Nothing was run on a phone. The device check is logged in android/DEVICE-GAP.md.
 ### Required product surfaces
 
 - [x] **RD-SPIKE**: A throwaway mirror page produces a measurement table of tokens, fidelity, latency, and RecyclerView ref stability, or a logged device gap. android/ and vendor/fsb/ do not import it.
@@ -114,6 +137,7 @@ This milestone is the whole architecture. There is no v2 backlog. "Hidden" is a 
 - [x] **TOOL-D15**: scroll uses ACTION_SCROLL_FORWARD or BACKWARD, with a swipe fallback.
 - [x] **TOOL-D16**: go_back sends GLOBAL_ACTION_BACK.
 - [x] **TOOL-D17**: back sends GLOBAL_ACTION_BACK with back's own status envelope.
+  - Phase 10 note: the server's separate back tool is gone. go_back on a phone sends the same Back action. OS-REFUSE is the current rule.
 - [x] **TOOL-D18**: get_page_snapshot returns the markdown projection of getWindows().
 - [x] **TOOL-D19**: read_page returns the text walk of the active window after the same stability wait.
 - [x] **TOOL-D20**: get_text returns node text and content description, datamarked.
@@ -164,15 +188,25 @@ This milestone is the whole architecture. There is no v2 backlog. "Hidden" is a 
 ### Hidden tools
 
 - [x] **TOOL-H01**: hover is absent from the phone surface.
+  - Phase 10 note: on the one server hover is in the tool list, because the list is the browser's too. Called on a phone it is refused with TOOL_NOT_ON_PHONE and nothing is sent. OS-REFUSE is the current rule.
 - [x] **TOOL-H02**: drop_file is absent. A file picker, if a task needs one, is ordinary UI.
+  - Phase 10 note: on the one server drop_file is in the tool list, because the list is the browser's too. Called on a phone it is refused with TOOL_NOT_ON_PHONE and nothing is sent. OS-REFUSE is the current rule.
 - [x] **TOOL-H03**: upload_file is absent.
+  - Phase 10 note: on the one server upload_file is in the tool list, because the list is the browser's too. Called on a phone it is refused with TOOL_NOT_ON_PHONE and nothing is sent. OS-REFUSE is the current rule.
 - [x] **TOOL-H04**: execute_js is absent.
+  - Phase 10 note: on the one server execute_js is in the tool list, because the list is the browser's too. Called on a phone it is refused with TOOL_NOT_ON_PHONE and nothing is sent. OS-REFUSE is the current rule.
 - [x] **TOOL-H05**: set_attribute is absent.
+  - Phase 10 note: on the one server set_attribute is in the tool list, because the list is the browser's too. Called on a phone it is refused with TOOL_NOT_ON_PHONE and nothing is sent. OS-REFUSE is the current rule.
 - [x] **TOOL-H06**: fill_sheet is absent.
+  - Phase 10 note: on the one server fill_sheet is in the tool list, because the list is the browser's too. Called on a phone it is refused with TOOL_NOT_ON_PHONE and nothing is sent. OS-REFUSE is the current rule.
 - [x] **TOOL-H07**: read_sheet is absent.
+  - Phase 10 note: on the one server read_sheet is in the tool list, because the list is the browser's too. Called on a phone it is refused with TOOL_NOT_ON_PHONE and nothing is sent. OS-REFUSE is the current rule.
 - [x] **TOOL-H08**: search is absent. An in-app search field is an ordinary ref.
+  - Phase 10 note: on the one server search is in the tool list, because the list is the browser's too. Called on a phone it is refused with TOOL_NOT_ON_PHONE and nothing is sent. OS-REFUSE is the current rule.
 - [x] **TOOL-H09**: go_forward is absent.
+  - Phase 10 note: on the one server go_forward is in the tool list, because the list is the browser's too. Called on a phone it is refused with TOOL_NOT_ON_PHONE and nothing is sent. OS-REFUSE is the current rule.
 - [x] **TOOL-H10**: refresh is absent.
+  - Phase 10 note: on the one server refresh is in the tool list, because the list is the browser's too. Called on a phone it is refused with TOOL_NOT_ON_PHONE and nothing is sent. OS-REFUSE is the current rule.
 ## v2 Requirements
 
 None. Do not move the remote phone, parity, or distribution out of this milestone.
@@ -210,7 +244,7 @@ None. Do not move the remote phone, parity, or distribution out of this mileston
 | Holding a long remote call open | Handle plus poll, plus idempotent retry. |
 | Covert remote access | Indicator, kill switch, and consent. |
 | A second tool protocol | Existing names, existing envelope. |
-| MCP SDK v1-to-v2 codemod of the clone | Pin 1.29.0. v2 packages are the relay front door only. |
+| MCP SDK v1-to-v2 codemod of the clone | Pin 1.29.0. v2 packages are the relay front door only. Phase 10 note: the pin is 1.32.2 since OS-BASE; the codemod is still out of scope. |
 
 ## Traceability
 
@@ -352,12 +386,23 @@ Every v1 requirement maps to exactly one phase. Split work is not a second mappi
 | TOOL-H08 | Phase 3 | Complete |
 | TOOL-H09 | Phase 3 | Complete |
 | TOOL-H10 | Phase 3 | Complete |
+| OS-BASE | Phase 10 | Complete |
+| OS-NOFLAG | Phase 10 | Complete |
+| OS-SLOT | Phase 10 | Complete |
+| OS-LIST | Phase 10 | Complete |
+| OS-REFUSE | Phase 10 | Complete |
+| OS-ADAPT | Phase 10 | Complete |
+| OS-PAIR | Phase 10 | Complete |
+| OS-LAN-START | Phase 10 | Complete |
+| OS-RELAY | Phase 10 | Complete |
+| OS-DIFF | Phase 10 | Complete |
+| OS-PHONE | Phase 10 | Complete |
 
 **Coverage:**
-- v1 requirements: 134 total
-- Mapped to phases: 134
+- v1 requirements: 145 total
+- Mapped to phases: 145
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-01*
-*Last updated: 2026-12-11 after Phase 9 replaced the action replay with look-only playback*
+*Last updated: 2026-12-12 after quick task 261212-li5 merged Phase 10 (one server) with Phase 9 (session playback)*

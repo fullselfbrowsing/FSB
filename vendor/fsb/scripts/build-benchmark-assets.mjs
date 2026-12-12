@@ -65,6 +65,9 @@ const MONO_ADVANCE = 0.6;
 // extension/assets/onboarding/fonts/poppins-100.ttf and poppins-900.ttf with fontTools
 // (SVGPathPen through a y-flip), in font units (1000 per em, baseline at y = 0).
 // B is the hand-drawn path every FSB wordmark on the site uses (viewBox -3 -3 78 103).
+// The geometry here mirrors showcase/angular/src/styles/fsb-wordmark.css: a B 0.74em tall
+// after a 0.01em gap, with the letters on raw advances like the site's highlight copies.
+// tests/fsb-wordmark-parity.test.js holds GLYPH_B and the 0.74 scale to that sheet.
 const GLYPH_F = { advance: 469, d: 'M429 -704V-686H105V-361H399V-343H105V0H85V-704Z' };
 const GLYPH_S = {
   advance: 625,
@@ -104,7 +107,7 @@ function wordmarkWidth(size) {
   return ((GLYPH_F.advance + GLYPH_S.advance) / 1000) * size + 0.01 * size + bWidth;
 }
 
-function wordmark(x, baseline, size, fill) {
+export function wordmark(x, baseline, size, fill, traceB = false) {
   const unit = size / 1000;
   const bScale = (0.74 * size) / 103;
   const bLeft = x + ((GLYPH_F.advance + GLYPH_S.advance) / 1000) * size + 0.01 * size;
@@ -112,7 +115,7 @@ function wordmark(x, baseline, size, fill) {
     `<g fill="${fill}" aria-hidden="true">`,
     `<path transform="translate(${num(x)} ${num(baseline)}) scale(${num(unit)})" d="${GLYPH_F.d}"/>`,
     `<path transform="translate(${num(x + (GLYPH_F.advance / 1000) * size)} ${num(baseline)}) scale(${num(unit)})" d="${GLYPH_S.d}"/>`,
-    `<path transform="translate(${num(bLeft + 3 * bScale)} ${num(baseline - 100 * bScale)}) scale(${num(bScale)})" d="${GLYPH_B}"/>`,
+    `<path transform="translate(${num(bLeft + 3 * bScale)} ${num(baseline - 100 * bScale)}) scale(${num(bScale)})" d="${GLYPH_B}"${traceB ? ' pathLength="1"' : ''}/>`,
     '</g>',
   ].join('');
 }

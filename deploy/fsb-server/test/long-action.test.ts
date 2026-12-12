@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { startHarness } from '../src/harness.ts';
-import { createRuntime } from '../../../vendor/fsb/mcp/src/runtime.ts';
+import { HIDDEN_PHONE_TOOLS } from '../../../vendor/fsb/mcp/src/phone/tool-surface.ts';
 import { registerRemoteLongAction } from '../../../vendor/fsb/mcp/src/relay/long-action.ts';
 import { accessToken, modernToolCall, pairingFor } from './mcp-client.ts';
 
@@ -9,11 +9,11 @@ process.env.FSB_OIDC_COOKIE_KEYS = 'test-cookie-key-not-committed';
 
 const persistence = 'The operator of this relay can see trees and screenshots in memory for the duration of the call. Nothing is persisted.';
 
-function registeredNames(phone: boolean, remote = false): string[] {
-  const runtime = createRuntime({ phone, remote });
-  const tools = (runtime.server as unknown as { _registeredTools: Record<string, unknown> })._registeredTools;
-  return Object.keys(tools);
-}
+// The ten tools with no meaning on a phone. Written out here so an emptied list cannot pass.
+const browserOnly = [
+  'hover', 'drop_file', 'upload_file', 'execute_js', 'set_attribute',
+  'fill_sheet', 'read_sheet', 'search', 'go_forward', 'refresh',
+];
 
 function toolText(body: string): string {
   const payload = body.includes('\ndata:')
@@ -58,11 +58,8 @@ describe('remote long action', { concurrency: false }, () => {
     assert.equal(typeof registerRemoteLongAction, 'function');
   });
 
-  test('nearby stdio hides the three tools and the remote list advertises them', async () => {
-    const nearby = registeredNames(true);
-    for (const name of ['run_task', 'stop_task', 'get_task_status']) {
-      assert.equal(nearby.includes(name), false, name);
-    }
+  test('the remote list advertises the three long tools and no browser-only tool', async () => {
+    assert.deepEqual([...HIDDEN_PHONE_TOOLS].sort(), [...browserOnly].sort());
     const harness = await startHarness();
     try {
       const token = await accessToken(harness);
@@ -72,6 +69,13 @@ describe('remote long action', { concurrency: false }, () => {
       for (const name of ['run_task', 'stop_task', 'get_task_status', 'click', 'get_page_snapshot', 'capture_screenshot']) {
         assert.equal(names.includes(name), true, name);
       }
+      for (const name of browserOnly) {
+        assert.equal(names.includes(name), false, name);
+      }
+      // One tool for Back: go_back. The extra back tool is gone from the surface.
+      assert.equal(names.includes('go_back'), true, 'go_back');
+      assert.equal(names.includes('back'), false, 'back');
+      assert.equal(new Set(names).size, names.length, 'a tool is listed twice');
       for (const tool of tools) {
         if (tool.name === 'ping') continue;
         assert.equal(typeof tool.title, 'string', tool.name);
