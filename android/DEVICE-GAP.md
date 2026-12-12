@@ -15,3 +15,50 @@ On 2026-12-11, SDK platform-tools ADB again listed zero devices. Pairing, biomet
 On 2026-12-11, after the Wi-Fi pairing work, SDK platform-tools ADB listed zero devices again. Wi-Fi pairing, the pinned reconnect after a server restart, and refusal of an altered fingerprint were not run on a phone. No emulator was started and the app was not installed or launched. The automated cover is `lan-tls.test.ts`, `lan-listener.test.ts`, `lan-start.test.ts`, `pair-qr.test.ts`, and `install-phone.test.ts` in `vendor/fsb/mcp/test`, the Android `PairingPayloadTest`, `PinnedTlsTest`, `BridgeClientTest`, and `ConsentShellTest`, and `scripts/check-lan-interop.mjs`, which ran the phone's Kotlin bridge client on the desktop JVM against the real listener on this computer's private address: a wrong fingerprint was refused, the right one paired, the client reconnected with its stored secret and fingerprint, and it answered a request from the server.
 
 Not covered without a phone: Android's own TLS stack reading the server's certificate, the camera reading the denser Wi-Fi code from a terminal, the consent and failure wording on a screen, the computer's firewall prompt, and an access point between two real devices. The signed release candidate in `.context/release/` was built before this work and does not contain it. A debug APK was assembled from the current source and not installed.
+
+## Phase 10: one server
+
+On 2026-12-11, at the end of Phase 10 (one server, the phone as a browser), the by-hand check was not run. It needs a phone, a running MCP client, and the app, and no step in the phase starts them. adb was not run, no emulator was started, the app was not installed or launched, the server was not started as an application, and no APK was assembled. Nothing in Phase 10 has been run on a phone or from a real MCP client.
+
+The by-hand check, for the owner:
+
+1. Point the MCP client at `node /absolute/path/to/vendor/fsb/mcp/build/index.js` with no flag.
+2. Keep Chrome connected with the FSB extension.
+3. Ask the agent to pair a phone.
+4. Scan the QR shown in chat with FSB for Android and choose **Allow pairing**.
+5. See both the browser and the phone in `list_browsers`.
+6. Open Settings on the phone: `open_tab` with `browser: "android"` and `app://com.android.settings`.
+7. Read a snapshot with `get_page_snapshot`.
+8. List Chrome's tabs in the same session: `list_tabs` with `browser: "chrome"`.
+
+The app must be built from this source. Any APK built before this phase, including the release candidate the entry above names, has no answer to `mcp:get-diagnostics`, no `recents` key, and the old pairing copy. That folder is not in this worktree.
+
+What stands in for each step, with a fake phone and a fake extension on real loopback sockets, in `vendor/fsb/mcp/test`:
+
+| Step | Automated test |
+|---|---|
+| 1. No flag on the server | `lan-autostart.test.ts`: "the entry point writes the notice to stderr, starts the listener through the one helper, and passes no phone option", "--phone on the server is one stderr line and nothing else" |
+| 2. Chrome stays connected | `hub-stock.test.ts`: "one extension attaches as one chrome roster entry"; `phone-slot.test.ts`: "a pinned extension attaching does not close a phone" |
+| 3. The agent pairs | `pair-phone.test.ts`: "the handler returns a code with no browser and no phone attached", "with an address on the local network and no mode, it pairs over Wi-Fi", "createRuntime registers pair_phone and the phone guide" |
+| 4. The code is scanned and used | `pair-phone.test.ts`: "a phone that pairs through this server with the code removes the image at once", "the code works once, and its image goes the moment it is used"; `phone-slot.test.ts`: "a phone that pairs and authenticates through the Wi-Fi listener is a wifi entry" |
+| 5. Both are listed | `phone-list-browsers.test.ts`: "a connected phone is listed with what it says about itself and how to use it", "a browser and a phone together get the hint for a choice, and the default is the browser" |
+| 6. An app is opened on the phone | `phone-browser.test.ts`: "an unnamed call reaches the extension and browser android reaches the phone", "later calls in the session stay on the phone" |
+| 7. A snapshot is read | `phone-adapt.test.ts`: "the other reads and the task outcome pass as upstream built them"; `device-socket.test.ts`: "authenticated device holds an android slot and receives a server-stamped snapshot" |
+| 8. Chrome's tabs in the same session | `phone-held-tools.test.ts`: "a relay of another hub lists its own phone beside the hub's browser, and one session works on both"; `phone-browser.test.ts`: "an unnamed call reaches the extension and browser android reaches the phone" |
+
+These tests show the server's side of each step. The fake phone answers from a script, so none of them shows what the app draws, reads, or does.
+
+The app's side of Phase 10 is three small changes: the answer to `mcp:get-diagnostics`, the `recents` key, and the pairing copy. On the JVM, `DiagnosticsTest` shows the answer's six keys and its wire shape, `RecentsKeyTest` shows the key reaching the gesture sink through the executor, and `PairCopyTest` shows the copy. The function in the accessibility service that fills the answer, and the platform call that opens the recent apps screen, are checked against the source text only. They need a running accessibility service, so whether a real phone reports its model, app version, front app, and window count, and whether `press_key` with `recents` opens the recent apps screen, is not known until step 5 and one `press_key` call are run by hand.
+
+The bridge answers `agent:register` for a phone itself and never sends the phone that frame (`phone-slot.test.ts`: "agent:register addressed to a phone is answered by the bridge and the phone is sent nothing"; `phone-browser.test.ts`: "the phone is never sent agent:register"). The app's not-ready answer to that frame is therefore on no path and needs no device check.
+
+The phone's own envelope ping was checked against a fake phone that sends the frame `BridgeClient` sends (`phone-slot.test.ts`: "the phone's own ping is answered with mcp:pong and counted as a heartbeat", "a phone that keeps pinging outlives the heartbeat timeout, and one that stops is reaped"). The app's 25 second interval is asserted in `BridgeClientTest`.
+
+`node --import tsx scripts/check-lan-interop.mjs` was run on 2026-12-11 on the one-server build and exited 0. It ran the phone's Kotlin bridge client on the desktop JVM against the real listener on this computer's private address, on a port the system picked. Its three lines were "ok the phone client answered a request sent over the Wi-Fi listener", "ok the pairing token was spent exactly once", and "ok the phone client test ran and passed". In that run the client refused a wrong fingerprint, paired, reconnected with its stored secret, was held by the bridge as a browser of kind `android`, and answered an `mcp:ping` the server sent it by its browser key. The run lasts a few seconds, so it does not show the client's own 25 second ping keeping its slot alive.
+
+Also not run, from the phase's list of manual checks:
+
+- `node vendor/fsb/mcp/build/index.js --phone` from a real MCP client, to read its one stderr line. Starting the server binds ports a running FSB install may hold. The line and the entry point are covered by `lan-autostart.test.ts`.
+- A real phone left idle for two minutes and then listed, to show it stays attached past 90 seconds on its own ping.
+- The pairing image in a chat client. Whether a client shows the PNG block depends on the client. The saved file's path in the reply is the fallback, and the text code carries terminal colour codes.
+- This build beside a real stock FSB server. The tests use this build's own hub and a stand-in. A stock 0.95.0 server refuses a phone's socket on port 7225, does not list a phone as a relay of this build's hub, and accepts `~/.fsb/bridge-auth.json` only with exactly its five keys, so the two installs under one home directory are expected to disturb each other's pairing. `docs/android-distribution.md` gives the separate home directory as the way round it. Neither arrangement has been run.
