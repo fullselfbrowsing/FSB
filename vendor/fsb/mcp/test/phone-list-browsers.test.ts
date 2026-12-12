@@ -282,15 +282,16 @@ async function withHub(devices: DeviceRecord[], fn: (hub: Hub) => Promise<void>)
 
 // Run in a process of its own, with a home of its own, because what it shows
 // is about a process that has not read the pairing file before. It writes a
-// pairing file as another program would, lists the browsers, lets "another
-// process" replace the extension pairing, and reports which session this
-// process then sees. With `pin-first` it reads the file the old way before
-// listing, which is the behaviour the list must not have.
+// browser pairing file as another program would, stores a phone in the phone
+// file, lists the browsers, lets "another process" replace the extension
+// pairing, and reports which session this process then sees. With
+// `read-first` it reads the whole browser pairing state before listing.
 const SESSION_PROBE = `
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-const [mode, authUrl, bridgeUrl, scopeUrl, browsersUrl] = process.argv.slice(-5);
+const [mode, authUrl, phoneUrl, bridgeUrl, scopeUrl, browsersUrl] = process.argv.slice(-6);
 const auth = await import(authUrl);
+const phone = await import(phoneUrl);
 const { WebSocketBridge } = await import(bridgeUrl);
 const { AgentScope } = await import(scopeUrl);
 const { listBrowsers } = await import(browsersUrl);
@@ -301,17 +302,21 @@ const session = (fill, origin) => ({
   sessionSecret: Buffer.alloc(32, fill).toString('base64url'),
   sessionId: Buffer.alloc(16, fill).toString('base64url'),
   rotatedAt: 1,
-  devices: [{ deviceId: 'A'.repeat(22), secret: Buffer.alloc(32, 7).toString('base64url'), expiresAt: 4102444800000 }],
 });
 mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
 writeFileSync(path, JSON.stringify(session(1, null)), { mode: 0o600 });
-if (mode === 'pin-first') auth.readBridgeAuthState();
+phone.savePhoneAuthState({
+  version: 1,
+  devices: [{ deviceId: 'A'.repeat(22), secret: Buffer.alloc(32, 7).toString('base64url'), expiresAt: 4102444800000 }],
+  pairingTokens: [],
+});
+if (mode === 'read-first') auth.readBridgeAuthState();
 const listed = await listBrowsers(
   new WebSocketBridge({ port: 0 }),
   new AgentScope({ environment: {} }),
   { placeOf: async () => null, otherProfiles: async () => [] },
 );
-const pairings = auth.readPhonePairings();
+const pairings = phone.readPhonePairings();
 writeFileSync(path, JSON.stringify(session(2, 'chrome-extension://abcdefghijklmnopabcdefghijklmnop')));
 const seen = auth.readBridgeAuthState();
 console.log(JSON.stringify({
@@ -323,7 +328,7 @@ console.log(JSON.stringify({
 }));
 `;
 
-async function runSessionProbe(mode: 'list-only' | 'pin-first'): Promise<Frame> {
+async function runSessionProbe(mode: 'list-only' | 'read-first'): Promise<Frame> {
   const root = dirname(dirname(fileURLToPath(import.meta.url)));
   const home = mkdtempSync(join(tmpdir(), 'fsb-list-browsers-'));
   const source = (name: string): string => new URL(`../src/${name}`, import.meta.url).href;
@@ -333,7 +338,7 @@ async function runSessionProbe(mode: 'list-only' | 'pin-first'): Promise<Frame> 
       '--import', new URL('./bridge-test-home.ts', import.meta.url).href,
       '--input-type=module',
       '-e', SESSION_PROBE,
-      mode, source('bridge-auth.ts'), source('bridge.ts'), source('agent-scope.ts'), source('tools/browsers.ts'),
+      mode, source('bridge-auth.ts'), source('phone/phone-auth.ts'), source('bridge.ts'), source('agent-scope.ts'), source('tools/browsers.ts'),
     ], { cwd: root, env: { ...process.env, FSB_TEST_PAIRING_DIRECTORY: home } });
     let stdout = '';
     let stderr = '';
@@ -924,7 +929,7 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
 
   test('listing the browsers leaves the process free to see an extension pairing replaced later', async () => {
     const listed = await runSessionProbe('list-only');
-    // The list read the pairing file: it found the phone that is away.
+    // The list read the phone file: it found the phone that is away.
     assert.deepEqual(listed.otherDevices, [
       { browser: 'android-aaaaaaaa', kind: 'android', reason: 'not_connected', bindingExpiresAt: 4102444800000 },
     ]);
@@ -935,12 +940,14 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
     assert.equal(listed.seesTheNewSecret, true);
     assert.equal(listed.origin, 'chrome-extension://abcdefghijklmnopabcdefghijklmnop');
 
-    // The same steps after one read of the whole pairing state: the process
-    // keeps the session it saw first. This is what the list must not cause.
-    const pinned = await runSessionProbe('pin-first');
-    assert.deepEqual(pinned.otherDevices, listed.otherDevices);
-    assert.equal(pinned.seesTheNewSecret, false);
-    assert.equal(pinned.origin, null);
+    // The same steps after one read of the whole browser pairing state: a
+    // read returns what the file holds, as upstream, so this process also sees
+    // the session and the origin that were written afterwards. No read keeps
+    // an earlier session.
+    const readFirst = await runSessionProbe('read-first');
+    assert.deepEqual(readFirst.otherDevices, listed.otherDevices);
+    assert.equal(readFirst.seesTheNewSecret, true);
+    assert.equal(readFirst.origin, 'chrome-extension://abcdefghijklmnopabcdefghijklmnop');
   });
 
   test('the list_browsers description says a phone is listed and how to choose it', () => {

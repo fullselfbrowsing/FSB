@@ -2,11 +2,11 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { createServer as createTlsServer } from 'node:https';
 import type { Socket } from 'node:net';
 import { WebSocketServer, WebSocket } from 'ws';
-import { readBridgeAuthState } from './bridge-auth.js';
 import type { WebSocketBridge } from './bridge.js';
 import { compareSecret } from './phone/device-session.js';
 import { isLocalPeer } from './phone/lan-address.js';
 import { consumePairingToken } from './phone/pair-qr.js';
+import { readPhoneAuthState } from './phone/phone-auth.js';
 
 interface ListenerOptions {
   hub?: WebSocketBridge;
@@ -228,7 +228,7 @@ export class LanListener {
   }
 
   private _deviceIdForSecret(secret: string): string | null {
-    const devices = readBridgeAuthState()?.devices ?? [];
+    const devices = readPhoneAuthState().devices;
     for (const record of devices) {
       if (typeof record.expiresAt === 'number' && Date.now() > record.expiresAt) continue;
       if (compareSecret(record.secret, secret)) return record.deviceId;

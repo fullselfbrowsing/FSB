@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { resetBridgePairing, rotateBridgeSessionSecret } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
 import { getLanIdentityPath } from '../src/phone/lan-identity.js';
 import {
@@ -26,6 +27,7 @@ import {
   issuePairingToken,
   type PairingPayload,
 } from '../src/phone/pair-qr.js';
+import { getPhoneAuthPath } from '../src/phone/phone-auth.js';
 import { phoneFilePath, seedPhoneState, type DeviceRecord } from './phone-state.js';
 
 // When the Wi-Fi listener opens with no flag: a paired phone at startup, or a
@@ -412,6 +414,40 @@ describe('the Wi-Fi listener starts with no flag', { concurrency: false }, () =>
         assert.notEqual(lan.ensure(), null);
         assert.deepEqual(log.unwatched, [authPath]);
         await assertListening(lan);
+      });
+    });
+  });
+
+  test('a change to the browser pairing file alone opens nothing, and the watch is on the phone file', async () => {
+    machine([]);
+    const phonePath = getPhoneAuthPath();
+    const phoneText = readFileSync(phonePath, 'utf8');
+    await loggingWatches(async (log) => {
+      await withController({}, async (lan) => {
+        // One watch, and it is on the phone file.
+        assert.deepEqual(log.watched.map((watch) => watch.path), [phonePath]);
+
+        // What a stock server writes: a new pairing, then a new session. Each
+        // replaces the browser pairing file, which is not the watched one.
+        const first = resetBridgePairing();
+        await assertStaysClosed(lan);
+        const second = rotateBridgeSessionSecret();
+        await assertStaysClosed(lan);
+        assert.notEqual(second.sessionSecret, first.sessionSecret);
+        assert.deepEqual(log.unwatched, []);
+        assert.equal(log.watched.length, 1);
+        assert.equal(existsSync(getLanIdentityPath()), false);
+        assert.equal(readFileSync(phonePath, 'utf8'), phoneText, 'neither write touched the phone file');
+
+        // The watch is still on the file that matters: a Wi-Fi code opens the listener.
+        const code = wifiCode();
+        try {
+          assert.equal(await until(() => lan.handle() !== null, 3_000), true, 'opened within 3 seconds');
+          await assertListening(lan);
+          assert.deepEqual(log.unwatched, [phonePath]);
+        } finally {
+          retire(code);
+        }
       });
     });
   });

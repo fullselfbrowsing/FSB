@@ -1,10 +1,10 @@
 import { unwatchFile, watchFile } from 'node:fs';
 import { connect } from 'node:net';
-import { getBridgeAuthPath, readPhonePairings } from '../bridge-auth.js';
 import type { WebSocketBridge } from '../bridge.js';
 import { LanListener } from '../lan-listener.js';
 import { LAN_PORT } from './lan-address.js';
 import { loadOrCreateLanIdentity, type LanIdentity } from './lan-identity.js';
+import { getPhoneAuthPath, readPhonePairings } from './phone-auth.js';
 
 export { LAN_PORT };
 export const LAN_HOST = '0.0.0.0';
@@ -134,7 +134,7 @@ export function probeListener(port: number = LAN_PORT, host = '127.0.0.1', timeo
 
 /**
  * Whether the Wi-Fi listener on this computer answers within a few seconds.
- * A running server opens it when it sees a Wi-Fi code in the pairing file,
+ * A running server opens it when it sees a Wi-Fi code in the phone pairing file,
  * about a second after the code is written, so one look straight after a code
  * is printed is too early to say that nothing is listening.
  */
@@ -172,7 +172,7 @@ export interface PhoneLanStartOptions {
   port?: number;
   host?: string;
   now?: () => number;
-  /** How often the pairing file is looked at while the listener is closed. */
+  /** How often the phone pairing file is looked at while the listener is closed. */
   watchIntervalMs?: number;
 }
 
@@ -203,7 +203,7 @@ function phoneCouldDial(now: number): boolean {
  *
  * At startup that is a stored pairing that has not run out, or a Wi-Fi code
  * that is still good. Without one nothing is opened, no identity file is
- * made, and the pairing file is watched: a Wi-Fi code written later, by this
+ * made, and the phone pairing file is watched: a Wi-Fi code written later, by this
  * process or by `pair --phone` in another, opens the listener then. With
  * --no-lan nothing is opened and nothing is watched.
  *
@@ -218,7 +218,7 @@ export function startPhoneLanWhenNeeded(
   const noLan = options.noLan === true;
   const now = options.now ?? Date.now;
   const interval = options.watchIntervalMs ?? WATCH_INTERVAL_MS;
-  const authPath = getBridgeAuthPath();
+  const authPath = getPhoneAuthPath();
 
   let handle: PhoneLanHandle | null = null;
   let closed = false;

@@ -3,14 +3,12 @@
 // A connected phone is one of the browsers: its entry says what the phone
 // reports about itself where a browser's entry has its tabs. A paired phone
 // that is away is listed apart, with the reason. Every entry is built key by
-// key from a fixed set, so nothing a phone sends and nothing in the pairing
-// file reaches a tool result unless it is named here. The pairing file is
-// read through readPhonePairings, which hands out no credential and does not
-// tie this process to the session it sees, and a device id is never printed
-// whole.
+// key from a fixed set, so nothing a phone sends and nothing in the phone
+// pairing file (~/.fsb/phone-auth.json) reaches a tool result unless it is
+// named here. That file is read through readPhonePairings, which hands out no
+// credential, and a device id is never printed whole.
 
 import type { WebSocketBridge } from '../bridge.js';
-import { readPhonePairings } from '../bridge-auth.js';
 import {
   browserKeyCandidates,
   onlyPhonesConnected,
@@ -18,6 +16,7 @@ import {
   type BrowserRoute,
 } from '../browser-routing.js';
 import type { BrowserRosterEntry, MCPMessageType } from '../types.js';
+import { readPhonePairings } from './phone-auth.js';
 
 const MAX_DEVICE_NAME_LENGTH = 64;
 const MAX_APP_VERSION_LENGTH = 32;

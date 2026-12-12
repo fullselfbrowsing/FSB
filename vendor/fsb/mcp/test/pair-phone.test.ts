@@ -955,9 +955,9 @@ describe('what pair_phone needs from the pairing codes', { concurrency: false },
   });
 
   test('a code is cancelled when the pairing file is lost, and the file is not made again', () => {
-    // The codes this process issued are kept in memory too, and stand in when
-    // the file has no list. Cancelling must reach that copy, and must not
-    // write a new pairing file to do it.
+    // A code lives in the phone file and nowhere else, so a lost file means
+    // the code is gone. Cancelling it then finds nothing to remove, and must
+    // not write a new pairing file to say so.
     const payload = issuePairingToken({ now: epoch, dial: 'ws://127.0.0.1:7225' });
     rmSync(phoneFilePath(), { force: true });
     voidPairingToken(payload.token);

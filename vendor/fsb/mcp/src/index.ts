@@ -37,6 +37,7 @@ import {
   resetBridgePairing,
   rotateBridgeSessionSecret,
 } from './bridge-auth.js';
+import { migratePhoneStateAtStart } from './phone/phone-auth.js';
 
 type FlagValue = boolean | string;
 
@@ -712,6 +713,10 @@ async function runWaitForExtension(flags: Record<string, FlagValue>): Promise<vo
 
 async function main(): Promise<void> {
   const { command, flags } = parseArgs(process.argv.slice(2));
+  // First, before any command reads bridge-auth.json: phone keys an earlier
+  // build left in that file are moved to phone-auth.json. A start that still
+  // found them there would see no browser session, and serve would replace it.
+  migratePhoneStateAtStart();
 
   switch (command) {
     case 'stdio':

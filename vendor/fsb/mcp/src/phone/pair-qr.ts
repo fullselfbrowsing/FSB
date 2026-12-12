@@ -1,17 +1,12 @@
 import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
+import { mintDeviceId, mintDeviceSecret } from './device-session.js';
 import {
-  type BridgeAuthState,
+  readPairingTokens,
+  updatePhoneAuthState,
   type DeviceRecord,
   type PairingTokenRecord,
-  forgetLocalToken,
-  readBridgeAuthState,
-  rememberLocalDevice,
-  rememberLocalToken,
-  rotateBridgeSessionSecret,
-  saveBridgeAuthState,
-} from '../bridge-auth.js';
-import { mintDeviceId, mintDeviceSecret } from './device-session.js';
+} from './phone-auth.js';
 
 const require = createRequire(import.meta.url);
 const QRCode = require('qrcode') as {
@@ -40,7 +35,6 @@ export type ConsumeResult =
   | { ok: true; deviceId: string; secret: string; expiresAt: number }
   | { ok: false };
 
-let memoryTokens: PairingTokenRecord[] = [];
 const consumedListeners = new Set<(token: string) => void>();
 
 /**
@@ -66,29 +60,22 @@ function announceConsumed(token: string): void {
   }
 }
 
-function currentState(): BridgeAuthState {
-  return readBridgeAuthState() ?? rotateBridgeSessionSecret();
-}
-
-function persist(tokens: PairingTokenRecord[], devices?: DeviceRecord[]): BridgeAuthState {
-  memoryTokens = tokens;
-  const existing = currentState();
-  const next: BridgeAuthState = {
-    ...existing,
+/**
+ * Stores the code list in the phone pairing file, and one more binding when a
+ * phone has just paired, in the same write. Every other field of the file is
+ * kept. The browser pairing session is in another file and is not touched.
+ */
+function persist(tokens: PairingTokenRecord[], paired?: DeviceRecord): void {
+  updatePhoneAuthState((state) => ({
+    ...state,
     pairingTokens: tokens,
-    ...(devices ? { devices } : {}),
-  };
-  saveBridgeAuthState(next);
-  return next;
+    ...(paired ? { devices: [...state.devices, paired] } : {}),
+  }));
 }
 
+/** The codes the phone pairing file holds. A code whose file is lost is gone. */
 function loadTokens(): PairingTokenRecord[] {
-  const stored = readBridgeAuthState()?.pairingTokens;
-  if (!stored || stored.length === 0) {
-    return memoryTokens.map((entry) => ({ ...entry }));
-  }
-  memoryTokens = stored;
-  return stored.map((entry) => ({ ...entry }));
+  return readPairingTokens();
 }
 
 export function issuePairingToken(input: {
@@ -111,7 +98,6 @@ export function issuePairingToken(input: {
   // fingerprint travel in the QR only.
   const record = { token, exp: payload.exp, dial: payload.dial };
   tokens.push(record);
-  rememberLocalToken(record);
   persist(tokens);
   return payload;
 }
@@ -128,7 +114,6 @@ export function consumePairingToken(input: {
   const entry = tokens[index];
   if (input.acceptDial && !input.acceptDial(entry.dial)) return { ok: false };
   tokens.splice(index, 1);
-  forgetLocalToken(entry.token);
   if (input.now > entry.exp) {
     persist(tokens);
     announceConsumed(entry.token);
@@ -137,23 +122,18 @@ export function consumePairingToken(input: {
   const deviceId = mintDeviceId();
   const secret = mintDeviceSecret();
   const expiresAt = input.now + SIXTY_DAYS_MS;
-  const existing = currentState();
-  const binding = { deviceId, secret, expiresAt };
-  rememberLocalDevice(binding);
-  const devices = [...(existing.devices ?? []), binding];
-  persist(tokens, devices);
+  // The code leaves the list and the binding joins it in one write.
+  persist(tokens, { deviceId, secret, expiresAt });
   announceConsumed(entry.token);
   return { ok: true, deviceId, secret, expiresAt };
 }
 
 /**
  * Cancels a code that was issued and not used. Its record leaves the stored
- * list and this process's own lists, so consumePairingToken refuses it from
- * then on. A code that is not stored is left alone and nothing is written.
+ * list, so consumePairingToken refuses it from then on. A code that is not
+ * stored is left alone and nothing is written.
  */
 export function voidPairingToken(token: string): void {
-  forgetLocalToken(token);
-  memoryTokens = memoryTokens.filter((entry) => entry.token !== token);
   const tokens = loadTokens();
   const index = tokens.findIndex((entry) => entry.token === token);
   if (index === -1) return;

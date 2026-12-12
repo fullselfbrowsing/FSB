@@ -29,7 +29,6 @@ import {
   authenticateBridgeProtocols,
   bindAllowedExtensionOrigin,
   readBridgeAuthState,
-  type DeviceRecord,
 } from './bridge-auth.js';
 import { logBridgeEvent } from './bridge-events.js';
 import { probeDaemonHealth } from './daemon-health.js';
@@ -47,6 +46,7 @@ import { phoneWirePayload } from './phone/adapt.js';
 import { compareSecret, parseDeviceOrigin, stampDevice } from './phone/device-session.js';
 import { claimAgent, releaseAgent, type ClaimResult } from './phone/ownership-cap.js';
 import { consumePairingToken } from './phone/pair-qr.js';
+import { findDevice, type DeviceRecord } from './phone/phone-auth.js';
 
 interface PendingRequest {
   resolve: (value: MCPResponse) => void;
@@ -2003,7 +2003,7 @@ export class WebSocketBridge {
 
   /** A device's stored binding, or null when it was never paired or has been removed. */
   private _deviceBinding(deviceId: string): DeviceRecord | null {
-    return readBridgeAuthState()?.devices?.find((entry) => entry.deviceId === deviceId) ?? null;
+    return findDevice(deviceId);
   }
 
   /** Whether a device is still paired: it has a binding, and the binding has not run out. */
@@ -2222,7 +2222,7 @@ export class WebSocketBridge {
    * `browser` routing field, which no phone is sent.
    *
    *   1. The pairing. A device whose binding has run out or has been removed
-   *      from bridge-auth.json is sent nothing more: its slot is closed.
+   *      from the phone pairing file is sent nothing more: its slot is closed.
    *   2. agent:register. The bridge answers it and the phone never sees it.
    *      The app has no handler for it, and a phone is not what says who an
    *      agent is. The id is the caller's when it gave one, and is minted
