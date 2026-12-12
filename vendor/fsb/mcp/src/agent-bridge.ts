@@ -9,6 +9,7 @@ import {
   tabIdsIn,
 } from './browser-routing.js';
 import { randomUUID } from 'node:crypto';
+import { phoneHook } from './phone/adapt.js';
 
 type AgentScopedSendOptions = {
   timeout?: number;
@@ -213,6 +214,10 @@ export async function sendBrowserMessage(
 ): Promise<Record<string, unknown>> {
   const routed = routeBrowserCall(bridge, agentScope, { browser: options.browser, tabId: options.tabId });
   if (!routed.ok) return routed.failure;
+  // A phone is sent the call in its own shape, or the call is refused here and nothing is sent.
+  const hooked = phoneHook(routed.browser, { ...message, timeout: options.timeout });
+  if (hooked?.send === false) return hooked.refusal;
+  if (hooked) [message, options] = [{ type: hooked.type, payload: hooked.payload }, { ...options, timeout: hooked.timeout }];
   const result = await bridge.sendAndWait(
     routed.browser ? { ...message, browser: routed.browser } : message,
     options.timeout === undefined ? undefined : { timeout: options.timeout },
@@ -300,7 +305,6 @@ async function buildAgentPayload(
 
   const connectionId = currentConnectionId(agentScope);
   if (connectionId) payload.connectionId = connectionId;
-  delete payload.device;
 
   // Compatibility: pre-journal embedders omit correlation, while the first
   // journal implementation exposes only ensureRecordingRun(). Newer scopes
@@ -374,6 +378,13 @@ export async function sendAgentScopedBridgeMessage(
     tabId: options.targetTabId,
   });
   if (!routed.ok) return routed.failure;
+  // Before the session registers there: a call a phone cannot serve sends nothing at all.
+  const hooked = phoneHook(routed.browser, { type, payload: basePayload, timeout: options.timeout });
+  if (hooked?.send === false) return hooked.refusal;
+  if (hooked) {
+    [type, basePayload, options] = [hooked.type, hooked.payload, { ...options, timeout: hooked.timeout }];
+    sendOptions.timeout = hooked.timeout;
+  }
   const { scope, browser } = routed;
   options.onBrowser?.(browser);
 

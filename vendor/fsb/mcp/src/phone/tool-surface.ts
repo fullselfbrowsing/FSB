@@ -38,7 +38,6 @@ export const PHONE_ALLOWLIST = [
   'select_text_range',
   'scroll',
   'go_back',
-  'back',
   'get_page_snapshot',
   'read_page',
   'get_text',

@@ -126,6 +126,9 @@ const CODE_ONLY_ERROR_KEYS = new Set([
   'BROWSER_NOT_CONNECTED',
   'AMBIGUOUS_TAB_BROWSER',
   'BROWSER_CHOICE_UNAVAILABLE',
+  // A paired phone is one of the browsers. A tool that means nothing on a
+  // phone is refused for a call routed to one, and nothing is sent.
+  'TOOL_NOT_ON_PHONE',
 ]);
 
 type LayerLabel = typeof LAYER_LABELS[keyof typeof LAYER_LABELS];
@@ -408,6 +411,14 @@ function buildLayeredDetail(
         detected: LAYER_LABELS.browserChoice,
         why: `The FSB bridge on this machine is being run by an older fsb-mcp-server. It serves one Chromium browser and cannot reach ${browserName || 'the browser that was asked for'}.`,
         nextAction: 'Restart your MCP clients on the current fsb-mcp-server (npx -y fsb-mcp-server@latest) so a current one runs the bridge, then retry.',
+      };
+    case 'TOOL_NOT_ON_PHONE':
+      return {
+        detected: LAYER_LABELS.browserChoice,
+        why: `${tool} does not work on a phone, and this call belongs to one. It was not sent.`,
+        nextAction: typeof fsbResult?.hint === 'string' && fsbResult.hint.trim().length > 0
+          ? fsbResult.hint
+          : 'Call list_browsers to see what the phone offers, or pass a browser\'s name to open_tab or list_tabs to work there.',
       };
     case 'NO_OWNED_TAB':
       return {

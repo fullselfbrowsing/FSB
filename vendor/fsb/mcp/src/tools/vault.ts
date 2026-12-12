@@ -22,6 +22,9 @@ const PAYMENT_TIMEOUT_MS = 260_000;
 // the page, and needs the card's id.
 const VAULT_PROTOCOL = 2;
 const MAX_CANDIDATES = 20;
+// A paired phone fills one field, named by its ref in the phone's snapshot.
+// A browser finds its own fields and never receives a ref (phone/adapt.ts).
+const phoneRef = () => z.string().regex(/^e[1-9][0-9]{0,8}$/).optional();
 
 /**
  * Several saved logins match the tab's site. mapFSBError renders only the
@@ -115,14 +118,16 @@ export function registerVaultTools(
       credential_id: z.string().max(140).optional().describe('Optional. A login id from list_credentials. It must still be saved for the tab\'s site, otherwise the fill is refused.'),
       domain: z.string().optional().describe('Ignored. The site is always derived from the resolved tab URL. Kept for backward compatibility.'),
       tab_id: z.coerce.number().int().positive().finite().optional().describe('Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple.'),
+      ref: phoneRef().describe('The ref of the password field in the phone\'s current snapshot, such as e12. Phone only, ignored for a browser.'),
+      username_ref: phoneRef().describe('The ref of the username field in the same snapshot, when the screen has one. Phone only, ignored for a browser.'),
     },
-    async ({ credential_id, domain, tab_id }) => {
+    async ({ credential_id, domain, tab_id, ...phoneOnly }) => {
       if (!bridge.isConnected) {
         return mapFSBError({ success: false, error: 'extension_not_connected' });
       }
       return queue.enqueue('fill_credential', async () => {
         const targetTabId = typeof tab_id === 'number' ? tab_id : null;
-        const payload: Record<string, unknown> = { domain, vaultProtocol: VAULT_PROTOCOL };
+        const payload: Record<string, unknown> = { domain, vaultProtocol: VAULT_PROTOCOL, ...phoneOnly };
         if (credential_id !== undefined) payload.credentialId = credential_id;
         if (tab_id !== undefined) payload.tab_id = tab_id;
         const result = await sendAgentScopedBridgeMessage(
@@ -165,14 +170,15 @@ export function registerVaultTools(
     {
       payment_method_id: z.string().max(140).optional().describe('Optional. ID of the card to use (from list_payment_methods). Omit it to let the user choose the card in FSB\'s prompt on the page.'),
       tab_id: z.coerce.number().int().positive().finite().optional().describe('Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple.'),
+      ref: phoneRef().describe('The ref of the card number field in the phone\'s current snapshot, such as e12. Phone only, ignored for a browser.'),
     },
-    async ({ payment_method_id, tab_id }) => {
+    async ({ payment_method_id, tab_id, ...phoneOnly }) => {
       if (!bridge.isConnected) {
         return mapFSBError({ success: false, error: 'extension_not_connected' });
       }
       return queue.enqueue('use_payment_method', async () => {
         const targetTabId = typeof tab_id === 'number' ? tab_id : null;
-        const payload: Record<string, unknown> = { vaultProtocol: VAULT_PROTOCOL };
+        const payload: Record<string, unknown> = { vaultProtocol: VAULT_PROTOCOL, ...phoneOnly };
         if (payment_method_id) payload.paymentMethodId = payment_method_id;
         if (tab_id !== undefined) payload.tab_id = tab_id;
         const result = await sendAgentScopedBridgeMessage(
