@@ -702,6 +702,31 @@ describe('pair_phone', { concurrency: false }, () => {
     assert.ok(existsSync(info.path));
   });
 
+  test('an adb run that outlives the time limit is told to stop, and one that answers in time is not', { timeout: 10_000 }, async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const slow = rig({
+      adb: (_args, options) => {
+        signals.push(options?.signal);
+        return new Promise(() => {});
+      },
+      adbTimeoutMs: 50,
+    });
+    assert.match(refusalOf(await pairPhone({ mode: 'usb' }, slow.deps)), /did not answer/);
+    assert.equal(signals.length, 1);
+    assert.ok(signals[0] instanceof AbortSignal, 'the run was given a signal');
+    assert.equal(signals[0].aborted, true, 'and it was aborted when the limit passed');
+
+    const quick = rig({
+      adb: async (_args, options) => {
+        signals.push(options?.signal);
+        return '';
+      },
+    });
+    infoOf(await pairPhone({ mode: 'usb' }, quick.deps));
+    assert.equal(signals.length, 2);
+    assert.equal(signals[1]?.aborted, false, 'a run that answered is left alone');
+  });
+
   test('with the listener turned off, it says --no-lan and issues nothing', async () => {
     const off: PhoneLanController = standIn(() => null);
     const made = wifiRig({ lan: off });

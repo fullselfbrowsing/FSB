@@ -5,7 +5,8 @@ import { CABLE_DIAL, CABLE_PORT, CABLE_REVERSE, LAN_PORT, pickLanAddress, resolv
 import { loadOrCreateLanIdentity } from './lan-identity.js';
 import { LAN_PURPOSE, dialServedBy, issuePairingToken, renderTerminal, type PairingPayload } from './pair-qr.js';
 
-export type AdbRunner = (args: string[]) => Promise<string>;
+/** Runs adb with these arguments. An aborted signal stops the run. */
+export type AdbRunner = (args: string[], options?: { signal?: AbortSignal }) => Promise<string>;
 
 export interface InstallPhoneInput {
   serial?: string;
@@ -193,9 +194,10 @@ async function writeGap(gapPath: string, reason: string): Promise<void> {
   await writeFile(gapPath, text);
 }
 
-export function defaultAdb(args: string[]): Promise<string> {
+export function defaultAdb(args: string[], options: { signal?: AbortSignal } = {}): Promise<string> {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn('adb', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    // An aborted signal kills the child, so a run given up on cannot finish later.
+    const child = spawn('adb', args, { stdio: ['ignore', 'pipe', 'pipe'], signal: options.signal });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => { stdout += String(chunk); });

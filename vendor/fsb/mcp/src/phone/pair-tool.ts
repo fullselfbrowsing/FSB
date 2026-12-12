@@ -199,9 +199,19 @@ function oneLine(text: string, limit: number): string {
   return line.replace(/ +/g, ' ').trim().slice(0, limit);
 }
 
-function withLimit<T>(work: Promise<T>, limitMs: number): Promise<T> {
+/**
+ * Gives the work a time limit. When it passes, the work is told to stop
+ * through its signal, so an adb that answers late cannot set up a tunnel
+ * after the call has said it could not.
+ */
+function withLimit<T>(run: (signal: AbortSignal) => Promise<T>, limitMs: number): Promise<T> {
+  const stop = new AbortController();
+  const work = run(stop.signal);
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`adb did not answer within ${Math.round(limitMs / 1000)} seconds`)), limitMs);
+    const timer = setTimeout(() => {
+      stop.abort();
+      reject(new Error(`adb did not answer within ${Math.round(limitMs / 1000)} seconds`));
+    }, limitMs);
     work.then(
       (value) => {
         clearTimeout(timer);
@@ -290,7 +300,7 @@ async function usbRoute(deps: PairPhoneDeps, claims: PhoneLanClaim[]): Promise<R
   try {
     // Three fixed strings: the phone's port 7225 to the cable listener.
     // Nothing the caller sent reaches adb.
-    await withLimit(adb([...CABLE_REVERSE]), deps.adbTimeoutMs ?? ADB_LIMIT_MS);
+    await withLimit((signal) => adb([...CABLE_REVERSE], { signal }), deps.adbTimeoutMs ?? ADB_LIMIT_MS);
   } catch (error: unknown) {
     const said = oneLine(error instanceof Error ? error.message : String(error), ADB_MESSAGE_LIMIT);
     return {
