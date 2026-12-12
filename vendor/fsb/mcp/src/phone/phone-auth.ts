@@ -3,6 +3,7 @@ import {
   chmodSync,
   closeSync,
   constants,
+  fstatSync,
   fsyncSync,
   lstatSync,
   mkdirSync,
@@ -196,23 +197,56 @@ type FileRead =
   | { kind: 'unavailable' }
   | { kind: 'text'; text: string };
 
+function absentOrUnavailable(error: unknown): FileRead {
+  const code = (error as NodeJS.ErrnoException).code;
+  return code === 'ENOENT' || code === 'ENOTDIR' ? { kind: 'absent' } : { kind: 'unavailable' };
+}
+
 /**
  * The text of a regular file. A symlink or a directory is not a file, and a
- * file that cannot be read is unavailable.
+ * file that cannot be read is unavailable. With `privateDirectory`, a link or
+ * a non-directory at the file's directory (~/.fsb) is not read through either,
+ * as the writer does not write through one.
+ *
+ * What is read is what was opened: the file is opened without following a
+ * link and checked again on its descriptor, so a file swapped for a link
+ * after the first look is not followed. Opening does not wait on a pipe.
  */
-function readRegularFile(path: string): FileRead {
+function readRegularFile(path: string, options: { privateDirectory?: boolean } = {}): FileRead {
+  if (options.privateDirectory) {
+    let directory;
+    try {
+      directory = lstatSync(dirname(path));
+    } catch (error) {
+      return absentOrUnavailable(error);
+    }
+    if (directory.isSymbolicLink() || !directory.isDirectory()) return { kind: 'not-a-file' };
+  }
   let target;
   try {
     target = lstatSync(path);
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    return code === 'ENOENT' || code === 'ENOTDIR' ? { kind: 'absent' } : { kind: 'unavailable' };
+    return absentOrUnavailable(error);
   }
   if (target.isSymbolicLink() || !target.isFile()) return { kind: 'not-a-file' };
+  let descriptor: number;
   try {
-    return { kind: 'text', text: readFileSync(path, 'utf8') };
+    descriptor = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ELOOP') return { kind: 'not-a-file' };
+    return absentOrUnavailable(error);
+  }
+  try {
+    if (!fstatSync(descriptor).isFile()) return { kind: 'not-a-file' };
+    return { kind: 'text', text: readFileSync(descriptor, 'utf8') };
   } catch {
     return { kind: 'unavailable' };
+  } finally {
+    try {
+      closeSync(descriptor);
+    } catch {
+      // Nothing was written through it.
+    }
   }
 }
 
@@ -296,7 +330,7 @@ type PhoneFileRead =
   | { kind: 'unusable'; notAFile: boolean };
 
 function readPhoneFile(path: string): PhoneFileRead {
-  const read = readRegularFile(path);
+  const read = readRegularFile(path, { privateDirectory: true });
   if (read.kind === 'absent') return { kind: 'absent' };
   if (read.kind === 'not-a-file') return { kind: 'unusable', notAFile: true };
   if (read.kind === 'unavailable') return { kind: 'unusable', notAFile: false };

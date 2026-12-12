@@ -583,6 +583,66 @@ describe('the phone state file', { concurrency: false }, () => {
     assert.deepEqual(leftoverTempFiles(), []);
   });
 
+  test('a file swapped for a link after it is looked at is not followed, and ~/.fsb as a link is not read through', () => {
+    const scratch = mkdtempSync(join(os.tmpdir(), 'fsb-phone-auth-swap-'));
+    try {
+      // A file elsewhere that would read as a paired phone.
+      const planted = device();
+      const elsewhere = join(scratch, 'elsewhere.json');
+      writeFileSync(elsewhere, `${JSON.stringify({ version: 1, devices: [planted], pairingTokens: [] })}\n`, 'utf8');
+
+      // The phone file is a regular file when it is looked at, and a link to
+      // that file by the time it is read.
+      fresh();
+      const kept = device();
+      savePhoneAuthState({ version: 1, devices: [kept], pairingTokens: [] });
+      const path = getPhoneAuthPath();
+      const realLstat = fs.lstatSync;
+      let swapped = false;
+      (fs as unknown as { lstatSync: (...args: unknown[]) => unknown }).lstatSync = (target: unknown, ...rest: unknown[]) => {
+        const answer = (realLstat as (...args: unknown[]) => unknown).call(fs, target, ...rest);
+        if (!swapped && String(target) === path) {
+          swapped = true;
+          unlinkSync(path);
+          symlinkSync(elsewhere, path);
+        }
+        return answer;
+      };
+      syncBuiltinESMExports();
+      let read: PhoneAuthState;
+      let found: DeviceRecord | null;
+      try {
+        read = readPhoneAuthState();
+        found = findDevice(planted.deviceId);
+      } finally {
+        (fs as unknown as { lstatSync: unknown }).lstatSync = realLstat;
+        syncBuiltinESMExports();
+      }
+      assert.equal(swapped, true);
+      assert.deepEqual(read.devices, []);
+      assert.equal(found, null);
+
+      // ~/.fsb itself a link to a directory that holds a phone file.
+      fresh();
+      const realDirectory = join(scratch, 'real-directory');
+      mkdirSync(realDirectory);
+      writeFileSync(
+        join(realDirectory, 'phone-auth.json'),
+        `${JSON.stringify({ version: 1, devices: [planted], pairingTokens: [], fsbAgentCap: 4 })}\n`,
+        'utf8',
+      );
+      symlinkSync(realDirectory, fsbDirectory());
+      assert.deepEqual(readPhoneAuthState(), { version: 1, devices: [], pairingTokens: [] });
+      assert.equal(findDevice(planted.deviceId), null);
+      assert.equal(readAgentCap(), null);
+      assert.deepEqual(readPhonePairings(), { devices: [], pairingCodes: [] });
+      unlinkSync(fsbDirectory());
+    } finally {
+      fresh();
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
   test('a symlink or a directory at the path is refused on read and on write and left in place', () => {
     const scratch = mkdtempSync(join(os.tmpdir(), 'fsb-phone-auth-link-'));
     try {
@@ -1254,23 +1314,24 @@ describe('the phone state file', { concurrency: false }, () => {
 
     // The file goes in the instant after the look that comes just before the
     // rewrite, which no seam reaches. The second read of the shared file is
-    // that look.
-    const realRead = fs.readFileSync;
+    // that look. A read opens the file and reads what it opened, so the file
+    // goes once the second read has it open.
+    const realOpen = fs.openSync;
     let reads = 0;
-    fs.readFileSync = ((path: fs.PathOrFileDescriptor, ...rest: unknown[]) => {
-      const answer = (realRead as (...args: unknown[]) => unknown).call(fs, path, ...rest);
-      if (String(path) === sharedPath) {
+    fs.openSync = ((...args: Parameters<typeof fs.openSync>): number => {
+      const descriptor = realOpen(...args);
+      if (String(args[0]) === sharedPath) {
         reads += 1;
         if (reads === 2) unlinkSync(sharedPath);
       }
-      return answer;
-    }) as typeof fs.readFileSync;
+      return descriptor;
+    }) as typeof fs.openSync;
     syncBuiltinESMExports();
     let result: unknown;
     try {
       result = migratePhoneStateFromBridgeAuth();
     } finally {
-      fs.readFileSync = realRead;
+      fs.openSync = realOpen;
       syncBuiltinESMExports();
     }
     assert.equal(reads, 2);
