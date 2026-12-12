@@ -446,12 +446,16 @@ function rig(overrides: Partial<PairPhoneDeps> = {}): { deps: PairPhoneDeps; adb
       ensure() {
         throw new Error('this call did not expect the Wi-Fi listener to be asked for');
       },
+      claim() {
+        throw new Error('this call did not expect the Wi-Fi listener to be asked for');
+      },
       handle: () => null,
       close: async () => {},
     },
     // A cable listener said to be up. The real cable port is not opened or asked about.
     cable: {
       ensure: () => cableHandle,
+      claim: () => ({ handle: cableHandle, release: async () => {} }),
       handle: () => cableHandle,
       close: async () => {},
     },
@@ -469,6 +473,7 @@ function wifiRig(): { deps: PairPhoneDeps; adbCalls: string[][]; probed: number[
   const handle: PhoneLanHandle = { settled: Promise.resolve(), port: () => 0, close: async () => {} };
   const controller: PhoneLanController = {
     ensure: () => handle,
+    claim: () => ({ handle, release: async () => {} }),
     handle: () => handle,
     close: async () => {},
   };

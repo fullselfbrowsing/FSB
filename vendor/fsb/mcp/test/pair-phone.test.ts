@@ -53,7 +53,7 @@ import {
 } from '../src/phone/pair-tool.js';
 import { createRuntime } from '../src/runtime.js';
 import { TOOL_ANNOTATIONS, annotateTools } from '../src/tools/annotations.js';
-import { phoneFilePath, storedCodes, storedDevices } from './phone-state.js';
+import { phoneFilePath, seedPhoneState, storedCodes, storedDevices } from './phone-state.js';
 
 // pair_phone, the tool an agent calls to pair a phone from chat. Every test
 // uses the redirected home, a stand-in for adb, a stated answer for this
@@ -101,20 +101,43 @@ interface Info {
 // code a call issued is told apart from every other by when it runs out.
 let epoch = 1_900_000_000_000;
 
+/**
+ * A stand-in for a listener controller. Each time the listener is asked for,
+ * by ensure() or by claim(), `ask` answers. A claim it hands out holds nothing
+ * open and its release does nothing.
+ */
+function standIn(ask: () => PhoneLanHandle | null): PhoneLanController {
+  let current: PhoneLanHandle | null = null;
+  const ensure = (): PhoneLanHandle | null => {
+    current = ask();
+    return current;
+  };
+  return {
+    ensure,
+    claim() {
+      const handle = ensure();
+      return handle ? { handle, release: async () => {} } : null;
+    },
+    handle: () => current,
+    close: async () => {},
+  };
+}
+
+/** A handle said to be listening. The real port is never opened. */
+function upHandle(): PhoneLanHandle {
+  return { settled: Promise.resolve(), port: () => 0, close: async () => {} };
+}
+
 // A test that does not expect the Wi-Fi listener to be asked for fails loudly
 // if it is, and so can never reach the real port.
-const NO_LISTENER: PhoneLanController = {
-  ensure() {
-    throw new Error('this test did not expect the Wi-Fi listener to be asked for');
-  },
-  handle: () => null,
-  close: async () => {},
-};
+const NO_LISTENER: PhoneLanController = standIn(() => {
+  throw new Error('this test did not expect the Wi-Fi listener to be asked for');
+});
 
 /** A cable controller whose listener is said to be up. The real cable port is never opened or asked about. */
 function cableUp(): PhoneLanController {
-  const handle: PhoneLanHandle = { settled: Promise.resolve(), port: () => 0, close: async () => {} };
-  return { ensure: () => handle, handle: () => handle, close: async () => {} };
+  const handle = upHandle();
+  return standIn(() => handle);
 }
 
 function rig(overrides: Partial<PairPhoneDeps> = {}): Rig {
@@ -153,16 +176,12 @@ function rig(overrides: Partial<PairPhoneDeps> = {}): Rig {
 /** A controller whose listener is said to be up, with a count of how often it was asked for. */
 function listenerUp(): { controller: PhoneLanController; asked: () => number } {
   let asked = 0;
-  const handle: PhoneLanHandle = { settled: Promise.resolve(), port: () => 0, close: async () => {} };
+  const handle = upHandle();
   return {
-    controller: {
-      ensure() {
-        asked += 1;
-        return handle;
-      },
-      handle: () => handle,
-      close: async () => {},
-    },
+    controller: standIn(() => {
+      asked += 1;
+      return handle;
+    }),
     asked: () => asked,
   };
 }
@@ -481,16 +500,12 @@ describe('pair_phone', { concurrency: false }, () => {
 
   test('over the cable the tunnel ends at the cable listener, which is asked for first, and nothing the caller sends reaches adb', async () => {
     const order: string[] = [];
-    const handle: PhoneLanHandle = { settled: Promise.resolve(), port: () => 0, close: async () => {} };
+    const handle = upHandle();
     const made = rig({
-      cable: {
-        ensure() {
-          order.push('cable listener');
-          return handle;
-        },
-        handle: () => handle,
-        close: async () => {},
-      },
+      cable: standIn(() => {
+        order.push('cable listener');
+        return handle;
+      }),
       adb: async (args) => {
         order.push(`adb ${args.join(' ')}`);
         made.adbCalls.push(args);
@@ -545,20 +560,22 @@ describe('pair_phone', { concurrency: false }, () => {
   test('a cable listener another server on this computer holds serves the code', async () => {
     // Another server holds the cable port. This server's controller waits for
     // it, so its own handle is not listening, and the port still answers.
+    // Nothing is stored, and the controller keeps the call's clock.
+    seedPhoneState([]);
     const holder = new WebSocketBridge({ port: 0 });
     const held = startPhoneCable(holder, { port: 0, log: () => {} });
     await held.settled;
     const port = held.port();
     assert.ok(port > 0);
     const bridge = new WebSocketBridge({ port: 0 });
+    const made = rig({ bridge, cable: undefined, probe: async () => probeListener(port, '127.0.0.1') });
     const controller = startPhoneCableWhenNeeded(bridge, {
       port,
       log: () => {},
       retryMs: 60_000,
-      now: () => Number.MAX_SAFE_INTEGER,
+      now: () => made.clock.value,
     });
     try {
-      const made = rig({ bridge, cable: undefined, probe: async () => probeListener(port, '127.0.0.1') });
       const info = infoOf(await pairPhone({ mode: 'usb' }, made.deps));
       assert.equal(info.mode, 'usb');
       assert.equal(controller.handle()?.port(), 0, 'this server is waiting for the port');
@@ -584,22 +601,23 @@ describe('pair_phone', { concurrency: false }, () => {
   });
 
   test('a usb call opens the cable listener of its own server', async () => {
-    // A real controller on a port the system picks. Its clock is far enough
-    // on that no stored pairing or code counts, so it starts closed, as on a
-    // server with no phone.
+    // A real controller on a port the system picks. No pairing or code is
+    // stored, so it starts closed, as on a server with no phone. It keeps the
+    // call's clock, so the code the call issues keeps it open afterwards.
+    seedPhoneState([]);
     const bridge = new WebSocketBridge({ port: 0 });
+    const made = rig({
+      bridge,
+      cable: undefined,
+      probe: async () => probeListener(controller.handle()?.port() || 1, '127.0.0.1'),
+    });
     const controller = startPhoneCableWhenNeeded(bridge, {
       port: 0,
       log: () => {},
-      now: () => Number.MAX_SAFE_INTEGER,
+      now: () => made.clock.value,
     });
     try {
       assert.equal(controller.handle(), null, 'nothing is listening before the call');
-      const made = rig({
-        bridge,
-        cable: undefined,
-        probe: async () => probeListener(controller.handle()?.port() || 1, '127.0.0.1'),
-      });
       const info = infoOf(await pairPhone({ mode: 'usb' }, made.deps));
       assert.equal(info.mode, 'usb');
       const handle = controller.handle();
@@ -652,7 +670,7 @@ describe('pair_phone', { concurrency: false }, () => {
   });
 
   test('with the listener turned off, it says --no-lan and issues nothing', async () => {
-    const off: PhoneLanController = { ensure: () => null, handle: () => null, close: async () => {} };
+    const off: PhoneLanController = standIn(() => null);
     const made = wifiRig({ lan: off });
     const text = refusalOf(await pairPhone({}, made.deps));
 
@@ -742,23 +760,25 @@ describe('pair_phone', { concurrency: false }, () => {
   });
 
   test('a Wi-Fi call opens the listener of its own server', async () => {
-    // A real controller on a port the system picks, on loopback. Its clock is
-    // far enough on that no stored pairing or code counts, so it starts with
-    // the listener closed, as a server on a machine with no phone does.
+    // A real controller on a port the system picks, on loopback. No pairing
+    // or code is stored, so it starts with the listener closed, as a server
+    // on a machine with no phone does. It keeps the call's clock, so the code
+    // the call issues counts as live and keeps the listener open after it.
+    seedPhoneState([]);
     const bridge = new WebSocketBridge({ port: 0 });
+    const made = wifiRig({
+      bridge,
+      lan: undefined,
+      probe: async () => probeListener(controller.handle()?.port() || 1, '127.0.0.1'),
+    });
     const controller = startPhoneLanWhenNeeded(bridge, {
       port: 0,
       host: '127.0.0.1',
       log: () => {},
-      now: () => Number.MAX_SAFE_INTEGER,
+      now: () => made.clock.value,
     });
     try {
       assert.equal(controller.handle(), null, 'nothing is listening before the call');
-      const made = wifiRig({
-        bridge,
-        lan: undefined,
-        probe: async () => probeListener(controller.handle()?.port() || 1, '127.0.0.1'),
-      });
       const info = infoOf(await pairPhone({ mode: 'wifi' }, made.deps));
       assert.equal(info.mode, 'wifi');
       const handle = controller.handle();
@@ -970,7 +990,12 @@ describe('pair_phone', { concurrency: false }, () => {
       const { pairPhone } = await import(toolUrl);
       // A cable listener said to be up, so no real port is opened or asked about.
       const handle = { settled: Promise.resolve(), port: () => 0, close: async () => {} };
-      const cable = { ensure: () => handle, handle: () => handle, close: async () => {} };
+      const cable = {
+        ensure: () => handle,
+        claim: () => ({ handle, release: async () => {} }),
+        handle: () => handle,
+        close: async () => {},
+      };
       const result = await pairPhone({ mode: 'usb' }, { bridge: {}, adb: async () => '', cable, probe: async () => true });
       const { path } = JSON.parse(result.content[1].text);
       console.log(JSON.stringify({ path, existed: existsSync(path) }));

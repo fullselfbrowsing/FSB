@@ -9,7 +9,7 @@ import type { WebSocketBridge } from '../bridge.js';
 import { defaultAdb, type AdbRunner } from './install-phone.js';
 import { CABLE_DIAL, CABLE_PORT, CABLE_REVERSE, LAN_PORT, pickLanAddress } from './lan-address.js';
 import { loadOrCreateLanIdentity } from './lan-identity.js';
-import { phoneCableFor, phoneLanFor, waitForListener, type PhoneLanController } from './lan-start.js';
+import { phoneCableFor, phoneLanFor, waitForListener, type PhoneLanClaim, type PhoneLanController } from './lan-start.js';
 import {
   LAN_PURPOSE,
   USB_PURPOSE,
@@ -227,10 +227,16 @@ function listenerAnswers(port: number, deps: PairPhoneDeps): Promise<boolean> {
   return probe(port);
 }
 
-async function wifiRoute(address: string, deps: PairPhoneDeps): Promise<Route> {
+// A listener a call asks for is claimed, not just opened: it stays open while
+// the call works and is given back when the call ends, whatever the outcome.
+// Given back, it stays open only if something needs it then, such as the
+// code the call issued. A call that opened it and then refused closes it
+// again.
+
+async function wifiRoute(address: string, deps: PairPhoneDeps, claims: PhoneLanClaim[]): Promise<Route> {
   const lan = deps.lan ?? phoneLanFor(deps.bridge);
-  const handle = lan.ensure();
-  if (!handle) {
+  const claim = lan.claim();
+  if (!claim) {
     return {
       ok: false,
       text: lan.off === 'not-started'
@@ -238,7 +244,8 @@ async function wifiRoute(address: string, deps: PairPhoneDeps): Promise<Route> {
         : `The Wi-Fi listener is turned off, because this server was started with --no-lan. ${USB_INSTEAD}`,
     };
   }
-  await handle.settled.catch(() => {});
+  claims.push(claim);
+  await claim.handle.settled.catch(() => {});
   // A listener another FSB server on this computer holds serves the code too.
   if (!(await listenerAnswers(LAN_PORT, deps))) {
     return {
@@ -265,19 +272,20 @@ async function wifiRoute(address: string, deps: PairPhoneDeps): Promise<Route> {
   };
 }
 
-async function usbRoute(deps: PairPhoneDeps): Promise<Route> {
+async function usbRoute(deps: PairPhoneDeps, claims: PhoneLanClaim[]): Promise<Route> {
   // The cable's tunnel ends at the cable listener, which takes a phone and
   // nothing else, and not at the hub port. It is asked for before the tunnel
   // is set up, so the tunnel never points at a port this server did not try
   // to open.
-  const handle = (deps.cable ?? phoneCableFor(deps.bridge)).ensure();
-  if (!handle) {
+  const claim = (deps.cable ?? phoneCableFor(deps.bridge)).claim();
+  if (!claim) {
     return {
       ok: false,
       text: 'This server set up no cable listener, and a tool call does not open one. No code was issued.',
     };
   }
-  await handle.settled.catch(() => {});
+  claims.push(claim);
+  await claim.handle.settled.catch(() => {});
   const adb = deps.adb ?? defaultAdb;
   try {
     // Three fixed strings: the phone's port 7225 to the cable listener.
@@ -305,7 +313,6 @@ async function usbRoute(deps: PairPhoneDeps): Promise<Route> {
 }
 
 async function pairPhoneOnce(args: { mode?: PairPhoneMode }, deps: PairPhoneDeps): Promise<PairPhoneResult> {
-  const now = deps.now ?? Date.now;
   watchForUse();
   try {
     retireLiveCode();
@@ -318,9 +325,23 @@ async function pairPhoneOnce(args: { mode?: PairPhoneMode }, deps: PairPhoneDeps
   if (found === 'refused') return refusal('The pairing image could not be saved under ~/.fsb/pairing. No code was issued.');
   if (found === 'directory') sweepStaleImages(pairingDirectory());
 
+  const claims: PhoneLanClaim[] = [];
+  try {
+    return await issueCode(args, deps, claims);
+  } finally {
+    for (const claim of claims) await claim.release().catch(() => {});
+  }
+}
+
+async function issueCode(
+  args: { mode?: PairPhoneMode },
+  deps: PairPhoneDeps,
+  claims: PhoneLanClaim[],
+): Promise<PairPhoneResult> {
+  const now = deps.now ?? Date.now;
   let route: Route;
   if (args.mode === 'usb') {
-    route = await usbRoute(deps);
+    route = await usbRoute(deps, claims);
   } else {
     let address: string | null;
     try {
@@ -329,11 +350,11 @@ async function pairPhoneOnce(args: { mode?: PairPhoneMode }, deps: PairPhoneDeps
       address = null;
     }
     if (address) {
-      route = await wifiRoute(address, deps);
+      route = await wifiRoute(address, deps, claims);
     } else if (args.mode === 'wifi') {
       route = { ok: false, text: `No Wi-Fi or local network address was found on this computer. No code was issued. ${USB_INSTEAD}` };
     } else {
-      route = await usbRoute(deps);
+      route = await usbRoute(deps, claims);
     }
   }
   if (!route.ok) return refusal(route.text);

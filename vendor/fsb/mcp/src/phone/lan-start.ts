@@ -13,6 +13,8 @@ export const LAN_HOST = '0.0.0.0';
 export const CABLE_HOST = '127.0.0.1';
 const RETRY_MS = 5_000;
 const WATCH_INTERVAL_MS = 1_000;
+/** How often an open listener looks at whether anything still needs it. */
+const IDLE_CHECK_MS = 5_000;
 
 export interface PhoneLanOptions {
   port?: number;
@@ -21,6 +23,8 @@ export interface PhoneLanOptions {
   log?: (line: string) => void;
   /** How long to wait before trying a port another process holds. */
   retryMs?: number;
+  /** Waited for before the first attempt: a listener this one replaces is still closing and still holds the port. */
+  after?: Promise<unknown>;
 }
 
 export interface PhoneLanHandle {
@@ -30,6 +34,8 @@ export interface PhoneLanHandle {
   port(): number;
   /** Resolves once the first attempt to listen has finished, whatever its outcome. */
   settled: Promise<void>;
+  /** Whether a socket is open on the listener: a phone attached through it, or one that has not said what it is yet. */
+  holdsSockets?(): boolean;
 }
 
 function toStderr(line: string): void {
@@ -53,6 +59,7 @@ interface ListenerKind {
   start: ListenerStartOptions;
   log: (line: string) => void;
   retryMs: number;
+  after?: Promise<unknown>;
 }
 
 /**
@@ -102,11 +109,14 @@ function openListener(kind: ListenerKind): PhoneLanHandle {
     log(`[FSB MCP] ${kind.name} ready on port ${candidate.listeningPort()}.`);
   };
 
-  const settled = attempt();
+  const settled = kind.after
+    ? kind.after.then(attempt, attempt)
+    : attempt();
 
   return {
     settled,
     port: () => listener?.listeningPort() ?? 0,
+    holdsSockets: () => listener?.holdsSockets() ?? false,
     close: async () => {
       closed = true;
       if (timer) {
@@ -132,7 +142,7 @@ export function startPhoneLan(bridge: WebSocketBridge, options: PhoneLanOptions 
     identity = loadOrCreateLanIdentity();
   } catch {
     log('[FSB MCP] Wi-Fi listener not started: the identity file under ~/.fsb could not be read or created.');
-    return { close: async () => {}, port: () => 0, settled: Promise.resolve() };
+    return { close: async () => {}, port: () => 0, settled: Promise.resolve(), holdsSockets: () => false };
   }
 
   return openListener({
@@ -146,6 +156,7 @@ export function startPhoneLan(bridge: WebSocketBridge, options: PhoneLanOptions 
     },
     log,
     retryMs: options.retryMs ?? RETRY_MS,
+    after: options.after,
   });
 }
 
@@ -169,6 +180,7 @@ export function startPhoneCable(
     start: { host: CABLE_HOST, port: options.port ?? CABLE_PORT },
     log: options.log ?? toStderr,
     retryMs: options.retryMs ?? RETRY_MS,
+    after: options.after,
   });
 }
 
@@ -232,6 +244,8 @@ export interface PhoneLanStartOptions {
   now?: () => number;
   /** How often the phone pairing file is looked at while the listener is closed. */
   watchIntervalMs?: number;
+  /** How often an open listener looks at whether anything still needs it. */
+  idleCheckMs?: number;
   /** How long to wait before trying a port another process holds. */
   retryMs?: number;
 }
@@ -239,9 +253,25 @@ export interface PhoneLanStartOptions {
 /** The cable listener has no host to choose and no flag that turns it off. */
 export type PhoneCableStartOptions = Omit<PhoneLanStartOptions, 'noLan' | 'host'>;
 
+/** A listener held open for one caller, as pair_phone holds it while it issues a code. */
+export interface PhoneLanClaim {
+  handle: PhoneLanHandle;
+  /**
+   * Gives the listener back. If nothing needs it by then (no stored pairing
+   * that has not run out, no live code for it, no socket on it, no other
+   * claim), it is closed at once and the watch starts again.
+   */
+  release(): Promise<void>;
+}
+
 export interface PhoneLanController {
   /** Starts the listener if it is not started and returns its handle. Null when the listener is turned off. */
   ensure(): PhoneLanHandle | null;
+  /**
+   * Starts the listener as ensure() does and keeps it open for the caller
+   * until the claim is released. Null when the listener is turned off.
+   */
+  claim(): PhoneLanClaim | null;
   /** The listener's handle, or null while it has not been started. */
   handle(): PhoneLanHandle | null;
   /** Stops the listener and the watch. Nothing starts it again. */
@@ -252,6 +282,16 @@ export interface PhoneLanController {
    * its bridge. Absent on a controller that can open one.
    */
   readonly off?: 'no-lan' | 'not-started';
+}
+
+/** A controller a server made, which can also be asked to close a listener nothing needs. */
+export interface PhoneListenerController extends PhoneLanController {
+  /**
+   * Closes the listener now when nothing needs it and starts the watch again.
+   * The same look runs on its own every few seconds while the listener is
+   * open. True when it closed the listener.
+   */
+  closeIfUnneeded(): Promise<boolean>;
 }
 
 const controllers = new WeakMap<WebSocketBridge, PhoneLanController>();
@@ -275,33 +315,46 @@ interface ControllerKind {
   off?: 'no-lan';
   /** Whether a phone could dial this listener now. */
   wanted(): boolean;
-  /** Opens the listener. */
-  open(): PhoneLanHandle;
+  /** Opens the listener, after `after` when a listener it replaces is still closing. */
+  open(after?: Promise<unknown>): PhoneLanHandle;
   watchIntervalMs?: number;
+  idleCheckMs?: number;
 }
 
 /**
  * Opens a listener when this machine has a phone that could dial it, and not
- * otherwise.
+ * otherwise, and closes it again when that has ended.
  *
  * At startup that is a stored pairing that has not run out, or a code for
  * this listener that is still good. Without one nothing is opened and the
  * phone pairing file is watched: a code written later, by this process or by
  * `pair --phone` in another, opens the listener then.
  *
+ * While the listener is open it looks every few seconds at whether anything
+ * still needs it: a stored pairing that has not run out, a live code for it,
+ * a socket on it (a phone attached through it), or a caller that claimed it
+ * and has not given it back. When nothing does (an unscanned code ran out, a
+ * pairing ran out or was removed) it closes, and the watch starts again.
+ *
  * The watch is a stat poll that does not keep the process alive, sees a file
  * that does not exist yet, and follows the file through being replaced by
  * rename, which is how it is written. It ends when the listener starts.
  */
-function listenerController(kind: ControllerKind): PhoneLanController {
+function listenerController(kind: ControllerKind): PhoneListenerController {
   const off = kind.off !== undefined;
   const interval = kind.watchIntervalMs ?? WATCH_INTERVAL_MS;
+  const idleInterval = kind.idleCheckMs ?? IDLE_CHECK_MS;
   const authPath = getPhoneAuthPath();
 
   let handle: PhoneLanHandle | null = null;
   let closed = false;
   let watching = false;
   let recheck: NodeJS.Timeout | null = null;
+  let idleCheck: NodeJS.Timeout | null = null;
+  let claims = 0;
+  // A listener closed because nothing needed it, until its port is free. A
+  // listener opened meanwhile waits for it rather than finding the port held.
+  let closing: Promise<void> | null = null;
 
   const stopWatching = (): void => {
     if (recheck) {
@@ -313,28 +366,95 @@ function listenerController(kind: ControllerKind): PhoneLanController {
     unwatchFile(authPath, lookAgain);
   };
 
-  const controller: PhoneLanController = {
+  const stopIdleChecks = (): void => {
+    if (!idleCheck) return;
+    clearInterval(idleCheck);
+    idleCheck = null;
+  };
+
+  /** Whether anything needs the open listener now. A look at the file that fails keeps it. */
+  const needed = (current: PhoneLanHandle): boolean => {
+    if (claims > 0) return true;
+    if (current.holdsSockets?.() === true) return true;
+    try {
+      return kind.wanted();
+    } catch {
+      return true;
+    }
+  };
+
+  const controller: PhoneListenerController = {
     ...(kind.off ? { off: kind.off } : {}),
     ensure() {
       if (off || closed) return null;
       if (!handle) {
         stopWatching();
-        handle = kind.open();
+        handle = kind.open(closing ?? undefined);
+        idleCheck = setInterval(() => {
+          void controller.closeIfUnneeded().catch(() => {});
+        }, idleInterval);
+        idleCheck.unref();
       }
       return handle;
     },
+    claim() {
+      const opened = controller.ensure();
+      if (!opened) return null;
+      claims += 1;
+      let released = false;
+      return {
+        handle: opened,
+        release: async () => {
+          if (released) return;
+          released = true;
+          claims -= 1;
+          await controller.closeIfUnneeded();
+        },
+      };
+    },
     handle: () => handle,
+    async closeIfUnneeded() {
+      const current = handle;
+      if (off || closed || !current || needed(current)) return false;
+      handle = null;
+      stopIdleChecks();
+      const done = current.close();
+      closing = done;
+      startWatching();
+      try {
+        await done;
+      } finally {
+        if (closing === done) closing = null;
+      }
+      return true;
+    },
     async close() {
       closed = true;
       stopWatching();
+      stopIdleChecks();
       const current = handle;
       handle = null;
       if (current) await current.close();
+      if (closing) await closing.catch(() => {});
     },
   };
 
   function lookAgain(): void {
     if (!closed && !handle && kind.wanted()) controller.ensure();
+  }
+
+  function startWatching(): void {
+    if (closed || watching) return;
+    watchFile(authPath, { persistent: false, interval }, lookAgain);
+    watching = true;
+    // The watch reports changes from its own first look at the file, which
+    // comes a moment after this call. One more look after an interval covers a
+    // code written in between.
+    recheck = setTimeout(() => {
+      recheck = null;
+      lookAgain();
+    }, interval);
+    recheck.unref();
   }
 
   if (off) return controller;
@@ -343,16 +463,7 @@ function listenerController(kind: ControllerKind): PhoneLanController {
     controller.ensure();
     return controller;
   }
-  watchFile(authPath, { persistent: false, interval }, lookAgain);
-  watching = true;
-  // The watch reports changes from its own first look at the file, which
-  // comes a moment after this call. One more look after an interval covers a
-  // code written in between.
-  recheck = setTimeout(() => {
-    recheck = null;
-    lookAgain();
-  }, interval);
-  recheck.unref();
+  startWatching();
   return controller;
 }
 
@@ -366,18 +477,20 @@ function listenerController(kind: ControllerKind): PhoneLanController {
 export function startPhoneLanWhenNeeded(
   bridge: WebSocketBridge,
   options: PhoneLanStartOptions = {},
-): PhoneLanController {
+): PhoneListenerController {
   const now = options.now ?? Date.now;
   const controller = listenerController({
     ...(options.noLan === true ? { off: 'no-lan' as const } : {}),
     wanted: () => phoneCouldDial(now(), 'wifi'),
-    open: () => startPhoneLan(bridge, {
+    open: (after) => startPhoneLan(bridge, {
       port: options.port,
       host: options.host,
       log: options.log,
       retryMs: options.retryMs,
+      after,
     }),
     watchIntervalMs: options.watchIntervalMs,
+    idleCheckMs: options.idleCheckMs,
   });
   controllers.set(bridge, controller);
   return controller;
@@ -395,16 +508,18 @@ export function startPhoneLanWhenNeeded(
 export function startPhoneCableWhenNeeded(
   bridge: WebSocketBridge,
   options: PhoneCableStartOptions = {},
-): PhoneLanController {
+): PhoneListenerController {
   const now = options.now ?? Date.now;
   const controller = listenerController({
     wanted: () => phoneCouldDial(now(), 'cable'),
-    open: () => startPhoneCable(bridge, {
+    open: (after) => startPhoneCable(bridge, {
       port: options.port,
       log: options.log,
       retryMs: options.retryMs,
+      after,
     }),
     watchIntervalMs: options.watchIntervalMs,
+    idleCheckMs: options.idleCheckMs,
   });
   cableControllers.set(bridge, controller);
   return controller;
@@ -417,6 +532,7 @@ export function startPhoneCableWhenNeeded(
 const NOT_STARTED: PhoneLanController = Object.freeze({
   off: 'not-started' as const,
   ensure: () => null,
+  claim: () => null,
   handle: () => null,
   close: async () => {},
 });
@@ -446,9 +562,9 @@ export function phoneCableFor(bridge: WebSocketBridge): PhoneLanController {
 
 export interface PhoneListeners {
   /** The Wi-Fi listener's controller: the one phoneLanFor returns for this bridge. */
-  lan: PhoneLanController;
+  lan: PhoneListenerController;
   /** The cable listener's controller: the one phoneCableFor returns for this bridge. */
-  cable: PhoneLanController;
+  cable: PhoneListenerController;
   /** Stops what was started. Nothing starts it again. */
   close(): Promise<void>;
 }

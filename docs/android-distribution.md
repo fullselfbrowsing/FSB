@@ -23,13 +23,13 @@ The reverse port mapping is the cable path and belongs to the current ADB connec
 
 Do not run `adb reverse tcp:7225 tcp:7225` by hand. That carries the phone's port to the hub itself, and the hub takes any socket on its loopback that says it is a second server process as one, with no secret asked. Any app on the phone could then dial its own port 7225, read the list of browsers and phones, and drive the phone and the browser through the hub. The cable listener on port 7228 takes a phone and nothing else: a first frame that is not a pairing code or a stored phone secret closes the socket. Check the mapping with `adb reverse --list`, which should show `tcp:7225 tcp:7228`.
 
-The phone still dials its own `127.0.0.1:7225`, so the app and the pairing QR are the same as before. The cable path ends at the cable listener on port 7228 on this computer's loopback. A running server of this build opens it when this computer has a phone pairing that has not run out or a cable code that is still good, or when `pair_phone` asks for the cable. `--no-lan` does not close it, because it is not on the network. Only one process holds it. See Known limits.
+The phone still dials its own `127.0.0.1:7225`, so the app and the pairing QR are the same as before. The cable path ends at the cable listener on port 7228 on this computer's loopback. A running server of this build opens it when this computer has a phone pairing that has not run out or a cable code that is still good, or when `pair_phone` asks for the cable, and closes it again when none of these holds and no phone is attached through it. `--no-lan` does not close it, because it is not on the network. Only one process holds it. See Known limits.
 
 ## Pair over Wi-Fi
 
 Once the app is installed, the phone and the computer work without the cable when both are on the same Wi-Fi network. The first install still uses ADB or a manual sideload.
 
-1. Start your agent. The MCP client runs `node /absolute/path/to/vendor/fsb/mcp/build/index.js` over stdio. The server opens its listener for the phone on port 7227 by itself: at startup when this computer already has a phone pairing that has not run out, and otherwise within about a second of a Wi-Fi pairing code being issued. On a computer with no phone it opens nothing.
+1. Start your agent. The MCP client runs `node /absolute/path/to/vendor/fsb/mcp/build/index.js` over stdio. The server opens its listener for the phone on port 7227 by itself: at startup when this computer already has a phone pairing that has not run out, and otherwise within about a second of a Wi-Fi pairing code being issued. On a computer with no phone it opens nothing. It closes the listener again within a few seconds of nothing needing it: no pairing that has not run out, no live Wi-Fi code, and no phone attached through it.
 2. In a terminal on the same computer, from the repository root, run:
 
    ```sh
