@@ -1677,6 +1677,7 @@ export class WebSocketBridge {
    */
   private _acceptExtensionSocket(ws: WsWebSocket, origin: string): void {
     if (this.slots.size + this.pendingExtensions.size >= MAX_BROWSER_SLOTS) {
+      ws.on('error', () => ws.terminate()); // Not upstream's line: a refused socket is closing, and a frame that breaks the protocol on it must not be an 'error' nobody hears.
       this._refuseExtension(ws, origin, 'browser_limit_reached', 'Too many browsers attached');
       return;
     }

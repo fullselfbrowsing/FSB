@@ -278,6 +278,65 @@ describe('a frame that breaks the protocol', { concurrency: false }, () => {
   });
 });
 
+describe('a frame that breaks the protocol, at the limit of browsers', { concurrency: false }, () => {
+  const MAX_SLOTS = 16;
+  const EXTENSION_ORIGIN = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop';
+
+  test('from an extension socket the hub refused because every slot is taken, closes that socket and the hub goes on', async () => {
+    rotateBridgeSessionSecret();
+    const records = Array.from({ length: MAX_SLOTS }, () => ({
+      deviceId: randomBytes(16).toString('base64url'),
+      secret: randomBytes(32).toString('base64url'),
+      expiresAt: Date.now() + 60_000,
+    }));
+    seedPhoneState(records);
+    const hub = new WebSocketBridge({ port: 0, handshakeTimeoutMs: 4_000 });
+    await hub.connect();
+    const port = hub.listeningPort();
+    const phones: WebSocket[] = [];
+    let refused: Socket | null = null;
+    try {
+      // Sixteen phones hold the sixteen slots.
+      for (const record of records) {
+        const phone = new WebSocket(`ws://127.0.0.1:${port}`, { origin: `fsb-device://${record.deviceId}` });
+        phone.on('error', () => {});
+        phones.push(phone);
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('open timed out')), 1500);
+          phone.once('open', () => {
+            clearTimeout(timer);
+            resolve();
+          });
+        });
+        phone.send(JSON.stringify({ id: 'auth', type: 'device:auth', payload: { secret: record.secret } }));
+      }
+      assert.equal(await until(() => phoneKeys(hub).length === MAX_SLOTS), true, 'every slot is taken');
+
+      // An extension upgrades, is refused at the limit with a close frame, and
+      // then breaks the protocol while the hub waits for its close frame back.
+      refused = await rawUpgrade(port, false, EXTENSION_ORIGIN);
+      const ended = endedWithin(refused);
+      await delay(100);
+      assert.equal(
+        hub.refusedBrowsers.some((refusal) => refusal.reason === 'browser_limit_reached'),
+        true,
+        'the extension was refused at the limit',
+      );
+      refused.write(UNMASKED_FRAME);
+      assert.equal(await ended, true, 'the socket was dropped');
+
+      // The hub is still here, with every phone it held.
+      assert.equal(hub.currentMode, 'hub');
+      assert.equal(phoneKeys(hub).length, MAX_SLOTS);
+      assert.equal(phones.every((phone) => phone.readyState === WebSocket.OPEN), true);
+    } finally {
+      refused?.destroy();
+      for (const phone of phones) phone.terminate();
+      hub.disconnect();
+    }
+  });
+});
+
 describe('a frame that breaks the protocol, on the relay that faces the internet', { concurrency: false }, () => {
   /** The relay's device endpoint as deploy/fsb-server mounts it: every upgraded socket goes to bindDeviceSocket. */
   async function deviceEndpoint(): Promise<{ port: number; close: () => Promise<void> }> {
