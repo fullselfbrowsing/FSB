@@ -16,6 +16,7 @@ import { registerSettingsTool } from './tools/settings.js';
 import { registerBrowserTools } from './tools/browsers.js';
 import { registerResources } from './resources/index.js';
 import { registerPrompts } from './prompts/index.js';
+import { registerPhonePrompts } from './phone/phone-prompts.js';
 import { annotateTools } from './tools/annotations.js';
 
 export type FSBRuntime = {
@@ -57,6 +58,7 @@ export function createRuntime(options: RuntimeOptions = {}): FSBRuntime {
   registerAutopilotTools(server, bridge, queue, agentScope);
   registerResources(server, bridge, agentScope);
   registerPrompts(server);
+  registerPhonePrompts(server);
 
   return { server, bridge, queue, agentScope };
 }
