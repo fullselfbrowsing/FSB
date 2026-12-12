@@ -34,7 +34,7 @@ export interface PhoneLanHandle {
   port(): number;
   /** Resolves once the first attempt to listen has finished, whatever its outcome. */
   settled: Promise<void>;
-  /** Whether a socket is open on the listener: a phone attached through it, or one that has not said what it is yet. */
+  /** Whether a phone that proved itself on the listener is attached through it. A socket that has proved nothing is not counted. */
   holdsSockets?(): boolean;
 }
 

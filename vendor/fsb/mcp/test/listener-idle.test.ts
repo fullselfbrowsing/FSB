@@ -1,6 +1,7 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import type { Socket } from 'node:net';
 import { describe, test } from 'node:test';
 import WebSocket from 'ws';
 import { WebSocketBridge } from '../src/bridge.js';
@@ -298,4 +299,55 @@ describe('a phone attached through a listener keeps it open', { concurrency: fal
       bridge.disconnect();
     }
   });
+});
+
+describe('a socket that has proved nothing does not keep a listener open', { concurrency: false }, () => {
+  for (const kind of ['cable', 'wifi'] as const) {
+    test(`the ${kind} listener closes when its pairing runs out, with one socket still to send its first frame and one refused and still closing on it`, async () => {
+      const clock = { value: Date.now() };
+      const expiresAt = clock.value + SIXTY_DAYS_MS;
+      seedPhoneState([device(expiresAt)]);
+      const bridge = new WebSocketBridge({ port: 0 });
+      const controller = controllerOf(kind, bridge, clock);
+      const strangers: WebSocket[] = [];
+      try {
+        const port = await listeningPort(controller);
+        const url = `${kind === 'cable' ? 'ws' : 'wss'}://127.0.0.1:${port}`;
+        // A host with no credential. The Wi-Fi listener's certificate is not checked: nothing here is a phone.
+        const dial = async (): Promise<WebSocket> => {
+          const socket = new WebSocket(url, { rejectUnauthorized: false });
+          strangers.push(socket);
+          socket.on('error', () => {});
+          await new Promise<void>((resolve, reject) => {
+            socket.once('open', () => resolve());
+            socket.once('close', () => reject(new Error('the listener closed the socket before it opened')));
+          });
+          return socket;
+        };
+
+        // One has connected and has not said what it is.
+        await dial();
+        // One is refused, and has stopped reading, so it never answers the
+        // close: the listener's side of it stays closing for ws's 30 seconds.
+        const refused = await dial();
+        (refused as unknown as { _socket: Socket })._socket.pause();
+        refused.send(JSON.stringify({ type: 'relay:hello', instanceId: 'stranger' }));
+        await delay(200);
+        assert.deepEqual(bridge.browserRoster ?? [], [], 'neither is attached');
+        assert.equal(controller.handle()?.holdsSockets?.(), false, 'neither is a phone on the listener');
+
+        // While the pairing is good the listener stays, as before.
+        assert.equal(await controller.closeIfUnneeded(), false);
+        assert.equal(await probeListener(port), true);
+
+        clock.value = expiresAt + 1;
+        assert.equal(await controller.closeIfUnneeded(), true, 'no phone could use it, so it closes');
+        assert.equal(await released(port), true, 'the port is released');
+      } finally {
+        for (const socket of strangers) socket.terminate();
+        await controller.close();
+        bridge.disconnect();
+      }
+    });
+  }
 });

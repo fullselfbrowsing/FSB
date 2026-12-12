@@ -66,6 +66,8 @@ export class LanListener {
   private readonly cable: boolean;
   private allowPeer: (address: string | undefined) => boolean;
   private waiting = new Set<WebSocket>();
+  /** The sockets of phones that proved themselves here and were handed to the hub. */
+  private attached = new Set<WebSocket>();
   /** Every open TCP connection, including ones still in the TLS handshake. */
   private connections = new Set<Socket>();
 
@@ -165,12 +167,20 @@ export class LanListener {
   }
 
   /**
-   * Whether any socket is open on this listener: a phone it handed to the
-   * hub, or one that has connected and not yet said what it is. Its owner
-   * asks before it closes a listener nothing else needs.
+   * Whether a phone is attached through this listener: one that paired or
+   * signed in here, was handed to the hub, and whose socket is still open.
+   * Its owner asks before it closes a listener nothing else needs. A socket
+   * that has proved nothing is not counted: one that has not yet sent its
+   * first frame, or one refused and still closing, which can take ws's 30
+   * seconds when its peer never answers the close. Counting those would let
+   * a stranger on the network keep the port open by dialling it every few
+   * seconds, although no phone could use it.
    */
   holdsSockets(): boolean {
-    return (this.wss?.clients.size ?? 0) > 0;
+    for (const ws of this.attached) {
+      if (ws.readyState === WebSocket.OPEN) return true;
+    }
+    return false;
   }
 
   async close(): Promise<void> {
@@ -180,6 +190,7 @@ export class LanListener {
     this.httpServer = null;
     for (const ws of this.waiting) ws.terminate();
     this.waiting.clear();
+    this.attached.clear();
     if (wss) {
       for (const client of wss.clients) client.terminate();
       await new Promise<void>((resolve) => wss.close(() => resolve()));
@@ -301,6 +312,7 @@ export class LanListener {
         this._forgetUnheldBinding(result.deviceId);
         return;
       }
+      this._noteAttached(ws);
       ws.send(JSON.stringify({
         type: 'device:paired',
         payload: {
@@ -319,10 +331,18 @@ export class LanListener {
         this._reject(ws);
         return;
       }
-      this.hub.attachAuthenticatedDevice(ws, this._identity(deviceId));
+      if (this.hub.attachAuthenticatedDevice(ws, this._identity(deviceId))) this._noteAttached(ws);
       return;
     }
     this._reject(ws);
+  }
+
+  /** Counts a phone this listener handed to the hub for as long as its socket is open (holdsSockets). */
+  private _noteAttached(ws: WebSocket): void {
+    this.attached.add(ws);
+    ws.once('close', () => {
+      this.attached.delete(ws);
+    });
   }
 
   /** What this listener vouches for when it hands a socket to the hub: the device, and the link it came over. */
