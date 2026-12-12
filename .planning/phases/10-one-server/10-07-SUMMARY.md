@@ -69,7 +69,7 @@ patterns-established:
 
 requirements-completed: [OS-BASE, OS-RELAY]
 
-duration: 67min
+duration: 66min
 completed: 2026-12-12
 ---
 
@@ -79,9 +79,9 @@ completed: 2026-12-12
 
 ## Performance
 
-- **Duration:** about 67 minutes
+- **Duration:** about 66 minutes, from the start to the closing commit
 - **Started:** 2026-12-12T04:02:28Z (2026-12-11 local time, the date the record files carry)
-- **Completed:** 2026-12-12T05:09Z, to the nearest minute
+- **Completed:** 2026-12-12T05:08Z, the time of the closing commit to the nearest minute
 - **Tasks:** 4 of 4, plus one comment-only commit
 - **Files changed:** 32 in the five commits (3389 insertions, 443 deletions). The closing commit adds this summary and the state files
 
