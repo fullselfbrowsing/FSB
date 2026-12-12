@@ -54,11 +54,27 @@ The bridge answers `agent:register` for a phone itself and never sends the phone
 
 The phone's own envelope ping was checked against a fake phone that sends the frame `BridgeClient` sends (`phone-slot.test.ts`: "the phone's own ping is answered with mcp:pong and counted as a heartbeat", "a phone that keeps pinging outlives the heartbeat timeout, and one that stops is reaped"). The app's 25 second interval is asserted in `BridgeClientTest`.
 
-`node --import tsx scripts/check-lan-interop.mjs` was run on 2026-12-11 on the one-server build and exited 0. It ran the phone's Kotlin bridge client on the desktop JVM against the real listener on this computer's private address, on a port the system picked. Its three lines were "ok the phone client answered a request sent over the Wi-Fi listener", "ok the pairing token was spent exactly once", and "ok the phone client test ran and passed". In that run the client refused a wrong fingerprint, paired, reconnected with its stored secret, was held by the bridge as a browser of kind `android`, and answered an `mcp:ping` the server sent it by its browser key. The run lasts a few seconds, so it does not show the client's own 25 second ping keeping its slot alive.
+`node --import tsx scripts/check-lan-interop.mjs` was run on 2026-12-11 on the one-server build and exited 0. It ran the phone's Kotlin bridge client on the desktop JVM against the real listener on this computer's private address, on a port the system picked. Its three lines were "ok the phone client answered a request sent over the Wi-Fi listener", "ok the pairing token was spent exactly once", and "ok the phone client test ran and passed". In that run the client refused a wrong fingerprint, paired, reconnected with its stored secret, was held by the bridge as a browser of kind `android`, and answered an `mcp:ping` the server sent it by its browser key. The run lasts a few seconds, so it does not show the client's own 25 second ping keeping its slot alive. The script was run again on 2026-12-11 after plan 10-07 moved phone state to `~/.fsb/phone-auth.json`. It exited 0 with the same three lines.
 
 Also not run, from the phase's list of manual checks:
 
 - `node vendor/fsb/mcp/build/index.js --phone` from a real MCP client, to read its one stderr line. Starting the server binds ports a running FSB install may hold. The line and the entry point are covered by `lan-autostart.test.ts`.
 - A real phone left idle for two minutes and then listed, to show it stays attached past 90 seconds on its own ping.
 - The pairing image in a chat client. Whether a client shows the PNG block depends on the client. The saved file's path in the reply is the fallback, and the text code carries terminal colour codes.
-- This build beside a real stock FSB server. The tests use this build's own hub and a stand-in. A stock 0.95.0 server refuses a phone's socket on port 7225, does not list a phone as a relay of this build's hub, and accepts `~/.fsb/bridge-auth.json` only with exactly its five keys, so the two installs under one home directory are expected to disturb each other's pairing. `docs/android-distribution.md` gives the separate home directory as the way round it. Neither arrangement has been run.
+- This build beside a real stock FSB server. No real stock FSB server was run. The tests use this build's own hub, a stand-in hub, and upstream's own functions for the browser pairing file. A stock 0.95.0 server refuses a phone's socket on port 7225 and does not list a phone as a relay of this build's hub. It accepts `~/.fsb/bridge-auth.json` only with exactly its five keys. Since plan 10-07 this build keeps phone state in `~/.fsb/phone-auth.json` and leaves `~/.fsb/bridge-auth.json` as a stock server writes it, so the two installs are meant to run under one account with nothing set apart for either. The check to make by hand, for the owner:
+
+  1. With a stock FSB server running under the same account and its browser extension paired, note a checksum of `~/.fsb/bridge-auth.json`, for example with `shasum -a 256`.
+  2. Start this build from an MCP client and pair a phone. With the stock server holding port 7225 the phone pairs over Wi-Fi, because a stock hub refuses a phone's socket on the cable path.
+  3. Take the checksum again. It is the same, or it changed exactly once, to the five keys with the same values, if the file held phone keys from an earlier build of this repository.
+  4. Confirm that the stock server still reports its extension as paired, and that this build lists the phone in `list_browsers`.
+
+  What stands in for it, in `vendor/fsb/mcp/test/shared-file.test.ts`, with fake sockets on loopback and a temporary home directory:
+
+  | Step | Automated test |
+  |---|---|
+  | 1 to 3, a file with no phone keys | "with no browser pairing file, pairing a phone creates none", "with a browser pairing file in place, pairing a phone leaves it byte for byte as it was" |
+  | 3, the one change to a file that held phone keys | "pair --phone on a machine whose browser pairing file holds phone keys moves them and leaves the session as it was", "a serve start on a browser pairing file that holds phone keys keeps the session and the bindings", "a server that starts on a machine whose browser pairing file holds a phone binding moves it and opens the listener" |
+  | 4, the stock server keeps its pairing | "a session another process stores later is the one the running hub sees, and phone pairing leaves it in the file", "a device origin cannot become the extension origin" |
+  | 4, this build keeps its phone | "a held phone outlives the writes a stock server makes to the browser pairing file", where upstream's own functions write the file in place of a stock server and a stand-in hub holds the port |
+
+  These show this build's side. What a real stock server does when this build joins its hub as a second process, and what its extension reports afterwards, is not known until the check is run.

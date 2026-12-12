@@ -13,6 +13,7 @@ Things found while executing a plan that are outside that plan's scope. Nothing 
 - **What plan 10-05 did about it:** `list_browsers` and the listener start read the pairing file through `readPhonePairings()`, which keeps nothing and returns no credential (commit `c6b58c2`), so those two stock paths do not adopt a session. The write-back was left alone.
 - **Why it matters more now:** before plan 10-05 only a phone finishing a pairing through a running server reached `persist` there. `pair_phone` now issues and cancels codes inside the running server, so an agent's tool call is one more way to reach it.
 - **Suggested direction, for the code review to decide:** make `persist` change the two lists only and leave the session fields of the file as they are on disk. That changes what a hub does after another process replaces the session, which is an auth decision and was not made here.
+- **Resolved in plan 10-07:** commit `e0682da`. `bridge-auth.ts` is upstream's text again, so a read returns what the file holds and no session is kept, and every phone write goes to `~/.fsb/phone-auth.json` through `phone/phone-auth.ts`, so none of them writes a session. The test is `shared-file.test.ts`, "a session another process stores later is the one the running hub sees, and phone pairing leaves it in the file".
 
 ### 2. `status` and `doctor` describe a phone as an extension
 
@@ -49,6 +50,7 @@ Things found while executing a plan that are outside that plan's scope. Nothing 
 - **What survives in this build:** a phone paired by the running process stays known to that process when the file loses its list (`rememberLocalDevice` in `pair-qr.ts`). A binding from an earlier run is only in the file, so it is lost.
 - **Not run:** no stock server was started. The separate home directory arrangement, with a browser extension paired to this build under it, has not been run either.
 - **Suggested direction:** keep the phone's state in a file of its own, so the shared file stays in upstream's shape. That is a change to where pairing state lives, which is a decision for the owner or the code review.
+- **Resolved in plan 10-07:** commit `e0682da`. Phone bindings, pairing codes, and the agent cap are in `~/.fsb/phone-auth.json`, this build leaves `~/.fsb/bridge-auth.json` with upstream's five keys, and a file that still holds phone keys from an earlier build is moved once at the start of a command. No stock server was started for this either. The step to run by hand is in `android/DEVICE-GAP.md`.
 
 ### 7. The stack research file still has the old pins
 
