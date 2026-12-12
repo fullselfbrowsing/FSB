@@ -9,6 +9,7 @@ import { AgentScope } from '../src/agent-scope.js';
 import { FSB_EXT_PROTOCOL, resetBridgePairing } from '../src/bridge-auth.js';
 import { bridgeDisconnectReason, WebSocketBridge, type WebSocketBridgeOptions } from '../src/bridge.js';
 import { browserKeyCandidates } from '../src/browser-routing.js';
+import { waitForExtensionConnection } from '../src/diagnostics.js';
 import { FSB_ERROR_MESSAGES } from '../src/errors.js';
 import { LanListener } from '../src/lan-listener.js';
 import { claimedAgentIds, resetAgentClaims, setAgentCap } from '../src/phone/ownership-cap.js';
@@ -691,6 +692,44 @@ describe('a phone at the hub, reached through a relay', { concurrency: false }, 
       const frame = await phone.answer('mcp:get-dom', { success: true, snapshot: 'from-phone' });
       assert.equal(frame.device, record.deviceId);
       assert.deepEqual(await call, { success: true, snapshot: 'from-phone' });
+    });
+  });
+
+  test('a phone is not reported as an extension: the hub and its relay both say none is connected until a browser attaches', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const relay = await stage.relayOf(hub);
+      const bridges = [hub, relay];
+      /** What status, doctor and /health print as Ext, in the hub process and in a relay of it. */
+      const extensionSeen = (): boolean[] => bridges.map((bridge) => bridge.topology.extensionConnected);
+      /** What wait-for-extension answers within a short wait. */
+      const waited = (): Promise<boolean[]> =>
+        Promise.all(bridges.map((bridge) => waitForExtensionConnection(bridge, 120, 20)));
+      assert.deepEqual(extensionSeen(), [false, false]);
+
+      // Only a phone. Both processes can reach it, and neither reports an extension.
+      await stage.usbPhone(hub, record);
+      const key = keyFor(record);
+      assert.equal(await until(() => relay.isConnectedTo(key)), true);
+      assert.deepEqual(bridges.map((bridge) => bridge.isConnected), [true, true]);
+      assert.deepEqual(extensionSeen(), [false, false]);
+      assert.deepEqual(await waited(), [false, false]);
+
+      // A browser attaches beside the phone, and both report it.
+      const extension = await stage.extension(hub);
+      assert.equal(await until(() => (relay.browserRoster ?? []).length === 2), true);
+      assert.deepEqual(extensionSeen(), [true, true]);
+      assert.deepEqual(await waited(), [true, true]);
+
+      // The browser leaves and the phone stays.
+      extension.socket.close();
+      await extension.whenClosed();
+      assert.equal(await until(() => (relay.browserRoster ?? []).length === 1), true);
+      assert.deepEqual(extensionSeen(), [false, false]);
+      assert.deepEqual(bridges.map((bridge) => bridge.isConnected), [true, true]);
+      assert.deepEqual(bridges.map((bridge) => bridge.isConnectedTo(key)), [true, true]);
     });
   });
 

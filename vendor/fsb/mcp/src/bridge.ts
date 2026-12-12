@@ -918,7 +918,17 @@ export class WebSocketBridge {
   }
 
   get topology(): BridgeTopologyState {
-    const extensionConnected = this.mode === 'hub' ? this.connected : this.relayExtensionConnected;
+    // Whether a browser's extension is attached. A phone is none: it is in
+    // the roster below and is not what this field is about. As the hub that
+    // is the default slot, the same answer the hub gives its relays
+    // (_relayView). As a relay it is what the hub's roster says, less a
+    // roster of phones alone. With no phone attached anywhere both are what
+    // they always were: a hub's flag is true exactly when it holds a slot,
+    // and a relay's when its hub lists a browser.
+    const extensionConnected = this.mode === 'hub'
+      ? this._defaultSlot() !== null
+      : this.relayExtensionConnected
+        && (this.relayBrowsers === null || this.relayBrowsers.some((entry) => entry.kind !== 'android'));
     return {
       instanceId: this.instanceId,
       mode: this.mode,
