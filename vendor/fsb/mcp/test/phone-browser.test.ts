@@ -5,14 +5,15 @@ import { describe, test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import WebSocket from 'ws';
+import { sendAgentScopedBridgeMessage, sendBrowserMessage } from '../src/agent-bridge.js';
 import { AgentScope } from '../src/agent-scope.js';
 import { FSB_EXT_PROTOCOL, readBridgeAuthState, resetBridgePairing } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
 import { PHONE_ONLY_HINT } from '../src/browser-routing.js';
-import { resetAgentClaims, setAgentCap } from '../src/phone/ownership-cap.js';
+import { claimedAgentIds, resetAgentClaims, setAgentCap } from '../src/phone/ownership-cap.js';
 import { PHONE_PROMPT_TEXT } from '../src/phone/phone-prompts.js';
 import { createRuntime } from '../src/runtime.js';
-import type { BrowserRosterEntry } from '../src/types.js';
+import type { BrowserRosterEntry, MCPMessageType } from '../src/types.js';
 import { seedPhoneState, type DeviceRecord } from './phone-state.js';
 
 // A paired phone as one of the browsers, seen from where an agent sits: the
@@ -160,8 +161,11 @@ interface Fixture extends Agent {
   roster(): BrowserRosterEntry[];
   /** Attaches the fake extension. A pairing code makes it the paired one. */
   attachExtension(pairingCode?: string): Promise<Fake>;
-  /** Another MCP session on the same server process and hub. */
-  openAgent(): Promise<Agent>;
+  /**
+   * Another MCP session on the same server process and hub. `startIn` is the
+   * browser its client was configured to start in (FSB_BROWSER), none by default.
+   */
+  openAgent(startIn?: string): Promise<Agent>;
 }
 
 async function withFixture(
@@ -210,10 +214,12 @@ async function withFixture(
       return extension;
     };
 
-    const openAgent = async (): Promise<Agent> => {
-      // Its own scope with an empty environment, so nothing outside the test
-      // (FSB_BROWSER in a developer's shell) says where a session starts.
-      const { server } = createRuntime({ bridge, agentScope: new AgentScope({ environment: {} }) });
+    const openAgent = async (startIn?: string): Promise<Agent> => {
+      // Its own scope with an environment of the test's making, so nothing
+      // outside the test (FSB_BROWSER in a developer's shell) says where a
+      // session starts.
+      const environment = startIn ? { FSB_BROWSER: startIn } : {};
+      const { server } = createRuntime({ bridge, agentScope: new AgentScope({ environment }) });
       const client = new Client({ name: 'phone-browser-test', version: '1' });
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
       await server.connect(serverTransport);
@@ -533,6 +539,68 @@ describe('a phone as one of the browsers', { concurrency: false }, () => {
       const hovered = await elsewhere.call('hover', { selector: '#menu', ...VISUAL });
       assert.equal(hovered.isError, false, hovered.text);
       assert.equal(payloadOf(extension.last('mcp:execute-action')).tool, 'hover');
+    });
+  });
+
+  test('a session whose first call on the phone is refused registers nobody: no place under the agent cap, and not one frame', async () => {
+    await withFixture(async (fixture) => {
+      const extension = extensionOf(fixture);
+      assert.deepEqual(claimedAgentIds(), []);
+
+      // Through the tool handlers. Each session is new, so the refused call
+      // is the first thing it does on the phone: it has no identity there
+      // yet, and must not be given one for a call that is never sent. Only
+      // open_tab, list_tabs and run_task take a browser, so a session reaches
+      // the phone with any other tool first when its client is configured to
+      // start there, by the kind or by the phone's own key.
+      const refusedFirst: Array<[string, Frame, string | undefined]> = [
+        ['execute_js', { code: 'document.title', ...VISUAL }, fixture.phoneKey],
+        ['hover', { selector: 'e3', ...VISUAL }, 'android'],
+        ['read_sheet', { range: 'A1:B2' }, 'android'],
+        ['settings', { action: 'get' }, fixture.phoneKey],
+        ['run_task', { task: 'Book a table for two', browser: 'android' }, undefined],
+      ];
+      for (const [name, args, startIn] of refusedFirst) {
+        const session = await fixture.openAgent(startIn);
+        const refused = await session.call(name, args);
+        assert.equal(refused.isError, true, name);
+        assert.ok(refused.text.includes(`${name} does not work on a phone`), `${name}: ${refused.text}`);
+        assert.deepEqual(claimedAgentIds(), [], name);
+      }
+
+      // Through the two routed senders themselves, as a tool handler calls them.
+      const scope = new AgentScope({ environment: {} });
+      const scoped = await sendAgentScopedBridgeMessage(
+        fixture.bridge,
+        scope,
+        'mcp:execute-action',
+        { tool: 'execute_js', params: { code: 'document.title' } },
+        { browser: fixture.phoneKey },
+      );
+      assert.equal(scoped.errorCode, 'TOOL_NOT_ON_PHONE');
+      assert.equal(scoped.tool, 'execute_js');
+      assert.equal(scope.forBrowser(fixture.phoneKey).current(), null, 'the session was given no identity on the phone');
+      const plain = await sendBrowserMessage(
+        fixture.bridge,
+        new AgentScope({ environment: {} }),
+        { type: 'mcp:get-config' as MCPMessageType, payload: {} },
+        { browser: fixture.phoneKey },
+      );
+      assert.equal(plain.errorCode, 'TOOL_NOT_ON_PHONE');
+
+      await fixture.phone.settle();
+      assert.deepEqual(claimedAgentIds(), []);
+      assert.equal(fixture.phone.frames.length, 0);
+      await extension.settle();
+      assert.deepEqual(extension.requests(), []);
+      assert.equal(fixture.bridge.isIdle(), true);
+
+      // The count is a live one: a call the phone does serve registers its session and takes one place.
+      const served = await (await fixture.openAgent()).call('list_tabs', { browser: 'android' });
+      assert.equal(served.isError, false, served.text);
+      assert.equal(claimedAgentIds().length, 1);
+      await fixture.phone.settle();
+      assert.deepEqual(fixture.phone.frames.map((frame) => frame.type), ['mcp:get-tabs']);
     });
   });
 
