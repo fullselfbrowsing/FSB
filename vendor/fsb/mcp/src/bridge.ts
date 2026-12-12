@@ -826,6 +826,17 @@ export class WebSocketBridge {
     return this._withLocalPhones(this.mode === 'relay' ? this.relayBrowsers : null);
   }
 
+  /**
+   * True while this process relays through a hub that predates the roster.
+   * With no phone held here browserRoster says so by being null. With one
+   * held here it lists that phone alone, which is not everything that can be
+   * reached: the hub still serves its one browser and still takes no name.
+   * This is how the routing layer goes on knowing what its hub is.
+   */
+  get hubTakesNoBrowser(): boolean {
+    return this.mode === 'relay' && this.hubConnected && this.relayBrowsers === null;
+  }
+
   /** Browsers that tried to attach and were turned away, with the reason. */
   get refusedBrowsers(): BrowserRefusal[] {
     if (this.mode === 'hub') return this._currentRefusals();

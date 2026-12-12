@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import type { Server } from 'node:http';
 import { describe, test } from 'node:test';
 import WebSocket, { WebSocketServer } from 'ws';
-import { sendAgentScopedBridgeMessage } from '../src/agent-bridge.js';
+import { routeBrowserCall, sendAgentScopedBridgeMessage, sendBrowserMessage } from '../src/agent-bridge.js';
 import { AgentScope } from '../src/agent-scope.js';
 import { FSB_EXT_PROTOCOL, resetBridgePairing } from '../src/bridge-auth.js';
 import { bridgeDisconnectReason, WebSocketBridge, type WebSocketBridgeOptions } from '../src/bridge.js';
@@ -1013,6 +1013,99 @@ describe('a phone this process holds itself, in every mode', { concurrency: fals
       phone.socket.close();
       await phone.whenClosed();
       assert.equal(await until(() => relay.browserRoster === null), true);
+    });
+  });
+
+  test('behind a hub that sends no roster a session with a phone of its own still reaches that hub\'s browser, and the phone when the call is tied to it', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const joined = await stage.joinFakeHub((port) => stage.bridge({ port }));
+      const relay = joined.bridge;
+      const key = keyFor(record);
+      const session = new AgentScope({ environment: {} });
+      /** Where a call of the session's would go, as the two routed senders decide it. */
+      const routeOf = (call?: { browser?: unknown; tabId?: number | null }): Frame => {
+        const routed = routeBrowserCall(relay, session, call);
+        return routed.ok
+          ? { ok: true, browser: routed.browser, unplaced: routed.unplaced === true }
+          : { ok: false, failure: routed.failure };
+      };
+      const toHub = { ok: true, browser: null, unplaced: false };
+      const before = [routeOf(), routeOf({ browser: 'chrome' })];
+      assert.deepEqual(before, [toHub, { ...toHub, unplaced: true }]);
+
+      const phone = await stage.wifiPhone(relay, record);
+      assert.equal(relay.hubTakesNoBrowser, true);
+      assert.deepEqual(listing(relay), [[key, 'android', 'wifi']]);
+
+      // The phone changes nothing for a call that is not tied to it. The hub's
+      // one browser has no key, so the call carries no name, as before.
+      assert.deepEqual([routeOf(), routeOf({ browser: 'chrome' })], before);
+      const unnamed = sendBrowserMessage(relay, session, { type: 'mcp:get-tabs', payload: {} }, { timeout: 2_000 });
+      unnamed.catch(() => {});
+      const forwarded = await joined.relay.take((sent) => sent.type === 'mcp:get-tabs');
+      assert.deepEqual(Object.keys(forwarded).sort(), ['id', 'payload', 'type']);
+      joined.relay.send({ id: forwarded.id, type: 'mcp:result', payload: { success: true, from: 'hub' } });
+      assert.deepEqual(await unnamed, { success: true, from: 'hub' });
+
+      // The phone is reached by its kind and by its key, on its own socket.
+      assert.deepEqual(routeOf({ browser: 'android' }), { ok: true, browser: key, unplaced: false });
+      assert.deepEqual(routeOf({ browser: key }), { ok: true, browser: key, unplaced: false });
+      const named = sendAgentScopedBridgeMessage(relay, session, 'mcp:get-tabs', {}, { browser: 'android', timeout: 2_000 });
+      named.catch(() => {});
+      const frame = await phone.answer('mcp:get-tabs', { success: true, from: 'phone' });
+      assert.equal(frame.device, record.deviceId);
+      assert.equal((await named).from, 'phone');
+      await joined.relay.settle();
+      assert.deepEqual(joined.relay.received('agent:register'), []);
+      assert.equal(joined.relay.received('mcp:get-tabs').length, 1);
+
+      // The session is on the phone now and stays there until it names the browser.
+      assert.equal(session.browserSession().current, key);
+      assert.deepEqual(routeOf(), { ok: true, browser: key, unplaced: false });
+      assert.deepEqual(routeOf({ browser: 'chrome' }), { ...toHub, unplaced: true });
+
+      // A name that is neither the phone nor the hub's browser is refused as it is with no phone held.
+      const safari = routeOf({ browser: 'safari' });
+      assert.equal(safari.ok, false);
+      assert.equal((safari.failure as Frame).errorCode, 'BROWSER_CHOICE_UNAVAILABLE');
+
+      // A phone that is named and not attached is answered from what this process holds.
+      const gone = routeOf({ browser: 'android-notthere' });
+      assert.equal(gone.ok, false);
+      assert.equal((gone.failure as Frame).errorCode, 'BROWSER_NOT_CONNECTED');
+      assert.deepEqual((gone.failure as Frame).connectedBrowsers, [key]);
+    });
+  });
+
+  test('behind a hub that sends no roster and says it has no browser, a call that names none is told only the phone is there', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const joined = await stage.joinFakeHub((port) => stage.bridge({ port }));
+      const relay = joined.bridge;
+      const key = keyFor(record);
+      await stage.wifiPhone(relay, record);
+      // The hub's one browser leaves. A hub from before the roster says so with its flag alone.
+      joined.relay.send({
+        type: 'relay:state',
+        hubInstanceId: 'fake-hub',
+        extensionConnected: false,
+        relayCount: 1,
+        lastExtensionHeartbeatAt: null,
+        lastDisconnectReason: null,
+      });
+      assert.equal(await until(() => relay.topology.extensionConnected === false), true);
+      assert.equal(relay.hubTakesNoBrowser, true);
+
+      const routed = routeBrowserCall(relay, new AgentScope({ environment: {} }));
+      assert.equal(routed.ok, false);
+      const failure = (routed as { failure: Frame }).failure;
+      assert.equal(failure.errorCode, 'BROWSER_NOT_CONNECTED');
+      assert.deepEqual(failure.connectedBrowsers, [key]);
+      await joined.relay.settle();
+      assert.deepEqual(joined.relay.received('mcp:get-tabs'), []);
     });
   });
 
