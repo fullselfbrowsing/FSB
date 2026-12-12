@@ -1,6 +1,8 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { describe, test } from 'node:test';
 import WebSocket, { WebSocketServer } from 'ws';
 import { FSB_EXT_PROTOCOL, readBridgeAuthState, resetBridgePairing } from '../src/bridge-auth.js';
@@ -117,6 +119,27 @@ function removeBinding(deviceId: string): void {
 function expireBinding(deviceId: string): void {
   rewriteBindings((devices) => devices.map((entry) =>
     entry.deviceId === deviceId ? { ...entry, expiresAt: Date.now() - 1 } : entry));
+}
+
+/**
+ * Makes every write of the phone pairing file fail the way a full disk does,
+ * until the step it returns is run. Reads go on working. The file is written
+ * through a temporary file beside it, and opening that file is what fails.
+ */
+function failPhoneFileWrites(): () => void {
+  const open = fs.openSync;
+  fs.openSync = ((...args: Parameters<typeof fs.openSync>): number => {
+    const [path] = args;
+    if (typeof path === 'string' && path.endsWith('.phone-auth.tmp')) {
+      throw Object.assign(new Error('ENOSPC: no space left on device, open'), { code: 'ENOSPC' });
+    }
+    return open(...args);
+  }) as typeof fs.openSync;
+  syncBuiltinESMExports();
+  return () => {
+    fs.openSync = open;
+    syncBuiltinESMExports();
+  };
 }
 
 /** A fresh pairing file with these bindings, no agent claimed, and the agent cap set. */
@@ -1006,6 +1029,65 @@ describe('phone slot entry', { concurrency: false }, () => {
         assert.deepEqual(storedDevices().map((entry) => entry.deviceId), [body.deviceId]);
       } finally {
         inner._attachDevice = attach;
+      }
+    });
+  });
+
+  test('a pairing whose binding cannot be written closes that socket with 1011, on the hub port and on the Wi-Fi listener, and the server goes on', async () => {
+    seed();
+    await withHub(async (hub) => {
+      const listener = new LanListener({ hub: hub.bridge });
+      await listener.start({ host: '127.0.0.1', port: 0 });
+      const logged: string[] = [];
+      const consoleError = console.error;
+      try {
+        const url = `ws://127.0.0.1:${listener.listeningPort()}`;
+        const dialListener = (): Peer => {
+          const socket = new WebSocket(url);
+          hub.track(socket);
+          return new Peer(socket);
+        };
+        const cableCode = issuePairingToken({ now: Date.now(), dial: `ws://127.0.0.1:${hub.port}` });
+        const wifiCode = issuePairingToken({ now: Date.now(), dial: url });
+
+        const restoreWrites = failPhoneFileWrites();
+        console.error = (...parts: unknown[]): void => void logged.push(parts.map(String).join(' '));
+        try {
+          for (const [pairing, code] of [[hub.dial(null), cableCode], [dialListener(), wifiCode]] as const) {
+            assert.equal(await pairing.opened, true);
+            pairing.send(pairFrame(code.token));
+            assert.deepEqual(await pairing.whenClosed(), { code: 1011, reason: 'Pairing could not be stored' });
+            assert.deepEqual(pairing.frames, []);
+          }
+        } finally {
+          console.error = consoleError;
+          restoreWrites();
+        }
+
+        // Each failure left one line, and no line names a code.
+        assert.equal(logged.filter((line) => line.includes('Pairing could not be stored')).length, 2);
+        for (const line of logged) {
+          assert.equal(line.includes(cableCode.token) || line.includes(wifiCode.token), false);
+        }
+        // Nothing was stored, and neither code was spent: the write that takes a code out is the one that failed.
+        assert.deepEqual(storedDevices(), []);
+        assert.deepEqual(
+          storedCodes().map((entry) => entry.token).sort(),
+          [cableCode.token, wifiCode.token].sort(),
+        );
+        assert.deepEqual(hub.phones(), []);
+
+        // The process is still serving: both codes pair once the file can be written.
+        for (const [pairing, code] of [[hub.dial(null), cableCode], [dialListener(), wifiCode]] as const) {
+          assert.equal(await pairing.opened, true);
+          pairing.send(pairFrame(code.token));
+          await pairing.take((frame) => frame.type === 'device:paired');
+        }
+        assert.equal(storedDevices().length, 2);
+        assert.equal(hub.phones().length, 2);
+      } finally {
+        console.error = consoleError;
+        await listener.close();
       }
     });
   });

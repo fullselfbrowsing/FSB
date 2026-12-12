@@ -2160,7 +2160,18 @@ export class WebSocketBridge {
       ws.close(1013, 'Too many browsers attached');
       return;
     }
-    const result = consumePairingToken({ token, now: Date.now() });
+    // Spending a code writes the phone pairing file, and that write throws on
+    // a full disk or a directory that refuses it. This runs inside a socket's
+    // message listener, where a throw would end the process and every
+    // browser session with it. The line names neither the code nor a device.
+    let result: ReturnType<typeof consumePairingToken>;
+    try {
+      result = consumePairingToken({ token, now: Date.now() });
+    } catch {
+      console.error(`[FSB Bridge ${this.instanceId}] Pairing could not be stored`);
+      ws.close(1011, 'Pairing could not be stored');
+      return;
+    }
     if (!result.ok) {
       this._closeDeviceUnauthenticated(ws, 'Pairing token rejected');
       return;

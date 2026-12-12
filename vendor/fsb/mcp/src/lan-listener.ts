@@ -212,13 +212,24 @@ export class LanListener {
         ws.close(1013, 'Too many browsers attached');
         return;
       }
-      const result = consumePairingToken({
-        token: body.token,
-        now: Date.now(),
-        // A cable code is for the loopback hub. Someone who saw it on a screen
-        // must not be able to redeem it from the network.
-        acceptDial: this.secure ? (dial) => dial.startsWith('wss://') : undefined,
-      });
+      // Spending a code writes the phone pairing file, and that write throws
+      // on a full disk or a directory that refuses it. This runs inside the
+      // socket's message listener, where a throw would end the process. The
+      // line names neither the code nor a device.
+      let result: ReturnType<typeof consumePairingToken>;
+      try {
+        result = consumePairingToken({
+          token: body.token,
+          now: Date.now(),
+          // A cable code is for the loopback hub. Someone who saw it on a screen
+          // must not be able to redeem it from the network.
+          acceptDial: this.secure ? (dial) => dial.startsWith('wss://') : undefined,
+        });
+      } catch {
+        console.error('[FSB MCP] Pairing could not be stored');
+        ws.close(1011, 'Pairing could not be stored');
+        return;
+      }
       if (!result.ok) {
         this._reject(ws);
         return;
