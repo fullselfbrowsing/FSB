@@ -68,6 +68,13 @@ Also not run, from the phase's list of manual checks:
 
 - `node vendor/fsb/mcp/build/index.js --phone` from a real MCP client, to read its one stderr line. Starting the server binds ports a running FSB install may hold. The line and the entry point are covered by `lan-autostart.test.ts`.
 - A real phone left idle for two minutes and then listed, to show it stays attached past 90 seconds on its own ping.
+- The recent apps screen and blocked apps (code review IN-64, reasoned from the code and not seen on a device). `press_key` with `recents` puts the launcher in front, and the check for a blocked app looks at the package in front, so a snapshot or a screenshot taken on the recent apps screen may show the titles of blocked apps in the list, and the thumbnails of those that do not set `FLAG_SECURE`. No code was changed for it. The check to make by hand:
+
+  1. By hand, open an app the control panel lists under "Show blocked packages", for example an SMS or banking app, then open an app that is not on that list.
+  2. Call `press_key` with `recents`, then `get_page_snapshot` and `capture_screenshot` on the phone.
+  3. Look for the blocked app's title in the snapshot, and for its title or thumbnail in the screenshot.
+
+  If either shows it, the recent apps screen has to be treated as protected for snapshots and screenshots, or the task cards of blocked apps left out of both. Nothing in the JVM tests stands in for this: what the launcher draws there is the phone's own.
 - The pairing image in a chat client. Whether a client shows the PNG block depends on the client. The saved file's path in the reply is the fallback. Since the code review the text code is Unicode block characters with no colour codes or other control characters (`pair-phone.test.ts` checks every byte); whether a chat client shows it in a font where the blocks line up, and whether the app scans it from that screen, has not been tried.
 - This build beside a real stock FSB server. No real stock FSB server was run. The tests use this build's own hub, a stand-in hub, and upstream's own functions for the browser pairing file. A stock 0.95.0 server refuses a phone's socket on port 7225 and does not list a phone as a relay of this build's hub. It accepts `~/.fsb/bridge-auth.json` only with exactly its five keys. Since plan 10-07 this build keeps phone state in `~/.fsb/phone-auth.json` and leaves `~/.fsb/bridge-auth.json` as a stock server writes it, so the two installs are meant to run under one account with nothing set apart for either. The check to make by hand, for the owner:
 
