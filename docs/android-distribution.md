@@ -2,6 +2,8 @@
 
 The default is ADB installation from an explicitly chosen connected device. The signed APK is the artifact prepared for GitHub Releases.
 
+There is one server. The vendored `fsb-mcp-server` in `vendor/fsb/mcp` serves browsers and phones from the same process, and it takes no phone flag. A paired phone is one of the browsers `list_browsers` shows.
+
 ## Install over ADB
 
 Install Android SDK Platform Tools, put `adb` on your PATH, and enable USB debugging on your phone. Connect it to your computer and accept the device's authorization prompt. From the repository root:
@@ -13,17 +15,19 @@ adb devices
 node vendor/fsb/mcp/build/index.js install --phone --serial DEVICE_SERIAL --apk /absolute/path/to/fsb-for-android.apk
 ```
 
-The installer selects that serial, installs the APK, establishes `adb reverse tcp:7225 tcp:7225`, and shows a single-use pairing QR that expires after 60 seconds. For a connected phone the QR is a Wi-Fi code, described in the next section. Add `--usb` for the cable code. An emulator always gets the cable code. Set up your MCP client to run `node /absolute/path/to/vendor/fsb/mcp/build/index.js --phone` over stdio from the same desktop account. Open FSB for Android, choose **Scan pairing QR**, grant camera access when asked, then review the named agent and choose **Allow pairing**. If the code expires, rerun the installer for a fresh one. Use **Resume agent** after taking over the screen.
+The installer selects that serial, installs the APK, establishes `adb reverse tcp:7225 tcp:7225`, and shows a single-use pairing QR that expires after 60 seconds. For a connected phone the QR is a Wi-Fi code, described in the next section. Add `--usb` for the cable code. An emulator always gets the cable code. Set up your MCP client to run `node /absolute/path/to/vendor/fsb/mcp/build/index.js` over stdio from the same desktop account, with no flag. A client entry written for an earlier build that still passes `--phone` to the server keeps working: the flag is accepted and ignored, and the server writes one line to stderr saying so. Open FSB for Android, choose **Scan pairing QR**, grant camera access when asked, then review the named agent and choose **Allow pairing**. If the code expires, rerun the installer for a fresh one. Use **Resume agent** after taking over the screen.
 
 If Android restricts accessibility for this install, open **Settings → Apps → Full Self Browsing → App info → ⋮ → Allow restricted settings**. Complete the phone's prompt, then enable Full Self Browsing under Accessibility and review its device consent screen. An ADB install can still require this tap. [Android Help](https://support.google.com/android/answer/12623953)
 
 The reverse port mapping is the cable path and belongs to the current ADB connection. After a phone restart or lost tunnel, reconnect the phone and run `adb -s DEVICE_SERIAL reverse tcp:7225 tcp:7225`. For a new cable code run `node vendor/fsb/mcp/build/index.js pair --phone --usb`. A phone paired over Wi-Fi does not use this mapping.
 
+The cable path dials the hub on port 7225, so it needs this build to be the server that owns that port. See Known limits.
+
 ## Pair over Wi-Fi
 
 Once the app is installed, the phone and the computer work without the cable when both are on the same Wi-Fi network. The first install still uses ADB or a manual sideload.
 
-1. Start your agent with FSB in phone mode: the MCP client runs `node /absolute/path/to/vendor/fsb/mcp/build/index.js --phone` over stdio. In phone mode the server listens for the phone on port 7227.
+1. Start your agent. The MCP client runs `node /absolute/path/to/vendor/fsb/mcp/build/index.js` over stdio. The server opens its listener for the phone on port 7227 by itself: at startup when this computer already has a phone pairing that has not run out, and otherwise within about a second of a Wi-Fi pairing code being issued. On a computer with no phone it opens nothing.
 2. In a terminal on the same computer, from the repository root, run:
 
    ```sh
@@ -34,37 +38,117 @@ Once the app is installed, the phone and the computer work without the cable whe
 3. On the phone, open FSB for Android and choose **Scan pairing QR**. The review screen names the computer's address on its Task line. Check that it is the address the terminal printed, then choose **Allow pairing**. The code expires after 60 seconds and works once.
 4. Unplug the cable.
 
-The connection is encrypted. The first time it runs, the server creates a key and a self-signed certificate in `~/.fsb/lan-identity.json`. The QR carries that certificate's SHA-256 fingerprint, and the phone connects only to a server that presents exactly that certificate, when it pairs and every time it reconnects. The listener accepts connections from private network addresses only. A device on the same network cannot pair without a fresh code from your terminal, and a cable code is not accepted over Wi-Fi.
+The connection is encrypted. The first time it runs, the server creates a key and a self-signed certificate in `~/.fsb/lan-identity.json`. The QR carries that certificate's SHA-256 fingerprint, and the phone connects only to a server that presents exactly that certificate, when it pairs and every time it reconnects. The listener accepts connections from private network addresses only. A device on the same network cannot pair without a fresh code from your terminal or from your agent, and a cable code is not accepted over Wi-Fi.
 
-Scan only a code from your own terminal. A Wi-Fi code decides which computer on the network drives the phone.
+Scan only a code from your own terminal or your own agent's chat. A Wi-Fi code decides which computer on the network drives the phone.
 
 Options:
 
 - `pair --phone --usb` prints the cable code instead. The phone then dials through `adb reverse tcp:7225 tcp:7225`.
 - `pair --phone --host 192.168.1.23` names this computer's address. Use it when a VPN hides the Wi-Fi address or the computer is on several networks. The address must be a private IPv4 address.
-- `--phone --no-lan` starts the server without the Wi-Fi listener.
+- `--no-lan` on the server keeps the Wi-Fi listener closed. Nothing is opened and the pairing file is not watched.
 - `install --phone` accepts `--usb` and `--host` with the same meaning.
+
+The HTTP mode (`serve`) does not open the listener at startup and does not watch for a code. There, the listener opens only when `pair_phone` is called through that process for Wi-Fi.
 
 When the phone does not connect:
 
-- The terminal says nothing is listening on port 7227. The server is not running in phone mode. Start your agent, then run `pair --phone` again.
+- The terminal says nothing is listening on port 7227 yet. No server is running, or the one that is running was started with `--no-lan`. Start your agent, then run `pair --phone` again. A running server opens the listener about a second after it sees the code.
 - The computer's firewall asks whether `node` may accept incoming connections. Allow it. The listener is TCP port 7227.
 - Guest and corporate Wi-Fi often block traffic between devices on the same network. Use a network you control, or pair over the cable with `--usb`.
 - The phone shows "Could not reach the computer on this Wi-Fi. Scan a fresh code." The computer's address changed, or the phone is on another network. Run `pair --phone` again and scan the new code. The phone does not search for the computer on its own.
-- Only one server process holds port 7227. A second agent session started in phone mode waits and takes over the listener when the first exits. The phone is attached to the process that holds the port.
+- Only one server process holds port 7227. A second server process on the same computer waits and takes over the listener when the first exits. The phone is attached to the process that holds the port.
 - Deleting `~/.fsb/lan-identity.json` makes the server create a new certificate. Every phone paired over Wi-Fi must then pair again.
 
-Port 7227 is separate from the two ports a browser FSB install uses on the same computer, 7225 and 7226, so the phone's listener does not compete with that install for a port.
+The server uses three ports on this computer. Port 7225 is the loopback hub that browser extensions and a phone on the cable dial. Port 7226 is the HTTP mode and the local service. Port 7227 is the phone's Wi-Fi listener. The hub binds to loopback only.
 
-The two installs still share one state file, `~/.fsb/bridge-auth.json`. The phone server adds pairing tokens and phone bindings to it. A browser FSB server that does not know those fields rejects the whole file, which can drop the browser extension's pairing, and when it rewrites the file the phone's binding is lost. This applies to the cable path as well. Until the phone state has its own file, give the phone server its own home directory when a browser FSB install runs under the same account:
+This server and a stock FSB install under the same account share one state file, `~/.fsb/bridge-auth.json`. This server adds pairing codes and phone bindings to it. A stock FSB server accepts that file only when it holds exactly the five keys it knows, so it rejects the whole file once a phone's keys are in it. That can drop the stock server's browser extension pairing, and when the stock server rewrites the file the phone's binding is lost. This applies to the cable path as well. Until the phone state has its own file, give this server its own home directory when a stock FSB install runs under the same account:
 
 ```sh
 HOME=/absolute/path/to/fsb-phone-home node vendor/fsb/mcp/build/index.js pair --phone
 ```
 
-Set the same `HOME` in the MCP client's entry for the `--phone` server. Both commands must use the same directory, because the pairing code and the certificate are read from it.
+Set the same `HOME` in the MCP client's entry for this server. Both commands must use the same directory, because the pairing code and the certificate are read from it. A browser extension paired with this server then pairs against the session in that directory. That combination, this server's own browser pairing under a separate home, has not been tested.
 
-As of 2026-12-11 this path is covered by automated tests and by `node --import tsx scripts/check-lan-interop.mjs`, which runs the phone's own client against the real listener on one computer. It has not been run on a phone. See `android/DEVICE-GAP.md`.
+As of 2026-12-11 the Wi-Fi path is covered by automated tests and by `node --import tsx scripts/check-lan-interop.mjs`, which runs the phone's own client against the real listener on one computer. It has not been run on a phone. See `android/DEVICE-GAP.md`, which also records the result of that script on the one-server build.
+
+## Pair from chat
+
+The server has a tool, `pair_phone`, so an agent can show the pairing code in the conversation. Ask the agent to pair a phone. The pairing screen in the app names both ways: the `fsb-mcp-server pair --phone` command and asking your agent.
+
+`pair_phone` takes one optional argument, `mode`, which is `wifi` or `usb`. Left out, it is Wi-Fi when this computer has a local network address and USB otherwise. It needs no browser and no phone to be connected.
+
+It returns three blocks:
+
+- The QR as a PNG image.
+- A JSON text block with `expiresAt`, `mode`, `address`, and `path`. `path` is the same PNG saved on this computer under `~/.fsb/pairing`. The directory is mode 0700 and the file is mode 0600. The file is deleted when the code is used through this process or when it runs out.
+- The QR as text, for a client that shows no image. It is the terminal rendering and carries terminal colour codes, so a client may show it as characters.
+
+The code works once and lasts 60 seconds. One code issued from chat is live at a time: a second call cancels the first and removes its image. The phone still asks its owner to choose **Allow pairing**. The long-lived secret the phone receives when it pairs is in no tool result.
+
+For `usb`, the tool runs `adb reverse tcp:7225 tcp:7225` with the `adb` on PATH and no serial, so it expects one device. The phone must be plugged in with USB debugging on.
+
+When it cannot issue a code it says why and issues none: the listener is turned off because the server was started with `--no-lan`, nothing answers on port 7227, no local network address was found for `wifi`, the cable link could not be set up, or a file under `~/.fsb` could not be written. Each Wi-Fi refusal names `mode: "usb"` as the other way.
+
+`pair_phone` is covered by automated tests with a fake phone. It has not been called from a real MCP client, and nothing has been scanned from a chat window.
+
+## The phone as a browser
+
+A connected phone is an entry in `list_browsers`, beside the Chrome and Safari entries. Its entry has:
+
+| Field | Meaning |
+|---|---|
+| `browser` | The phone's key, `android-` and the first 8 characters of its device id |
+| `kind` | `android` |
+| `deviceName`, `appVersion` | The phone's model and the app's version |
+| `foregroundApp` | The package and label of the app in front |
+| `windows` | How many app windows the phone reports |
+| `link` | `usb` or `wifi` |
+| `bindingExpiresAt` | When the pairing runs out |
+| `connectedAt`, `current` | As for a browser |
+| `default` | Always `false` |
+| `usage` | A short note on how the shared tools work on a phone |
+
+A paired phone that is not connected is listed under `otherDevices` with a reason, `not_connected` or `binding_expired`.
+
+A phone is never the default target. A call that names no browser goes to a browser, as before. To work on the phone, name it once: `open_tab` with `browser: "android"`, or with the phone's key, moves the session to the phone. Later calls in that session that name no browser stay on the phone. Naming a browser moves the session back. `list_tabs` with `browser: "android"` reads the phone's open apps, and places the session on the phone only when the session is in no browser yet. With only a phone attached and the session in no browser, a call that names no browser is refused with `BROWSER_NOT_CONNECTED`, and the hint names `browser: "android"`.
+
+The tool names are the browser's. On a phone they mean:
+
+| Want | Call |
+|---|---|
+| Open an app | `open_tab` or `navigate` with `app://<package>`, or an `https` link |
+| See open apps | `list_tabs` with `browser: "android"` |
+| Switch app | `switch_tab` with a window id |
+| Recent apps, home | `press_key` with `recents` or `home`; `close_tab` goes home |
+| Back | `go_back` |
+| Settings pages, shortcuts, share | `search_capabilities`, then `invoke_capability` |
+| Browser-only tools | Refused with `TOOL_NOT_ON_PHONE` and a hint; nothing is sent |
+
+The browser-only tools are `hover`, `execute_js`, `upload_file`, `drop_file`, `set_attribute`, `fill_sheet`, `read_sheet`, `search`, `go_forward`, and `refresh`. The task runner (`run_task`, `stop_task`, `get_task_status`) and `settings` are refused on a phone the same way. A refused call sends nothing to the phone and nothing to any browser. The separate `back` tool an earlier build had is gone. `go_back` does the same thing.
+
+The vault tools take one more argument on a phone. `fill_credential` takes `ref`, and optionally `username_ref`, and `use_payment_method` takes `ref`: the field to fill, named by its ref in the phone's snapshot. A phone call without `ref` is refused with `invalid_arguments`. A browser never receives these arguments.
+
+The tool descriptions are upstream's and describe a browser. An agent learns the phone's meaning from the `usage` note in `list_browsers`, from the hint on a refused call, and from the `phone-automation-guide` prompt.
+
+The details in the phone's entry come from the app. An app build from before this change does not answer the question, and is listed with `deviceName`, `appVersion`, `foregroundApp`, and `windows` as null. It also answers `press_key` with `recents` with `key_unavailable`. A current build is listed without the details while the phone is locked, while the agent is stopped, while one of the app's own consent, pairing, or vault screens is open, or while a blocked app is in front. The answer carries no text from a window.
+
+## Known limits
+
+- A stock FSB server that owns port 7225 refuses a phone's socket. Pairing over the cable needs this build to be the hub.
+- A stock FSB server attached to this build's hub as a second process does not list the phone. It sees its browsers as before.
+- A phone on Wi-Fi belongs to the process that holds port 7227. That process lists it and reaches it whether or not it owns port 7225. It does not pass the phone up to the hub, so other server processes on the computer do not see a Wi-Fi phone unless the process holding the listener is also the hub. A phone on the cable is at the hub, and every process of this build sees it.
+- The combination of this build and a real stock FSB server on one computer has not been run. The tests use this build's own hub and a stand-in. The shared state file described under Pair over Wi-Fi is the known problem with that combination.
+- A phone holds one of the hub's 16 slots, shared with browsers. A phone that finds the hub full is closed with code 1013. A pairing attempt on a full hub is closed the same way before its code is spent, so the code is still good within its 60 seconds.
+- A call in flight to a phone is rejected when this process loses its connection to the hub or stops being the hub. The phone stays attached, and the next call reaches it.
+- Behind a hub that sends no browser list, a process that holds a phone lists that phone alone. The hub's one browser cannot be named there. A call that names no browser still reaches it.
+- A running server keeps the first bridge session it reads and writes it back when it stores a pairing code or a binding. A `pair --reset` made in another terminal while a server runs can be undone that way. `pair_phone` is one more way to reach that write. This is open for the phase's code review.
+- `status` and `doctor` describe a phone in a browser extension's words. With only a phone attached they print `Ext: yes`, `Why: extension_not_connected`, and `Browser android-<key>: extension version unknown, paired`. `wait-for-extension` was read, not run, for this case.
+- If the socket dies between a pairing code being spent and the phone being attached, the binding is stored and the phone never receives its secret. The phone pairs again with a new code. The orphaned binding shows under `otherDevices` as `not_connected` until it runs out after 60 days.
+- When the session is on the phone, the top-level `default` in `list_browsers` is the phone's key, because that field says where this session's unnamed calls go. The phone's own entry still says `default: false`.
+- The task runner is refused on a nearby phone. The remote relay on `fsb-server` is a separate surface with its own list.
+- `npm install` in `vendor/fsb/mcp` reported four advisories on upstream's own pins on 2026-12-11: `zod` 3.25.76 (high), `@modelcontextprotocol/sdk` 1.32.2 through `@hono/node-server` (two, moderate), and `esbuild` through the dev dependency `tsx` (low). `npm ci` in `deploy/fsb-server` reported one (high). The pins follow upstream and were not changed.
+- Nothing in this document's phone sections has been run on a phone. See `android/DEVICE-GAP.md`.
 
 ## Distribution and verification
 

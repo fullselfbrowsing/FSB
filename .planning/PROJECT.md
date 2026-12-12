@@ -18,7 +18,7 @@ A coding agent completes a real cross-app task on the user's own Android phone o
 
 ### Active
 
-- [ ] Nearby phone (topology C): `fsb-mcp-server --phone` and `install --phone` pair a sideloaded AccessibilityService app to the local hub over `adb reverse`, and a coding agent drives it over stdio
+- [ ] Nearby phone (topology C): `install --phone`, `pair --phone`, or the `pair_phone` tool pair a sideloaded AccessibilityService app to the local hub over `adb reverse`, and a coding agent drives it over stdio. Since Phase 10 the server takes no phone flag: one `fsb-mcp-server` serves browsers and phones, and a paired phone is a browser of kind `android` in `list_browsers`
 - [ ] The phone projects `getWindows()` into FSB's markdown snapshot grammar and executes the phone-meaningful tools back through the existing `{id, type, payload}` envelope
 - [ ] Safety rails ship with the first release: no-go packages, self-disable, pause on user touch, on-phone confirmation gates, human-entered OTPs, visible indicator, kill switch, untrusted tree text
 - [ ] Remote phone (topology B): the same task runs through the existing Fly app `fsb-server`, with OAuth 2.1 and both MCP wire shapes
@@ -58,7 +58,7 @@ The mirror page (accessibility nodes rendered as ARIA DOM so unmodified FSB driv
 
 **Relay.** Remote topology uses the owner's existing Fly app `fsb-server` (`fsb-server.fly.dev`, also `full-selfbrowsing.com`). Do not create a new Fly app. Start with a terminated relay: the operator can see trees and screenshots, so no persistence and short retention, stated in tool descriptions. The phone holds an outbound WebSocket inside the accessibility-service process. Foreground service type is `connectedDevice` or `specialUse`, not `dataSync`.
 
-**Pairing.** `--phone` and any first pairing print a QR code in the terminal, and on any surface that already exists. The phone app scans it. The QR expires in about 60 seconds. The binding it creates is one-time and lasts 60 days, or until the owner revokes it, the pairing secret is wiped, or the local credential cache is cleared, whichever comes first.
+**Pairing.** A first pairing shows a QR code on any surface that already exists: `install --phone` and `pair --phone` print it in the terminal, and since Phase 10 the `pair_phone` tool shows it in the agent's chat. The server itself takes no phone flag; a client entry that still passes `--phone` is accepted and the flag is ignored. The phone app scans the code. The QR expires in about 60 seconds. The binding it creates is one-time and lasts 60 days, or until the owner revokes it, the pairing secret is wiped, or the local credential cache is cleared, whichever comes first.
 
 **Safety, not optional, ships with the nearby-phone release.** No-go packages by default: banking, payments, authenticators, SMS, email, password managers, health, and children's apps. Self-disable on the phone when Advanced Protection is on, the device is locked, a no-go package is in the foreground, pairing is lost, or an injection classifier flags the screen. Pause on user touch. Confirmation gates for sends, purchases, deletions, account and security changes, installs, and permission grants are on-phone prompts a hijacked model cannot approve. The human enters OTPs. Persistent foreground notification, overlay badge while bound, distinct "agent acting" state, kill switch without the screen. Message bodies from messaging apps are not retained. Tree text is returned as datamarked untrusted content. Password nodes are masked from the first snapshot. Minimum SDK 30. Never `isAccessibilityTool`. Apps enumerated with `queryIntentActivities(MAIN/LAUNCHER)` and `<queries>`, not `QUERY_ALL_PACKAGES`. Screenshots are JPEG, about 720 px wide, on demand, stored with the existing 0600 / 7-day desktop policy.
 
@@ -98,6 +98,9 @@ The mirror page (accessibility nodes rendered as ARIA DOM so unmodified FSB driv
 | Safety rails in the nearby-phone release | A phone collapses the separations a browser agent relies on. Rails are on-device, not prompt text | — Pending |
 | Sequential execution, inherit model, deep review, tests beside code | Owner locked these before begin | — Pending |
 | YOLO, no stop for owner-only checks | Owner said begin. Log what cannot be run here and continue | — Pending |
+| Phase 10: the vendored server moves to upstream 0.95.0 at `1a9abc52` | PR #173 merged on 2026-12-07 and 0.95.0 became npm `latest`. It already has `list_browsers`, a `browser` argument, and a per-session browser router, so the phone fits into it as a browser. Pins follow upstream: SDK 1.32.2, `ws` 8.23.0, zod 3.25.76. This supersedes the 1.29.0 pin | Done in Phase 10. Not run on a phone. The stock-behaviour requirement (OS-BASE) is left open; see REQUIREMENTS.md |
+| Phase 10: the phone is a browser slot of kind `android`, never the default | One server and one tool list instead of a second server started with `--phone`. A session names the phone once and stays there. The ten browser-only tools are refused with `TOOL_NOT_ON_PHONE` on the one server, where an earlier build left them out of a phone-only list; the remote relay's list still omits them. The owner has not confirmed "never the default"; the alternative, the phone as the target when it is the only one attached, is a one-line change in `pickDefaultBrowser` | Done in Phase 10 with a fake phone. Waiting on the owner for the default |
+| Phase 10: pairing from chat | The agent calls `pair_phone` and the QR appears in the conversation, so the owner does not need a second terminal. The code works once for 60 seconds and the phone still asks its owner to allow pairing | Done in Phase 10. Not called from a real MCP client |
 
 ## Evolution
 
@@ -117,4 +120,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-01 after initialization*
+*Last updated: 2026-12-11 with Phase 10 (one server, the phone as a browser, pairing from chat)*
