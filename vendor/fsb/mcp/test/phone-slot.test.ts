@@ -18,7 +18,7 @@ import { claimedAgentIds, resetAgentClaims, setAgentCap } from '../src/phone/own
 import { consumePairingToken, issuePairingToken } from '../src/phone/pair-qr.js';
 import type { PhoneTool } from '../src/phone/parity-tools.js';
 import type { BrowserRosterEntry } from '../src/types.js';
-import { rewriteDevices, seedPhoneState, storedDevices, type DeviceRecord } from './phone-state.js';
+import { rewriteDevices, seedPhoneState, storedCodes, storedDevices, type DeviceRecord } from './phone-state.js';
 
 // A paired phone as a slot of kind android in the hub's own slots map, shown
 // with fake phone sockets. A fake phone connects the way the app does: an
@@ -846,6 +846,167 @@ describe('phone slot entry', { concurrency: false }, () => {
       assert.deepEqual(hub.bridge.refusedBrowsers, []);
 
       assert.equal(consumePairingToken({ token: issued.token, now: Date.now() }).ok, true);
+    });
+  });
+
+  test('a full hub turns a new pairing on the Wi-Fi listener away with 1013, with its code unspent and no binding stored', async () => {
+    const records = Array.from({ length: MAX_SLOTS }, () => device());
+    seed(records);
+    await withHub(async (hub) => {
+      const attached: Peer[] = [];
+      for (const record of records) attached.push(await hub.attach(record));
+      assert.equal(hub.phones().length, MAX_SLOTS);
+      assert.equal(hub.bridge.hasRoomForNewDevice(), false);
+
+      const listener = new LanListener({ hub: hub.bridge });
+      await listener.start({ host: '127.0.0.1', port: 0 });
+      try {
+        const url = `ws://127.0.0.1:${listener.listeningPort()}`;
+        const dialListener = (): Peer => {
+          const socket = new WebSocket(url);
+          hub.track(socket);
+          return new Peer(socket);
+        };
+        const issued = issuePairingToken({ now: Date.now(), dial: url });
+        const pairing = dialListener();
+        assert.equal(await pairing.opened, true);
+        pairing.send(pairFrame(issued.token));
+        assert.equal((await pairing.whenClosed()).code, 1013);
+        assert.deepEqual(pairing.frames, []);
+        // The code is still good, and no binding was made for a phone that was turned away.
+        assert.deepEqual(storedCodes().map((entry) => entry.token), [issued.token]);
+        assert.deepEqual(
+          storedDevices().map((entry) => entry.deviceId).sort(),
+          records.map((entry) => entry.deviceId).sort(),
+        );
+
+        // Once a slot is free the same code pairs.
+        attached[0].socket.close();
+        await attached[0].whenClosed();
+        assert.equal(await until(() => hub.phones().length === MAX_SLOTS - 1), true);
+        assert.equal(hub.bridge.hasRoomForNewDevice(), true);
+        const retry = dialListener();
+        assert.equal(await retry.opened, true);
+        retry.send(pairFrame(issued.token));
+        const paired = await retry.take((frame) => frame.type === 'device:paired');
+        const body = paired.payload as { deviceId: string; secret: string };
+        assert.equal(storedDevices().find((entry) => entry.deviceId === body.deviceId)?.secret, body.secret);
+        assert.deepEqual(storedCodes(), []);
+        assert.equal(hub.phones().length, MAX_SLOTS);
+      } finally {
+        await listener.close();
+      }
+    });
+  });
+
+  test('a pairing on the Wi-Fi listener whose socket the hub turns away, or that dies before it is told its secret, leaves no binding', async () => {
+    seed();
+    await withHub(async (hub) => {
+      const listener = new LanListener({ hub: hub.bridge });
+      await listener.start({ host: '127.0.0.1', port: 0 });
+      // White box. Between the listener asking for room and the hub attaching
+      // the socket, the last slot can go to another browser, and a socket can
+      // die. Both are made here by replacing the hub's own attach step.
+      const inner = hub.bridge as unknown as {
+        attachAuthenticatedDevice(socket: WebSocket, identity: { authenticated: true; deviceId: string }): boolean;
+      };
+      const attach = inner.attachAuthenticatedDevice.bind(hub.bridge);
+      try {
+        const url = `ws://127.0.0.1:${listener.listeningPort()}`;
+        const pairWith = async (): Promise<Peer> => {
+          const issued = issuePairingToken({ now: Date.now(), dial: url });
+          const socket = new WebSocket(url);
+          hub.track(socket);
+          const pairing = new Peer(socket);
+          assert.equal(await pairing.opened, true);
+          pairing.send(pairFrame(issued.token));
+          return pairing;
+        };
+
+        // Turned away by the hub after the code was spent.
+        inner.attachAuthenticatedDevice = (socket) => {
+          socket.close(1013, 'Too many browsers attached');
+          return false;
+        };
+        const turnedAway = await pairWith();
+        assert.equal((await turnedAway.whenClosed()).code, 1013);
+        assert.deepEqual(turnedAway.frames, []);
+        assert.deepEqual(storedDevices(), []);
+        assert.deepEqual(storedCodes(), []);
+
+        // Attached, and gone before the secret could be written to it.
+        inner.attachAuthenticatedDevice = (socket, identity) => {
+          const attached = attach(socket, identity);
+          socket.terminate();
+          return attached;
+        };
+        const died = await pairWith();
+        await died.whenClosed();
+        assert.deepEqual(died.frames, []);
+        assert.equal(await until(() => hub.phones().length === 0), true);
+        assert.deepEqual(storedDevices(), []);
+        assert.deepEqual(storedCodes(), []);
+
+        // With the hub's own step back, a pairing stores its binding as before.
+        inner.attachAuthenticatedDevice = attach;
+        const kept = await pairWith();
+        const paired = await kept.take((frame) => frame.type === 'device:paired');
+        const body = paired.payload as { deviceId: string };
+        assert.deepEqual(storedDevices().map((entry) => entry.deviceId), [body.deviceId]);
+      } finally {
+        inner.attachAuthenticatedDevice = attach;
+        await listener.close();
+      }
+    });
+  });
+
+  test('a pairing on the hub port whose socket is turned away, or that dies before it is told its secret, leaves no binding', async () => {
+    seed();
+    await withHub(async (hub) => {
+      // White box, as for the listener: the hub's attach step is replaced to
+      // make the two outcomes a real attach reaches only by a race.
+      const inner = hub.bridge as unknown as {
+        _attachDevice(socket: WebSocket, deviceId: string, link: 'usb' | 'wifi'): boolean;
+      };
+      const attach = inner._attachDevice.bind(hub.bridge);
+      const pairWith = async (): Promise<Peer> => {
+        const issued = issuePairingToken({ now: Date.now(), dial: `ws://127.0.0.1:${hub.port}` });
+        const pairing = hub.dial(null);
+        assert.equal(await pairing.opened, true);
+        pairing.send(pairFrame(issued.token));
+        return pairing;
+      };
+      try {
+        inner._attachDevice = (socket) => {
+          socket.close(1013, 'No browser key available');
+          return false;
+        };
+        const turnedAway = await pairWith();
+        assert.equal((await turnedAway.whenClosed()).code, 1013);
+        assert.deepEqual(turnedAway.frames, []);
+        assert.deepEqual(storedDevices(), []);
+        assert.deepEqual(storedCodes(), []);
+
+        inner._attachDevice = (socket, deviceId, link) => {
+          const attached = attach(socket, deviceId, link);
+          socket.terminate();
+          return attached;
+        };
+        const died = await pairWith();
+        await died.whenClosed();
+        assert.deepEqual(died.frames, []);
+        assert.equal(await until(() => hub.phones().length === 0), true);
+        assert.equal(await until(() => storedDevices().length === 0), true);
+        assert.deepEqual(storedCodes(), []);
+
+        inner._attachDevice = attach;
+        const kept = await pairWith();
+        const paired = await kept.take((frame) => frame.type === 'device:paired');
+        const body = paired.payload as { deviceId: string };
+        assert.deepEqual(storedDevices().map((entry) => entry.deviceId), [body.deviceId]);
+      } finally {
+        inner._attachDevice = attach;
+      }
     });
   });
 });

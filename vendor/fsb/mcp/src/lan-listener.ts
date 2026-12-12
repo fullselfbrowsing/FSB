@@ -6,7 +6,7 @@ import type { WebSocketBridge } from './bridge.js';
 import { compareSecret } from './phone/device-session.js';
 import { isLocalPeer } from './phone/lan-address.js';
 import { consumePairingToken } from './phone/pair-qr.js';
-import { readPhoneAuthState } from './phone/phone-auth.js';
+import { readPhoneAuthState, updatePhoneAuthState } from './phone/phone-auth.js';
 
 interface ListenerOptions {
   hub?: WebSocketBridge;
@@ -201,6 +201,17 @@ export class LanListener {
       ? payload as Record<string, unknown>
       : {};
     if (parsed?.type === 'device:pair' && typeof body.token === 'string') {
+      if (!this.hub) {
+        this._reject(ws);
+        return;
+      }
+      // A new pairing is a new device and needs a slot of its own. Asked
+      // before the code is spent, as on the hub port, so a full hub leaves
+      // the code good for a later try.
+      if (!this.hub.hasRoomForNewDevice()) {
+        ws.close(1013, 'Too many browsers attached');
+        return;
+      }
       const result = consumePairingToken({
         token: body.token,
         now: Date.now(),
@@ -208,21 +219,30 @@ export class LanListener {
         // must not be able to redeem it from the network.
         acceptDial: this.secure ? (dial) => dial.startsWith('wss://') : undefined,
       });
-      if (!result.ok || !this.hub) {
+      if (!result.ok) {
         this._reject(ws);
         return;
       }
-      this.hub.attachAuthenticatedDevice(ws, { authenticated: true, deviceId: result.deviceId });
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({
-          type: 'device:paired',
-          payload: {
-            deviceId: result.deviceId,
-            secret: result.secret,
-            expiresAt: result.expiresAt,
-          },
-        }));
+      // The binding is stored by now. A socket the hub turns away, or one
+      // that dies before it is told the secret, leaves a binding no phone
+      // holds, so that binding is taken out again.
+      if (
+        !this.hub.attachAuthenticatedDevice(ws, { authenticated: true, deviceId: result.deviceId })
+        || ws.readyState !== WebSocket.OPEN
+      ) {
+        this._forgetUnheldBinding(result.deviceId);
+        return;
       }
+      ws.send(JSON.stringify({
+        type: 'device:paired',
+        payload: {
+          deviceId: result.deviceId,
+          secret: result.secret,
+          expiresAt: result.expiresAt,
+        },
+      }), (error) => {
+        if (error) this._forgetUnheldBinding(result.deviceId);
+      });
       return;
     }
     if (parsed?.type === 'device:auth' && typeof body.secret === 'string') {
@@ -235,6 +255,26 @@ export class LanListener {
       return;
     }
     this._reject(ws);
+  }
+
+  /**
+   * Remove a binding that a pairing code has just made, when the phone it
+   * was made for was never told its secret. Nothing can sign in as that
+   * device, and left in the file it is listed as a paired phone until it
+   * expires. A binding that is not stored is left alone and nothing is
+   * written. A write that fails is logged without the device and is not
+   * thrown: this runs inside a socket's own callbacks.
+   */
+  private _forgetUnheldBinding(deviceId: string): void {
+    try {
+      if (!readPhoneAuthState().devices.some((entry) => entry.deviceId === deviceId)) return;
+      updatePhoneAuthState((state) => ({
+        ...state,
+        devices: state.devices.filter((entry) => entry.deviceId !== deviceId),
+      }));
+    } catch {
+      console.error('[FSB MCP] A pairing no phone holds could not be removed');
+    }
   }
 
   private _deviceIdForSecret(secret: string): string | null {

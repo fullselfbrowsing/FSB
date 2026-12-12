@@ -46,7 +46,7 @@ import { phoneWirePayload } from './phone/adapt.js';
 import { compareSecret, parseDeviceOrigin, stampDevice } from './phone/device-session.js';
 import { AGENT_IDLE_RELEASE_MS, claimAgent, releaseAgent, type ClaimResult } from './phone/ownership-cap.js';
 import { consumePairingToken } from './phone/pair-qr.js';
-import { findDevice, type DeviceRecord } from './phone/phone-auth.js';
+import { findDevice, updatePhoneAuthState, type DeviceRecord } from './phone/phone-auth.js';
 
 interface PendingRequest {
   resolve: (value: MCPResponse) => void;
@@ -890,11 +890,14 @@ export class WebSocketBridge {
    * authenticated: the Wi-Fi listener, which checks the pairing code or the
    * stored secret itself. The caller vouches for the device with
    * `authenticated: true`, and nothing else gets a socket in this way.
+   *
+   * True when the socket now holds a slot. False when it was turned away: it
+   * has then been closed with 1013 and nothing was registered.
    */
   attachAuthenticatedDevice(
     socket: WsWebSocket,
     identity: { authenticated: true; deviceId: string },
-  ): void {
+  ): boolean {
     if (
       identity?.authenticated !== true
       || typeof identity.deviceId !== 'string'
@@ -902,7 +905,16 @@ export class WebSocketBridge {
     ) {
       throw new Error('identity is not authenticated');
     }
-    this._attachDevice(socket, identity.deviceId, 'wifi');
+    return this._attachDevice(socket, identity.deviceId, 'wifi');
+  }
+
+  /**
+   * Whether a phone that holds no slot yet could be given one. The Wi-Fi
+   * listener asks this before it spends a pairing code, as the hub port does
+   * (_acceptDevicePair), so a full hub leaves the code good for a later try.
+   */
+  hasRoomForNewDevice(): boolean {
+    return !this._noFreeBrowserSlot();
   }
 
   get topology(): BridgeTopologyState {
@@ -2153,7 +2165,12 @@ export class WebSocketBridge {
       this._closeDeviceUnauthenticated(ws, 'Pairing token rejected');
       return;
     }
-    if (!this._attachDevice(ws, result.deviceId, 'usb')) return;
+    // The binding is stored by now. A socket that was turned away, or that
+    // dies before it is told the secret, leaves a binding no phone holds.
+    if (!this._attachDevice(ws, result.deviceId, 'usb')) {
+      this._forgetUnheldBinding(result.deviceId);
+      return;
+    }
     ws.send(JSON.stringify({
       type: 'device:paired',
       payload: {
@@ -2161,7 +2178,29 @@ export class WebSocketBridge {
         secret: result.secret,
         expiresAt: result.expiresAt,
       },
-    }));
+    }), (error) => {
+      if (error) this._forgetUnheldBinding(result.deviceId);
+    });
+  }
+
+  /**
+   * Remove a binding that a pairing code has just made, when the phone it
+   * was made for was never told its secret. Nothing can sign in as that
+   * device, and left in the file it is listed as a paired phone until it
+   * expires. A binding that is not stored is left alone and nothing is
+   * written. A write that fails is logged without the device and is not
+   * thrown: this runs inside a socket's own callbacks.
+   */
+  private _forgetUnheldBinding(deviceId: string): void {
+    try {
+      if (findDevice(deviceId) === null) return;
+      updatePhoneAuthState((state) => ({
+        ...state,
+        devices: state.devices.filter((entry) => entry.deviceId !== deviceId),
+      }));
+    } catch {
+      console.error(`[FSB Bridge ${this.instanceId}] A pairing no phone holds could not be removed`);
+    }
   }
 
   /**
