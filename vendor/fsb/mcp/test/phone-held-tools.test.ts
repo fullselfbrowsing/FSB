@@ -15,12 +15,15 @@ import { createRuntime } from '../src/runtime.js';
 import type { BrowserRosterEntry } from '../src/types.js';
 
 // The registered tools on a server that does not own the hub port. Another
-// process is the hub and holds the browser. The phone came in through this
-// server's own Wi-Fi listener, so the hub knows nothing of it. This is where a
-// server stands when a stock FSB server owns port 7225: the hub here is told
-// of no phone and is sent no frame for one, which is all a stock hub would see.
-// phone-relay.test.ts shows the same at the bridge; this file asks through the
-// tools, as an MCP client does.
+// bridge is the hub and holds the browser. The phone came in through this
+// server's own Wi-Fi listener, so the hub knows nothing of it: its roster is
+// checked to hold no phone, and its browser is checked to see nothing of a
+// call to the phone. phone-relay.test.ts shows the same at the bridge, with a
+// stand-in hub that records what it is sent. This file asks through the tools,
+// as an MCP client does.
+//
+// The hub here is this build's. No stock FSB server is run by this file, and
+// the state file a stock install would share with this one is not part of it.
 
 const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
 // A Chromium extension id is 32 letters from a to p.
