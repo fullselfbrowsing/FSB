@@ -12,6 +12,10 @@ Font Awesome 6.6 Free, provider marks as SVG, no emoji. See [0005](../decisions/
 - **MUST NOT** show the logo, icon or colours of an app FSB only works with, such as KeePassXC or KeePass; name it in plain text ([0019](../decisions/0019-name-keepass-as-a-format.md)).
 - **MUST** give icon-only buttons an accessible name (`aria-label`).
 
+- **Safari extension icons** use the existing colored rim in both `action.default_icon`
+  and manifest `icons`. The Settings page must preserve the FSB lettering as the
+  toolbar does; see [0047](../decisions/0047-safari-settings-icon-uses-the-coloured-rim.md).
+
 ## Tokens
 
 None. Icons take the text colour or the accent.
@@ -23,8 +27,7 @@ None. Icons take the text colour or the accent.
 ## Known gaps
 
 - **Delivery differs between surfaces.**
-  - The side panel, popup and control panel load Font Awesome from cdnjs.
-  - Onboarding uses a vendored copy (`extension/assets/onboarding/fontawesome`).
+  - The extension pages load one vendored copy (`extension/assets/vendor/fontawesome`).
   - The showcase self-hosts subsets.
 - **Not every provider mark is `currentColor`.** `openrouter.svg` uses a fixed white fill, `openclaw.svg` keeps its own colours, and `meta.svg` sets no fill, so it draws in the SVG default black.
 - **`windsurf.svg` is in the design system only.** No shipped surface uses it yet.

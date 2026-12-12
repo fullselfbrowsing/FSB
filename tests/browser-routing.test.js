@@ -351,20 +351,31 @@ async function main() {
   {
     const bridge = createBridge();
     const session = createSession(bridge);
-    await session.call('list_tabs'); // the session is in chrome
+    await session.call('list_tabs', { browser: 'safari' });
+    for (const params of [{ browser: 'safari' }, {}]) {
+      const result = await session.call('run_task', { task: 'look around', ...params });
+      check(result.isError && JSON.parse(textOf(result)).errorCode === 'capability_unavailable', 'Safari refuses explicit and implicit Autopilot');
+    }
+    checkEqual(bridge.sent('mcp:start-automation').length, 0, 'Safari refusals never reach a worker');
 
     let finishTask;
     bridge.responders.push((message) => (message.type === 'mcp:start-automation'
       ? new Promise((resolve) => { finishTask = () => resolve({ success: true, status: 'complete' }); })
       : undefined));
-    const running = session.call('run_task', { task: 'look around', browser: 'safari' });
+    const running = session.call('run_task', { task: 'look around', browser: 'chrome' });
     while (!finishTask) await new Promise((resolve) => setTimeout(resolve, 5));
-    checkEqual(bridge.last().type + ':' + bridge.last().browser, 'mcp:start-automation:safari', 'run_task with browser set starts in that browser');
+    checkEqual(bridge.last().type + ':' + bridge.last().browser, 'mcp:start-automation:chrome', 'run_task with browser set starts in that browser');
     checkEqual(Object.prototype.hasOwnProperty.call(bridge.last().payload, 'browser'), false, 'and the argument is not part of the task');
-    checkEqual(session.agentScope.browserSession().current, 'chrome', 'while it runs, the session is still where it was');
+    checkEqual(session.agentScope.browserSession().current, 'safari', 'while it runs, the session is still where it was');
+    const safariWhileBusy = await Promise.race([
+      session.call('run_task', { task: 'look around' }),
+      new Promise(resolve => setImmediate(() => resolve(null))),
+    ]);
+    check(safariWhileBusy?.isError && JSON.parse(textOf(safariWhileBusy)).errorCode === 'capability_unavailable',
+      'Safari refuses immediately even while Chromium occupies the task queue');
     await session.call('stop_task');
-    checkEqual(bridge.last().type + ':' + bridge.last().browser, 'mcp:stop-automation:safari', 'stop_task goes to the browser running the task');
-    checkEqual(session.agentScope.browserSession().current, 'chrome', 'without moving the session there: the agent did not choose it');
+    checkEqual(bridge.last().type + ':' + bridge.last().browser, 'mcp:stop-automation:chrome', 'stop_task goes to the browser running the task');
+    checkEqual(session.agentScope.browserSession().current, 'safari', 'without moving the session there: the agent did not choose it');
     finishTask();
     await running;
     bridge.responders.length = 0;
@@ -375,12 +386,12 @@ async function main() {
       if (message.type === 'mcp:get-task-snapshot') return { success: true, snapshot: { status: 'in_progress', last_heartbeat_at: 5 } };
       return undefined;
     });
-    await session.call('list_tabs', { browser: 'chrome' });
-    const evicted = JSON.parse(textOf(await session.call('run_task', { task: 'again', browser: 'safari' })));
+    await session.call('list_tabs', { browser: 'safari' });
+    const evicted = JSON.parse(textOf(await session.call('run_task', { task: 'again', browser: 'chrome' })));
     const snapshot = bridge.sent('mcp:get-task-snapshot')[0];
     checkEqual(evicted.sw_evicted, true, 'a disconnect during run_task still reports sw_evicted');
-    checkEqual(snapshot.browser, 'safari', 'and its snapshot is asked of the browser that ran it');
-    check(String(snapshot.payload.agentId).startsWith('agent-safari-'), 'with the identity registered there');
+    checkEqual(snapshot.browser, 'chrome', 'and its snapshot is asked of the browser that ran it');
+    check(String(snapshot.payload.agentId).startsWith('agent-chrome-'), 'with the identity registered there');
     bridge.responders.length = 0;
 
     await session.call('list_tabs', { browser: 'safari' });

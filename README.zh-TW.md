@@ -344,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-彈出式視窗和側邊欄與同一個背景工作執行緒通訊。直接的 MCP 呼叫會使用你的用戶端的模型。若要交付整項任務，`run_task` 會請擴充功能中設定的供應商來規劃並執行。目前 Chrome 與 Safari 一樣只支援 MCP：在重寫的自動駕駛推出之前，彈出式視窗、側邊欄以及 `run_task` 背後的內建自動駕駛都會保持關閉，點選工具列圖示會開啟控制面板（[決策 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)）。控制面板會在多次執行之間保留工作階段紀錄、記憶和已測試網站的關聯圖。[擴充功能指南](extension/README.md)
+彈出式視窗和側邊欄與同一個背景工作執行緒通訊。直接的 MCP 呼叫會使用你的用戶端的模型。若要交付整項任務，`run_task` 會請擴充功能中設定的供應商來規劃並執行。目前 Chrome 與 Safari 一樣只支援 MCP：在重寫的自動駕駛推出之前，彈出式視窗、側邊欄以及 `run_task` 背後的內建自動駕駛都會保持關閉，點選工具列圖示會開啟控制面板（[決策 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)）。在 Safari 中，`upload_file` 尚無法使用，會回傳 `no_granted_folders`，因此請讓使用者自行附加檔案，或對文字內容使用 `drop_file`（[已知限制](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)）。控制面板會在多次執行之間保留工作階段紀錄、記憶和已測試網站的關聯圖。[擴充功能指南](extension/README.md)
 
 </details>
 <details>

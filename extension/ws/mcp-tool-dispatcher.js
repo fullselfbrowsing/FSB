@@ -1269,7 +1269,7 @@ function isRestrictedMcpUrl(url) {
     'chrome://downloads/'
   ];
   if (restrictedPages.some(page => url.startsWith(page))) return true;
-  const restrictedProtocols = ['chrome://', 'chrome-extension://', 'moz-extension://', 'edge://', 'about:', 'file://'];
+  const restrictedProtocols = ['chrome://', 'chrome-extension://', 'moz-extension://', 'safari-web-extension://', 'edge://', 'about:', 'file://'];
   return restrictedProtocols.some(protocol => url.startsWith(protocol));
 }
 
@@ -1307,14 +1307,18 @@ function resolveMcpTargetUrls(raw) {
   return resolved;
 }
 
+// An extension's own pages, as Chrome, Safari and Firefox spell their scheme.
+const MCP_EXTENSION_PAGE_PROTOCOLS = ['chrome-extension:', 'safari-web-extension:', 'moz-extension:'];
+
 function isMcpExtensionPageTarget(raw) {
-  return resolveMcpTargetUrls(raw).some((resolved) => resolved.protocol === 'chrome-extension:');
+  return resolveMcpTargetUrls(raw).some((resolved) => MCP_EXTENSION_PAGE_PROTOCOLS.includes(resolved.protocol));
 }
 
 function refuseMcpExtensionPage(tool, url) {
+  const page = resolveMcpTargetUrls(url).find((resolved) => MCP_EXTENSION_PAGE_PROTOCOLS.includes(resolved.protocol));
   return buildRestrictedMcpResponse({
     currentUrl: typeof url === 'string' ? url : '',
-    pageType: 'Chrome extension page',
+    pageType: getPageTypeDescriptionForMcp(page ? page.href : (typeof url === 'string' ? url : '')),
     tool,
     error: MCP_EXTENSION_PAGE_ERROR
   });
@@ -1324,6 +1328,7 @@ function getPageTypeDescriptionForMcp(url) {
   if (!url) return 'Restricted page';
   if (url.startsWith('chrome://')) return 'Chrome internal page';
   if (url.startsWith('chrome-extension://')) return 'Chrome extension page';
+  if (url.startsWith('safari-web-extension://')) return 'Safari extension page';
   if (url.startsWith('edge://')) return 'Edge internal page';
   if (url.startsWith('about:')) return 'Browser internal page';
   if (url.startsWith('file://')) return 'Local file';
@@ -3769,8 +3774,9 @@ async function handleSetSettingMessageRoute({ payload, client } = {}) {
     return await _withSettingsWriteLock(async function () {
       const key = request.key;
       if (globalThis.FsbPlatform?.isUnavailableSetting?.(key)) {
-        return refuse('SETTING_UNSUPPORTED',
-          `${key} belongs to FSB's built-in AI, which this version runs without, so it is read-only.`,
+        return refuse('SETTING_UNSUPPORTED', globalThis.FsbPlatform?.id === 'safari'
+          ? 'Built-in AI settings are disabled in Safari.'
+          : `${key} belongs to FSB's built-in AI, which this version runs without, so it is read-only.`,
           { key, recoveryHint: SETTING_BUILT_IN_AI_OFF_HINT });
       }
       const stored = await _readSettingsStorage(schema.keys());

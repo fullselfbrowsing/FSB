@@ -37,7 +37,7 @@
 
 const vm = require('vm');
 
-const { makeHarness, plain, idle, read } = require('./helpers/vault-fill-harness');
+const { makeHarness, plain, idle, read, swContext } = require('./helpers/vault-fill-harness');
 
 let passed = 0;
 let failed = 0;
@@ -397,6 +397,36 @@ async function checkCards() {
     const result = plain(await h.fillCard(id, OLD_SERVER));
     check(result.errorCode === 'payment_not_approved' && result.reason === 'sidepanel_unavailable' && !h.vaultCalls.includes('resolveCard'),
       'no side panel to ask settles at once, and nothing is read');
+  }
+  {
+    // Safari has no side panel, so it asks in the Control Panel tab
+    // (askControlPanel). That tab closing before an answer is not a decline.
+    const { h, id } = await cardVault();
+    swContext.FsbPlatform = { caps: { builtInAI: false }, openControlPanel: async () => ({ id: 7 }) };
+    try {
+      const pending = h.fillCard(id, OLD_SERVER);
+      await idle();
+      const port = {
+        sender: { id: h.chrome.runtime.id, url: h.origin + '/ui/control_panel.html', origin: h.origin, tab: { id: 7 }, frameId: 0 },
+        onDisconnect: { addListener(fn) { port.closed = fn; } },
+        onMessage: { addListener(fn) { port.answer = fn; } },
+        postMessage(message) { port.prompt = message; },
+        disconnect() {},
+      };
+      h.fill.servePaymentApprovalPort(port);
+      const shown = Boolean(port.prompt) && typeof port.closed === 'function';
+      // A prompt that never arrived would wait on the test clock; time it out
+      // so the check fails rather than hangs.
+      if (shown) port.closed();
+      else await h.advance(120000);
+      const result = plain(await pending);
+      check(shown && result.errorCode === 'payment_not_approved' && result.reason === 'closed'
+          && /Control Panel closed before the user answered/.test(result.error)
+          && !h.vaultCalls.includes('resolveCard') && h.fills.length === 0 && h.timers.size === 0,
+      'in Safari, a Control Panel that closes before an answer ends the card fill as closed, not declined');
+    } finally {
+      delete swContext.FsbPlatform;
+    }
   }
   {
     const { h, id } = await cardVault();

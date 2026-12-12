@@ -344,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-The popup and side panel talk to the same worker. Direct MCP calls use your client’s model. For a whole task, `run_task` asks the extension’s configured provider to plan and execute it. For now Chrome runs MCP-only, as Safari does: the popup, the side panel and the built-in autopilot behind `run_task` are off until the rewritten autopilot ships, and the toolbar icon opens the control panel ([decision 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). The control panel keeps session history, memory, and the tested sites graph available between runs. [Extension guide](extension/README.md)
+The popup and side panel talk to the same worker. Direct MCP calls use your client’s model. For a whole task, `run_task` asks the extension’s configured provider to plan and execute it. For now Chrome runs MCP-only, as Safari does: the popup, the side panel and the built-in autopilot behind `run_task` are off until the rewritten autopilot ships, and the toolbar icon opens the control panel ([decision 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). In Safari, `upload_file` is not available yet and returns `no_granted_folders`, so ask the user to attach the file, or use `drop_file` for text content ([known limitation](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). The control panel keeps session history, memory, and the tested sites graph available between runs. [Extension guide](extension/README.md)
 
 </details>
 <details>

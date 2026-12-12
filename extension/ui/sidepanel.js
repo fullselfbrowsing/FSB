@@ -42,6 +42,15 @@ let showSidepanelProgressEnabled = true;
 var _tabRunningMap = new Map();
 var _activeTabIdSnapshot = null;
 
+// A Chrome side panel acts on the active content tab in its browser window.
+async function getTargetTabs(opts) {
+  var query = (opts && typeof opts.windowId === 'number')
+    ? { active: true, windowId: opts.windowId }
+    : { active: true, currentWindow: true };
+  var found = await chrome.tabs.query(query);
+  return found || [];
+}
+
 function _getTabRunningEntry(tabId) {
   if (typeof tabId !== 'number') return { isRunning: false, sessionId: null, startedAt: null };
   var entry = _tabRunningMap.get(tabId);
@@ -214,7 +223,7 @@ async function initTabConversationStore() {
     }
     var activeTabId = null;
     try {
-      var tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      var tabs = await getTargetTabs();
       if (tabs && tabs[0] && typeof tabs[0].id === 'number') activeTabId = tabs[0].id;
     } catch (_e) { /* swallow */ }
 
@@ -330,7 +339,7 @@ async function ensureTabConversationForActiveTab(overwrite) {
       conversationId = fallback;
       return fallback;
     }
-    var tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    var tabs = await getTargetTabs();
     var tab = tabs && tabs[0];
     if (!tab || typeof tab.id !== 'number') {
       // Phase 11 FINT-21 WR-02 fix -- surface the no-active-tab edge
@@ -3618,15 +3627,23 @@ function resolveEffectiveTheme(preference) {
 }
 
 // The toolbar icon is drawn by the service worker, which cannot read this page's
-// localStorage, so the preference is copied where it can (utils/action-icon.js
-// puts the icon on its white tile only for an explicit 'light'). Doing it here
-// too brings a choice made before the copy existed across the first time the
-// panel opens; an identical write raises no change event.
+// localStorage or the OS theme, so the preference and the theme it resolves to
+// here are copied where it can. utils/action-icon.js follows the resolved theme,
+// which is how System follows the OS; applyTheme runs again when the OS theme
+// changes, so the copy follows it while the panel is open. The message then
+// tells the worker to read them, because a storage event alone did not move the
+// icon on Safari. Doing it here too brings a choice made before the copy existed
+// across the first time the panel opens.
 function mirrorThemePreference(preference) {
   try {
-    const result = chrome.storage.local.set({ fsbThemePreference: preference });
-    if (result && typeof result.catch === 'function') result.catch(() => {});
-  } catch (_e) { /* the icon stays on its black tile */ }
+    const result = chrome.storage.local.set({
+      fsbThemePreference: preference,
+      fsbThemeEffective: resolveEffectiveTheme(preference)
+    });
+    Promise.resolve(result)
+      .then(() => chrome.runtime.sendMessage({ action: 'fsbToolbarThemeChanged' }))
+      .catch(() => {});
+  } catch (_e) { /* the icon keeps its tile */ }
 }
 
 function applyTheme() {
@@ -3788,7 +3805,7 @@ function applyInputLockout(foreignOwned) {
 async function _isActiveTabForeignOwned() {
   try {
     if (typeof FSBOwnerChip === 'undefined') return false;
-    var tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    var tabs = await getTargetTabs();
     var tab = tabs && tabs[0];
     if (!tab || typeof tab.id !== 'number') return false;
     var stored = await chrome.storage.session.get('fsbAgentRegistry');
@@ -3826,7 +3843,7 @@ async function refreshActiveTabOwnership(tabId, surfaceGeneration) {
         return { verified: false, code: 'tab_lookup_mismatch' };
       }
     } else {
-      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      const tabs = await getTargetTabs();
       tab = tabs && tabs[0];
     }
     if (!isCurrent()) return { verified: false, stale: true };
@@ -3884,10 +3901,9 @@ async function syncActiveTabSurface(tabId, windowId) {
   let incomingTabId = Number.isSafeInteger(tabId) ? tabId : null;
   try {
     if (incomingTabId === null) {
-      const query = Number.isSafeInteger(windowId)
-        ? { active: true, windowId: windowId }
-        : { active: true, currentWindow: true };
-      const tabs = await chrome.tabs.query(query);
+      const tabs = await getTargetTabs(Number.isSafeInteger(windowId)
+        ? { windowId: windowId }
+        : undefined);
       if (syncGeneration !== _activeTabSurfaceSyncGeneration) return false;
       incomingTabId = tabs && tabs[0] && Number.isSafeInteger(tabs[0].id)
         ? tabs[0].id
@@ -4450,7 +4466,7 @@ async function _handleLegacySendMessage(message) {
     updateSendButtonState();
     
     // Get current tab
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [tab] = await getTargetTabs();
     
     // Note: Restriction checking is now handled by background script with smart navigation
     

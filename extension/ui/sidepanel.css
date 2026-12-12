@@ -61,7 +61,7 @@
 
 body {
   width: 100%;
-  height: 100vh;
+  height: 100dvh;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   background: var(--bg-secondary);
   color: var(--text-primary);
@@ -72,9 +72,17 @@ body {
 .sidepanel-container {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100dvh;
   background: var(--bg-primary);
   position: relative;
+}
+
+/* Keep the chat column readable in wide layouts. */
+@media (min-width: 900px) {
+  .sidepanel-container {
+    max-width: 520px;
+    margin: 0 auto;
+  }
 }
 
 /* Header */

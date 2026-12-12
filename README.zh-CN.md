@@ -344,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-弹出式窗口和侧边栏与同一个后台工作线程通信。直接的 MCP 调用使用你的客户端的模型。对于完整的任务，`run_task` 会请扩展中配置的提供方来规划并执行。目前 Chrome 与 Safari 一样仅支持 MCP：在重写的自动驾驶发布之前，弹出式窗口、侧边栏以及 `run_task` 背后的内置自动驾驶都处于关闭状态，点击工具栏图标会打开控制面板（[决策 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)）。控制面板会在多次运行之间保留会话历史、记忆和已测试网站的关系图。[扩展指南](extension/README.md)
+弹出式窗口和侧边栏与同一个后台工作线程通信。直接的 MCP 调用使用你的客户端的模型。对于完整的任务，`run_task` 会请扩展中配置的提供方来规划并执行。目前 Chrome 与 Safari 一样仅支持 MCP：在重写的自动驾驶发布之前，弹出式窗口、侧边栏以及 `run_task` 背后的内置自动驾驶都处于关闭状态，点击工具栏图标会打开控制面板（[决策 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)）。在 Safari 中，`upload_file` 暂不可用，会返回 `no_granted_folders`，因此请让用户自行附加文件，或对文本内容使用 `drop_file`（[已知限制](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)）。控制面板会在多次运行之间保留会话历史、记忆和已测试网站的关系图。[扩展指南](extension/README.md)
 
 </details>
 <details>

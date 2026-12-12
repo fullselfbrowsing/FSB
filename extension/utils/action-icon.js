@@ -29,7 +29,9 @@
  * service worker drives it through the small public API at the bottom.
  *
  * Every form is drawn on the artwork's black tile, or on its white counterpart
- * when FSB's theme is set to Light (TILES). Nothing else about a state changes.
+ * when FSB's theme is set to Light (TILES). On Safari the black tile has a
+ * lifted twin, shown while the focused tab is one FSB cannot act on (Safari's
+ * inactive icon, below). Nothing else about a state changes.
  *
  * Classic script. Loaded into the MV3 service worker global scope.
  */
@@ -144,22 +146,69 @@
 
   // ---- Tiles --------------------------------------------------------------
   // FSB's theme setting can put the icon on a white tile: the brand's light logo,
-  // which is the dark one with its luminance inverted. Only an explicit Light
-  // choice does. The default, 'system', stays on the black tile: a worker can see
-  // neither the OS theme nor the browser's, and only an open FSB page could tell
-  // it when either changed. The pages keep the choice in localStorage, which a
-  // worker cannot read, so options.js, sidepanel.js and popup.js copy it here.
+  // which is the dark one with its luminance inverted. The icon takes the theme
+  // an FSB page shows: Light, or System while the OS is light, puts it on the
+  // white tile, and Dark or System while the OS is dark keeps the black one. A
+  // worker can see neither the OS theme nor the page's localStorage, so
+  // options.js, sidepanel.js and popup.js copy both the choice (THEME_KEY) and
+  // what it resolved to there (EFFECTIVE_KEY), and message the worker when they
+  // do. An OS switch made while no FSB page is open reaches the icon the next
+  // time one opens. Without a resolved value, as before any page has copied
+  // one, only an explicit Light moves the icon.
   //
   // tint and glow are the breathe's two blend steps (drawMarkGlow); each tile's
   // pair leaves that tile's own plate untouched. edge is the hairline drawTileEdge
-  // traces round the tile; the black tile needs none.
+  // traces round the tile; the black tile needs none. art names the tile whose
+  // artwork (glyphs) a tile is drawn from, so the black tile's twin shares its
+  // decode. floor is the level drawTileFloor raises every channel to.
   var THEME_KEY = 'fsbThemePreference';
+  var EFFECTIVE_KEY = 'fsbThemeEffective';
+  // The lifted tile's floor. Safari's inactive icon needs an average luminance
+  // above 0.1, and #1a1a1a takes the black tile from 0.050 to 0.138, and its
+  // breathe's dimmest frame from 0.034 to 0.123.
+  var LIFT_FLOOR = '#1a1a1a';
   var TILES = {
-    dark: { glyphs: GLYPH_PATHS, plate: PLATE_COLOR, track: SWEEP_TRACK_COLOR, tint: 'multiply', glow: 'lighter' },
+    dark: { art: 'dark', glyphs: GLYPH_PATHS, plate: PLATE_COLOR, track: SWEEP_TRACK_COLOR, tint: 'multiply', glow: 'lighter' },
     // The track is the dark tile's 10% white turned to 10% black; the status pill
     // it quotes has no light form to copy. The edge reads as #cccccc on the plate.
-    light: { glyphs: LIGHT_GLYPH_PATHS, plate: '#ffffff', track: 'rgba(0, 0, 0, 0.1)', tint: 'screen', glow: 'multiply', edge: 'rgba(0, 0, 0, 0.2)' }
+    light: { art: 'light', glyphs: LIGHT_GLYPH_PATHS, plate: '#ffffff', track: 'rgba(0, 0, 0, 0.1)', tint: 'screen', glow: 'multiply', edge: 'rgba(0, 0, 0, 0.2)' },
+    // Safari only: the black tile, every channel raised to LIFT_FLOOR after the
+    // mark is drawn, so the white lettering and every motion stay as they are.
+    lifted: { art: 'dark', plate: PLATE_COLOR, track: SWEEP_TRACK_COLOR, tint: 'multiply', glow: 'lighter', floor: LIFT_FLOOR }
   };
+
+  // ---- Safari's rim -------------------------------------------------------
+  // Safari tints any toolbar icon it judges grayscale: it keeps only the alpha
+  // and paints it gray, or the accent colour while FSB is active on the page. A
+  // pixel counts as coloured when its channel spread is at least 25/255, and the
+  // icon keeps its colours when 3% of its visible pixels are. Both tiles are
+  // black and white, so on Safari the tile's outermost CSS pixel, the ring the
+  // white tile draws its hairline in, carries a 16% wash of FSB orange: #291600
+  // on the black tile, #d4c2ab over the white tile's hairline. The ring is about
+  // a fifth of the icon, and each of its pixels has a spread of about 41. It is
+  // drawn with the plate (drawTileEdge), so no state fades it and the motions
+  // paint over it. The tile, the lettering and every motion stay exactly what
+  // Chrome draws. scripts/generate-safari-toolbar-icons.mjs gives the static
+  // icons the same rim.
+  var tintedToolbar = globalThis.FsbPlatform?.caps?.tintsGrayscaleToolbarIcon === true;
+  var TOOLBAR_RIM = tintedToolbar ? 'rgba(255, 140, 0, 0.16)' : null;
+
+  // ---- Safari's inactive icon ---------------------------------------------
+  // On a tab FSB cannot act on (the Start Page, an empty new tab, about:, a site
+  // the user has not allowed), Safari greys the icon out: it fills the icon's
+  // silhouette with the label colour, and draws the icon's own luminance back
+  // over it only when the icon's average luminance (Rec.709, over a 4x4
+  // reduction) is above 0.1. The black tile is 0.050, so it showed as a plain
+  // white square, or a plain black one in light appearance. The white tile is
+  // 0.92 and keeps its letters. So while the focused tab is one FSB cannot act
+  // on, the black tile gives way to its lifted twin (TILES.lifted, 0.138),
+  // which Safari shows as a gray tile with white letters. Tabs FSB can act on
+  // keep the black tile. The icon is global, so it follows the focused window
+  // (refreshPageAccess). Chrome draws its icon in colour everywhere and tracks
+  // nothing.
+  var tracksPageAccess = tintedToolbar && typeof chrome !== 'undefined' && !!chrome
+    && !!chrome.tabs && typeof chrome.tabs.query === 'function'
+    && !!chrome.runtime && typeof chrome.runtime.getURL === 'function';
 
   // Normalized fade width expressed within the bead's own 0..1 span.
   var FADE_SPAN = FADE_FRACTION / BEAD_FRACTION;
@@ -204,8 +253,8 @@
   var animatedBuilds = Object.create(null); // 'tile:state' -> in-flight build promise
   var staticFrames = Object.create(null);   // tile -> { key -> frame record }
   var canonicalFrameBuckets = Object.create(null); // pixel hash -> frame records
-  var glyphCaches = Object.create(null);    // tile -> decoded bitmaps, shared by builds
-  var glyphBuilds = Object.create(null);    // tile -> in-flight decode
+  var glyphCaches = Object.create(null);    // artwork -> decoded bitmaps, shared by builds and tiles
+  var glyphBuilds = Object.create(null);    // artwork -> in-flight decode
   var emitFailureLogged = false;
 
   // The toolbar icon is global but the things it reports are not: several tabs
@@ -228,8 +277,13 @@
   var animationsEnabled = true;
   var tile = 'dark';                  // the tile on screen
   var wantedTile = 'dark';            // the latest tile asked for; ahead of `tile` while it builds
-  var tileExplicit = false;           // a switch arrived, so the stored value read at init is stale
+  var themeTile = 'dark';             // the tile FSB's theme resolves to, 'dark' or 'light'
+  var themeExplicit = false;          // a theme switch arrived, so the stored value read at init is stale
+  var pageAccess = true;              // FSB can act on the focused tab; only Safari's tracking clears it
+  var accessCalls = 0;                // refreshPageAccess calls; only the latest applies
+  var accessPending = null;           // the latest access read, while it runs
   var preferenceListenerArmed = false;
+  var syncCalls = 0;                  // syncPreferences calls; only the latest applies
   var startTime = 0;
   var timerId = null;
   // chrome.action.setIcon is asynchronous. Keep one browser-process update in
@@ -424,18 +478,41 @@
     ctx.rect(inset, inset, span, span);
   }
 
+  // The lifted tile's floor: every channel raised to look.floor, drawn right
+  // after the glyph. 'lighten' keeps the larger of the two values, so the black
+  // plate becomes the floor while the white lettering, its anti-aliased edges
+  // and the breathe's glow stay as drawn, and the rim and the motions paint over
+  // it as they paint over the plate. Probed like the blur filter: an engine that
+  // ignored 'lighten' would paint the floor over the mark, so it then draws
+  // nothing and the tile stays black. The black and white tiles have no floor.
+  function drawTileFloor(ctx, size, look) {
+    if (!look.floor) return;
+    ctx.globalCompositeOperation = 'lighten';
+    if (ctx.globalCompositeOperation === 'lighten') {
+      ctx.fillStyle = look.floor;
+      ctx.fillRect(0, 0, size, size);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
   // The white tile's hairline, inset by half its width so its outside edge is
-  // the tile's own rounded edge. It belongs to the plate: drawn right after the
-  // glyph, so the orbit, sweep and ring paint over it and the breathe never
-  // fades it. The path is closed and smooth, so cap and join never show; leaving
-  // them alone keeps the motion strokes that follow identical on either tile.
+  // the tile's own rounded edge, and on Safari the rim (TOOLBAR_RIM) over the
+  // same ring, on every tile. Both belong to the plate: drawn right after the
+  // glyph and the lifted tile's floor, so the orbit, sweep and ring paint over
+  // them and the breathe never fades them. The path is closed and smooth, so cap
+  // and join never show; leaving them alone keeps the motion strokes that follow
+  // identical on every tile.
   function drawTileEdge(ctx, size, look) {
-    if (!look.edge) return;
+    if (!look.edge && !TOOLBAR_RIM) return;
     var width = Math.max(EDGE_W_MIN, Math.round(EDGE_W_RATIO * size));
     ctx.lineWidth = width;
-    ctx.strokeStyle = look.edge;
-    tilePath(ctx, size, width / 2);
-    ctx.stroke();
+    var strokes = [look.edge, TOOLBAR_RIM];
+    for (var i = 0; i < strokes.length; i++) {
+      if (!strokes[i]) continue;
+      ctx.strokeStyle = strokes[i];
+      tilePath(ctx, size, width / 2);
+      ctx.stroke();
+    }
   }
 
   // The orbit's centreline: the tile's outline inset by half the stroke, so the
@@ -676,8 +753,10 @@
   // Renders one frame at every shipped size, each from its own source bitmap.
   // The only background is the artwork's own tile, rebuilt as a square under it
   // (drawGlyph). A service worker cannot read the toolbar theme, so the tile is
-  // black unless FSB's own theme is set to Light (TILES); the white tile also gets
-  // its edge (drawTileEdge). The last step cuts each frame with the artwork's
+  // the one FSB's own theme resolves to (TILES), or on Safari the black tile's
+  // lifted twin, floored right after the mark (drawTileFloor). The white tile
+  // also gets its edge, and on Safari every tile gets the rim that keeps it in
+  // colour (drawTileEdge). The last step cuts each frame with the artwork's
   // alpha, so its rounded corners are pixel-for-pixel the static icon's in every
   // state.
   //
@@ -693,6 +772,7 @@
       var progress = spec.progress || 0;
       ctx.clearRect(0, 0, size, size);
       drawGlyph(ctx, size, bitmaps[size], spec, look);
+      drawTileFloor(ctx, size, look);
       drawTileEdge(ctx, size, look);
       if (spec.form === 'orbit') strokeOrbit(ctx, size, spec.palette, progress);
       else if (spec.form === 'sweep') drawSweep(ctx, size, spec.palette, progress, look);
@@ -805,9 +885,10 @@
 
   // One bitmap per output size. createImageBitmap rejects SVG sources in a
   // worker, so PNG is the only viable base image here. A partial failure closes
-  // whatever already decoded rather than stranding it.
-  async function loadGlyphs(name) {
-    var paths = TILES[name].glyphs;
+  // whatever already decoded rather than stranding it. `art` is a tile's art
+  // key, the tile whose glyphs it draws from.
+  async function loadGlyphs(art) {
+    var paths = TILES[art].glyphs;
     var bitmaps = {};
     try {
       for (var i = 0; i < SIZES.length; i++) {
@@ -823,22 +904,22 @@
     return bitmaps;
   }
 
-  // Decoded once per worker and tile, and kept. Every state's build used to
+  // Decoded once per worker and artwork, and kept. Every state's build used to
   // re-fetch and re-decode both PNGs, so a session that touched all four states
   // paid the I/O and the decode four times over. The bitmaps are small; the
-  // decode is not.
-  function ensureGlyphs(name) {
-    if (glyphCaches[name]) return Promise.resolve(glyphCaches[name]);
-    if (glyphBuilds[name]) return glyphBuilds[name];
-    var build = loadGlyphs(name).then(function (bitmaps) {
-      glyphCaches[name] = bitmaps;
-      delete glyphBuilds[name];
+  // decode is not. The black tile and its lifted twin share one decode.
+  function ensureGlyphs(art) {
+    if (glyphCaches[art]) return Promise.resolve(glyphCaches[art]);
+    if (glyphBuilds[art]) return glyphBuilds[art];
+    var build = loadGlyphs(art).then(function (bitmaps) {
+      glyphCaches[art] = bitmaps;
+      delete glyphBuilds[art];
       return bitmaps;
     }, function (e) {
-      delete glyphBuilds[name];
+      delete glyphBuilds[art];
       throw e;
     });
-    glyphBuilds[name] = build;
+    glyphBuilds[art] = build;
     return build;
   }
 
@@ -847,8 +928,8 @@
   // The set is published whole, so a tile's resting frames are all there or
   // none are.
   async function buildStaticCache(name) {
-    var bitmaps = await ensureGlyphs(name);
     var look = TILES[name];
+    var bitmaps = await ensureGlyphs(look.art);
     var frames = Object.create(null);
     // Idle is the bare glyph: no form, so nothing is drawn over the artwork.
     frames['idle'] = renderFrame(bitmaps, {}, look);
@@ -875,8 +956,8 @@
     if (animatedFrames[key]) return Promise.resolve(animatedFrames[key]);
     if (animatedBuilds[key]) return animatedBuilds[key];
     var build = (async function () {
-      var bitmaps = await ensureGlyphs(name);
       var look = TILES[name];
+      var bitmaps = await ensureGlyphs(look.art);
       var count = Math.round(STATES[state].duration / FRAME_INTERVAL_MS);
       var frames = new Array(count);
       for (var f = 0; f < count; f++) {
@@ -1139,20 +1220,46 @@
     }
   }
 
-  // Only an explicit Light choice moves the icon to the white tile.
-  function tileFor(preference) {
-    return preference === 'light' ? 'light' : 'dark';
+  // The tile for the stored choice and what an FSB page resolved it to. An
+  // explicit Light or Dark decides on its own; System takes the resolved theme,
+  // which is how it follows the OS. Anything else, and System before any page
+  // has resolved it, keeps the black tile.
+  function tileFor(preference, effective) {
+    if (preference === 'light' || preference === 'dark') return preference;
+    if (preference === 'system' && (effective === 'light' || effective === 'dark')) return effective;
+    return 'dark';
+  }
+
+  // The stored theme record, or null when storage cannot be read.
+  async function readThemeRecord() {
+    try {
+      var area = chrome.storage && chrome.storage.local;
+      if (!area || typeof area.get !== 'function') return null;
+      return (await area.get([THEME_KEY, EFFECTIVE_KEY])) || {};
+    } catch (_e) {
+      return null;
+    }
   }
 
   async function readTile() {
-    try {
-      var area = chrome.storage && chrome.storage.local;
-      if (!area || typeof area.get !== 'function') return 'dark';
-      var stored = await area.get(THEME_KEY);
-      return tileFor(stored && stored[THEME_KEY]);
-    } catch (_e) {
-      return 'dark';
-    }
+    var stored = await readThemeRecord();
+    return tileFor(stored && stored[THEME_KEY], stored && stored[EFFECTIVE_KEY]);
+  }
+
+  // Applies the stored theme and animation choice. The pages ask for it through
+  // background.js ('fsbToolbarThemeChanged') each time they copy the theme,
+  // because a storage event alone did not move the icon on Safari, and a message
+  // also wakes a sleeping worker. Storage holds the truth, so this reads it
+  // rather than trusting a change record, and only the latest call applies what
+  // it read: a quick Light, Dark, Light lands on Light. A failed read changes
+  // nothing.
+  function syncPreferences() {
+    var call = ++syncCalls;
+    return Promise.all([readThemeRecord(), readAnimationsEnabled()]).then(function (read) {
+      if (call !== syncCalls || !read[0]) return;
+      setAnimationsEnabled(read[1]);
+      setThemeTile(tileFor(read[0][THEME_KEY], read[0][EFFECTIVE_KEY]));
+    }, function () { /* the icon is presentation-only */ });
   }
 
   function armPreferenceListener() {
@@ -1161,12 +1268,98 @@
       var changed = chrome.storage && chrome.storage.onChanged;
       if (!changed || typeof changed.addListener !== 'function') return;
       changed.addListener(function (changes, area) {
-        if (area !== 'local' || !changes) return;
+        // WebKit has shipped storage events with no areaName for storage.local
+        // writes (bugs 281644, 290336), so only another named area is ignored.
+        if (!changes || (area && area !== 'local')) return;
         if (changes[ANIMATIONS_KEY]) setAnimationsEnabled(changes[ANIMATIONS_KEY].newValue !== false);
-        if (changes[THEME_KEY]) setTile(tileFor(changes[THEME_KEY].newValue));
+        if (changes[THEME_KEY] || changes[EFFECTIVE_KEY]) syncPreferences();
       });
       preferenceListenerArmed = true;
     } catch (_e) { /* preference synchronization is best-effort */ }
+  }
+
+  // ---- Page access (Safari) -----------------------------------------------
+
+  // Whether FSB can act on a tab at `url`, as Safari decides when it greys the
+  // icon out (hasPermissionToAccessURL:inTab:). No URL is the Start Page or an
+  // empty new tab. FSB's own pages are its own. Nothing but http and https is in
+  // reach. A website counts once the user has allowed FSB on it. When that
+  // cannot be told, FSB counts as able to act, which keeps the black tile.
+  async function canActOn(url) {
+    if (typeof url !== 'string' || !url) return false;
+    var own = chrome.runtime.getURL('');
+    if (own && url.indexOf(own) === 0) return true;
+    var page;
+    try { page = new URL(url); } catch (_e) { return false; }
+    if (page.protocol !== 'http:' && page.protocol !== 'https:') return false;
+    var permissions = chrome.permissions;
+    if (!permissions || typeof permissions.contains !== 'function') return true;
+    try {
+      // A match pattern takes no port, so the host alone names the site.
+      return (await permissions.contains({ origins: [page.protocol + '//' + page.hostname + '/*'] })) !== false;
+    } catch (_e) {
+      return true;
+    }
+  }
+
+  // The focused tab's verdict, or null when there is no tab to judge. A focus
+  // event names its window; anything else asks after the window the user last
+  // focused, which an agent working in a window behind it does not change.
+  async function readPageAccess(windowId) {
+    var query = typeof windowId === 'number'
+      ? { active: true, windowId: windowId }
+      : { active: true, lastFocusedWindow: true };
+    var tabs = await chrome.tabs.query(query);
+    var tab = Array.isArray(tabs) ? tabs[0] : null;
+    return tab ? canActOn(tab.url) : null;
+  }
+
+  // Reads the focused tab and shows the tile it calls for. Only the latest call
+  // applies what it read, so a quick run of tab switches lands on the last one,
+  // and a failed read, or no tab, keeps the tile on screen. init waits for the
+  // read in flight (accessPending), so a worker woken on a new tab paints the
+  // lifted tile with its first frame.
+  function refreshPageAccess(windowId) {
+    if (!tracksPageAccess || unavailable) return Promise.resolve();
+    var call = ++accessCalls;
+    var read = readPageAccess(windowId).then(function (canAct) {
+      if (call === accessCalls && typeof canAct === 'boolean') setPageAccess(canAct);
+    }, function () { /* the icon is presentation-only */ }).then(function () {
+      if (accessPending === read) accessPending = null;
+    });
+    accessPending = read;
+    return read;
+  }
+
+  // Registered while the module loads, the first time the worker runs, so that
+  // Safari wakes the worker for each of these events. A missing event is
+  // skipped rather than failing the rest.
+  function armPageAccess() {
+    var listen = function (event, fn) {
+      try {
+        if (event && typeof event.addListener === 'function') event.addListener(fn);
+      } catch (_e) { /* tracking is best-effort */ }
+    };
+    listen(chrome.tabs.onActivated, function () { refreshPageAccess(); });
+    listen(chrome.tabs.onUpdated, function (_tabId, change, tab) {
+      if (!change || (change.url === undefined && change.status === undefined)) return;
+      if (tab && tab.active === false) return;
+      refreshPageAccess();
+    });
+    var windows = chrome.windows;
+    if (windows) {
+      var none = typeof windows.WINDOW_ID_NONE === 'number' ? windows.WINDOW_ID_NONE : -1;
+      listen(windows.onFocusChanged, function (windowId) {
+        // Focus left Safari; the window that gets it next reports itself.
+        if (typeof windowId !== 'number' || windowId === none) return;
+        refreshPageAccess(windowId);
+      });
+    }
+    var permissions = chrome.permissions;
+    if (permissions) {
+      listen(permissions.onAdded, function () { refreshPageAccess(); });
+      listen(permissions.onRemoved, function () { refreshPageAccess(); });
+    }
   }
 
   // Tab ids are stable within a browser session, which is exactly the scope of
@@ -1324,27 +1517,54 @@
     applyResolved();
   }
 
+  // The tile the icon should show: the theme's, except that on Safari the black
+  // tile gives way to its lifted twin while FSB cannot act on the focused tab.
+  // The white tile keeps its letters on such a tab, so it has no twin.
+  function screenTile() {
+    return themeTile === 'dark' && pageAccess === false ? 'lifted' : themeTile;
+  }
+
+  function setThemeTile(next) {
+    themeTile = next;
+    themeExplicit = true;
+    showTile(screenTile(), false);
+  }
+
+  function setPageAccess(canAct) {
+    if (pageAccess === canAct) return;
+    pageAccess = canAct;
+    showTile(screenTile(), true);
+  }
+
   // A switch renders the new tile's resting frames before showing anything, so
   // the icon never goes blank, and lands only if it is still the one wanted: a
-  // quick Light, Dark, Light lands on whichever came last. A running animation
-  // restarts its cycle on the new tile; the restart reaches the status pill with
-  // the new start time, so the two stay in step.
-  function setTile(next) {
+  // quick Light, Dark, Light lands on whichever came last. On a theme switch a
+  // running animation restarts its cycle on the new tile; the restart reaches the
+  // status pill with the new start time, so the two stay in step. A page-access
+  // swap (keepClock) comes with every tab switch, so it renders the running
+  // state's frames on the new tile too, then carries on from the same clock:
+  // neither the icon nor the pill starts its cycle over.
+  function showTile(next, keepClock) {
     wantedTile = next;
-    tileExplicit = true;
     if (!ready || unavailable) {
       // init renders whichever tile is current when it gets there.
       tile = next;
       return;
     }
     if (tile === next) return;
+    var running = keepClock && animating && resolved ? resolved : null;
     var rendered = staticFrames[next] ? Promise.resolve() : buildStaticCache(next);
+    if (running) rendered = rendered.then(function () { return ensureAnimatedFrames(running, next); });
     rendered.then(function () {
       if (wantedTile !== next || tile === next) return;
       tile = next;
       if (animating && resolved) {
-        stopLoop();
-        playFrames(resolved);
+        if (resolved === running && startTime && framesFor(resolved)) {
+          startLoop();
+        } else {
+          stopLoop();
+          playFrames(resolved);
+        }
       } else {
         emit(staticFrame());
       }
@@ -1384,6 +1604,8 @@
         console.error('[FSB] action icon: canvas or chrome.action missing, staying on the manifest icon');
         return;
       }
+      // On Safari, read the focused tab alongside the stored choices below.
+      refreshPageAccess();
       if (options && typeof options.hasLiveSession === 'function') {
         liveSessionProbe = options.hasLiveSession;
       }
@@ -1391,7 +1613,12 @@
       armPreferenceListener();
       var storedTile = await readTile();
       // A switch that arrived during the read is newer than what it returned.
-      if (!tileExplicit) tile = wantedTile = storedTile;
+      if (!themeExplicit) themeTile = storedTile;
+      // The focused tab's verdict comes first, so a worker woken on a new tab
+      // paints the lifted tile rather than the black one. Nothing waits here on
+      // Chrome, which reads no tab.
+      while (accessPending) await accessPending;
+      tile = wantedTile = screenTile();
       if (!(await buildRestingFrames())) return;
       var intent = await readIntent();
       if (intent) {
@@ -1426,7 +1653,9 @@
         }
       }
       // A switch during the reads above can leave the tile on screen without its
-      // resting frames; render them before going ready.
+      // resting frames; render them before going ready, once any tab read that
+      // a waking event started has said which tile that is.
+      while (accessPending) await accessPending;
       if (!staticFrames[tile] && !(await buildRestingFrames())) return;
       ready = true;
       preReadyClaimKeys = null;
@@ -1622,6 +1851,10 @@
     motionTabsSent = sent;
   }
 
+  // Safari wakes the worker only for events whose listeners were added while it
+  // first ran, so page-access tracking is armed here, as the module loads.
+  if (tracksPageAccess) armPageAccess();
+
   globalThis.fsbActionIcon = Object.freeze({
     init: init,
     noteActivity: noteActivity,
@@ -1630,6 +1863,7 @@
     setWatching: setWatching,
     setAsking: setAsking,
     setAnimationsEnabled: setAnimationsEnabled,
+    syncPreferences: syncPreferences,
     dropTab: dropTab,
     repair: repair,
     getMotion: getMotion,

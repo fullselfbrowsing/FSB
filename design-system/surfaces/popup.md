@@ -28,7 +28,7 @@ The popup uses the product palette ([0002](../decisions/0002-three-palettes-one-
   - `.message.partial-result` is `#fffbeb` with a `--fsb-warning` rule;
   - `.retry-btn` reads `--fsb-primary` with `--fsb-on-primary` text.
 - **Type** matches the side panel: the system stack on `body`, a 16px/700 `.brand-row h1`, an 11px uppercase `.status-text` and 14px `.message` ([typography.md](../foundations/typography.md)).
-- **Icons.** Font Awesome loads from cdnjs through the `<link>` in the popup.html head ([iconography.md](../foundations/iconography.md)).
+- **Icons.** Font Awesome loads from the vendored copy in `extension/assets/vendor/fontawesome` through the `<link>` in the popup.html head ([iconography.md](../foundations/iconography.md)).
 
 ## Anatomy
 
@@ -54,7 +54,7 @@ The popup uses the product palette ([0002](../decisions/0002-three-palettes-one-
   - Only the popup replaces its header this way.
 - **Pinned.** `togglePinWindow()` flips the `windowMode` storage key between `popup` and `pinned`. Pinning opens a new 400×600 window and closes the current one; unpinning posts `shell_switched_popup`. On load in pinned mode, `checkWindowMode()` adds `#pinBtn.pinned`, which rotates the thumbtack 45°, and posts `shell_persistent`.
 - **Short windows.** `@media (max-height: 500px)` tightens the header, message and composer padding.
-- **Theme.** `applyTheme()` is the side panel's: `localStorage` key `fsb-theme` (`system`, `dark` or `light`) resolved by `resolveEffectiveTheme()` into `data-theme` on `<html>`. It follows `storage` events and `prefers-color-scheme` changes. Each run also calls `mirrorThemePreference()`, which copies the preference to `chrome.storage.local` as `fsbThemePreference` for the toolbar icon; see the [side panel](side-panel.md#states).
+- **Theme.** `applyTheme()` is the side panel's: `localStorage` key `fsb-theme` (`system`, `dark` or `light`) resolved by `resolveEffectiveTheme()` into `data-theme` on `<html>`. It follows `storage` events and `prefers-color-scheme` changes. Each run also calls `mirrorThemePreference()`, which copies the preference and the theme it resolves to (`fsbThemePreference`, `fsbThemeEffective`) to `chrome.storage.local` for the toolbar icon and sends `fsbToolbarThemeChanged`; see the [side panel](side-panel.md#states).
 
 ## Motion
 
@@ -104,7 +104,7 @@ No test hashes popup.html or popup.css. Edits are cheap, but the token block mus
 | [extension-ui-locale.test.js](../../tests/extension-ui-locale.test.js) | popup.html static text matches the English catalog; no inline `<script>` | yes |
 | [agent-sunset-control-panel.test.js](../../tests/agent-sunset-control-panel.test.js) | no supplementary-plane characters (emoji) and no `/agent` command code in popup.js | yes |
 | [onboarding-first-run.test.js](../../tests/onboarding-first-run.test.js) | onboarding keeps the `ui/popup.html` fallback URL | no |
-| [action-icon-behavior.test.js](../../tests/action-icon-behavior.test.js) | the body of `function mirrorThemePreference(` in popup.js includes `chrome.storage.local.set({ fsbThemePreference: preference })`, and `function applyTheme()` calls `mirrorThemePreference(preference);` | yes |
+| [action-icon-behavior.test.js](../../tests/action-icon-behavior.test.js) | the body of `function mirrorThemePreference(` in popup.js sets `fsbThemePreference: preference,` and `fsbThemeEffective: resolveEffectiveTheme(preference)`, then sends `{ action: 'fsbToolbarThemeChanged' }`; `function applyTheme()` calls `mirrorThemePreference(preference);`, and a `prefers-color-scheme` change re-runs `applyTheme` | yes |
 
 [`check-style-literals.mjs`](../../scripts/check-style-literals.mjs) also counts popup.css's raw colours and its page-local dark tokens.
 

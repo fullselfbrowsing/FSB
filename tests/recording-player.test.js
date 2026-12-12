@@ -38,9 +38,12 @@ function pageHandler(name, context) {
 test('loads locale, store, player kit, previews and metadata before the page script', () => {
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
   assert.deepEqual(scripts.map((m) => (m[1].match(/src="([^"]+)"/) || [])[1]), [
+    // The adapter tells recording-preview.js whether this page draws its own posters (Safari).
+    '../utils/platform-adapter.js',
     '../utils/ui-locale.js',
     '../utils/page-recording-store.js',
     '../dist/ui/recording-player-kit.js',
+    '../utils/recording-poster-render.js',
     'recording-preview.js',
     'recording-player-lib.js',
     'recording-player-overlays.js',
@@ -345,7 +348,8 @@ test('nearby rows load persisted posters independently and retain decoded images
 });
 
 test('background capture and both thumbnail surfaces share one pending job per recording', async () => {
-  const source = read('extension/offscreen/recording-poster.js');
+  // The offscreen listener runs the renderer it shares with Safari pages.
+  const source = read('extension/utils/recording-poster-render.js') + '\n' + read('extension/offscreen/recording-poster.js');
   let receive, release;
   const reads = [];
   const frames = [];
@@ -374,6 +378,142 @@ test('background capture and both thumbnail surfaces share one pending job per r
   assert.deepEqual(frames, ['missing'], 'only a cache miss reads a saved snapshot');
   assert.equal(await request('missing'), false, 'a live recording can retry after its next batch');
   assert.deepEqual(frames, ['missing', 'missing']);
+});
+
+test('Safari pages draw missing posters themselves and drop a render for a removed card', async () => {
+  let intersect;
+  let finishLate;
+  const renders = [];
+  const messages = [];
+  const options = [];
+  const drawn = { tag: 'canvas' };
+  const context = vm.createContext({
+    IntersectionObserver: class {
+      constructor(callback) { intersect = callback; }
+      observe() {}
+      unobserve() {}
+    },
+    FsbPlatform: { caps: { offscreen: false } },
+    FsbRecordingPosterRender: { create(opts) {
+      options.push(opts);
+      return { async render(id) {
+        renders.push(id);
+        if (id === 'drawn') return { canvas: drawn };
+        if (id === 'saved') return { blob: new Blob(['png']) };
+        if (id === 'late') return new Promise(resolve => { finishLate = () => resolve({ canvas: { tag: 'late' } }); });
+        return null;
+      } };
+    } },
+    chrome: { runtime: { async sendMessage(message) { messages.push(message); return false; } } },
+    URL: { createObjectURL: () => 'blob:poster', revokeObjectURL() {} },
+    document: { createElement: () => ({ decode: async () => {} }) }
+  });
+  vm.runInContext(previewJs, context);
+  const store = { async getPoster() { return null; } };
+  const controller = context.FsbRecordingPreview.create({ store });
+  assert.equal(options[0].store, store);
+  assert.equal(options[0].hideStage, true, 'a visible page keeps its drawing stage out of view');
+  function card(id) {
+    const classes = new Set();
+    return { id, classes, poster: { classList: { add: name => classes.add(name), remove: name => classes.delete(name) } }, mirror: {
+      setAttribute() {}, replaceChildren(node) { this.image = node; }
+    } };
+  }
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const show = (c, visible = true) => intersect([{ target: c.poster, isIntersecting: visible }]);
+  const cards = ['drawn', 'saved', 'late', 'empty'].map(card);
+  cards.forEach(controller.observe);
+  cards.forEach(c => show(c));
+  await settle();
+  const [canvasCard, savedCard, late, empty] = cards;
+  assert.equal(canvasCard.mirror.image, drawn, 'a canvas Safari will not save is shown as it is');
+  assert.equal(canvasCard.classes.has('has-preview'), true);
+  assert.equal(savedCard.classes.has('has-preview'), true, 'a saved poster takes the image path');
+  assert.equal(savedCard.mirror.image.src, 'blob:poster');
+  assert.equal(empty.classes.size, 0, 'a recording with no snapshot yet stays blank');
+  show(canvasCard, false);
+  show(canvasCard);
+  await settle();
+  assert.deepEqual(renders.filter(id => id === 'drawn'), ['drawn'], 'a shown canvas is not drawn again');
+  controller.unobserve(late);
+  finishLate();
+  await settle();
+  assert.equal(late.mirror.image, undefined, 'a late render does not attach to a removed card');
+  assert.equal(late.classes.size, 0);
+  controller.unobserve(canvasCard);
+  assert.equal(canvasCard.mirror.image, undefined);
+  const reopened = card('drawn');
+  controller.observe(reopened);
+  show(reopened);
+  await settle();
+  assert.equal(reopened.mirror.image, drawn);
+  assert.deepEqual(messages, [], 'Safari never asks the worker, which has no offscreen document');
+});
+
+test('the shared renderer saves a readable poster and shows a tainted one from a kept canvas', async () => {
+  const source = read('extension/utils/recording-poster-render.js');
+  function harness({ tainted }) {
+    const frames = [];
+    const saved = [];
+    const canvases = [];
+    const stages = [];
+    const iframe = {
+      contentDocument: { documentElement: {}, getAnimations: () => [] },
+      contentWindow: { innerWidth: 1280, innerHeight: 720, scrollX: 0, scrollY: 0, scrollTo() {} }
+    };
+    const context = vm.createContext({
+      setTimeout, clearTimeout, Blob,
+      chrome: { runtime: { getURL: rel => 'ext://' + rel } },
+      Image: class { async decode() {} },
+      XMLSerializer: class { serializeToString() { return '<html></html>'; } },
+      FsbRecordingPlayerKit: { createPlayer: () => ({ async seek() {}, destroy() {} }) },
+      document: {
+        body: { append(node) { stages.push(node); } },
+        createElement(tag) {
+          if (tag !== 'canvas') return { tag, style: {}, setAttribute() {}, remove() {}, querySelector: () => iframe };
+          const canvas = {
+            width: 0, height: 0, sources: [],
+            getContext: () => ({ fillRect() {}, drawImage(src) { canvas.sources.push(src); } }),
+            toBlob(done, type) {
+              if (tainted) throw Object.assign(new Error('The operation is insecure.'), { name: 'SecurityError' });
+              done(new Blob(['poster'], { type }));
+            }
+          };
+          canvases.push(canvas);
+          return canvas;
+        }
+      }
+    });
+    vm.runInContext(source, context);
+    const store = {
+      async getPoster(id) { return saved.find(entry => entry.id === id)?.blob || null; },
+      async readPreviewFrame(id) { frames.push(id); return { event: { payload: {} } }; },
+      async savePoster(id, blob) { saved.push({ id, blob }); return true; }
+    };
+    return { renderer: context.FsbRecordingPosterRender.create({ store, hideStage: true }), frames, saved, canvases, stages };
+  }
+
+  const readable = harness({ tainted: false });
+  const first = await readable.renderer.render('r1');
+  assert.ok(first.blob, 'a readable canvas comes back as a stored poster');
+  assert.equal(readable.saved.length, 1);
+  assert.equal(readable.stages[0].style.visibility, 'hidden', 'the stage stays out of view in a page');
+  assert.equal(readable.stages[0].inert, true);
+  assert.equal(await readable.renderer.prepare('r1'), true, 'the offscreen contract still reports a stored poster');
+  assert.deepEqual(readable.frames, ['r1'], 'a stored poster is never drawn twice');
+
+  const tainted = harness({ tainted: true });
+  const shown = await tainted.renderer.render('r1');
+  assert.ok(shown.canvas, 'a tainted canvas is shown instead');
+  assert.deepEqual(tainted.saved, [], 'nothing is stored when Safari refuses to read the canvas back');
+  const again = await tainted.renderer.render('r1');
+  assert.notEqual(again.canvas, shown.canvas, 'each card gets its own copy');
+  assert.equal(again.canvas.sources[0], shown.canvas.sources[0], 'both copy the kept drawing');
+  assert.deepEqual(tainted.frames, ['r1'], 'a kept canvas is not drawn again');
+  assert.equal(await tainted.renderer.prepare('r2'), false, 'the offscreen contract reports nothing stored');
+  for (let i = 0; i < 40; i++) await tainted.renderer.render('fill' + i);
+  await tainted.renderer.render('r1');
+  assert.equal(tainted.frames.filter(id => id === 'r1').length, 2, 'the oldest kept canvas is let go');
 });
 
 test('replay starts only when autoplay=1 and the initial frame is ready', async () => {

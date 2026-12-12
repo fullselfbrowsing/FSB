@@ -3223,59 +3223,71 @@ async function runLegacyRelayStaysWhenTheDefaultMoves(WebSocketBridge) {
   });
 }
 
-async function runPairingClosesTheOtherBrowser(WebSocketBridge, auth) {
-  await withTempHome('bridge-pair-closes-other', async (home) => {
+// Regression: Chromium pairing must not evict Safari or cancel its work.
+async function runPairingKeepsSafari(WebSocketBridge, auth) {
+  await withTempHome('bridge-pair-keeps-safari', async (home) => {
     const port = await getFreePort();
     const authPath = auth.getBridgeAuthPath(home);
     const pairingCode = auth.formatPairingCode(auth.rotateBridgeSessionSecret(authPath, 30_000));
-    const hub = new WebSocketBridge({
-      port,
-      host: '127.0.0.1',
-      instanceId: 'pair-closes-other-hub',
-      handshakeTimeoutMs: 100,
-    });
-    const relay = new WebSocketBridge({
-      port,
-      host: '127.0.0.1',
-      instanceId: 'pair-closes-other-relay',
-      handshakeTimeoutMs: 100,
-    });
+    const options = { port, host: '127.0.0.1', handshakeTimeoutMs: 100, extensionIdentifyTimeoutMs: 200 };
+    const hub = new WebSocketBridge({ ...options, instanceId: 'pair-keeps-safari-hub' });
+    const relay = new WebSocketBridge({ ...options, instanceId: 'pair-keeps-safari-relay' });
     const resources = { sockets: [], bridges: [hub, relay] };
     try {
       await hub.connect();
       await relay.connect();
-      const safari = await attachBrowser(port, MULTI_SAFARI_ORIGIN);
+      let safari = await attachBrowser(port, MULTI_SAFARI_ORIGIN);
       resources.sockets.push(safari.socket);
-      await waitFor(() => browserKeys(hub) === SAFARI_KEY, 'safari attaches unpaired while nothing is pinned');
-      const pending = hub.sendAndWait({ type: 'mcp:read-page', payload: {}, browser: SAFARI_KEY });
-      let pendingError = null;
-      pending.catch((caught) => { pendingError = caught; });
-
-      const safariClosed = waitForSocketClose(safari.socket, 1500);
-      safariClosed.catch(() => {});
+      await waitFor(() => browserKeys(hub) === SAFARI_KEY, 'safari attaches before chrome pairs');
+      const pending = inFlight(hub.sendAndWait({ type: 'mcp:read-page', payload: {}, browser: SAFARI_KEY }));
+      await waitFor(() => safari.requests().length === 1, 'safari holds a request');
       const chrome = await attachBrowser(port, MULTI_CHROME_ORIGIN, { pairingCode });
       resources.sockets.push(chrome.socket);
-      const close = await safariClosed;
-      assertEqual(close.code, 1008, 'pairing chrome closes the browser that attached before the pin');
-      await waitFor(() => browserKeys(hub) === CHROME_KEY, 'only the paired browser stays attached');
-      assertEqual(
-        auth.readBridgeAuthState(authPath).allowedExtensionOrigin,
-        MULTI_CHROME_ORIGIN,
-        'the pin is bound to the paired browser',
-      );
-      assertEqual(hub.topology.browsers[0].authorized, true, 'the roster marks it authorized');
-      await waitFor(() => pendingError !== null, 'a call the closed browser was holding fails');
-      assertEqual(pendingError.bridgeDisconnectReason, 'extension_origin_pin_mismatch', 'with the pin as its cause');
-      const refusal = hub.refusedBrowsers.find((entry) => entry.kind === 'safari');
-      assertEqual(refusal && refusal.reason, 'extension_origin_pin_mismatch', 'the hub remembers why safari is not attached');
-      await waitFor(
-        () => relay.topology.refusedBrowsers.some((entry) => entry.kind === 'safari'),
-        'and tells its relays',
-      );
+      await waitFor(() => browserKeys(relay) === BOTH_KEYS, 'hub and relay retain both browsers after pairing');
+      assertEqual(auth.readBridgeAuthState(authPath).allowedExtensionOrigin, MULTI_CHROME_ORIGIN, 'Chrome retains its pin');
+      assertEqual(hub.topology.browsers.find(entry => entry.key === CHROME_KEY).authorized, true, 'Chrome remains authorized');
+      assertEqual(hub.topology.browsers.find(entry => entry.key === SAFARI_KEY).authorized, false, 'Safari gains no pairing authority');
+      safari.answer(safari.requests()[0].id, { success: true, browser: 'safari' });
+      assertEqual((await pending).browser, 'safari', 'pairing does not interrupt Safari work');
+      assertEqual(hub.refusedBrowsers.length, 0, 'neither browser is refused');
 
-      const response = await rawUpgrade(port, [`Host: 127.0.0.1:${port}`, `Origin: ${MULTI_SAFARI_ORIGIN}`]);
-      assert(response.startsWith('HTTP/1.1 403'), 'a later safari upgrade is refused while the pin stands');
-      assertEqual(browserKeys(hub), CHROME_KEY, 'so the outcome is the same whichever browser came first');
+      const closed = waitForSocketClose(safari.socket, 1500);
+      safari.socket.close();
+      await closed;
+      await waitFor(() => browserKeys(hub) === CHROME_KEY, 'Safari disconnects');
+      safari = await attachBrowser(port, WAITING_SAFARI_ORIGIN);
+      resources.sockets.push(safari.socket);
+      await waitFor(() => browserKeys(relay) === BOTH_KEYS, 'Safari with a new origin reconnects beside paired Chrome');
+      assertEqual(hub.topology.browsers.find(entry => entry.key === CHROME_KEY).authorized, true, 'Safari reconnect leaves Chrome authorized');
+      const safariRequest = inFlight(relay.sendAndWait({ type: 'mcp:get-tabs', payload: {}, browser: SAFARI_KEY }));
+      await waitFor(() => safari.requests().length === 1, 'explicit Safari call reaches Safari beside paired Chrome');
+      safari.answer(safari.requests()[0].id, { success: true, browser: 'safari' });
+      assertEqual((await safariRequest).browser, 'safari', 'Safari reply returns to the requesting relay');
+      const messages = await sendExtRequest(safari.socket, 'unpaired-safari');
+      assertEqual(messages[0]?.error?.code, 'ext_unauthorized', 'Safari cannot use privileged agent requests');
+
+      const request = inFlight(relay.sendAndWait({ type: 'mcp:get-tabs', payload: {}, browser: CHROME_KEY }));
+      await waitFor(() => chrome.requests().length === 1, 'explicit Chrome call reaches Chrome');
+      chrome.answer(chrome.requests()[0].id, { success: true, browser: 'chrome' });
+      assertEqual((await request).browser, 'chrome', 'Chrome route remains usable');
+      const denied = await rawUpgrade(port, [`Host: 127.0.0.1:${port}`, 'Origin: chrome-extension://stranger']);
+      assert(denied.startsWith('HTTP/1.1 403'), 'another Chromium extension remains blocked');
+      await waitFor(() => browserKeys(hub) === CHROME_KEY, 'unauthorized reverse request closes only Safari');
+      const chromeClosed = waitForSocketClose(chrome.socket, 1500);
+      chrome.socket.close();
+      await chromeClosed;
+      await waitFor(() => browserKeys(hub) === '', 'both sockets close');
+      auth.resetBridgePairing(authPath, 31_000);
+      const waiting = await attachBrowser(port, MULTI_SAFARI_ORIGIN);
+      resources.sockets.push(waiting.socket);
+      assertEqual(browserKeys(hub), '', 'Safari is still identifying');
+      const paired = await attachProfile(port, INSTALL_A, {
+        pairingCode: auth.formatPairingCode(auth.readBridgeAuthState(authPath)),
+      });
+      resources.sockets.push(paired.socket);
+      await waitFor(() => hub.topology.browsers.some(entry => entry.key === KEY_A), 'Chrome pairs while Safari identifies');
+      await waitFor(() => browserKeys(relay) === [KEY_A, SAFARI_KEY].sort().join(','), 'waiting Safari attaches after Chrome binds its pin');
+
     } finally {
       await cleanup(resources);
     }
@@ -3301,11 +3313,11 @@ async function runPairingTurnsAwayAWaitingBrowser(WebSocketBridge, auth) {
     try {
       await hub.connect();
       await relay.connect();
-      const speaking = await attachBrowser(port, MULTI_SAFARI_ORIGIN);
-      const silent = await attachBrowser(port, WAITING_SAFARI_ORIGIN);
+      const speaking = await attachBrowser(port, 'chrome-extension://waiting-other-one');
+      const silent = await attachBrowser(port, 'chrome-extension://waiting-other-two');
       resources.sockets.push(speaking.socket, silent.socket);
       await sleep(30);
-      assertEqual(browserKeys(hub), '', 'neither safari has said which install it is, so neither is listed');
+      assertEqual(browserKeys(hub), '', 'neither untrusted Chromium extension has said which install it is, so neither is listed');
 
       const chrome = await attachProfile(port, INSTALL_A, { pairingCode });
       resources.sockets.push(chrome.socket);
@@ -3322,19 +3334,19 @@ async function runPairingTurnsAwayAWaitingBrowser(WebSocketBridge, auth) {
       silentClosed.catch(() => {});
       speaking.socket.send(JSON.stringify({
         type: 'mcp:extension-state',
-        extensionId: 'com.fullselfbrowsing.fsb.Extension (UNSIGNED)',
+        extensionId: 'waiting-other-one',
         extensionVersion: '0.9.95',
         installInstanceId: 'b3f6f5c2-9d0e-4f0b-8a53-0d3a2f1c9e77',
         normalWindowCount: 1,
         connectedAt: null,
       }));
-      assertEqual((await speakingClosed).code, 1008, 'a safari that says which install it is once the pin is bound is turned away');
+      assertEqual((await speakingClosed).code, 1008, 'an untrusted Chromium extension that says which install it is once the pin is bound is turned away');
       assertEqual((await silentClosed).code, 1008, 'and so is one that never says, once its wait is over');
       assertEqual(browserKeys(hub), KEY_A, 'only the paired browser is attached');
-      const refusal = hub.refusedBrowsers.find((entry) => entry.kind === 'safari');
+      const refusal = hub.refusedBrowsers.find((entry) => entry.extensionId === 'waiting-other-one');
       assertEqual(refusal && refusal.reason, 'extension_origin_pin_mismatch', 'with the pin as the reason');
       await waitFor(
-        () => relay.topology.refusedBrowsers.some((entry) => entry.kind === 'safari'
+        () => relay.topology.refusedBrowsers.some((entry) => entry.extensionId === 'waiting-other-one'
           && entry.reason === 'extension_origin_pin_mismatch'),
         'and its relays are told',
       );
@@ -3345,10 +3357,8 @@ async function runPairingTurnsAwayAWaitingBrowser(WebSocketBridge, auth) {
 }
 
 // A browser turned away by the pin is turned away only while that pin stands.
-// `pair --reset` runs in another process, and Safari connects with a new Origin
-// on every launch, so neither a reset nor a later Safari attaching clears the
-// refusal by itself. A session in that Safari must not go on being told to
-// release a pairing that no longer exists.
+// `pair --reset` runs in another process. Refusals must be refreshed even
+// without a reconnect, so clients never report a pin that no longer exists.
 async function runPinRefusalEndsWithThePin(WebSocketBridge, auth, routing) {
   await withTempHome('bridge-pin-refusal-ends', async (home) => {
     const port = await getFreePort();
@@ -3365,23 +3375,23 @@ async function runPinRefusalEndsWithThePin(WebSocketBridge, auth, routing) {
       await hub.connect();
       await relay.connect();
 
-      // One Safari launch, turned away by pairing chrome, and another extension
+      // One Chromium extension launch, turned away by pairing chrome, and another extension
       // ID refused at upgrade while the pin stands.
-      const firstLaunch = await attachBrowser(port, MULTI_SAFARI_ORIGIN);
+      const firstLaunch = await attachBrowser(port, 'chrome-extension://waiting-other-one');
       resources.sockets.push(firstLaunch.socket);
-      await waitFor(() => browserKeys(hub) === SAFARI_KEY, 'safari attaches while nothing is pinned');
+      await waitFor(() => browserKeys(hub) === 'chrome-legacy-waitingo', 'untrusted Chromium extension attaches while nothing is pinned');
       const firstClosed = waitForSocketClose(firstLaunch.socket, 1500);
       firstClosed.catch(() => {});
       const chrome = await attachBrowser(port, MULTI_CHROME_ORIGIN, { pairingCode });
       resources.sockets.push(chrome.socket);
-      assertEqual((await firstClosed).code, 1008, 'pairing chrome turns safari away');
+      assertEqual((await firstClosed).code, 1008, 'pairing chrome turns untrusted Chromium extension away');
       await waitFor(() => browserKeys(hub) === CHROME_KEY, 'only the paired browser stays attached');
       const otherUpgrade = await rawUpgrade(port, [`Host: 127.0.0.1:${port}`, `Origin: ${otherOrigin}`]);
       assert(otherUpgrade.startsWith('HTTP/1.1 403'), 'another extension id is refused at upgrade while the pin stands');
-      assert(pinRefusals(hub).some((entry) => entry.kind === 'safari'), 'safari is listed as refused for the pin');
+      assert(pinRefusals(hub).some((entry) => entry.extensionId === 'waiting-other-one'), 'untrusted Chromium extension is listed as refused for the pin');
       assert(pinRefusals(hub).some((entry) => entry.extensionId === 'pin-refusal-other'), 'and so is the other extension id');
 
-      // The pin moves to the other extension: its refusal is over, safari's is not.
+      // The pin moves to the other extension: its refusal is over, untrusted Chromium extension's is not.
       auth.resetBridgePairing(authPath, 31_000);
       auth.bindAllowedExtensionOrigin(otherOrigin, authPath);
       assertEqual(
@@ -3389,29 +3399,29 @@ async function runPinRefusalEndsWithThePin(WebSocketBridge, auth, routing) {
         false,
         'an extension the pin now names is no longer listed as refused for it',
       );
-      assert(pinRefusals(hub).some((entry) => entry.kind === 'safari'), 'safari, still outside the pin, still is');
+      assert(pinRefusals(hub).some((entry) => entry.extensionId === 'waiting-other-one'), 'untrusted Chromium extension, still outside the pin, still is');
 
       // Released: nothing is refused for a pin any more.
       auth.resetBridgePairing(authPath, 32_000);
       assertEqual(pinRefusals(hub).length, 0, 'with the pairing released no browser is listed as refused for it');
 
-      // Safari's next launch connects with a new Origin and attaches. The
-      // frame that tells relays so carries the refusals that still hold.
+      // Safari connects after the reset. Its relay state must not carry the
+      // stale refusals from either Chromium extension.
       const nextLaunch = await attachBrowser(port, WAITING_SAFARI_ORIGIN);
       resources.sockets.push(nextLaunch.socket);
-      await waitFor(() => browserKeys(relay) === BOTH_KEYS, 'relays see the next safari launch attached');
+      await waitFor(() => browserKeys(relay) === BOTH_KEYS, 'relays see Safari attached');
       assertEqual(relay.topology.refusedBrowsers.length, 0, 'and are told nothing is refused');
 
-      // A session working in that safari. Safari quits, and the session is told
+      // A session working in Safari. Safari quits, and the session is told
       // its browser is not connected, not to release a pairing.
       const scope = new routing.AgentScope({ environment: {} });
       const placed = routing.routeBrowserCall(relay, scope, { browser: 'safari' });
-      assertEqual(placed.ok && placed.browser, SAFARI_KEY, 'naming safari puts the session in it');
+      assertEqual(placed.ok && placed.browser, SAFARI_KEY, 'naming Safari puts the session in it');
       scope.noteBrowserUse(SAFARI_KEY, []);
       const nextClosed = waitForSocketClose(nextLaunch.socket, 1500);
       nextLaunch.socket.close();
       await nextClosed;
-      await waitFor(() => browserKeys(relay) === CHROME_KEY, 'relays see safari leave');
+      await waitFor(() => browserKeys(relay) === CHROME_KEY, 'relays see Safari leave');
       const away = routing.routeBrowserCall(relay, scope, {});
       assertEqual(away.ok, false, 'the session is not moved to the chrome that is left');
       assertEqual(away.failure && away.failure.code, 'BROWSER_NOT_CONNECTED', 'it is told its browser is not connected');
@@ -5297,7 +5307,7 @@ async function run() {
   await runCase('a reply from another browser is ignored', () => runReplyFromAnotherBrowserIsIgnored(WebSocketBridge));
   await runCase('a relay that names no browser keeps the one it was given', () => runLegacyRelayKeepsItsBrowser(WebSocketBridge));
   await runCase('a relay that names no browser stays when the default moves', () => runLegacyRelayStaysWhenTheDefaultMoves(WebSocketBridge));
-  await runCase('pairing one browser closes the other', () => runPairingClosesTheOtherBrowser(WebSocketBridge, auth));
+  await runCase('paired Chrome and Safari coexist', () => runPairingKeepsSafari(WebSocketBridge, auth));
   await runCase('a browser still saying who it is when pairing binds is turned away', () => runPairingTurnsAwayAWaitingBrowser(WebSocketBridge, auth));
   await runCase('a pin refusal ends with the pin', () => runPinRefusalEndsWithThePin(WebSocketBridge, auth, routing));
   await runCase('safari identity and focus reports', () => runSafariIdentityAndFocus(WebSocketBridge));

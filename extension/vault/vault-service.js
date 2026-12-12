@@ -2469,7 +2469,7 @@
    * website embeds (ui/credential-sheet.html, the offscreen host) or a
    * content script matches neither.
    */
-  function pageOfSender(sender, extensionId) {
+  function pageOfSender(sender, extensionId, runtime = root.chrome?.runtime) {
     if (!sender || typeof sender !== 'object' || typeof extensionId !== 'string' || !extensionId) return null;
     if (sender.id !== extensionId) return null;
     let url;
@@ -2478,9 +2478,12 @@
     } catch (_error) {
       return null;
     }
-    if (url.protocol !== 'chrome-extension:' || url.hostname !== extensionId) return null;
-    if (typeof sender.origin === 'string' && sender.origin !== 'chrome-extension://' + extensionId) return null;
-    if (!sender.tab && url.pathname === PAGE_PATHS.side_panel) return PAGES.SIDE_PANEL;
+    // Safari's page host is an installation UUID, distinct from runtime.id.
+    const ownBase = runtime?.getURL ? runtime.getURL('') : 'chrome-extension://' + extensionId + '/';
+    const ownOrigin = ownBase.replace(/\/$/, '');
+    if (url.protocol + '//' + url.host !== ownOrigin) return null;
+    if (typeof sender.origin === 'string' && sender.origin !== ownOrigin) return null;
+    if (url.protocol === 'chrome-extension:' && !sender.tab && url.pathname === PAGE_PATHS.side_panel) return PAGES.SIDE_PANEL;
     if (sender.tab && sender.frameId === 0 && url.pathname === PAGE_PATHS.vault_page) return PAGES.VAULT_PAGE;
     return null;
   }
@@ -2544,7 +2547,7 @@
   function servePagePort(port, vault, chromeApi) {
     if (!port || typeof port.postMessage !== 'function' || !port.onMessage) return;
     const runtime = chromeApi && chromeApi.runtime;
-    const page = pageOfSender(port.sender, runtime && runtime.id);
+    const page = pageOfSender(port.sender, runtime && runtime.id, runtime);
     let settled = false;
     const finish = (reply) => {
       if (settled) return;
