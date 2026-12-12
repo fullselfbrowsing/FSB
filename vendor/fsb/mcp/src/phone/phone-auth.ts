@@ -964,10 +964,64 @@ function movedLine(result: { devices: number; pairingTokens: number }): string {
     + `${result.pairingTokens} pairing codes). The browser pairing in ~/.fsb/bridge-auth.json is unchanged.\n`;
 }
 
-/** The line said when phone keys are still in the shared file. It names the two files and no value. */
-export const PHONE_KEYS_REMAIN_LINE =
-  '[FSB MCP] Phone pairing state is still in ~/.fsb/bridge-auth.json and could not be moved to ~/.fsb/phone-auth.json. '
-  + 'serve and http do not start until it is, as they would replace that file. Check that ~/.fsb/phone-auth.json can be written, and start again.\n';
+/**
+ * A line said when phone keys are still in the shared file: what kept them
+ * there, that serve and http do not start, and what to do. It names files
+ * and keys, and no value from either file.
+ */
+function remainLine(cause: string, remedy: string): string {
+  return `[FSB MCP] Phone pairing state is still in ~/.fsb/bridge-auth.json: ${cause}. `
+    + `serve and http do not start while it is, as they would replace that file. ${remedy}\n`;
+}
+
+/** The line said when the phone keys stayed because the phone file could not be written. */
+export const PHONE_KEYS_REMAIN_LINE = remainLine(
+  'it could not be moved, because ~/.fsb/phone-auth.json could not be written',
+  'Check that ~/.fsb/phone-auth.json is a file or is not there, that it and ~/.fsb can be written, and start again.',
+);
+
+/**
+ * The line said when phone keys are still in the shared file once the move
+ * has run, for what the move answered. Each cause has its own line, so the
+ * advice is the advice for that cause. Anything else (a move that threw, or
+ * keys put back while the move ran) gets a line that names both files.
+ */
+export function phoneKeysRemainLine(result: PhoneMigrationResult | null): string {
+  switch (result?.moved === false ? result.reason : null) {
+    case 'phone-file-unwritable':
+      return PHONE_KEYS_REMAIN_LINE;
+    case 'phone-file-unreadable':
+      return remainLine(
+        'it could not be moved, because ~/.fsb/phone-auth.json is there and this build cannot read it',
+        'Move ~/.fsb/phone-auth.json aside and start again.',
+      );
+    case 'phone-file-busy':
+      return remainLine(
+        'it could not be moved, because another FSB process was changing ~/.fsb/phone-auth.json the whole time',
+        'Start again in a moment.',
+      );
+    case 'shared-file-invalid':
+      return remainLine(
+        'this build does not move it, because that file is not in the shape an earlier build of this repository wrote',
+        'To start them, remove the devices, pairingTokens, and fsbAgentCap keys from ~/.fsb/bridge-auth.json and pair the phone again.',
+      );
+    case 'shared-file-unwritable':
+      return remainLine(
+        'it is in ~/.fsb/phone-auth.json now, and ~/.fsb/bridge-auth.json could not be rewritten without it',
+        'Check that ~/.fsb/bridge-auth.json can be written, and start again.',
+      );
+    case 'shared-file-changed':
+      return remainLine(
+        'another program changed ~/.fsb/bridge-auth.json each time it was being moved',
+        'Start again once nothing else is writing that file.',
+      );
+    default:
+      return remainLine(
+        'it could not be moved to ~/.fsb/phone-auth.json',
+        'Check that ~/.fsb/bridge-auth.json and ~/.fsb/phone-auth.json can be read and written, and start again.',
+      );
+  }
+}
 
 /** Whether the shared file is there and holds any of the three phone keys. Nothing is read out of it. */
 function sharedFileHoldsPhoneKeys(): boolean {
@@ -986,8 +1040,8 @@ function sharedFileHoldsPhoneKeys(): boolean {
  * move, runs it again while the shared file changes under it or another
  * process holds the phone file, three runs at most, and returns what it
  * found. It says one stderr line when phone keys were moved, and one when
- * phone keys are still in the shared file afterwards, whatever kept them
- * there. With no phone key in the shared file it says nothing. It never
+ * phone keys are still in the shared file afterwards, which names what kept
+ * them there (phoneKeysRemainLine). With no phone key in the shared file it says nothing. It never
  * throws and writes nothing to the MCP channel.
  *
  * The seams are for tests: where the line goes, and the gap between the two
@@ -1010,7 +1064,7 @@ export function migratePhoneStateAtStart(
   const say = seams.stderr ?? ((line: string) => { process.stderr.write(line); });
   try {
     if (result?.moved) say(movedLine(result));
-    if (phoneKeysRemain) say(PHONE_KEYS_REMAIN_LINE);
+    if (phoneKeysRemain) say(phoneKeysRemainLine(result));
   } catch {
     // A command must start whatever became of the move or of the line.
   }

@@ -29,6 +29,7 @@ import {
   migratePhoneStateFromBridgeAuth,
   PHONE_FILE_BUSY,
   PHONE_KEYS_REMAIN_LINE,
+  phoneKeysRemainLine,
   phoneStateRefusesStart,
   PHONE_FILE_UNREADABLE,
   readAgentCap,
@@ -1601,7 +1602,10 @@ describe('the phone state file', { concurrency: false }, () => {
     });
     assert.deepEqual(facts(getBridgeAuthPath()), invalid);
     assert.equal(existsSync(getPhoneAuthPath()), false);
-    assert.deepEqual(kept, [PHONE_KEYS_REMAIN_LINE]);
+    // The line names this cause: the phone file was never the trouble.
+    assert.deepEqual(kept, [phoneKeysRemainLine({ moved: false, reason: 'shared-file-invalid' })]);
+    assert.ok(kept[0].includes('not in the shape an earlier build of this repository wrote'), kept[0]);
+    assert.equal(kept[0].includes('phone-auth.json can be written'), false);
     assertHoldsNone(kept[0], credentials(devices));
   });
 
@@ -1720,8 +1724,8 @@ describe('the phone state file', { concurrency: false }, () => {
       },
     }));
     assert.equal(everyGap, 3);
-    // The other writer left phone keys in the file, and that is said.
-    assert.deepEqual(silent, [PHONE_KEYS_REMAIN_LINE]);
+    // The other writer left phone keys in the file, and that is said, with that cause.
+    assert.deepEqual(silent, [phoneKeysRemainLine({ moved: false, reason: 'shared-file-changed' })]);
     assert.equal(readFileSync(getBridgeAuthPath(), 'utf8'), last);
     assert.deepEqual(parsedFile(getPhoneAuthPath()), { version: 1, ...phone });
 
@@ -1739,6 +1743,96 @@ describe('the phone state file', { concurrency: false }, () => {
       });
     });
     assert.deepEqual(answer, { result: null, phoneKeysRemain: true });
-    assert.deepEqual(caught, [PHONE_KEYS_REMAIN_LINE]);
+    assert.deepEqual(caught, [phoneKeysRemainLine(null)]);
+  });
+
+  test('the line said when phone keys stay behind names what kept them there, and carries no value from either file', () => {
+    const devices = [device()];
+    const codes = [code()];
+    const values = session();
+    const secrets = [...credentials(devices, codes), values.sessionSecret, values.sessionId];
+    const start = (): { lines: string[]; state: ReturnType<typeof migratePhoneStateAtStart> } => {
+      const lines: string[] = [];
+      const state = migratePhoneStateAtStart({ stderr: (line) => lines.push(line) });
+      return { lines, state };
+    };
+    const said = new Map<string, string>();
+    const check = (cause: string, lines: string[], state: ReturnType<typeof migratePhoneStateAtStart>): string => {
+      assert.equal(lines.length, 1, cause);
+      const [line] = lines;
+      assert.equal(line, phoneKeysRemainLine(state.result), cause);
+      assert.equal(line.trimEnd().includes('\n'), false, `${cause}: one line`);
+      assert.ok(line.startsWith('[FSB MCP] Phone pairing state is still in ~/.fsb/bridge-auth.json: '), cause);
+      assert.ok(line.includes('serve and http do not start'), cause);
+      assertHoldsNone(line, secrets);
+      assert.equal(phoneStateRefusesStart('serve', state), true, cause);
+      assert.equal(phoneStateRefusesStart('stdio', state), false, cause);
+      said.set(cause, line);
+      return line;
+    };
+
+    // The phone file is there and is not one this build reads, a crash having cut it short.
+    fresh();
+    writeShared(wide(values, { devices, pairingTokens: codes }));
+    writeFileSync(getPhoneAuthPath(), '{"version":1,"devi', { mode: 0o600 });
+    let run = start();
+    assert.deepEqual(run.state.result, { moved: false, reason: 'phone-file-unreadable' });
+    let line = check('unreadable', run.lines, run.state);
+    assert.ok(line.includes('~/.fsb/phone-auth.json is there and this build cannot read it'), line);
+    assert.ok(line.includes('Move ~/.fsb/phone-auth.json aside'), line);
+    assert.equal(line.includes('can be written'), false, line);
+
+    // A directory where the phone file belongs: it cannot be written.
+    fresh();
+    writeShared(wide(values, { devices }));
+    mkdirSync(getPhoneAuthPath());
+    run = start();
+    assert.deepEqual(run.state.result, { moved: false, reason: 'phone-file-unwritable' });
+    line = check('unwritable', run.lines, run.state);
+    assert.equal(line, PHONE_KEYS_REMAIN_LINE);
+    assert.ok(line.includes('~/.fsb/phone-auth.json could not be written'), line);
+
+    // Another process holds the phone file's lock for every run.
+    fresh();
+    writeShared(wide(values, { devices }));
+    writeFileSync(join(fsbDirectory(), 'phone-auth.lock'), '', { mode: 0o600 });
+    run = start();
+    assert.deepEqual(run.state.result, { moved: false, reason: 'phone-file-busy' });
+    line = check('busy', run.lines, run.state);
+    assert.ok(line.includes('another FSB process was changing ~/.fsb/phone-auth.json'), line);
+    unlinkSync(join(fsbDirectory(), 'phone-auth.lock'));
+
+    // The shared file is not the shape an earlier build wrote: its phone keys are not read.
+    fresh();
+    writeShared({ ...wide(values, { devices }), devices: [{ deviceId: 42 }] });
+    run = start();
+    assert.deepEqual(run.state.result, { moved: false, reason: 'shared-file-invalid' });
+    line = check('invalid', run.lines, run.state);
+    assert.ok(line.includes('remove the devices, pairingTokens, and fsbAgentCap keys'), line);
+
+    // The phone file was written, and the shared file could not be rewritten without the keys.
+    fresh();
+    writeShared(wide(values, { devices }));
+    const realRename = fs.renameSync;
+    fs.renameSync = ((from: fs.PathLike, to: fs.PathLike): void => {
+      if (String(to) === getBridgeAuthPath()) {
+        throw Object.assign(new Error('EACCES: permission denied, rename'), { code: 'EACCES' });
+      }
+      realRename(from, to);
+    }) as typeof fs.renameSync;
+    syncBuiltinESMExports();
+    try {
+      run = start();
+    } finally {
+      fs.renameSync = realRename;
+      syncBuiltinESMExports();
+    }
+    assert.deepEqual(run.state.result, { moved: false, reason: 'shared-file-unwritable' });
+    line = check('shared file unwritable', run.lines, run.state);
+    assert.ok(line.includes('~/.fsb/bridge-auth.json could not be rewritten'), line);
+
+    // Each cause has a line of its own.
+    assert.equal(new Set(said.values()).size, said.size);
+    fresh();
   });
 });
