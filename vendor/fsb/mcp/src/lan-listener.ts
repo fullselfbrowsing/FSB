@@ -109,7 +109,17 @@ export class LanListener {
       });
     });
     // An accept failure after this point must not take the MCP server down.
-    httpServer.on('error', () => {});
+    // The first one is said once, so a listener that has stopped taking
+    // phones does not look healthy. Such failures can repeat for every
+    // incoming connection, so the rest are not said again. The line carries
+    // the error's code and nothing a peer sent.
+    let said = false;
+    httpServer.on('error', (error: NodeJS.ErrnoException) => {
+      if (said) return;
+      said = true;
+      const code = typeof error?.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(error.code) ? error.code : 'unknown';
+      console.error(`[FSB MCP] Wi-Fi listener error (${code}). It may have stopped accepting phones.`);
+    });
     this.httpServer = httpServer;
     this.wss = wss;
   }

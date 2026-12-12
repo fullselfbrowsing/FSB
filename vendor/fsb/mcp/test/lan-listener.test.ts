@@ -418,6 +418,35 @@ describe('lan listener', { concurrency: false }, () => {
     }
   });
 
+  test('an error on the listening server after start is said once, with its code, and the listener goes on', async () => {
+    const hub = new WebSocketBridge({ port: 0 });
+    const listener = new LanListener({ hub });
+    await listener.start({ host: '127.0.0.1', port: 0 });
+    const logged: string[] = [];
+    const consoleError = console.error;
+    console.error = (...parts: unknown[]): void => void logged.push(parts.map(String).join(' '));
+    try {
+      // White box: an accept failure reaches the server as an 'error' event.
+      const server = (listener as unknown as { httpServer: { emit(event: string, error: Error): boolean } }).httpServer;
+      const failure = (): Error => Object.assign(new Error('accept EMFILE'), { code: 'EMFILE' });
+      server.emit('error', failure());
+      server.emit('error', failure());
+      server.emit('error', Object.assign(new Error('other'), { code: 'not a code\n[FSB' }));
+    } finally {
+      console.error = consoleError;
+    }
+    try {
+      assert.deepEqual(logged, ['[FSB MCP] Wi-Fi listener error (EMFILE). It may have stopped accepting phones.']);
+      // The process and the listener are still there.
+      const client = new WebSocket(`ws://127.0.0.1:${listener.listeningPort()}`);
+      client.on('error', () => {});
+      assert.equal(await onceOpen(client), true);
+      client.terminate();
+    } finally {
+      await listener.close();
+    }
+  });
+
   test('an oversized first frame is rejected without being parsed', async () => {
     const identity = loadOrCreateLanIdentity();
     const hub = new WebSocketBridge({ port: 0 });
