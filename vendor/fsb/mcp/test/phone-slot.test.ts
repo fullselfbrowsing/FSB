@@ -2,6 +2,7 @@ import './bridge-test-home.js';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
+import type { Server } from 'node:http';
 import { syncBuiltinESMExports } from 'node:module';
 import { describe, test } from 'node:test';
 import WebSocket, { WebSocketServer } from 'ws';
@@ -497,6 +498,39 @@ describe('phone slot entry', { concurrency: false }, () => {
       assert.deepEqual(silent.frames, []);
       assert.deepEqual(hub.bridge.browserRoster, []);
     }, { handshakeTimeoutMs: 80 });
+  });
+
+  test('a phone still waiting to authenticate or to pair when the hub loses its port is closed, attaches nowhere, and spends no code', async () => {
+    const record = device();
+    seed([record]);
+    await withHub(async (hub) => {
+      const issued = issuePairingToken({ now: Date.now(), dial: `ws://127.0.0.1:${hub.port}` });
+      const waiting = hub.dial(record.deviceId);
+      assert.equal(await waiting.opened, true);
+      await waiting.settle();
+      // No Origin: until its first frame this socket may still be a relay.
+      const pairing = hub.dial(null);
+      assert.equal(await pairing.opened, true);
+      await pairing.settle();
+
+      const server = (hub.bridge as unknown as { httpServer: Server | null }).httpServer;
+      assert.ok(server, 'the bridge is listening as the hub');
+      server.close();
+      server.emit('error', Object.assign(new Error('listener lost'), { code: 'EADDRNOTAVAIL' }));
+      assert.equal(hub.bridge.currentMode, 'disconnected');
+
+      // The phone that named its device is closed with its deadline, and sent nothing.
+      assert.equal((await waiting.whenClosed()).code, 1001);
+      assert.deepEqual(waiting.frames, []);
+      // The other is left as upstream leaves a relay candidate, but a pairing code it sends now is refused.
+      pairing.send(pairFrame(issued.token));
+      assert.equal((await pairing.whenClosed()).code, 1001);
+      assert.deepEqual(pairing.frames, []);
+      assert.deepEqual(hub.phones(), []);
+      assert.deepEqual(storedDevices().map((entry) => entry.deviceId), [record.deviceId]);
+      // The code was not spent.
+      assert.equal(consumePairingToken({ token: issued.token, now: Date.now(), transport: 'hub' }).ok, true);
+    }, { handshakeTimeoutMs: 10_000 });
   });
 
   test('an Origin that only looks like a device is refused at the upgrade', async () => {

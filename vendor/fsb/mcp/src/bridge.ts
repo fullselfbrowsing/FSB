@@ -509,6 +509,13 @@ export class WebSocketBridge {
   // this process's own (msgId), settled once the old socket closes.
   private routesOnReplacedSocket = new WeakMap<WsWebSocket, { relayRoutes: Map<string, string>; localIds: Set<string> }>();
   private handshakeTimers = new Map<WsWebSocket, ReturnType<typeof setTimeout>>();
+  // Phones on the hub port still waiting to authenticate (_holdDeviceCandidate),
+  // each with the step that ends its wait. Closed when the hub gives up its sockets.
+  private deviceCandidates = new Map<WsWebSocket, () => boolean>();
+  // Sockets on the hub port that had not said what they are when the hub gave
+  // up its sockets. One may still turn out to be a relay, as upstream allows,
+  // but none of them may pair a phone to a process that is no longer the hub.
+  private releasedCandidates = new WeakSet<WsWebSocket>();
   private acceptedSocketMetadata = new WeakMap<WsWebSocket, AcceptedSocketMetadata>();
   private legacyRelayBrowsers = new Map<string, string>(); // relay instanceId -> the browser it was given
   private legacyBindingTimers = new Set<ReturnType<typeof setTimeout>>();
@@ -1339,6 +1346,14 @@ export class WebSocketBridge {
     for (const timer of this.legacyBindingTimers) clearTimeout(timer);
     this.legacyBindingTimers.clear();
     this._closeHubServers();
+    // A phone waiting to authenticate came in through the port this process
+    // gives up. It is closed with its deadline, so it cannot attach later to
+    // a process that is no longer the hub. A relay candidate is left as
+    // upstream leaves it, and is only kept from pairing a phone.
+    for (const [socket, endWait] of [...this.deviceCandidates]) {
+      if (endWait()) socket.close(1001, 'Hub closed');
+    }
+    for (const socket of this.handshakeTimers.keys()) this.releasedCandidates.add(socket);
     for (const [, timer] of this.handshakeTimers) {
       clearTimeout(timer);
     }
@@ -1662,6 +1677,11 @@ export class WebSocketBridge {
       this.handshakeTimers.delete(ws);
       // A phone pairing with a code has no device id yet, so no Origin either.
       if (this._isDevicePairFrame(raw)) {
+        if (this.releasedCandidates.has(ws)) {
+          // It came in before this process gave up the hub: it is closed, and the code stays unspent.
+          ws.close(1001, 'Hub closed');
+          return;
+        }
         this._acceptDevicePair(ws, raw);
         return;
       }
@@ -2096,6 +2116,7 @@ export class WebSocketBridge {
       identified = true;
       clearTimeout(timer);
       this.handshakeTimers.delete(ws);
+      this.deviceCandidates.delete(ws);
       return true;
     };
     const onMessage = (data: Buffer | string): void => {
@@ -2109,6 +2130,7 @@ export class WebSocketBridge {
       this._closeDeviceUnauthenticated(ws);
     }, this.handshakeTimeoutMs);
     this.handshakeTimers.set(ws, timer);
+    this.deviceCandidates.set(ws, finish);
     ws.on('message', onMessage);
     ws.on('close', () => {
       finish();
