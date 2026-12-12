@@ -1,0 +1,1192 @@
+import './bridge-test-home.js';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import fs, {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import os from 'node:os';
+import { dirname, join } from 'node:path';
+import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { getBridgeAuthPath, readBridgeAuthState } from '../src/bridge-auth.js';
+import {
+  findDevice,
+  getPhoneAuthPath,
+  migratePhoneStateAtStart,
+  migratePhoneStateFromBridgeAuth,
+  readAgentCap,
+  readPairingTokens,
+  readPhoneAuthState,
+  readPhonePairings,
+  savePhoneAuthState,
+  updatePhoneAuthState,
+  writeAgentCap,
+  type DeviceRecord,
+  type PairingTokenRecord,
+  type PhoneAuthState,
+} from '../src/phone/phone-auth.js';
+
+// The phone state file, ~/.fsb/phone-auth.json, and the one-time move of
+// phone keys out of ~/.fsb/bridge-auth.json. Every path here is under the
+// test home. A shared file is built by writing its text, and what a file
+// holds is read from its text.
+
+const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
+const STOCK_KEYS = ['version', 'allowedExtensionOrigin', 'sessionSecret', 'sessionId', 'rotatedAt'];
+const MOVED_LINE = (phones: number, codes: number): string =>
+  `[FSB MCP] Moved phone pairing state to ~/.fsb/phone-auth.json (${phones} phones, ${codes} pairing codes). `
+  + 'The browser pairing in ~/.fsb/bridge-auth.json is unchanged.\n';
+
+function fsbDirectory(): string {
+  return dirname(getPhoneAuthPath());
+}
+
+/** A home with no ~/.fsb at all. */
+function fresh(): void {
+  rmSync(fsbDirectory(), { recursive: true, force: true });
+}
+
+function device(expiresAt: number | null | 'none' = Date.now() + SIXTY_DAYS_MS): DeviceRecord {
+  return {
+    deviceId: randomBytes(16).toString('base64url'),
+    secret: randomBytes(32).toString('base64url'),
+    ...(expiresAt === 'none' ? {} : { expiresAt }),
+  };
+}
+
+function code(dial = 'ws://127.0.0.1:7225'): PairingTokenRecord {
+  return { token: randomBytes(32).toString('base64url'), exp: Date.now() + 60_000, dial };
+}
+
+interface Session {
+  version: 1;
+  allowedExtensionOrigin: string | null;
+  sessionSecret: string;
+  sessionId: string;
+  rotatedAt: number;
+}
+
+function session(origin: string | null = `chrome-extension://${'a'.repeat(32)}`): Session {
+  return {
+    version: 1,
+    allowedExtensionOrigin: origin,
+    sessionSecret: randomBytes(32).toString('base64url'),
+    sessionId: randomBytes(16).toString('base64url'),
+    rotatedAt: 1_700_000_000_000 + Math.floor(Math.random() * 1_000_000),
+  };
+}
+
+/** Writes the shared file as text, as another program would have left it. */
+function writeShared(value: unknown): string {
+  const text = typeof value === 'string' ? value : `${JSON.stringify(value)}\n`;
+  mkdirSync(fsbDirectory(), { recursive: true, mode: 0o700 });
+  writeFileSync(getBridgeAuthPath(), text, { encoding: 'utf8', mode: 0o600 });
+  return text;
+}
+
+/**
+ * A shared file as an earlier build of this repository left it: the five
+ * session values and the phone keys, in an order that is not upstream's.
+ */
+function wide(
+  values: Session,
+  phone: { devices?: DeviceRecord[]; pairingTokens?: PairingTokenRecord[]; fsbAgentCap?: number },
+): Record<string, unknown> {
+  return {
+    rotatedAt: values.rotatedAt,
+    ...(phone.devices ? { devices: phone.devices } : {}),
+    sessionId: values.sessionId,
+    version: values.version,
+    ...(phone.pairingTokens ? { pairingTokens: phone.pairingTokens } : {}),
+    sessionSecret: values.sessionSecret,
+    ...(phone.fsbAgentCap !== undefined ? { fsbAgentCap: phone.fsbAgentCap } : {}),
+    allowedExtensionOrigin: values.allowedExtensionOrigin,
+  };
+}
+
+interface FileFacts {
+  text: string;
+  mtimeMs: number;
+  ino: number;
+}
+
+function facts(path: string): FileFacts {
+  const stat = lstatSync(path);
+  return { text: readFileSync(path, 'utf8'), mtimeMs: stat.mtimeMs, ino: stat.ino };
+}
+
+function parsedFile(path: string): Record<string, unknown> {
+  return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+}
+
+function leftoverTempFiles(): string[] {
+  return existsSync(fsbDirectory()) ? readdirSync(fsbDirectory()).filter((name) => name.endsWith('.tmp')) : [];
+}
+
+/** Every string in these records that must never be printed, logged, or returned. */
+function credentials(devices: DeviceRecord[], codes: PairingTokenRecord[] = []): string[] {
+  return [
+    ...devices.flatMap((record) => [record.deviceId, record.secret]),
+    ...codes.map((record) => record.token),
+  ];
+}
+
+function assertHoldsNone(text: string, needles: string[]): void {
+  for (const needle of needles) {
+    assert.equal(text.includes(needle), false, 'a credential is in the text');
+  }
+}
+
+interface ProbeOutcome {
+  status: number | 'still running';
+  stdout: string;
+  stderr: string;
+}
+
+/**
+ * Runs a short script in a process of its own, with this home as its home
+ * directory and the same redirect the tests use. The script is given the URL
+ * of phone-auth.ts and then any further arguments.
+ */
+async function runProbe(home: string, script: string, ...args: string[]): Promise<ProbeOutcome> {
+  const child = spawn(process.execPath, [
+    '--import', 'tsx',
+    '--import', new URL('./bridge-test-home.ts', import.meta.url).href,
+    '--input-type=module',
+    '-e', script,
+    new URL('../src/phone/phone-auth.ts', import.meta.url).href,
+    ...args,
+  ], {
+    cwd: dirname(dirname(fileURLToPath(import.meta.url))),
+    env: { ...process.env, FSB_TEST_PAIRING_DIRECTORY: home },
+  });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => { stdout += chunk; });
+  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  const status = await new Promise<number | 'still running'>((resolve) => {
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      resolve('still running');
+    }, 20_000);
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      resolve(code ?? 1);
+    });
+  });
+  return { status, stdout, stderr };
+}
+
+/**
+ * The start of a probe script: the names it needs, and a function that
+ * writes a wide shared file with a new session and one phone. It prints
+ * nothing.
+ */
+const PROBE_PRELUDE = `
+  const { randomBytes } = await import('node:crypto');
+  const { mkdirSync, readFileSync, writeFileSync } = await import('node:fs');
+  const { homedir } = await import('node:os');
+  const { join } = await import('node:path');
+  const directory = join(homedir(), '.fsb');
+  const shared = join(directory, 'bridge-auth.json');
+  const deviceId = randomBytes(16).toString('base64url');
+  const deviceSecret = randomBytes(32).toString('base64url');
+  const sharedKeys = () => Object.keys(JSON.parse(readFileSync(shared, 'utf8')));
+  const writeWide = () => {
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    writeFileSync(shared, JSON.stringify({
+      devices: [{ deviceId, secret: deviceSecret, expiresAt: Date.now() + 60000 }],
+      version: 1,
+      allowedExtensionOrigin: null,
+      sessionSecret: randomBytes(32).toString('base64url'),
+      sessionId: randomBytes(16).toString('base64url'),
+      rotatedAt: Date.now(),
+      fsbAgentCap: 5,
+    }) + '\\n', { mode: 0o600 });
+  };
+`;
+const WIDE_PROBE_KEYS = [
+  'devices', 'version', 'allowedExtensionOrigin', 'sessionSecret', 'sessionId', 'rotatedAt', 'fsbAgentCap',
+];
+
+describe('the phone state file', { concurrency: false }, () => {
+  test('the phone file sits beside the browser pairing file under the test home, never the real one', () => {
+    const path = getPhoneAuthPath();
+    const testHome = process.env.FSB_TEST_PAIRING_DIRECTORY;
+    assert.ok(testHome, 'the test home is set');
+    assert.ok(path.endsWith(join('.fsb', 'phone-auth.json')));
+    assert.equal(dirname(path), dirname(getBridgeAuthPath()));
+    assert.ok(path.startsWith(join(testHome, '.fsb')));
+    assert.equal(getPhoneAuthPath('/somewhere'), join('/somewhere', '.fsb', 'phone-auth.json'));
+
+    // The home directory is asked for at every call: no path is kept.
+    const before = os.homedir;
+    const other = mkdtempSync(join(os.tmpdir(), 'fsb-phone-auth-home-'));
+    try {
+      os.homedir = () => other;
+      syncBuiltinESMExports();
+      assert.equal(getPhoneAuthPath(), join(other, '.fsb', 'phone-auth.json'));
+    } finally {
+      os.homedir = before;
+      syncBuiltinESMExports();
+      rmSync(other, { recursive: true, force: true });
+    }
+    assert.equal(getPhoneAuthPath(), path);
+  });
+
+  test('reading creates nothing', () => {
+    fresh();
+    const first = readPhoneAuthState();
+    assert.deepEqual(first, { version: 1, devices: [], pairingTokens: [] });
+    // A new object each call: changing one answer changes no later one.
+    first.devices.push(device());
+    assert.deepEqual(readPhoneAuthState(), { version: 1, devices: [], pairingTokens: [] });
+    assert.equal(findDevice('d'.repeat(22)), null);
+    assert.deepEqual(readPairingTokens(), []);
+    assert.equal(readAgentCap(), null);
+    assert.deepEqual(readPhonePairings(), { devices: [], pairingCodes: [] });
+    assert.equal(existsSync(fsbDirectory()), false);
+  });
+
+  test('a write makes the directory 0700 and the file 0600 and replaces the file by rename', () => {
+    fresh();
+    const path = getPhoneAuthPath();
+    const one = device();
+    savePhoneAuthState({ version: 1, devices: [one], pairingTokens: [] });
+    assert.equal(lstatSync(fsbDirectory()).mode & 0o777, 0o700);
+    assert.equal(lstatSync(path).mode & 0o777, 0o600);
+    assert.equal(lstatSync(path).isFile(), true);
+    assert.deepEqual(leftoverTempFiles(), []);
+    const text = readFileSync(path, 'utf8');
+    assert.equal(text, `${JSON.stringify({ version: 1, devices: [one], pairingTokens: [] })}\n`);
+
+    // The second write is a new file put in the old one's place, not a write into it.
+    const firstInode = lstatSync(path).ino;
+    savePhoneAuthState({ version: 1, devices: [one, device()], pairingTokens: [] });
+    assert.notEqual(lstatSync(path).ino, firstInode);
+    assert.equal(lstatSync(path).mode & 0o777, 0o600);
+    assert.deepEqual(leftoverTempFiles(), []);
+
+    // A directory and a file that were open to others are closed by the next write.
+    chmodSync(fsbDirectory(), 0o755);
+    chmodSync(path, 0o644);
+    savePhoneAuthState({ version: 1, devices: [one], pairingTokens: [] });
+    assert.equal(lstatSync(fsbDirectory()).mode & 0o777, 0o700);
+    assert.equal(lstatSync(path).mode & 0o777, 0o600);
+  });
+
+  test('a write that fails leaves the old file as it was and no temporary file behind', () => {
+    fresh();
+    const path = getPhoneAuthPath();
+    const kept = device();
+    savePhoneAuthState({ version: 1, devices: [kept], pairingTokens: [] });
+    const before = facts(path);
+
+    // The temporary file is written and synced, and then the rename fails.
+    const realRename = fs.renameSync;
+    let renames = 0;
+    fs.renameSync = (() => {
+      renames += 1;
+      throw new Error('the rename failed');
+    }) as typeof fs.renameSync;
+    syncBuiltinESMExports();
+    try {
+      assert.throws(
+        () => savePhoneAuthState({ version: 1, devices: [kept, device()], pairingTokens: [] }),
+        /^Error: the rename failed$/,
+      );
+    } finally {
+      fs.renameSync = realRename;
+      syncBuiltinESMExports();
+    }
+    assert.equal(renames, 1);
+    assert.deepEqual(facts(path), before);
+    assert.deepEqual(readdirSync(fsbDirectory()), ['phone-auth.json']);
+  });
+
+  test('the stored shape is exactly version, devices, pairingTokens, and an optional fsbAgentCap', () => {
+    fresh();
+    const path = getPhoneAuthPath();
+    const record = device();
+    const waiting = code();
+    savePhoneAuthState({ version: 1, devices: [record], pairingTokens: [waiting] });
+    assert.deepEqual(Object.keys(parsedFile(path)), ['version', 'devices', 'pairingTokens']);
+    savePhoneAuthState({ version: 1, devices: [record], pairingTokens: [waiting], fsbAgentCap: 4 });
+    const stored = parsedFile(path);
+    assert.deepEqual(Object.keys(stored), ['version', 'devices', 'pairingTokens', 'fsbAgentCap']);
+    assert.deepEqual(Object.keys((stored.devices as object[])[0]), ['deviceId', 'secret', 'expiresAt']);
+    assert.deepEqual(Object.keys((stored.pairingTokens as object[])[0]), ['token', 'exp', 'dial']);
+
+    // A binding with no end is stored without the key, and one that says null keeps it.
+    savePhoneAuthState({ version: 1, devices: [device('none'), device(null)], pairingTokens: [] });
+    const [open, nulled] = parsedFile(path).devices as Array<Record<string, unknown>>;
+    assert.deepEqual(Object.keys(open), ['deviceId', 'secret']);
+    assert.equal(nulled.expiresAt, null);
+
+    // What a file must be to be read. The first is the control: it reads back.
+    const good = { version: 1, devices: [record], pairingTokens: [waiting], fsbAgentCap: 4 };
+    const empty = { version: 1, devices: [], pairingTokens: [] };
+    writeFileSync(path, JSON.stringify(good), 'utf8');
+    assert.deepEqual(readPhoneAuthState(), good);
+
+    const refused: Array<[string, string]> = [
+      ['an extra key', JSON.stringify({ ...good, sessionSecret: randomBytes(32).toString('base64url') })],
+      ['a missing list', JSON.stringify({ version: 1, devices: [record] })],
+      ['a list that is not a list', JSON.stringify({ ...good, pairingTokens: {} })],
+      ['version 2', JSON.stringify({ ...good, version: 2 })],
+      ['a device record with a fourth key', JSON.stringify({ ...good, devices: [{ ...record, name: 'Pixel' }] })],
+      [
+        'a secret of 31 bytes',
+        JSON.stringify({ ...good, devices: [{ ...record, secret: randomBytes(31).toString('base64url') }] }),
+      ],
+      [
+        'a secret of 33 bytes',
+        JSON.stringify({ ...good, devices: [{ ...record, secret: randomBytes(33).toString('base64url') }] }),
+      ],
+      ['a device id of 7 characters', JSON.stringify({ ...good, devices: [{ ...record, deviceId: 'abcdefg' }] })],
+      ['an expiry below zero', JSON.stringify({ ...good, devices: [{ ...record, expiresAt: -1 }] })],
+      ['a token record with a fourth key', JSON.stringify({ ...good, pairingTokens: [{ ...waiting, fp: 'x' }] })],
+      ['a token of 15 characters', JSON.stringify({ ...good, pairingTokens: [{ ...waiting, token: 'a'.repeat(15) }] })],
+      [
+        'a dial of 301 characters',
+        JSON.stringify({ ...good, pairingTokens: [{ ...waiting, dial: 'w'.repeat(301) }] }),
+      ],
+      ['an empty dial', JSON.stringify({ ...good, pairingTokens: [{ ...waiting, dial: '' }] })],
+      ['a cap that is a string', JSON.stringify({ ...good, fsbAgentCap: '4' })],
+      ['a cap that is not finite', JSON.stringify(good).replace('"fsbAgentCap":4', '"fsbAgentCap":1e999')],
+      ['a cap that is null', JSON.stringify({ ...good, fsbAgentCap: null })],
+      ['text that is not JSON', '{"version":1,'],
+      ['a list at the top', JSON.stringify([good])],
+    ];
+    for (const [what, text] of refused) {
+      writeFileSync(path, text, 'utf8');
+      assert.deepEqual(readPhoneAuthState(), empty, what);
+      assert.equal(findDevice(record.deviceId), null, what);
+      assert.equal(readAgentCap(), null, what);
+    }
+    // A dial of exactly 300 characters is the longest that is read.
+    const longest = { ...good, pairingTokens: [{ ...waiting, dial: 'w'.repeat(300) }] };
+    writeFileSync(path, JSON.stringify(longest), 'utf8');
+    assert.deepEqual(readPhoneAuthState(), longest);
+
+    // A file that is not the shape is replaced by the next write.
+    writeFileSync(path, '{"version":2}', 'utf8');
+    savePhoneAuthState({ version: 1, devices: [record], pairingTokens: [] });
+    assert.deepEqual(readPhoneAuthState(), { version: 1, devices: [record], pairingTokens: [] });
+  });
+
+  test('a state that fails the check is not written', () => {
+    fresh();
+    const path = getPhoneAuthPath();
+    const kept = device();
+    savePhoneAuthState({ version: 1, devices: [kept], pairingTokens: [] });
+    const before = facts(path);
+
+    const givenId = 'device-id-given-to-the-save';
+    const givenSecret = 'a-secret-that-is-not-thirty-two-bytes';
+    const bad: unknown[] = [
+      { version: 1, devices: [{ deviceId: givenId, secret: givenSecret }], pairingTokens: [] },
+      { version: 1, devices: [kept], pairingTokens: [], fsbAgentCap: Number.NaN },
+      { version: 1, devices: [kept], pairingTokens: [], fsbAgentCap: Number.POSITIVE_INFINITY },
+      { version: 1, devices: [kept], pairingTokens: [], sessionSecret: givenSecret },
+      { version: 1, devices: [kept] },
+      { version: 2, devices: [kept], pairingTokens: [] },
+      null,
+    ];
+    for (const state of bad) {
+      let message = '';
+      assert.throws(() => savePhoneAuthState(state as PhoneAuthState), (error: Error) => {
+        message = error.message;
+        return true;
+      });
+      assert.equal(message, 'Phone pairing state is invalid');
+      assertHoldsNone(message, [givenId, givenSecret, kept.deviceId, kept.secret]);
+      assert.deepEqual(facts(path), before);
+    }
+
+    // An update that returns such a state is refused the same way.
+    assert.throws(
+      () => updatePhoneAuthState((state) => ({ ...state, devices: [{ deviceId: givenId, secret: givenSecret }] })),
+      /^Error: Phone pairing state is invalid$/,
+    );
+    assert.throws(() => writeAgentCap(Number.NaN), /^Error: Phone pairing state is invalid$/);
+    assert.deepEqual(facts(path), before);
+    assert.deepEqual(leftoverTempFiles(), []);
+  });
+
+  test('a symlink or a directory at the path is refused on read and on write and left in place', () => {
+    const scratch = mkdtempSync(join(os.tmpdir(), 'fsb-phone-auth-link-'));
+    try {
+      // A symlink to a file that would read as a paired phone.
+      fresh();
+      const path = getPhoneAuthPath();
+      const planted = device();
+      const elsewhere = join(scratch, 'elsewhere.json');
+      const plantedText = `${JSON.stringify({ version: 1, devices: [planted], pairingTokens: [] })}\n`;
+      writeFileSync(elsewhere, plantedText, 'utf8');
+      mkdirSync(fsbDirectory(), { recursive: true, mode: 0o700 });
+      symlinkSync(elsewhere, path);
+      assert.deepEqual(readPhoneAuthState(), { version: 1, devices: [], pairingTokens: [] });
+      assert.equal(findDevice(planted.deviceId), null);
+      assert.throws(
+        () => savePhoneAuthState({ version: 1, devices: [device()], pairingTokens: [] }),
+        /^Error: Pairing state target is unavailable$/,
+      );
+      assert.throws(() => writeAgentCap(3), /^Error: Pairing state target is unavailable$/);
+      assert.equal(lstatSync(path).isSymbolicLink(), true);
+      assert.equal(readFileSync(elsewhere, 'utf8'), plantedText);
+      assert.deepEqual(leftoverTempFiles(), []);
+
+      // A symlink that points nowhere is refused too, and nothing is made where it points.
+      unlinkSync(path);
+      const nowhere = join(scratch, 'nowhere.json');
+      symlinkSync(nowhere, path);
+      assert.throws(
+        () => savePhoneAuthState({ version: 1, devices: [device()], pairingTokens: [] }),
+        /^Error: Pairing state target is unavailable$/,
+      );
+      assert.equal(lstatSync(path).isSymbolicLink(), true);
+      assert.equal(existsSync(nowhere), false);
+
+      // A directory where the file belongs.
+      fresh();
+      mkdirSync(path, { recursive: true });
+      assert.deepEqual(readPhoneAuthState(), { version: 1, devices: [], pairingTokens: [] });
+      assert.throws(
+        () => savePhoneAuthState({ version: 1, devices: [device()], pairingTokens: [] }),
+        /^Error: Pairing state target is unavailable$/,
+      );
+      assert.equal(lstatSync(path).isDirectory(), true);
+      assert.deepEqual(readdirSync(path), []);
+      assert.deepEqual(leftoverTempFiles(), []);
+
+      // ~/.fsb itself a symlink to another directory: nothing is written through it.
+      fresh();
+      const realDirectory = join(scratch, 'real-directory');
+      mkdirSync(realDirectory);
+      symlinkSync(realDirectory, fsbDirectory());
+      assert.throws(
+        () => savePhoneAuthState({ version: 1, devices: [device()], pairingTokens: [] }),
+        /^Error: Pairing state directory is unavailable$/,
+      );
+      assert.equal(lstatSync(fsbDirectory()).isSymbolicLink(), true);
+      assert.deepEqual(readdirSync(realDirectory), []);
+      unlinkSync(fsbDirectory());
+    } finally {
+      fresh();
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
+  test('a device is found by its id, and one that is not stored is null', () => {
+    fresh();
+    const first = device();
+    const second = device(null);
+    savePhoneAuthState({ version: 1, devices: [first, second], pairingTokens: [] });
+    assert.deepEqual(findDevice(first.deviceId), first);
+    assert.deepEqual(findDevice(second.deviceId), second);
+    assert.equal(findDevice(device().deviceId), null);
+    assert.equal(findDevice(first.deviceId.slice(0, 8)), null);
+    assert.equal(findDevice(''), null);
+  });
+
+  test('codes and the agent cap are read back as written, and an update keeps what it does not change', () => {
+    fresh();
+    const paired = device();
+    const cable = code();
+    const wifi = code('wss://192.168.1.23:7227');
+    savePhoneAuthState({ version: 1, devices: [paired], pairingTokens: [cable] });
+
+    const saved = updatePhoneAuthState((state) => ({ ...state, pairingTokens: [...state.pairingTokens, wifi] }));
+    assert.deepEqual(saved, { version: 1, devices: [paired], pairingTokens: [cable, wifi] });
+    assert.deepEqual(readPairingTokens(), [cable, wifi]);
+    assert.equal(readAgentCap(), null);
+
+    writeAgentCap(5);
+    assert.equal(readAgentCap(), 5);
+    assert.deepEqual(readPairingTokens(), [cable, wifi]);
+    assert.deepEqual(findDevice(paired.deviceId), paired);
+
+    // The cap is stored as given. The range is the caller's business.
+    writeAgentCap(500);
+    assert.equal(readAgentCap(), 500);
+
+    const added = device();
+    updatePhoneAuthState((state) => ({ ...state, devices: [...state.devices, added], pairingTokens: [wifi] }));
+    assert.deepEqual(readPhoneAuthState(), {
+      version: 1,
+      devices: [paired, added],
+      pairingTokens: [wifi],
+      fsbAgentCap: 500,
+    });
+  });
+
+  test('readPhonePairings names devices and codes and carries no credential', () => {
+    fresh();
+    const ending = device();
+    const open = device('none');
+    const nulled = device(null);
+    const cable = code();
+    const wifi = code('wss://192.168.1.23:7227');
+    savePhoneAuthState({ version: 1, devices: [ending, open, nulled], pairingTokens: [cable, wifi], fsbAgentCap: 2 });
+
+    const pairings = readPhonePairings();
+    assert.deepEqual(Object.keys(pairings), ['devices', 'pairingCodes']);
+    for (const entry of pairings.devices) assert.deepEqual(Object.keys(entry), ['deviceId', 'expiresAt']);
+    for (const entry of pairings.pairingCodes) assert.deepEqual(Object.keys(entry), ['dial', 'exp']);
+    assert.deepEqual(pairings.devices, [
+      { deviceId: ending.deviceId, expiresAt: ending.expiresAt },
+      { deviceId: open.deviceId, expiresAt: null },
+      { deviceId: nulled.deviceId, expiresAt: null },
+    ]);
+    assert.deepEqual(pairings.pairingCodes, [
+      { dial: cable.dial, exp: cable.exp },
+      { dial: wifi.dial, exp: wifi.exp },
+    ]);
+    const serialized = JSON.stringify(pairings);
+    assertHoldsNone(serialized, [ending.secret, open.secret, nulled.secret, cable.token, wifi.token]);
+  });
+
+  test('the migration moves the three phone keys and leaves the five session keys as they were, in upstream order', () => {
+    fresh();
+    const values = session();
+    const paired = device();
+    const waiting = code();
+    writeShared(wide(values, { devices: [paired], pairingTokens: [waiting], fsbAgentCap: 6 }));
+    assert.notDeepEqual(Object.keys(parsedFile(getBridgeAuthPath())).slice(0, 5), STOCK_KEYS);
+
+    const result = migratePhoneStateFromBridgeAuth();
+    assert.deepEqual(result, { moved: true, devices: 1, pairingTokens: 1, agentCap: true });
+
+    const sharedText = readFileSync(getBridgeAuthPath(), 'utf8');
+    const shared = JSON.parse(sharedText) as Record<string, unknown>;
+    assert.deepEqual(Object.keys(shared), STOCK_KEYS);
+    assert.deepEqual(shared, { ...values });
+    assert.equal(sharedText, `${JSON.stringify(values)}\n`);
+    assert.equal(sharedText.endsWith('\n'), true);
+    assert.equal(sharedText.endsWith('\n\n'), false);
+    assert.equal(lstatSync(getBridgeAuthPath()).mode & 0o777, 0o600);
+    assert.equal(lstatSync(getBridgeAuthPath()).isFile(), true);
+    assert.notEqual(readBridgeAuthState(), null);
+
+    assert.deepEqual(parsedFile(getPhoneAuthPath()), {
+      version: 1,
+      devices: [paired],
+      pairingTokens: [waiting],
+      fsbAgentCap: 6,
+    });
+    assert.equal(lstatSync(getPhoneAuthPath()).mode & 0o777, 0o600);
+    assert.equal(lstatSync(fsbDirectory()).mode & 0o777, 0o700);
+    assert.deepEqual(leftoverTempFiles(), []);
+
+    // A second run finds a five-key file and has nothing to do.
+    const after = facts(getBridgeAuthPath());
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: false, reason: 'nothing-to-move' });
+    assert.deepEqual(facts(getBridgeAuthPath()), after);
+
+    // One phone key is enough, a null origin is carried as null, and the counts are what was held.
+    for (const phone of [{ devices: [device()] }, { pairingTokens: [code(), code()] }, { fsbAgentCap: 2 }, { devices: [] }]) {
+      fresh();
+      const unbound = session(null);
+      writeShared(wide(unbound, phone));
+      assert.deepEqual(migratePhoneStateFromBridgeAuth(), {
+        moved: true,
+        devices: phone.devices?.length ?? 0,
+        pairingTokens: phone.pairingTokens?.length ?? 0,
+        agentCap: phone.fsbAgentCap !== undefined,
+      });
+      assert.equal(readFileSync(getBridgeAuthPath(), 'utf8'), `${JSON.stringify(unbound)}\n`);
+      const stored = existsSync(getPhoneAuthPath()) ? parsedFile(getPhoneAuthPath()) : null;
+      if (phone.devices?.length === 0) {
+        // An empty list is nothing to store, so no phone file is made for it.
+        assert.equal(stored, null);
+      } else {
+        assert.deepEqual(stored, {
+          version: 1,
+          devices: phone.devices ?? [],
+          pairingTokens: phone.pairingTokens ?? [],
+          ...(phone.fsbAgentCap !== undefined ? { fsbAgentCap: phone.fsbAgentCap } : {}),
+        });
+      }
+    }
+  });
+
+  test('records already in the phone file are kept, and the shared file adds only what is new', () => {
+    fresh();
+    const inBoth = device();
+    const onlyInPhone = device();
+    const onlyInShared = device();
+    const codeInBoth = code();
+    const codeOnlyInShared = code('wss://192.168.1.23:7227');
+    // The phone file first, while there is no shared file to move.
+    savePhoneAuthState({
+      version: 1,
+      devices: [inBoth, onlyInPhone],
+      pairingTokens: [codeInBoth],
+      fsbAgentCap: 3,
+    });
+    const otherSecret = randomBytes(32).toString('base64url');
+    const values = session();
+    writeShared(wide(values, {
+      devices: [{ ...inBoth, secret: otherSecret }, onlyInShared],
+      pairingTokens: [{ ...codeInBoth, dial: 'ws://127.0.0.1:9999' }, codeOnlyInShared],
+      fsbAgentCap: 9,
+    }));
+
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: true, devices: 2, pairingTokens: 2, agentCap: true });
+    assert.deepEqual(parsedFile(getPhoneAuthPath()), {
+      version: 1,
+      devices: [inBoth, onlyInPhone, onlyInShared],
+      pairingTokens: [codeInBoth, codeOnlyInShared],
+      fsbAgentCap: 3,
+    });
+    assert.equal(readFileSync(getPhoneAuthPath(), 'utf8').includes(otherSecret), false);
+    assert.equal(readFileSync(getBridgeAuthPath(), 'utf8'), `${JSON.stringify(values)}\n`);
+
+    // Everything the shared file holds is already stored: the phone file is not written again.
+    const phoneBefore = facts(getPhoneAuthPath());
+    writeShared(wide(values, { devices: [onlyInShared], pairingTokens: [codeInBoth], fsbAgentCap: 9 }));
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: true, devices: 1, pairingTokens: 1, agentCap: true });
+    assert.deepEqual(facts(getPhoneAuthPath()), phoneBefore);
+    assert.deepEqual(Object.keys(parsedFile(getBridgeAuthPath())), STOCK_KEYS);
+  });
+
+  test('when the phone file cannot be written the shared file is left byte for byte as it was', () => {
+    fresh();
+    const paired = device();
+    writeShared(wide(session(), { devices: [paired], pairingTokens: [code()], fsbAgentCap: 4 }));
+    mkdirSync(getPhoneAuthPath());
+    const before = facts(getBridgeAuthPath());
+
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: false, reason: 'phone-file-unwritable' });
+    assert.deepEqual(facts(getBridgeAuthPath()), before);
+    assert.equal(lstatSync(getPhoneAuthPath()).isDirectory(), true);
+    assert.deepEqual(readdirSync(getPhoneAuthPath()), []);
+    assert.deepEqual(leftoverTempFiles(), []);
+
+    // A symlink where the phone file belongs stops it the same way, and nothing is written through it.
+    fresh();
+    const scratch = mkdtempSync(join(os.tmpdir(), 'fsb-phone-auth-unwritable-'));
+    try {
+      writeShared(wide(session(), { devices: [paired] }));
+      const elsewhere = join(scratch, 'elsewhere.json');
+      symlinkSync(elsewhere, getPhoneAuthPath());
+      const sharedBefore = facts(getBridgeAuthPath());
+      assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: false, reason: 'phone-file-unwritable' });
+      assert.deepEqual(facts(getBridgeAuthPath()), sharedBefore);
+      assert.equal(existsSync(elsewhere), false);
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
+  test('a shared file that does not validate under the old shape is left byte for byte as it was', () => {
+    const paired = device();
+    const cases: Array<[string, unknown]> = [
+      [
+        'a bad device record',
+        wide(session(), { devices: [{ ...paired, secret: randomBytes(31).toString('base64url') }] }),
+      ],
+      ['a sixth unknown key beside a phone key', { ...wide(session(), { devices: [paired] }), profile: 'work' }],
+      [
+        'a session secret of the wrong length',
+        wide({ ...session(), sessionSecret: randomBytes(24).toString('base64url') }, { devices: [paired] }),
+      ],
+      ['a session id of the wrong length', wide({ ...session(), sessionId: 'short' }, { devices: [paired] })],
+      [
+        'a device origin where the extension origin belongs',
+        wide(session(`fsb-device://${paired.deviceId}`), { devices: [paired] }),
+      ],
+      ['a missing session key', { version: 1, sessionId: session().sessionId, devices: [paired] }],
+      ['a code list that is not a list', { ...wide(session(), {}), pairingTokens: 'none' }],
+      ['a cap that is not a number', { ...wide(session(), {}), fsbAgentCap: '8' }],
+      ['text that is not JSON', '{"version":1,"devices":['],
+      ['a list at the top', [wide(session(), { devices: [paired] })]],
+    ];
+    for (const [what, value] of cases) {
+      fresh();
+      writeShared(value);
+      const before = facts(getBridgeAuthPath());
+      assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: false, reason: 'shared-file-invalid' }, what);
+      assert.deepEqual(facts(getBridgeAuthPath()), before, what);
+      assert.equal(existsSync(getPhoneAuthPath()), false, what);
+      assert.deepEqual(leftoverTempFiles(), [], what);
+    }
+
+    // A symlink at the shared path, to a file that would otherwise be moved.
+    fresh();
+    const scratch = mkdtempSync(join(os.tmpdir(), 'fsb-phone-auth-shared-link-'));
+    try {
+      const elsewhere = join(scratch, 'elsewhere.json');
+      const text = `${JSON.stringify(wide(session(), { devices: [paired] }))}\n`;
+      writeFileSync(elsewhere, text, 'utf8');
+      mkdirSync(fsbDirectory(), { recursive: true, mode: 0o700 });
+      symlinkSync(elsewhere, getBridgeAuthPath());
+      const before = facts(elsewhere);
+      assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: false, reason: 'shared-file-invalid' });
+      assert.equal(lstatSync(getBridgeAuthPath()).isSymbolicLink(), true);
+      assert.deepEqual(facts(elsewhere), before);
+      assert.equal(existsSync(getPhoneAuthPath()), false);
+    } finally {
+      fresh();
+      rmSync(scratch, { recursive: true, force: true });
+    }
+
+    // A directory at the shared path.
+    fresh();
+    mkdirSync(getBridgeAuthPath(), { recursive: true });
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: false, reason: 'shared-file-invalid' });
+    assert.equal(lstatSync(getBridgeAuthPath()).isDirectory(), true);
+    assert.equal(existsSync(getPhoneAuthPath()), false);
+  });
+
+  test('with nothing to move the migration writes nothing', () => {
+    fresh();
+    writeShared(session());
+    const before = facts(getBridgeAuthPath());
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: false, reason: 'nothing-to-move' });
+    assert.deepEqual(facts(getBridgeAuthPath()), before);
+    assert.equal(existsSync(getPhoneAuthPath()), false);
+    assert.deepEqual(readdirSync(fsbDirectory()), ['bridge-auth.json']);
+
+    // A file with no phone key is not this module's to judge, whatever else it holds.
+    for (const value of [{ ...session(), sessionSecret: 'short' }, { ...session(), profile: 'work' }, {}]) {
+      fresh();
+      writeShared(value);
+      const unchanged = facts(getBridgeAuthPath());
+      assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: false, reason: 'nothing-to-move' });
+      assert.deepEqual(facts(getBridgeAuthPath()), unchanged);
+      assert.equal(existsSync(getPhoneAuthPath()), false);
+    }
+  });
+
+  test('with no shared file the migration creates neither file', () => {
+    fresh();
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: false, reason: 'no-shared-file' });
+    assert.equal(existsSync(fsbDirectory()), false);
+
+    mkdirSync(fsbDirectory(), { mode: 0o700 });
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: false, reason: 'no-shared-file' });
+    assert.deepEqual(readdirSync(fsbDirectory()), []);
+
+    // A phone file that is already there is left as it is.
+    savePhoneAuthState({ version: 1, devices: [device()], pairingTokens: [] });
+    const before = facts(getPhoneAuthPath());
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: false, reason: 'no-shared-file' });
+    assert.deepEqual(facts(getPhoneAuthPath()), before);
+    assert.equal(existsSync(getBridgeAuthPath()), false);
+  });
+
+  test('a shared file that changes while the migration runs is not overwritten', () => {
+    fresh();
+    const paired = device();
+    const waiting = code();
+    const phone = { devices: [paired], pairingTokens: [waiting], fsbAgentCap: 7 };
+    const first = session();
+    const second = session(null);
+    writeShared(wide(first, phone));
+
+    // In the gap between the two writes another process stores a new session.
+    let written = '';
+    let calls = 0;
+    const result = migratePhoneStateFromBridgeAuth({
+      afterPhoneFileWritten: () => {
+        calls += 1;
+        // The phone file is already in place when the gap opens.
+        assert.deepEqual(parsedFile(getPhoneAuthPath()), { version: 1, ...phone });
+        written = writeShared(wide(second, phone));
+      },
+    });
+    assert.equal(calls, 1);
+    assert.deepEqual(result, { moved: false, reason: 'shared-file-changed' });
+    assert.equal(readFileSync(getBridgeAuthPath(), 'utf8'), written);
+    assert.deepEqual(parsedFile(getPhoneAuthPath()), { version: 1, ...phone });
+
+    // The next run finishes the move with the session that was stored in the gap.
+    const phoneBefore = facts(getPhoneAuthPath());
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: true, devices: 1, pairingTokens: 1, agentCap: true });
+    const sharedText = readFileSync(getBridgeAuthPath(), 'utf8');
+    assert.deepEqual(Object.keys(JSON.parse(sharedText) as object), STOCK_KEYS);
+    assert.equal(sharedText, `${JSON.stringify(second)}\n`);
+    assert.equal(sharedText.includes(first.sessionSecret), false);
+    assert.deepEqual(facts(getPhoneAuthPath()), phoneBefore);
+  });
+
+  test('a shared file removed while the migration runs is not made again', () => {
+    fresh();
+    const paired = device();
+    const waiting = code();
+    writeShared(wide(session(), { devices: [paired], pairingTokens: [waiting] }));
+
+    const result = migratePhoneStateFromBridgeAuth({
+      afterPhoneFileWritten: () => unlinkSync(getBridgeAuthPath()),
+    });
+    assert.deepEqual(result, { moved: false, reason: 'shared-file-changed' });
+    assert.equal(existsSync(getBridgeAuthPath()), false);
+    assert.deepEqual(parsedFile(getPhoneAuthPath()), { version: 1, devices: [paired], pairingTokens: [waiting] });
+    assert.deepEqual(readdirSync(fsbDirectory()), ['phone-auth.json']);
+
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: false, reason: 'no-shared-file' });
+    assert.equal(existsSync(getBridgeAuthPath()), false);
+
+    // A shared file that became a directory in the gap is left as one.
+    fresh();
+    writeShared(wide(session(), { devices: [paired] }));
+    const replaced = migratePhoneStateFromBridgeAuth({
+      afterPhoneFileWritten: () => {
+        unlinkSync(getBridgeAuthPath());
+        mkdirSync(getBridgeAuthPath());
+      },
+    });
+    assert.deepEqual(replaced, { moved: false, reason: 'shared-file-changed' });
+    assert.equal(lstatSync(getBridgeAuthPath()).isDirectory(), true);
+  });
+
+  test('the first phone-state read in a fresh process runs the migration', async () => {
+    // A process of its own with a home of its own. It writes a wide shared
+    // file, then asks which phones are paired, and does nothing else. It
+    // prints key lists and booleans only.
+    const home = mkdtempSync(join(os.tmpdir(), 'fsb-phone-auth-child-'));
+    const script = `
+      const [phoneAuthUrl] = process.argv.slice(-1);
+      ${PROBE_PRELUDE}
+      writeWide();
+      const before = sharedKeys();
+      const { readPhonePairings } = await import(phoneAuthUrl);
+      const pairings = readPhonePairings();
+      console.log(JSON.stringify({
+        before,
+        after: sharedKeys(),
+        answerKeys: Object.keys(pairings),
+        deviceKeys: pairings.devices.map((entry) => Object.keys(entry)),
+        deviceIsInTheAnswer: pairings.devices.length === 1 && pairings.devices[0].deviceId === deviceId,
+      }));
+    `;
+    try {
+      const probe = await runProbe(home, script);
+      assert.equal(probe.status, 0, probe.stderr);
+      assert.deepEqual(JSON.parse(probe.stdout.trim()), {
+        before: WIDE_PROBE_KEYS,
+        after: STOCK_KEYS,
+        answerKeys: ['devices', 'pairingCodes'],
+        deviceKeys: [['deviceId', 'expiresAt']],
+        deviceIsInTheAnswer: true,
+      });
+      // The lazy move says nothing: the one line belongs to the start call.
+      assert.equal(probe.stderr.includes('phone-auth.json'), false);
+
+      const shared = parsedFile(join(home, '.fsb', 'bridge-auth.json'));
+      assert.deepEqual(Object.keys(shared), STOCK_KEYS);
+      const stored = parsedFile(join(home, '.fsb', 'phone-auth.json'));
+      assert.deepEqual(Object.keys(stored), ['version', 'devices', 'pairingTokens', 'fsbAgentCap']);
+      assert.equal((stored.devices as unknown[]).length, 1);
+      assert.equal(stored.fsbAgentCap, 5);
+      assert.equal(lstatSync(join(home, '.fsb', 'phone-auth.json')).mode & 0o777, 0o600);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  test('a move that gave way to another writer is tried again at the next phone-state read, and a settled one is not', async () => {
+    // Whether a process has settled the move is kept for the life of the
+    // process, so each case is a process of its own.
+    const script = `
+      const [phoneAuthUrl, mode] = process.argv.slice(-2);
+      ${PROBE_PRELUDE}
+      writeWide();
+      const { migratePhoneStateAtStart, readPhonePairings } = await import(phoneAuthUrl);
+      let gaps = 0;
+      let lines = 0;
+      migratePhoneStateAtStart({
+        stderr: () => { lines += 1; },
+        // Another writer stores a new session in every gap, or in none.
+        afterPhoneFileWritten: () => {
+          gaps += 1;
+          if (mode === 'gives-way') writeWide();
+        },
+      });
+      const afterStart = sharedKeys();
+      // A start call that finished the move has settled it: phone keys an
+      // older build writes afterwards are not moved by a read.
+      if (mode === 'settles') writeWide();
+      readPhonePairings();
+      const afterFirstRead = sharedKeys();
+      // From here the move is settled for this process, whichever call settled it.
+      writeWide();
+      const pairings = readPhonePairings();
+      console.log(JSON.stringify({
+        gaps,
+        lines,
+        afterStart,
+        afterFirstRead,
+        afterLaterWrite: sharedKeys(),
+        phones: pairings.devices.length,
+      }));
+    `;
+    for (const [mode, expected] of [
+      ['gives-way', { gaps: 3, lines: 0, afterStart: WIDE_PROBE_KEYS, afterFirstRead: STOCK_KEYS }],
+      ['settles', { gaps: 1, lines: 1, afterStart: STOCK_KEYS, afterFirstRead: WIDE_PROBE_KEYS }],
+    ] as const) {
+      const home = mkdtempSync(join(os.tmpdir(), 'fsb-phone-auth-child-'));
+      try {
+        const probe = await runProbe(home, script, mode);
+        assert.equal(probe.status, 0, probe.stderr);
+        assert.deepEqual(JSON.parse(probe.stdout.trim()), {
+          ...expected,
+          afterLaterWrite: WIDE_PROBE_KEYS,
+          phones: 1,
+        }, mode);
+      } finally {
+        rmSync(home, { recursive: true, force: true });
+      }
+    }
+  });
+
+  test('the rewrite of the shared file cannot make a file that has gone', () => {
+    fresh();
+    const paired = device();
+    writeShared(wide(session(), { devices: [paired] }));
+    const sharedPath = getBridgeAuthPath();
+
+    // The file goes in the instant after the look that comes just before the
+    // rewrite, which no seam reaches. The second read of the shared file is
+    // that look.
+    const realRead = fs.readFileSync;
+    let reads = 0;
+    fs.readFileSync = ((path: fs.PathOrFileDescriptor, ...rest: unknown[]) => {
+      const answer = (realRead as (...args: unknown[]) => unknown).call(fs, path, ...rest);
+      if (String(path) === sharedPath) {
+        reads += 1;
+        if (reads === 2) unlinkSync(sharedPath);
+      }
+      return answer;
+    }) as typeof fs.readFileSync;
+    syncBuiltinESMExports();
+    let result: unknown;
+    try {
+      result = migratePhoneStateFromBridgeAuth();
+    } finally {
+      fs.readFileSync = realRead;
+      syncBuiltinESMExports();
+    }
+    assert.equal(reads, 2);
+    assert.deepEqual(result, { moved: false, reason: 'shared-file-changed' });
+    assert.equal(existsSync(sharedPath), false);
+    assert.deepEqual(readdirSync(fsbDirectory()), ['phone-auth.json']);
+    assert.deepEqual(parsedFile(getPhoneAuthPath()), { version: 1, devices: [paired], pairingTokens: [] });
+  });
+
+  test("the session patterns the migration checks are upstream's", () => {
+    const ours = readFileSync(new URL('../src/phone/phone-auth.ts', import.meta.url), 'utf8');
+    const theirs = readFileSync(new URL('../src/bridge-auth.ts', import.meta.url), 'utf8');
+    for (const name of ['SESSION_SECRET_PATTERN', 'SESSION_ID_PATTERN', 'EXTENSION_ORIGIN_PATTERN']) {
+      const lines = ours.split('\n').filter((line) => line.startsWith(`const ${name} = `));
+      assert.equal(lines.length, 1, name);
+      const literal = lines[0].slice(`const ${name} = `.length);
+      assert.match(literal, /^\/\^.+\$\/;$/, name);
+      // The same declaration, character for character, is in upstream's file.
+      assert.equal(theirs.split('\n').filter((line) => line === lines[0]).length, 1, name);
+      assert.equal(theirs.includes(literal), true, name);
+    }
+  });
+
+  test('a migration result carries counts and nothing else', () => {
+    fresh();
+    const devices = [device(), device()];
+    const codes = [code()];
+    writeShared(wide(session(), { devices, pairingTokens: codes, fsbAgentCap: 4 }));
+    const moved = migratePhoneStateFromBridgeAuth();
+    assert.deepEqual(Object.keys(moved), ['moved', 'devices', 'pairingTokens', 'agentCap']);
+    assert.deepEqual(moved, { moved: true, devices: 2, pairingTokens: 1, agentCap: true });
+    assertHoldsNone(JSON.stringify(moved), credentials(devices, codes));
+
+    const outcomes = [
+      migratePhoneStateFromBridgeAuth(),
+      (() => {
+        fresh();
+        return migratePhoneStateFromBridgeAuth();
+      })(),
+      (() => {
+        fresh();
+        writeShared(wide(session(), { devices: [{ ...devices[0], secret: 'short' }] }));
+        return migratePhoneStateFromBridgeAuth();
+      })(),
+      (() => {
+        fresh();
+        writeShared(wide(session(), { devices, pairingTokens: codes }));
+        mkdirSync(getPhoneAuthPath());
+        return migratePhoneStateFromBridgeAuth();
+      })(),
+      (() => {
+        fresh();
+        writeShared(wide(session(), { devices, pairingTokens: codes }));
+        return migratePhoneStateFromBridgeAuth({ afterPhoneFileWritten: () => unlinkSync(getBridgeAuthPath()) });
+      })(),
+    ];
+    assert.deepEqual(outcomes.map((outcome) => (outcome.moved ? 'moved' : outcome.reason)), [
+      'nothing-to-move',
+      'no-shared-file',
+      'shared-file-invalid',
+      'phone-file-unwritable',
+      'shared-file-changed',
+    ]);
+    for (const outcome of outcomes) {
+      assert.deepEqual(Object.keys(outcome), ['moved', 'reason']);
+      assertHoldsNone(JSON.stringify(outcome), credentials(devices, codes));
+    }
+  });
+
+  test('the start-of-process call moves phone keys, says so in one stderr line, and is silent otherwise', () => {
+    fresh();
+    const values = session();
+    const devices = [device()];
+    const codes = [code(), code('wss://192.168.1.23:7227')];
+    writeShared(wide(values, { devices, pairingTokens: codes, fsbAgentCap: 4 }));
+
+    const lines: string[] = [];
+    const returned: unknown = migratePhoneStateAtStart({ stderr: (line) => lines.push(line) });
+    assert.equal(returned, undefined);
+    assert.deepEqual(lines, [MOVED_LINE(1, 2)]);
+    assert.equal(lines[0].endsWith('\n'), true);
+    assert.equal(lines[0].trimEnd().includes('\n'), false, 'one line');
+    assertHoldsNone(lines[0], [...credentials(devices, codes), values.sessionSecret, values.sessionId]);
+    assert.equal(lines[0].includes(os.homedir()), false);
+    assert.equal(lines[0].includes(process.env.FSB_TEST_PAIRING_DIRECTORY as string), false);
+    assert.equal(readFileSync(getBridgeAuthPath(), 'utf8'), `${JSON.stringify(values)}\n`);
+    assert.deepEqual(parsedFile(getPhoneAuthPath()), {
+      version: 1,
+      devices,
+      pairingTokens: codes,
+      fsbAgentCap: 4,
+    });
+
+    // The same call again: the shared file has five keys now, and nothing is said or written.
+    const sharedAfter = facts(getBridgeAuthPath());
+    const phoneAfter = facts(getPhoneAuthPath());
+    migratePhoneStateAtStart({ stderr: (line) => lines.push(line) });
+    assert.equal(lines.length, 1);
+    assert.deepEqual(facts(getBridgeAuthPath()), sharedAfter);
+    assert.deepEqual(facts(getPhoneAuthPath()), phoneAfter);
+
+    // A five-key shared file on a machine with no phone.
+    fresh();
+    writeShared(session());
+    const before = facts(getBridgeAuthPath());
+    const quiet: string[] = [];
+    migratePhoneStateAtStart({ stderr: (line) => quiet.push(line) });
+    assert.deepEqual(facts(getBridgeAuthPath()), before);
+    assert.deepEqual(readdirSync(fsbDirectory()), ['bridge-auth.json']);
+
+    // No shared file.
+    fresh();
+    mkdirSync(fsbDirectory(), { mode: 0o700 });
+    migratePhoneStateAtStart({ stderr: (line) => quiet.push(line) });
+    assert.deepEqual(readdirSync(fsbDirectory()), []);
+
+    // No ~/.fsb at all.
+    fresh();
+    migratePhoneStateAtStart({ stderr: (line) => quiet.push(line) });
+    assert.equal(existsSync(fsbDirectory()), false);
+
+    // A shared file that does not validate: left alone, in silence.
+    writeShared({ ...wide(session(), { devices }), profile: 'work' });
+    const invalid = facts(getBridgeAuthPath());
+    migratePhoneStateAtStart({ stderr: (line) => quiet.push(line) });
+    assert.deepEqual(facts(getBridgeAuthPath()), invalid);
+    assert.equal(existsSync(getPhoneAuthPath()), false);
+
+    assert.deepEqual(quiet, []);
+  });
+
+  test('the start-of-process call never throws and tries again when the shared file changed under it', () => {
+    const devices = [device()];
+    const codes = [code()];
+    const phone = { devices, pairingTokens: codes };
+
+    // The phone file cannot be written: the call returns, says nothing, and the shared file stands.
+    fresh();
+    writeShared(wide(session(), phone));
+    mkdirSync(getPhoneAuthPath());
+    const before = facts(getBridgeAuthPath());
+    const lines: string[] = [];
+    assert.doesNotThrow(() => migratePhoneStateAtStart({ stderr: (line) => lines.push(line) }));
+    assert.deepEqual(lines, []);
+    assert.deepEqual(facts(getBridgeAuthPath()), before);
+
+    // The line cannot be written: the call returns and the move is done.
+    fresh();
+    const values = session();
+    writeShared(wide(values, phone));
+    let attempts = 0;
+    assert.doesNotThrow(() => migratePhoneStateAtStart({
+      stderr: () => {
+        attempts += 1;
+        throw new Error('stderr is closed');
+      },
+    }));
+    assert.equal(attempts, 1);
+    assert.equal(readFileSync(getBridgeAuthPath(), 'utf8'), `${JSON.stringify(values)}\n`);
+    assert.deepEqual(parsedFile(getPhoneAuthPath()), { version: 1, ...phone });
+
+    // The shared file changes once in the gap: the second run finishes with the session stored there.
+    fresh();
+    writeShared(wide(session(), phone));
+    const stored = session(null);
+    let gaps = 0;
+    const said: string[] = [];
+    assert.doesNotThrow(() => migratePhoneStateAtStart({
+      stderr: (line) => said.push(line),
+      afterPhoneFileWritten: () => {
+        gaps += 1;
+        if (gaps === 1) writeShared(wide(stored, phone));
+      },
+    }));
+    assert.equal(gaps, 2);
+    assert.deepEqual(said, [MOVED_LINE(1, 1)]);
+    assert.equal(readFileSync(getBridgeAuthPath(), 'utf8'), `${JSON.stringify(stored)}\n`);
+    assert.deepEqual(parsedFile(getPhoneAuthPath()), { version: 1, ...phone });
+
+    // The shared file changes in every gap: three runs, then the call gives way to the other writer.
+    fresh();
+    writeShared(wide(session(), phone));
+    let everyGap = 0;
+    let last = '';
+    const silent: string[] = [];
+    assert.doesNotThrow(() => migratePhoneStateAtStart({
+      stderr: (line) => silent.push(line),
+      afterPhoneFileWritten: () => {
+        everyGap += 1;
+        last = writeShared(wide(session(), phone));
+      },
+    }));
+    assert.equal(everyGap, 3);
+    assert.deepEqual(silent, []);
+    assert.equal(readFileSync(getBridgeAuthPath(), 'utf8'), last);
+    assert.deepEqual(parsedFile(getPhoneAuthPath()), { version: 1, ...phone });
+
+    // A gap that throws is caught too.
+    fresh();
+    writeShared(wide(session(), phone));
+    assert.doesNotThrow(() => migratePhoneStateAtStart({
+      stderr: (line) => silent.push(line),
+      afterPhoneFileWritten: () => {
+        throw new Error('the gap failed');
+      },
+    }));
+    assert.deepEqual(silent, []);
+  });
+});

@@ -1,0 +1,560 @@
+import { randomBytes } from 'node:crypto';
+import {
+  chmodSync,
+  closeSync,
+  constants,
+  fsyncSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
+import { getBridgeAuthPath } from '../bridge-auth.js';
+
+// Phone state: the phones paired with this computer, the pairing codes that
+// are waiting, and the agent cap. It lives in ~/.fsb/phone-auth.json, a file
+// of its own, so ~/.fsb/bridge-auth.json stays exactly as upstream writes it
+// and a stock FSB server under the same account keeps accepting it.
+//
+// Every read and write of phone state goes through this module. Nothing here
+// creates, rotates, or binds the browser pairing session. The one write this
+// module makes to bridge-auth.json is the one-time move at the end of the
+// file: it takes the phone keys an earlier build of this repository left
+// there and writes the five session values back unchanged.
+
+const DIRECTORY_MODE = 0o700;
+const FILE_MODE = 0o600;
+
+const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+const PAIRING_TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
+const MAX_DIAL_LENGTH = 300;
+
+// The three patterns below are copies of the literals in upstream's
+// bridge-auth.ts, which does not export them. The move reads a shared file by
+// upstream's own rules for the five session values. A test compares the text.
+const SESSION_SECRET_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
+const EXTENSION_ORIGIN_PATTERN = /^chrome-extension:\/\/[^/?#@]+$/;
+
+/** A paired phone: its id, its long-lived secret, and when the pairing runs out. */
+export interface DeviceRecord {
+  deviceId: string;
+  secret: string;
+  expiresAt?: number | null;
+}
+
+/** A pairing code that has been issued and not yet used. */
+export interface PairingTokenRecord {
+  token: string;
+  exp: number;
+  dial: string;
+}
+
+/** Everything ~/.fsb/phone-auth.json holds. The file has these keys and no other. */
+export interface PhoneAuthState {
+  version: 1;
+  devices: DeviceRecord[];
+  pairingTokens: PairingTokenRecord[];
+  fsbAgentCap?: number;
+}
+
+export interface PhonePairings {
+  /** Each stored phone binding: the device, and when the binding runs out. Null is a binding with no end. */
+  devices: Array<{ deviceId: string; expiresAt: number | null }>;
+  /** Each pairing code still stored: where its phone is to dial, and when the code runs out. */
+  pairingCodes: Array<{ dial: string; exp: number }>;
+}
+
+/** What one run of the move did. Counts only: no device id, secret, or code. */
+export type PhoneMigrationResult =
+  | { moved: true; devices: number; pairingTokens: number; agentCap: boolean }
+  | {
+    moved: false;
+    reason:
+      | 'no-shared-file'
+      | 'nothing-to-move'
+      | 'shared-file-invalid'
+      | 'phone-file-unwritable'
+      | 'shared-file-changed';
+  };
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function has(record: Record<string, unknown>, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(record, key);
+}
+
+function isSafeCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+/** 43 base64url characters that decode to 32 bytes: a session secret, and a phone's secret. */
+function isValidSecret(value: unknown): value is string {
+  if (typeof value !== 'string' || !SESSION_SECRET_PATTERN.test(value)) return false;
+  try {
+    return Buffer.from(value, 'base64url').length === 32;
+  } catch {
+    return false;
+  }
+}
+
+function isDeviceRecord(value: unknown): value is DeviceRecord {
+  if (!isPlainObject(value)) return false;
+  if (Object.keys(value).some((key) => key !== 'deviceId' && key !== 'secret' && key !== 'expiresAt')) return false;
+  if (typeof value.deviceId !== 'string' || !DEVICE_ID_PATTERN.test(value.deviceId)) return false;
+  if (!isValidSecret(value.secret)) return false;
+  if (value.expiresAt !== undefined && value.expiresAt !== null && !isSafeCount(value.expiresAt)) return false;
+  return true;
+}
+
+function isPairingTokenRecord(value: unknown): value is PairingTokenRecord {
+  if (!isPlainObject(value)) return false;
+  if (Object.keys(value).some((key) => key !== 'token' && key !== 'exp' && key !== 'dial')) return false;
+  if (typeof value.token !== 'string' || !PAIRING_TOKEN_PATTERN.test(value.token)) return false;
+  if (!isSafeCount(value.exp)) return false;
+  if (typeof value.dial !== 'string' || value.dial.length === 0 || value.dial.length > MAX_DIAL_LENGTH) return false;
+  return true;
+}
+
+function isAgentCap(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/** The strict shape: version, devices, pairingTokens, an optional fsbAgentCap, and no other key. */
+function isPhoneAuthState(value: unknown): value is PhoneAuthState {
+  if (!isPlainObject(value)) return false;
+  const allowed = ['version', 'devices', 'pairingTokens', 'fsbAgentCap'];
+  if (Object.keys(value).some((key) => !allowed.includes(key))) return false;
+  if (value.version !== 1) return false;
+  if (!Array.isArray(value.devices) || !value.devices.every(isDeviceRecord)) return false;
+  if (!Array.isArray(value.pairingTokens) || !value.pairingTokens.every(isPairingTokenRecord)) return false;
+  if (value.fsbAgentCap !== undefined && !isAgentCap(value.fsbAgentCap)) return false;
+  return true;
+}
+
+function emptyState(): PhoneAuthState {
+  return { version: 1, devices: [], pairingTokens: [] };
+}
+
+/** The text of a state: its keys in one fixed order, each record's keys in one fixed order, one newline. */
+function serialize(state: PhoneAuthState): string {
+  const ordered: PhoneAuthState = {
+    version: 1,
+    devices: state.devices.map((record) => ({
+      deviceId: record.deviceId,
+      secret: record.secret,
+      ...(record.expiresAt !== undefined ? { expiresAt: record.expiresAt } : {}),
+    })),
+    pairingTokens: state.pairingTokens.map((record) => ({
+      token: record.token,
+      exp: record.exp,
+      dial: record.dial,
+    })),
+    ...(state.fsbAgentCap !== undefined ? { fsbAgentCap: state.fsbAgentCap } : {}),
+  };
+  return `${JSON.stringify(ordered)}\n`;
+}
+
+type FileRead = { kind: 'absent' } | { kind: 'unavailable' } | { kind: 'text'; text: string };
+
+/** The text of a regular file. A symlink, a directory, or a file that cannot be read is unavailable. */
+function readRegularFile(path: string): FileRead {
+  let target;
+  try {
+    target = lstatSync(path);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return code === 'ENOENT' || code === 'ENOTDIR' ? { kind: 'absent' } : { kind: 'unavailable' };
+  }
+  if (target.isSymbolicLink() || !target.isFile()) return { kind: 'unavailable' };
+  try {
+    return { kind: 'text', text: readFileSync(path, 'utf8') };
+  } catch {
+    return { kind: 'unavailable' };
+  }
+}
+
+/** A target that may be written: a regular file, or nothing yet unless the file must already be there. */
+function assertWritableTarget(path: string, mustExist: boolean): void {
+  let target;
+  try {
+    target = lstatSync(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT' && !mustExist) return;
+    throw new Error('Pairing state target is unavailable');
+  }
+  if (target.isSymbolicLink() || !target.isFile()) {
+    throw new Error('Pairing state target is unavailable');
+  }
+}
+
+/**
+ * The one writer for both files, in upstream's sequence for its own file: a
+ * private directory, a temporary file created exclusively beside the target,
+ * synced, and renamed over it, so a reader sees the old file or the new one
+ * and never part of either. With mustExist the directory is not made and a
+ * target that is absent is refused, so the write cannot create the file.
+ */
+function writePrivateFile(path: string, text: string, mustExist: boolean): void {
+  const directory = dirname(path);
+  if (!mustExist) mkdirSync(directory, { recursive: true, mode: DIRECTORY_MODE });
+  const directoryStat = lstatSync(directory);
+  if (directoryStat.isSymbolicLink() || !directoryStat.isDirectory()) {
+    throw new Error('Pairing state directory is unavailable');
+  }
+  chmodSync(directory, DIRECTORY_MODE);
+  assertWritableTarget(path, mustExist);
+
+  const tempPath = join(
+    directory,
+    `.${randomBytes(12).toString('hex')}.${basename(path, '.json')}.tmp`,
+  );
+  let descriptor: number | null = null;
+  try {
+    descriptor = openSync(
+      tempPath,
+      constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | constants.O_NOFOLLOW,
+      FILE_MODE,
+    );
+    writeFileSync(descriptor, text, 'utf8');
+    fsyncSync(descriptor);
+    closeSync(descriptor);
+    descriptor = null;
+    chmodSync(tempPath, FILE_MODE);
+    assertWritableTarget(path, mustExist);
+    renameSync(tempPath, path);
+    chmodSync(path, FILE_MODE);
+  } catch (error) {
+    if (descriptor !== null) {
+      try {
+        closeSync(descriptor);
+      } catch {
+        // Preserve the original write error.
+      }
+    }
+    try {
+      unlinkSync(tempPath);
+    } catch {
+      // The temporary file may already have been renamed or never created.
+    }
+    throw error;
+  }
+}
+
+/** What the phone file holds, or null when it is absent, not a regular file, or not the strict shape. */
+function readPhoneFile(path: string): PhoneAuthState | null {
+  const read = readRegularFile(path);
+  if (read.kind !== 'text') return null;
+  try {
+    const parsed: unknown = JSON.parse(read.text);
+    return isPhoneAuthState(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePhoneFile(path: string, state: PhoneAuthState): void {
+  if (!isPhoneAuthState(state)) {
+    // The message names no value from the state it was given.
+    throw new Error('Phone pairing state is invalid');
+  }
+  writePrivateFile(path, serialize(state), false);
+}
+
+/**
+ * Where phone state lives. The home directory is asked for at every call, as
+ * getBridgeAuthPath does, so a process whose home is redirected never reaches
+ * the real one.
+ */
+export function getPhoneAuthPath(homeDir = homedir()): string {
+  return join(homeDir, '.fsb', 'phone-auth.json');
+}
+
+/**
+ * What the phone file holds, as a new object each call. A file that is
+ * absent, unreadable, a symlink, not a regular file, not JSON, or not the
+ * strict shape reads as nothing stored. Reading creates nothing.
+ */
+export function readPhoneAuthState(): PhoneAuthState {
+  migrateOnce();
+  return readPhoneFile(getPhoneAuthPath()) ?? emptyState();
+}
+
+/**
+ * Replaces the phone file with this state: directory 0700, file 0600, written
+ * beside the target and renamed over it. A state that fails the strict check
+ * is refused and nothing is written. A symlink or a non-file at the path, or
+ * at the directory, is refused and left in place.
+ */
+export function savePhoneAuthState(state: PhoneAuthState): void {
+  migrateOnce();
+  writePhoneFile(getPhoneAuthPath(), state);
+}
+
+/** Reads the phone file, applies the change, saves the result, and returns what it saved. */
+export function updatePhoneAuthState(change: (state: PhoneAuthState) => PhoneAuthState): PhoneAuthState {
+  migrateOnce();
+  const path = getPhoneAuthPath();
+  const next = change(readPhoneFile(path) ?? emptyState());
+  writePhoneFile(path, next);
+  return next;
+}
+
+/** A phone's stored binding, or null when it was never paired or has been removed. */
+export function findDevice(deviceId: string): DeviceRecord | null {
+  return readPhoneAuthState().devices.find((entry) => entry.deviceId === deviceId) ?? null;
+}
+
+/** The pairing codes that are stored. A code leaves the list when it is used, cancelled, or tried after it ran out. */
+export function readPairingTokens(): PairingTokenRecord[] {
+  return readPhoneAuthState().pairingTokens;
+}
+
+/** The agent cap as stored, or null when none is. The caller decides what range it accepts. */
+export function readAgentCap(): number | null {
+  const cap = readPhoneAuthState().fsbAgentCap;
+  return typeof cap === 'number' ? cap : null;
+}
+
+/** Stores the agent cap as given and keeps every binding and code. */
+export function writeAgentCap(cap: number): void {
+  updatePhoneAuthState((state) => ({ ...state, fsbAgentCap: cap }));
+}
+
+/**
+ * Which phones are paired and which pairing codes are waiting, for code that
+ * needs to know that and nothing more: the list of browsers, and the rule
+ * that decides whether the Wi-Fi listener opens. It hands out no credential:
+ * no device secret and no pairing code.
+ */
+export function readPhonePairings(): PhonePairings {
+  const state = readPhoneAuthState();
+  return {
+    devices: state.devices.map((record) => ({
+      deviceId: record.deviceId,
+      expiresAt: typeof record.expiresAt === 'number' ? record.expiresAt : null,
+    })),
+    pairingCodes: state.pairingTokens.map((record) => ({ dial: record.dial, exp: record.exp })),
+  };
+}
+
+// The one-time move.
+//
+// Builds of this repository before phone-auth.json kept phone state in the
+// shared file, as up to three keys beside upstream's five. Upstream accepts
+// that file only with exactly its five keys, so a shared file that still
+// holds phone keys reads as no session at all, and a server start that finds
+// no session writes a new one. The move therefore runs before anything reads
+// the shared file: at the start of every command (migratePhoneStateAtStart),
+// and before the first phone-state read in a process that does not start
+// there (migrateOnce).
+
+/** The five keys upstream writes, in the order upstream writes them. */
+const SESSION_KEYS = ['version', 'allowedExtensionOrigin', 'sessionSecret', 'sessionId', 'rotatedAt'] as const;
+const PHONE_KEYS = ['devices', 'pairingTokens', 'fsbAgentCap'] as const;
+
+/** How many times the start call runs the move when the shared file keeps changing under it. */
+const START_RUNS = 3;
+
+interface WideSharedState {
+  version: 1;
+  allowedExtensionOrigin: string | null;
+  sessionSecret: string;
+  sessionId: string;
+  rotatedAt: number;
+  devices?: DeviceRecord[];
+  pairingTokens?: PairingTokenRecord[];
+  fsbAgentCap?: number;
+}
+
+/**
+ * The shape an earlier build of this repository wrote: upstream's five keys,
+ * each valid by upstream's rules, and any of the three phone keys.
+ */
+function isWideSharedState(value: Record<string, unknown>): value is Record<string, unknown> & WideSharedState {
+  if (!SESSION_KEYS.every((key) => has(value, key))) return false;
+  const known: readonly string[] = [...SESSION_KEYS, ...PHONE_KEYS];
+  if (Object.keys(value).some((key) => !known.includes(key))) return false;
+  if (value.version !== 1) return false;
+  if (
+    value.allowedExtensionOrigin !== null
+    && !(typeof value.allowedExtensionOrigin === 'string' && EXTENSION_ORIGIN_PATTERN.test(value.allowedExtensionOrigin))
+  ) {
+    return false;
+  }
+  if (!isValidSecret(value.sessionSecret)) return false;
+  if (typeof value.sessionId !== 'string' || !SESSION_ID_PATTERN.test(value.sessionId)) return false;
+  if (!isSafeCount(value.rotatedAt)) return false;
+  if (has(value, 'devices') && !(Array.isArray(value.devices) && value.devices.every(isDeviceRecord))) return false;
+  if (
+    has(value, 'pairingTokens')
+    && !(Array.isArray(value.pairingTokens) && value.pairingTokens.every(isPairingTokenRecord))
+  ) {
+    return false;
+  }
+  if (has(value, 'fsbAgentCap') && !isAgentCap(value.fsbAgentCap)) return false;
+  return true;
+}
+
+/**
+ * Moves the phone keys out of ~/.fsb/bridge-auth.json into the phone file.
+ *
+ * The phone file is written first, so a run that stops halfway has lost
+ * nothing. What is already in the phone file is kept: a device is added when
+ * its id is not there, a code when its token is not there, and the cap when
+ * none is stored. The shared file is then written back with upstream's five
+ * keys in upstream's order, each value as it was read.
+ *
+ * A shared file that is absent is never made. One that does not validate
+ * under the old shape is left byte for byte as it was. One that changed
+ * between the read and the rewrite is left as the other writer made it, and
+ * the answer says so, so the caller can run the move again.
+ *
+ * The seam is for tests: it is called in the gap between the two writes.
+ */
+export function migratePhoneStateFromBridgeAuth(
+  seams: { afterPhoneFileWritten?: () => void } = {},
+): PhoneMigrationResult {
+  const invalid: PhoneMigrationResult = { moved: false, reason: 'shared-file-invalid' };
+  const changed: PhoneMigrationResult = { moved: false, reason: 'shared-file-changed' };
+
+  const sharedPath = getBridgeAuthPath();
+  const first = readRegularFile(sharedPath);
+  if (first.kind === 'absent') return { moved: false, reason: 'no-shared-file' };
+  if (first.kind !== 'text') return invalid;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(first.text);
+  } catch {
+    return invalid;
+  }
+  if (!isPlainObject(parsed)) return invalid;
+  const shared = parsed;
+  if (!PHONE_KEYS.some((key) => has(shared, key))) return { moved: false, reason: 'nothing-to-move' };
+  if (!isWideSharedState(shared)) return invalid;
+
+  const sharedDevices = shared.devices ?? [];
+  const sharedTokens = shared.pairingTokens ?? [];
+  const sharedCap = typeof shared.fsbAgentCap === 'number' ? shared.fsbAgentCap : undefined;
+
+  const phonePath = getPhoneAuthPath();
+  const stored = readPhoneFile(phonePath) ?? emptyState();
+  const devices = [...stored.devices];
+  const pairingTokens = [...stored.pairingTokens];
+  let added = false;
+  for (const record of sharedDevices) {
+    if (devices.some((entry) => entry.deviceId === record.deviceId)) continue;
+    devices.push(record);
+    added = true;
+  }
+  for (const record of sharedTokens) {
+    if (pairingTokens.some((entry) => entry.token === record.token)) continue;
+    pairingTokens.push(record);
+    added = true;
+  }
+  let fsbAgentCap = stored.fsbAgentCap;
+  if (fsbAgentCap === undefined && sharedCap !== undefined) {
+    fsbAgentCap = sharedCap;
+    added = true;
+  }
+
+  // Nothing new means nothing to write, so a run that is tried again does not
+  // rewrite the phone file.
+  if (added) {
+    try {
+      writePhoneFile(phonePath, {
+        version: 1,
+        devices,
+        pairingTokens,
+        ...(fsbAgentCap !== undefined ? { fsbAgentCap } : {}),
+      });
+    } catch {
+      return { moved: false, reason: 'phone-file-unwritable' };
+    }
+  }
+
+  seams.afterPhoneFileWritten?.();
+
+  // Another process may have written the shared file since it was read. Its
+  // write stands: this run stops here and writes nothing more.
+  const second = readRegularFile(sharedPath);
+  if (second.kind !== 'text' || second.text !== first.text) return changed;
+
+  const session = {
+    version: shared.version,
+    allowedExtensionOrigin: shared.allowedExtensionOrigin,
+    sessionSecret: shared.sessionSecret,
+    sessionId: shared.sessionId,
+    rotatedAt: shared.rotatedAt,
+  };
+  try {
+    writePrivateFile(sharedPath, `${JSON.stringify(session)}\n`, true);
+  } catch {
+    return changed;
+  }
+
+  return {
+    moved: true,
+    devices: sharedDevices.length,
+    pairingTokens: sharedTokens.length,
+    agentCap: sharedCap !== undefined,
+  };
+}
+
+/** Whether a run settled the question for this process. A shared file that changed under a run is tried again. */
+function settles(result: PhoneMigrationResult): boolean {
+  return result.moved || result.reason !== 'shared-file-changed';
+}
+
+let migrationSettled = false;
+
+/**
+ * Runs the move before the first phone-state read or write of a process, for
+ * a process that did not start in the CLI entry point. It never throws.
+ */
+function migrateOnce(): void {
+  if (migrationSettled) return;
+  try {
+    if (settles(migratePhoneStateFromBridgeAuth())) migrationSettled = true;
+  } catch {
+    // Phone state is read as it stands.
+  }
+}
+
+/**
+ * The one call the CLI entry point makes before any command. It runs the
+ * move, runs it again while the shared file changes under it, three runs at
+ * most, and says in one stderr line when phone keys were moved. For every
+ * other outcome it says nothing. It never throws and writes nothing to the
+ * MCP channel.
+ *
+ * The seams are for tests: where the line goes, and the gap between the two
+ * writes.
+ */
+export function migratePhoneStateAtStart(
+  seams: { stderr?: (line: string) => void; afterPhoneFileWritten?: () => void } = {},
+): void {
+  try {
+    let result = migratePhoneStateFromBridgeAuth({ afterPhoneFileWritten: seams.afterPhoneFileWritten });
+    for (let run = 1; run < START_RUNS && !settles(result); run += 1) {
+      result = migratePhoneStateFromBridgeAuth({ afterPhoneFileWritten: seams.afterPhoneFileWritten });
+    }
+    if (settles(result)) migrationSettled = true;
+    if (!result.moved) return;
+    const say = seams.stderr ?? ((line: string) => { process.stderr.write(line); });
+    say(
+      `[FSB MCP] Moved phone pairing state to ~/.fsb/phone-auth.json (${result.devices} phones, `
+      + `${result.pairingTokens} pairing codes). The browser pairing in ~/.fsb/bridge-auth.json is unchanged.\n`,
+    );
+  } catch {
+    // A command must start whatever became of the move or of the line.
+  }
+}
