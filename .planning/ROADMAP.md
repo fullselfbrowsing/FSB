@@ -317,7 +317,7 @@ Placeholder. Session playback is built in another workspace (bilbao) and arrives
   7. runtime.ts, tools/manual.ts, and tools/read-only.ts differ from upstream by a few lines at most.
   8. If no phone is available for the by-hand check, that gap is logged in android/DEVICE-GAP.md and the automated checks still pass.
 
-**Plans:** 6/6 plans executed
+**Plans:** 6/6 plans complete
 
 Plans:
 **Wave 1**

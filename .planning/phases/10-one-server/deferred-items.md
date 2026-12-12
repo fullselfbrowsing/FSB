@@ -38,3 +38,29 @@ Things found while executing a plan that are outside that plan's scope. Nothing 
 - **Where:** `vendor/fsb/mcp/src/phone/pair-tool.ts`, the third content block.
 - **What it is:** the half-height rendering from `renderTerminal`, as D-32 and the plan state. It sets its own colours with ANSI escape codes, so it is right on any terminal theme when it is written to a terminal as it is.
 - **What is not known:** whether a given MCP client shows a tool result's text with those codes applied. A client that shows them as characters shows a code nobody can scan, and an agent cannot repeat the block in its own message. The image block and the saved file do not have this problem. This is for the device check with a real client.
+
+## From plan 10-06
+
+### 6. A stock FSB server rejects the shared state file once it holds a phone's keys
+
+- **Where:** the upstream snapshot, read and not run: `.context/one-server/upstream-fsb-1a9abc52/mcp/src/bridge-auth.ts` lines 56 to 72 (`isBridgeAuthState`), `bridge.ts` lines 2116 to 2123 (`_isCurrentExtAuthority`), and `index.ts` line 501 (`prepareBridgeAuth` for `serve`). This build's own check is `vendor/fsb/mcp/src/bridge-auth.ts` lines 36 and 108 to 110.
+- **What was read:** upstream accepts `~/.fsb/bridge-auth.json` only when it holds exactly five keys. This build writes up to three more: `devices`, `pairingTokens`, and `fsbAgentCap`. Upstream's `readBridgeAuthState` then returns null for the whole file. `_isCurrentExtAuthority` is false on a null read, and `serve` rotates the session on a null read, which writes a five-key file with no extension binding and no phone binding.
+- **What it means:** a stock FSB server and this build under one home directory disturb each other's pairing as soon as a phone is paired or a code is issued. This has been in `docs/android-distribution.md` since the Wi-Fi work, with a separate home directory as the way round it. Phase 10 does not change it, and it is the reason OS-RELAY's second sentence is left open.
+- **What survives in this build:** a phone paired by the running process stays known to that process when the file loses its list (`rememberLocalDevice` in `pair-qr.ts`). A binding from an earlier run is only in the file, so it is lost.
+- **Not run:** no stock server was started. The separate home directory arrangement, with a browser extension paired to this build under it, has not been run either.
+- **Suggested direction:** keep the phone's state in a file of its own, so the shared file stays in upstream's shape. That is a change to where pairing state lives, which is a decision for the owner or the code review.
+
+### 7. The stack research file still has the old pins
+
+- **Where:** `.planning/research/STACK.md`, twelve lines that name 0.11.5, 1.29.0, or 8.19.0.
+- **What it means:** the stack block in `CLAUDE.md` is marked as generated from that file. Plan 10-06 corrected the block in `CLAUDE.md`, as D-40 asks, and left the research file as the record of what was researched on 2026-12-02. If the block is generated again from that file, the old rows come back.
+
+### 8. The roadmap has one emoji that the workflow tooling reads
+
+- **Where:** `.planning/ROADMAP.md` line 11, the in-progress marker on the milestone line. It was there before Phase 10.
+- **Why it was left:** `get-shit-done/bin/lib/core.cjs` (lines 1020 to 1021 and 1699) finds the milestone in progress by that character. Removing it could change what the tooling reports. No line plan 10-06 added to any document has an emoji.
+
+### 9. The design-token rows in `CLAUDE.md` still call PR #173 open
+
+- **Where:** `CLAUDE.md`, the design-token source table and the row "The PR's designs are final even though the PR is open".
+- **What is known:** the PR merged on 2026-12-07 (`.context/one-server/one-server-CONTEXT.md`). The rows were true when they were researched. D-40 names the server rows of the stack table only, so these were not edited.

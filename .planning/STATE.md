@@ -4,15 +4,15 @@ milestone: v1.0
 milestone_name: Whole architecture
 current_phase: 10
 current_phase_name: One server
-status: executing
-stopped_at: Completed 10-05-PLAN.md
-last_updated: "2026-12-12T01:38:34.744Z"
-last_activity: 2026-12-12 -- Completed 10-05-PLAN.md
+status: verifying
+stopped_at: Completed 10-06-PLAN.md
+last_updated: "2026-12-12T02:22:21.105Z"
+last_activity: 2026-12-12 -- Completed 10-06-PLAN.md
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 36
-  completed_plans: 35
+  completed_plans: 36
   percent: 80
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 
 Phase: 10 (One server) — EXECUTING
 Plan: 6 of 6
-Status: Ready to execute
-Last activity: 2026-12-12 -- Completed 10-05-PLAN.md
-Progress: [██████████] 97%
+Status: All six plans executed — ready for code review and verification. The phase is not marked complete; OS-BASE and OS-RELAY are open
+Last activity: 2026-12-12 -- Completed 10-06-PLAN.md
+Progress: [██████████] 100%
 
 **Current Phase:** 10
 **Current Phase Name:** One server
@@ -72,6 +72,7 @@ Progress: [██████████] 97%
 | Phase 10 P03 | 46min | 3 tasks | 5 files |
 | Phase 10 P04 | 33min | 3 tasks | 14 files |
 | Phase 10 P05 | 65min | 3 tasks | 13 files |
+| Phase 10 P06 | 43min | 4 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -103,6 +104,12 @@ Progress: [██████████] 97%
 - [Phase 10]: Plan 10-05: pair_phone is registered in runtime.ts on the line after createServer and before annotateTools, and updates its own handle after registering, so tools/annotations.ts stays upstream's text and no stderr line about a missing annotation entry is written. runtime.ts differs from upstream by four added lines.
 - [Phase 10]: Plan 10-05: the phone-only hint in list_browsers is given only when the session is in no browser; a session tied to a browser that is away keeps upstream's sentence.
 - [Phase 10]: After plan 10-05 the vendored suite is 279 tests, 279 pass, 0 fail, 0 cancelled, 0 skipped, and returns without --test-force-exit. OS-LIST, OS-PAIR, OS-LAN-START, and OS-NOFLAG are checked off. OS-DIFF holds and stays open for plan 10-06. OS-RELAY stays open: a second server listing and reaching the phone is shown with the tools, a phone held by this process behind a stock hub is shown at the bridge level only, and no remaining plan lists it.
+- [Phase 10]: Plan 10-06: the app answers mcp:get-diagnostics at the head of the phone tool chain with six fixed keys (kind, model, appVersion, foregroundPackage, foregroundLabel, windowCount) and no screen content, refuses with observation_unavailable while recording is blocked, takes recents and keycode_app_switch behind the protected-surface guard, and names fsb-mcp-server pair --phone and asking the agent on the pairing screen. BridgeClient.kt, GestureSink.kt, and the manifest are untouched.
+- [Phase 10]: Plan 10-06: OS-DIFF and OS-PHONE are marked complete. OS-PHONE rests on JVM unit tests and source-text checks for the service function and the platform recents call; nothing was run on a phone and the by-hand check is logged in android/DEVICE-GAP.md.
+- [Phase 10]: Plan 10-06: OS-BASE is left open. Its third sentence, stock browser behaviour unchanged, has a counterexample: this build's readBridgeAuthState keeps the first bridge session a process reads, where upstream's returns what the file holds. The reason is written under the requirement in REQUIREMENTS.md.
+- [Phase 10]: Plan 10-06: OS-RELAY is left open. Its first sentence is shown through the tools in one test process. Its second names a stock FSB server and none was run; upstream accepts bridge-auth.json only with exactly five keys, so with one home directory a stock server rejects the file once a phone is paired. phone-held-tools.test.ts shows the part that needs no stock server: a server that does not own the hub port lists and reaches its own Wi-Fi phone through the registered tools.
+- [Phase 10]: After plan 10-06 the full run is: vendored suite 281 tests, 281 pass; relay harness 34 of 34; Gradle 117 tests, 116 pass, 1 skipped by design (LanInteropTest); lint, the boundary check and its self-test, check-forbidden, and scripts/check-lan-interop.mjs all exit 0. The interop script ran the Kotlin client on the JVM against the real listener on the one-server build.
+- [Phase 10]: Plan 10-06: all six plans of Phase 10 are executed and the phase is not marked complete. The code review and the phase verification are still to come, with the session write-back, the shared state file, and the two open requirements as their inputs.
 
 ### Roadmap Evolution
 
@@ -125,6 +132,8 @@ The signed release candidate in .context/release/ predates Phase 8 and needs a r
 
 Found in plan 10-05, for the Phase 10 code review: a running server keeps the first bridge session it reads, and persist in phone/pair-qr.ts writes it back. A pair --reset made while a server runs can be undone when that server pairs a phone, and since plan 10-05 when pair_phone issues or cancels a code. Checked in a scratch run and not changed. See .planning/phases/10-one-server/deferred-items.md, item 1.
 
+Found in plan 10-06, for the Phase 10 code review and verification: OS-BASE and OS-RELAY are left open, with the reason under each in REQUIREMENTS.md. OS-BASE's third sentence has a counterexample in the session a running server keeps. OS-RELAY's second sentence names a stock FSB server, none was run, and upstream accepts bridge-auth.json only with exactly five keys, so a stock server under the same home directory rejects the file once a phone is paired. Nothing in Phase 10 was run on a phone, from a real MCP client, or beside a real stock FSB server; the by-hand steps are in android/DEVICE-GAP.md. The progress handlers count Phase 10 as complete because all six plans have summaries. The phase is not marked complete here: completed_phases stays at 8 until the review and verification are done.
+
 ## Deferred Items
 
 | Category | Item | Status | Deferred At |
@@ -133,6 +142,6 @@ Found in plan 10-05, for the Phase 10 code review: a running server keeps the fi
 
 ## Session Continuity
 
-Last session: 2026-12-12T01:38:23.715Z
-Stopped at: Completed 10-05-PLAN.md
+Last session: 2026-12-12T02:22:21.101Z
+Stopped at: Completed 10-06-PLAN.md
 Resume file: None
