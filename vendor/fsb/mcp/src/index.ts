@@ -132,10 +132,10 @@ Usage:
   fsb-mcp-server stdio              Start the stdio MCP server
   fsb-mcp-server serve              Start a local Streamable HTTP MCP server
   fsb-mcp-server pair [--reset]     Diagnostic/backward-compatible bridge credential command
-  fsb-mcp-server --phone [--no-lan] Start the stdio MCP server for a phone. Listens for the phone on Wi-Fi port 7227 unless --no-lan is given.
   fsb-mcp-server pair --phone [--host <ipv4>] [--usb]
                                  Print a 60-second pairing QR for a phone on the same Wi-Fi.
                                  --usb prints the USB code instead (adb reverse tcp:7225).
+                                 The server needs no phone flag: --phone on the server is accepted and ignored, and a paired phone appears in list_browsers.
   fsb-mcp-server status             Show bridge and extension status
   fsb-mcp-server doctor             Diagnose the primary MCP failure layer
   fsb-mcp-server setup              Print install snippets for common MCP clients
@@ -154,7 +154,7 @@ Options:
   --host <host>       HTTP listen host for \`serve\` (default: ${DEFAULT_HTTP_HOST}).
                       With \`pair --phone\` or \`install --phone\`: this computer's private IPv4 address, when the wrong one is picked.
   --usb               With \`pair --phone\` or \`install --phone\`: pair over the USB cable instead of Wi-Fi
-  --no-lan            With \`--phone\`: do not open the Wi-Fi listener
+  --no-lan            Do not open the Wi-Fi listener for a paired phone
   --port <port>       HTTP listen port for \`serve\` (default: ${DEFAULT_HTTP_PORT})
   --timeout <ms>      Wait timeout for diagnostics / wait-for-extension
   --watch             Continuously refresh \`status\`
@@ -473,17 +473,21 @@ async function runStdioServer(flags: Record<string, FlagValue> = {}): Promise<vo
     startNativeHostAutoRefresh({ entryPath: fileURLToPath(import.meta.url) });
   });
 
-  // A phone on the same Wi-Fi dials a separate TLS listener. The hub above
-  // stays on loopback.
-  let lan: { close(): Promise<void> } | null = null;
-  if (flags.phone === true && flags['no-lan'] !== true) {
-    const { startPhoneLan } = await import('./phone/lan-start.js');
-    lan = startPhoneLan(runtime.bridge);
-  }
+  // A client config from before a phone was one of the browsers may still
+  // pass --phone. It is accepted and changes nothing. The line goes to
+  // stderr: stdout is the MCP channel.
+  const { phoneFlagNotice, startPhoneLanWhenNeeded } = await import('./phone/lan-start.js');
+  const notice = phoneFlagNotice(flags);
+  if (notice) process.stderr.write(notice);
+
+  // A phone on the same Wi-Fi dials a separate TLS listener, which opens when
+  // this machine has a paired phone or a Wi-Fi pairing code, and not
+  // otherwise. The hub above stays on loopback.
+  const lan = startPhoneLanWhenNeeded(runtime.bridge, { noLan: flags['no-lan'] === true });
 
   const shutdown = (): void => {
     console.error('[FSB MCP] Shutting down...');
-    void lan?.close().catch(() => {});
+    void lan.close().catch(() => {});
     runtime.bridge.disconnect();
     process.exit(0);
   };
@@ -558,7 +562,7 @@ async function runPhonePair(flags: Record<string, FlagValue>): Promise<void> {
   }
 
   const { loadOrCreateLanIdentity } = await import('./phone/lan-identity.js');
-  const { LAN_PORT, probeListener } = await import('./phone/lan-start.js');
+  const { LAN_PORT, waitForListener } = await import('./phone/lan-start.js');
   let fingerprint: string;
   try {
     fingerprint = loadOrCreateLanIdentity().fingerprint;
@@ -567,7 +571,6 @@ async function runPhonePair(flags: Record<string, FlagValue>): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  const listening = probeListener(LAN_PORT);
   const payload = issuePairingToken({
     now: Date.now(),
     dial: `wss://${resolved.address}:${LAN_PORT}`,
@@ -579,8 +582,9 @@ async function runPhonePair(flags: Record<string, FlagValue>): Promise<void> {
   print(qr);
   process.stdout.write(`This computer: ${resolved.address}, port ${LAN_PORT}.\n`);
   process.stdout.write('The phone must be on the same Wi-Fi network as this computer.\n');
-  if (!(await listening)) {
-    process.stdout.write(`Nothing is listening on port ${LAN_PORT}. Start the MCP server with --phone before scanning.\n`);
+  // A running server opens the listener when it sees this code, about a second after it is written.
+  if (!(await waitForListener(LAN_PORT))) {
+    process.stdout.write(`Nothing is listening on port ${LAN_PORT} yet. A running FSB MCP server opens it when it sees this code. Start your agent if it is not running.\n`);
   }
 }
 

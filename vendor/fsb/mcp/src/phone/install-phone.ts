@@ -124,7 +124,7 @@ export async function installPhone(input: InstallPhoneInput = {}): Promise<numbe
     stdout('The phone must be on the same Wi-Fi network as this computer. The cable can be unplugged once the phone shows it is paired.\n');
     const listening = await (input.probe ?? defaultProbe)();
     if (!listening) {
-      stdout(`Nothing is listening on port ${LAN_PORT}. Start the MCP server with --phone before scanning.\n`);
+      stdout(`Nothing is listening on port ${LAN_PORT} yet. A running FSB MCP server opens it when it sees this code. Start your agent if it is not running.\n`);
     }
   }
   stdout('Open App info and tap Allow restricted settings. Restricted Settings still requires that tap.\n');
@@ -132,8 +132,9 @@ export async function installPhone(input: InstallPhoneInput = {}): Promise<numbe
 }
 
 async function defaultProbe(): Promise<boolean> {
-  const { probeListener } = await import('./lan-start.js');
-  return probeListener(LAN_PORT);
+  // A running server opens the listener when it sees the code, about a second after it is written.
+  const { waitForListener } = await import('./lan-start.js');
+  return waitForListener(LAN_PORT);
 }
 
 export function parseDevices(listing: string): string[] {

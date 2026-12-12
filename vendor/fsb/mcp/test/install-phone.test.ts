@@ -165,7 +165,7 @@ describe('install --phone', () => {
     });
     assert.equal(code, 0);
     assert.equal(payloads[0].dial, 'wss://10.0.0.7:7227');
-    assert.match(out, /Nothing is listening on port 7227\. Start the MCP server with --phone before scanning\./);
+    assert.match(out, /Nothing is listening on port 7227 yet\. A running FSB MCP server opens it when it sees this code\. Start your agent if it is not running\./);
   });
 
   test('--usb and an emulator get the cable code', async () => {

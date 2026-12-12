@@ -1,4 +1,6 @@
+import { unwatchFile, watchFile } from 'node:fs';
 import { connect } from 'node:net';
+import { getBridgeAuthPath, readPhonePairings } from '../bridge-auth.js';
 import type { WebSocketBridge } from '../bridge.js';
 import { LanListener } from '../lan-listener.js';
 import { LAN_PORT } from './lan-address.js';
@@ -7,6 +9,8 @@ import { loadOrCreateLanIdentity, type LanIdentity } from './lan-identity.js';
 export { LAN_PORT };
 export const LAN_HOST = '0.0.0.0';
 const RETRY_MS = 5_000;
+const WATCH_INTERVAL_MS = 1_000;
+const WIFI_DIAL_PREFIX = 'wss://';
 
 export interface PhoneLanOptions {
   port?: number;
@@ -126,4 +130,159 @@ export function probeListener(port: number = LAN_PORT, host = '127.0.0.1', timeo
     socket.once('connect', () => finish(true));
     socket.once('error', () => finish(false));
   });
+}
+
+/**
+ * Whether the Wi-Fi listener on this computer answers within a few seconds.
+ * A running server opens it when it sees a Wi-Fi code in the pairing file,
+ * about a second after the code is written, so one look straight after a code
+ * is printed is too early to say that nothing is listening.
+ */
+export async function waitForListener(
+  port: number = LAN_PORT,
+  options: { host?: string; timeoutMs?: number; intervalMs?: number } = {},
+): Promise<boolean> {
+  const host = options.host ?? '127.0.0.1';
+  const intervalMs = options.intervalMs ?? 250;
+  const deadline = Date.now() + (options.timeoutMs ?? 3_000);
+  for (;;) {
+    if (await probeListener(port, host)) return true;
+    if (Date.now() + intervalMs > deadline) return false;
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+}
+
+/**
+ * The line a server writes to stderr when it is started with --phone, or null
+ * when it was not. The flag locked a server to the phone before a phone was
+ * one of the browsers. Client configs written then still pass it, so it is
+ * accepted, and it changes nothing.
+ */
+export function phoneFlagNotice(flags: Readonly<Record<string, unknown>>): string | null {
+  return Object.hasOwn(flags, 'phone')
+    ? '[FSB MCP] --phone is no longer needed on the server and is ignored. A paired phone appears in list_browsers.\n'
+    : null;
+}
+
+export interface PhoneLanStartOptions {
+  /** The server was started with --no-lan: the listener never opens, and nothing is watched. */
+  noLan?: boolean;
+  /** Receives one line per listener event. Defaults to stderr. */
+  log?: (line: string) => void;
+  port?: number;
+  host?: string;
+  now?: () => number;
+  /** How often the pairing file is looked at while the listener is closed. */
+  watchIntervalMs?: number;
+}
+
+export interface PhoneLanController {
+  /** Starts the listener if it is not started and returns its handle. Null when the listener is turned off. */
+  ensure(): PhoneLanHandle | null;
+  /** The listener's handle, or null while it has not been started. */
+  handle(): PhoneLanHandle | null;
+  /** Stops the listener and the watch. Nothing starts it again. */
+  close(): Promise<void>;
+}
+
+const controllers = new WeakMap<WebSocketBridge, PhoneLanController>();
+
+/**
+ * Whether this machine has a phone that could dial the listener: a pairing
+ * that has not run out, or a Wi-Fi pairing code that is still good. A cable
+ * code dials the loopback hub and needs no listener.
+ */
+function phoneCouldDial(now: number): boolean {
+  const { devices, pairingCodes } = readPhonePairings();
+  return devices.some((device) => device.expiresAt === null || device.expiresAt > now)
+    || pairingCodes.some((code) => code.dial.startsWith(WIFI_DIAL_PREFIX) && code.exp > now);
+}
+
+/**
+ * Opens the Wi-Fi listener when this machine has a phone, and not otherwise.
+ *
+ * At startup that is a stored pairing that has not run out, or a Wi-Fi code
+ * that is still good. Without one nothing is opened, no identity file is
+ * made, and the pairing file is watched: a Wi-Fi code written later, by this
+ * process or by `pair --phone` in another, opens the listener then. With
+ * --no-lan nothing is opened and nothing is watched.
+ *
+ * The watch is a stat poll that does not keep the process alive, sees a file
+ * that does not exist yet, and follows the file through being replaced by
+ * rename, which is how it is written. It ends when the listener starts.
+ */
+export function startPhoneLanWhenNeeded(
+  bridge: WebSocketBridge,
+  options: PhoneLanStartOptions = {},
+): PhoneLanController {
+  const noLan = options.noLan === true;
+  const now = options.now ?? Date.now;
+  const interval = options.watchIntervalMs ?? WATCH_INTERVAL_MS;
+  const authPath = getBridgeAuthPath();
+
+  let handle: PhoneLanHandle | null = null;
+  let closed = false;
+  let watching = false;
+  let recheck: NodeJS.Timeout | null = null;
+
+  const stopWatching = (): void => {
+    if (recheck) {
+      clearTimeout(recheck);
+      recheck = null;
+    }
+    if (!watching) return;
+    watching = false;
+    unwatchFile(authPath, lookAgain);
+  };
+
+  const controller: PhoneLanController = {
+    ensure() {
+      if (noLan || closed) return null;
+      if (!handle) {
+        stopWatching();
+        handle = startPhoneLan(bridge, { port: options.port, host: options.host, log: options.log });
+      }
+      return handle;
+    },
+    handle: () => handle,
+    async close() {
+      closed = true;
+      stopWatching();
+      const current = handle;
+      handle = null;
+      if (current) await current.close();
+    },
+  };
+
+  function lookAgain(): void {
+    if (!closed && !handle && phoneCouldDial(now())) controller.ensure();
+  }
+
+  controllers.set(bridge, controller);
+  if (noLan) return controller;
+
+  if (phoneCouldDial(now())) {
+    controller.ensure();
+    return controller;
+  }
+  watchFile(authPath, { persistent: false, interval }, lookAgain);
+  watching = true;
+  // The watch reports changes from its own first look at the file, which
+  // comes a moment after this call. One more look after an interval covers a
+  // code written in between.
+  recheck = setTimeout(() => {
+    recheck = null;
+    lookAgain();
+  }, interval);
+  recheck.unref();
+  return controller;
+}
+
+/**
+ * The listener controller of a bridge. A stdio server makes it at startup. A
+ * server that did not (the HTTP mode) gets one with the default options the
+ * first time something asks.
+ */
+export function phoneLanFor(bridge: WebSocketBridge): PhoneLanController {
+  return controllers.get(bridge) ?? startPhoneLanWhenNeeded(bridge);
 }
