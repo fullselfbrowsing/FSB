@@ -28,6 +28,8 @@ import {
   migratePhoneStateAtStart,
   migratePhoneStateFromBridgeAuth,
   PHONE_FILE_BUSY,
+  PHONE_KEYS_REMAIN_LINE,
+  phoneStateRefusesStart,
   PHONE_FILE_UNREADABLE,
   readAgentCap,
   readPairingTokens,
@@ -1287,8 +1289,10 @@ describe('the phone state file', { concurrency: false }, () => {
         phones: pairings.devices.length,
       }));
     `;
+    // A start call that gave way three times leaves phone keys in the shared
+    // file, and says so in its one line.
     for (const [mode, expected] of [
-      ['gives-way', { gaps: 3, lines: 0, afterStart: WIDE_PROBE_KEYS, afterFirstRead: STOCK_KEYS }],
+      ['gives-way', { gaps: 3, lines: 1, afterStart: WIDE_PROBE_KEYS, afterFirstRead: STOCK_KEYS }],
       ['settles', { gaps: 1, lines: 1, afterStart: STOCK_KEYS, afterFirstRead: WIDE_PROBE_KEYS }],
     ] as const) {
       const home = mkdtempSync(join(os.tmpdir(), 'fsb-phone-auth-child-'));
@@ -1401,7 +1405,7 @@ describe('the phone state file', { concurrency: false }, () => {
     }
   });
 
-  test('the start-of-process call moves phone keys, says so in one stderr line, and is silent otherwise', () => {
+  test('the start-of-process call moves phone keys, says so in one stderr line, says when phone keys stay behind, and is silent otherwise', () => {
     fresh();
     const values = session();
     const devices = [device()];
@@ -1410,7 +1414,11 @@ describe('the phone state file', { concurrency: false }, () => {
 
     const lines: string[] = [];
     const returned: unknown = migratePhoneStateAtStart({ stderr: (line) => lines.push(line) });
-    assert.equal(returned, undefined);
+    // It answers with what it found, which is counts and flags only.
+    assert.deepEqual(returned, {
+      result: { moved: true, devices: 1, pairingTokens: 2, agentCap: true },
+      phoneKeysRemain: false,
+    });
     assert.deepEqual(lines, [MOVED_LINE(1, 2)]);
     assert.equal(lines[0].endsWith('\n'), true);
     assert.equal(lines[0].trimEnd().includes('\n'), false, 'one line');
@@ -1453,14 +1461,75 @@ describe('the phone state file', { concurrency: false }, () => {
     migratePhoneStateAtStart({ stderr: (line) => quiet.push(line) });
     assert.equal(existsSync(fsbDirectory()), false);
 
-    // A shared file that does not validate: left alone, in silence.
+    // A five-key shared file, no shared file, no ~/.fsb: nothing is said.
+    assert.deepEqual(quiet, []);
+
+    // A shared file that does not validate is left alone. It still holds a
+    // phone key, which a serve start would throw away with the file, so that
+    // is said, in one line that names the two files and no value.
     writeShared({ ...wide(session(), { devices }), profile: 'work' });
     const invalid = facts(getBridgeAuthPath());
-    migratePhoneStateAtStart({ stderr: (line) => quiet.push(line) });
+    const kept: string[] = [];
+    assert.deepEqual(migratePhoneStateAtStart({ stderr: (line) => kept.push(line) }), {
+      result: { moved: false, reason: 'shared-file-invalid' },
+      phoneKeysRemain: true,
+    });
     assert.deepEqual(facts(getBridgeAuthPath()), invalid);
     assert.equal(existsSync(getPhoneAuthPath()), false);
+    assert.deepEqual(kept, [PHONE_KEYS_REMAIN_LINE]);
+    assertHoldsNone(kept[0], credentials(devices));
+  });
 
-    assert.deepEqual(quiet, []);
+  test('with the phone path blocked, serve and http do not start, every other command does, and the shared file is left as it was', () => {
+    const COMMANDS = ['stdio', 'serve', 'http', 'status', 'doctor', 'pair', 'setup', 'wait-for-extension', 'help', 'install', 'uninstall'];
+    const devices = [device()];
+    const codes = [code()];
+    const values = session();
+
+    // A directory where the phone file belongs: the move cannot write it.
+    fresh();
+    writeShared(wide(values, { devices, pairingTokens: codes, fsbAgentCap: 4 }));
+    mkdirSync(getPhoneAuthPath());
+    const before = facts(getBridgeAuthPath());
+    const lines: string[] = [];
+    const state = migratePhoneStateAtStart({ stderr: (line) => lines.push(line) });
+    assert.deepEqual(state, { result: { moved: false, reason: 'phone-file-unwritable' }, phoneKeysRemain: true });
+    assert.deepEqual(lines, [PHONE_KEYS_REMAIN_LINE]);
+    assert.equal(lines[0].trimEnd().includes('\n'), false, 'one line');
+    assert.ok(lines[0].includes('~/.fsb/bridge-auth.json') && lines[0].includes('~/.fsb/phone-auth.json'));
+    assertHoldsNone(lines[0], [...credentials(devices, codes), values.sessionSecret, values.sessionId]);
+    assert.deepEqual(facts(getBridgeAuthPath()), before);
+    assert.deepEqual(
+      COMMANDS.filter((command) => phoneStateRefusesStart(command, state)),
+      ['serve', 'http'],
+    );
+
+    // The same with nothing at all writable under ~/.fsb for the phone file:
+    // a lock that another process holds for every run.
+    fresh();
+    writeShared(wide(values, { devices }));
+    writeFileSync(join(fsbDirectory(), 'phone-auth.lock'), '', { mode: 0o600 });
+    const busy = migratePhoneStateAtStart({ stderr: () => {} });
+    assert.deepEqual(busy, { result: { moved: false, reason: 'phone-file-busy' }, phoneKeysRemain: true });
+    assert.equal(phoneStateRefusesStart('serve', busy), true);
+    unlinkSync(join(fsbDirectory(), 'phone-auth.lock'));
+
+    // No phone key in the shared file: nothing is said and every command starts, as upstream's do.
+    for (const setUp of [
+      () => writeShared(session()),
+      () => mkdirSync(fsbDirectory(), { recursive: true, mode: 0o700 }),
+      () => {},
+      () => writeShared('not json'),
+    ]) {
+      fresh();
+      setUp();
+      const quiet: string[] = [];
+      const answer = migratePhoneStateAtStart({ stderr: (line) => quiet.push(line) });
+      assert.equal(answer.phoneKeysRemain, false);
+      assert.deepEqual(quiet, []);
+      assert.deepEqual(COMMANDS.filter((command) => phoneStateRefusesStart(command, answer)), []);
+    }
+    fresh();
   });
 
   test('the start-of-process call never throws and tries again when the shared file changed under it', () => {
@@ -1468,14 +1537,15 @@ describe('the phone state file', { concurrency: false }, () => {
     const codes = [code()];
     const phone = { devices, pairingTokens: codes };
 
-    // The phone file cannot be written: the call returns, says nothing, and the shared file stands.
+    // The phone file cannot be written: the call returns, says that the phone
+    // keys stayed in the shared file, and the shared file stands.
     fresh();
     writeShared(wide(session(), phone));
     mkdirSync(getPhoneAuthPath());
     const before = facts(getBridgeAuthPath());
     const lines: string[] = [];
     assert.doesNotThrow(() => migratePhoneStateAtStart({ stderr: (line) => lines.push(line) }));
-    assert.deepEqual(lines, []);
+    assert.deepEqual(lines, [PHONE_KEYS_REMAIN_LINE]);
     assert.deepEqual(facts(getBridgeAuthPath()), before);
 
     // The line cannot be written: the call returns and the move is done.
@@ -1525,19 +1595,25 @@ describe('the phone state file', { concurrency: false }, () => {
       },
     }));
     assert.equal(everyGap, 3);
-    assert.deepEqual(silent, []);
+    // The other writer left phone keys in the file, and that is said.
+    assert.deepEqual(silent, [PHONE_KEYS_REMAIN_LINE]);
     assert.equal(readFileSync(getBridgeAuthPath(), 'utf8'), last);
     assert.deepEqual(parsedFile(getPhoneAuthPath()), { version: 1, ...phone });
 
-    // A gap that throws is caught too.
+    // A gap that throws is caught too, and the keys it left behind are said.
     fresh();
     writeShared(wide(session(), phone));
-    assert.doesNotThrow(() => migratePhoneStateAtStart({
-      stderr: (line) => silent.push(line),
-      afterPhoneFileWritten: () => {
-        throw new Error('the gap failed');
-      },
-    }));
-    assert.deepEqual(silent, []);
+    const caught: string[] = [];
+    let answer: unknown;
+    assert.doesNotThrow(() => {
+      answer = migratePhoneStateAtStart({
+        stderr: (line) => caught.push(line),
+        afterPhoneFileWritten: () => {
+          throw new Error('the gap failed');
+        },
+      });
+    });
+    assert.deepEqual(answer, { result: null, phoneKeysRemain: true });
+    assert.deepEqual(caught, [PHONE_KEYS_REMAIN_LINE]);
   });
 });

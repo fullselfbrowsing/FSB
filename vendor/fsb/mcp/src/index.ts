@@ -37,7 +37,7 @@ import {
   resetBridgePairing,
   rotateBridgeSessionSecret,
 } from './bridge-auth.js';
-import { migratePhoneStateAtStart } from './phone/phone-auth.js';
+import { migratePhoneStateAtStart, phoneStateRefusesStart } from './phone/phone-auth.js';
 import { readPhoneFlags } from './phone/cli-flags.js';
 
 type FlagValue = boolean | string;
@@ -751,7 +751,7 @@ async function main(): Promise<void> {
   // First, before any command reads bridge-auth.json: phone keys an earlier
   // build left in that file are moved to phone-auth.json. A start that still
   // found them there would see no browser session, and serve would replace it.
-  migratePhoneStateAtStart();
+  const phoneState = migratePhoneStateAtStart();
 
   // --no-lan, --phone and --usb are read by whether they were written, not by
   // the value upstream's parser gave them. A line that cannot be what was
@@ -760,6 +760,13 @@ async function main(): Promise<void> {
   if (phoneFlags.usage) {
     console.error(phoneFlags.usage);
     process.exitCode = 2;
+    return;
+  }
+  // Phone keys still in the shared file, which the call above has said in a
+  // line of its own: serve and http would replace that file, so they do not
+  // start. Every other command does.
+  if (phoneStateRefusesStart(command, phoneState)) {
+    process.exitCode = 1;
     return;
   }
 

@@ -805,32 +805,82 @@ function migrateOnce(): void {
   }
 }
 
+/** What the start-of-process call found. Nothing in it is a value from either file. */
+export interface PhoneStateAtStart {
+  /** What the last run of the move answered, or null when the move threw. */
+  result: PhoneMigrationResult | null;
+  /**
+   * Whether ~/.fsb/bridge-auth.json still holds a phone key once the move has
+   * run. A serve or http start would then replace that file, and the phone
+   * pairings in it with it.
+   */
+  phoneKeysRemain: boolean;
+}
+
+/** The line said when the move is done. Counts only. */
+function movedLine(result: { devices: number; pairingTokens: number }): string {
+  return `[FSB MCP] Moved phone pairing state to ~/.fsb/phone-auth.json (${result.devices} phones, `
+    + `${result.pairingTokens} pairing codes). The browser pairing in ~/.fsb/bridge-auth.json is unchanged.\n`;
+}
+
+/** The line said when phone keys are still in the shared file. It names the two files and no value. */
+export const PHONE_KEYS_REMAIN_LINE =
+  '[FSB MCP] Phone pairing state is still in ~/.fsb/bridge-auth.json and could not be moved to ~/.fsb/phone-auth.json. '
+  + 'serve and http do not start until it is, as they would replace that file. Check that ~/.fsb/phone-auth.json can be written, and start again.\n';
+
+/** Whether the shared file is there and holds any of the three phone keys. Nothing is read out of it. */
+function sharedFileHoldsPhoneKeys(): boolean {
+  const read = readRegularFile(getBridgeAuthPath());
+  if (read.kind !== 'text') return false;
+  try {
+    const parsed: unknown = JSON.parse(read.text);
+    return isPlainObject(parsed) && PHONE_KEYS.some((key) => has(parsed, key));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The one call the CLI entry point makes before any command. It runs the
- * move, runs it again while the shared file changes under it, three runs at
- * most, and says in one stderr line when phone keys were moved. For every
- * other outcome it says nothing. It never throws and writes nothing to the
- * MCP channel.
+ * move, runs it again while the shared file changes under it or another
+ * process holds the phone file, three runs at most, and returns what it
+ * found. It says one stderr line when phone keys were moved, and one when
+ * phone keys are still in the shared file afterwards, whatever kept them
+ * there. With no phone key in the shared file it says nothing. It never
+ * throws and writes nothing to the MCP channel.
  *
  * The seams are for tests: where the line goes, and the gap between the two
  * writes.
  */
 export function migratePhoneStateAtStart(
   seams: { stderr?: (line: string) => void; afterPhoneFileWritten?: () => void } = {},
-): void {
+): PhoneStateAtStart {
+  let result: PhoneMigrationResult | null = null;
   try {
-    let result = migratePhoneStateFromBridgeAuth({ afterPhoneFileWritten: seams.afterPhoneFileWritten });
+    result = migratePhoneStateFromBridgeAuth({ afterPhoneFileWritten: seams.afterPhoneFileWritten });
     for (let run = 1; run < START_RUNS && !settles(result); run += 1) {
       result = migratePhoneStateFromBridgeAuth({ afterPhoneFileWritten: seams.afterPhoneFileWritten });
     }
     if (settles(result)) migrationSettled = true;
-    if (!result.moved) return;
-    const say = seams.stderr ?? ((line: string) => { process.stderr.write(line); });
-    say(
-      `[FSB MCP] Moved phone pairing state to ~/.fsb/phone-auth.json (${result.devices} phones, `
-      + `${result.pairingTokens} pairing codes). The browser pairing in ~/.fsb/bridge-auth.json is unchanged.\n`,
-    );
+  } catch {
+    // What the shared file holds now says whether anything is left to move.
+  }
+  const phoneKeysRemain = sharedFileHoldsPhoneKeys();
+  const say = seams.stderr ?? ((line: string) => { process.stderr.write(line); });
+  try {
+    if (result?.moved) say(movedLine(result));
+    if (phoneKeysRemain) say(PHONE_KEYS_REMAIN_LINE);
   } catch {
     // A command must start whatever became of the move or of the line.
   }
+  return { result, phoneKeysRemain };
+}
+
+/**
+ * Whether a command must not start because of what the start call found: a
+ * serve or http start while phone keys are still in the shared file, which
+ * that start would replace. Every other command starts.
+ */
+export function phoneStateRefusesStart(command: string, state: PhoneStateAtStart): boolean {
+  return state.phoneKeysRemain && (command === 'serve' || command === 'http');
 }

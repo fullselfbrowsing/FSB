@@ -1066,8 +1066,8 @@ describe('the browser pairing file beside a phone', { concurrency: false }, () =
     const code = codeOf('index.ts');
     const count = (needle: string): number => code.split(needle).length - 1;
 
-    // Imported once and called once.
-    assert.equal(count("import { migratePhoneStateAtStart } from './phone/phone-auth.js';"), 1);
+    // Imported once and called once, with the rule that reads its answer.
+    assert.equal(count("import { migratePhoneStateAtStart, phoneStateRefusesStart } from './phone/phone-auth.js';"), 1);
     assert.equal(count('migratePhoneStateAtStart('), 1);
 
     // The call is in main(), after the arguments are read and before the dispatch.
@@ -1081,11 +1081,18 @@ describe('the browser pairing file beside a phone', { concurrency: false }, () =
     const dispatch = code.indexOf('switch (command)');
     assert.ok(mainStart >= 0 && mainEnd > mainStart);
     assert.ok(mainStart < parse && parse < call && call < dispatch && dispatch < mainEnd);
-    // It is the statement that follows the one that reads the arguments.
+    // It is the statement that follows the one that reads the arguments, and
+    // its answer is kept for the start rule.
     assert.match(
       code,
-      /const \{ command, flags \} = parseArgs\(process\.argv\.slice\(2\)\);\n\s*migratePhoneStateAtStart\(\);\n/,
+      /const \{ command, flags \} = parseArgs\(process\.argv\.slice\(2\)\);\n\s*const phoneState = migratePhoneStateAtStart\(\);\n/,
     );
+    // That answer is asked about once, before the dispatch: serve and http do
+    // not start while phone keys are still in the shared file.
+    assert.equal(count('if (phoneStateRefusesStart(command, phoneState)) {'), 1);
+    const refusal = code.indexOf('if (phoneStateRefusesStart(command, phoneState)) {');
+    assert.ok(call < refusal && refusal < dispatch);
+    assert.match(code.slice(refusal), /^if \(phoneStateRefusesStart\(command, phoneState\)\) \{\n\s*process\.exitCode = 1;\n\s*return;\n\s*\}/);
 
     // Nothing before it in main() reads or writes the browser pairing file,
     // or makes what would.
