@@ -204,11 +204,14 @@ type Route =
 const USB_INSTEAD = 'Call pair_phone with mode "usb" and the phone plugged in.';
 
 async function wifiRoute(address: string, deps: PairPhoneDeps): Promise<Route> {
-  const handle = (deps.lan ?? phoneLanFor(deps.bridge)).ensure();
+  const lan = deps.lan ?? phoneLanFor(deps.bridge);
+  const handle = lan.ensure();
   if (!handle) {
     return {
       ok: false,
-      text: `The Wi-Fi listener is turned off, because this server was started with --no-lan. ${USB_INSTEAD}`,
+      text: lan.off === 'not-started'
+        ? `This server set up no Wi-Fi listener, and a tool call does not open one. No code was issued. ${USB_INSTEAD}`
+        : `The Wi-Fi listener is turned off, because this server was started with --no-lan. ${USB_INSTEAD}`,
     };
   }
   await handle.settled.catch(() => {});

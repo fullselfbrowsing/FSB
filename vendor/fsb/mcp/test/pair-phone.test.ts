@@ -23,10 +23,13 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import WebSocket from 'ws';
 import { WebSocketBridge } from '../src/bridge.js';
+import { LanListener, type ListenerStartOptions } from '../src/lan-listener.js';
 import { loadOrCreateLanIdentity } from '../src/phone/lan-identity.js';
 import {
+  phoneLanFor,
   probeListener,
   startPhoneLanWhenNeeded,
+  startPhoneListeners,
   type PhoneLanController,
   type PhoneLanHandle,
 } from '../src/phone/lan-start.js';
@@ -520,6 +523,55 @@ describe('pair_phone', { concurrency: false }, () => {
       assert.equal(controller.handle(), null, 'nothing was opened');
     } finally {
       await controller.close();
+    }
+  });
+
+  test('in a server that set up no Wi-Fi controller, or was started with --no-lan, the tool opens no listener and issues nothing', async () => {
+    // Every listener's start is refused for the length of this test, so code
+    // that wrongly opens one with its default options is caught here without
+    // the real Wi-Fi port being bound.
+    const asked: ListenerStartOptions[] = [];
+    const realStart = LanListener.prototype.start;
+    LanListener.prototype.start = async function refuse(options: ListenerStartOptions): Promise<void> {
+      asked.push(options);
+      throw Object.assign(new Error('this test lets nothing listen'), { code: 'ETESTREFUSED' });
+    };
+    try {
+      const before = storedCodes().length;
+
+      // The HTTP mode's bridge as it was: no controller made for it.
+      const bare = new WebSocketBridge({ port: 0 });
+      for (const mode of [undefined, 'wifi'] as const) {
+        const made = wifiRig({ bridge: bare, lan: undefined });
+        const text = refusalOf(await pairPhone(mode ? { mode } : {}, made.deps));
+        assert.match(text, /set up no Wi-Fi listener/);
+        assert.match(text, /No code was issued/);
+        assert.match(text, /mode "usb"/);
+        assert.deepEqual(made.probed, [], 'the port is not asked about');
+        assert.deepEqual(made.adbCalls, [], 'it does not switch to the cable by itself');
+      }
+      assert.equal(phoneLanFor(bare).handle(), null);
+
+      // serve --no-lan, as the entry point sets it up.
+      const served = new WebSocketBridge({ port: 0 });
+      const listeners = startPhoneListeners(served, { noLan: true });
+      try {
+        for (const mode of [undefined, 'wifi'] as const) {
+          const made = wifiRig({ bridge: served, lan: undefined });
+          const text = refusalOf(await pairPhone(mode ? { mode } : {}, made.deps));
+          assert.match(text, /--no-lan/);
+          assert.deepEqual(made.probed, []);
+        }
+        assert.equal(listeners.lan.handle(), null);
+      } finally {
+        await listeners.close();
+      }
+
+      assert.deepEqual(asked, [], 'no listener was started, on any port');
+      assert.ok(storedCodes().length <= before, 'no code was issued');
+      assert.deepEqual(images(), []);
+    } finally {
+      LanListener.prototype.start = realStart;
     }
   });
 

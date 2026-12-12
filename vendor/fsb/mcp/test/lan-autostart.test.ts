@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { resetBridgePairing, rotateBridgeSessionSecret } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
+import { LanListener, type ListenerStartOptions } from '../src/lan-listener.js';
 import { readPhoneFlags } from '../src/phone/cli-flags.js';
 import { getLanIdentityPath } from '../src/phone/lan-identity.js';
 import {
@@ -19,6 +20,7 @@ import {
   phoneLanFor,
   probeListener,
   startPhoneLanWhenNeeded,
+  startPhoneListeners,
   waitForListener,
   type PhoneLanController,
   type PhoneLanStartOptions,
@@ -110,6 +112,27 @@ function upstreamParseArgs(): (argv: string[]) => { command: string; flags: Reco
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
   }).outputText;
   return new Function(`${script}\nreturn parseArgs;`)() as ReturnType<typeof upstreamParseArgs>;
+}
+
+/**
+ * Runs fn with every listener's start refused, and returns what each start
+ * was asked for. A test that expects nothing to be opened uses this, so that
+ * code which wrongly opens a listener with its default options is caught
+ * without the real Wi-Fi port ever being bound.
+ */
+async function refusingToListen(fn: () => Promise<void>): Promise<ListenerStartOptions[]> {
+  const asked: ListenerStartOptions[] = [];
+  const real = LanListener.prototype.start;
+  LanListener.prototype.start = async function refuse(options: ListenerStartOptions): Promise<void> {
+    asked.push(options);
+    throw Object.assign(new Error('this test lets nothing listen'), { code: 'ETESTREFUSED' });
+  };
+  try {
+    await fn();
+  } finally {
+    LanListener.prototype.start = real;
+  }
+  return asked;
 }
 
 /** A controller on a port the system picks, with its lines kept, closed when the test is done. */
@@ -474,24 +497,84 @@ describe('the Wi-Fi listener starts with no flag', { concurrency: false }, () =>
     });
   });
 
-  test('phoneLanFor returns the controller registered for a bridge, and makes one for a bridge that has none', async () => {
-    machine([]);
+  test('phoneLanFor returns the controller registered for a bridge, and for a bridge that has none one that never opens anything', async () => {
+    // A stored pairing: the state in which a controller made with default
+    // options opens the listener the moment it is made.
+    machine([binding()]);
     await withController({}, async (lan, _lines, bridge) => {
       assert.equal(phoneLanFor(bridge), lan);
       assert.equal(phoneLanFor(bridge), lan);
+      assert.equal(lan.off, undefined, 'a controller that can open a listener is not off');
+      await assertListening(lan);
 
-      // A bridge nobody started a controller for. This machine has no phone,
-      // so the one made for it opens nothing.
+      // A bridge nobody started a controller for, as the HTTP mode's bridge
+      // was before it was given one.
       const other = new WebSocketBridge({ port: 0 });
-      const made = phoneLanFor(other);
-      try {
-        assert.notEqual(made, lan);
-        assert.equal(phoneLanFor(other), made);
-        assert.equal(made.handle(), null);
-      } finally {
-        await made.close();
-      }
+      await loggingWatches(async (log) => {
+        const asked = await refusingToListen(async () => {
+          const given = phoneLanFor(other);
+          assert.notEqual(given, lan);
+          assert.equal(given.off, 'not-started');
+          assert.equal(given.handle(), null);
+          // Asked the way pair_phone asks: it still opens nothing.
+          assert.equal(given.ensure(), null);
+          assert.equal(given.ensure(), null);
+          assert.equal(given.handle(), null);
+          assert.equal(phoneLanFor(other), given, 'and no controller is made for the bridge on the quiet');
+          await given.close();
+          assert.equal(given.ensure(), null);
+          await delay(50);
+        });
+        assert.deepEqual(asked, [], 'no listener was started, on any port');
+        assert.deepEqual(log.watched, [], 'and nothing is watched');
+      });
     });
+  });
+
+  test('every server mode sets the listener up from its own --no-lan flag, and a tool call cannot open it against the flag', async () => {
+    const parse = upstreamParseArgs();
+    const flagsOf = (...argv: string[]): ReturnType<typeof readPhoneFlags> => {
+      const { command, flags } = parse(argv);
+      return readPhoneFlags(command, flags);
+    };
+    const quiet = { lan: { port: 0, host: '127.0.0.1', watchIntervalMs: 100, log: () => {} } };
+
+    // With the flag, in every mode and however it was written: a stored
+    // pairing opens nothing, a Wi-Fi code opens nothing, and asking for the
+    // listener, which is what pair_phone does, opens nothing.
+    for (const argv of [['serve', '--no-lan'], ['http', '--no-lan'], ['stdio', '--no-lan'], ['--no-lan', 'stdio'], ['serve', '--no-lan=1']]) {
+      machine([binding()]);
+      const bridge = new WebSocketBridge({ port: 0 });
+      let code: PairingPayload | null = null;
+      const asked = await refusingToListen(async () => {
+        const listeners = startPhoneListeners(bridge, flagsOf(...argv), quiet);
+        try {
+          assert.equal(phoneLanFor(bridge), listeners.lan, argv.join(' '));
+          assert.equal(listeners.lan.off, 'no-lan', argv.join(' '));
+          code = wifiCode();
+          await delay(250);
+          assert.equal(phoneLanFor(bridge).ensure(), null, argv.join(' '));
+          assert.equal(listeners.lan.handle(), null, argv.join(' '));
+        } finally {
+          await listeners.close();
+        }
+      });
+      if (code) retire(code);
+      assert.deepEqual(asked, [], `${argv.join(' ')} started no listener`);
+    }
+
+    // Without it, serve opens the listener at startup for a stored pairing, as stdio does.
+    for (const argv of [['serve'], ['http', '--port', '7226'], ['stdio'], []]) {
+      machine([binding()]);
+      const bridge = new WebSocketBridge({ port: 0 });
+      const listeners = startPhoneListeners(bridge, flagsOf(...argv), quiet);
+      try {
+        assert.equal(phoneLanFor(bridge), listeners.lan);
+        await assertListening(listeners.lan);
+      } finally {
+        await listeners.close();
+      }
+    }
   });
 
   test('--phone on the server is one stderr line and nothing else', () => {
@@ -520,10 +603,17 @@ describe('the Wi-Fi listener starts with no flag', { concurrency: false }, () =>
     assert.match(code, /const notice = phoneFlagNotice\(flags\);\s*if \(notice\) process\.stderr\.write\(notice\);/);
     assert.equal(/(process\.stdout\.write|console\.log)\(notice/.test(code), false);
 
-    assert.equal(count('startPhoneLanWhenNeeded('), 1);
+    // Every server mode sets up for a phone through the one helper, each with
+    // the flags of its own command line: stdio, and serve and http, which
+    // share a function. Neither makes a controller of its own.
+    assert.equal(count('startPhoneLanWhenNeeded('), 0);
+    assert.equal(count('startPhoneListeners('), 2);
+    assert.match(code, /startPhoneListeners\(runtime\.bridge, readPhoneFlags\('stdio', flags\)\)/);
+    const httpMode = code.slice(code.indexOf('async function runHttpMode('), code.indexOf('async function runPhonePair('));
+    assert.match(httpMode, /startPhoneListeners\(lifecycle\.bridge, readPhoneFlags\('serve', flags\)\)/);
+    assert.match(code, /case 'serve':\s*case 'http':\s*await runHttpMode\(flags\);/);
     // The three phone flags are read in one place, which the next test runs
     // with real command lines. The entry point compares none of them itself.
-    assert.match(code, /startPhoneLanWhenNeeded\(runtime\.bridge, \{ noLan: readPhoneFlags\('stdio', flags\)\.noLan \}\)/);
     assert.equal(/flags(\.|\[')(no-lan|phone|usb)\b('\])?\s*[=!]==?/.test(code), false);
     assert.match(code, /if \(phoneFlags\.usage\) \{\s*console\.error\(phoneFlags\.usage\);\s*process\.exitCode = 2;\s*return;/);
     assert.equal(count('startPhoneLan('), 0);

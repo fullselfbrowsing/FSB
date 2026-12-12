@@ -478,18 +478,18 @@ async function runStdioServer(flags: Record<string, FlagValue> = {}): Promise<vo
   // A client config from before a phone was one of the browsers may still
   // pass --phone. It is accepted and changes nothing. The line goes to
   // stderr: stdout is the MCP channel.
-  const { phoneFlagNotice, startPhoneLanWhenNeeded } = await import('./phone/lan-start.js');
+  const { phoneFlagNotice, startPhoneListeners } = await import('./phone/lan-start.js');
   const notice = phoneFlagNotice(flags);
   if (notice) process.stderr.write(notice);
 
   // A phone on the same Wi-Fi dials a separate TLS listener, which opens when
   // this machine has a paired phone or a Wi-Fi pairing code, and not
   // otherwise. The hub above stays on loopback.
-  const lan = startPhoneLanWhenNeeded(runtime.bridge, { noLan: readPhoneFlags('stdio', flags).noLan });
+  const phoneListeners = startPhoneListeners(runtime.bridge, readPhoneFlags('stdio', flags));
 
   const shutdown = (): void => {
     console.error('[FSB MCP] Shutting down...');
-    void lan.close().catch(() => {});
+    void phoneListeners.close().catch(() => {});
     runtime.bridge.disconnect();
     process.exit(0);
   };
@@ -532,6 +532,20 @@ async function runHttpMode(flags: Record<string, FlagValue>): Promise<void> {
   console.error(`[FSB MCP] Streamable HTTP server started at ${lifecycle.endpoint}`);
   console.error(`[FSB MCP] Health endpoint: ${lifecycle.healthEndpoint}`);
   console.error(`[FSB MCP] Extension bridge mode: ${lifecycle.bridge.currentMode}`);
+
+  // Not upstream's lines, from here to the end of the function. This mode
+  // serves pair_phone too, so it sets up for a phone what the stdio server
+  // sets up, from its own flags. With --no-lan the Wi-Fi listener stays
+  // closed here as well, and a tool call cannot open it.
+  if (lifecycle.bridge instanceof WebSocketBridge) {
+    const { startPhoneListeners } = await import('./phone/lan-start.js');
+    const phoneListeners = startPhoneListeners(lifecycle.bridge, readPhoneFlags('serve', flags));
+    const closePhoneListeners = (): void => {
+      void phoneListeners.close().catch(() => {});
+    };
+    process.once('SIGTERM', closePhoneListeners);
+    process.once('SIGINT', closePhoneListeners);
+  }
 }
 
 async function runPhonePair(flags: Record<string, FlagValue>): Promise<void> {

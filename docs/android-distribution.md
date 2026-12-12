@@ -49,7 +49,7 @@ Options:
 - `--no-lan` on the server keeps the Wi-Fi listener closed. Nothing is opened and the phone pairing file is not watched.
 - `install --phone` accepts `--usb` and `--host` with the same meaning.
 
-The HTTP mode (`serve`) does not open the listener at startup and does not watch for a code. There, the listener opens only when `pair_phone` is called through that process for Wi-Fi.
+The HTTP mode (`serve`, or `http`) sets the listener up the way the stdio server does, from its own flags. Started with `--no-lan` it keeps the listener closed, also when `pair_phone` is called through that process.
 
 When the phone does not connect:
 

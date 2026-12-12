@@ -183,6 +183,12 @@ export interface PhoneLanController {
   handle(): PhoneLanHandle | null;
   /** Stops the listener and the watch. Nothing starts it again. */
   close(): Promise<void>;
+  /**
+   * Why this controller never opens a listener, when it never does: the
+   * server was started with --no-lan, or the server set no controller up for
+   * its bridge. Absent on a controller that can open one.
+   */
+  readonly off?: 'no-lan' | 'not-started';
 }
 
 const controllers = new WeakMap<WebSocketBridge, PhoneLanController>();
@@ -236,6 +242,7 @@ export function startPhoneLanWhenNeeded(
   };
 
   const controller: PhoneLanController = {
+    ...(noLan ? { off: 'no-lan' as const } : {}),
     ensure() {
       if (noLan || closed) return null;
       if (!handle) {
@@ -279,10 +286,53 @@ export function startPhoneLanWhenNeeded(
 }
 
 /**
- * The listener controller of a bridge. A stdio server makes it at startup. A
- * server that did not (the HTTP mode) gets one with the default options the
- * first time something asks.
+ * What a bridge gets when its server set no Wi-Fi controller up for it. It
+ * opens nothing, watches nothing, and makes no identity file.
+ */
+const NOT_STARTED: PhoneLanController = Object.freeze({
+  off: 'not-started' as const,
+  ensure: () => null,
+  handle: () => null,
+  close: async () => {},
+});
+
+/**
+ * The Wi-Fi listener's controller of a bridge. Every server mode makes it at
+ * startup, from its own --no-lan flag (startPhoneListeners).
+ *
+ * This fails closed. A bridge nobody made a controller for gets one that
+ * never opens a port, and not one made here with default options: whoever
+ * starts a server decides whether it may listen on the network, and a tool
+ * call that asks for the listener is not that decision.
  */
 export function phoneLanFor(bridge: WebSocketBridge): PhoneLanController {
-  return controllers.get(bridge) ?? startPhoneLanWhenNeeded(bridge);
+  return controllers.get(bridge) ?? NOT_STARTED;
+}
+
+export interface PhoneListeners {
+  /** The Wi-Fi listener's controller: the one phoneLanFor returns for this bridge. */
+  lan: PhoneLanController;
+  /** Stops what was started. Nothing starts it again. */
+  close(): Promise<void>;
+}
+
+/**
+ * What a server sets up for a phone when it starts, in every mode: stdio,
+ * serve and http call this and nothing else, each with the flags of its own
+ * command line. With --no-lan the Wi-Fi listener never opens, at startup or
+ * from pair_phone later, because the controller made here is the one the
+ * tool finds.
+ */
+export function startPhoneListeners(
+  bridge: WebSocketBridge,
+  flags: { noLan?: boolean },
+  options: { lan?: Omit<PhoneLanStartOptions, 'noLan'> } = {},
+): PhoneListeners {
+  const lan = startPhoneLanWhenNeeded(bridge, { ...options.lan, noLan: flags.noLan === true });
+  return {
+    lan,
+    close: async () => {
+      await lan.close();
+    },
+  };
 }
