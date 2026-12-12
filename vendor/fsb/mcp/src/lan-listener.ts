@@ -142,6 +142,16 @@ export class LanListener {
   }
 
   private _hold(ws: WebSocket): void {
+    // First, before any early return. A frame that breaks the protocol (not
+    // masked, a reserved opcode, too large) makes ws emit 'error' on the
+    // socket, and an 'error' event nobody listens for is thrown: one such
+    // frame from a stranger who has proved nothing would end the process.
+    // The socket is dropped at once, and nothing the peer sent is logged. The
+    // listener stays for the life of the socket, so a phone that is attached
+    // and then breaks the protocol is dropped the same way.
+    ws.on('error', () => {
+      ws.terminate();
+    });
     if (this.waiting.size >= MAX_WAITING_SOCKETS) {
       ws.close(1013, 'Try again later');
       return;

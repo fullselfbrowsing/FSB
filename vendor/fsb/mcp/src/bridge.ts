@@ -1511,6 +1511,16 @@ export class WebSocketBridge {
       return;
     }
 
+    // A frame that breaks the protocol makes ws emit 'error' on the socket,
+    // and an 'error' event nobody listens for is thrown. Until this socket
+    // says what it is it has no other listener, and one whose pairing code is
+    // refused never gets one. A relay keeps the handler it is given when it
+    // registers. Anything else is dropped at once: a socket that has proved
+    // nothing, or a phone that paired here. Nothing the peer sent is logged.
+    ws.on('error', () => {
+      if (![...this.relayClients.values()].includes(ws)) ws.terminate();
+    });
+
     let identified = false;
 
     const onMessage = (data: Buffer | string): void => {
