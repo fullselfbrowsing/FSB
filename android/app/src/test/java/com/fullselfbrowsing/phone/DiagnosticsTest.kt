@@ -143,9 +143,14 @@ class DiagnosticsTest {
         val end = service.indexOf("\n    }\n", start)
         assertTrue(end > start)
         val body = service.substring(start, end)
-        val refusal = body.indexOf("if (recordingBlocked()) return HandleResult(false, \"observation_unavailable\")")
+        val refusal = body.indexOf("if (recordingBlocked(foreground.packageName)) return HandleResult(false, \"observation_unavailable\")")
         assertTrue(refusal >= 0)
         assertTrue(body.indexOf("Diagnostics.payload") > refusal)
+        // The front app is read once, before the check, and that one reading is what is checked and named.
+        val read = body.indexOf("val foreground = foregroundInfo()")
+        assertTrue(read in 0 until refusal)
+        assertEquals(read, body.lastIndexOf("foregroundInfo()") - "val foreground = ".length)
+        assertTrue(body.contains("foregroundPackage = foreground.packageName"))
         assertTrue(body.contains("secrets.redactVault(foreground.label)"))
         for (reader in listOf("readWindows", "projectSnapshot", "liveTree", "perception", "projector", "Screenshot", ".text", "contentDescription")) {
             assertFalse("$reader is read in the diagnostics answer", body.contains(reader))

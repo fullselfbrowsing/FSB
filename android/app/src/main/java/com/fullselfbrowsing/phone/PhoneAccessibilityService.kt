@@ -563,9 +563,9 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (PhoneAppearance.read(this).recording) recorder.journal?.record(pkg, tool, null, Effect.Unsure, null)
     }
 
-    private fun recordingBlocked(): Boolean =
+    private fun recordingBlocked(foregroundPackage: String = foregroundInfo().packageName): Boolean =
         supervisor.selfDisabled || locked() || bridge.dropped || deviceUiVisible() ||
-            NoGoList.refuses(foregroundInfo().packageName)
+            NoGoList.refuses(foregroundPackage)
 
     private fun performReplayStep(step: ReplayStep, allowed: () -> Boolean): Boolean {
         if (NoGoList.refuses(step.packageName)) return false
@@ -657,8 +657,9 @@ class PhoneAccessibilityService : AccessibilityService() {
      */
     private fun diagnostics(raw: String): HandleResult? {
         if (EnvelopeCodec.field(raw, "type") != Diagnostics.TYPE) return null
-        if (recordingBlocked()) return HandleResult(false, "observation_unavailable")
+        // Read once: the app that is checked against the blocked list is the app that is named.
         val foreground = foregroundInfo()
+        if (recordingBlocked(foreground.packageName)) return HandleResult(false, "observation_unavailable")
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
         return HandleResult(
             true,
