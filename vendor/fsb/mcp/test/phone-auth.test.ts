@@ -371,6 +371,131 @@ describe('the phone state file', { concurrency: false }, () => {
     assert.equal(readAgentCap(), 3);
   });
 
+  test('a lock holds a token of the write that made it, and a write whose lock was taken over while it ran leaves the new lock in place', () => {
+    fresh();
+    writeAgentCap(4);
+    const lock = join(fsbDirectory(), 'phone-auth.lock');
+    const successor = `another-writer-${randomBytes(8).toString('hex')}`;
+    let own = '';
+    updatePhoneAuthState((state) => {
+      own = readFileSync(lock, 'utf8');
+      // The step has run past the stale time, and another process has taken
+      // the lock over and holds it now.
+      unlinkSync(lock);
+      writeFileSync(lock, successor, { mode: 0o600 });
+      return { ...state, fsbAgentCap: 5 };
+    });
+    assert.equal(readAgentCap(), 5);
+    assert.ok(own.length >= 16, 'the lock holds a token');
+    assert.equal(readFileSync(lock, 'utf8'), successor, 'the other writer\'s lock is still there');
+    assert.deepEqual(readdirSync(fsbDirectory()).sort(), ['phone-auth.json', 'phone-auth.lock']);
+    // And it still holds off a third writer.
+    assert.throws(() => writeAgentCap(6), (error: Error) => error.message === PHONE_FILE_BUSY);
+    assert.equal(readAgentCap(), 5);
+    unlinkSync(lock);
+
+    // Each write has a token of its own.
+    let next = '';
+    updatePhoneAuthState(() => {
+      next = readFileSync(lock, 'utf8');
+      return null;
+    });
+    assert.ok(next.length >= 16);
+    assert.notEqual(next, own);
+    assert.equal(existsSync(lock), false);
+  });
+
+  test('of two waiters on a stale lock only one takes it over: the other finds the lock the first made since, leaves it, and waits', () => {
+    fresh();
+    writeAgentCap(4);
+    const path = getPhoneAuthPath();
+    const lock = join(fsbDirectory(), 'phone-auth.lock');
+    writeFileSync(lock, 'a-process-that-stopped', { mode: 0o600 });
+    const aMinuteAgo = new Date(Date.now() - 60_000);
+    fs.utimesSync(lock, aMinuteAgo, aMinuteAgo);
+    const before = facts(path);
+    const other = `the-other-waiter-${randomBytes(8).toString('hex')}`;
+
+    // This waiter has just looked at the lock and judged it stale. Before it
+    // acts on that, the other waiter takes the same lock over and makes its
+    // own, which it holds.
+    // Declared read-only in the types; replaced here as the other tests replace openSync and renameSync.
+    const patchable = fs as unknown as { lstatSync: typeof fs.lstatSync };
+    const realLstat = fs.lstatSync;
+    let armed = true;
+    patchable.lstatSync = ((...args: Parameters<typeof fs.lstatSync>) => {
+      const stat = realLstat(...args);
+      if (armed && String(args[0]) === lock) {
+        armed = false;
+        unlinkSync(lock);
+        writeFileSync(lock, other, { mode: 0o600 });
+      }
+      return stat;
+    }) as typeof fs.lstatSync;
+    syncBuiltinESMExports();
+    const started = Date.now();
+    try {
+      assert.throws(() => writeAgentCap(2), (error: Error) => error.message === PHONE_FILE_BUSY);
+    } finally {
+      patchable.lstatSync = realLstat;
+      syncBuiltinESMExports();
+    }
+    assert.equal(armed, false, 'the other waiter took the lock over');
+    assert.ok(Date.now() - started >= 400, 'this waiter waited on the other one\'s lock');
+    assert.equal(readFileSync(lock, 'utf8'), other, 'the other waiter\'s lock is still there');
+    assert.deepEqual(facts(path), before);
+    assert.deepEqual(readdirSync(fsbDirectory()).sort(), ['phone-auth.json', 'phone-auth.lock']);
+
+    unlinkSync(lock);
+    writeAgentCap(2);
+    assert.equal(readAgentCap(), 2);
+    assert.deepEqual(readdirSync(fsbDirectory()), ['phone-auth.json']);
+  });
+
+  test('a write whose lock is taken over between its last look and its removal leaves the new lock in place', () => {
+    fresh();
+    writeAgentCap(4);
+    const lock = join(fsbDirectory(), 'phone-auth.lock');
+    const successor = `another-writer-${randomBytes(8).toString('hex')}`;
+    const realRename = fs.renameSync;
+    const realUnlink = fs.unlinkSync;
+    let takenOver = false;
+    // Another process takes the lock over just before this write removes it,
+    // whichever way the write goes about removing it.
+    const takeOver = (target: string): void => {
+      if (takenOver || target !== lock) return;
+      takenOver = true;
+      realUnlink(lock);
+      writeFileSync(lock, successor, { mode: 0o600 });
+    };
+    try {
+      updatePhoneAuthState((state) => {
+        // The step has run past the stale time, so the lock may be taken over at any moment.
+        const aMinuteAgo = new Date(Date.now() - 60_000);
+        fs.utimesSync(lock, aMinuteAgo, aMinuteAgo);
+        fs.renameSync = ((from: fs.PathLike, to: fs.PathLike): void => {
+          takeOver(String(from));
+          realRename(from, to);
+        }) as typeof fs.renameSync;
+        fs.unlinkSync = ((target: fs.PathLike): void => {
+          takeOver(String(target));
+          realUnlink(target);
+        }) as typeof fs.unlinkSync;
+        syncBuiltinESMExports();
+        return { ...state, fsbAgentCap: 5 };
+      });
+    } finally {
+      fs.renameSync = realRename;
+      fs.unlinkSync = realUnlink;
+      syncBuiltinESMExports();
+    }
+    assert.equal(takenOver, true, 'the other process took the lock over');
+    assert.equal(readAgentCap(), 5);
+    assert.equal(readFileSync(lock, 'utf8'), successor, 'the other writer\'s lock is still there');
+    assert.deepEqual(readdirSync(fsbDirectory()).sort(), ['phone-auth.json', 'phone-auth.lock']);
+    unlinkSync(lock);
+  });
+
   test('a write that fails leaves the old file as it was and no temporary file behind', () => {
     fresh();
     const path = getPhoneAuthPath();
