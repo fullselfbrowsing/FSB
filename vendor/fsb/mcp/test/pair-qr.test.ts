@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { getBridgeAuthPath, readBridgeAuthState, rotateBridgeSessionSecret, bindAllowedExtensionOrigin } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
+import { browserKeyCandidates } from '../src/browser-routing.js';
 import { listLanAddresses, pickLanAddress, resolveLanAddress } from '../src/phone/lan-address.js';
 import { getLanIdentityPath } from '../src/phone/lan-identity.js';
 import { consumePairingToken, issuePairingToken, renderTerminal } from '../src/phone/pair-qr.js';
@@ -197,14 +198,40 @@ describe('pair qr', { concurrency: false }, () => {
       assert.equal(await onceOpen(authed), true);
       const authedFrames = collect(authed);
       authed.send(JSON.stringify({ type: 'device:auth', payload: { secret: body.secret, device: 'client-supplied' } }));
-      const authDeadline = Date.now() + 1500;
-      while (Date.now() < authDeadline) {
-        if (authedFrames.map(parsedFrame).some((frame) => frame?.type === 'agent:register')) break;
+      // The hub reads a socket's frames in order, so once it has answered this
+      // ping it has handled the auth frame sent before it.
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('the hub did not answer a ping')), 1500);
+        authed.once('pong', () => {
+          clearTimeout(timer);
+          resolve();
+        });
+        authed.ping();
+      });
+      assert.equal(authed.readyState, WebSocket.OPEN);
+      // The secret authenticates: the phone is one of the browsers, of kind
+      // android, under the key its device id gives it.
+      const key = browserKeyCandidates('android', null, body.deviceId)[0];
+      assert.match(key, /^android-[a-z0-9]{8}$/);
+      const phones = (bridge.browserRoster ?? []).filter((entry) => entry.kind === 'android');
+      assert.equal(phones.length, 1);
+      assert.equal(phones[0].key, key);
+      assert.equal(phones[0].installInstanceId, body.deviceId);
+      assert.equal(bridge.isConnectedTo(key), true);
+      // Authenticating sends it nothing. A call that names the key reaches this
+      // socket, stamped with the device id the server holds for it.
+      assert.deepEqual(authedFrames, []);
+      const pending = bridge.sendAndWait({ type: 'mcp:get-tabs', payload: {}, browser: key }, { timeout: 1500 });
+      const sendDeadline = Date.now() + 1500;
+      while (Date.now() < sendDeadline) {
+        if (authedFrames.map(parsedFrame).some((frame) => frame?.type === 'mcp:get-tabs')) break;
         await delay(20);
       }
-      const register = authedFrames.map(parsedFrame).find((frame) => frame?.type === 'agent:register');
-      assert.ok(register);
-      assert.equal(register.device, body.deviceId);
+      const sent = authedFrames.map(parsedFrame).find((frame) => frame?.type === 'mcp:get-tabs');
+      assert.ok(sent);
+      assert.equal(sent.device, body.deviceId);
+      authed.send(JSON.stringify({ id: sent.id, type: 'mcp:result', payload: { success: true, tabs: [] } }));
+      assert.equal((await pending).success, true);
       authed.terminate();
     } finally {
       ws.terminate();

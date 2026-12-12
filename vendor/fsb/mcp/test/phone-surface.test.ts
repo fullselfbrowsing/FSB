@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebSocketBridge } from '../src/bridge.js';
+import { TaskQueue } from '../src/queue.js';
 import { createRuntime } from '../src/runtime.js';
+import { registerPhoneTools } from '../src/phone/parity-tools.js';
 import {
   HIDDEN_PHONE_TOOLS,
   LATER_PHONE_TOOLS,
@@ -14,28 +17,25 @@ import {
 } from '../src/phone/tool-surface.js';
 import { PHONE_PROMPT_TEXT } from '../src/phone/phone-prompts.js';
 
-function registeredNames(phone: boolean): string[] {
-  const runtime = createRuntime({ phone });
+function registeredNames(): string[] {
+  const runtime = createRuntime();
   const tools = (runtime.server as unknown as { _registeredTools: Record<string, unknown> })._registeredTools;
   return Object.keys(tools);
 }
 
 describe('phone surface', { concurrency: false }, () => {
   test('--phone hides the ten tools and the later tools', () => {
-    const phone = advertisedPhoneTools(registeredNames(false));
-    const registered = new Set(registeredNames(true));
+    const phone = advertisedPhoneTools(registeredNames());
     for (const name of HIDDEN_PHONE_TOOLS) {
       assert.equal(phone.includes(name), false, name);
-      assert.equal(registered.has(name), false, name);
     }
     for (const name of LATER_PHONE_TOOLS) {
       assert.equal(phone.includes(name), false, name);
-      assert.equal(registered.has(name), false, name);
     }
     for (const name of phone) {
       assert.equal(PHONE_ALLOWLIST.includes(name), true, name);
     }
-    const unfiltered = new Set(registeredNames(false));
+    const unfiltered = new Set(registeredNames());
     for (const name of PHONE_ALLOWLIST) {
       if (unfiltered.has(name)) assert.equal(phone.includes(name), true, name);
     }
@@ -68,7 +68,8 @@ describe('phone surface', { concurrency: false }, () => {
       requests.push(request);
       return { success: false, errorCode: 'vault_not_unlocked', status: 'not unlocked' };
     };
-    const { server } = createRuntime({ phone: true, bridge });
+    const server = new McpServer({ name: 'phone-tools-test', version: '1' });
+    registerPhoneTools(server, bridge, new TaskQueue());
     const client = new Client({ name: 'phone-vault-test', version: '1' });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await server.connect(serverTransport);
@@ -89,7 +90,7 @@ describe('phone surface', { concurrency: false }, () => {
       const extensionArgs = (createRuntime().server as unknown as {
         _registeredTools: Record<string, { inputSchema: { shape: object } }>;
       })._registeredTools.fill_credential.inputSchema.shape;
-      assert.deepEqual(Object.keys(extensionArgs), ['domain', 'tab_id']);
+      assert.deepEqual(Object.keys(extensionArgs), ['credential_id', 'domain', 'tab_id', 'ref', 'username_ref']);
       const trigger = listed.find((tool) => tool.name === 'trigger');
       assert.ok(trigger);
       assert.doesNotMatch(JSON.stringify(trigger), /refresh-poll/);

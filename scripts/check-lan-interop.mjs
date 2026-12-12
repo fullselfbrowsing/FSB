@@ -43,7 +43,6 @@ if (!address) {
 
 const lines = [];
 const bridge = new WebSocketBridge({ port: 0 });
-bridge.requirePhoneDevice();
 const lan = startPhoneLan(bridge, { port: 0, host: address, log: (line) => lines.push(line) });
 await lan.settled;
 const port = lan.port();
@@ -84,9 +83,14 @@ void exited.then(() => {
 });
 const deadline = Date.now() + 180_000;
 while (!answer && !clientDone && Date.now() < deadline) {
-  if (bridge.hasAuthenticatedDevice()) {
+  // The phone is one of the bridge's browsers, of kind android, and a request names it by its key.
+  const phone = (bridge.browserRoster ?? []).find((entry) => entry.kind === 'android');
+  if (phone) {
     try {
-      const result = await bridge.sendAndWait({ type: 'mcp:ping', payload: {} }, { timeout: 2_000 });
+      const result = await bridge.sendAndWait(
+        { type: 'mcp:ping', payload: {}, browser: phone.key },
+        { timeout: 2_000 },
+      );
       if (result && result.success === true && result.pong === true) answer = result;
     } catch {
       // The pairing socket is being replaced by the authenticated one. Ask again.
