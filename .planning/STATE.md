@@ -5,14 +5,14 @@ milestone_name: Whole architecture
 current_phase: 10
 current_phase_name: One server
 status: verifying
-stopped_at: Completed 10-06-PLAN.md
-last_updated: "2026-12-12T02:22:21.105Z"
-last_activity: 2026-12-12 -- Completed 10-06-PLAN.md
+stopped_at: Completed 10-07-PLAN.md
+last_updated: "2026-12-12T05:06:15.547Z"
+last_activity: 2026-12-12 -- Completed 10-07-PLAN.md
 progress:
   total_phases: 10
   completed_phases: 8
-  total_plans: 36
-  completed_plans: 36
+  total_plans: 37
+  completed_plans: 37
   percent: 80
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 10 (One server) — EXECUTING
-Plan: 6 of 6
-Status: All six plans executed — ready for code review and verification. The phase is not marked complete; OS-BASE and OS-RELAY are open
-Last activity: 2026-12-12 -- Completed 10-06-PLAN.md
+Plan: 7 of 7
+Status: All seven plans executed — ready for code review and verification. The phase is not marked complete; OS-BASE and OS-RELAY are ticked by plan 10-07
+Last activity: 2026-12-12 -- Completed 10-07-PLAN.md
 Progress: [██████████] 100%
 
 **Current Phase:** 10
@@ -73,6 +73,7 @@ Progress: [██████████] 100%
 | Phase 10 P04 | 33min | 3 tasks | 14 files |
 | Phase 10 P05 | 65min | 3 tasks | 13 files |
 | Phase 10 P06 | 43min | 4 tasks | 16 files |
+| Phase 10 P07 | 67min | 4 tasks | 33 files |
 
 ## Accumulated Context
 
@@ -110,6 +111,13 @@ Progress: [██████████] 100%
 - [Phase 10]: Plan 10-06: OS-RELAY is left open. Its first sentence is shown through the tools in one test process. Its second names a stock FSB server and none was run; upstream accepts bridge-auth.json only with exactly five keys, so with one home directory a stock server rejects the file once a phone is paired. phone-held-tools.test.ts shows the part that needs no stock server: a server that does not own the hub port lists and reaches its own Wi-Fi phone through the registered tools.
 - [Phase 10]: After plan 10-06 the full run is: vendored suite 281 tests, 281 pass; relay harness 34 of 34; Gradle 117 tests, 116 pass, 1 skipped by design (LanInteropTest); lint, the boundary check and its self-test, check-forbidden, and scripts/check-lan-interop.mjs all exit 0. The interop script ran the Kotlin client on the JVM against the real listener on the one-server build.
 - [Phase 10]: Plan 10-06: all six plans of Phase 10 are executed and the phase is not marked complete. The code review and the phase verification are still to come, with the session write-back, the shared state file, and the two open requirements as their inputs.
+- [Phase 10]: Plan 10-07: phone bindings, pairing codes, and the agent cap live in ~/.fsb/phone-auth.json (directory 0700, file 0600, replaced by rename), read and written by phone/phone-auth.ts alone. No phone path writes ~/.fsb/bridge-auth.json, and bridge-auth.ts and native-host/bootstrap.ts are byte-equal to upstream 0.95.0 again. The session a process kept, its write-back, and memoryTokens are removed.
+- [Phase 10]: Plan 10-07: a one-time move takes phone keys an earlier build left in bridge-auth.json into phone-auth.json and rewrites the shared file with upstream's five keys and the same values. main() in index.ts calls it directly after parseArgs and before the command dispatch, so a serve or http start does not replace the browser session; every phone-state read runs it lazily first in a process that does not start in main(). index.ts gains 5 added lines and no changed one.
+- [Phase 10]: Plan 10-07: the stdio server watches phone-auth.json, not bridge-auth.json. The binding check before a send, the Wi-Fi listener's secret lookup, the code store, and the agent cap read the phone file. Upstream's text refuses a device origin in four places, so no refusal of this build's own was kept.
+- [Phase 10]: Plan 10-07: OS-BASE and OS-RELAY are ticked by the evidence rule in the plan. The OS-RELAY tick covers a phone on this process's Wi-Fi listener; a phone on the cable cannot attach while a stock server owns port 7225; a stock hub is represented by a stand-in hub and by upstream's own state functions. No real stock FSB server was run, and the by-hand step is in android/DEVICE-GAP.md.
+- [Phase 10]: Plan 10-07: known limits recorded in docs/android-distribution.md: a stock serve or http start on a shared file that still holds phone keys writes a new session, and a stock stdio start writes nothing; a process of an earlier build keeps phone state in the shared file; install leaves an intact browser helper at the same version as it is; and a phone file that cannot be written at start stops the move, after which a serve or http start rotates the session as upstream does.
+- [Phase 10]: After plan 10-07 the full run is: vendored suite 321 tests, 321 pass, 0 fail, 0 cancelled, 0 skipped; relay harness 34 of 34; the build, the boundary check and its self-test, check-forbidden, and scripts/check-lan-interop.mjs all exit 0. The Gradle counts from plan 10-06 stand because no file under android/app changed.
+- [Phase 10]: Plan 10-07: all seven plans of Phase 10 are executed and the phase is not marked complete. The code review and the phase verification are still to come, with phone-auth.ts, the start call in index.ts, and the known limits as their inputs.
 
 ### Roadmap Evolution
 
@@ -126,13 +134,13 @@ None yet.
 
 The v1.0 audit's open items are provider-backed task execution and FCM wiring. Production LAN closed in Phase 8 on automated and desktop interop evidence; on-device acceptance is open. Device and Fly account gaps are recorded separately. See .planning/v1.0-MILESTONE-AUDIT.md.
 
-Phone state and a browser FSB install share ~/.fsb/bridge-auth.json, and an installed browser FSB server reads the file as invalid once the phone server has written to it. Present since Phase 2, found in Phase 8. The phone state needs its own file.
+Resolved in plan 10-07: phone state and a browser FSB install no longer share ~/.fsb/bridge-auth.json. Phone bindings, pairing codes, and the agent cap are in ~/.fsb/phone-auth.json, and no phone path writes the shared file, which keeps upstream's five keys. The problem was present since Phase 2 and found in Phase 8. A shared file that still holds phone keys from an earlier build is moved once, at the start of the next command of this build. What remains is recorded as known limits in docs/android-distribution.md: a stock serve or http start that reaches such a file before this build has run once writes a new session, a process of an earlier build keeps phone state in the shared file until it is stopped, and a phone file that cannot be written at start stops the move. No real stock FSB server was run; the by-hand step is in android/DEVICE-GAP.md.
 
 The signed release candidate in .context/release/ predates Phase 8 and needs a rebuild to carry Wi-Fi pairing.
 
-Found in plan 10-05, for the Phase 10 code review: a running server keeps the first bridge session it reads, and persist in phone/pair-qr.ts writes it back. A pair --reset made while a server runs can be undone when that server pairs a phone, and since plan 10-05 when pair_phone issues or cancels a code. Checked in a scratch run and not changed. See .planning/phases/10-one-server/deferred-items.md, item 1.
+Resolved in plan 10-07: a running server no longer keeps the first bridge session it reads, and nothing writes one back. This was found in plan 10-05. bridge-auth.ts is byte-equal to upstream 0.95.0, and persist in phone/pair-qr.ts writes the phone file only, so a pair --reset made while a server runs is not undone when that server pairs a phone or when pair_phone issues or cancels a code. Shown by shared-file.test.ts 'a session another process stores later is the one the running hub sees, and phone pairing leaves it in the file'. See .planning/phases/10-one-server/deferred-items.md, items 1 and 6.
 
-Found in plan 10-06, for the Phase 10 code review and verification: OS-BASE and OS-RELAY are left open, with the reason under each in REQUIREMENTS.md. OS-BASE's third sentence has a counterexample in the session a running server keeps. OS-RELAY's second sentence names a stock FSB server, none was run, and upstream accepts bridge-auth.json only with exactly five keys, so a stock server under the same home directory rejects the file once a phone is paired. Nothing in Phase 10 was run on a phone, from a real MCP client, or beside a real stock FSB server; the by-hand steps are in android/DEVICE-GAP.md. The progress handlers count Phase 10 as complete because all six plans have summaries. The phase is not marked complete here: completed_phases stays at 8 until the review and verification are done.
+For the Phase 10 code review and verification, after plan 10-07: OS-BASE and OS-RELAY, which plan 10-06 left open, are ticked by the evidence rule in 10-07-PLAN.md, with the evidence and what was not run under each in REQUIREMENTS.md. The OS-RELAY tick covers a phone on this process's Wi-Fi listener; a phone on the cable cannot attach while a stock server owns port 7225, and a stock hub is represented by a stand-in hub and by upstream's own state functions. Nothing in Phase 10 was run on a phone, from a real MCP client, or beside a real stock FSB server; the by-hand steps are in android/DEVICE-GAP.md. The progress handlers count Phase 10 as complete because all seven plans have summaries: in plan 10-07 they ticked the Phase 10 line in ROADMAP.md, set its table row to Complete, and raised completed_phases to 9, and each was set back. The phase is not marked complete here: completed_phases stays at 8 until the review and verification are done.
 
 ## Deferred Items
 
@@ -142,6 +150,6 @@ Found in plan 10-06, for the Phase 10 code review and verification: OS-BASE and 
 
 ## Session Continuity
 
-Last session: 2026-12-12T02:22:21.101Z
-Stopped at: Completed 10-06-PLAN.md
+Last session: 2026-12-12T05:06:15.543Z
+Stopped at: Completed 10-07-PLAN.md
 Resume file: None
