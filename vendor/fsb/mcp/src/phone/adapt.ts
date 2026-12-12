@@ -80,6 +80,16 @@ const HIDDEN_TOOL_HINTS: Readonly<Record<(typeof HIDDEN_PHONE_TOOLS)[number], st
 const GENERAL_HINT = 'Call list_browsers: the phone\'s entry carries a usage note that says which tools work on a phone. '
   + 'To use this tool in a browser, pass that browser\'s name to open_tab or list_tabs first.';
 
+// Upstream's two replay tools. A phone's recording is only watched, on the
+// phone, so neither has a phone meaning. They are not among the ten hidden
+// tools above, a list the architecture fixes.
+const WATCHED_ON_PHONE = 'A phone recording only shows what happened, and it is watched in the Sessions tab of the FSB app on the phone. '
+  + 'Use list_sessions to find the session, then get_session_detail or get_logs to read what happened.';
+const REPLAY_TOOL_HINTS: ReadonlyMap<string, string> = new Map([
+  ['get_session_replay', `A phone keeps no replay manifest. ${WATCHED_ON_PHONE}`],
+  ['replay_session', `A phone does not run a recorded session again. ${WATCHED_ON_PHONE}`],
+]);
+
 // mcp:execute-action carries the extension's verb, not the tool's name. This is
 // the way back: each registry tool's verb, then the three verbs
 // tools/read-only.ts writes out itself.
@@ -109,6 +119,8 @@ const TOOL_OF_TYPE: ReadonlyMap<string, string> = new Map([
   ['mcp:get-task-snapshot', 'get_task_status'],
   ['mcp:get-settings', 'settings'],
   ['mcp:set-setting', 'settings'],
+  ['mcp:get-session-replay', 'get_session_replay'],
+  ['mcp:replay-session', 'replay_session'],
 ]);
 
 /** The tool a message was built for. A message nothing here knows is named by its type. */
@@ -126,7 +138,7 @@ function toolNameOf(type: string, payload: Payload): string {
 function notOnPhone(tool: string): { send: false; refusal: Payload } {
   const hint = Object.prototype.hasOwnProperty.call(HIDDEN_TOOL_HINTS, tool)
     ? HIDDEN_TOOL_HINTS[tool as keyof typeof HIDDEN_TOOL_HINTS]
-    : GENERAL_HINT;
+    : REPLAY_TOOL_HINTS.get(tool) ?? GENERAL_HINT;
   return {
     send: false,
     refusal: { success: false, errorCode: NOT_ON_PHONE, code: NOT_ON_PHONE, tool, hint },

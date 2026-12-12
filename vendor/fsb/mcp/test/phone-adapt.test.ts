@@ -144,6 +144,41 @@ describe('the phone adapter: refusals', () => {
     }
   });
 
+  test('the two replay tools are refused under their own names, with a hint that names the session tools', () => {
+    // The frames tools/observability.ts sends for them.
+    const cases: Array<[string, string]> = [
+      ['mcp:get-session-replay', 'get_session_replay'],
+      ['mcp:replay-session', 'replay_session'],
+    ];
+    const general = String(refused(adaptForPhone({ type: 'mcp:get-settings', payload: {} })).hint);
+    const hints = new Set<string>();
+    for (const [type, tool] of cases) {
+      assert.equal(isPhoneAdvertised(tool), false, tool);
+      const payload = { sessionId: 'session-1' };
+      const refusal = refused(adaptForPhone({ type, payload, timeout: 20_000 }));
+      assert.deepEqual(Object.keys(refusal).sort(), ['code', 'errorCode', 'hint', 'success', 'tool'], type);
+      assert.equal(refusal.errorCode, NOT_ON_PHONE, type);
+      assert.equal(refusal.code, NOT_ON_PHONE, type);
+      assert.equal(refusal.tool, tool, type);
+      // The bridge's own check, for a frame that did not come through the routed senders, answers the same.
+      assert.deepEqual(phoneFrameRefusal(type, payload), refusal, type);
+
+      const hint = String(refusal.hint);
+      assert.match(hint, /Sessions tab/, type);
+      assert.notEqual(hint, general, type);
+      // It names the three session tools, all of which a phone offers.
+      const words = [...new Set(toolWords(hint))].sort();
+      assert.deepEqual(words, ['get_logs', 'get_session_detail', 'list_sessions'], type);
+      for (const word of words) assert.equal(isPhoneAdvertised(word), true, `${type}: ${word}`);
+      hints.add(hint);
+    }
+    assert.equal(hints.size, 2, 'each replay tool has its own hint');
+
+    const shown = mapFSBError(refused(adaptForPhone({ type: 'mcp:replay-session', payload: { sessionId: 'session-1' } })));
+    assert.match(shown.content[0].text, /replay_session does not work on a phone/);
+    assert.match(shown.content[0].text, /It was not sent\./);
+  });
+
   test('a message type or an action nothing knows is refused, named by what it was', () => {
     const unknownType = refused(adaptForPhone({ type: 'mcp:made-up', payload: { anything: 1 } }));
     assert.equal(unknownType.errorCode, NOT_ON_PHONE);
