@@ -9,10 +9,12 @@ import { AgentScope } from '../src/agent-scope.js';
 import { FSB_EXT_PROTOCOL, resetBridgePairing } from '../src/bridge-auth.js';
 import { bridgeDisconnectReason, WebSocketBridge, type WebSocketBridgeOptions } from '../src/bridge.js';
 import { browserKeyCandidates } from '../src/browser-routing.js';
+import { __configureClientInventoryForTests, pushMcpClientInventory } from '../src/client-inventory.js';
 import { waitForExtensionConnection } from '../src/diagnostics.js';
 import { FSB_ERROR_MESSAGES } from '../src/errors.js';
 import { LanListener } from '../src/lan-listener.js';
 import { claimedAgentIds, resetAgentClaims, setAgentCap } from '../src/phone/ownership-cap.js';
+import type { PlatformTarget } from '../src/platforms.js';
 import type { BrowserRosterEntry, MCPMessageType } from '../src/types.js';
 import { rewriteDevices, seedPhoneState, type DeviceRecord } from './phone-state.js';
 
@@ -1720,6 +1722,113 @@ async function comeBack(stage: Stage, hub: WebSocketBridge, phone: Peer, record:
   assert.equal(await until(() => !hub.isConnectedTo(keyFor(record))), true);
   return stage.usbPhone(hub, record);
 }
+
+describe('what a phone may be sent, whoever sends it', { concurrency: false }, () => {
+  /** The shape of a refusal for a frame a phone is never sent. */
+  function assertNotOnPhone(answer: Frame, tool: string): void {
+    assert.equal(answer.success, false);
+    assert.equal(answer.errorCode, 'TOOL_NOT_ON_PHONE');
+    assert.equal(answer.code, 'TOOL_NOT_ON_PHONE');
+    assert.equal(answer.tool, tool);
+    assert.equal(typeof answer.hint, 'string');
+  }
+
+  test('a frame of a type a phone is never sent is answered TOOL_NOT_ON_PHONE, to a relay and to the hub\'s own caller, and nothing is written', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const phone = await stage.usbPhone(hub, record);
+      const relay = await stage.relayOf(hub);
+      const key = keyFor(record);
+      /** A frame as a sender that applies no adapter of its own builds it: a relay of another version, or a direct call. */
+      const raw = (bridge: WebSocketBridge, type: string, payload: Frame = {}): Promise<Frame> =>
+        bridge.sendAndWait({ type: type as MCPMessageType, payload, browser: key }, { timeout: 2_000 });
+
+      // Through the hub, for a relay.
+      assertNotOnPhone(await raw(relay, 'mcp:execute-js', { code: 'document.title' }), 'mcp:execute-js');
+      assertNotOnPhone(await raw(relay, 'mcp:execute-action', { tool: 'hover', params: { selector: 'e3' } }), 'hover');
+      assertNotOnPhone(await raw(relay, 'mcp:start-automation', { task: 'anything' }), 'run_task');
+      // From the hub's own process: the client inventory push and a doctor probe.
+      assertNotOnPhone(
+        await raw(hub, 'system:client-inventory', { platforms: { codex: { detected: true, checkedAt: 1 } } }),
+        'system:client-inventory',
+      );
+      assertNotOnPhone(await raw(hub, 'mcp:get-config'), 'mcp:get-config');
+      // The type is asked before the agent: a refused frame is not told to register.
+      assertNotOnPhone(await raw(relay, 'mcp:execute-js', { agentId: mintAgentId() }), 'mcp:execute-js');
+
+      await phone.settle();
+      assert.deepEqual(phone.frames, []);
+      assert.deepEqual(claimedAgentIds(), []);
+      assert.equal(hub.isIdle(), true);
+      assert.equal(relay.isIdle(), true);
+
+      // What the adapter would send still goes, from both.
+      for (const [bridge, type, payload] of [
+        [relay, 'mcp:get-diagnostics', {}],
+        [hub, 'mcp:execute-action', { tool: 'click', params: { ref: 'e3' } }],
+        [relay, 'mcp:read-page', {}],
+      ] as const) {
+        const call = raw(bridge, type, payload);
+        call.catch(() => {});
+        await phone.answer(type, { success: true });
+        assert.deepEqual(await call, { success: true });
+      }
+    });
+  });
+
+  test('the client inventory is pushed to the browsers and to no phone', async () => {
+    const record = device();
+    seed([record]);
+    // The sweep runs no program and looks at no file: every client reads as not installed.
+    __configureClientInventoryForTests({
+      execFile: (_file, _args, _options, callback) => {
+        callback(Object.assign(new Error('not installed'), { code: 'ENOENT' }), '', '');
+        return undefined;
+      },
+      resolvePlatformTarget: (platformKey) => ({ platformKey, detected: false }) as unknown as PlatformTarget,
+    });
+    try {
+      // The push itself, with a bridge that records what it is asked to send.
+      const sent: Frame[] = [];
+      const recording = {
+        browserRoster: [hubEntry('chrome-4187c196', 'chrome'), hubEntry('android-abcdefgh', 'android')],
+        sendAndWait: async (message: Frame): Promise<Frame> => {
+          sent.push(message);
+          return { success: true };
+        },
+      };
+      await pushMcpClientInventory(recording as unknown as WebSocketBridge);
+      assert.deepEqual(sent.map((message) => [message.type, message.browser]), [
+        ['system:client-inventory', 'chrome-4187c196'],
+      ]);
+      // With only phones attached the push names no browser, as it does when nothing is attached.
+      sent.length = 0;
+      recording.browserRoster = [hubEntry('android-abcdefgh', 'android'), hubEntry('android-zyxwvuts', 'android')];
+      await pushMcpClientInventory(recording as unknown as WebSocketBridge);
+      assert.deepEqual(sent.map((message) => [message.type, message.browser]), [
+        ['system:client-inventory', undefined],
+      ]);
+
+      // And on a hub that holds a browser and a phone.
+      await onStage(async (stage) => {
+        const hub = await stage.hub();
+        const extension = await stage.extension(hub);
+        const phone = await stage.usbPhone(hub, record);
+        const pushing = pushMcpClientInventory(hub);
+        const frame = await extension.answer('system:client-inventory', { success: true });
+        await pushing;
+        assert.ok(Object.keys((frame.payload as Frame).platforms as Frame).includes('codex'), 'the browser is told the inventory');
+        await phone.settle();
+        assert.deepEqual(phone.frames, []);
+        assert.equal(hub.isIdle(), true);
+      });
+    } finally {
+      __configureClientInventoryForTests(null);
+    }
+  });
+});
 
 describe('an agent\'s place against a phone', { concurrency: false }, () => {
   test('a frame from an agent that holds no place is answered AGENT_NOT_REGISTERED, here and to a relay, and the phone is sent nothing', async () => {

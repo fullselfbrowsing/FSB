@@ -222,6 +222,33 @@ export function adaptForPhone<T extends string>(
   return { send: true, type, payload, timeout };
 }
 
+/**
+ * Whether a frame of this type may be written to a phone at all: null when it
+ * may, and otherwise the refusal its sender is answered with.
+ *
+ * adaptForPhone decides this for a call that comes through the two routed
+ * senders. Not every frame does: a relay built from another version applies
+ * no adapter of its own, and some senders in this process call the bridge
+ * directly. So the bridge asks here for every frame it is about to write to
+ * a phone, whoever built it (_preparePhoneSend), and the answer is the one
+ * adaptForPhone gives: the question list_browsers asks, a type a `tools`
+ * entry serves, and a type whose tool the phone offers. Anything else is
+ * TOOL_NOT_ON_PHONE and nothing is written.
+ */
+export function phoneFrameRefusal(
+  type: unknown,
+  payload: unknown,
+  tools: readonly PhoneTool[] = PHONE_TOOLS,
+): Payload | null {
+  if (typeof type !== 'string' || type.length === 0) return notOnPhone('unknown').refusal;
+  if (type === 'mcp:get-diagnostics' || tools.some((tool) => tool.type === type)) return null;
+  const body = payload !== null && typeof payload === 'object' && !Array.isArray(payload)
+    ? payload as Payload
+    : {};
+  const tool = toolNameOf(type, body);
+  return isPhoneAdvertised(tool) ? null : notOnPhone(tool).refusal;
+}
+
 // The two arguments tools/vault.ts takes for a phone only, and the messages
 // that can carry them.
 const PHONE_ONLY_VAULT_KEYS = ['ref', 'username_ref'] as const;

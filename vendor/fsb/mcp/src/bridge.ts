@@ -42,7 +42,7 @@ import {
   isBrowserKind,
   pickDefaultBrowser,
 } from './browser-routing.js';
-import { phoneWirePayload } from './phone/adapt.js';
+import { phoneFrameRefusal, phoneWirePayload } from './phone/adapt.js';
 import { compareSecret, parseDeviceOrigin, stampDevice } from './phone/device-session.js';
 import { AGENT_IDLE_RELEASE_MS, claimAgent, releaseAgent, type ClaimResult } from './phone/ownership-cap.js';
 import { consumePairingToken } from './phone/pair-qr.js';
@@ -109,6 +109,8 @@ interface AgentPlace {
  *   registered -- the frame was agent:register. The bridge answers it with
  *                 this agent id and the phone is sent nothing.
  *   cap        -- the frame was agent:register and the agent cap is reached.
+ *   refused    -- the frame is of a type a phone is never sent. The phone is
+ *                 sent nothing, and the caller is answered with `refusal`.
  *   unregistered -- the frame carries an agent id that holds no place against
  *                 this slot. The phone is sent nothing, and the caller is
  *                 told so it can register again under the cap.
@@ -118,6 +120,7 @@ type PhoneSend<T> =
   | { outcome: 'send'; frame: T }
   | { outcome: 'registered'; agentId: string }
   | { outcome: 'cap'; claim: Extract<ClaimResult, { ok: false }> }
+  | { outcome: 'refused'; refusal: Record<string, unknown> }
   | { outcome: 'unregistered' }
   | { outcome: 'unpaired' };
 
@@ -2382,11 +2385,17 @@ export class WebSocketBridge {
    *      against the slot, with who registered it (`owner`: 'local', or the
    *      relay whose frame this is). When the cap is reached, places whose
    *      agents have long sent nothing are given back first.
-   *   3. The agent a frame says it is from. An id in the payload that holds
+   *   3. What a phone may be sent. The routed senders refuse a tool a phone
+   *      does not offer before they send anything (phoneHook), but not every
+   *      frame comes through them: a relay built from another version, the
+   *      client inventory push, a doctor probe. So the type is asked here
+   *      for all of them (phoneFrameRefusal), and a frame the adapter would
+   *      not have sent is answered TOOL_NOT_ON_PHONE and not written.
+   *   4. The agent a frame says it is from. An id in the payload that holds
    *      no place against this slot is not carried: the phone came back on a
    *      new socket, or the place was given back. The caller is answered
    *      AGENT_NOT_REGISTERED and registers again, under the cap.
-   *   4. Anything else is narrowed to what the phone's handler reads
+   *   5. Anything else is narrowed to what the phone's handler reads
    *      (phoneWirePayload) and stamped with the slot's own device, in place
    *      of any `device` the caller put at the top level or in the payload.
    */
@@ -2415,6 +2424,11 @@ export class WebSocketBridge {
       (slot.agentIds ??= new Map()).set(agentId, { owner, lastUsedAt: Date.now() });
       return { outcome: 'registered', agentId };
     }
+
+    // Asked before the agent is looked at: a frame a phone is never sent is
+    // refused whoever it is from, and its sender has nothing to register for.
+    const refusal = phoneFrameRefusal(frame.type, frame.payload);
+    if (refusal !== null) return { outcome: 'refused', refusal };
 
     const carried = this._payloadAgentId(frame.payload);
     if (carried !== null) {
@@ -2457,11 +2471,12 @@ export class WebSocketBridge {
   }
 
   /**
-   * The preparation step for a call this process makes itself. A refusal is
-   * thrown, as sendAndWait throws for a browser that is not attached. A
-   * registration comes back as the answer the call resolves with, and so
-   * does the answer to an agent that holds no place. Anything else comes
-   * back as the frame to send.
+   * The preparation step for a call this process makes itself. An ended
+   * pairing and a reached cap are thrown, as sendAndWait throws for a browser
+   * that is not attached. A registration comes back as the answer the call
+   * resolves with, and so do the answer to a frame a phone is never sent and
+   * the answer to an agent that holds no place. Anything else comes back as
+   * the frame to send.
    */
   private _prepareLocalPhoneSend<T extends Record<string, unknown>>(
     slot: ExtensionSlot,
@@ -2475,6 +2490,8 @@ export class WebSocketBridge {
         throw Object.assign(new Error('AGENT_CAP_REACHED'), prepared.claim);
       case 'registered':
         return { answer: this._phoneRegistration(prepared.agentId) };
+      case 'refused':
+        return { answer: prepared.refusal };
       case 'unregistered':
         return { answer: this._phoneAgentNotRegistered() };
       default:
@@ -2539,8 +2556,9 @@ export class WebSocketBridge {
    * A relay's frame for a phone it named. What the preparation step refuses
    * or answers is answered to that relay here and never forwarded, in the
    * frames a relay already reads: a registration as mcp:result, a reached
-   * cap, an agent that holds no place, or an ended pairing as mcp:error, the
-   * last in the shape the hub gives any named browser that is not attached.
+   * cap, a frame a phone is never sent, an agent that holds no place, or an
+   * ended pairing as mcp:error, the last in the shape the hub gives any
+   * named browser that is not attached.
    * Anything else is recorded as a browser's frame is, so the phone's answer
    * finds its relay, and written to the phone stamped, narrowed, and without
    * the `browser` field. An agent the relay registers is the relay's: its
@@ -2561,6 +2579,8 @@ export class WebSocketBridge {
     } else if (prepared.outcome === 'cap') {
       const { errorCode, cap, active } = prepared.claim;
       reply = { type: 'mcp:error', payload: { success: false, error: errorCode, errorCode, code: errorCode, cap, active } };
+    } else if (prepared.outcome === 'refused') {
+      reply = { type: 'mcp:error', payload: prepared.refusal };
     } else if (prepared.outcome === 'unregistered') {
       reply = { type: 'mcp:error', payload: this._phoneAgentNotRegistered() };
     } else {

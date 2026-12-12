@@ -4,6 +4,7 @@ import { describe, test } from 'node:test';
 import { mapFSBError } from '../src/errors.js';
 import {
   adaptForPhone,
+  phoneFrameRefusal,
   phoneHook,
   phoneWirePayload,
   type PhoneAdapted,
@@ -685,6 +686,60 @@ describe('the hook the routed senders call', () => {
     }
     assert.equal(sent(phoneHook(PHONE, fill({ ref: 'e4' }))).timeout, 42_000);
     assert.equal(refused(phoneHook(PHONE, HIDDEN_FRAMES.hover)).errorCode, NOT_ON_PHONE);
+  });
+
+  test('the answer the bridge asks for each frame is the adapter\'s own: refused exactly when the adapter says the phone has no such tool', () => {
+    const frames: Array<{ type: string; payload: Payload }> = [
+      ...Object.values(HIDDEN_FRAMES),
+      ...TOOL_REGISTRY.map((tool) => action(tool._contentVerb || tool._cdpVerb || tool.name, {})),
+      ...PHONE_TOOLS.map((tool) => ({ type: tool.type, payload: {} })),
+      fill({ ref: 'e4' }),
+      fill(),
+      action('click', { selector: 'e5' }),
+      action('no_such_verb', {}),
+      { type: 'mcp:execute-action', payload: {} },
+      { type: 'mcp:get-diagnostics', payload: {} },
+      { type: 'mcp:read-page', payload: {} },
+      { type: 'mcp:get-dom', payload: {} },
+      { type: 'mcp:get-tabs', payload: {} },
+      { type: 'mcp:get-page-snapshot', payload: {} },
+      { type: 'mcp:capture-screenshot', payload: {} },
+      { type: 'mcp:start-automation', payload: { task: 'x' } },
+      { type: 'mcp:stop-automation', payload: {} },
+      { type: 'mcp:get-status', payload: {} },
+      { type: 'mcp:get-task-snapshot', payload: {} },
+      { type: 'mcp:get-settings', payload: {} },
+      { type: 'mcp:set-setting', payload: { key: 'a', value: 'b' } },
+      { type: 'mcp:task-status', payload: { tool: 'complete_task' } },
+      { type: 'mcp:get-config', payload: {} },
+      { type: 'mcp:execute-js', payload: { code: 'document.title' } },
+      { type: 'system:client-inventory', payload: { platforms: {} } },
+      { type: 'mcp:made-up', payload: {} },
+    ];
+    let refusedCount = 0;
+    let passedCount = 0;
+    for (const frame of frames) {
+      const adapted = adaptForPhone(frame);
+      const label = `${frame.type} ${String(frame.payload.tool ?? '')}`;
+      if (!adapted.send && adapted.refusal.errorCode === NOT_ON_PHONE) {
+        assert.deepEqual(phoneFrameRefusal(frame.type, frame.payload), adapted.refusal, label);
+        refusedCount += 1;
+      } else {
+        // Sent, or refused for its arguments alone: the type itself is one a phone is sent.
+        assert.equal(phoneFrameRefusal(frame.type, frame.payload), null, label);
+        passedCount += 1;
+      }
+    }
+    assert.ok(refusedCount >= 15, `${refusedCount} frames are refused`);
+    assert.ok(passedCount >= 30, `${passedCount} frames pass`);
+
+    // A frame with no usable type, or a payload that is not an object, is refused and never thrown on.
+    for (const type of [undefined, null, 7, '', {}]) {
+      assert.equal(phoneFrameRefusal(type, {})?.errorCode, NOT_ON_PHONE);
+    }
+    assert.equal(phoneFrameRefusal('mcp:execute-action', null)?.errorCode, NOT_ON_PHONE);
+    assert.equal(phoneFrameRefusal('mcp:execute-action', ['click'])?.errorCode, NOT_ON_PHONE);
+    assert.equal(phoneFrameRefusal('mcp:get-diagnostics', null), null);
   });
 
   test('only the routed browser decides: nothing in a payload turns the hook on or off', () => {
