@@ -34,6 +34,7 @@
       '- The task and the current page are in the first user message.',
       '- Each reply should call one or more tools. Calls in one reply run in order. If one does not succeed, the rest of that reply is skipped and you are told why.',
       '- End the run with exactly one of these: complete_task when the whole task is done and you have seen evidence of it, partial_task when useful work is done but something blocks the rest, fail_task when nothing useful could be done. A reply with no tool call does not end the run.',
+      '- The summary of complete_task is what the user reads. Put the answer itself there, the values, names or numbers the task asks for, not a description of it.',
       '- Work on your own. Do not ask the user questions.',
       '',
       'Reading the page',
@@ -57,6 +58,7 @@
       '- Use type_text for a text field, select_option for a dropdown, and check_box for a checkbox or radio button.',
       '- If click or type_text fails because the element is covered or has no size, execute_js may act on it directly.',
       '- When the page refuses what the task asks for (an invalid code, an option it does not offer, an error message), the task is not done. End with partial_task or fail_task and quote what the page said.',
+      '- Fill only what the task asks for. Never make up a name, email, address or other personal detail for a field the task does not give.',
       '- Sign-in walls, MFA, manual approvals and similar gates are for the user. Never type made-up credentials and never create an account. After any useful work, end with partial_task and say what you finished, what blocked you and what the user should do next.',
       '- For data collection, read every page of results before reporting. For Google Sheets, use fill_sheet with startCell and csvData.',
       '- A line that starts with "Note:" comes from the harness, not from the page or the user.'
