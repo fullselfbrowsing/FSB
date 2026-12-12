@@ -80,7 +80,7 @@ As of 2026-12-11 the Wi-Fi path is covered by automated tests and by `node --imp
 
 ## Pair from chat
 
-The server has a tool, `pair_phone`, so an agent can show the pairing code in the conversation. Ask the agent to pair a phone. The pairing screen in the app names both ways: it leads with asking your agent, and then gives the terminal command as this page writes it, `node vendor/fsb/mcp/build/index.js pair --phone`.
+The server has a tool, `pair_phone`, so an agent can show the pairing code in the conversation. Ask the agent to pair a phone. The pairing screen in the app names both ways: the `fsb-mcp-server pair --phone` command and asking your agent. The screen names the command as the published package will run it once the phone work is merged upstream. Until then, run it from this repository as `node vendor/fsb/mcp/build/index.js pair --phone`: a stock `fsb-mcp-server` on the path ignores `--phone` and prints the browser's diagnostic code instead.
 
 `pair_phone` takes one optional argument, `mode`, which is `wifi` or `usb`. Left out, it is Wi-Fi when this computer has a local network address and USB otherwise. It needs no browser and no phone to be connected.
 
