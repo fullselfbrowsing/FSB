@@ -317,7 +317,7 @@ Placeholder. Session playback is built in another workspace (bilbao) and arrives
   7. runtime.ts, tools/manual.ts, and tools/read-only.ts differ from upstream by a few lines at most.
   8. If no phone is available for the by-hand check, that gap is logged in android/DEVICE-GAP.md and the automated checks still pass.
 
-**Plans:** 6/6 plans complete
+**Plans:** 6/7 plans complete
 
 Plans:
 **Wave 1**
@@ -344,9 +344,15 @@ Plans:
 
 - [x] 10-06-PLAN.md — Phone diagnostics and recents, the relay harness, records, full verification, and the device gap
 
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 10-07-PLAN.md — Gap closure for OS-BASE and OS-RELAY: phone state in ~/.fsb/phone-auth.json, bridge-auth.ts and the native-host bootstrap back to upstream text, the one-time migration, and the tests that show the browser pairing file untouched
+
 **Research:** skip — the owner-approved plan and its research file name the files, the routing model, and the tests.
 
 **Status after 10-06:** all six plans are executed and the phase is not marked complete. Success criteria 1 and 6 are not fully shown: OS-BASE and OS-RELAY are left open in REQUIREMENTS.md with the reason under each. Nothing was run on a phone or against a stock FSB server; see android/DEVICE-GAP.md. The code review and the phase verification are still to come.
+
+**Gap closure planned (10-07):** one plan in wave 7 is planned to close the two gaps behind OS-BASE and OS-RELAY. Both trace to phone state in the shared ~/.fsb/bridge-auth.json (10-CONTEXT.md D-46 to D-50, deferred-items.md items 1 and 6). It is not executed yet. No step in it starts a real stock FSB server; that check stays in android/DEVICE-GAP.md.
 
 RD-LONGACTION and RD-FCM stay open and are not in this phase. Session playback (Phase 9) removes get_session_replay and replay_session; this phase builds nothing new on those two tools.
 
@@ -365,7 +371,7 @@ RD-LONGACTION and RD-FCM stay open and are not in this phase. Session playback (
 | 7. Distribution record | 2/2 | Complete | 2026-12-11 |
 | 8. Wi-Fi pairing | 3/3 | Complete    | 2026-12-11 |
 | 9. Session playback | - | Other workspace | - |
-| 10. One server | 6/6 | In Progress | - |
+| 10. One server | 6/7 | In Progress | - |
 
 Split work, not a second mapping: The separate listener for TS-LAN is proven in Phase 2; that ID closes in Phase 8, when the listener starts in production and the phone dials it. TS-REPO closes in Phase 2 and is re-checked in Phase 1 and Phase 7. The server half of TS-QR and TS-NEARBY is proven in Phase 2; those IDs close in Phase 3. TOOL-A16, TOOL-A17, and TOOL-A18 close in Phase 4 and stay unadvertised in Phase 3. RD-DESIGN closes in Phase 3; later surfaces reuse those tokens.
 
@@ -389,4 +395,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 7. Distribution record | 2/2 | Complete | 2026-12-11 |
 | 8. Wi-Fi pairing | 3/3 | Complete | 2026-12-11 |
 | 9. Session playback | - | Other workspace | - |
-| 10. One server | 6/6 | In Progress | - |
+| 10. One server | 6/7 | In Progress | - |
