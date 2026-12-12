@@ -8,6 +8,37 @@ import { networkInterfaces } from 'node:os';
  */
 export const LAN_PORT = 7227;
 
+/**
+ * The cable listener's port, on this computer's loopback only. A phone on the
+ * cable is tunnelled here and not to the hub: the hub takes any socket on its
+ * loopback that says relay:hello as a relay, with no secret asked, and a
+ * tunnel to it would put that on the phone's loopback, where every app on the
+ * phone can dial it. This listener takes a phone and nothing else.
+ */
+export const CABLE_PORT = 7228;
+
+/**
+ * The port the phone app dials on its own loopback when it pairs or signs in
+ * over the cable. The app accepts no other loopback dial, so it stays 7225,
+ * the number the hub also has on this computer. The two are joined only by
+ * the tunnel below.
+ */
+export const PHONE_LOOPBACK_PORT = 7225;
+
+/** What a cable pairing code tells the phone to dial. */
+export const CABLE_DIAL = `ws://127.0.0.1:${PHONE_LOOPBACK_PORT}`;
+
+/**
+ * The adb arguments that set the tunnel up: the phone's loopback port to the
+ * cable listener. Fixed strings. Nothing this build runs points a tunnel at
+ * the hub port.
+ */
+export const CABLE_REVERSE: readonly string[] = Object.freeze([
+  'reverse',
+  `tcp:${PHONE_LOOPBACK_PORT}`,
+  `tcp:${CABLE_PORT}`,
+]);
+
 function octets(address: string): number[] | null {
   if (typeof address !== 'string') return null;
   const parts = address.split('.');

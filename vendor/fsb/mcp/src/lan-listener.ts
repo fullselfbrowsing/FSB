@@ -4,7 +4,7 @@ import type { Socket } from 'node:net';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { WebSocketBridge } from './bridge.js';
 import { compareSecret } from './phone/device-session.js';
-import { isLocalPeer } from './phone/lan-address.js';
+import { isLocalPeer, isLoopbackAddress, normalizePeerAddress } from './phone/lan-address.js';
 import { consumePairingToken } from './phone/pair-qr.js';
 import { readPhoneAuthState, updatePhoneAuthState } from './phone/phone-auth.js';
 
@@ -12,7 +12,17 @@ interface ListenerOptions {
   hub?: WebSocketBridge;
   host?: string;
   port?: number;
-  /** Decides whether a peer address may connect. Defaults to private and loopback addresses. */
+  /**
+   * Makes this the cable listener: the one a phone reaches through adb
+   * reverse. It starts on loopback only and without TLS, takes cable codes
+   * only, and the phones it hands to the hub have link usb. Without it this
+   * is the Wi-Fi listener: Wi-Fi codes only, link wifi.
+   */
+  cable?: boolean;
+  /**
+   * Decides whether a peer address may connect. Defaults to private and
+   * loopback addresses, and for the cable listener to loopback addresses.
+   */
   allowPeer?: (address: string | undefined) => boolean;
 }
 
@@ -37,10 +47,23 @@ function isLoopbackHost(host: string): boolean {
   return host === '127.0.0.1' || host === 'localhost' || host === '::1';
 }
 
+function isLoopbackPeer(address: string | undefined): boolean {
+  return isLoopbackAddress(normalizePeerAddress(address));
+}
+
+/**
+ * A listener of this process that takes a phone and nothing else. Its first
+ * frame must be device:pair with a live code or device:auth with a stored
+ * secret. Anything else is closed: relay:hello, an mcp: frame, an ext: frame,
+ * text that is not a frame. So nothing that reaches this listener can become
+ * a relay or an extension, which is why it, and not the hub port, is what a
+ * phone is given to dial, over the Wi-Fi and through the cable's tunnel.
+ */
 export class LanListener {
   private hub: WebSocketBridge | null;
   private httpServer: Server | null = null;
   private wss: WebSocketServer | null = null;
+  private readonly cable: boolean;
   private allowPeer: (address: string | undefined) => boolean;
   private waiting = new Set<WebSocket>();
   /** Every open TCP connection, including ones still in the TLS handshake. */
@@ -48,11 +71,25 @@ export class LanListener {
 
   constructor(options: ListenerOptions = {}) {
     this.hub = options.hub ?? null;
-    this.allowPeer = options.allowPeer ?? isLocalPeer;
+    this.cable = options.cable === true;
+    this.allowPeer = options.allowPeer ?? (this.cable ? isLoopbackPeer : isLocalPeer);
+  }
+
+  /** How this listener's log lines name it. */
+  private get label(): string {
+    return this.cable ? 'Cable listener' : 'Wi-Fi listener';
   }
 
   async start(options: ListenerStartOptions): Promise<void> {
     if (!this.hub) throw new Error('listener has no hub');
+    if (this.cable && (!isLoopbackHost(options.host) || options.tls)) {
+      // The cable listener is what adb reverse points the phone's loopback
+      // at. It is never offered to the network, and it has no certificate for
+      // a cable code to pin.
+      const error = new Error('CABLE_LOOPBACK_ONLY') as NodeJS.ErrnoException;
+      error.code = 'CABLE_LOOPBACK_ONLY';
+      throw error;
+    }
     if (!isLoopbackHost(options.host) && !options.tls) {
       // Off loopback the pairing token, the device secret, and every screen
       // the phone sends would cross the network in the clear.
@@ -116,7 +153,7 @@ export class LanListener {
       if (said) return;
       said = true;
       const code = typeof error?.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(error.code) ? error.code : 'unknown';
-      console.error(`[FSB MCP] Wi-Fi listener error (${code}). It may have stopped accepting phones.`);
+      console.error(`[FSB MCP] ${this.label} error (${code}). It may have stopped accepting phones.`);
     });
     this.httpServer = httpServer;
     this.wss = wss;
@@ -125,6 +162,15 @@ export class LanListener {
   listeningPort(): number {
     const address = this.httpServer?.address();
     return address && typeof address === 'object' ? address.port : 0;
+  }
+
+  /**
+   * Whether any socket is open on this listener: a phone it handed to the
+   * hub, or one that has connected and not yet said what it is. Its owner
+   * asks before it closes a listener nothing else needs.
+   */
+  holdsSockets(): boolean {
+    return (this.wss?.clients.size ?? 0) > 0;
   }
 
   async close(): Promise<void> {
@@ -229,10 +275,12 @@ export class LanListener {
         result = consumePairingToken({
           token: body.token,
           now: Date.now(),
-          // A cable code is for the loopback hub. Someone who saw it on a screen
-          // must not be able to redeem it from the network. This holds whether
-          // or not this listener was started with TLS.
-          transport: 'wifi',
+          // A code is good for one way in. A cable code is for loopback:
+          // someone who saw it on a screen must not be able to redeem it from
+          // the network, whether or not this listener was started with TLS.
+          // A Wi-Fi code is for the listener whose certificate it pins, and
+          // is not taken through the cable's tunnel.
+          transport: this.cable ? 'cable' : 'wifi',
         });
       } catch {
         console.error('[FSB MCP] Pairing could not be stored');
@@ -247,7 +295,7 @@ export class LanListener {
       // that dies before it is told the secret, leaves a binding no phone
       // holds, so that binding is taken out again.
       if (
-        !this.hub.attachAuthenticatedDevice(ws, { authenticated: true, deviceId: result.deviceId })
+        !this.hub.attachAuthenticatedDevice(ws, this._identity(result.deviceId))
         || ws.readyState !== WebSocket.OPEN
       ) {
         this._forgetUnheldBinding(result.deviceId);
@@ -271,10 +319,15 @@ export class LanListener {
         this._reject(ws);
         return;
       }
-      this.hub.attachAuthenticatedDevice(ws, { authenticated: true, deviceId });
+      this.hub.attachAuthenticatedDevice(ws, this._identity(deviceId));
       return;
     }
     this._reject(ws);
+  }
+
+  /** What this listener vouches for when it hands a socket to the hub: the device, and the link it came over. */
+  private _identity(deviceId: string): { authenticated: true; deviceId: string; link: 'usb' | 'wifi' } {
+    return { authenticated: true, deviceId, link: this.cable ? 'usb' : 'wifi' };
   }
 
   /**

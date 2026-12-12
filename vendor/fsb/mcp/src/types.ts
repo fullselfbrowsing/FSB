@@ -166,8 +166,9 @@ export interface BrowserRosterEntry {
   // When this browser was first attached. Unlike connectedAt it is kept across
   // a worker restart. Absent from a hub that predates it.
   since?: number;
-  // A phone only: how it reached this machine. 'usb' is the hub port through
-  // adb reverse, 'wifi' is the Wi-Fi listener. Absent for a browser.
+  // A phone only: how it reached this machine. 'usb' is the cable, through
+  // adb reverse to the cable listener or, from an earlier tunnel, to the hub
+  // port. 'wifi' is the Wi-Fi listener. Absent for a browser.
   link?: 'usb' | 'wifi';
 }
 

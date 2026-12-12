@@ -82,10 +82,19 @@ interface ExtensionSlot {
   lastBrowserStateAt: number;
   connectedAt: number;
   since: number;
-  // A phone only (kind 'android'): the paired device this slot is, and how it
-  // reached this process. 'usb' is the hub port, 'wifi' is the Wi-Fi listener.
+  // A phone only (kind 'android'): the paired device this slot is, and the
+  // link it is on, which is what a model is shown: 'usb' is the cable, 'wifi'
+  // is the Wi-Fi.
   deviceId?: string;
   link?: 'usb' | 'wifi';
+  // A phone only: how its socket came in, which is not the same question as
+  // its link. 'hub-port' is the hub's own socket server: the socket is one of
+  // the hub's and closes with it. 'listener' is a listener of this process
+  // that handed the socket over (attachAuthenticatedDevice), the Wi-Fi
+  // listener or the cable listener: the socket is held by this process
+  // outside the hub's server, in every mode, and stays when the hub's
+  // sockets close.
+  cameIn?: 'hub-port' | 'listener';
   // A phone only: the agents registered against this slot, and for each who
   // registered it and when it last sent the phone anything. Each holds a place
   // under the agent cap until the slot's socket closes, the relay that
@@ -692,8 +701,9 @@ export class WebSocketBridge {
         this.hubConnection = null;
       }
     }
-    // A phone on the Wi-Fi listener is held in every mode and outlives a hub
-    // that only gives up its port. A shutdown is where it goes.
+    // A phone that came in through a listener of this process, the Wi-Fi
+    // listener or the cable listener, is held in every mode and outlives a
+    // hub that only gives up its port. A shutdown is where it goes.
     this._closeLocalPhones();
     if (this.retiredHubConnection) {
       this.retiredHubConnection.close();
@@ -890,16 +900,20 @@ export class WebSocketBridge {
 
   /**
    * Take in a phone socket that another listener of this process has already
-   * authenticated: the Wi-Fi listener, which checks the pairing code or the
-   * stored secret itself. The caller vouches for the device with
-   * `authenticated: true`, and nothing else gets a socket in this way.
+   * authenticated: the Wi-Fi listener or the cable listener, which check the
+   * pairing code or the stored secret themselves. The caller vouches for the
+   * device with `authenticated: true`, and nothing else gets a socket in this
+   * way. `link` is what the phone's roster entry says of how it is reached:
+   * `wifi` when left out, `usb` from the cable listener. Whatever the link,
+   * a socket taken in here is held by this process outside the hub's own
+   * socket server.
    *
    * True when the socket now holds a slot. False when it was turned away: it
    * has then been closed with 1013 and nothing was registered.
    */
   attachAuthenticatedDevice(
     socket: WsWebSocket,
-    identity: { authenticated: true; deviceId: string },
+    identity: { authenticated: true; deviceId: string; link?: 'usb' | 'wifi' },
   ): boolean {
     if (
       identity?.authenticated !== true
@@ -908,7 +922,10 @@ export class WebSocketBridge {
     ) {
       throw new Error('identity is not authenticated');
     }
-    return this._attachDevice(socket, identity.deviceId, 'wifi');
+    if (identity.link !== undefined && identity.link !== 'usb' && identity.link !== 'wifi') {
+      throw new Error('identity link is not usb or wifi');
+    }
+    return this._attachDevice(socket, identity.deviceId, identity.link ?? 'wifi', 'listener');
   }
 
   /**
@@ -1292,9 +1309,10 @@ export class WebSocketBridge {
       this.relayClients.delete(id);
       this.relayCapabilities.delete(id);
     }
-    // A phone on the Wi-Fi listener is not one of the hub's sockets. It is
+    // A phone that came in through a listener of this process, the Wi-Fi
+    // listener or the cable listener, is not one of the hub's sockets. It is
     // taken out here and put back below, so it stays when the port goes.
-    const wifiPhones = this._takeWifiPhones();
+    const listenerPhones = this._takeListenerPhones();
     // Cleared before close() so each socket's own close handler sees a stale
     // slot and leaves the bridge state to the caller.
     const slots = [...this.slots.values()];
@@ -1303,7 +1321,7 @@ export class WebSocketBridge {
       this._stopSlotLiveness(slot);
       slot.socket.close();
     }
-    for (const slot of wifiPhones) this.slots.set(slot.key, slot);
+    for (const slot of listenerPhones) this.slots.set(slot.key, slot);
     // Every relay's socket was closed above, taken out of the map first, so
     // none of their close handlers gives back what its relay had registered
     // against a phone that stays.
@@ -1342,8 +1360,9 @@ export class WebSocketBridge {
       this._abortExtRoute(route);
     }
     this._closeHubSockets();
-    // Only the phones on the Wi-Fi listener are still held. A call in flight
-    // to one of them is not failed with the hub's own calls below.
+    // Only the phones that came in through a listener of this process are
+    // still held. A call in flight to one of them is not failed with the
+    // hub's own calls below.
     const putBackHeldPhoneCalls = this._setAsideHeldPhoneCalls();
     this._rejectPendingRequests('Bridge disconnected', reason);
     this.progressListeners.clear();
@@ -1369,9 +1388,10 @@ export class WebSocketBridge {
    * maps a change of hub empties (the pending calls, their progress
    * listeners, their routes), and hand back the step that puts them in again.
    *
-   * A phone on the Wi-Fi listener is none of the hub's sockets. Its socket
-   * stays open when the hub is lost, handed over, or left, the phone goes on
-   * to do what it was asked, and its answer has to find its caller. Failing
+   * A phone that came in through the Wi-Fi listener or the cable listener is
+   * none of the hub's sockets. Its socket stays open when the hub is lost,
+   * handed over, or left, the phone goes on to do what it was asked, and its
+   * answer has to find its caller. Failing
    * such a call as a lost connection tells the caller to repeat something
    * that was carried out. It still ends as any call to a phone does: with the
    * phone's answer, with its own timeout, or when the phone's socket closes.
@@ -2241,15 +2261,22 @@ export class WebSocketBridge {
 
   /**
    * Make an authenticated phone socket a browser of kind android. Every way
-   * in ends here: device:auth and device:pair on the hub port ('usb'), and a
-   * socket the Wi-Fi listener hands over ('wifi'). The key comes from the
-   * same rules as a browser's and the registration is the same code, so the
-   * same device coming back takes its slot over under the key it had.
+   * in ends here: device:auth and device:pair on the hub port (link 'usb',
+   * came in by the hub port), and a socket a listener of this process hands
+   * over (came in by a listener: link 'wifi' from the Wi-Fi listener, 'usb'
+   * from the cable listener). The key comes from the same rules as a
+   * browser's and the registration is the same code, so the same device
+   * coming back takes its slot over under the key it had.
    *
    * False when the socket was turned away. It is then closed with 1013 and
    * nothing was registered.
    */
-  private _attachDevice(ws: WsWebSocket, deviceId: string, link: 'usb' | 'wifi'): boolean {
+  private _attachDevice(
+    ws: WsWebSocket,
+    deviceId: string,
+    link: 'usb' | 'wifi',
+    cameIn: 'hub-port' | 'listener' = 'hub-port',
+  ): boolean {
     if (ws.readyState !== WebSocket.OPEN) return false;
     const origin = `${DEVICE_ORIGIN_PREFIX}${deviceId}`;
     const installId = compactInstallId(deviceId);
@@ -2269,8 +2296,8 @@ export class WebSocketBridge {
     }
 
     // Written for every phone socket, also one the hub port classified. A
-    // socket from the Wi-Fi listener was never through this server's upgrade
-    // gate and has no entry at all, and the registration needs one to record
+    // socket from a listener of this process was never through this server's
+    // upgrade gate and has no entry at all, and the registration needs one to record
     // which browser the socket answers as. Whatever was there, a phone's
     // socket has no browser Origin and no extension authority.
     this.acceptedSocketMetadata.set(ws, {
@@ -2293,13 +2320,14 @@ export class WebSocketBridge {
 
     // The slot is built from this name, so the device and its link are on it
     // by the time the registration broadcasts the roster.
-    const named: Pick<ExtensionSlot, 'key' | 'kind' | 'origin' | 'identity' | 'deviceId' | 'link'> = {
+    const named: Pick<ExtensionSlot, 'key' | 'kind' | 'origin' | 'identity' | 'deviceId' | 'link' | 'cameIn'> = {
       key,
       kind: 'android',
       origin,
       identity,
       deviceId,
       link,
+      cameIn,
     };
     this._registerExtensionClient(ws, named, null);
     const slot = this.slots.get(key);
@@ -2506,7 +2534,8 @@ export class WebSocketBridge {
    * reached on its own socket whatever the bridge's mode: as the hub, as a
    * relay of any hub, before connect() has resolved, and after a promotion
    * that left the hub with no extension. That is what lets a phone on the
-   * Wi-Fi listener work while another server process owns the hub port.
+   * Wi-Fi listener or the cable listener work while another server process
+   * owns the hub port.
    */
   private _localPhone(browser: unknown): ExtensionSlot | null {
     const slot = typeof browser === 'string' && browser ? this.slots.get(browser) : undefined;
@@ -2527,12 +2556,15 @@ export class WebSocketBridge {
   }
 
   /**
-   * Take the phones on the Wi-Fi listener out of the slots map and hand them
-   * back to the caller, which is closing the hub's own sockets. They did not
-   * come in through the hub's port and do not go with it.
+   * Take the phones that came in through a listener of this process out of
+   * the slots map and hand them back to the caller, which is closing the
+   * hub's own sockets. They did not come in through the hub's port and do
+   * not go with it. Which listener it was, and so what the phone's link is,
+   * makes no difference: a phone on the cable listener is kept as one on the
+   * Wi-Fi listener is.
    */
-  private _takeWifiPhones(): ExtensionSlot[] {
-    const kept = [...this.slots.values()].filter((slot) => slot.kind === 'android' && slot.link === 'wifi');
+  private _takeListenerPhones(): ExtensionSlot[] {
+    const kept = [...this.slots.values()].filter((slot) => slot.kind === 'android' && slot.cameIn === 'listener');
     for (const slot of kept) this.slots.delete(slot.key);
     return kept;
   }
@@ -2540,7 +2572,7 @@ export class WebSocketBridge {
   /**
    * Close every slot still held when the bridge shuts down. After the hub's
    * own sockets are closed, or in a mode that never had any, these are the
-   * phones on the Wi-Fi listener.
+   * phones that came in through a listener of this process.
    */
   private _closeLocalPhones(): void {
     // Cleared before close(), as for the hub's sockets: each socket's close
