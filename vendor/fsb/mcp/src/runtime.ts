@@ -16,6 +16,7 @@ import { registerSettingsTool } from './tools/settings.js';
 import { registerBrowserTools } from './tools/browsers.js';
 import { registerResources } from './resources/index.js';
 import { registerPrompts } from './prompts/index.js';
+import { registerPairPhoneTool } from './phone/pair-tool.js';
 import { registerPhonePrompts } from './phone/phone-prompts.js';
 import { annotateTools } from './tools/annotations.js';
 
@@ -37,6 +38,7 @@ export function createRuntime(options: RuntimeOptions = {}): FSBRuntime {
   const queue = options.queue ?? new TaskQueue();
   const agentScope = options.agentScope ?? new AgentScope();
   const server = createServer();
+  registerPairPhoneTool(server, bridge);
   annotateTools(server);
 
   if (typeof agentScope.setClientInfoSupplier === 'function') {

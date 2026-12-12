@@ -1,0 +1,381 @@
+import { randomBytes } from 'node:crypto';
+import { chmodSync, lstatSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import type { WebSocketBridge } from '../bridge.js';
+import { defaultAdb, type AdbRunner } from './install-phone.js';
+import { LAN_PORT, pickLanAddress } from './lan-address.js';
+import { loadOrCreateLanIdentity } from './lan-identity.js';
+import { phoneLanFor, waitForListener, type PhoneLanController } from './lan-start.js';
+import {
+  LAN_PURPOSE,
+  USB_PURPOSE,
+  issuePairingToken,
+  onPairingTokenConsumed,
+  pairingQrText,
+  renderTerminal,
+  voidPairingToken,
+  type PairingPayload,
+} from './pair-qr.js';
+
+const require = createRequire(import.meta.url);
+const QRCode = require('qrcode') as {
+  toBuffer: (text: string, options: { type: 'png' }) => Promise<Buffer>;
+};
+
+const PAIRING_DIRECTORY_MODE = 0o700;
+const PAIRING_IMAGE_MODE = 0o600;
+const PAIRING_IMAGE_NAME = /^pair-.*\.png$/;
+/** An image this old belongs to a code that ran out long ago, in a process that did not clean up. */
+const STALE_IMAGE_MS = 2 * 60_000;
+/** The image goes this long after its code stops working. */
+const EXPIRY_GRACE_MS = 1_000;
+const LISTENER_WAIT_MS = 2_000;
+const ADB_LIMIT_MS = 15_000;
+const ADB_MESSAGE_LIMIT = 200;
+
+const HUB_DIAL = 'ws://127.0.0.1:7225';
+const HUB_ADDRESS = '127.0.0.1:7225';
+const ADB_REVERSE = ['reverse', 'tcp:7225', 'tcp:7225'] as const;
+
+export type PairPhoneMode = 'wifi' | 'usb';
+
+export type PairPhoneResult = {
+  content: Array<
+    | { type: 'image'; data: string; mimeType: 'image/png' }
+    | { type: 'text'; text: string }
+  >;
+  isError?: boolean;
+};
+
+export interface PairPhoneDeps {
+  bridge: WebSocketBridge;
+  /** Runs adb. Defaults to the adb on PATH, with no shell. */
+  adb?: AdbRunner;
+  /** This computer's address on the local network, or null when it has none. */
+  pickAddress?: () => Promise<string | null>;
+  now?: () => number;
+  /** The Wi-Fi listener's controller. Defaults to the one the bridge's server started. */
+  lan?: PhoneLanController;
+  /** Whether something on this computer answers on the port. Defaults to a wait of up to two seconds. */
+  probe?: (port: number) => Promise<boolean>;
+  /** Runs a function after a delay and returns what cancels it. Defaults to a timer that does not keep the process alive. */
+  schedule?: (run: () => void, delayMs: number) => () => void;
+  /** How long adb may take before the call gives up. */
+  adbTimeoutMs?: number;
+}
+
+interface LiveCode {
+  token: string;
+  path: string;
+  cancel: () => void;
+}
+
+// One code issued from chat is live at a time, in this process.
+let live: LiveCode | null = null;
+let watching = false;
+let turn: Promise<unknown> = Promise.resolve();
+
+function refusal(text: string): PairPhoneResult {
+  return { isError: true, content: [{ type: 'text', text }] };
+}
+
+function removeImage(path: string): void {
+  try {
+    unlinkSync(path);
+  } catch {
+    // Already gone.
+  }
+}
+
+function scheduleUnref(run: () => void, delayMs: number): () => void {
+  const timer = setTimeout(run, delayMs);
+  timer.unref();
+  return () => clearTimeout(timer);
+}
+
+/** The image of a code that has been used or has run out is of no use to anyone. */
+function forgetLive(token: string): void {
+  if (!live || live.token !== token) return;
+  const ended = live;
+  live = null;
+  ended.cancel();
+  removeImage(ended.path);
+}
+
+function watchForUse(): void {
+  if (watching) return;
+  watching = true;
+  // A code used through this process is reported here at once. One used
+  // through another process is not, and its image goes when its timer fires.
+  onPairingTokenConsumed(forgetLive);
+  process.on('exit', () => {
+    if (live) removeImage(live.path);
+  });
+}
+
+/** Cancels the code the last call issued, if it is still waiting, and removes its image. */
+function retireLiveCode(): void {
+  const previous = live;
+  if (!previous) return;
+  previous.cancel();
+  removeImage(previous.path);
+  // Throws when the stored state cannot be written. The code is then still
+  // remembered here, and the next call tries again.
+  voidPairingToken(previous.token);
+  live = null;
+}
+
+function pairingDirectory(): string {
+  return join(homedir(), '.fsb', 'pairing');
+}
+
+/** Images are compared with the file system's own clock, which is the one that stamped them. */
+function sweepStaleImages(directory: string): void {
+  let names: string[];
+  try {
+    names = readdirSync(directory);
+  } catch {
+    return;
+  }
+  const cutoff = Date.now() - STALE_IMAGE_MS;
+  for (const name of names) {
+    if (!PAIRING_IMAGE_NAME.test(name)) continue;
+    const path = join(directory, name);
+    try {
+      const entry = lstatSync(path);
+      if (entry.isFile() && entry.mtimeMs < cutoff) unlinkSync(path);
+    } catch {
+      // Gone already.
+    }
+  }
+}
+
+function prepareDirectory(): string {
+  const directory = pairingDirectory();
+  mkdirSync(directory, { recursive: true, mode: PAIRING_DIRECTORY_MODE });
+  const entry = lstatSync(directory);
+  if (entry.isSymbolicLink() || !entry.isDirectory()) throw new Error('Pairing image directory is unavailable');
+  chmodSync(directory, PAIRING_DIRECTORY_MODE);
+  return directory;
+}
+
+/** Saves the image where only its owner can read it, under a name that says nothing about the code. */
+function saveImage(directory: string, png: Buffer): string {
+  const path = join(directory, `pair-${randomBytes(8).toString('hex')}.png`);
+  writeFileSync(path, png, { flag: 'wx', mode: PAIRING_IMAGE_MODE });
+  chmodSync(path, PAIRING_IMAGE_MODE);
+  return path;
+}
+
+/** One line of printable text, cut to a length. */
+function oneLine(text: string, limit: number): string {
+  let line = '';
+  for (const character of text) {
+    const code = character.codePointAt(0) ?? 0;
+    line += code < 0x20 || (code >= 0x7f && code <= 0x9f) ? ' ' : character;
+  }
+  return line.replace(/ +/g, ' ').trim().slice(0, limit);
+}
+
+function withLimit<T>(work: Promise<T>, limitMs: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`adb did not answer within ${Math.round(limitMs / 1000)} seconds`)), limitMs);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+type Route =
+  | { ok: true; mode: PairPhoneMode; address: string; dial: string; purpose: typeof LAN_PURPOSE | typeof USB_PURPOSE; fp?: string }
+  | { ok: false; text: string };
+
+const USB_INSTEAD = 'Call pair_phone with mode "usb" and the phone plugged in.';
+
+async function wifiRoute(address: string, deps: PairPhoneDeps): Promise<Route> {
+  const handle = (deps.lan ?? phoneLanFor(deps.bridge)).ensure();
+  if (!handle) {
+    return {
+      ok: false,
+      text: `The Wi-Fi listener is turned off, because this server was started with --no-lan. ${USB_INSTEAD}`,
+    };
+  }
+  await handle.settled.catch(() => {});
+  // A listener another FSB server on this computer holds serves the code too.
+  const probe = deps.probe ?? ((port: number) => waitForListener(port, { timeoutMs: LISTENER_WAIT_MS }));
+  if (!(await probe(LAN_PORT))) {
+    return {
+      ok: false,
+      text: `Nothing is listening on port ${LAN_PORT} on this computer, so a phone on the Wi-Fi could not reach it. No code was issued. ${USB_INSTEAD}`,
+    };
+  }
+  let fingerprint: string;
+  try {
+    fingerprint = loadOrCreateLanIdentity().fingerprint;
+  } catch {
+    return {
+      ok: false,
+      text: `The Wi-Fi identity file under ~/.fsb could not be read or created. No code was issued. ${USB_INSTEAD}`,
+    };
+  }
+  return {
+    ok: true,
+    mode: 'wifi',
+    address: `${address}:${LAN_PORT}`,
+    dial: `wss://${address}:${LAN_PORT}`,
+    purpose: LAN_PURPOSE,
+    fp: fingerprint,
+  };
+}
+
+async function usbRoute(deps: PairPhoneDeps): Promise<Route> {
+  const adb = deps.adb ?? defaultAdb;
+  try {
+    // Three fixed strings. Nothing the caller sent reaches adb.
+    await withLimit(adb([...ADB_REVERSE]), deps.adbTimeoutMs ?? ADB_LIMIT_MS);
+  } catch (error: unknown) {
+    const said = oneLine(error instanceof Error ? error.message : String(error), ADB_MESSAGE_LIMIT);
+    return {
+      ok: false,
+      text: `The cable link could not be set up, so no code was issued. adb said: ${said || 'nothing'}. Plug the phone in with USB debugging on and call pair_phone again.`,
+    };
+  }
+  return { ok: true, mode: 'usb', address: HUB_ADDRESS, dial: HUB_DIAL, purpose: USB_PURPOSE };
+}
+
+async function pairPhoneOnce(args: { mode?: PairPhoneMode }, deps: PairPhoneDeps): Promise<PairPhoneResult> {
+  const now = deps.now ?? Date.now;
+  watchForUse();
+  try {
+    retireLiveCode();
+  } catch {
+    return refusal('The pairing state under ~/.fsb could not be written, so the previous code could not be cancelled. No new code was issued.');
+  }
+  sweepStaleImages(pairingDirectory());
+
+  let route: Route;
+  if (args.mode === 'usb') {
+    route = await usbRoute(deps);
+  } else {
+    let address: string | null;
+    try {
+      address = await (deps.pickAddress ?? pickLanAddress)();
+    } catch {
+      address = null;
+    }
+    if (address) {
+      route = await wifiRoute(address, deps);
+    } else if (args.mode === 'wifi') {
+      route = { ok: false, text: `No Wi-Fi or local network address was found on this computer. No code was issued. ${USB_INSTEAD}` };
+    } else {
+      route = await usbRoute(deps);
+    }
+  }
+  if (!route.ok) return refusal(route.text);
+
+  let directory: string;
+  try {
+    directory = prepareDirectory();
+  } catch {
+    return refusal('The pairing image could not be saved under ~/.fsb/pairing. No code was issued.');
+  }
+
+  let payload: PairingPayload;
+  try {
+    payload = issuePairingToken({ now: now(), dial: route.dial, purpose: route.purpose, fp: route.fp });
+  } catch {
+    return refusal('The pairing code could not be stored under ~/.fsb. No code was issued.');
+  }
+
+  let png: Buffer;
+  let text: string;
+  let path: string;
+  try {
+    png = await QRCode.toBuffer(pairingQrText(payload), { type: 'png' });
+    // A window one row tall never fits the full-size code, so this is the half-height rendering.
+    text = await renderTerminal(payload, { rows: 1 });
+    path = saveImage(directory, png);
+  } catch {
+    try {
+      voidPairingToken(payload.token);
+    } catch {
+      // The code runs out on its own within a minute.
+    }
+    return refusal('The pairing image could not be made or saved under ~/.fsb/pairing. The code was cancelled.');
+  }
+
+  const token = payload.token;
+  const schedule = deps.schedule ?? scheduleUnref;
+  live = { token, path, cancel: () => {} };
+  live.cancel = schedule(() => forgetLive(token), payload.exp + EXPIRY_GRACE_MS - now());
+
+  return {
+    content: [
+      { type: 'image', data: png.toString('base64'), mimeType: 'image/png' },
+      { type: 'text', text: JSON.stringify({ expiresAt: payload.exp, mode: route.mode, address: route.address, path }) },
+      { type: 'text', text },
+    ],
+  };
+}
+
+/**
+ * Issues a pairing code for the FSB Android app and shows it three ways: an
+ * image, the same image saved on this computer, and a text code.
+ *
+ * Calls take turns, so two that arrive together cannot both leave a code live.
+ * No device record is read here, and nothing a phone holds is returned.
+ */
+export function pairPhone(args: { mode?: PairPhoneMode }, deps: PairPhoneDeps): Promise<PairPhoneResult> {
+  const result = turn.then(() => pairPhoneOnce(args, deps));
+  turn = result.catch(() => {});
+  return result;
+}
+
+export const PAIR_PHONE_DESCRIPTION = 'Show a pairing QR code for the FSB Android app. '
+  + 'The owner scans it in the app to pair the phone with this computer; after that the phone is listed by list_browsers with kind `android`. '
+  + 'The code works once and lasts 60 seconds, and the phone still asks its owner to allow pairing. '
+  + '`mode` is `wifi` (the phone is on the same Wi-Fi as this computer) or `usb` (the phone is plugged in with USB debugging on). '
+  + 'Left out, it is Wi-Fi when this computer has a local network address and USB otherwise. '
+  + 'Returns the code as an image, a JSON block with `expiresAt`, `mode`, `address`, and the `path` of the saved image, and the code as text. '
+  + 'It needs no browser and no phone to be connected. A new call cancels the code before it.';
+
+/**
+ * Registers pair_phone with its own annotations. Upstream's annotation wrapper
+ * gives a tool it has no entry for the destructive defaults, so the update
+ * after the registration is what a client is shown whether or not that
+ * wrapper is on the server.
+ */
+export function registerPairPhoneTool(
+  server: McpServer,
+  bridge: WebSocketBridge,
+  seams: Omit<PairPhoneDeps, 'bridge'> = {},
+): void {
+  const handle = server.tool(
+    'pair_phone',
+    PAIR_PHONE_DESCRIPTION,
+    { mode: z.enum(['wifi', 'usb']).optional() },
+    { title: 'Pair phone', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    async ({ mode }) => pairPhone({ mode }, { ...seams, bridge }),
+  );
+  handle.update({
+    title: 'Pair phone',
+    annotations: {
+      title: 'Pair phone',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+  });
+}

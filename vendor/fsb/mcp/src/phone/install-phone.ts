@@ -159,7 +159,7 @@ async function writeGap(gapPath: string, reason: string): Promise<void> {
   await writeFile(gapPath, text);
 }
 
-function defaultAdb(args: string[]): Promise<string> {
+export function defaultAdb(args: string[]): Promise<string> {
   return new Promise((resolvePromise, reject) => {
     const child = spawn('adb', args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';

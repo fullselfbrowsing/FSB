@@ -41,6 +41,30 @@ export type ConsumeResult =
   | { ok: false };
 
 let memoryTokens: PairingTokenRecord[] = [];
+const consumedListeners = new Set<(token: string) => void>();
+
+/**
+ * Calls the listener each time consumePairingToken spends a code in this
+ * process: the code is out of the stored list, whether it paired a phone or
+ * had already run out. A code spent by another process is not reported here.
+ * Returns the function that stops the calls.
+ */
+export function onPairingTokenConsumed(listener: (token: string) => void): () => void {
+  consumedListeners.add(listener);
+  return () => {
+    consumedListeners.delete(listener);
+  };
+}
+
+function announceConsumed(token: string): void {
+  for (const listener of [...consumedListeners]) {
+    try {
+      listener(token);
+    } catch {
+      // A listener cannot change the outcome of a pairing.
+    }
+  }
+}
 
 function currentState(): BridgeAuthState {
   return readBridgeAuthState() ?? rotateBridgeSessionSecret();
@@ -107,6 +131,7 @@ export function consumePairingToken(input: {
   forgetLocalToken(entry.token);
   if (input.now > entry.exp) {
     persist(tokens);
+    announceConsumed(entry.token);
     return { ok: false };
   }
   const deviceId = mintDeviceId();
@@ -117,7 +142,28 @@ export function consumePairingToken(input: {
   rememberLocalDevice(binding);
   const devices = [...(existing.devices ?? []), binding];
   persist(tokens, devices);
+  announceConsumed(entry.token);
   return { ok: true, deviceId, secret, expiresAt };
+}
+
+/**
+ * Cancels a code that was issued and not used. Its record leaves the stored
+ * list and this process's own lists, so consumePairingToken refuses it from
+ * then on. A code that is not stored is left alone and nothing is written.
+ */
+export function voidPairingToken(token: string): void {
+  forgetLocalToken(token);
+  memoryTokens = memoryTokens.filter((entry) => entry.token !== token);
+  const tokens = loadTokens();
+  const index = tokens.findIndex((entry) => entry.token === token);
+  if (index === -1) return;
+  tokens.splice(index, 1);
+  persist(tokens);
+}
+
+/** The text a pairing QR carries. The terminal code and the image encode this same string. */
+export function pairingQrText(payload: PairingPayload): string {
+  return JSON.stringify(payload);
 }
 
 /** Lines of text the pairing commands print around the code. */
@@ -132,7 +178,7 @@ export async function renderTerminal(
   payload: PairingPayload,
   options: { rows?: number; columns?: number } = {},
 ): Promise<string> {
-  const text = JSON.stringify(payload);
+  const text = pairingQrText(payload);
   const full = await QRCode.toString(text, { type: 'terminal' });
   // Each module is one line tall and two columns wide.
   const height = full.replace(/\n+$/, '').split('\n').length;
