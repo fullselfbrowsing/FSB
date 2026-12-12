@@ -813,7 +813,14 @@ describe('the browser pairing file beside a phone', { concurrency: false }, () =
     await withHub(async (hub) => {
       const result = await listBrowsers(hub.bridge, new AgentScope({ environment: {} }), NO_PROFILES);
       assert.deepEqual(result.otherDevices, [
-        { browser: keyOf(away), kind: 'android', reason: 'not_connected', bindingExpiresAt: away.expiresAt },
+        {
+          browser: keyOf(away),
+          kind: 'android',
+          reason: 'not_connected',
+          bindingExpiresAt: away.expiresAt,
+          usage: 'It comes back when the FSB app on the phone connects. A pairing that is no longer used is removed with: '
+            + `node vendor/fsb/mcp/build/index.js pair --phone --forget ${keyOf(away)}`,
+        },
       ]);
       assert.deepEqual(result.browsers, []);
     });

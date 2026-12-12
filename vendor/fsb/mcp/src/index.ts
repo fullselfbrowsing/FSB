@@ -138,6 +138,8 @@ Usage:
                                  Print a 60-second pairing QR for a phone on the same Wi-Fi.
                                  --usb prints the USB code instead (adb reverse tcp:7225 tcp:7228).
                                  The server needs no phone flag: --phone on the server is accepted and ignored, and a paired phone appears in list_browsers.
+  fsb-mcp-server pair --phone --forget <name>
+                                 Remove a stored phone pairing by the name list_browsers shows (android-1a2b3c4d). That phone has to pair again.
   fsb-mcp-server status             Show bridge and extension status
   fsb-mcp-server doctor             Diagnose the primary MCP failure layer
   fsb-mcp-server setup              Print install snippets for common MCP clients
@@ -552,6 +554,16 @@ async function runHttpMode(flags: Record<string, FlagValue>): Promise<void> {
 }
 
 async function runPhonePair(flags: Record<string, FlagValue>): Promise<void> {
+  // --forget <name> removes a stored pairing and issues no code.
+  if (Object.hasOwn(flags, 'forget')) {
+    const { runForgetPhone } = await import('./phone/forget-phone.js');
+    process.exitCode = runForgetPhone(
+      flags.forget,
+      (line) => { process.stdout.write(line); },
+      (line) => { process.stderr.write(line); },
+    );
+    return;
+  }
   const { issuePairingToken, renderTerminal } = await import('./phone/pair-qr.js');
   const window = process.stdout.isTTY
     ? { rows: process.stdout.rows, columns: process.stdout.columns }

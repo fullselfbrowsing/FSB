@@ -391,12 +391,30 @@ function withPhoneFileLock<T>(path: string, step: () => T): T {
   }
 }
 
-function writePhoneFile(path: string, state: PhoneAuthState): void {
+/**
+ * How long a binding is kept after it runs out. Until then the list of
+ * browsers says the pairing ran out; after it, the binding is dropped at the
+ * next write of the file.
+ */
+export const EXPIRED_BINDING_GRACE_MS = 24 * 60 * 60 * 1000;
+
+/** The state as it is written: a binding that ran out longer than the grace ago is dropped. */
+function withoutDeadRecords(state: PhoneAuthState, now: number): PhoneAuthState {
+  const devices = state.devices.filter((record) => (
+    typeof record.expiresAt !== 'number' || now - record.expiresAt <= EXPIRED_BINDING_GRACE_MS
+  ));
+  return devices.length === state.devices.length ? state : { ...state, devices };
+}
+
+/** Writes the state as withoutDeadRecords leaves it at `now`, and returns what was written. */
+function writePhoneFile(path: string, state: PhoneAuthState, now: number): PhoneAuthState {
   if (!isPhoneAuthState(state)) {
     // The message names no value from the state it was given.
     throw new Error('Phone pairing state is invalid');
   }
-  writePrivateFile(path, serialize(state), false);
+  const written = withoutDeadRecords(state, now);
+  writePrivateFile(path, serialize(written), false);
+  return written;
 }
 
 /**
@@ -423,14 +441,15 @@ export function readPhoneAuthState(): PhoneAuthState {
  * beside the target and renamed over it. A state that fails the strict check
  * is refused and nothing is written. A symlink or a non-file at the path, or
  * at the directory, is refused and left in place, and so is a file this build
- * cannot read.
+ * cannot read. As at every write, a binding that ran out longer than
+ * EXPIRED_BINDING_GRACE_MS ago is dropped.
  */
 export function savePhoneAuthState(state: PhoneAuthState): void {
   migrateOnce();
   const path = getPhoneAuthPath();
   withPhoneFileLock(path, () => {
     stateToChange(path);
-    writePhoneFile(path, state);
+    writePhoneFile(path, state, Date.now());
   });
 }
 
@@ -440,17 +459,21 @@ export function savePhoneAuthState(state: PhoneAuthState): void {
  * what the file holds and no other process writes in between. A change that
  * returns null writes nothing, and the state read is returned. A file that is
  * there and that this build cannot read is refused: the change is not applied
- * and nothing is written.
+ * and nothing is written. What is saved leaves out a binding that ran out
+ * longer than EXPIRED_BINDING_GRACE_MS before `now`, the clock reading the
+ * caller works by (the time now unless it says).
  */
-export function updatePhoneAuthState(change: (state: PhoneAuthState) => PhoneAuthState | null): PhoneAuthState {
+export function updatePhoneAuthState(
+  change: (state: PhoneAuthState) => PhoneAuthState | null,
+  options: { now?: number } = {},
+): PhoneAuthState {
   migrateOnce();
   const path = getPhoneAuthPath();
   return withPhoneFileLock(path, () => {
     const current = stateToChange(path);
     const next = change(current);
     if (next === null) return current;
-    writePhoneFile(path, next);
-    return next;
+    return writePhoneFile(path, next, options.now ?? Date.now());
   });
 }
 
@@ -654,7 +677,7 @@ export function migratePhoneStateFromBridgeAuth(
             devices,
             pairingTokens,
             ...(fsbAgentCap !== undefined ? { fsbAgentCap } : {}),
-          });
+          }, Date.now());
         } catch {
           return { moved: false, reason: 'phone-file-unwritable' };
         }

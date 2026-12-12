@@ -136,6 +136,28 @@ class Fake {
   }
 }
 
+/**
+ * A paired phone that is away, as otherDevices lists it: why, when its
+ * pairing runs out, and what can be done, which names the command that
+ * removes it by the same name.
+ */
+function awayEntry(
+  browser: string,
+  reason: 'not_connected' | 'binding_expired',
+  bindingExpiresAt: number | null | undefined,
+): Record<string, unknown> {
+  const back = reason === 'binding_expired'
+    ? 'Its pairing ran out, so it has to pair again (pair_phone) before it can be used.'
+    : 'It comes back when the FSB app on the phone connects.';
+  return {
+    browser,
+    kind: 'android',
+    reason,
+    bindingExpiresAt: bindingExpiresAt ?? null,
+    usage: `${back} A pairing that is no longer used is removed with: node vendor/fsb/mcp/build/index.js pair --phone --forget ${browser}`,
+  };
+}
+
 /** A stored pairing. 'none' is a record with no expiry at all, which the pairing file allows. */
 function binding(expiresAt: number | 'none' = Date.now() + SIXTY_DAYS_MS): DeviceRecord {
   return {
@@ -718,9 +740,9 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
       // The connected one is a browser, and is not listed twice.
       assert.equal(entryFor(result, keyOf(connected)).kind, 'android');
       assert.deepEqual(result.otherDevices, [
-        { browser: keyOf(away), kind: 'android', reason: 'not_connected', bindingExpiresAt: away.expiresAt },
-        { browser: keyOf(expired), kind: 'android', reason: 'binding_expired', bindingExpiresAt: expired.expiresAt },
-        { browser: keyOf(unending), kind: 'android', reason: 'not_connected', bindingExpiresAt: null },
+        awayEntry(keyOf(away), 'not_connected', away.expiresAt),
+        awayEntry(keyOf(expired), 'binding_expired', expired.expiresAt),
+        awayEntry(keyOf(unending), 'not_connected', null),
       ]);
 
       // The same through the tool.
@@ -744,9 +766,7 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
       const result = await hub.list();
       assert.deepEqual(result.browsers, []);
       assert.match(String(result.hint), /^No browser is connected\./);
-      assert.deepEqual(result.otherDevices, [
-        { browser: keyOf(away), kind: 'android', reason: 'not_connected', bindingExpiresAt: away.expiresAt },
-      ]);
+      assert.deepEqual(result.otherDevices, [awayEntry(keyOf(away), 'not_connected', away.expiresAt)]);
     });
   });
 
@@ -930,9 +950,7 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
   test('listing the browsers leaves the process free to see an extension pairing replaced later', async () => {
     const listed = await runSessionProbe('list-only');
     // The list read the phone file: it found the phone that is away.
-    assert.deepEqual(listed.otherDevices, [
-      { browser: 'android-aaaaaaaa', kind: 'android', reason: 'not_connected', bindingExpiresAt: 4102444800000 },
-    ]);
+    assert.deepEqual(listed.otherDevices, [awayEntry('android-aaaaaaaa', 'not_connected', 4102444800000)]);
     // What it read carries no credential.
     assert.deepEqual(listed.pairingKeys, ['devices', 'pairingCodes']);
     assert.deepEqual(listed.deviceKeys, [['deviceId', 'expiresAt']]);

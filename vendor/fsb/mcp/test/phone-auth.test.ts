@@ -22,6 +22,7 @@ import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { getBridgeAuthPath, readBridgeAuthState } from '../src/bridge-auth.js';
 import {
+  EXPIRED_BINDING_GRACE_MS,
   findDevice,
   getPhoneAuthPath,
   migratePhoneStateAtStart,
@@ -644,6 +645,45 @@ describe('the phone state file', { concurrency: false }, () => {
       fresh();
       rmSync(scratch, { recursive: true, force: true });
     }
+  });
+
+  test('every write drops a binding that ran out more than a day ago, and keeps one that ran out since', () => {
+    fresh();
+    const now = Date.now();
+    const live = device(now + SIXTY_DAYS_MS);
+    const justRanOut = device(now - 1_000);
+    const atTheGrace = device(now - EXPIRED_BINDING_GRACE_MS);
+    const pastTheGrace = device(now - EXPIRED_BINDING_GRACE_MS - 1);
+    const longGone = device(now - SIXTY_DAYS_MS);
+    const unending = device(null);
+    const noExpiry = device('none');
+    const all = [live, justRanOut, atTheGrace, pastTheGrace, longGone, unending, noExpiry];
+    const kept = [live, justRanOut, atTheGrace, unending, noExpiry];
+    assert.equal(EXPIRED_BINDING_GRACE_MS, 24 * 60 * 60 * 1000);
+
+    // An update, at the clock reading the caller gives.
+    const saved = updatePhoneAuthState((state) => ({ ...state, devices: all }), { now });
+    assert.deepEqual(saved.devices, kept, 'the update returns what it wrote');
+    assert.deepEqual(readPhoneAuthState().devices, kept);
+
+    // A write of anything else drops them too: here, the cap.
+    fresh();
+    mkdirSync(fsbDirectory(), { recursive: true, mode: 0o700 });
+    writeFileSync(
+      getPhoneAuthPath(),
+      `${JSON.stringify({ version: 1, devices: all, pairingTokens: [] })}\n`,
+      { encoding: 'utf8', mode: 0o600 },
+    );
+    assert.equal(readPhoneAuthState().devices.length, all.length, 'a read drops nothing');
+    writeAgentCap(2);
+    const afterCap = readPhoneAuthState().devices.map((record) => record.deviceId);
+    for (const record of [live, unending, noExpiry]) assert.ok(afterCap.includes(record.deviceId));
+    for (const record of [pastTheGrace, longGone]) assert.equal(afterCap.includes(record.deviceId), false);
+
+    // And a save.
+    savePhoneAuthState({ version: 1, devices: [longGone, live], pairingTokens: [] });
+    assert.deepEqual(readPhoneAuthState().devices, [live]);
+    fresh();
   });
 
   test('a device is found by its id, and one that is not stored is null', () => {

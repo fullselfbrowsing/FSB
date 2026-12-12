@@ -61,6 +61,16 @@ export interface OtherPhoneDevice {
   kind: 'android';
   reason: 'not_connected' | 'binding_expired';
   bindingExpiresAt: number | null;
+  usage: string;
+}
+
+/** What an agent can do about a paired phone that is away: bring it back, pair again, or remove the pairing. */
+function otherPhoneUsage(browser: string, reason: OtherPhoneDevice['reason']): string {
+  const back = reason === 'binding_expired'
+    ? 'Its pairing ran out, so it has to pair again (pair_phone) before it can be used.'
+    : 'It comes back when the FSB app on the phone connects.';
+  return `${back} A pairing that is no longer used is removed with: `
+    + `node vendor/fsb/mcp/build/index.js pair --phone --forget ${browser}`;
 }
 
 type PhoneDetails = Pick<PhoneBrowserEntry, 'deviceName' | 'appVersion' | 'foregroundApp' | 'windows'>;
@@ -158,12 +168,17 @@ export function otherPhoneDevices(roster: readonly BrowserRosterEntry[], now: nu
   );
   return readPhonePairings().devices
     .filter((binding) => !connected.has(binding.deviceId))
-    .map((binding) => ({
-      browser: browserKeyCandidates('android', null, binding.deviceId)[0] ?? 'android',
-      kind: 'android',
-      reason: binding.expiresAt !== null && binding.expiresAt <= now ? 'binding_expired' : 'not_connected',
-      bindingExpiresAt: binding.expiresAt,
-    }));
+    .map((binding) => {
+      const browser = browserKeyCandidates('android', null, binding.deviceId)[0] ?? 'android';
+      const reason = binding.expiresAt !== null && binding.expiresAt <= now ? 'binding_expired' : 'not_connected';
+      return {
+        browser,
+        kind: 'android',
+        reason,
+        bindingExpiresAt: binding.expiresAt,
+        usage: otherPhoneUsage(browser, reason),
+      };
+    });
 }
 
 /**

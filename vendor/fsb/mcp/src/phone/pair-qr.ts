@@ -118,7 +118,7 @@ export function issuePairingToken(input: {
   // The stored record keeps exactly token, exp, and dial. The purpose and the
   // fingerprint travel in the QR only.
   const record: PairingTokenRecord = { token, exp: payload.exp, dial: payload.dial };
-  updatePhoneAuthState((state) => ({ ...state, pairingTokens: [...state.pairingTokens, record] }));
+  updatePhoneAuthState((state) => ({ ...state, pairingTokens: [...state.pairingTokens, record] }), { now: input.now });
   return payload;
 }
 
@@ -147,7 +147,7 @@ export function consumePairingToken(input: {
     result = { ok: true, ...paired };
     // The code leaves the list and the binding joins it in one write.
     return { ...state, pairingTokens, devices: [...state.devices, paired] };
-  });
+  }, { now: input.now });
   if (spent) announceConsumed(input.token);
   return result;
 }
