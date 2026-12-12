@@ -1,5 +1,7 @@
 package com.fullselfbrowsing.phone.act
 
+import android.accessibilityservice.AccessibilityService
+import android.view.accessibility.AccessibilityEvent
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
 import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
@@ -43,6 +45,42 @@ class RecentsKeyTest {
         assertTrue(action.single().contains("!surfaceProtected() &&"))
         val home = sink.lines().single { it.contains("GLOBAL_ACTION_HOME") }
         assertEquals(home.replace("GLOBAL_ACTION_HOME", "GLOBAL_ACTION_RECENTS"), action.single())
+    }
+
+    @Test
+    fun platformSinkMapsEachKeyNameToItsOwnGlobalAction() {
+        val asked = mutableListOf<Int>()
+        val sink = PlatformGestureSink(QuietService())
+        sink.globalAction = { action ->
+            asked += action
+            true
+        }
+        for (name in listOf("recents", "RECENTS", "keycode_app_switch", "KEYCODE_APP_SWITCH")) {
+            asked.clear()
+            assertTrue(name, sink.key(name))
+            assertEquals(name, listOf(AccessibilityService.GLOBAL_ACTION_RECENTS), asked)
+        }
+        asked.clear()
+        assertTrue(sink.key("home"))
+        assertTrue(sink.key("back"))
+        assertEquals(listOf(AccessibilityService.GLOBAL_ACTION_HOME, AccessibilityService.GLOBAL_ACTION_BACK), asked)
+        // The values the platform defines, so a swapped constant is caught as well as a swapped branch.
+        assertEquals(3, AccessibilityService.GLOBAL_ACTION_RECENTS)
+        assertEquals(2, AccessibilityService.GLOBAL_ACTION_HOME)
+        assertEquals(1, AccessibilityService.GLOBAL_ACTION_BACK)
+
+        // Over the app's own protected screens nothing is asked of the platform.
+        asked.clear()
+        sink.surfaceProtected = { true }
+        assertFalse(sink.key("recents"))
+        assertFalse(sink.key("keycode_app_switch"))
+        assertEquals(emptyList<Int>(), asked)
+    }
+
+    /** A service that is never bound. The platform's own calls are not reached: the sink's seam answers them. */
+    private class QuietService : AccessibilityService() {
+        override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+        override fun onInterrupt() = Unit
     }
 
     @Test

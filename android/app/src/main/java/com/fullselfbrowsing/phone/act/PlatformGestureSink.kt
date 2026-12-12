@@ -20,6 +20,9 @@ class PlatformGestureSink(
     var performOn: (String?, (AccessibilityNodeInfo) -> Boolean) -> Boolean = { _, _ -> false }
     var boundsOf: (String) -> android.graphics.Rect? = { null }
     var surfaceProtected: () -> Boolean = { false }
+    // The platform's global actions (Back, Home, Recents). A seam, so which action each key name
+    // asks for can be checked on the JVM without a running service.
+    var globalAction: (Int) -> Boolean = { action -> service.performGlobalAction(action) }
     private var armedRef: String? = null
     private var armedX = 0
     private var armedY = 0
@@ -130,7 +133,7 @@ class PlatformGestureSink(
     }
 
     override fun globalBack() {
-        didPerform = !surfaceProtected() && service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        didPerform = !surfaceProtected() && globalAction(AccessibilityService.GLOBAL_ACTION_BACK)
     }
 
     override fun cancelInFlight() {
@@ -182,11 +185,11 @@ class PlatformGestureSink(
     }
 
     override fun home() {
-        didPerform = !surfaceProtected() && service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+        didPerform = !surfaceProtected() && globalAction(AccessibilityService.GLOBAL_ACTION_HOME)
     }
 
     private fun recents() {
-        didPerform = !surfaceProtected() && service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
+        didPerform = !surfaceProtected() && globalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
     }
 
     override fun openUrl(url: String) {
