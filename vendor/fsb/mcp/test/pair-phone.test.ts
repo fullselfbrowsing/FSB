@@ -74,7 +74,9 @@ const IMAGE_NAME = /^pair-[0-9a-f]{16}\.png$/;
 const WIFI_ADDRESS = '192.168.1.23';
 // The phone's own port 7225 to the cable listener on this computer, never to the hub.
 const ADB_REVERSE = ['reverse', 'tcp:7225', 'tcp:7228'];
-const OWN_HINTS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+// Open world: the tool can open a listener on the local network, changes adb
+// state, and issues a credential an outside device redeems.
+const OWN_HINTS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 
 type Frame = Record<string, unknown>;
 

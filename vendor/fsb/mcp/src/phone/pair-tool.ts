@@ -443,7 +443,9 @@ export function registerPairPhoneTool(
     'pair_phone',
     PAIR_PHONE_DESCRIPTION,
     { mode: z.enum(['wifi', 'usb']).optional() },
-    { title: 'Pair phone', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    // Open world: it can open a listener on the local network, changes adb
+    // state, and issues a credential an outside device redeems.
+    { title: 'Pair phone', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     async ({ mode }) => pairPhone({ mode }, { ...seams, bridge }),
   );
   handle.update({
@@ -453,7 +455,7 @@ export function registerPairPhoneTool(
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: false,
-      openWorldHint: false,
+      openWorldHint: true,
     },
   });
 }
