@@ -6,7 +6,7 @@ current_phase: 10
 current_phase_name: One server
 status: verifying
 stopped_at: Phase 10 verification human_needed, awaiting the owner; Phase 9 merged in by quick task 261212-li5
-last_updated: "2026-12-12T21:30:29.000Z"
+last_updated: "2026-12-12T21:45:00.000Z"
 last_activity: 2026-12-12 -- Quick task 261212-li5 merged Phase 10 (one server) with Phase 9 (session playback)
 progress:
   total_phases: 10
@@ -156,6 +156,7 @@ For the Phase 10 code review and verification, after plan 10-07: OS-BASE and OS-
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 261211-huo | Fix three review findings: camera settings stop, onDestroy recording order, pill bounce | 2026-12-11 | 5874939, c4330ce, fc4b8df | [261211-huo-fix-three-review-findings-camera-setting](./quick/261211-huo-fix-three-review-findings-camera-setting/) |
+| 261212-li5 | Merge Phase 10 (one server) into this branch; name the replay tools in a phone's refusal | 2026-12-12 | cbc9bbe, 5e4b307, 1f25ed8 | [261212-li5-merge-phase-10-one-server-into-this-bran](./quick/261212-li5-merge-phase-10-one-server-into-this-bran/) |
 
 ## Deferred Items
 
@@ -165,6 +166,6 @@ For the Phase 10 code review and verification, after plan 10-07: OS-BASE and OS-
 
 ## Session Continuity
 
-Last session: 2026-12-12T21:30:29.000Z
+Last session: 2026-12-12T21:45:00.000Z
 Stopped at: Quick task 261212-li5 merged Phase 10 with Phase 9; Phase 10 verification human_needed
 Resume file: None
