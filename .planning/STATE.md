@@ -5,9 +5,9 @@ milestone_name: Whole architecture
 current_phase: 10
 current_phase_name: One server
 status: verifying
-stopped_at: Completed 10-07-PLAN.md
-last_updated: "2026-12-12T05:06:15.547Z"
-last_activity: 2026-12-12 -- Completed 10-07-PLAN.md
+stopped_at: Phase 10 verification human_needed, awaiting the owner
+last_updated: "2026-12-12T16:00:00.000Z"
+last_activity: 2026-12-12 -- Code review, fixes and verification of Phase 10
 progress:
   total_phases: 10
   completed_phases: 8
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 
 ## Current Position
 
-Phase: 10 (One server) — EXECUTING
+Phase: 10 (One server) — VERIFYING
 Plan: 7 of 7
-Status: All seven plans executed — ready for code review and verification. The phase is not marked complete; OS-BASE and OS-RELAY are ticked by plan 10-07
-Last activity: 2026-12-12 -- Completed 10-07-PLAN.md
+Status: All seven plans executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves
+Last activity: 2026-12-12 -- Code review, fixes and verification of Phase 10
 Progress: [██████████] 100%
 
 **Current Phase:** 10
