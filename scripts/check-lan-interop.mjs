@@ -84,14 +84,16 @@ void exited.then(() => {
 const deadline = Date.now() + 180_000;
 while (!answer && !clientDone && Date.now() < deadline) {
   // The phone is one of the bridge's browsers, of kind android, and a request names it by its key.
+  // The request is the question list_browsers asks a phone: the bridge refuses to write a phone
+  // any type a phone is never sent, mcp:ping included.
   const phone = (bridge.browserRoster ?? []).find((entry) => entry.kind === 'android');
   if (phone) {
     try {
       const result = await bridge.sendAndWait(
-        { type: 'mcp:ping', payload: {}, browser: phone.key },
+        { type: 'mcp:get-diagnostics', payload: {}, browser: phone.key },
         { timeout: 2_000 },
       );
-      if (result && result.success === true && result.pong === true) answer = result;
+      if (result && result.success === true && result.deviceName === 'lan-interop') answer = result;
     } catch {
       // The pairing socket is being replaced by the authenticated one. Ask again.
     }
