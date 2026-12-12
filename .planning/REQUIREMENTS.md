@@ -149,7 +149,9 @@ Added 2026-12-11 with Phase 10. The owner chose to move the vendored server to u
 - [x] **TOOL-D26**: list_sessions reads the Kotlin recorder.
 - [x] **TOOL-D27**: get_session_detail reads one recorded session.
 - [x] **TOOL-D28**: get_session_replay is absent on the phone: it is not listed, and a call is answered with TOOL_ABSENT.
+  - Merge note (quick task 261212-li5): on the one server get_session_replay is in the tool list, because the list is also the browsers'. A call that goes to a phone is refused with TOOL_NOT_ON_PHONE under its own name, with a hint that names list_sessions, get_session_detail and get_logs, and nothing is sent. The phone still has no such tool. TOOL_NOT_ON_PHONE replaces TOOL_ABSENT; OS-REFUSE is the current rule.
 - [x] **TOOL-D29**: replay_session is absent on the phone: it is not listed, and a call is answered with TOOL_ABSENT. Nothing on the phone re-executes a recorded action.
+  - Merge note (quick task 261212-li5): on the one server replay_session is in the tool list, because the list is also the browsers'. A call that goes to a phone is refused with TOOL_NOT_ON_PHONE under its own name, with a hint that names list_sessions, get_session_detail and get_logs, and nothing is sent. Nothing on the phone re-executes a recorded action. TOOL_NOT_ON_PHONE replaces TOOL_ABSENT; OS-REFUSE is the current rule.
 - [x] **TOOL-D30**: get_logs returns logs without messaging-app message bodies.
 - [x] **TOOL-D31**: search_memory searches package-keyed memory.
 - [x] **TOOL-D32**: get_memory_stats returns the memory store stats.
