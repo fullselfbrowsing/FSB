@@ -7,8 +7,11 @@ const openState = 1;
 export type DeviceSocket = {
   send(data: string): void;
   close(code?: number, reason?: string): void;
+  /** Ends the connection at once, with no closing handshake. A ws socket has it. */
+  terminate?(): void;
   on(event: 'message', listener: (data: Buffer | string) => void): void;
   on(event: 'close', listener: () => void): void;
+  on(event: 'error', listener: (error: Error) => void): void;
   readyState: number;
 };
 
@@ -135,6 +138,17 @@ function attach(binding: Binding, socket: DeviceSocket): void {
 }
 
 export function bindDeviceSocket(socket: DeviceSocket, upgradeOrigin?: string): void {
+  // First, before anything else, and for the life of the socket, so it also
+  // covers a device that has attached. A frame that breaks the protocol (not
+  // masked, a reserved opcode, too large) makes ws emit 'error' on the socket,
+  // and an 'error' event nobody listens for is thrown: one such frame from a
+  // peer that has proved nothing would end the relay process. The socket is
+  // dropped at once, its close listeners settle what was waiting on it, and
+  // nothing the peer sent is logged.
+  socket.on('error', () => {
+    if (typeof socket.terminate === 'function') socket.terminate();
+    else socket.close();
+  });
   let settled = false;
   const reject = () => {
     settled = true;
