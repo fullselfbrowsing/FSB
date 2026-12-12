@@ -141,8 +141,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.contextProvider = { raw -> actionContext(raw) }
             client.actionHandler = ::dispatchAction
             client.perceptionHandler = { raw -> dispatchPerception(raw) }
+            // Asked by the bridge before its screen guard: this answer reads no screen.
+            client.diagnosticsHandler = { raw -> diagnostics(raw) }
             client.phoneToolHandler = { raw ->
-                diagnostics(raw) ?: vault.handle(raw) ?: capabilities.handle(raw) ?: recording.handle(raw)
+                vault.handle(raw) ?: capabilities.handle(raw) ?: recording.handle(raw)
                     ?: dispatchObservation(raw)
             }
             client.privateSurfaceVisible = {
@@ -649,7 +651,10 @@ class PhoneAccessibilityService : AccessibilityService() {
         return HandleResult(true, null, mapOf("tabs" to tabs, "launchableApps" to launchable))
     }
 
-    /** Answers the server's question about this phone. Nothing from a window's content leaves here. */
+    /**
+     * Answers the server's question about this phone. Nothing from a window's content leaves here,
+     * and the bridge asks it before its screen guard, so a listing never reads the screen.
+     */
     private fun diagnostics(raw: String): HandleResult? {
         if (EnvelopeCodec.field(raw, "type") != Diagnostics.TYPE) return null
         if (recordingBlocked()) return HandleResult(false, "observation_unavailable")

@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.bridge
 
+import com.fullselfbrowsing.phone.Diagnostics
 import com.fullselfbrowsing.phone.safety.NoGoList
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
@@ -33,6 +34,8 @@ class BridgeClient(
     var actionHandler: ((String, Long) -> HandleResult)? = null
     var perceptionHandler: ((String) -> HandleResult)? = null
     var phoneToolHandler: ((String) -> HandleResult?)? = null
+    /** Answers the server's question about this phone. It is asked before [screenGuard], which it must never run. */
+    var diagnosticsHandler: ((String) -> HandleResult?)? = null
     var privateSurfaceVisible: () -> Boolean = { false }
     var screenGuard: () -> String? = { null }
     var onAuthSocketOpened: () -> Unit = {}
@@ -92,6 +95,11 @@ class BridgeClient(
         }
         if (privateSurfaceVisible()) return HandleResult(false, "confirmation_pending")
         if (supervisor.selfDisabled) return HandleResult(false, "self_disabled")
+        // The question about the phone itself carries no screen content, so it reads no
+        // screen: the guard would read every window and can stop the agent and unpair.
+        if (type == Diagnostics.TYPE) {
+            return withSession(generation) { diagnosticsHandler?.invoke(raw) } ?: HandleResult(false, "not-ready")
+        }
         screenGuard()?.let { return HandleResult(false, it) }
         withSession(generation) { phoneToolHandler?.invoke(raw) }?.let { return it }
         if (sessionPurpose == PairingPayload.RELAY && (type == "mcp:start-task" || tool == "stop_task" || tool == "get_task_status")) {
