@@ -18,11 +18,11 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketBridge } from '../vendor/fsb/mcp/src/bridge.ts';
-import { readBridgeAuthState } from '../vendor/fsb/mcp/src/bridge-auth.ts';
 import { pickLanAddress } from '../vendor/fsb/mcp/src/phone/lan-address.ts';
 import { loadOrCreateLanIdentity } from '../vendor/fsb/mcp/src/phone/lan-identity.ts';
 import { startPhoneLan } from '../vendor/fsb/mcp/src/phone/lan-start.ts';
 import { issuePairingToken } from '../vendor/fsb/mcp/src/phone/pair-qr.ts';
+import { storedCodes, storedDevices } from '../vendor/fsb/mcp/test/phone-state.ts';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const androidDir = join(root, 'android');
@@ -98,8 +98,8 @@ while (!answer && !clientDone && Date.now() < deadline) {
   }
   if (!answer) await delay(200);
 }
-const devices = readBridgeAuthState()?.devices ?? [];
-const tokensLeft = (readBridgeAuthState()?.pairingTokens ?? []).filter((entry) => entry.token === payload.token).length;
+const devices = storedDevices();
+const tokensLeft = storedCodes().filter((entry) => entry.token === payload.token).length;
 
 // Closing the listener drops the phone client, which is the signal its test waits for.
 await lan.close();

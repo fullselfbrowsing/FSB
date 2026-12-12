@@ -5,19 +5,14 @@ import type { Server } from 'node:http';
 import { describe, test } from 'node:test';
 import WebSocket, { WebSocketServer } from 'ws';
 import { AgentScope } from '../src/agent-scope.js';
-import {
-  FSB_EXT_PROTOCOL,
-  readBridgeAuthState,
-  resetBridgePairing,
-  saveBridgeAuthState,
-  type DeviceRecord,
-} from '../src/bridge-auth.js';
+import { FSB_EXT_PROTOCOL, resetBridgePairing } from '../src/bridge-auth.js';
 import { bridgeDisconnectReason, WebSocketBridge, type WebSocketBridgeOptions } from '../src/bridge.js';
 import { browserKeyCandidates } from '../src/browser-routing.js';
 import { FSB_ERROR_MESSAGES } from '../src/errors.js';
 import { LanListener } from '../src/lan-listener.js';
 import { claimedAgentIds, resetAgentClaims, setAgentCap } from '../src/phone/ownership-cap.js';
 import type { BrowserRosterEntry, MCPMessageType } from '../src/types.js';
+import { rewriteDevices, seedPhoneState, type DeviceRecord } from './phone-state.js';
 
 // A phone and more than one bridge. In the first half a second bridge joins a
 // hub as a relay, as a second server process does, and reaches a phone that is
@@ -48,16 +43,14 @@ function device(deviceId: string = randomBytes(16).toString('base64url')): Devic
 
 /** A fresh pairing file with exactly these phone bindings, no agent claimed, and the agent cap set. */
 function seed(devices: DeviceRecord[] = [], cap = 8): void {
-  const state = resetBridgePairing();
-  saveBridgeAuthState({ ...state, devices, pairingTokens: [] });
+  resetBridgePairing();
+  seedPhoneState(devices);
   resetAgentClaims();
   setAgentCap(cap);
 }
 
 function removeBinding(deviceId: string): void {
-  const state = readBridgeAuthState();
-  assert.ok(state);
-  saveBridgeAuthState({ ...state, devices: (state.devices ?? []).filter((entry) => entry.deviceId !== deviceId) });
+  rewriteDevices((devices) => devices.filter((entry) => entry.deviceId !== deviceId));
 }
 
 /** The key a device is attached under when no other device shares its first 8 characters. */

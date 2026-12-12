@@ -1,12 +1,11 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import WebSocket from 'ws';
 import { AgentScope } from '../src/agent-scope.js';
-import { getBridgeAuthPath, rememberLocalDevice, rotateBridgeSessionSecret } from '../src/bridge-auth.js';
+import { rotateBridgeSessionSecret } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
 import { browserKeyCandidates } from '../src/browser-routing.js';
 import { mapFSBError } from '../src/errors.js';
@@ -20,6 +19,7 @@ import {
   resetAgentClaims,
   setAgentCap,
 } from '../src/phone/ownership-cap.js';
+import { seedPhoneState } from './phone-state.js';
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -172,17 +172,12 @@ describe('queue and ownership', { concurrency: false }, () => {
     resetAgentClaims();
     setAgentCap(8);
     rotateBridgeSessionSecret();
-    const path = getBridgeAuthPath();
-    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
     const device = {
       deviceId: 'DeviceCap1',
       secret: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
       expiresAt: Date.now() + 60 * 24 * 60 * 60 * 1000,
     };
-    parsed.devices = [device];
-    rememberLocalDevice(device);
-    writeFileSync(path, `${JSON.stringify(parsed)}\n`, 'utf8');
-    chmodSync(path, 0o600);
+    seedPhoneState([device]);
 
     const bridge = new WebSocketBridge({ port: 0, handshakeTimeoutMs: 4_000 });
     await bridge.connect();

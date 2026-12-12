@@ -6,19 +6,14 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import WebSocket from 'ws';
 import { AgentScope } from '../src/agent-scope.js';
-import {
-  FSB_EXT_PROTOCOL,
-  readBridgeAuthState,
-  resetBridgePairing,
-  saveBridgeAuthState,
-  type DeviceRecord,
-} from '../src/bridge-auth.js';
+import { FSB_EXT_PROTOCOL, readBridgeAuthState, resetBridgePairing } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
 import { PHONE_ONLY_HINT } from '../src/browser-routing.js';
 import { resetAgentClaims, setAgentCap } from '../src/phone/ownership-cap.js';
 import { PHONE_PROMPT_TEXT } from '../src/phone/phone-prompts.js';
 import { createRuntime } from '../src/runtime.js';
 import type { BrowserRosterEntry } from '../src/types.js';
+import { seedPhoneState, type DeviceRecord } from './phone-state.js';
 
 // A paired phone as one of the browsers, seen from where an agent sits: the
 // tools the server registers, called through an MCP client, against one hub
@@ -180,7 +175,7 @@ async function withFixture(
     expiresAt: Date.now() + SIXTY_DAYS_MS,
   };
   const state = resetBridgePairing();
-  saveBridgeAuthState({ ...state, devices: [record], pairingTokens: [] });
+  seedPhoneState([record]);
   resetAgentClaims();
   setAgentCap(8);
 

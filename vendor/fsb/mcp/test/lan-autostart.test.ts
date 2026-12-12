@@ -9,12 +9,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import {
-  getBridgeAuthPath,
-  resetBridgePairing,
-  saveBridgeAuthState,
-  type DeviceRecord,
-} from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
 import { getLanIdentityPath } from '../src/phone/lan-identity.js';
 import {
@@ -32,6 +26,7 @@ import {
   issuePairingToken,
   type PairingPayload,
 } from '../src/phone/pair-qr.js';
+import { phoneFilePath, seedPhoneState, type DeviceRecord } from './phone-state.js';
 
 // When the Wi-Fi listener opens with no flag: a paired phone at startup, or a
 // Wi-Fi pairing code written later, and never under --no-lan. Every listener
@@ -70,10 +65,9 @@ function binding(expiresAt: number | null | 'none' = Date.now() + SIXTY_DAYS_MS)
  * file goes with the directory, so a test can tell whether one was made.
  */
 function machine(devices: DeviceRecord[] | 'no-fsb-directory'): void {
-  rmSync(dirname(getBridgeAuthPath()), { recursive: true, force: true });
+  rmSync(dirname(phoneFilePath()), { recursive: true, force: true });
   if (devices === 'no-fsb-directory') return;
-  const state = resetBridgePairing();
-  saveBridgeAuthState({ ...state, devices, pairingTokens: [] });
+  seedPhoneState(devices);
 }
 
 function wifiCode(): PairingPayload {
@@ -200,11 +194,11 @@ describe('the Wi-Fi listener starts with no flag', { concurrency: false }, () =>
     machine('no-fsb-directory');
     await withController({}, async (lan) => {
       await assertStaysClosed(lan);
-      assert.equal(existsSync(getBridgeAuthPath()), false);
-      assert.equal(existsSync(dirname(getBridgeAuthPath())), false);
+      assert.equal(existsSync(phoneFilePath()), false);
+      assert.equal(existsSync(dirname(phoneFilePath())), false);
       assert.equal(existsSync(getLanIdentityPath()), false);
     });
-    assert.equal(existsSync(dirname(getBridgeAuthPath())), false);
+    assert.equal(existsSync(dirname(phoneFilePath())), false);
   });
 
   test('a binding that has run out opens nothing', async () => {
@@ -264,7 +258,7 @@ describe('the Wi-Fi listener starts with no flag', { concurrency: false }, () =>
       // Issuing the code is what creates the file.
       const code = wifiCode();
       try {
-        assert.equal(existsSync(getBridgeAuthPath()), true);
+        assert.equal(existsSync(phoneFilePath()), true);
         assert.equal(await until(() => lan.handle() !== null, 3_000), true, 'opened within 3 seconds');
         await assertListening(lan);
       } finally {
@@ -317,8 +311,7 @@ describe('the Wi-Fi listener starts with no flag', { concurrency: false }, () =>
     machine([]);
     await withController({}, async (lan) => {
       await assertStaysClosed(lan, 300);
-      const state = resetBridgePairing();
-      saveBridgeAuthState({ ...state, devices: [binding()], pairingTokens: [] });
+      seedPhoneState([binding()]);
       assert.equal(await until(() => lan.handle() !== null, 3_000), true, 'opened within 3 seconds');
       await assertListening(lan);
     });
@@ -359,7 +352,7 @@ describe('the Wi-Fi listener starts with no flag', { concurrency: false }, () =>
   });
 
   test('the pairing file is watched only while the listener is closed and may still open', async () => {
-    const authPath = getBridgeAuthPath();
+    const authPath = phoneFilePath();
 
     // --no-lan: nothing is watched, with or without a phone.
     for (const devices of [[], [binding()]]) {

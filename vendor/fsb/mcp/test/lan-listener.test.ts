@@ -1,19 +1,19 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { connect as netConnect } from 'node:net';
 import { describe, test } from 'node:test';
 import type { TLSSocket } from 'node:tls';
 import WebSocket from 'ws';
-import { getBridgeAuthPath, rotateBridgeSessionSecret } from '../src/bridge-auth.js';
+import { rotateBridgeSessionSecret } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
 import { LanListener } from '../src/lan-listener.js';
 import { isLocalPeer, isPrivateIpv4 } from '../src/phone/lan-address.js';
 import { loadOrCreateLanIdentity } from '../src/phone/lan-identity.js';
 import { startPhoneLan } from '../src/phone/lan-start.js';
 import { issuePairingToken } from '../src/phone/pair-qr.js';
+import { seedPhoneState } from './phone-state.js';
 
 const OTHER_DEVICE_ID = 'OtherDev1';
 
@@ -160,15 +160,11 @@ describe('lan listener', { concurrency: false }, () => {
   test('a checked token is injected and a wrong token learns no other device id', async () => {
     const { issuePairingToken } = await import('../src/phone/pair-qr.js');
     rotateBridgeSessionSecret();
-    const path = getBridgeAuthPath();
-    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
-    parsed.devices = [{
+    seedPhoneState([{
       deviceId: OTHER_DEVICE_ID,
       secret: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
       expiresAt: Date.now() + 60 * 24 * 60 * 60 * 1000,
-    }];
-    writeFileSync(path, `${JSON.stringify(parsed)}\n`, 'utf8');
-    chmodSync(path, 0o600);
+    }]);
 
     const now = Date.now();
     const payload = issuePairingToken({ now, dial: 'ws://127.0.0.1:9' });

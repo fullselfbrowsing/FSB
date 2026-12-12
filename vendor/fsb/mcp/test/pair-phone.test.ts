@@ -22,7 +22,6 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import WebSocket from 'ws';
-import { getBridgeAuthPath, readBridgeAuthState } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
 import { loadOrCreateLanIdentity } from '../src/phone/lan-identity.js';
 import {
@@ -49,6 +48,7 @@ import {
 } from '../src/phone/pair-tool.js';
 import { createRuntime } from '../src/runtime.js';
 import { TOOL_ANNOTATIONS, annotateTools } from '../src/tools/annotations.js';
+import { phoneFilePath, storedCodes, storedDevices } from './phone-state.js';
 
 // pair_phone, the tool an agent calls to pair a phone from chat. Every test
 // uses the redirected home, a stand-in for adb, a stated answer for this
@@ -171,14 +171,6 @@ function images(): string[] {
   } catch {
     return [];
   }
-}
-
-function storedCodes(): Array<{ token: string; exp: number; dial: string }> {
-  return readBridgeAuthState()?.pairingTokens ?? [];
-}
-
-function storedDevices(): Array<{ deviceId: string; secret: string }> {
-  return readBridgeAuthState()?.devices ?? [];
 }
 
 function infoOf(result: PairPhoneResult): Info {
@@ -884,11 +876,11 @@ describe('what pair_phone needs from the pairing codes', { concurrency: false },
 
   test('cancelling a code that is not stored writes nothing', () => {
     issuePairingToken({ now: epoch, dial: 'ws://127.0.0.1:7225' });
-    const before = readFileSync(getBridgeAuthPath(), 'utf8');
-    const stamp = statSync(getBridgeAuthPath()).mtimeMs;
+    const before = readFileSync(phoneFilePath(), 'utf8');
+    const stamp = statSync(phoneFilePath()).mtimeMs;
     voidPairingToken('not-a-code-this-machine-issued');
-    assert.equal(readFileSync(getBridgeAuthPath(), 'utf8'), before);
-    assert.equal(statSync(getBridgeAuthPath()).mtimeMs, stamp);
+    assert.equal(readFileSync(phoneFilePath(), 'utf8'), before);
+    assert.equal(statSync(phoneFilePath()).mtimeMs, stamp);
   });
 
   test('cancelling one code leaves the others good', () => {
@@ -967,10 +959,10 @@ describe('what pair_phone needs from the pairing codes', { concurrency: false },
     // the file has no list. Cancelling must reach that copy, and must not
     // write a new pairing file to do it.
     const payload = issuePairingToken({ now: epoch, dial: 'ws://127.0.0.1:7225' });
-    rmSync(getBridgeAuthPath(), { force: true });
+    rmSync(phoneFilePath(), { force: true });
     voidPairingToken(payload.token);
-    assert.equal(existsSync(getBridgeAuthPath()), false, 'nothing was written');
+    assert.equal(existsSync(phoneFilePath()), false, 'nothing was written');
     assert.equal(consumePairingToken({ token: payload.token, now: epoch + 1 }).ok, false);
-    assert.equal(existsSync(getBridgeAuthPath()), false);
+    assert.equal(existsSync(phoneFilePath()), false);
   });
 });

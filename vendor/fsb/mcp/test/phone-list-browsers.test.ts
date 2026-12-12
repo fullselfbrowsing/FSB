@@ -11,13 +11,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import WebSocket from 'ws';
 import { AgentScope } from '../src/agent-scope.js';
-import {
-  FSB_EXT_PROTOCOL,
-  readBridgeAuthState,
-  resetBridgePairing,
-  saveBridgeAuthState,
-  type DeviceRecord,
-} from '../src/bridge-auth.js';
+import { FSB_EXT_PROTOCOL, readBridgeAuthState, resetBridgePairing } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
 import type { BrowserProfileFinder } from '../src/browser-profiles.js';
 import { browserKeyCandidates } from '../src/browser-routing.js';
@@ -28,6 +22,7 @@ import { issuePairingToken } from '../src/phone/pair-qr.js';
 import { createRuntime } from '../src/runtime.js';
 import { LIST_BROWSERS_DESCRIPTION, listBrowsers } from '../src/tools/browsers.js';
 import type { BrowserRosterEntry } from '../src/types.js';
+import { seedPhoneState, storedCodes, storedDevices, type DeviceRecord } from './phone-state.js';
 
 // What list_browsers says about a paired phone: one hub, a fake extension
 // socket, and fake phone sockets that answer mcp:get-diagnostics as the test
@@ -194,7 +189,7 @@ interface Hub {
 /** One hub whose pairing file holds exactly the bindings given. */
 async function withHub(devices: DeviceRecord[], fn: (hub: Hub) => Promise<void>): Promise<void> {
   const state = resetBridgePairing();
-  saveBridgeAuthState({ ...state, devices, pairingTokens: [] });
+  seedPhoneState(devices);
   resetAgentClaims();
   setAgentCap(8);
 
@@ -766,8 +761,10 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
       ];
       const stored = readBridgeAuthState();
       assert.ok(stored);
-      assert.equal(stored.devices?.length, 4);
-      assert.equal(stored.pairingTokens?.length, 2);
+      const devices = storedDevices();
+      const waiting = storedCodes();
+      assert.equal(devices.length, 4);
+      assert.equal(waiting.length, 2);
 
       const agent = await hub.agent();
       await agent.call('list_tabs', { browser: 'android' });
@@ -778,11 +775,11 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
 
       const texts = [printed.text, JSON.stringify(await hub.list())];
       for (const text of texts) {
-        for (const record of stored.devices ?? []) {
+        for (const record of devices) {
           assert.equal(text.includes(record.secret), false, 'a device secret is not printed');
           assert.equal(text.includes(record.deviceId), false, 'a whole device id is not printed');
         }
-        for (const code of [...codes.map((payload) => payload.token), ...(stored.pairingTokens ?? []).map((token) => token.token)]) {
+        for (const code of [...codes.map((payload) => payload.token), ...waiting.map((token) => token.token)]) {
           assert.equal(text.includes(code), false, 'a pairing code is not printed');
         }
         assert.equal(text.includes(hub.sessionSecret), false, 'the bridge session secret is not printed');

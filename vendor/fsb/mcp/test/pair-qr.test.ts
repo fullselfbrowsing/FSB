@@ -6,12 +6,13 @@ import { dirname } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
-import { getBridgeAuthPath, readBridgeAuthState, rotateBridgeSessionSecret, bindAllowedExtensionOrigin } from '../src/bridge-auth.js';
+import { readBridgeAuthState, rotateBridgeSessionSecret, bindAllowedExtensionOrigin } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
 import { browserKeyCandidates } from '../src/browser-routing.js';
 import { listLanAddresses, pickLanAddress, resolveLanAddress } from '../src/phone/lan-address.js';
 import { getLanIdentityPath } from '../src/phone/lan-identity.js';
 import { consumePairingToken, issuePairingToken, renderTerminal } from '../src/phone/pair-qr.js';
+import { phoneFile, storedCodes } from './phone-state.js';
 
 const NOW = 1_700_000_000_000;
 const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
@@ -54,14 +55,17 @@ function onceOpen(ws: WebSocket, ms = 1500): Promise<boolean> {
 }
 
 function authFile(): Record<string, unknown> {
-  return JSON.parse(readFileSync(getBridgeAuthPath(), 'utf8')) as Record<string, unknown>;
+  const parsed = phoneFile();
+  assert.ok(parsed, 'the pairing file is there');
+  return parsed;
 }
 
 const FINGERPRINT = 'q'.repeat(43);
 
 function storedTokens(): Array<Record<string, unknown>> {
-  if (!existsSync(getBridgeAuthPath())) return [];
-  return (authFile().pairingTokens as Array<Record<string, unknown>> | undefined) ?? [];
+  const parsed = phoneFile();
+  if (!parsed) return [];
+  return (parsed.pairingTokens as Array<Record<string, unknown>> | undefined) ?? [];
 }
 
 async function runCli(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
@@ -255,7 +259,7 @@ describe('pair qr', { concurrency: false }, () => {
     assert.ok(entry);
     assert.deepEqual(Object.keys(entry).sort(), ['dial', 'exp', 'token']);
     assert.equal(entry.dial, dial);
-    assert.equal(readBridgeAuthState()?.pairingTokens?.some((candidate) => candidate.token === payload.token), true);
+    assert.equal(storedCodes().some((candidate) => candidate.token === payload.token), true);
 
     const usb = issuePairingToken({ now: NOW, dial: 'ws://127.0.0.1:7225' });
     assert.equal(Object.prototype.hasOwnProperty.call(usb, 'fp'), false);

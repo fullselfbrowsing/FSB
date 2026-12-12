@@ -5,10 +5,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { readBridgeAuthState } from '../src/bridge-auth.js';
 import { installPhone, installPhoneHelp, type InstallPhoneInput } from '../src/phone/install-phone.js';
 import { getLanIdentityPath } from '../src/phone/lan-identity.js';
 import type { PairingPayload } from '../src/phone/pair-qr.js';
+import { storedCodes } from './phone-state.js';
 
 const FINGERPRINT = 'q'.repeat(43);
 
@@ -151,7 +151,7 @@ describe('install --phone', () => {
     assert.equal(out.includes(payloads[0].token), false);
     assert.equal(err.includes(payloads[0].token), false);
     // The stored token keeps its three fields, so an older server still reads the state file.
-    const stored = readBridgeAuthState()?.pairingTokens?.find((entry) => entry.token === payloads[0].token);
+    const stored = storedCodes().find((entry) => entry.token === payloads[0].token);
     assert.deepEqual(Object.keys(stored ?? {}).sort(), ['dial', 'exp', 'token']);
   });
 
@@ -207,7 +207,7 @@ describe('install --phone', () => {
   });
 
   test('a public --host exits 2 before adb is called', async () => {
-    const before = readBridgeAuthState()?.pairingTokens?.length ?? 0;
+    const before = storedCodes().length;
     for (const host of ['8.8.8.8', 'example.com', '127.0.0.1', true] as const) {
       const { code, calls, payloads, err } = await install('R5CT123', { host });
       assert.equal(code, 2);
@@ -215,7 +215,7 @@ describe('install --phone', () => {
       assert.equal(payloads.length, 0);
       assert.match(err, /--host must be this computer's private IPv4 address/);
     }
-    assert.equal(readBridgeAuthState()?.pairingTokens?.length ?? 0, before);
+    assert.equal(storedCodes().length, before);
   });
 
   test('injected identities leave no identity file behind', () => {

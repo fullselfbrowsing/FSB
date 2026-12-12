@@ -6,13 +6,14 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import WebSocket from 'ws';
 import { AgentScope } from '../src/agent-scope.js';
-import { FSB_EXT_PROTOCOL, resetBridgePairing, saveBridgeAuthState, type DeviceRecord } from '../src/bridge-auth.js';
+import { FSB_EXT_PROTOCOL, resetBridgePairing } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
 import { browserKeyCandidates } from '../src/browser-routing.js';
 import { LanListener } from '../src/lan-listener.js';
 import { resetAgentClaims, setAgentCap } from '../src/phone/ownership-cap.js';
 import { createRuntime } from '../src/runtime.js';
 import type { BrowserRosterEntry } from '../src/types.js';
+import { seedPhoneState, type DeviceRecord } from './phone-state.js';
 
 // The registered tools on a server that does not own the hub port. Another
 // bridge is the hub and holds the browser. The phone came in through this
@@ -159,7 +160,7 @@ interface Stage {
 
 async function onStage(devices: DeviceRecord[], fn: (stage: Stage) => Promise<void>): Promise<void> {
   const state = resetBridgePairing();
-  saveBridgeAuthState({ ...state, devices, pairingTokens: [] });
+  seedPhoneState(devices);
   resetAgentClaims();
   setAgentCap(8);
 

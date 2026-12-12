@@ -3,13 +3,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { describe, test } from 'node:test';
 import WebSocket, { WebSocketServer } from 'ws';
-import {
-  FSB_EXT_PROTOCOL,
-  readBridgeAuthState,
-  resetBridgePairing,
-  saveBridgeAuthState,
-  type DeviceRecord,
-} from '../src/bridge-auth.js';
+import { FSB_EXT_PROTOCOL, readBridgeAuthState, resetBridgePairing } from '../src/bridge-auth.js';
 import { AgentScope } from '../src/agent-scope.js';
 import {
   WebSocketBridge,
@@ -24,6 +18,7 @@ import { claimedAgentIds, resetAgentClaims, setAgentCap } from '../src/phone/own
 import { consumePairingToken, issuePairingToken } from '../src/phone/pair-qr.js';
 import type { PhoneTool } from '../src/phone/parity-tools.js';
 import type { BrowserRosterEntry } from '../src/types.js';
+import { rewriteDevices, seedPhoneState, storedDevices, type DeviceRecord } from './phone-state.js';
 
 // A paired phone as a slot of kind android in the hub's own slots map, shown
 // with fake phone sockets. A fake phone connects the way the app does: an
@@ -60,7 +55,7 @@ function device(deviceId: string = mintDeviceId(), expiresAt: number = Date.now(
  */
 function seed(devices: DeviceRecord[] = []): { sessionSecret: string } {
   const state = resetBridgePairing();
-  saveBridgeAuthState({ ...state, devices, pairingTokens: [] });
+  seedPhoneState(devices);
   return { sessionSecret: state.sessionSecret };
 }
 
@@ -112,9 +107,7 @@ async function until(check: () => boolean, ms = 2_000): Promise<boolean> {
 
 /** Rewrites the stored phone bindings, as a removed pairing or a passed expiry leaves them. */
 function rewriteBindings(change: (devices: DeviceRecord[]) => DeviceRecord[]): void {
-  const state = readBridgeAuthState();
-  assert.ok(state);
-  saveBridgeAuthState({ ...state, devices: change(state.devices ?? []) });
+  rewriteDevices(change);
 }
 
 function removeBinding(deviceId: string): void {
@@ -519,7 +512,7 @@ describe('phone slot entry', { concurrency: false }, () => {
       assert.equal(pairing.frames.length, 1);
 
       // The binding is stored, and the pairing socket holds the slot.
-      const stored = readBridgeAuthState()?.devices?.find((entry) => entry.deviceId === body.deviceId);
+      const stored = storedDevices().find((entry) => entry.deviceId === body.deviceId);
       assert.equal(stored?.secret, body.secret);
       assert.equal(stored?.expiresAt, body.expiresAt);
       const [entry] = hub.phones();
@@ -559,7 +552,7 @@ describe('phone slot entry', { concurrency: false }, () => {
       }
       assert.equal(hub.bridge.topology.relayCount, 0);
       assert.deepEqual(hub.bridge.browserRoster, []);
-      assert.equal(readBridgeAuthState()?.devices?.length ?? 0, 0);
+      assert.equal(storedDevices().length, 0);
     });
   });
 
@@ -573,7 +566,7 @@ describe('phone slot entry', { concurrency: false }, () => {
       assert.equal((await socket.whenClosed()).code, 1008);
       assert.deepEqual(socket.frames, []);
       assert.deepEqual(hub.bridge.browserRoster, []);
-      assert.equal(readBridgeAuthState()?.devices?.length ?? 0, 0);
+      assert.equal(storedDevices().length, 0);
     });
   });
 
