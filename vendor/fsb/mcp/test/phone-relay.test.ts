@@ -1306,7 +1306,11 @@ describe('a phone this process holds itself, in every mode', { concurrency: fals
         { timeout: 2_000 },
       );
       const inFlight = ask(hub, 'mcp:get-dom', key, 5_000);
-      await wifi.take((frame) => frame.type === 'mcp:get-dom');
+      const asked = await wifi.take((frame) => frame.type === 'mcp:get-dom');
+      const onTheCable = ask(hub, 'mcp:get-dom', keyFor(cabled), 5_000);
+      await usb.take((frame) => frame.type === 'mcp:get-dom');
+      const inTheBrowser = ask(hub, 'mcp:get-tabs', undefined, 5_000);
+      await extension.take((frame) => frame.type === 'mcp:get-tabs');
 
       loseListener(hub);
 
@@ -1315,12 +1319,19 @@ describe('a phone this process holds itself, in every mode', { concurrency: fals
       assert.deepEqual(listing(hub), [[key, 'android', 'wifi']]);
       assert.equal(hub.isConnectedTo(key), true);
       assert.equal(hub.isConnected, true);
-      // Known limit: leaving hub mode fails every call in flight, also one to a phone that stays.
-      await assert.rejects(inFlight, (error: unknown) => {
-        assert.equal((error as Error).message, 'Bridge disconnected');
-        assert.equal(bridgeDisconnectReason(error), 'hub_server_error');
-        return true;
-      });
+      // Leaving hub mode fails the calls in flight on the sockets that went with it.
+      for (const lost of [onTheCable, inTheBrowser]) {
+        await assert.rejects(lost, (error: unknown) => {
+          assert.equal((error as Error).message, 'Bridge disconnected');
+          assert.equal(bridgeDisconnectReason(error), 'hub_server_error');
+          return true;
+        });
+      }
+      // The call to the phone that stays is still in flight. The phone did
+      // what it was asked, and its answer finds the caller.
+      assert.equal(hub.topology.pendingRequestCount, 1);
+      wifi.send({ id: asked.id, type: 'mcp:result', payload: { success: true, snapshot: 'across-the-loss' } });
+      assert.deepEqual(await inFlight, { success: true, snapshot: 'across-the-loss' });
       assert.equal(hub.isIdle(), true);
 
       await usb.whenClosed();
@@ -1458,7 +1469,7 @@ describe('a phone this process holds itself, in every mode', { concurrency: fals
     });
   });
 
-  test('a call in flight to the relay\'s own phone is rejected when the hub connection drops, leaves nothing behind, and the next call resolves', async () => {
+  test('a call in flight to the relay\'s own phone goes on when the hub connection drops, and the phone\'s answer settles it', async () => {
     const record = device();
     seed([record]);
     await onStage(async (stage) => {
@@ -1475,11 +1486,11 @@ describe('a phone this process holds itself, in every mode', { concurrency: fals
       const inFlight = ask(relay, 'mcp:get-dom', key, 5_000);
       const first = await phone.take((frame) => frame.type === 'mcp:get-dom');
 
+      const hubId = hub.topology.instanceId;
       hub.disconnect();
-      // Known limit: upstream fails every pending call when the hub is lost, also one the hub never carried.
-      await assert.rejects(inFlight, { message: 'Lost connection to hub' });
-      // Its route went with it, so the process is idle and can step down or hand over.
-      assert.equal(relay.isIdle(), true);
+      // The hub never carried this call. The relay notices the hub is gone and goes on waiting for the phone.
+      assert.equal(await until(() => relay.topology.activeHubInstanceId !== hubId), true);
+      assert.equal(relay.topology.pendingRequestCount, 1);
       assert.equal(phone.socket.readyState, WebSocket.OPEN);
       assert.equal(relay.isConnectedTo(key), true);
 
@@ -1488,9 +1499,9 @@ describe('a phone this process holds itself, in every mode', { concurrency: fals
       await phone.answer('mcp:get-dom', { success: true, snapshot: 'after-the-drop' });
       assert.deepEqual(await next, { success: true, snapshot: 'after-the-drop' });
 
-      // A late answer to the call that failed settles nothing.
-      phone.send({ id: first.id, type: 'mcp:result', payload: { success: true, snapshot: 'late' } });
-      await phone.settle();
+      // The phone did what the first call asked, and its answer finds the caller.
+      phone.send({ id: first.id, type: 'mcp:result', payload: { success: true, snapshot: 'across-the-drop' } });
+      assert.deepEqual(await inFlight, { success: true, snapshot: 'across-the-drop' });
       assert.equal(relay.isIdle(), true);
 
       assert.equal(await until(() => relay.currentMode === 'hub'), true);
@@ -1501,26 +1512,76 @@ describe('a phone this process holds itself, in every mode', { concurrency: fals
     });
   });
 
-  test('a call to a held phone that fails with a retired hub connection leaves no route behind', async () => {
+  test('when the hub is lost a relay fails the call the hub was carrying and keeps the one to its own phone', async () => {
     const record = device();
     seed([record]);
     await onStage(async (stage) => {
       const hub = await stage.hub();
+      const extension = await stage.extension(hub);
+      const relay = await stage.relayOf(hub, QUICK);
+      const phone = await stage.wifiPhone(relay, record);
+      const progress: Frame[] = [];
+
+      const held = relay.sendAndWait(
+        { type: 'mcp:get-dom', payload: {}, browser: keyFor(record) },
+        { timeout: 5_000, onProgress: (update) => void progress.push(update.payload) },
+      );
+      held.catch(() => {});
+      const asked = await phone.take((frame) => frame.type === 'mcp:get-dom');
+      const carried = ask(relay, 'mcp:get-tabs', undefined, 5_000);
+      await extension.take((frame) => frame.type === 'mcp:get-tabs');
+
+      hub.disconnect();
+      await assert.rejects(carried, { message: 'Lost connection to hub' });
+
+      // The held call kept its progress listener and its route as well as its place.
+      phone.send({ id: asked.id, type: 'mcp:progress', payload: { step: 1 } });
+      phone.send({ id: asked.id, type: 'mcp:result', payload: { success: true, snapshot: 'across-the-drop' } });
+      assert.deepEqual(await held, { success: true, snapshot: 'across-the-drop' });
+      assert.deepEqual(progress, [{ step: 1 }]);
+      assert.equal(relay.isIdle(), true);
+    });
+  });
+
+  test('a call in flight to a held phone goes on when this process takes the hub port over, and the old hub going does not fail it', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const extension = await stage.extension(hub);
       const relay = await stage.relayOf(hub);
       const phone = await stage.wifiPhone(relay, record);
 
-      const call = ask(relay, 'mcp:get-dom', keyFor(record), 5_000);
-      const frame = await phone.take((candidate) => candidate.type === 'mcp:get-dom');
+      const held = ask(relay, 'mcp:get-dom', keyFor(record), 5_000);
+      const asked = await phone.take((candidate) => candidate.type === 'mcp:get-dom');
+      const carried = ask(relay, 'mcp:get-tabs', undefined, 5_000);
+      const forwarded = await extension.take((candidate) => candidate.type === 'mcp:get-tabs');
 
-      // White box. When the local service takes the port over from a hub, it
-      // notes every call then pending and fails them once the old hub's socket
-      // closes. That handover needs a running service to answer a health
-      // probe, so the two steps are made here by hand.
-      const inner = relay as unknown as { retiredRequestIds: Set<string>; _forgetRetiredHubConnection(): void };
-      inner.retiredRequestIds = new Set([frame.id as string]);
-      inner._forgetRetiredHubConnection();
+      // White box. The local service takes the port over once the hub has
+      // released it, which needs a running service to answer a health probe.
+      // The two steps are made here by hand: the hub stops listening, and the
+      // relay binds the port and retires its connection to the old hub.
+      const inner = relay as unknown as {
+        hubConnection: WebSocket | null;
+        retiredRequestIds: Set<string>;
+        _takeOverHub(socket: WebSocket): Promise<void>;
+      };
+      const oldSocket = inner.hubConnection;
+      assert.ok(oldSocket, 'the relay is connected to its hub');
+      const listener = (hub as unknown as { httpServer: Server | null }).httpServer;
+      assert.ok(listener, 'the hub is listening');
+      listener.close();
+      await delay(20);
+      await inner._takeOverHub(oldSocket);
+      assert.equal(relay.currentMode, 'hub');
+      // Only the call the old hub is carrying is noted to end with the old hub's socket.
+      assert.deepEqual([...inner.retiredRequestIds], [forwarded.id]);
 
-      await assert.rejects(call, { message: 'Lost connection to hub' });
+      hub.disconnect();
+      await assert.rejects(carried, { message: 'Lost connection to hub' });
+      assert.equal(relay.topology.pendingRequestCount, 1);
+      phone.send({ id: asked.id, type: 'mcp:result', payload: { success: true, snapshot: 'across-the-takeover' } });
+      assert.deepEqual(await held, { success: true, snapshot: 'across-the-takeover' });
       assert.equal(relay.isIdle(), true);
     });
   });

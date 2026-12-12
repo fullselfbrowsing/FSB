@@ -1317,9 +1317,13 @@ export class WebSocketBridge {
       this._abortExtRoute(route);
     }
     this._closeHubSockets();
+    // Only the phones on the Wi-Fi listener are still held. A call in flight
+    // to one of them is not failed with the hub's own calls below.
+    const putBackHeldPhoneCalls = this._setAsideHeldPhoneCalls();
     this._rejectPendingRequests('Bridge disconnected', reason);
     this.progressListeners.clear();
     this.messageOrigin.clear();
+    putBackHeldPhoneCalls();
     this.relayCapabilities.clear();
     this.activeExtRequests.clear();
     this.connected = false;
@@ -1328,6 +1332,46 @@ export class WebSocketBridge {
     this._clearBrowserState();
     this.mode = 'disconnected';
     this.lastDisconnectReason = reason;
+  }
+
+  /** Whether a pending call went to a phone this process holds itself, on that phone's own socket. */
+  private _heldPhoneCall(pending: PendingRequest): boolean {
+    return pending.browser !== null && this._localPhone(pending.browser) !== null;
+  }
+
+  /**
+   * Take the calls in flight to a phone this process holds out of the three
+   * maps a change of hub empties (the pending calls, their progress
+   * listeners, their routes), and hand back the step that puts them in again.
+   *
+   * A phone on the Wi-Fi listener is none of the hub's sockets. Its socket
+   * stays open when the hub is lost, handed over, or left, the phone goes on
+   * to do what it was asked, and its answer has to find its caller. Failing
+   * such a call as a lost connection tells the caller to repeat something
+   * that was carried out. It still ends as any call to a phone does: with the
+   * phone's answer, with its own timeout, or when the phone's socket closes.
+   */
+  private _setAsideHeldPhoneCalls(): () => void {
+    const held: Array<{
+      id: string;
+      pending: PendingRequest;
+      progress: ((progress: MCPResponse) => void) | undefined;
+      route: MessageRoute | undefined;
+    }> = [];
+    for (const [id, pending] of this.pendingRequests) {
+      if (!this._heldPhoneCall(pending)) continue;
+      held.push({ id, pending, progress: this.progressListeners.get(id), route: this.messageOrigin.get(id) });
+      this.pendingRequests.delete(id);
+      this.progressListeners.delete(id);
+      this.messageOrigin.delete(id);
+    }
+    return () => {
+      for (const { id, pending, progress, route } of held) {
+        this.pendingRequests.set(id, pending);
+        if (progress) this.progressListeners.set(id, progress);
+        if (route) this.messageOrigin.set(id, route);
+      }
+    };
   }
 
   private _activePort(): number {
@@ -3492,15 +3536,20 @@ export class WebSocketBridge {
         console.error(`[FSB Bridge ${this.instanceId}] Relay mode: disconnected from hub`);
 
         // Reject all pending requests
+        // A call in flight to a phone this process holds was never the
+        // hub's to carry. It is set aside and goes on waiting for the phone.
+        const putBackHeldPhoneCalls = this._setAsideHeldPhoneCalls();
         for (const [id, pending] of this.pendingRequests) {
           clearTimeout(pending.timeout);
           pending.reject(new Error('Lost connection to hub'));
           this.pendingRequests.delete(id);
-          // A call to a phone this process holds left a route. Its caller
-          // has been failed, so the route goes too, or isIdle() stays false.
+          // A call that went out on a socket of this process's own left a
+          // route. Where its caller has been failed the route goes too, or
+          // isIdle() stays false.
           this.messageOrigin.delete(id);
         }
         this.progressListeners.clear();
+        putBackHeldPhoneCalls();
 
         if (this.intentionalClose) return;
         if (handedOff) {
@@ -3885,6 +3934,11 @@ export class WebSocketBridge {
     this.retiredHubSockets.add(hubSocket);
     this.retiredHubConnection = hubSocket;
     this.retiredRequestIds = new Set(this.pendingRequests.keys());
+    // A call to a phone this process holds is not the old hub's to answer,
+    // and does not fail when the old hub's socket closes.
+    for (const [id, pending] of this.pendingRequests) {
+      if (this._heldPhoneCall(pending)) this.retiredRequestIds.delete(id);
+    }
     if (this.hubConnection === hubSocket) this.hubConnection = null;
     // No extension is attached to this hub yet; it moves here once the old
     // hub closes its socket. As a hub this process reads its own slots, which
@@ -3939,7 +3993,9 @@ export class WebSocketBridge {
       clearTimeout(pending.timeout);
       this.pendingRequests.delete(id);
       this.progressListeners.delete(id);
-      // As when a hub is lost: a failed call to a held phone leaves no route.
+      // A call to a held phone is not noted at the takeover (_takeOverHub).
+      // Should a call that left a route here be failed all the same, its
+      // route goes with it.
       if (this.messageOrigin.get(id)?.origin === 'local') this.messageOrigin.delete(id);
       pending.reject(new Error('Lost connection to hub'));
     }
