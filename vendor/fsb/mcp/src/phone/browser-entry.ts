@@ -13,9 +13,11 @@ import {
   browserKeyCandidates,
   onlyPhonesConnected,
   PHONE_ONLY_HINT,
+  resolveBrowser,
   type BrowserRoute,
 } from '../browser-routing.js';
 import type { BrowserRosterEntry, MCPMessageType } from '../types.js';
+import { isPhoneBrowser } from './adapt.js';
 import { readPhonePairings } from './phone-auth.js';
 
 const MAX_DEVICE_NAME_LENGTH = 64;
@@ -217,4 +219,36 @@ export function phoneOnlyRosterHint(route: BrowserRoute | null): string | null {
   return route && !route.ok && route.browser === null && onlyPhonesConnected(route.connectedBrowsers)
     ? PHONE_ONLY_HINT
     : null;
+}
+
+/**
+ * What list_browsers names as `default`: where a call that names no browser
+ * goes by the routing rule, and never a phone. A session on a phone stays on
+ * it, and the phone's entry says so with `current: true`; `default` then names
+ * the browser the rule picks for a session in no browser, or null when that
+ * is none. Every entry's own `default` is compared with this, so the list and
+ * its entries agree. With no phone in the route this is the route's browser,
+ * as upstream lists it.
+ */
+export function listedDefault(
+  roster: readonly BrowserRosterEntry[],
+  route: BrowserRoute | null,
+  configured: string | null,
+): string | null {
+  const routed = route?.ok ? route.browser : null;
+  if (!isPhoneBrowser(routed)) return routed;
+  const unplaced = resolveBrowser({ roster, current: null, configured });
+  return unplaced.ok && !isPhoneBrowser(unplaced.browser) ? unplaced.browser : null;
+}
+
+/**
+ * What list_browsers says when this session's calls that name no browser go
+ * to a phone and there is more than one browser to choose from, or null in
+ * every other case. The general sentence ("a call that names none goes to
+ * `default`") would be wrong then: a phone is never `default`.
+ */
+export function phoneSessionHint(roster: readonly BrowserRosterEntry[], route: BrowserRoute | null): string | null {
+  if (roster.length < 2 || !route?.ok || !isPhoneBrowser(route.browser)) return null;
+  return `This session is on the phone "${route.browser}", and a call that names no browser stays there. `
+    + 'A phone is never `default`. Pass a `browser` value from this list to open_tab, list_tabs or run_task to work elsewhere.';
 }

@@ -14,9 +14,9 @@ import { AgentScope } from '../src/agent-scope.js';
 import { FSB_EXT_PROTOCOL, readBridgeAuthState, resetBridgePairing } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
 import type { BrowserProfileFinder } from '../src/browser-profiles.js';
-import { browserKeyCandidates } from '../src/browser-routing.js';
+import { browserKeyCandidates, resolveBrowser } from '../src/browser-routing.js';
 import { LanListener } from '../src/lan-listener.js';
-import { otherPhoneDevices, PHONE_USAGE } from '../src/phone/browser-entry.js';
+import { listedDefault, otherPhoneDevices, PHONE_USAGE, phoneSessionHint } from '../src/phone/browser-entry.js';
 import { resetAgentClaims, setAgentCap } from '../src/phone/ownership-cap.js';
 import { issuePairingToken } from '../src/phone/pair-qr.js';
 import { createRuntime } from '../src/runtime.js';
@@ -466,13 +466,26 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
       // The tool prints what the function returns: the same keys for a phone.
       assert.deepEqual(Object.keys(entry).sort(), PHONE_ENTRY_KEYS);
       assert.equal(entry.deviceName, 'Pixel 8');
-      // The list's own `default` is where this session's next unnamed call
-      // goes, by the rule the list has for any session: the browser it is in.
-      assert.equal(after.json.default, key);
+      // A phone is never `default`, and the list and its entries agree on
+      // which browser is: the one the rule picks for a session in no browser.
+      // That the session stays on the phone is said by the phone's own
+      // `current: true`, and by the hint, which does not say that an unnamed
+      // call goes to `default`.
       const chrome = entriesOf(after.json).find((candidate) => candidate.kind === 'chrome');
       assert.ok(chrome);
+      assert.equal(after.json.default, chrome.browser);
+      assert.notEqual(after.json.default, key);
       assert.equal(chrome.current, false);
-      assert.equal(chrome.default, false);
+      assert.equal(chrome.default, true);
+      assert.deepEqual(
+        entriesOf(after.json).filter((candidate) => candidate.default === true).map((candidate) => candidate.browser),
+        [after.json.default],
+      );
+      assert.equal(
+        after.json.hint,
+        `This session is on the phone "${key}", and a call that names no browser stays there. `
+          + 'A phone is never `default`. Pass a `browser` value from this list to open_tab, list_tabs or run_task to work elsewhere.',
+      );
 
       // Another session, in no browser, is still sent to the browser.
       const other = await (await hub.agent()).call('list_browsers');
@@ -995,7 +1008,57 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
     assert.equal(readFirst.origin, 'chrome-extension://abcdefghijklmnopabcdefghijklmnop');
   });
 
+  test('`default` is the route\'s browser when that is not a phone, and otherwise the browser the rule picks, never a phone', () => {
+    const entry = (key: string, kind: BrowserRosterEntry['kind'], since: number): BrowserRosterEntry => ({
+      key,
+      kind,
+      extensionId: null,
+      extensionVersion: null,
+      installInstanceId: null,
+      windows: 1,
+      authorized: true,
+      focusedAt: null,
+      connectedAt: since,
+      since,
+      ...(kind === 'android' ? { link: 'usb' as const } : {}),
+    });
+    const chromeA = entry('chrome-aaaaaaaa', 'chrome', 1);
+    const chromeB = entry('chrome-bbbbbbbb', 'chrome', 2);
+    const phone = entry('android-cccccccc', 'android', 0);
+
+    // No phone in the route: the route's own browser, as upstream lists it, and no hint of ours.
+    for (const [roster, current, configured] of [
+      [[chromeA, chromeB], 'chrome-bbbbbbbb', null],
+      [[chromeA, chromeB], null, null],
+      [[chromeA, chromeB], null, 'chrome-bbbbbbbb'],
+      [[chromeA, phone], 'chrome-aaaaaaaa', null],
+      [[chromeA, phone], null, null],
+    ] as Array<[BrowserRosterEntry[], string | null, string | null]>) {
+      const route = resolveBrowser({ roster, current, configured });
+      assert.equal(listedDefault(roster, route, configured), route.ok ? route.browser : null);
+      assert.equal(phoneSessionHint(roster, route), null);
+    }
+    assert.equal(listedDefault([chromeA], null, null), null);
+
+    // A session on the phone: the browser a session in no browser gets.
+    const onPhone = resolveBrowser({ roster: [chromeA, chromeB, phone], current: phone.key, configured: null });
+    assert.deepEqual(onPhone, { ok: true, browser: phone.key });
+    assert.equal(listedDefault([chromeA, chromeB, phone], onPhone, null), chromeA.key);
+    assert.equal(listedDefault([chromeA, chromeB, phone], onPhone, chromeB.key), chromeB.key);
+    assert.match(String(phoneSessionHint([chromeA, phone], onPhone)), /^This session is on the phone "android-cccccccc"/);
+    // With only the phone, or a phone the session was configured to start in: no default at all.
+    const alone = resolveBrowser({ roster: [phone], current: phone.key, configured: null });
+    assert.equal(listedDefault([phone], alone, null), null);
+    assert.equal(phoneSessionHint([phone], alone), null);
+    const configured = resolveBrowser({ roster: [chromeA, phone], current: null, configured: phone.key });
+    assert.equal(listedDefault([chromeA, phone], configured, phone.key), null);
+  });
+
   test('the list_browsers description says a phone is listed and how to choose it', () => {
+    // And that a phone is never `default`, while a session that named one stays on it.
+    assert.ok(LIST_BROWSERS_DESCRIPTION.includes(
+      'a phone is never the default; a session that named it stays on it, and its entry shows current: true',
+    ));
     assert.ok(LIST_BROWSERS_DESCRIPTION.includes('android'));
     assert.ok(LIST_BROWSERS_DESCRIPTION.includes('browser: "android"'));
     assert.ok(LIST_BROWSERS_DESCRIPTION.includes('otherDevices'));

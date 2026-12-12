@@ -12,7 +12,13 @@ import {
   type OtherBrowserProfile,
 } from '../browser-profiles.js';
 import { mapFSBError } from '../errors.js';
-import { otherPhoneDevices, phoneBrowserEntry, phoneOnlyRosterHint } from '../phone/browser-entry.js';
+import {
+  listedDefault,
+  otherPhoneDevices,
+  phoneBrowserEntry,
+  phoneOnlyRosterHint,
+  phoneSessionHint,
+} from '../phone/browser-entry.js';
 
 // One slow profile must not hold the whole list back for long: a browser that
 // has not answered by now is listed without its tabs.
@@ -27,7 +33,8 @@ export const LIST_BROWSERS_DESCRIPTION =
   + 'present when FSB can read them from the browser\'s own files on this machine, for Chrome, Edge, Brave and Chromium; its extension version; '
   + 'its regular window and tab counts and the front tab when it is outside Incognito. These details are null when the extension cannot confirm Incognito was excluded. '
   + '`otherProfiles` lists profiles that have FSB installed but are not connected, and why. '
-  + 'A paired Android phone is listed with kind `android`, and `browser: "android"` selects it; `otherDevices` lists paired phones that are away. '
+  + 'A paired Android phone is listed with kind `android`, and `browser: "android"` selects it; a phone is never the default; '
+  + 'a session that named it stays on it, and its entry shows current: true; `otherDevices` lists paired phones that are away. '
   + 'Call it before your first open_tab when the user names a browser or profile, or when the work belongs somewhere other than where you are. '
   + 'Then pass that `browser` value to open_tab, list_tabs or run_task: your later calls stay in that browser, and each agent chooses for itself, '
   + 'so several agents can work in different browsers and profiles at once. Read-only: it opens nothing and does not move you. '
@@ -214,7 +221,7 @@ export async function listBrowsers(
   const route = roster.length > 0
     ? resolveBrowser({ roster, current: place.current, configured: place.configured })
     : null;
-  const defaultBrowser = route?.ok ? route.browser : null;
+  const defaultBrowser = listedDefault(roster, route, place.configured);
   const current = place.current && roster.some((entry) => entry.key === place.current)
     ? place.current
     : null;
@@ -263,6 +270,9 @@ export async function listBrowsers(
     // This session is tied to a browser that is away. It is not moved for it.
     result.hint = `This session belongs to "${route.browser ?? 'a browser'}", which is not connected. `
       + 'Open it, or pass one of the browsers above to open_tab or list_tabs to work there instead.';
+  } else if (phoneSessionHint(roster, route)) {
+    // This session's unnamed calls go to a phone, which is never `default`.
+    result.hint = phoneSessionHint(roster, route);
   } else if (roster.length > 1) {
     result.hint = 'Pass a `browser` value from this list to open_tab, list_tabs or run_task to work there. '
       + 'A call that names none goes to `default`.';
