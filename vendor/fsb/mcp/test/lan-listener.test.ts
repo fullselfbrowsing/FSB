@@ -167,7 +167,8 @@ describe('lan listener', { concurrency: false }, () => {
     }]);
 
     const now = Date.now();
-    const payload = issuePairingToken({ now, dial: 'ws://127.0.0.1:9' });
+    // A Wi-Fi code: the listener takes no other, with TLS or, as here, without.
+    const payload = issuePairingToken({ now, dial: 'wss://127.0.0.1:9' });
     const hub = new WebSocketBridge({ port: 0, handshakeTimeoutMs: 4_000 });
     await hub.connect();
     const listener = new LanListener({ hub });
@@ -322,7 +323,7 @@ describe('lan listener', { concurrency: false }, () => {
       assert.equal(phoneEntry(hub), undefined);
       // The attempt did not spend the code. The phone on the cable can still use it.
       const { consumePairingToken } = await import('../src/phone/pair-qr.js');
-      assert.equal(consumePairingToken({ token: cable.token, now: Date.now() }).ok, true);
+      assert.equal(consumePairingToken({ token: cable.token, now: Date.now(), transport: 'hub' }).ok, true);
     } finally {
       stranger.ws.terminate();
       await listener.close();

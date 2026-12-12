@@ -11,8 +11,8 @@ import { WebSocketBridge } from '../src/bridge.js';
 import { browserKeyCandidates } from '../src/browser-routing.js';
 import { listLanAddresses, pickLanAddress, resolveLanAddress } from '../src/phone/lan-address.js';
 import { getLanIdentityPath } from '../src/phone/lan-identity.js';
-import { consumePairingToken, issuePairingToken, renderTerminal } from '../src/phone/pair-qr.js';
-import { phoneFile, storedCodes } from './phone-state.js';
+import { consumePairingToken, dialServedBy, issuePairingToken, renderTerminal } from '../src/phone/pair-qr.js';
+import { phoneFile, storedCodes, storedDevices } from './phone-state.js';
 
 const NOW = 1_700_000_000_000;
 const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
@@ -118,7 +118,7 @@ describe('pair qr', { concurrency: false }, () => {
       const spoken = `${logs.join('\n')}\n${errors.join('\n')}`;
       assert.equal(spoken.includes(payload.token), false);
 
-      const first = consumePairingToken({ token: payload.token, now: NOW + 1000 });
+      const first = consumePairingToken({ token: payload.token, now: NOW + 1000, transport: 'hub' });
       assert.equal(first.ok, true);
       if (!first.ok) return;
       assert.equal(first.expiresAt, NOW + 1000 + SIXTY_DAYS_MS);
@@ -131,18 +131,18 @@ describe('pair qr', { concurrency: false }, () => {
       const remaining = (bound.pairingTokens as Array<{ token: string }> | undefined) ?? [];
       assert.equal(remaining.some((entry) => entry.token === payload.token), false);
 
-      const replay = consumePairingToken({ token: payload.token, now: NOW + 1000 });
+      const replay = consumePairingToken({ token: payload.token, now: NOW + 1000, transport: 'hub' });
       assert.equal(replay.ok, false);
       const devicesAfterReplay = authFile().devices as unknown[];
       assert.equal(devicesAfterReplay.length, devices.length);
 
       const late = issuePairingToken({ now: NOW, dial: 'ws://127.0.0.1:7225' });
-      const atExpiry = consumePairingToken({ token: late.token, now: NOW + 60000 });
+      const atExpiry = consumePairingToken({ token: late.token, now: NOW + 60000, transport: 'hub' });
       assert.equal(atExpiry.ok, true);
       const expired = issuePairingToken({ now: NOW, dial: 'ws://127.0.0.1:7225' });
-      const tooLate = consumePairingToken({ token: expired.token, now: NOW + 60001 });
+      const tooLate = consumePairingToken({ token: expired.token, now: NOW + 60001, transport: 'hub' });
       assert.equal(tooLate.ok, false);
-      const unknown = consumePairingToken({ token: 'not-a-token', now: NOW });
+      const unknown = consumePairingToken({ token: 'not-a-token', now: NOW, transport: 'hub' });
       assert.equal(unknown.ok, false);
     } finally {
       console.log = origLog;
@@ -263,10 +263,10 @@ describe('pair qr', { concurrency: false }, () => {
 
     const usb = issuePairingToken({ now: NOW, dial: 'ws://127.0.0.1:7225' });
     assert.equal(Object.prototype.hasOwnProperty.call(usb, 'fp'), false);
-    assert.equal(consumePairingToken({ token: usb.token, now: NOW }).ok, true);
+    assert.equal(consumePairingToken({ token: usb.token, now: NOW, transport: 'hub' }).ok, true);
 
-    assert.equal(consumePairingToken({ token: payload.token, now: NOW + 1000 }).ok, true);
-    assert.equal(consumePairingToken({ token: payload.token, now: NOW + 1000 }).ok, false);
+    assert.equal(consumePairingToken({ token: payload.token, now: NOW + 1000, transport: 'wifi' }).ok, true);
+    assert.equal(consumePairingToken({ token: payload.token, now: NOW + 1000, transport: 'wifi' }).ok, false);
   });
 
   test('a code that does not fit the window is drawn at half height', async () => {
@@ -286,7 +286,7 @@ describe('pair qr', { concurrency: false }, () => {
     assert.ok(lines(fitted) + 6 <= 40);
     assert.equal(narrow, fitted);
     assert.equal(fitted.includes(payload.token), false);
-    consumePairingToken({ token: payload.token, now: NOW });
+    consumePairingToken({ token: payload.token, now: NOW, transport: 'wifi' });
   });
 
   test('the address for the code is the default route when private, then a physical interface', async () => {
@@ -343,16 +343,62 @@ describe('pair qr', { concurrency: false }, () => {
     assert.equal(await pickLanAddress({ defaultRoute: async () => '172.28.16.1', interfaces }), '192.168.1.23');
   });
 
-  test('a token is spent only on a transport that serves its dial', () => {
+  test('a token is spent only on the way in that serves its dial', () => {
     const cable = issuePairingToken({ now: NOW, dial: 'ws://127.0.0.1:7225' });
     const wifi = issuePairingToken({ now: NOW, dial: 'wss://192.168.1.23:7227', purpose: 'fsb-device-lan', fp: FINGERPRINT });
-    const overWifi = (dial: string): boolean => dial.startsWith('wss://');
-    // Refused, and left for the cable it was issued for.
-    assert.equal(consumePairingToken({ token: cable.token, now: NOW, acceptDial: overWifi }).ok, false);
-    assert.equal(storedTokens().some((entry) => entry.token === cable.token), true);
-    assert.equal(consumePairingToken({ token: cable.token, now: NOW }).ok, true);
-    assert.equal(consumePairingToken({ token: wifi.token, now: NOW, acceptDial: overWifi }).ok, true);
-    assert.equal(consumePairingToken({ token: wifi.token, now: NOW, acceptDial: overWifi }).ok, false);
+    const stored = (token: string): boolean => storedTokens().some((entry) => entry.token === token);
+    const pairedBefore = storedDevices().length;
+
+    // A cable code on the Wi-Fi listener: refused, and left for the cable it was issued for.
+    assert.equal(consumePairingToken({ token: cable.token, now: NOW, transport: 'wifi' }).ok, false);
+    assert.equal(stored(cable.token), true);
+    // A Wi-Fi code on the hub port or the cable listener: refused, and left for the Wi-Fi listener.
+    assert.equal(consumePairingToken({ token: wifi.token, now: NOW, transport: 'hub' }).ok, false);
+    assert.equal(consumePairingToken({ token: wifi.token, now: NOW, transport: 'cable' }).ok, false);
+    assert.equal(stored(wifi.token), true);
+
+    // A caller that does not say which way in it is, or names one that does
+    // not exist, is refused, and the code is left.
+    const loose = consumePairingToken as unknown as (input: Record<string, unknown>) => { ok: boolean };
+    for (const token of [cable.token, wifi.token]) {
+      assert.equal(loose({ token, now: NOW }).ok, false);
+      assert.equal(loose({ token, now: NOW, transport: 'lan' }).ok, false);
+      assert.equal(loose({ token, now: NOW, acceptDial: () => true }).ok, false);
+      assert.equal(stored(token), true);
+    }
+    assert.equal(storedDevices().length, pairedBefore, 'no refusal paired a phone');
+
+    assert.equal(consumePairingToken({ token: cable.token, now: NOW, transport: 'hub' }).ok, true);
+    assert.equal(consumePairingToken({ token: wifi.token, now: NOW, transport: 'wifi' }).ok, true);
+    assert.equal(consumePairingToken({ token: wifi.token, now: NOW, transport: 'wifi' }).ok, false);
+
+    // The cable listener serves a cable code as the hub port does.
+    const second = issuePairingToken({ now: NOW, dial: 'ws://127.0.0.1:7225' });
+    assert.equal(consumePairingToken({ token: second.token, now: NOW, transport: 'cable' }).ok, true);
+  });
+
+  test('a cable code is a dial of this computer\'s loopback and nothing else', () => {
+    for (const dial of ['ws://127.0.0.1:7225', 'ws://localhost:7225', 'ws://127.0.0.1:9', 'ws://127.0.0.1:7225/']) {
+      assert.equal(dialServedBy(dial, 'hub'), true, dial);
+      assert.equal(dialServedBy(dial, 'cable'), true, dial);
+      assert.equal(dialServedBy(dial, 'wifi'), false, dial);
+    }
+    for (const dial of ['wss://192.168.1.23:7227', 'wss://127.0.0.1:7227']) {
+      assert.equal(dialServedBy(dial, 'wifi'), true, dial);
+      assert.equal(dialServedBy(dial, 'hub'), false, dial);
+      assert.equal(dialServedBy(dial, 'cable'), false, dial);
+    }
+    // Neither kind: served by no way in.
+    for (const dial of [
+      'ws://192.168.1.23:7225', 'ws://127.0.0.1', 'ws://127.0.0.1:7225@192.168.1.23', 'ws://127.0.0.1.example:7225',
+      'ws://localhost.example:7225', 'http://127.0.0.1:7225', 'WS://127.0.0.1:7225', '', 'ws://127.0.0.1:7225/x',
+    ]) {
+      for (const transport of ['hub', 'cable', 'wifi'] as const) {
+        assert.equal(dialServedBy(dial, transport), false, `${dial} on ${transport}`);
+      }
+    }
+    assert.equal(dialServedBy('ws://127.0.0.1:7225', 'lan' as unknown as 'wifi'), false);
+    assert.equal(dialServedBy(undefined as unknown as string, 'hub'), false);
   });
 
   test('a caller-supplied host must be a private IPv4 address', async () => {

@@ -35,6 +35,32 @@ export type ConsumeResult =
   | { ok: true; deviceId: string; secret: string; expiresAt: number }
   | { ok: false };
 
+/**
+ * The ways a pairing code reaches this computer: the hub's own port, the
+ * cable listener, and the Wi-Fi listener. A code is good for the way in it
+ * was issued for and for no other.
+ */
+export type PairingTransport = 'hub' | 'cable' | 'wifi';
+
+// A cable code tells the phone to dial its own loopback, where adb reverse
+// answers. Nothing else is a cable code: not another host, and not a dial
+// with anything after the port.
+const CABLE_DIAL = /^ws:\/\/(?:127\.0\.0\.1|localhost):[0-9]{1,5}\/?$/;
+const WIFI_DIAL_PREFIX = 'wss://';
+
+/**
+ * Whether a code with this dial may be spent on this way in. A cable code is
+ * for the hub port and the cable listener, which are on loopback. A Wi-Fi code
+ * is for the Wi-Fi listener, which is the only one behind TLS and a pinned
+ * certificate. A way in this function does not know serves no code.
+ */
+export function dialServedBy(dial: string, transport: PairingTransport): boolean {
+  if (typeof dial !== 'string') return false;
+  if (transport === 'wifi') return dial.startsWith(WIFI_DIAL_PREFIX);
+  if (transport === 'hub' || transport === 'cable') return CABLE_DIAL.test(dial);
+  return false;
+}
+
 const consumedListeners = new Set<(token: string) => void>();
 
 /**
@@ -105,14 +131,18 @@ export function issuePairingToken(input: {
 export function consumePairingToken(input: {
   token: string;
   now: number;
-  /** Refuses a token whose dial this transport does not serve. The token is left unspent. */
-  acceptDial?: (dial: string) => boolean;
+  /**
+   * The way in the code was presented on. A code issued for another way in is
+   * refused and left unspent, so the phone it was issued for can still use
+   * it. There is no default: a caller that does not say is refused.
+   */
+  transport: PairingTransport;
 }): ConsumeResult {
   const tokens = loadTokens();
   const index = tokens.findIndex((entry) => entry.token === input.token);
   if (index === -1) return { ok: false };
   const entry = tokens[index];
-  if (input.acceptDial && !input.acceptDial(entry.dial)) return { ok: false };
+  if (!dialServedBy(entry.dial, input.transport)) return { ok: false };
   tokens.splice(index, 1);
   if (input.now > entry.exp) {
     persist(tokens);

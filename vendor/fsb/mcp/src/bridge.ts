@@ -2180,7 +2180,8 @@ export class WebSocketBridge {
     // browser session with it. The line names neither the code nor a device.
     let result: ReturnType<typeof consumePairingToken>;
     try {
-      result = consumePairingToken({ token, now: Date.now() });
+      // The hub port is a cable way in: a code issued for Wi-Fi is refused here and left unspent.
+      result = consumePairingToken({ token, now: Date.now(), transport: 'hub' });
     } catch {
       console.error(`[FSB Bridge ${this.instanceId}] Pairing could not be stored`);
       ws.close(1011, 'Pairing could not be stored');

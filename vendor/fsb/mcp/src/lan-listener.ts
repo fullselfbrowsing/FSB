@@ -45,7 +45,6 @@ export class LanListener {
   private waiting = new Set<WebSocket>();
   /** Every open TCP connection, including ones still in the TLS handshake. */
   private connections = new Set<Socket>();
-  private secure = false;
 
   constructor(options: ListenerOptions = {}) {
     this.hub = options.hub ?? null;
@@ -75,7 +74,6 @@ export class LanListener {
       : createServer(notFound);
     httpServer.maxConnections = MAX_CONNECTIONS;
     httpServer.headersTimeout = HANDSHAKE_TIMEOUT_MS;
-    this.secure = Boolean(options.tls);
     const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
     // Fires for the TCP socket, before any TLS handshake or HTTP parsing.
     httpServer.on('connection', (socket: Socket) => {
@@ -232,8 +230,9 @@ export class LanListener {
           token: body.token,
           now: Date.now(),
           // A cable code is for the loopback hub. Someone who saw it on a screen
-          // must not be able to redeem it from the network.
-          acceptDial: this.secure ? (dial) => dial.startsWith('wss://') : undefined,
+          // must not be able to redeem it from the network. This holds whether
+          // or not this listener was started with TLS.
+          transport: 'wifi',
         });
       } catch {
         console.error('[FSB MCP] Pairing could not be stored');

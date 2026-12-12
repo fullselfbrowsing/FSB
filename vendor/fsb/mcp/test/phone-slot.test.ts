@@ -70,6 +70,15 @@ function authFrame(record: Pick<DeviceRecord, 'deviceId' | 'secret'>): Frame {
   };
 }
 
+/**
+ * The dial of a Wi-Fi code for a listener these tests reach at a ws:// URL.
+ * The tests start the listener with no TLS, on loopback, and dial it in the
+ * clear. The Wi-Fi listener takes a Wi-Fi code only, whose dial is wss://.
+ */
+function wifiDial(url: string): string {
+  return url.replace(/^ws:/, 'wss:');
+}
+
 /** The frame the app sends first when it pairs with a scanned code. */
 function pairFrame(token: string): Frame {
   return { id: 'pair', type: 'device:pair', payload: { token } };
@@ -467,7 +476,7 @@ describe('phone slot entry', { concurrency: false }, () => {
       assert.deepEqual(hub.bridge.browserRoster, []);
       assert.equal(hub.bridge.topology.relayCount, 0);
       // The code was not spent by a socket that named a device.
-      assert.equal(consumePairingToken({ token: live.token, now: Date.now() }).ok, true);
+      assert.equal(consumePairingToken({ token: live.token, now: Date.now(), transport: 'hub' }).ok, true);
     });
   });
 
@@ -651,7 +660,7 @@ describe('phone slot entry', { concurrency: false }, () => {
       await listener.start({ host: '127.0.0.1', port: 0 });
       try {
         const url = `ws://127.0.0.1:${listener.listeningPort()}`;
-        const issued = issuePairingToken({ now: Date.now(), dial: url });
+        const issued = issuePairingToken({ now: Date.now(), dial: wifiDial(url) });
         const pairingSocket = new WebSocket(url);
         hub.track(pairingSocket);
         const pairing = new Peer(pairingSocket);
@@ -678,6 +687,59 @@ describe('phone slot entry', { concurrency: false }, () => {
         assert.equal(hub.phones()[0].link, 'wifi');
         assert.equal(authed.socket.readyState, WebSocket.OPEN);
         assert.deepEqual(authed.frames, []);
+      } finally {
+        await listener.close();
+      }
+    });
+  });
+
+  test('a code is good for one way in: the hub port refuses a Wi-Fi code, a listener refuses a cable code, and both are left unspent', async () => {
+    seed();
+    await withHub(async (hub) => {
+      // No TLS, on loopback: the case in which the listener used to take any code.
+      const listener = new LanListener({ hub: hub.bridge });
+      await listener.start({ host: '127.0.0.1', port: 0 });
+      try {
+        const url = `ws://127.0.0.1:${listener.listeningPort()}`;
+        const dialListener = (): Peer => {
+          const socket = new WebSocket(url);
+          hub.track(socket);
+          return new Peer(socket);
+        };
+        const wifiCode = issuePairingToken({
+          now: Date.now(),
+          dial: 'wss://192.168.1.23:7227',
+          purpose: 'fsb-device-lan',
+          fp: 'f'.repeat(43),
+        });
+        const cableCode = issuePairingToken({ now: Date.now(), dial: `ws://127.0.0.1:${hub.port}` });
+
+        // Each on the wrong way in.
+        for (const [pairing, code] of [[hub.dial(null), wifiCode], [dialListener(), cableCode]] as const) {
+          assert.equal(await pairing.opened, true);
+          pairing.send(pairFrame(code.token));
+          assert.equal((await pairing.whenClosed()).code, 1008);
+          assert.deepEqual(pairing.frames, [], 'nothing was sent to it');
+        }
+        assert.deepEqual(hub.phones(), []);
+        assert.deepEqual(storedDevices(), [], 'no binding was made');
+        assert.deepEqual(
+          storedCodes().map((entry) => entry.token).sort(),
+          [wifiCode.token, cableCode.token].sort(),
+          'neither code was spent',
+        );
+
+        // Each on the way in it was issued for.
+        const cabled = hub.dial(null);
+        assert.equal(await cabled.opened, true);
+        cabled.send(pairFrame(cableCode.token));
+        await cabled.take((frame) => frame.type === 'device:paired');
+        const overWifi = dialListener();
+        assert.equal(await overWifi.opened, true);
+        overWifi.send(pairFrame(wifiCode.token));
+        await overWifi.take((frame) => frame.type === 'device:paired');
+        assert.deepEqual(hub.phones().map((entry) => entry.link).sort(), ['usb', 'wifi']);
+        assert.deepEqual(storedCodes(), []);
       } finally {
         await listener.close();
       }
@@ -826,7 +888,7 @@ describe('phone slot entry', { concurrency: false }, () => {
       assert.equal(hub.phones().length, MAX_SLOTS);
       assert.equal(back.socket.readyState, WebSocket.OPEN);
 
-      assert.equal(consumePairingToken({ token: issued.token, now: Date.now() }).ok, true);
+      assert.equal(consumePairingToken({ token: issued.token, now: Date.now(), transport: 'hub' }).ok, true);
     });
   });
 
@@ -868,7 +930,7 @@ describe('phone slot entry', { concurrency: false }, () => {
       assert.equal(extension.socket.readyState, WebSocket.OPEN);
       assert.deepEqual(hub.bridge.refusedBrowsers, []);
 
-      assert.equal(consumePairingToken({ token: issued.token, now: Date.now() }).ok, true);
+      assert.equal(consumePairingToken({ token: issued.token, now: Date.now(), transport: 'hub' }).ok, true);
     });
   });
 
@@ -890,7 +952,7 @@ describe('phone slot entry', { concurrency: false }, () => {
           hub.track(socket);
           return new Peer(socket);
         };
-        const issued = issuePairingToken({ now: Date.now(), dial: url });
+        const issued = issuePairingToken({ now: Date.now(), dial: wifiDial(url) });
         const pairing = dialListener();
         assert.equal(await pairing.opened, true);
         pairing.send(pairFrame(issued.token));
@@ -937,7 +999,7 @@ describe('phone slot entry', { concurrency: false }, () => {
       try {
         const url = `ws://127.0.0.1:${listener.listeningPort()}`;
         const pairWith = async (): Promise<Peer> => {
-          const issued = issuePairingToken({ now: Date.now(), dial: url });
+          const issued = issuePairingToken({ now: Date.now(), dial: wifiDial(url) });
           const socket = new WebSocket(url);
           hub.track(socket);
           const pairing = new Peer(socket);
@@ -1048,7 +1110,7 @@ describe('phone slot entry', { concurrency: false }, () => {
           return new Peer(socket);
         };
         const cableCode = issuePairingToken({ now: Date.now(), dial: `ws://127.0.0.1:${hub.port}` });
-        const wifiCode = issuePairingToken({ now: Date.now(), dial: url });
+        const wifiCode = issuePairingToken({ now: Date.now(), dial: wifiDial(url) });
 
         const restoreWrites = failPhoneFileWrites();
         console.error = (...parts: unknown[]): void => void logged.push(parts.map(String).join(' '));

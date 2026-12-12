@@ -87,7 +87,11 @@ function cableCode(): PairingPayload {
 
 /** Takes a code out of the pairing file and out of this process, so it is not live in a later test. */
 function retire(...codes: PairingPayload[]): void {
-  for (const code of codes) consumePairingToken({ token: code.token, now: code.exp + 1 });
+  for (const code of codes) {
+    // Presented where it was issued for, after it ran out: it is spent and pairs nothing.
+    const transport = code.dial.startsWith('wss://') ? 'wifi' : 'hub';
+    consumePairingToken({ token: code.token, now: code.exp + 1, transport });
+  }
 }
 
 /** A controller on a port the system picks, with its lines kept, closed when the test is done. */

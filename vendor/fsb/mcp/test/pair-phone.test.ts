@@ -338,12 +338,12 @@ describe('pair_phone', { concurrency: false }, () => {
     const { token } = codeFor(info);
     assert.ok(existsSync(info.path));
 
-    const first = consumePairingToken({ token, now: made.clock.value + 1_000 });
+    const first = consumePairingToken({ token, now: made.clock.value + 1_000, transport: 'hub' });
     assert.equal(first.ok, true, 'the code pairs a phone');
     assert.equal(existsSync(info.path), false, 'the image is gone straight after');
     assert.equal(made.timers[0].cancelled, true, 'and its timer with it');
 
-    const second = consumePairingToken({ token, now: made.clock.value + 2_000 });
+    const second = consumePairingToken({ token, now: made.clock.value + 2_000, transport: 'hub' });
     assert.equal(second.ok, false, 'the code does not work twice');
   });
 
@@ -359,7 +359,7 @@ describe('pair_phone', { concurrency: false }, () => {
     made.clock.value = info.expiresAt + 1_000;
     made.timers[0].run();
     assert.equal(existsSync(info.path), false, 'the image is gone');
-    assert.equal(consumePairingToken({ token, now: made.clock.value }).ok, false, 'and the code no longer pairs');
+    assert.equal(consumePairingToken({ token, now: made.clock.value, transport: 'hub' }).ok, false, 'and the code no longer pairs');
   });
 
   test('with no timer handed in, the image still goes a second after the code runs out', async () => {
@@ -394,11 +394,11 @@ describe('pair_phone', { concurrency: false }, () => {
     assert.deepEqual(images(), [basename(secondInfo.path)], 'one image is on disk');
     assert.equal(storedCodes().some((entry) => entry.token === firstToken), false, 'the first code is no longer stored');
     assert.equal(
-      consumePairingToken({ token: firstToken, now: first.clock.value + 1_000 }).ok,
+      consumePairingToken({ token: firstToken, now: first.clock.value + 1_000, transport: 'hub' }).ok,
       false,
       'the first code is refused inside its 60 seconds',
     );
-    assert.equal(consumePairingToken({ token: secondToken, now: second.clock.value + 1_000 }).ok, true);
+    assert.equal(consumePairingToken({ token: secondToken, now: second.clock.value + 1_000, transport: 'hub' }).ok, true);
   });
 
   test('two calls that arrive together leave one code live', async () => {
@@ -639,7 +639,7 @@ describe('pair_phone', { concurrency: false }, () => {
   test('nothing a paired phone holds is in the result', async () => {
     // A phone is paired first, so there is a stored secret to look for.
     const earlier = issuePairingToken({ now: epoch, dial: 'ws://127.0.0.1:7225' });
-    assert.equal(consumePairingToken({ token: earlier.token, now: epoch + 1 }).ok, true);
+    assert.equal(consumePairingToken({ token: earlier.token, now: epoch + 1, transport: 'hub' }).ok, true);
     const devices = storedDevices();
     assert.ok(devices.length > 0, 'a phone is paired');
 
@@ -871,7 +871,7 @@ describe('what pair_phone needs from the pairing codes', { concurrency: false },
 
     voidPairingToken(payload.token);
     assert.equal(storedCodes().some((entry) => entry.token === payload.token), false);
-    assert.equal(consumePairingToken({ token: payload.token, now: epoch + 1 }).ok, false);
+    assert.equal(consumePairingToken({ token: payload.token, now: epoch + 1, transport: 'hub' }).ok, false);
   });
 
   test('cancelling a code that is not stored writes nothing', () => {
@@ -887,8 +887,8 @@ describe('what pair_phone needs from the pairing codes', { concurrency: false },
     const kept = issuePairingToken({ now: epoch, dial: 'ws://127.0.0.1:7225' });
     const cancelled = issuePairingToken({ now: epoch, dial: 'ws://127.0.0.1:7225' });
     voidPairingToken(cancelled.token);
-    assert.equal(consumePairingToken({ token: cancelled.token, now: epoch + 1 }).ok, false);
-    assert.equal(consumePairingToken({ token: kept.token, now: epoch + 1 }).ok, true);
+    assert.equal(consumePairingToken({ token: cancelled.token, now: epoch + 1, transport: 'hub' }).ok, false);
+    assert.equal(consumePairingToken({ token: kept.token, now: epoch + 1, transport: 'hub' }).ok, true);
   });
 
   test('a listener hears of a code when it is spent here, and only then', () => {
@@ -899,18 +899,15 @@ describe('what pair_phone needs from the pairing codes', { concurrency: false },
       const late = issuePairingToken({ now: epoch, dial: 'ws://127.0.0.1:7225' });
       const wifi = issuePairingToken({ now: epoch, dial: 'wss://192.168.1.23:7227', purpose: 'fsb-device-lan', fp: 'fingerprint' });
 
-      // A code this machine never issued, and one offered to the wrong transport, are not spent.
-      assert.equal(consumePairingToken({ token: 'not-a-code-this-machine-issued', now: epoch + 1 }).ok, false);
-      assert.equal(
-        consumePairingToken({ token: wifi.token, now: epoch + 1, acceptDial: (dial) => dial.startsWith('ws://') }).ok,
-        false,
-      );
+      // A code this machine never issued, and one offered on the wrong way in, are not spent.
+      assert.equal(consumePairingToken({ token: 'not-a-code-this-machine-issued', now: epoch + 1, transport: 'hub' }).ok, false);
+      assert.equal(consumePairingToken({ token: wifi.token, now: epoch + 1, transport: 'hub' }).ok, false);
       assert.deepEqual(heard, []);
 
-      assert.equal(consumePairingToken({ token: used.token, now: epoch + 1 }).ok, true);
+      assert.equal(consumePairingToken({ token: used.token, now: epoch + 1, transport: 'hub' }).ok, true);
       assert.deepEqual(heard, [used.token], 'a code that paired a phone');
 
-      assert.equal(consumePairingToken({ token: late.token, now: late.exp + 1 }).ok, false);
+      assert.equal(consumePairingToken({ token: late.token, now: late.exp + 1, transport: 'hub' }).ok, false);
       assert.deepEqual(heard, [used.token, late.token], 'and one that was tried after it ran out');
 
       // Cancelling is not spending.
@@ -919,7 +916,7 @@ describe('what pair_phone needs from the pairing codes', { concurrency: false },
 
       stop();
       const after = issuePairingToken({ now: epoch, dial: 'ws://127.0.0.1:7225' });
-      assert.equal(consumePairingToken({ token: after.token, now: epoch + 1 }).ok, true);
+      assert.equal(consumePairingToken({ token: after.token, now: epoch + 1, transport: 'hub' }).ok, true);
       assert.deepEqual(heard, [used.token, late.token], 'nothing after the listener is taken off');
     } finally {
       stop();
@@ -932,9 +929,9 @@ describe('what pair_phone needs from the pairing codes', { concurrency: false },
     });
     try {
       const payload = issuePairingToken({ now: epoch, dial: 'ws://127.0.0.1:7225' });
-      const result = consumePairingToken({ token: payload.token, now: epoch + 1 });
+      const result = consumePairingToken({ token: payload.token, now: epoch + 1, transport: 'hub' });
       assert.equal(result.ok, true);
-      assert.equal(consumePairingToken({ token: payload.token, now: epoch + 2 }).ok, false);
+      assert.equal(consumePairingToken({ token: payload.token, now: epoch + 2, transport: 'hub' }).ok, false);
     } finally {
       stop();
     }
@@ -962,7 +959,7 @@ describe('what pair_phone needs from the pairing codes', { concurrency: false },
     rmSync(phoneFilePath(), { force: true });
     voidPairingToken(payload.token);
     assert.equal(existsSync(phoneFilePath()), false, 'nothing was written');
-    assert.equal(consumePairingToken({ token: payload.token, now: epoch + 1 }).ok, false);
+    assert.equal(consumePairingToken({ token: payload.token, now: epoch + 1, transport: 'hub' }).ok, false);
     assert.equal(existsSync(phoneFilePath()), false);
   });
 });

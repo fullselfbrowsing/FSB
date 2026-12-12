@@ -189,7 +189,8 @@ describe('a frame that breaks the protocol', { concurrency: false }, () => {
       assert.equal(await ended, true);
       assert.deepEqual(phoneKeys(hub), []);
 
-      const paired = await pair(`ws://127.0.0.1:${port}`, `ws://127.0.0.1:${port}`);
+      // The listener was started without TLS and is dialled in the clear. The code is a Wi-Fi code all the same.
+      const paired = await pair(`ws://127.0.0.1:${port}`, `wss://127.0.0.1:${port}`);
       phone = paired.ws;
       assert.equal(await until(() => phoneKeys(hub).includes(paired.deviceId)), true);
     } finally {
