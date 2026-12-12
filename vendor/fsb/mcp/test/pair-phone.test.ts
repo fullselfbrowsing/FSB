@@ -63,7 +63,10 @@ import { phoneFilePath, seedPhoneState, storedCodes, storedDevices } from './pho
 const require = createRequire(import.meta.url);
 const QRCode = require('qrcode') as {
   toBuffer: (text: string, options: { type: 'png' }) => Promise<Buffer>;
-  toString: (text: string, options: { type: 'terminal'; small?: boolean }) => Promise<string>;
+  toString: (
+    text: string,
+    options: { type: 'terminal'; small?: boolean } | { type: 'utf8'; errorCorrectionLevel?: 'M' },
+  ) => Promise<string>;
 };
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -345,12 +348,40 @@ describe('pair_phone', { concurrency: false }, () => {
     assert.equal(codeFor(info).dial, 'ws://127.0.0.1:7225');
 
     // The image and the text carry what pair --phone --usb prints: the same
-    // payload, and the text is the half-height rendering.
+    // payload. The text is the block-character rendering, not either terminal one.
     const payload = payloadFor(info, { purpose: 'fsb-device-pair' });
     assert.deepEqual(png, await QRCode.toBuffer(pairingQrText(payload), { type: 'png' }));
-    assert.equal(qr, await QRCode.toString(pairingQrText(payload), { type: 'terminal', small: true }));
+    assert.equal(qr, await QRCode.toString(pairingQrText(payload), { type: 'utf8', errorCorrectionLevel: 'M' }));
+    assert.notEqual(qr, await QRCode.toString(pairingQrText(payload), { type: 'terminal', small: true }));
     assert.notEqual(qr, await QRCode.toString(pairingQrText(payload), { type: 'terminal' }));
   });
+
+  for (const mode of ['usb', 'wifi'] as const) {
+    test(`the ${mode} text code holds no escape or other control byte, only line feeds`, async () => {
+      const made = mode === 'usb' ? rig() : wifiRig();
+      const result = await pairPhone({ mode }, made.deps);
+      assert.equal(result.isError, undefined);
+      assert.equal(infoOf(result).mode, mode);
+
+      const block = result.content[2] as { type: string; text: string };
+      assert.equal(block.type, 'text');
+      const bytes = Buffer.from(block.text, 'utf8');
+      assert.equal(bytes.filter((byte) => byte === 0x1b).length, 0, 'no ESC byte');
+      const control = [...bytes].filter((byte) => (byte < 0x20 && byte !== 0x0a) || byte === 0x7f);
+      assert.deepEqual(control, [], 'no byte below 0x20 other than a line feed, and no DEL');
+      assert.ok(!block.text.includes('['), 'no bracket run a stripped colour code would leave');
+
+      // It is still a code: rows of equal width made only of the four block characters.
+      const rows = block.text.split('\n');
+      assert.ok(rows.length > 10, 'more than ten rows');
+      const width = [...rows[0]].length;
+      assert.ok(width > 20, 'each row is wider than twenty characters');
+      for (const row of rows) {
+        assert.equal([...row].length, width, 'every row is the same width');
+        assert.match(row, /^[ ▀▄█]+$/, 'only spaces and the upper, lower and full blocks');
+      }
+    });
+  }
 
   test('the image is saved where only its owner can read it, under a name that says nothing', async () => {
     const made = rig();
@@ -478,7 +509,7 @@ describe('pair_phone', { concurrency: false }, () => {
     assert.deepEqual(imageOf(result), await QRCode.toBuffer(pairingQrText(payload), { type: 'png' }));
     assert.equal(
       (result.content[2] as { text: string }).text,
-      await QRCode.toString(pairingQrText(payload), { type: 'terminal', small: true }),
+      await QRCode.toString(pairingQrText(payload), { type: 'utf8', errorCorrectionLevel: 'M' }),
     );
   });
 

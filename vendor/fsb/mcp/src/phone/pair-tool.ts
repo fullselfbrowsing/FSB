@@ -16,7 +16,6 @@ import {
   issuePairingToken,
   onPairingTokenConsumed,
   pairingQrText,
-  renderTerminal,
   voidPairingToken,
   type PairingPayload,
 } from './pair-qr.js';
@@ -24,6 +23,7 @@ import {
 const require = createRequire(import.meta.url);
 const QRCode = require('qrcode') as {
   toBuffer: (text: string, options: { type: 'png' }) => Promise<Buffer>;
+  toString: (text: string, options: { type: 'utf8'; errorCorrectionLevel: 'M' }) => Promise<string>;
 };
 
 const PAIRING_DIRECTORY_MODE = 0o700;
@@ -378,8 +378,11 @@ async function issueCode(
   let path: string;
   try {
     png = await QRCode.toBuffer(pairingQrText(payload), { type: 'png' });
-    // A window one row tall never fits the full-size code, so this is the half-height rendering.
-    text = await renderTerminal(payload, { rows: 1 });
+    // The text code is for a client that shows no image, so it is plain block
+    // characters: the terminal rendering paints with colour codes, which a chat
+    // window prints as bracket runs or strips, and neither can be scanned.
+    // pair --phone in a terminal keeps the terminal rendering.
+    text = await QRCode.toString(pairingQrText(payload), { type: 'utf8', errorCorrectionLevel: 'M' });
     path = saveImage(directory, png);
   } catch {
     try {

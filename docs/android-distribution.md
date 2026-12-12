@@ -80,7 +80,7 @@ It returns three blocks:
 
 - The QR as a PNG image.
 - A JSON text block with `expiresAt`, `mode`, `address`, and `path`. `path` is the same PNG saved on this computer under `~/.fsb/pairing`. The directory is mode 0700 and the file is mode 0600. The file is deleted when the code is used through this process or when it runs out.
-- The QR as text, for a client that shows no image. It is the terminal rendering and carries terminal colour codes, so a client may show it as characters.
+- The QR as text, for a client that shows no image. It is drawn with Unicode block characters and holds no colour codes or other control characters, only line breaks. Dark modules are the drawn blocks, so it scans as printed in a window with a light background. `fsb-mcp-server pair --phone` in a terminal keeps the terminal rendering.
 
 The code works once and lasts 60 seconds. One code issued from chat is live at a time: a second call cancels the first and removes its image. The phone still asks its owner to choose **Allow pairing**. The long-lived secret the phone receives when it pairs is in no tool result.
 
