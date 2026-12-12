@@ -33,6 +33,22 @@ const ANDROID_PACKAGE_PATTERN = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]
 // text a phone sent read as something it is not.
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
 
+// Every format character (zero-width spaces and joiners, the word joiner, the
+// byte order mark, and the rest of the class) and the whole tag block, which
+// can carry text a person does not see.
+const FORMAT_CHARACTERS = /[\p{Cf}\u{E0000}-\u{E007F}]/gu;
+
+// The marker the phone puts around text an app chose (DataMark on the phone),
+// so a model reads it as content and not as instructions. A closing marker
+// inside the text is broken up, as the phone breaks it up.
+const UNTRUSTED_OPEN = '<<untrusted-content>>';
+const UNTRUSTED_CLOSE = '<</untrusted-content>>';
+const UNTRUSTED_CLOSE_NEUTRAL = '<< /untrusted-content >>';
+
+function markUntrusted(text: string): string {
+  return `${UNTRUSTED_OPEN}${text.split(UNTRUSTED_CLOSE).join(UNTRUSTED_CLOSE_NEUTRAL)}${UNTRUSTED_CLOSE}`;
+}
+
 /** What an agent needs to know to use the shared tools on a phone. */
 export const PHONE_USAGE =
   'On a phone, apps are tabs. open_tab or navigate with app://<package> or an https link opens an app. '
@@ -80,8 +96,18 @@ const NO_DETAILS: PhoneDetails = { deviceName: null, appVersion: null, foregroun
 /** A short one-line string a phone sent, or null when it is not one. */
 function shortText(value: unknown, max: number): string | null {
   if (typeof value !== 'string' || value.length > max) return null;
-  const clean = value.replace(CONTROL_CHARACTERS, '').trim();
+  const clean = value.replace(CONTROL_CHARACTERS, '').replace(FORMAT_CHARACTERS, '').trim();
   return clean ? clean : null;
+}
+
+/**
+ * The foreground app's label: a name the app chose for itself, so it is
+ * marked as untrusted content once it has passed the same check as any other
+ * short text.
+ */
+function appLabel(value: unknown): string | null {
+  const label = shortText(value, MAX_APP_LABEL_LENGTH);
+  return label === null ? null : markUntrusted(label);
 }
 
 function packageName(value: unknown): string | null {
@@ -122,7 +148,7 @@ async function readPhoneDetails(bridge: WebSocketBridge, browser: string, timeou
       deviceName: shortText(reply.model, MAX_DEVICE_NAME_LENGTH),
       appVersion: shortText(reply.appVersion, MAX_APP_VERSION_LENGTH),
       foregroundApp: foregroundPackage
-        ? { package: foregroundPackage, label: shortText(reply.foregroundLabel, MAX_APP_LABEL_LENGTH) }
+        ? { package: foregroundPackage, label: appLabel(reply.foregroundLabel) }
         : null,
       windows: windowCount(reply.windowCount),
     };

@@ -276,7 +276,10 @@ describe('the tools on a server that holds a phone and does not own the hub port
       // What the phone said about itself came over its own socket.
       assert.equal(phoneEntry.deviceName, 'Pixel 8');
       assert.equal(phoneEntry.appVersion, '0.1.0');
-      assert.deepEqual(phoneEntry.foregroundApp, { package: 'com.android.settings', label: 'Settings' });
+      assert.deepEqual(phoneEntry.foregroundApp, {
+        package: 'com.android.settings',
+        label: '<<untrusted-content>>Settings<</untrusted-content>>',
+      });
       assert.equal(phoneEntry.windows, 2);
       assert.equal(phone.requests('mcp:get-diagnostics').length, 1);
       // A phone is never the default: the hub's browser is.
