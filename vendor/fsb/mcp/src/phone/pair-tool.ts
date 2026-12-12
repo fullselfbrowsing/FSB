@@ -185,7 +185,17 @@ function prepareDirectory(): string {
 function saveImage(directory: string, png: Buffer): string {
   const path = join(directory, `pair-${randomBytes(8).toString('hex')}.png`);
   writeFileSync(path, png, { flag: 'wx', mode: PAIRING_IMAGE_MODE });
-  chmodSync(path, PAIRING_IMAGE_MODE);
+  try {
+    chmodSync(path, PAIRING_IMAGE_MODE);
+  } catch (error) {
+    // An image whose mode could not be set is not left for the sweep to find.
+    try {
+      unlinkSync(path);
+    } catch {
+      // The sweep removes it within two minutes.
+    }
+    throw error;
+  }
   return path;
 }
 
@@ -395,12 +405,15 @@ async function issueCode(
     text = await QRCode.toString(pairingQrText(payload), { type: 'utf8', errorCorrectionLevel: 'M' });
     path = saveImage(directory, png);
   } catch {
+    let cancelled = true;
     try {
       voidPairingToken(payload.token);
     } catch {
-      // The code runs out on its own within a minute.
+      cancelled = false;
     }
-    return refusal('The pairing image could not be made or saved under ~/.fsb/pairing. The code was cancelled.');
+    return refusal(cancelled
+      ? 'The pairing image could not be made or saved under ~/.fsb/pairing. The code was cancelled.'
+      : 'The pairing image could not be made or saved under ~/.fsb/pairing. The code could not be cancelled, and runs out within a minute.');
   }
 
   const token = payload.token;

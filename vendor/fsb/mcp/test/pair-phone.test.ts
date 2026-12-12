@@ -1,7 +1,7 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import {
+import fs, {
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -13,7 +13,7 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
-import { createRequire } from 'node:module';
+import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { describe, mock, test } from 'node:test';
@@ -1035,6 +1035,49 @@ describe('pair_phone', { concurrency: false }, () => {
     const info = infoOf(await pairPhone({}, rig().deps));
     assert.ok(existsSync(info.path));
     assert.equal(statSync(pairingDirectory()).mode & 0o777, 0o700);
+  });
+
+  test('an image whose mode cannot be set is removed, and the result says whether the code was cancelled', async () => {
+    const lock = join(dirname(phoneFilePath()), 'phone-auth.lock');
+    for (const voidFails of [false, true]) {
+      const before = storedCodes().map((entry) => entry.token);
+      const realChmod = fs.chmodSync;
+      let failed = 0;
+      fs.chmodSync = ((path: fs.PathLike, mode: fs.Mode): void => {
+        if (typeof path === 'string' && dirname(path) === pairingDirectory() && IMAGE_NAME.test(basename(path))) {
+          failed += 1;
+          // Another process holds the pairing file now, so the code cannot be cancelled.
+          if (voidFails) writeFileSync(lock, '', { mode: 0o600 });
+          throw Object.assign(new Error('EPERM: operation not permitted, chmod'), { code: 'EPERM' });
+        }
+        realChmod(path, mode);
+      }) as typeof fs.chmodSync;
+      syncBuiltinESMExports();
+      let text: string;
+      const made = rig();
+      try {
+        text = refusalOf(await pairPhone({}, made.deps));
+      } finally {
+        fs.chmodSync = realChmod;
+        syncBuiltinESMExports();
+        rmSync(lock, { force: true });
+      }
+      assert.equal(failed, 1);
+      assert.deepEqual(images(), [], 'the image whose mode could not be set is gone');
+      assert.equal(made.timers.length, 0);
+      const added = storedCodes().map((entry) => entry.token).filter((token) => !before.includes(token));
+      if (voidFails) {
+        assert.equal(
+          text,
+          'The pairing image could not be made or saved under ~/.fsb/pairing. The code could not be cancelled, and runs out within a minute.',
+        );
+        assert.equal(added.length, 1, 'the code is still stored, as the result says');
+        voidPairingToken(added[0]);
+      } else {
+        assert.equal(text, 'The pairing image could not be made or saved under ~/.fsb/pairing. The code was cancelled.');
+        assert.deepEqual(added, [], 'the code was cancelled, as the result says');
+      }
+    }
   });
 
   test('the image does not outlive its process, and the timer does not hold the process open', async () => {
