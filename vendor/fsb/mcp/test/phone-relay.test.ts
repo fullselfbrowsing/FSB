@@ -1434,6 +1434,56 @@ describe('a phone this process holds itself, in every mode', { concurrency: fals
     });
   });
 
+  test('a hub handing over its port ends the drain at once when only a phone on its listener is left, unless a relay still waits on that phone', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      type Handoff = { successorId: string; socket: unknown; phase: string; timer: unknown; drainDeadline: number | null };
+      const draining = (): Handoff => ({
+        successorId: 'successor',
+        socket: null,
+        phase: 'draining',
+        timer: null,
+        drainDeadline: Date.now() + 60_000,
+      });
+      const inner = (bridge: WebSocketBridge) => bridge as unknown as {
+        hubHandoff: Handoff | null;
+        _advanceHubHandoff(handoff: Handoff): void;
+      };
+      const key = keyFor(record);
+
+      // A relay's call to the phone is in flight: the drain waits for it, and ends once it is answered.
+      const hub = await stage.hub({ ...QUICK, hubHandoffPollMs: 20, hubHandoffDrainMs: 60_000 });
+      const wifi = await stage.wifiPhone(hub, record);
+      const relay = await stage.relayOf(hub, QUICK);
+      const fromRelay = ask(relay, 'mcp:get-dom', key, 5_000);
+      const askedByRelay = await wifi.take((frame) => frame.type === 'mcp:get-dom');
+      const waiting = draining();
+      inner(hub).hubHandoff = waiting;
+      inner(hub)._advanceHubHandoff(waiting);
+      assert.equal(hub.currentMode, 'hub');
+      assert.equal(inner(hub).hubHandoff, waiting);
+      wifi.send({ id: askedByRelay.id, type: 'mcp:result', payload: { success: true, snapshot: 'for-the-relay' } });
+      assert.deepEqual(await fromRelay, { success: true, snapshot: 'for-the-relay' });
+      assert.equal(await until(() => inner(hub).hubHandoff === null && hub.currentMode !== 'hub'), true);
+      assert.deepEqual(listing(hub), [[key, 'android', 'wifi']]);
+
+      // A call of the hub's own to the phone does not hold the drain: it ends in the same turn, and the call goes on.
+      assert.equal(await until(() => hub.currentMode === 'hub'), true);
+      const own = ask(hub, 'mcp:get-dom', key, 5_000);
+      const asked = await wifi.take((frame) => frame.type === 'mcp:get-dom');
+      const next = draining();
+      inner(hub).hubHandoff = next;
+      inner(hub)._advanceHubHandoff(next);
+      assert.equal(inner(hub).hubHandoff, null);
+      assert.notEqual(hub.currentMode, 'hub');
+      assert.deepEqual(listing(hub), [[key, 'android', 'wifi']]);
+      wifi.send({ id: asked.id, type: 'mcp:result', payload: { success: true, snapshot: 'across-the-handover' } });
+      assert.deepEqual(await own, { success: true, snapshot: 'across-the-handover' });
+      assert.equal(wifi.socket.readyState, WebSocket.OPEN);
+    });
+  });
+
   test('a relay with a phone on its listener promotes to hub when its hub goes, and with no extension still lists and reaches the phone', async () => {
     const record = device();
     seed([record]);

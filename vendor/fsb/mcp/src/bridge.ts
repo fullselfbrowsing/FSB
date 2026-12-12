@@ -2617,6 +2617,23 @@ export class WebSocketBridge {
    * makes no difference: a phone on the cable listener is kept as one on the
    * Wi-Fi listener is.
    */
+  /**
+   * Whether every slot left is a phone held through a listener of this
+   * process, and no relay is waiting on one of them. A drain then has nothing
+   * left to wait for: a call of this process's own to such a phone outlives
+   * the handover (_setAsideHeldPhoneCalls), and nothing else can complete.
+   */
+  private _onlyListenerPhonesLeft(): boolean {
+    if (this.slots.size === 0) return false;
+    for (const slot of this.slots.values()) {
+      if (!(slot.kind === 'android' && slot.cameIn === 'listener')) return false;
+    }
+    for (const route of this.messageOrigin.values()) {
+      if (route.origin !== 'local' && this.slots.has(route.browser)) return false;
+    }
+    return true;
+  }
+
   private _takeListenerPhones(): ExtensionSlot[] {
     const kept = [...this.slots.values()].filter((slot) => slot.kind === 'android' && slot.cameIn === 'listener');
     for (const slot of kept) this.slots.delete(slot.key);
@@ -4296,6 +4313,12 @@ export class WebSocketBridge {
    */
   private _advanceHubHandoff(handoff: HubHandoff): void {
     if (this.hubHandoff !== handoff || this.mode !== 'hub') return;
+    // Not upstream's: a phone held through a listener of this process is not
+    // handed over and stays in slots, so it does not keep a drain going.
+    if (handoff.phase === 'draining' && this._onlyListenerPhonesLeft()) {
+      this._finishHubHandoff(handoff);
+      return;
+    }
     if (
       handoff.phase === 'draining'
       && (
