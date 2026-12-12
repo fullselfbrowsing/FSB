@@ -1340,6 +1340,13 @@ export class WebSocketBridge {
       slot.socket.close();
     }
     for (const slot of listenerPhones) this.slots.set(slot.key, slot);
+    // A phone that came in by the port is gone from this process now, and so
+    // are the places its agents held under the cap: its socket may take ws's
+    // 30 seconds to finish closing. Given back with the kept phones in the
+    // map again, so an agent that is also on one of them keeps its place.
+    for (const slot of slots) {
+      if (slot.kind === 'android') this._releasePhoneClaims(slot);
+    }
     // Every relay's socket was closed above, taken out of the map first, so
     // none of their close handlers gives back what its relay had registered
     // against a phone that stays.
@@ -2362,12 +2369,22 @@ export class WebSocketBridge {
       link,
       cameIn,
     };
+    // The same device coming back replaces its slot, and the agents on the
+    // slot it replaces give their places back now, not when that socket has
+    // finished closing. A phone comes back mostly because its network went
+    // away, and then its old socket never answers the close and ws waits 30
+    // seconds for it. Until then an agent registering again on the new socket
+    // would be refused by its own old place under the cap.
+    const replaced = this.slots.get(key);
+    if (replaced !== undefined) this._releasePhoneClaims(replaced);
     this._registerExtensionClient(ws, named, null);
     const slot = this.slots.get(key);
     if (slot?.socket !== ws) return false;
     // Agents registered against this slot hold their place under the cap for
-    // as long as this socket is open, and no longer: also when the same
-    // device replaces it with a new socket, which is a new slot.
+    // as long as this socket is open, and no longer. When the same device
+    // replaces it, or the hub's port goes with it (_closeHubSockets), they
+    // have given their places back already, and this close finds nothing
+    // left: it never takes a place from the slot that replaced this one.
     ws.on('close', () => {
       this._releasePhoneClaims(slot);
     });

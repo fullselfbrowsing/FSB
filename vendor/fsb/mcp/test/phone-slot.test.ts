@@ -4,9 +4,11 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import type { Server } from 'node:http';
 import { syncBuiltinESMExports } from 'node:module';
+import type { Socket } from 'node:net';
 import { describe, test } from 'node:test';
 import WebSocket, { WebSocketServer } from 'ws';
 import { FSB_EXT_PROTOCOL, readBridgeAuthState, resetBridgePairing } from '../src/bridge-auth.js';
+import { sendAgentScopedBridgeMessage } from '../src/agent-bridge.js';
 import { AgentScope } from '../src/agent-scope.js';
 import {
   WebSocketBridge,
@@ -183,6 +185,23 @@ function slotOf(bridge: WebSocketBridge, key: string): SlotView {
   const slot = (bridge as unknown as { slots: Map<string, SlotView> }).slots.get(key);
   assert.ok(slot, `no slot for ${key}`);
   return slot;
+}
+
+/** The hub's own side of the socket a browser is attached on. */
+function slotSocket(bridge: WebSocketBridge, key: string): WebSocket {
+  const slot = (bridge as unknown as { slots: Map<string, { socket: WebSocket }> }).slots.get(key);
+  assert.ok(slot, `no slot for ${key}`);
+  return slot.socket;
+}
+
+/**
+ * Stops a client socket reading anything more from the server, as a phone
+ * whose network went away does. A close frame the server writes to it is then
+ * never answered, and the server's side stays closing for ws's close timeout
+ * of 30 seconds, or until this socket is torn down.
+ */
+function stopReading(socket: WebSocket): void {
+  (socket as unknown as { _socket: Socket })._socket.pause();
 }
 
 /** A WebSocket client that keeps every frame it is sent and how it was closed. */
@@ -2061,6 +2080,133 @@ describe('sends to a phone', { concurrency: false }, () => {
       await replacement.whenClosed();
       assert.deepEqual(claimedAgentIds(), []);
     });
+  });
+
+  test('a phone that comes back while its old socket is still closing gives its agents\' places back at once, and the old socket\'s close takes none of the new one\'s', async () => {
+    const record = device();
+    seedForSends([record], 1);
+    try {
+      await withHub(async (hub) => {
+        const first = await hub.attach(record);
+        const key = keyOf(hub, record);
+        const scope = new AgentScope({ environment: {} });
+        const getTabs = (): Promise<Record<string, unknown>> =>
+          sendAgentScopedBridgeMessage(hub.bridge, scope, 'mcp:get-tabs', {}, { browser: key, timeout: 2_000 });
+        const answer = async (phone: Peer): Promise<void> => {
+          const frame = await phone.take((candidate) => candidate.type === 'mcp:get-tabs');
+          phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true, tabs: [] } });
+        };
+
+        const before = getTabs();
+        await answer(first);
+        assert.deepEqual(await before, { success: true, tabs: [] });
+        const earlier = scope.forBrowser(key).current();
+        assert.ok(earlier);
+        assert.deepEqual(claimedAgentIds(), [earlier]);
+
+        // The phone's network goes away and it comes back on a new socket. The
+        // hub's close frame to the old one is never answered.
+        const old = slotSocket(hub.bridge, key);
+        const oldClosed = new Promise<void>((resolve) => old.once('close', () => resolve()));
+        stopReading(first.socket);
+        const replacement = await hub.attach(record);
+        assert.equal(old.readyState, WebSocket.CLOSING, 'the old socket is still closing');
+
+        // The agent's next call finds no place on the new socket, registers
+        // again, and is not refused by the place it held on the old one.
+        const next = getTabs();
+        const outcome = await Promise.race([
+          next.then(
+            () => 'answered without asking the phone',
+            (error: unknown) => `refused: ${(error as Error).message}`,
+          ),
+          answer(replacement).then(() => 'asked the phone', () => 'the phone was not asked'),
+        ]);
+        assert.equal(outcome, 'asked the phone');
+        assert.deepEqual(await next, { success: true, tabs: [] });
+        const current = scope.forBrowser(key).current();
+        assert.ok(current);
+        assert.notEqual(current, earlier);
+        assert.deepEqual(claimedAgentIds(), [current]);
+
+        // The old socket finishes closing. The agent keeps its place on the
+        // new one and is not asked to register a third time.
+        first.socket.terminate();
+        await oldClosed;
+        assert.deepEqual(claimedAgentIds(), [current]);
+        const after = getTabs();
+        await answer(replacement);
+        assert.deepEqual(await after, { success: true, tabs: [] });
+        assert.equal(scope.forBrowser(key).current(), current);
+        assert.deepEqual(claimedAgentIds(), [current]);
+      });
+    } finally {
+      setAgentCap(8);
+    }
+  });
+
+  test('a hub that gives up its port gives back at once the places held on the phones that came in by that port, and a phone it keeps keeps its own', async () => {
+    const onPort = device();
+    const kept = device();
+    seedForSends([onPort, kept], 2);
+    const side = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+    await new Promise<void>((resolve) => side.once('listening', () => resolve()));
+    try {
+      await withHub(async (hub) => {
+        const portPhone = await hub.attach(onPort);
+        const portKey = keyOf(hub, onPort);
+        // A phone a listener of this process handed over, which stays when the port goes.
+        const accepted = new Promise<WebSocket>((resolve) => side.once('connection', (socket) => resolve(socket)));
+        const client = new WebSocket(`ws://127.0.0.1:${(side.address() as { port: number }).port}`);
+        hub.track(client);
+        const keptPhone = new Peer(client);
+        assert.equal(await keptPhone.opened, true);
+        assert.equal(
+          hub.bridge.attachAuthenticatedDevice(await accepted, { authenticated: true, deviceId: kept.deviceId }),
+          true,
+        );
+        const keptKey = keyOf(hub, kept);
+        const register = (browser: string, agentId: string): Promise<Record<string, unknown>> =>
+          hub.bridge.sendAndWait({ type: 'agent:register', payload: { agentId }, browser }, { timeout: 10_000 });
+
+        const onlyOnPort = mintAgentId();
+        const onBoth = mintAgentId();
+        await register(portKey, onlyOnPort);
+        await register(portKey, onBoth);
+        await register(keptKey, onBoth);
+        assert.deepEqual(claimedAgentIds().sort(), [onlyOnPort, onBoth].sort());
+
+        // The phone on the port has lost its network, so the hub's close frame
+        // to it is never answered. Then the hub loses its port.
+        const old = slotSocket(hub.bridge, portKey);
+        const oldClosed = new Promise<void>((resolve) => old.once('close', () => resolve()));
+        stopReading(portPhone.socket);
+        const server = (hub.bridge as unknown as { httpServer: Server | null }).httpServer;
+        assert.ok(server, 'the bridge is listening as the hub');
+        server.close();
+        server.emit('error', Object.assign(new Error('listener lost'), { code: 'EADDRNOTAVAIL' }));
+        assert.equal(hub.bridge.currentMode, 'disconnected');
+        assert.equal(old.readyState, WebSocket.CLOSING, 'the port phone\'s socket is still closing');
+        assert.deepEqual(hub.phones().map((entry) => entry.key), [keptKey]);
+
+        // Only the agent that is also on the kept phone still holds a place,
+        // so a new agent there fits under the cap of two.
+        assert.deepEqual(claimedAgentIds(), [onBoth]);
+        const newcomer = mintAgentId();
+        assert.equal((await register(keptKey, newcomer)).agentId, newcomer);
+        assert.deepEqual(claimedAgentIds().sort(), [onBoth, newcomer].sort());
+
+        // The old socket finishes closing and takes nothing from the kept phone.
+        portPhone.socket.terminate();
+        await oldClosed;
+        assert.deepEqual(claimedAgentIds().sort(), [onBoth, newcomer].sort());
+        await keptPhone.settle();
+        assert.deepEqual(keptPhone.frames, []);
+      });
+    } finally {
+      setAgentCap(8);
+      await new Promise<void>((resolve) => side.close(() => resolve()));
+    }
   });
 
   test('a vault fill reaches the phone with the tool\'s own arguments and nothing the server added', async () => {
