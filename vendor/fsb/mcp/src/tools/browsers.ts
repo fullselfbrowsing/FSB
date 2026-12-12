@@ -234,7 +234,7 @@ export async function listBrowsers(
     otherProfilesOf(profiles, roster),
     // A phone answers for itself, in its own shape, under the same time limit.
     Promise.all(roster.map((entry) => (entry.kind === 'android'
-      ? phoneBrowserEntry(bridge, entry, { current: entry.key === current, timeoutMs: BROWSER_DETAIL_TIMEOUT_MS, now: Date.now() })
+      ? phoneBrowserEntry(bridge, entry, { current: entry.key === current, timeoutMs: BROWSER_DETAIL_TIMEOUT_MS })
       : null))),
   ]);
   const browsers = roster.map((entry: BrowserRosterEntry, index) => phones[index] ?? ({

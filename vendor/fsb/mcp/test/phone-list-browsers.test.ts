@@ -2,7 +2,7 @@ import './bridge-test-home.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -22,7 +22,7 @@ import { issuePairingToken } from '../src/phone/pair-qr.js';
 import { createRuntime } from '../src/runtime.js';
 import { LIST_BROWSERS_DESCRIPTION, listBrowsers } from '../src/tools/browsers.js';
 import type { BrowserRosterEntry } from '../src/types.js';
-import { seedPhoneState, storedCodes, storedDevices, type DeviceRecord } from './phone-state.js';
+import { phoneFilePath, seedPhoneState, storedCodes, storedDevices, type DeviceRecord } from './phone-state.js';
 
 // What list_browsers says about a paired phone: one hub, a fake extension
 // socket, and fake phone sockets that answer mcp:get-diagnostics as the test
@@ -71,6 +71,7 @@ const NO_PROFILES: BrowserProfileFinder = {
 const PHONE_ENTRY_KEYS = [
   'appVersion',
   'bindingExpiresAt',
+  'bindingStored',
   'browser',
   'connectedAt',
   'current',
@@ -412,6 +413,7 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
       assert.equal(entry.link, 'usb');
       assert.equal(typeof entry.bindingExpiresAt, 'number');
       assert.equal(entry.bindingExpiresAt, record.expiresAt);
+      assert.equal(entry.bindingStored, true);
       const slot = hub.roster().find((candidate) => candidate.key === key);
       assert.ok(slot);
       assert.equal(entry.connectedAt, new Date(slot.connectedAt).toISOString());
@@ -492,6 +494,36 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
       assert.equal(other.json.current, null);
       assert.equal(other.json.default, chrome.browser);
       assert.equal(entryFor(other.json, key).current, false);
+    });
+  });
+
+  test('a pairing with no end and a pairing the file does not hold are told apart', async () => {
+    const unending = binding('none');
+    await withHub([unending], async (hub) => {
+      await hub.usbPhone(unending);
+      const key = keyOf(unending);
+
+      const stored = entryFor(await hub.list(), key);
+      assert.equal(stored.bindingExpiresAt, null);
+      assert.equal(stored.bindingStored, true);
+
+      // A pairing file this build cannot read holds no pairing it can name.
+      // The phone stays attached (its one send is refused), and its entry says
+      // the pairing is not there rather than that it never ends.
+      const path = phoneFilePath();
+      const text = readFileSync(path, 'utf8');
+      writeFileSync(path, text.replace(/}\s*$/, ',"names":{}}'), 'utf8');
+      let unread: Frame;
+      try {
+        unread = entryFor(await hub.list(), key);
+      } finally {
+        writeFileSync(path, text, 'utf8');
+      }
+      assert.equal(unread.bindingExpiresAt, null);
+      assert.equal(unread.bindingStored, false);
+      assert.deepEqual(Object.keys(unread).sort(), PHONE_ENTRY_KEYS);
+
+      assert.equal(entryFor(await hub.list(), key).bindingStored, true);
     });
   });
 

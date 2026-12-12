@@ -67,7 +67,10 @@ export interface PhoneBrowserEntry {
   foregroundApp: { package: string; label: string | null } | null;
   windows: number | null;
   link: 'usb' | 'wifi' | null;
+  /** When the stored pairing runs out. Null for a pairing with no end, and for one that is not stored. */
   bindingExpiresAt: number | null;
+  /** Whether the phone pairing file holds this phone's pairing. False tells a pairing that is not there from one that never ends. */
+  bindingStored: boolean;
   connectedAt: string | null;
   current: boolean;
   default: false;
@@ -159,14 +162,11 @@ async function readPhoneDetails(bridge: WebSocketBridge, browser: string, timeou
   }
 }
 
-/**
- * The list_browsers entry of a connected phone. `now` is the clock reading
- * the list is made at; the entry itself states times and compares none.
- */
+/** The list_browsers entry of a connected phone. It states times and compares none. */
 export async function phoneBrowserEntry(
   bridge: WebSocketBridge,
   entry: BrowserRosterEntry,
-  options: { current: boolean; timeoutMs: number; now: number },
+  options: { current: boolean; timeoutMs: number },
 ): Promise<PhoneBrowserEntry> {
   const details = await readPhoneDetails(bridge, entry.key, options.timeoutMs);
   const binding = readPhonePairings().devices.find((stored) => stored.deviceId === entry.installInstanceId);
@@ -179,6 +179,7 @@ export async function phoneBrowserEntry(
     windows: details.windows,
     link: entry.link === 'usb' || entry.link === 'wifi' ? entry.link : null,
     bindingExpiresAt: binding?.expiresAt ?? null,
+    bindingStored: binding !== undefined,
     connectedAt: isoTime(entry.connectedAt),
     current: options.current,
     default: false,
