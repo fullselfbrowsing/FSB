@@ -1,16 +1,18 @@
 import { unwatchFile, watchFile } from 'node:fs';
 import { connect } from 'node:net';
 import type { WebSocketBridge } from '../bridge.js';
-import { LanListener } from '../lan-listener.js';
-import { LAN_PORT } from './lan-address.js';
+import { LanListener, type ListenerStartOptions } from '../lan-listener.js';
+import { CABLE_PORT, LAN_PORT } from './lan-address.js';
 import { loadOrCreateLanIdentity, type LanIdentity } from './lan-identity.js';
+import { dialServedBy } from './pair-qr.js';
 import { getPhoneAuthPath, readPhonePairings } from './phone-auth.js';
 
-export { LAN_PORT };
+export { CABLE_PORT, LAN_PORT };
 export const LAN_HOST = '0.0.0.0';
+/** The cable listener is on this computer's loopback and on nothing else. */
+export const CABLE_HOST = '127.0.0.1';
 const RETRY_MS = 5_000;
 const WATCH_INTERVAL_MS = 1_000;
-const WIFI_DIAL_PREFIX = 'wss://';
 
 export interface PhoneLanOptions {
   port?: number;
@@ -39,47 +41,51 @@ function errorCode(error: unknown): string {
   return typeof code === 'string' ? code : 'unknown';
 }
 
+/** One of the two listeners, as the code that opens it needs to know it. */
+interface ListenerKind {
+  /** How a log line names it at the start of a sentence. */
+  name: 'Wi-Fi listener' | 'Cable listener';
+  /** And inside one. */
+  inSentence: 'Wi-Fi listener' | 'cable listener';
+  /** A listener of this kind for the bridge, not started yet. */
+  make(): LanListener;
+  /** What it is started with. */
+  start: ListenerStartOptions;
+  log: (line: string) => void;
+  retryMs: number;
+}
+
 /**
- * Opens the TLS listener a phone on the same Wi-Fi dials. Never throws: the
- * MCP server keeps running over USB when the listener cannot start.
+ * Opens a listener and keeps at it. Never throws: the MCP server keeps
+ * running when a listener cannot start.
  *
- * Several MCP server processes can run at once and only one can hold the
+ * Several MCP server processes can run at once and only one can hold a
  * port. The others wait and take over when it is released.
  */
-export function startPhoneLan(bridge: WebSocketBridge, options: PhoneLanOptions = {}): PhoneLanHandle {
-  const port = options.port ?? LAN_PORT;
-  const host = options.host ?? LAN_HOST;
-  const log = options.log ?? toStderr;
-  const retryMs = options.retryMs ?? RETRY_MS;
+function openListener(kind: ListenerKind): PhoneLanHandle {
+  const { log, retryMs } = kind;
+  const port = kind.start.port;
 
   let closed = false;
   let listener: LanListener | null = null;
   let timer: NodeJS.Timeout | null = null;
   let waitingLogged = false;
 
-  let identity: LanIdentity;
-  try {
-    identity = loadOrCreateLanIdentity();
-  } catch {
-    log('[FSB MCP] Wi-Fi listener not started: the identity file under ~/.fsb could not be read or created.');
-    return { close: async () => {}, port: () => 0, settled: Promise.resolve() };
-  }
-
   const attempt = async (): Promise<void> => {
     if (closed) return;
-    const candidate = new LanListener({ hub: bridge });
+    const candidate = kind.make();
     try {
-      await candidate.start({ host, port, tls: { key: identity.keyPem, cert: identity.certPem } });
+      await candidate.start(kind.start);
     } catch (error: unknown) {
       await candidate.close().catch(() => {});
       if (closed) return;
       if (errorCode(error) !== 'EADDRINUSE') {
-        log(`[FSB MCP] Wi-Fi listener not started on port ${port} (${errorCode(error)}).`);
+        log(`[FSB MCP] ${kind.name} not started on port ${port} (${errorCode(error)}).`);
         return;
       }
       if (!waitingLogged) {
         waitingLogged = true;
-        log(`[FSB MCP] Port ${port} is held by another process. This server will take over the Wi-Fi listener when it is free.`);
+        log(`[FSB MCP] Port ${port} is held by another process. This server will take over the ${kind.inSentence} when it is free.`);
       }
       timer = setTimeout(() => {
         timer = null;
@@ -93,7 +99,7 @@ export function startPhoneLan(bridge: WebSocketBridge, options: PhoneLanOptions 
       return;
     }
     listener = candidate;
-    log(`[FSB MCP] Wi-Fi listener ready on port ${candidate.listeningPort()}.`);
+    log(`[FSB MCP] ${kind.name} ready on port ${candidate.listeningPort()}.`);
   };
 
   const settled = attempt();
@@ -112,6 +118,58 @@ export function startPhoneLan(bridge: WebSocketBridge, options: PhoneLanOptions 
       if (current) await current.close();
     },
   };
+}
+
+/**
+ * Opens the TLS listener a phone on the same Wi-Fi dials. Never throws: the
+ * MCP server keeps running over USB when the listener cannot start.
+ */
+export function startPhoneLan(bridge: WebSocketBridge, options: PhoneLanOptions = {}): PhoneLanHandle {
+  const log = options.log ?? toStderr;
+
+  let identity: LanIdentity;
+  try {
+    identity = loadOrCreateLanIdentity();
+  } catch {
+    log('[FSB MCP] Wi-Fi listener not started: the identity file under ~/.fsb could not be read or created.');
+    return { close: async () => {}, port: () => 0, settled: Promise.resolve() };
+  }
+
+  return openListener({
+    name: 'Wi-Fi listener',
+    inSentence: 'Wi-Fi listener',
+    make: () => new LanListener({ hub: bridge }),
+    start: {
+      host: options.host ?? LAN_HOST,
+      port: options.port ?? LAN_PORT,
+      tls: { key: identity.keyPem, cert: identity.certPem },
+    },
+    log,
+    retryMs: options.retryMs ?? RETRY_MS,
+  });
+}
+
+/**
+ * Opens the listener a phone on the cable reaches through adb reverse: on
+ * this computer's loopback, with no TLS and no identity file, taking a phone
+ * and nothing else. Never throws.
+ *
+ * The tunnel ends here and not at the hub port. The hub takes any loopback
+ * socket that says relay:hello as a relay, with no secret asked, and a tunnel
+ * to it would put that within reach of every app on the phone.
+ */
+export function startPhoneCable(
+  bridge: WebSocketBridge,
+  options: Omit<PhoneLanOptions, 'host'> = {},
+): PhoneLanHandle {
+  return openListener({
+    name: 'Cable listener',
+    inSentence: 'cable listener',
+    make: () => new LanListener({ hub: bridge, cable: true }),
+    start: { host: CABLE_HOST, port: options.port ?? CABLE_PORT },
+    log: options.log ?? toStderr,
+    retryMs: options.retryMs ?? RETRY_MS,
+  });
 }
 
 /** True when something accepts TCP connections on the port. Used to warn before a scan. */
@@ -174,7 +232,12 @@ export interface PhoneLanStartOptions {
   now?: () => number;
   /** How often the phone pairing file is looked at while the listener is closed. */
   watchIntervalMs?: number;
+  /** How long to wait before trying a port another process holds. */
+  retryMs?: number;
 }
+
+/** The cable listener has no host to choose and no flag that turns it off. */
+export type PhoneCableStartOptions = Omit<PhoneLanStartOptions, 'noLan' | 'host'>;
 
 export interface PhoneLanController {
   /** Starts the listener if it is not started and returns its handle. Null when the listener is turned off. */
@@ -192,38 +255,47 @@ export interface PhoneLanController {
 }
 
 const controllers = new WeakMap<WebSocketBridge, PhoneLanController>();
+const cableControllers = new WeakMap<WebSocketBridge, PhoneLanController>();
 
 /**
- * Whether this machine has a phone that could dial the listener: a pairing
- * that has not run out, or a Wi-Fi pairing code that is still good. A cable
- * code dials the loopback hub and needs no listener.
+ * Whether this machine has a phone that could dial a listener: a pairing
+ * that has not run out, or a pairing code for that listener that is still
+ * good. A Wi-Fi code is of no use to the cable listener, and a cable code of
+ * none to the Wi-Fi listener.
  */
-function phoneCouldDial(now: number): boolean {
+function phoneCouldDial(now: number, transport: 'wifi' | 'cable'): boolean {
   const { devices, pairingCodes } = readPhonePairings();
   return devices.some((device) => device.expiresAt === null || device.expiresAt > now)
-    || pairingCodes.some((code) => code.dial.startsWith(WIFI_DIAL_PREFIX) && code.exp > now);
+    || pairingCodes.some((code) => code.exp > now && dialServedBy(code.dial, transport));
+}
+
+/** What tells the two controllers apart. Everything else they do is the same. */
+interface ControllerKind {
+  /** Set when this controller never opens: nothing is opened and nothing is watched. */
+  off?: 'no-lan';
+  /** Whether a phone could dial this listener now. */
+  wanted(): boolean;
+  /** Opens the listener. */
+  open(): PhoneLanHandle;
+  watchIntervalMs?: number;
 }
 
 /**
- * Opens the Wi-Fi listener when this machine has a phone, and not otherwise.
+ * Opens a listener when this machine has a phone that could dial it, and not
+ * otherwise.
  *
- * At startup that is a stored pairing that has not run out, or a Wi-Fi code
- * that is still good. Without one nothing is opened, no identity file is
- * made, and the phone pairing file is watched: a Wi-Fi code written later, by this
- * process or by `pair --phone` in another, opens the listener then. With
- * --no-lan nothing is opened and nothing is watched.
+ * At startup that is a stored pairing that has not run out, or a code for
+ * this listener that is still good. Without one nothing is opened and the
+ * phone pairing file is watched: a code written later, by this process or by
+ * `pair --phone` in another, opens the listener then.
  *
  * The watch is a stat poll that does not keep the process alive, sees a file
  * that does not exist yet, and follows the file through being replaced by
  * rename, which is how it is written. It ends when the listener starts.
  */
-export function startPhoneLanWhenNeeded(
-  bridge: WebSocketBridge,
-  options: PhoneLanStartOptions = {},
-): PhoneLanController {
-  const noLan = options.noLan === true;
-  const now = options.now ?? Date.now;
-  const interval = options.watchIntervalMs ?? WATCH_INTERVAL_MS;
+function listenerController(kind: ControllerKind): PhoneLanController {
+  const off = kind.off !== undefined;
+  const interval = kind.watchIntervalMs ?? WATCH_INTERVAL_MS;
   const authPath = getPhoneAuthPath();
 
   let handle: PhoneLanHandle | null = null;
@@ -242,12 +314,12 @@ export function startPhoneLanWhenNeeded(
   };
 
   const controller: PhoneLanController = {
-    ...(noLan ? { off: 'no-lan' as const } : {}),
+    ...(kind.off ? { off: kind.off } : {}),
     ensure() {
-      if (noLan || closed) return null;
+      if (off || closed) return null;
       if (!handle) {
         stopWatching();
-        handle = startPhoneLan(bridge, { port: options.port, host: options.host, log: options.log });
+        handle = kind.open();
       }
       return handle;
     },
@@ -262,13 +334,12 @@ export function startPhoneLanWhenNeeded(
   };
 
   function lookAgain(): void {
-    if (!closed && !handle && phoneCouldDial(now())) controller.ensure();
+    if (!closed && !handle && kind.wanted()) controller.ensure();
   }
 
-  controllers.set(bridge, controller);
-  if (noLan) return controller;
+  if (off) return controller;
 
-  if (phoneCouldDial(now())) {
+  if (kind.wanted()) {
     controller.ensure();
     return controller;
   }
@@ -286,8 +357,62 @@ export function startPhoneLanWhenNeeded(
 }
 
 /**
- * What a bridge gets when its server set no Wi-Fi controller up for it. It
- * opens nothing, watches nothing, and makes no identity file.
+ * Opens the Wi-Fi listener when this machine has a phone, and not otherwise:
+ * a stored pairing that has not run out, or a Wi-Fi code that is still good.
+ * Without one nothing is opened, no identity file is made, and the phone
+ * pairing file is watched for a Wi-Fi code. With --no-lan nothing is opened
+ * and this controller watches nothing.
+ */
+export function startPhoneLanWhenNeeded(
+  bridge: WebSocketBridge,
+  options: PhoneLanStartOptions = {},
+): PhoneLanController {
+  const now = options.now ?? Date.now;
+  const controller = listenerController({
+    ...(options.noLan === true ? { off: 'no-lan' as const } : {}),
+    wanted: () => phoneCouldDial(now(), 'wifi'),
+    open: () => startPhoneLan(bridge, {
+      port: options.port,
+      host: options.host,
+      log: options.log,
+      retryMs: options.retryMs,
+    }),
+    watchIntervalMs: options.watchIntervalMs,
+  });
+  controllers.set(bridge, controller);
+  return controller;
+}
+
+/**
+ * Opens the cable listener when this machine has a phone that could come
+ * over the cable, and not otherwise: a stored pairing that has not run out,
+ * or a cable code that is still good. Without one nothing is opened and the
+ * phone pairing file is watched for a cable code.
+ *
+ * It needs no identity file, and --no-lan does not turn it off: that flag is
+ * about listening on the network, and this listener is on loopback.
+ */
+export function startPhoneCableWhenNeeded(
+  bridge: WebSocketBridge,
+  options: PhoneCableStartOptions = {},
+): PhoneLanController {
+  const now = options.now ?? Date.now;
+  const controller = listenerController({
+    wanted: () => phoneCouldDial(now(), 'cable'),
+    open: () => startPhoneCable(bridge, {
+      port: options.port,
+      log: options.log,
+      retryMs: options.retryMs,
+    }),
+    watchIntervalMs: options.watchIntervalMs,
+  });
+  cableControllers.set(bridge, controller);
+  return controller;
+}
+
+/**
+ * What a bridge gets when its server set no controller up for it. It opens
+ * nothing, watches nothing, and makes no identity file.
  */
 const NOT_STARTED: PhoneLanController = Object.freeze({
   off: 'not-started' as const,
@@ -309,9 +434,21 @@ export function phoneLanFor(bridge: WebSocketBridge): PhoneLanController {
   return controllers.get(bridge) ?? NOT_STARTED;
 }
 
+/**
+ * The cable listener's controller of a bridge. Every server mode makes it at
+ * startup (startPhoneListeners). A bridge nobody made one for gets one that
+ * never opens a port, as with the Wi-Fi listener: a listener is opened by
+ * the server that was started, and by nothing that only holds its bridge.
+ */
+export function phoneCableFor(bridge: WebSocketBridge): PhoneLanController {
+  return cableControllers.get(bridge) ?? NOT_STARTED;
+}
+
 export interface PhoneListeners {
   /** The Wi-Fi listener's controller: the one phoneLanFor returns for this bridge. */
   lan: PhoneLanController;
+  /** The cable listener's controller: the one phoneCableFor returns for this bridge. */
+  cable: PhoneLanController;
   /** Stops what was started. Nothing starts it again. */
   close(): Promise<void>;
 }
@@ -319,20 +456,28 @@ export interface PhoneListeners {
 /**
  * What a server sets up for a phone when it starts, in every mode: stdio,
  * serve and http call this and nothing else, each with the flags of its own
- * command line. With --no-lan the Wi-Fi listener never opens, at startup or
- * from pair_phone later, because the controller made here is the one the
- * tool finds.
+ * command line.
+ *
+ * With --no-lan the Wi-Fi listener never opens, at startup or from pair_phone
+ * later, because the controller made here is the one the tool finds. The
+ * cable listener is set up whatever the flag says.
+ *
+ * On a computer with no phone pairing and no pairing code neither opens, and
+ * no port is asked about: each controller only watches the phone pairing
+ * file.
  */
 export function startPhoneListeners(
   bridge: WebSocketBridge,
   flags: { noLan?: boolean },
-  options: { lan?: Omit<PhoneLanStartOptions, 'noLan'> } = {},
+  options: { lan?: Omit<PhoneLanStartOptions, 'noLan'>; cable?: PhoneCableStartOptions } = {},
 ): PhoneListeners {
   const lan = startPhoneLanWhenNeeded(bridge, { ...options.lan, noLan: flags.noLan === true });
+  const cable = startPhoneCableWhenNeeded(bridge, options.cable);
   return {
     lan,
+    cable,
     close: async () => {
-      await lan.close();
+      await Promise.allSettled([lan.close(), cable.close()]);
     },
   };
 }

@@ -482,9 +482,11 @@ async function runStdioServer(flags: Record<string, FlagValue> = {}): Promise<vo
   const notice = phoneFlagNotice(flags);
   if (notice) process.stderr.write(notice);
 
-  // A phone on the same Wi-Fi dials a separate TLS listener, which opens when
-  // this machine has a paired phone or a Wi-Fi pairing code, and not
-  // otherwise. The hub above stays on loopback.
+  // A phone does not dial the hub. On the same Wi-Fi it dials a separate TLS
+  // listener, and on the cable its tunnel ends at a separate loopback
+  // listener. Each takes a phone and nothing else, and opens when this
+  // machine has a paired phone or a pairing code for it, and not otherwise.
+  // The hub above stays on loopback, and --no-lan keeps the Wi-Fi one closed.
   const phoneListeners = startPhoneListeners(runtime.bridge, readPhoneFlags('stdio', flags));
 
   const shutdown = (): void => {
@@ -535,8 +537,9 @@ async function runHttpMode(flags: Record<string, FlagValue>): Promise<void> {
 
   // Not upstream's lines, from here to the end of the function. This mode
   // serves pair_phone too, so it sets up for a phone what the stdio server
-  // sets up, from its own flags. With --no-lan the Wi-Fi listener stays
-  // closed here as well, and a tool call cannot open it.
+  // sets up, from its own flags: the Wi-Fi listener and the cable listener.
+  // With --no-lan the Wi-Fi listener stays closed here as well, and a tool
+  // call cannot open it.
   if (lifecycle.bridge instanceof WebSocketBridge) {
     const { startPhoneListeners } = await import('./phone/lan-start.js');
     const phoneListeners = startPhoneListeners(lifecycle.bridge, readPhoneFlags('serve', flags));

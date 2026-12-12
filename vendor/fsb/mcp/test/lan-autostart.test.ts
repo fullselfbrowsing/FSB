@@ -537,7 +537,11 @@ describe('the Wi-Fi listener starts with no flag', { concurrency: false }, () =>
       const { command, flags } = parse(argv);
       return readPhoneFlags(command, flags);
     };
-    const quiet = { lan: { port: 0, host: '127.0.0.1', watchIntervalMs: 100, log: () => {} } };
+    // Both listeners on loopback at a port the system picks. The real ports are never bound.
+    const quiet = {
+      lan: { port: 0, host: '127.0.0.1', watchIntervalMs: 100, log: () => {} },
+      cable: { port: 0, watchIntervalMs: 100, log: () => {} },
+    };
 
     // With the flag, in every mode and however it was written: a stored
     // pairing opens nothing, a Wi-Fi code opens nothing, and asking for the
@@ -560,7 +564,14 @@ describe('the Wi-Fi listener starts with no flag', { concurrency: false }, () =>
         }
       });
       if (code) retire(code);
-      assert.deepEqual(asked, [], `${argv.join(' ')} started no listener`);
+      // The flag is about the network. The cable listener, on loopback and
+      // with no certificate, was still asked for, for the stored pairing.
+      assert.deepEqual(
+        asked.filter((options) => options.tls !== undefined || options.host !== '127.0.0.1'),
+        [],
+        `${argv.join(' ')} started no Wi-Fi listener`,
+      );
+      assert.deepEqual(asked, [{ host: '127.0.0.1', port: 0 }], `${argv.join(' ')} still set the cable listener up`);
     }
 
     // Without it, serve opens the listener at startup for a stored pairing, as stdio does.
@@ -571,6 +582,7 @@ describe('the Wi-Fi listener starts with no flag', { concurrency: false }, () =>
       try {
         assert.equal(phoneLanFor(bridge), listeners.lan);
         await assertListening(listeners.lan);
+        await assertListening(listeners.cable);
       } finally {
         await listeners.close();
       }

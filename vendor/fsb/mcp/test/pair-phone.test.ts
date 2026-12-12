@@ -554,7 +554,11 @@ describe('pair_phone', { concurrency: false }, () => {
 
       // serve --no-lan, as the entry point sets it up.
       const served = new WebSocketBridge({ port: 0 });
-      const listeners = startPhoneListeners(served, { noLan: true });
+      // The cable listener is not what this test is about: its clock is far
+      // enough on that no stored pairing or code counts, so it is not asked for.
+      const listeners = startPhoneListeners(served, { noLan: true }, {
+        cable: { port: 0, log: () => {}, now: () => Number.MAX_SAFE_INTEGER },
+      });
       try {
         for (const mode of [undefined, 'wifi'] as const) {
           const made = wifiRig({ bridge: served, lan: undefined });

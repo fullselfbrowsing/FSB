@@ -1,16 +1,28 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { existsSync, rmSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { describe, test } from 'node:test';
 import WebSocket, { WebSocketServer } from 'ws';
 import { FSB_EXT_PROTOCOL, resetBridgePairing } from '../src/bridge-auth.js';
 import { WebSocketBridge, type WebSocketBridgeOptions } from '../src/bridge.js';
 import { browserKeyCandidates } from '../src/browser-routing.js';
-import { LanListener } from '../src/lan-listener.js';
+import { LanListener, type ListenerStartOptions } from '../src/lan-listener.js';
 import { CABLE_DIAL, CABLE_PORT, CABLE_REVERSE, LAN_PORT, PHONE_LOOPBACK_PORT } from '../src/phone/lan-address.js';
+import { getLanIdentityPath } from '../src/phone/lan-identity.js';
+import {
+  phoneCableFor,
+  phoneLanFor,
+  probeListener,
+  startPhoneCable,
+  startPhoneCableWhenNeeded,
+  startPhoneListeners,
+  type PhoneCableStartOptions,
+  type PhoneLanController,
+} from '../src/phone/lan-start.js';
 import { resetAgentClaims, setAgentCap } from '../src/phone/ownership-cap.js';
-import { issuePairingToken } from '../src/phone/pair-qr.js';
+import { consumePairingToken, issuePairingToken, type PairingPayload } from '../src/phone/pair-qr.js';
 import type { BrowserRosterEntry, MCPMessageType } from '../src/types.js';
 import { seedPhoneState, storedCodes, storedDevices, type DeviceRecord } from './phone-state.js';
 
@@ -588,5 +600,248 @@ describe('the cable listener', { concurrency: false }, () => {
       await phone.answer('mcp:get-dom', { success: true, snapshot: 'through-the-hub' });
       assert.deepEqual(await through, { success: true, snapshot: 'through-the-hub' });
     });
+  });
+});
+
+/** A Wi-Fi code for an address this computer does not have. Nothing dials it. */
+function wifiCode(): PairingPayload {
+  return issuePairingToken({
+    now: Date.now(),
+    dial: 'wss://192.168.1.23:7227',
+    purpose: 'fsb-device-lan',
+    fp: 'f'.repeat(43),
+  });
+}
+
+/** Takes codes out of the pairing file, so none is live in a later test. Presented after it ran out, a code is spent and pairs nothing. */
+function retire(...codes: PairingPayload[]): void {
+  for (const code of codes) {
+    consumePairingToken({
+      token: code.token,
+      now: code.exp + 1,
+      transport: code.dial.startsWith('wss://') ? 'wifi' : 'cable',
+    });
+  }
+}
+
+/** A cable controller at a port the system picks, with its lines kept, closed when the test is done. */
+async function withCable(
+  options: PhoneCableStartOptions,
+  fn: (cable: PhoneLanController, lines: string[], bridge: WebSocketBridge) => Promise<void>,
+): Promise<void> {
+  const lines: string[] = [];
+  const bridge = new WebSocketBridge({ port: 0 });
+  const cable = startPhoneCableWhenNeeded(bridge, {
+    port: 0,
+    watchIntervalMs: 100,
+    log: (line) => lines.push(line),
+    ...options,
+  });
+  try {
+    await fn(cable, lines, bridge);
+  } finally {
+    await cable.close();
+    bridge.disconnect();
+  }
+}
+
+/** The port a controller's listener is on, once it has been shown to be listening there. */
+async function listeningPort(controller: PhoneLanController): Promise<number> {
+  const handle = controller.handle();
+  assert.ok(handle, 'the listener was started');
+  await handle.settled;
+  const port = handle.port();
+  assert.notEqual(port, 0);
+  assert.equal(await probeListener(port), true);
+  return port;
+}
+
+/** A socket to a controller's listener, closed by the caller. */
+function dialPort(port: number, origin?: string): Peer {
+  return new Peer(new WebSocket(`ws://127.0.0.1:${port}`, [], origin ? { origin } : {}));
+}
+
+describe('the cable listener opens when a phone could come over the cable', { concurrency: false }, () => {
+  test('a stored pairing opens it at startup, on loopback, with no identity file, and its lines say Cable listener', async () => {
+    const record = device();
+    seed([record]);
+    rmSync(getLanIdentityPath(), { force: true });
+    await withCable({}, async (cable, lines, bridge) => {
+      // Started inside the call, not after a look at the file.
+      assert.notEqual(cable.handle(), null);
+      assert.equal(cable.off, undefined);
+      const port = await listeningPort(cable);
+      assert.deepEqual(lines, [`[FSB MCP] Cable listener ready on port ${port}.`]);
+      assert.equal(existsSync(getLanIdentityPath()), false, 'the cable listener has no certificate and makes no identity file');
+      assert.equal(phoneCableFor(bridge), cable);
+      assert.equal(cable.ensure(), cable.handle(), 'asking again starts nothing new');
+
+      // The paired phone signs in through it and is on the cable.
+      const phone = dialPort(port, `fsb-device://${record.deviceId}`);
+      try {
+        assert.equal(await phone.opened, true);
+        phone.send({ id: 'auth', type: 'device:auth', payload: { secret: record.secret } });
+        await phone.settle();
+        assert.deepEqual(listing(bridge), [[keyFor(record), 'android', 'usb']]);
+      } finally {
+        phone.socket.terminate();
+      }
+    });
+  });
+
+  test('with no phone it opens nothing, a Wi-Fi code opens nothing, and a cable code opens it within about a second', async () => {
+    seed();
+    await withCable({}, async (cable, lines, bridge) => {
+      assert.equal(cable.handle(), null);
+      await delay(300);
+      assert.equal(cable.handle(), null, 'nothing opened by itself');
+
+      const overWifi = wifiCode();
+      let onCable: PairingPayload | null = null;
+      try {
+        await delay(400);
+        assert.equal(cable.handle(), null, 'a Wi-Fi code is of no use to the cable listener');
+        assert.deepEqual(lines, []);
+
+        onCable = issuePairingToken({ now: Date.now(), dial: CABLE_DIAL });
+        assert.equal(await until(() => cable.handle() !== null, 3_000), true, 'opened within 3 seconds of the cable code');
+        const port = await listeningPort(cable);
+        assert.deepEqual(lines, [`[FSB MCP] Cable listener ready on port ${port}.`]);
+
+        // The phone that scanned the code pairs through it.
+        const phone = dialPort(port);
+        try {
+          assert.equal(await phone.opened, true);
+          phone.send({ id: 'pair', type: 'device:pair', payload: { token: onCable.token } });
+          const paired = await phone.take((frame) => frame.type === 'device:paired');
+          const body = paired.payload as { deviceId: string };
+          assert.deepEqual(listing(bridge), [[keyFor(body), 'android', 'usb']]);
+        } finally {
+          phone.socket.terminate();
+        }
+      } finally {
+        retire(overWifi, ...(onCable ? [onCable] : []));
+      }
+    });
+  });
+
+  test('a pairing that has run out and a cable code that has run out open nothing', async () => {
+    seed([{ ...device(), expiresAt: Date.now() - 1 }]);
+    const stale = issuePairingToken({ now: Date.now() - 120_000, dial: CABLE_DIAL });
+    try {
+      await withCable({}, async (cable, lines) => {
+        assert.equal(cable.handle(), null);
+        await delay(400);
+        assert.equal(cable.handle(), null);
+        assert.deepEqual(lines, []);
+      });
+    } finally {
+      retire(stale);
+    }
+  });
+
+  test('asked for, as pair_phone asks, it opens with no phone at all, and close stops it for good', async () => {
+    seed();
+    await withCable({}, async (cable) => {
+      assert.equal(cable.handle(), null);
+      const handle = cable.ensure();
+      assert.ok(handle);
+      const port = await listeningPort(cable);
+
+      await cable.close();
+      assert.equal(cable.handle(), null);
+      assert.equal(await probeListener(port), false, 'the port is released');
+      assert.equal(cable.ensure(), null);
+      const late = issuePairingToken({ now: Date.now(), dial: CABLE_DIAL });
+      try {
+        await delay(400);
+        assert.equal(cable.handle(), null, 'nothing starts it again');
+      } finally {
+        retire(late);
+      }
+    });
+  });
+
+  test('--no-lan does not turn it off: with a stored pairing the Wi-Fi listener stays closed and the cable listener opens', async () => {
+    seed([device()]);
+    const bridge = new WebSocketBridge({ port: 0 });
+    const lines: string[] = [];
+    const log = (line: string): void => void lines.push(line);
+    const listeners = startPhoneListeners(bridge, { noLan: true }, {
+      lan: { port: 0, host: '127.0.0.1', log },
+      cable: { port: 0, log },
+    });
+    try {
+      assert.equal(phoneLanFor(bridge), listeners.lan);
+      assert.equal(phoneCableFor(bridge), listeners.cable);
+      assert.equal(listeners.lan.off, 'no-lan');
+      assert.equal(listeners.lan.ensure(), null);
+      assert.equal(listeners.lan.handle(), null);
+      assert.equal(listeners.cable.off, undefined);
+      const port = await listeningPort(listeners.cable);
+      assert.deepEqual(lines, [`[FSB MCP] Cable listener ready on port ${port}.`]);
+
+      await listeners.close();
+      assert.equal(await probeListener(port), false, 'closing the listeners releases the port');
+    } finally {
+      await listeners.close();
+      bridge.disconnect();
+    }
+  });
+
+  test('a second server waits for a held cable port, says so once, and takes over', async () => {
+    seed([device()]);
+    const holder = new WebSocketBridge({ port: 0 });
+    const first = startPhoneCable(holder, { port: 0, log: () => {} });
+    await first.settled;
+    const port = first.port();
+    assert.ok(port > 0);
+    try {
+      await withCable({ port, retryMs: 40 }, async (cable, lines) => {
+        const handle = cable.handle();
+        assert.ok(handle, 'it was asked for, for the stored pairing');
+        await handle.settled;
+        assert.equal(handle.port(), 0);
+        // Several retries pass while the port is held. The line is said once.
+        await delay(200);
+        assert.equal(handle.port(), 0);
+        assert.deepEqual(lines, [
+          `[FSB MCP] Port ${port} is held by another process. This server will take over the cable listener when it is free.`,
+        ]);
+
+        await first.close();
+        assert.equal(await until(() => handle.port() === port), true);
+        assert.equal(lines.length, 2);
+        assert.equal(lines[1], `[FSB MCP] Cable listener ready on port ${port}.`);
+      });
+    } finally {
+      await first.close();
+      holder.disconnect();
+    }
+    assert.equal(await probeListener(port), false);
+  });
+
+  test('a bridge whose server set no cable controller up gets one that never opens a port', async () => {
+    seed([device()]);
+    // Every listener's start is refused here, so code that opens one with its
+    // default options is caught without the real cable port being bound.
+    const asked: ListenerStartOptions[] = [];
+    const realStart = LanListener.prototype.start;
+    LanListener.prototype.start = async function refuse(options: ListenerStartOptions): Promise<void> {
+      asked.push(options);
+      throw Object.assign(new Error('this test lets nothing listen'), { code: 'ETESTREFUSED' });
+    };
+    try {
+      const bare = new WebSocketBridge({ port: 0 });
+      const given = phoneCableFor(bare);
+      assert.equal(given.off, 'not-started');
+      assert.equal(given.ensure(), null);
+      assert.equal(given.handle(), null);
+      assert.equal(phoneCableFor(bare), given);
+      await delay(50);
+      assert.deepEqual(asked, []);
+    } finally {
+      LanListener.prototype.start = realStart;
+    }
   });
 });
