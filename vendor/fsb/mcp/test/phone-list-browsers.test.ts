@@ -651,6 +651,60 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
     });
   });
 
+  test('a second server on this computer lists the phone through the hub and reaches it', async () => {
+    const record = binding();
+    const away = binding();
+    await withHub([record, away], async (hub) => {
+      await hub.extension();
+      const phone = await hub.usbPhone(record);
+      const key = keyOf(record);
+
+      // A second bridge on the hub's port finds it taken and joins as a relay,
+      // as a second server process does. Its tools are called as a client calls them.
+      const relay = new WebSocketBridge({ port: hub.bridge.listeningPort() });
+      await relay.connect();
+      const { server } = createRuntime({ bridge: relay, agentScope: new AgentScope({ environment: {} }) });
+      const client = new Client({ name: 'phone-list-browsers-relay-test', version: '1' });
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      const call = async (name: string, args: Frame = {}): Promise<{ isError: boolean; text: string; json: Frame }> => {
+        const result = await client.callTool({ name, arguments: args });
+        const parts = Array.isArray(result.content) ? result.content as Array<{ text?: unknown }> : [];
+        const text = parts.map((part) => (typeof part.text === 'string' ? part.text : '')).join('\n');
+        return { isError: result.isError === true, text, json: JSON.parse(text) as Frame };
+      };
+      try {
+        assert.equal(relay.currentMode, 'relay');
+
+        const listed = await call('list_browsers');
+        assert.equal(listed.isError, false, listed.text);
+        const atHub = await hub.list();
+        // The phone reads the same from the second server as from the first.
+        const entry = entryFor(listed.json, key);
+        assert.deepEqual(entry, entryFor(atHub, key));
+        assert.equal(entry.deviceName, 'Pixel 8');
+        assert.equal(entry.link, 'usb');
+        // The phone that is away is away for both, and the attached one is not listed as away.
+        assert.deepEqual(listed.json.otherDevices, atHub.otherDevices);
+        assert.deepEqual((listed.json.otherDevices as Frame[]).map((device) => device.browser), [keyOf(away)]);
+
+        const tabs = await call('list_tabs', { browser: 'android' });
+        assert.equal(tabs.isError, false, tabs.text);
+        await phone.settle();
+        assert.ok(phone.frames.some((frame) => frame.type === 'mcp:get-tabs'), 'the call reached the phone');
+        const after = await call('list_browsers');
+        assert.equal(after.isError, false, after.text);
+        assert.equal(after.json.current, key);
+        assert.equal(entryFor(after.json, key).current, true);
+      } finally {
+        await client.close();
+        await server.close();
+        relay.disconnect();
+      }
+    });
+  });
+
   test('a paired phone that is away is in otherDevices with the reason and its expiry', async () => {
     const connected = binding();
     const away = binding();
