@@ -398,12 +398,19 @@ function withPhoneFileLock<T>(path: string, step: () => T): T {
  */
 export const EXPIRED_BINDING_GRACE_MS = 24 * 60 * 60 * 1000;
 
-/** The state as it is written: a binding that ran out longer than the grace ago is dropped. */
+/**
+ * The state as it is written: a binding that ran out longer than the grace
+ * ago is dropped, and so is a pairing code that has run out, which nothing
+ * can spend (consumePairingToken refuses a code once `now` is past its `exp`).
+ */
 function withoutDeadRecords(state: PhoneAuthState, now: number): PhoneAuthState {
   const devices = state.devices.filter((record) => (
     typeof record.expiresAt !== 'number' || now - record.expiresAt <= EXPIRED_BINDING_GRACE_MS
   ));
-  return devices.length === state.devices.length ? state : { ...state, devices };
+  const pairingTokens = state.pairingTokens.filter((record) => record.exp >= now);
+  return devices.length === state.devices.length && pairingTokens.length === state.pairingTokens.length
+    ? state
+    : { ...state, devices, pairingTokens };
 }
 
 /** Writes the state as withoutDeadRecords leaves it at `now`, and returns what was written. */

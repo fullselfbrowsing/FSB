@@ -387,18 +387,21 @@ describe('pair qr', { concurrency: false }, () => {
   test('a code issued while another code is spent or cancelled is kept, and the one spent does not come back', () => {
     const CABLE = 'ws://127.0.0.1:7225';
     const lock = join(dirname(phoneFilePath()), 'phone-auth.lock');
-    const operations: Array<[string, (token: string) => void]> = [
-      ['spent', (token) => {
-        assert.equal(consumePairingToken({ token, now: NOW + 1_000, transport: 'hub' }).ok, true);
+    // Each way a code leaves the list, and the clock it works by. The other
+    // writer issues its code at that same clock, so it is a code that is live.
+    const base = Date.now();
+    const operations: Array<[string, number, (token: string) => void]> = [
+      ['spent', base + 1_000, (token) => {
+        assert.equal(consumePairingToken({ token, now: base + 1_000, transport: 'hub' }).ok, true);
       }],
-      ['spent after it ran out', (token) => {
-        assert.equal(consumePairingToken({ token, now: NOW + 120_000, transport: 'hub' }).ok, false);
+      ['spent after it ran out', base + 120_000, (token) => {
+        assert.equal(consumePairingToken({ token, now: base + 120_000, transport: 'hub' }).ok, false);
       }],
-      ['cancelled', (token) => voidPairingToken(token)],
+      ['cancelled', base, (token) => voidPairingToken(token)],
     ];
-    for (const [what, operation] of operations) {
+    for (const [what, at, operation] of operations) {
       seedPhoneState([]);
-      const spent = issuePairingToken({ now: NOW, dial: CABLE }).token;
+      const spent = issuePairingToken({ now: base, dial: CABLE }).token;
       let issued: string | null = null;
 
       // Another writer issues a code just before this one takes the lock:
@@ -407,7 +410,7 @@ describe('pair qr', { concurrency: false }, () => {
       fs.openSync = ((...args: Parameters<typeof fs.openSync>): number => {
         if (issued === null && String(args[0]) === lock) {
           issued = '';
-          issued = issuePairingToken({ now: NOW, dial: CABLE }).token;
+          issued = issuePairingToken({ now: at, dial: CABLE }).token;
         }
         return realOpen(...args);
       }) as typeof fs.openSync;

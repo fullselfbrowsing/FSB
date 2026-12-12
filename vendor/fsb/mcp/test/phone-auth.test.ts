@@ -686,6 +686,38 @@ describe('the phone state file', { concurrency: false }, () => {
     fresh();
   });
 
+  test('every write drops a pairing code that has run out, and keeps one that has not', () => {
+    fresh();
+    const now = Date.now();
+    const ranOut = { ...code(), exp: now - 1 };
+    const atTheEnd = { ...code(), exp: now };
+    const waiting = { ...code(), exp: now + 60_000 };
+    const kept = device();
+
+    const saved = updatePhoneAuthState(
+      (state) => ({ ...state, devices: [kept], pairingTokens: [ranOut, atTheEnd, waiting] }),
+      { now },
+    );
+    // A code is spent up to and at its exp, so one whose exp is now is kept.
+    assert.deepEqual(saved.pairingTokens, [atTheEnd, waiting]);
+    assert.deepEqual(readPairingTokens(), [atTheEnd, waiting]);
+
+    // Codes left by commands that were never scanned go at the next write of any kind.
+    fresh();
+    mkdirSync(fsbDirectory(), { recursive: true, mode: 0o700 });
+    const printedAndLeft = Array.from({ length: 5 }, (_, index) => ({ ...code(), exp: now - 60_000 * (index + 1) }));
+    writeFileSync(
+      getPhoneAuthPath(),
+      `${JSON.stringify({ version: 1, devices: [kept], pairingTokens: [...printedAndLeft, waiting] })}\n`,
+      { encoding: 'utf8', mode: 0o600 },
+    );
+    assert.equal(readPairingTokens().length, 6, 'a read drops nothing');
+    writeAgentCap(3);
+    assert.deepEqual(readPairingTokens(), [waiting]);
+    assert.deepEqual(readPhoneAuthState().devices, [kept]);
+    fresh();
+  });
+
   test('a device is found by its id, and one that is not stored is null', () => {
     fresh();
     const first = device();
