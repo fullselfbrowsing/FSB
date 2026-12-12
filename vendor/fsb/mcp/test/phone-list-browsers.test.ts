@@ -1,7 +1,12 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import WebSocket from 'ws';
@@ -277,6 +282,75 @@ async function withHub(devices: DeviceRecord[], fn: (hub: Hub) => Promise<void>)
     if (listener) await (listener as LanListener).close().catch(() => {});
     bridge.disconnect();
     for (const socket of sockets) socket.terminate();
+  }
+}
+
+// Run in a process of its own, with a home of its own, because what it shows
+// is about a process that has not read the pairing file before. It writes a
+// pairing file as another program would, lists the browsers, lets "another
+// process" replace the extension pairing, and reports which session this
+// process then sees. With `pin-first` it reads the file the old way before
+// listing, which is the behaviour the list must not have.
+const SESSION_PROBE = `
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+const [mode, authUrl, bridgeUrl, scopeUrl, browsersUrl] = process.argv.slice(-5);
+const auth = await import(authUrl);
+const { WebSocketBridge } = await import(bridgeUrl);
+const { AgentScope } = await import(scopeUrl);
+const { listBrowsers } = await import(browsersUrl);
+const path = auth.getBridgeAuthPath();
+const session = (fill, origin) => ({
+  version: 1,
+  allowedExtensionOrigin: origin,
+  sessionSecret: Buffer.alloc(32, fill).toString('base64url'),
+  sessionId: Buffer.alloc(16, fill).toString('base64url'),
+  rotatedAt: 1,
+  devices: [{ deviceId: 'A'.repeat(22), secret: Buffer.alloc(32, 7).toString('base64url'), expiresAt: 4102444800000 }],
+});
+mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+writeFileSync(path, JSON.stringify(session(1, null)), { mode: 0o600 });
+if (mode === 'pin-first') auth.readBridgeAuthState();
+const listed = await listBrowsers(
+  new WebSocketBridge({ port: 0 }),
+  new AgentScope({ environment: {} }),
+  { placeOf: async () => null, otherProfiles: async () => [] },
+);
+const pairings = auth.readPhonePairings();
+writeFileSync(path, JSON.stringify(session(2, 'chrome-extension://abcdefghijklmnopabcdefghijklmnop')));
+const seen = auth.readBridgeAuthState();
+console.log(JSON.stringify({
+  otherDevices: listed.otherDevices,
+  pairingKeys: Object.keys(pairings).sort(),
+  deviceKeys: pairings.devices.map((device) => Object.keys(device).sort()),
+  seesTheNewSecret: seen.sessionSecret === session(2, null).sessionSecret,
+  origin: seen.allowedExtensionOrigin,
+}));
+`;
+
+async function runSessionProbe(mode: 'list-only' | 'pin-first'): Promise<Frame> {
+  const root = dirname(dirname(fileURLToPath(import.meta.url)));
+  const home = mkdtempSync(join(tmpdir(), 'fsb-list-browsers-'));
+  const source = (name: string): string => new URL(`../src/${name}`, import.meta.url).href;
+  try {
+    const child = spawn(process.execPath, [
+      '--import', 'tsx',
+      '--import', new URL('./bridge-test-home.ts', import.meta.url).href,
+      '--input-type=module',
+      '-e', SESSION_PROBE,
+      mode, source('bridge-auth.ts'), source('bridge.ts'), source('agent-scope.ts'), source('tools/browsers.ts'),
+    ], { cwd: root, env: { ...process.env, FSB_TEST_PAIRING_DIRECTORY: home } });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    const code = await new Promise<number>((resolve) => child.on('close', (status) => resolve(status ?? 1)));
+    assert.equal(code, 0, stderr);
+    return JSON.parse(stdout.trim().split('\n').at(-1) ?? '') as Frame;
+  } finally {
+    rmSync(home, { recursive: true, force: true });
   }
 }
 
@@ -795,6 +869,27 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
       assert.equal(result.default, chrome.browser);
       assert.match(String(result.hint), /^Pass a `browser` value from this list/);
     });
+  });
+
+  test('listing the browsers leaves the process free to see an extension pairing replaced later', async () => {
+    const listed = await runSessionProbe('list-only');
+    // The list read the pairing file: it found the phone that is away.
+    assert.deepEqual(listed.otherDevices, [
+      { browser: 'android-aaaaaaaa', kind: 'android', reason: 'not_connected', bindingExpiresAt: 4102444800000 },
+    ]);
+    // What it read carries no credential.
+    assert.deepEqual(listed.pairingKeys, ['devices', 'pairingCodes']);
+    assert.deepEqual(listed.deviceKeys, [['deviceId', 'expiresAt']]);
+    // And the session another process wrote afterwards is the one this process sees.
+    assert.equal(listed.seesTheNewSecret, true);
+    assert.equal(listed.origin, 'chrome-extension://abcdefghijklmnopabcdefghijklmnop');
+
+    // The same steps after one read of the whole pairing state: the process
+    // keeps the session it saw first. This is what the list must not cause.
+    const pinned = await runSessionProbe('pin-first');
+    assert.deepEqual(pinned.otherDevices, listed.otherDevices);
+    assert.equal(pinned.seesTheNewSecret, false);
+    assert.equal(pinned.origin, null);
   });
 
   test('the list_browsers description says a phone is listed and how to choose it', () => {

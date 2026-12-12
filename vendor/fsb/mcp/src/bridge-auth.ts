@@ -289,6 +289,49 @@ export function readBridgeAuthState(path = getBridgeAuthPath()): BridgeAuthState
   }
 }
 
+export interface PhonePairings {
+  /** Each stored phone binding: the device, and when the binding runs out. Null is a binding with no end. */
+  devices: Array<{ deviceId: string; expiresAt: number | null }>;
+  /** Each pairing code still stored: where its phone is to dial, and when the code runs out. */
+  pairingCodes: Array<{ dial: string; exp: number }>;
+}
+
+/**
+ * Which phones are paired and which pairing codes are waiting, for code that
+ * needs to know that and nothing more: the list of browsers, and the rule
+ * that decides whether the Wi-Fi listener opens.
+ *
+ * It differs from readBridgeAuthState in two ways. It hands out no
+ * credential: no device secret, no pairing code, no session secret. And it
+ * leaves this process's view of the session alone. readBridgeAuthState keeps
+ * the first session it reads for the life of the process. That suits a
+ * process that is serving that session, and not one that only looked: a
+ * server that reads here at startup, or when it lists its browsers, must
+ * still see an extension pairing that another process replaces later.
+ */
+export function readPhonePairings(path = getBridgeAuthPath()): PhonePairings {
+  const none: PhonePairings = { devices: [], pairingCodes: [] };
+  try {
+    const target = lstatSync(path);
+    if (target.isSymbolicLink() || !target.isFile()) return none;
+    const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+    if (!isBridgeAuthState(parsed)) return none;
+    // As readBridgeAuthState does, the records this process made itself stand
+    // in when the file has lost its list. Nothing is forgotten here.
+    const devices = Array.isArray(parsed.devices) ? parsed.devices : localDevices;
+    const tokens = Array.isArray(parsed.pairingTokens) ? parsed.pairingTokens : localTokens;
+    return {
+      devices: devices.map((record) => ({
+        deviceId: record.deviceId,
+        expiresAt: typeof record.expiresAt === 'number' ? record.expiresAt : null,
+      })),
+      pairingCodes: tokens.map((record) => ({ dial: record.dial, exp: record.exp })),
+    };
+  } catch {
+    return none;
+  }
+}
+
 export function rotateBridgeSessionSecret(
   path = getBridgeAuthPath(),
   now = Date.now(),

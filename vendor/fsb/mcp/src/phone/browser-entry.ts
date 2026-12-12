@@ -4,11 +4,13 @@
 // reports about itself where a browser's entry has its tabs. A paired phone
 // that is away is listed apart, with the reason. Every entry is built key by
 // key from a fixed set, so nothing a phone sends and nothing in the pairing
-// file reaches a tool result unless it is named here. The pairing file's
-// long-lived credential is never read, and a device id is never printed whole.
+// file reaches a tool result unless it is named here. The pairing file is
+// read through readPhonePairings, which hands out no credential and does not
+// tie this process to the session it sees, and a device id is never printed
+// whole.
 
 import type { WebSocketBridge } from '../bridge.js';
-import { readBridgeAuthState } from '../bridge-auth.js';
+import { readPhonePairings } from '../bridge-auth.js';
 import {
   browserKeyCandidates,
   onlyPhonesConnected,
@@ -120,15 +122,6 @@ async function readPhoneDetails(bridge: WebSocketBridge, browser: string, timeou
   }
 }
 
-/** The stored phone bindings as this file needs them: which device, and until when. Nothing else is read. */
-function storedBindings(): Array<{ deviceId: string; expiresAt: number | null }> {
-  const devices = readBridgeAuthState()?.devices ?? [];
-  return devices.map((record) => ({
-    deviceId: record.deviceId,
-    expiresAt: typeof record.expiresAt === 'number' ? record.expiresAt : null,
-  }));
-}
-
 /**
  * The list_browsers entry of a connected phone. `now` is the clock reading
  * the list is made at; the entry itself states times and compares none.
@@ -139,7 +132,7 @@ export async function phoneBrowserEntry(
   options: { current: boolean; timeoutMs: number; now: number },
 ): Promise<PhoneBrowserEntry> {
   const details = await readPhoneDetails(bridge, entry.key, options.timeoutMs);
-  const binding = storedBindings().find((stored) => stored.deviceId === entry.installInstanceId);
+  const binding = readPhonePairings().devices.find((stored) => stored.deviceId === entry.installInstanceId);
   return {
     browser: entry.key,
     kind: 'android',
@@ -164,7 +157,7 @@ export function otherPhoneDevices(roster: readonly BrowserRosterEntry[], now: nu
   const connected = new Set(
     roster.filter((entry) => entry.kind === 'android').map((entry) => entry.installInstanceId),
   );
-  return storedBindings()
+  return readPhonePairings().devices
     .filter((binding) => !connected.has(binding.deviceId))
     .map((binding) => ({
       browser: browserKeyCandidates('android', null, binding.deviceId)[0] ?? 'android',
