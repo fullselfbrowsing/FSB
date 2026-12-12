@@ -28,6 +28,7 @@ import { loadOrCreateLanIdentity } from '../src/phone/lan-identity.js';
 import {
   phoneLanFor,
   probeListener,
+  startPhoneCable,
   startPhoneCableWhenNeeded,
   startPhoneLanWhenNeeded,
   startPhoneListeners,
@@ -85,6 +86,8 @@ interface Rig {
   adbCalls: string[][];
   timers: Timer[];
   clock: { value: number };
+  /** The ports the call asked about, through the rig's own probe, which says each is answered. */
+  probes: number[];
 }
 
 interface Info {
@@ -117,6 +120,7 @@ function cableUp(): PhoneLanController {
 function rig(overrides: Partial<PairPhoneDeps> = {}): Rig {
   const adbCalls: string[][] = [];
   const timers: Timer[] = [];
+  const probes: number[] = [];
   epoch += 10 * 60_000;
   const clock = { value: epoch };
   const deps: PairPhoneDeps = {
@@ -129,6 +133,11 @@ function rig(overrides: Partial<PairPhoneDeps> = {}): Rig {
     now: () => clock.value,
     lan: NO_LISTENER,
     cable: cableUp(),
+    // No real port on this computer is asked about.
+    probe: async (port) => {
+      probes.push(port);
+      return true;
+    },
     schedule: (run, delayMs) => {
       const timer = { run, delayMs, cancelled: false };
       timers.push(timer);
@@ -138,7 +147,7 @@ function rig(overrides: Partial<PairPhoneDeps> = {}): Rig {
     },
     ...overrides,
   };
-  return { deps, adbCalls, timers, clock };
+  return { deps, adbCalls, timers, clock, probes };
 }
 
 /** A controller whose listener is said to be up, with a count of how often it was asked for. */
@@ -500,6 +509,66 @@ describe('pair_phone', { concurrency: false }, () => {
     assert.equal(codeFor(info).dial, 'ws://127.0.0.1:7225');
   });
 
+  test('over the cable, when nothing answers on the cable port, it issues nothing', async () => {
+    const before = storedCodes().length;
+    const order: string[] = [];
+    const made = rig({
+      adb: async (args) => {
+        order.push('adb');
+        made.adbCalls.push(args);
+        return '';
+      },
+      probe: async (port) => {
+        order.push(`probe ${port}`);
+        return false;
+      },
+    });
+    const text = refusalOf(await pairPhone({ mode: 'usb' }, made.deps));
+
+    assert.match(text, /Nothing is listening on port 7228/);
+    assert.match(text, /No code was issued/);
+    assert.deepEqual(order, ['adb', 'probe 7228'], 'the cable port, after the tunnel is set up, and no other port');
+    assert.ok(storedCodes().length <= before, 'no code was issued');
+    assert.deepEqual(images(), [], 'no image was written');
+    assert.equal(made.timers.length, 0);
+  });
+
+  test('over the cable the code is issued when the cable port answers, and only that port is asked about', async () => {
+    for (const args of [{ mode: 'usb' as const }, {}]) {
+      const made = rig();
+      const info = infoOf(await pairPhone(args, made.deps));
+      assert.equal(info.mode, 'usb');
+      assert.deepEqual(made.probes, [7228]);
+    }
+  });
+
+  test('a cable listener another server on this computer holds serves the code', async () => {
+    // Another server holds the cable port. This server's controller waits for
+    // it, so its own handle is not listening, and the port still answers.
+    const holder = new WebSocketBridge({ port: 0 });
+    const held = startPhoneCable(holder, { port: 0, log: () => {} });
+    await held.settled;
+    const port = held.port();
+    assert.ok(port > 0);
+    const bridge = new WebSocketBridge({ port: 0 });
+    const controller = startPhoneCableWhenNeeded(bridge, {
+      port,
+      log: () => {},
+      retryMs: 60_000,
+      now: () => Number.MAX_SAFE_INTEGER,
+    });
+    try {
+      const made = rig({ bridge, cable: undefined, probe: async () => probeListener(port, '127.0.0.1') });
+      const info = infoOf(await pairPhone({ mode: 'usb' }, made.deps));
+      assert.equal(info.mode, 'usb');
+      assert.equal(controller.handle()?.port(), 0, 'this server is waiting for the port');
+    } finally {
+      await controller.close();
+      await held.close();
+      holder.disconnect();
+    }
+  });
+
   test('in a server that set up no cable listener, usb runs no adb and issues nothing', async () => {
     const before = storedCodes().length;
     const bare = new WebSocketBridge({ port: 0 });
@@ -854,7 +923,7 @@ describe('pair_phone', { concurrency: false }, () => {
       // A cable listener said to be up, so no real port is opened or asked about.
       const handle = { settled: Promise.resolve(), port: () => 0, close: async () => {} };
       const cable = { ensure: () => handle, handle: () => handle, close: async () => {} };
-      const result = await pairPhone({ mode: 'usb' }, { bridge: {}, adb: async () => '', cable });
+      const result = await pairPhone({ mode: 'usb' }, { bridge: {}, adb: async () => '', cable, probe: async () => true });
       const { path } = JSON.parse(result.content[1].text);
       console.log(JSON.stringify({ path, existed: existsSync(path) }));
     `;

@@ -7,7 +7,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { WebSocketBridge } from '../bridge.js';
 import { defaultAdb, type AdbRunner } from './install-phone.js';
-import { CABLE_DIAL, CABLE_REVERSE, LAN_PORT, pickLanAddress } from './lan-address.js';
+import { CABLE_DIAL, CABLE_PORT, CABLE_REVERSE, LAN_PORT, pickLanAddress } from './lan-address.js';
 import { loadOrCreateLanIdentity } from './lan-identity.js';
 import { phoneCableFor, phoneLanFor, waitForListener, type PhoneLanController } from './lan-start.js';
 import {
@@ -204,6 +204,12 @@ type Route =
 
 const USB_INSTEAD = 'Call pair_phone with mode "usb" and the phone plugged in.';
 
+/** Whether something on this computer answers on the port, waiting up to two seconds for a listener that is opening. */
+function listenerAnswers(port: number, deps: PairPhoneDeps): Promise<boolean> {
+  const probe = deps.probe ?? ((target: number) => waitForListener(target, { timeoutMs: LISTENER_WAIT_MS }));
+  return probe(port);
+}
+
 async function wifiRoute(address: string, deps: PairPhoneDeps): Promise<Route> {
   const lan = deps.lan ?? phoneLanFor(deps.bridge);
   const handle = lan.ensure();
@@ -217,8 +223,7 @@ async function wifiRoute(address: string, deps: PairPhoneDeps): Promise<Route> {
   }
   await handle.settled.catch(() => {});
   // A listener another FSB server on this computer holds serves the code too.
-  const probe = deps.probe ?? ((port: number) => waitForListener(port, { timeoutMs: LISTENER_WAIT_MS }));
-  if (!(await probe(LAN_PORT))) {
+  if (!(await listenerAnswers(LAN_PORT, deps))) {
     return {
       ok: false,
       text: `Nothing is listening on port ${LAN_PORT} on this computer, so a phone on the Wi-Fi could not reach it. No code was issued. ${USB_INSTEAD}`,
@@ -266,6 +271,17 @@ async function usbRoute(deps: PairPhoneDeps): Promise<Route> {
     return {
       ok: false,
       text: `The cable link could not be set up, so no code was issued. adb said: ${said || 'nothing'}. Plug the phone in with USB debugging on and call pair_phone again.`,
+    };
+  }
+  // The tunnel ends at this computer's cable port. A code is issued only when
+  // something answers there: this server's cable listener, or one another FSB
+  // server on this computer holds, which serves the code too. Otherwise the
+  // phone's dial would reach nothing and the pairing would fail on the phone
+  // with no word from here.
+  if (!(await listenerAnswers(CABLE_PORT, deps))) {
+    return {
+      ok: false,
+      text: `Nothing is listening on port ${CABLE_PORT} on this computer, so a phone on the cable could not reach it. No code was issued.`,
     };
   }
   return { ok: true, mode: 'usb', address: CABLE_ADDRESS, dial: CABLE_DIAL, purpose: USB_PURPOSE };

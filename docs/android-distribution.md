@@ -86,7 +86,7 @@ The code works once and lasts 60 seconds. One code issued from chat is live at a
 
 For `usb`, the tool asks its server's cable listener to open, then runs `adb reverse tcp:7225 tcp:7228` with the `adb` on PATH and no serial, so it expects one device. The phone must be plugged in with USB debugging on. Nothing the caller sends reaches adb.
 
-When it cannot issue a code it says why and issues none: the listener is turned off because the server was started with `--no-lan`, nothing answers on port 7227, no local network address was found for `wifi`, the cable link could not be set up, or a file under `~/.fsb` could not be written. Each Wi-Fi refusal names `mode: "usb"` as the other way.
+When it cannot issue a code it says why and issues none: the listener is turned off because the server was started with `--no-lan`, nothing answers on port 7227, no local network address was found for `wifi`, the cable link could not be set up, nothing answers on port 7228 for `usb`, or a file under `~/.fsb` could not be written. Each Wi-Fi refusal names `mode: "usb"` as the other way.
 
 `pair_phone` is covered by automated tests with a fake phone. It has not been called from a real MCP client, and nothing has been scanned from a chat window.
 
