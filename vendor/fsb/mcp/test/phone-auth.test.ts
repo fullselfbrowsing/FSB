@@ -26,6 +26,7 @@ import {
   getPhoneAuthPath,
   migratePhoneStateAtStart,
   migratePhoneStateFromBridgeAuth,
+  PHONE_FILE_UNREADABLE,
   readAgentCap,
   readPairingTokens,
   readPhoneAuthState,
@@ -383,10 +384,85 @@ describe('the phone state file', { concurrency: false }, () => {
     writeFileSync(path, JSON.stringify(longest), 'utf8');
     assert.deepEqual(readPhoneAuthState(), longest);
 
-    // A file that is not the shape is replaced by the next write.
+    // A file that is not the shape is read as nothing stored, and is not
+    // replaced by the next write: it may be a newer build's, or a hand edit.
     writeFileSync(path, '{"version":2}', 'utf8');
-    savePhoneAuthState({ version: 1, devices: [record], pairingTokens: [] });
-    assert.deepEqual(readPhoneAuthState(), { version: 1, devices: [record], pairingTokens: [] });
+    assert.throws(
+      () => savePhoneAuthState({ version: 1, devices: [record], pairingTokens: [] }),
+      (error: Error) => error.message === PHONE_FILE_UNREADABLE,
+    );
+    assert.equal(readFileSync(path, 'utf8'), '{"version":2}');
+    assert.deepEqual(readPhoneAuthState(), empty);
+  });
+
+  test('a write over a file this build cannot read refuses, names the file, and leaves it byte for byte', () => {
+    const kept = device();
+    const waiting = code();
+    const good = { version: 1, devices: [kept], pairingTokens: [waiting], fsbAgentCap: 4 };
+    const cases: Array<[string, string]> = [
+      ['a newer build\'s file with one more field', JSON.stringify({ ...good, names: { [kept.deviceId]: 'Pixel' } })],
+      ['a hand edit that left a trailing comma', JSON.stringify(good).replace(/}$/, ',}')],
+      ['version 2', JSON.stringify({ ...good, version: 2 })],
+      ['text that is not JSON', 'not json'],
+      ['an empty file', ''],
+    ];
+    const writes: Array<[string, () => unknown]> = [
+      ['an update', () => updatePhoneAuthState((state) => ({ ...state, devices: [...state.devices, device()] }))],
+      ['a cap write', () => writeAgentCap(2)],
+      ['a save', () => savePhoneAuthState({ version: 1, devices: [], pairingTokens: [] })],
+    ];
+    for (const [what, text] of cases) {
+      fresh();
+      mkdirSync(fsbDirectory(), { recursive: true, mode: 0o700 });
+      writeFileSync(getPhoneAuthPath(), text, { encoding: 'utf8', mode: 0o600 });
+      const before = facts(getPhoneAuthPath());
+      for (const [how, write] of writes) {
+        let message = '';
+        assert.throws(write, (error: Error) => {
+          message = error.message;
+          return true;
+        }, `${how} over ${what}`);
+        assert.equal(message, PHONE_FILE_UNREADABLE, `${how} over ${what}`);
+        assert.ok(message.includes('~/.fsb/phone-auth.json'), 'the message names the file');
+        assertHoldsNone(message, [kept.deviceId, kept.secret, waiting.token]);
+        assert.deepEqual(facts(getPhoneAuthPath()), before, `${how} over ${what}`);
+      }
+      assert.deepEqual(leftoverTempFiles(), [], what);
+      // A reader still reads it as nothing stored.
+      assert.deepEqual(readPhoneAuthState(), { version: 1, devices: [], pairingTokens: [] }, what);
+    }
+
+    // A file that is there and cannot be read at all is refused the same way.
+    fresh();
+    savePhoneAuthState(good as PhoneAuthState);
+    const readable = facts(getPhoneAuthPath());
+    chmodSync(getPhoneAuthPath(), 0o000);
+    try {
+      assert.throws(() => writeAgentCap(3), (error: Error) => error.message === PHONE_FILE_UNREADABLE);
+    } finally {
+      chmodSync(getPhoneAuthPath(), 0o600);
+    }
+    assert.deepEqual(facts(getPhoneAuthPath()), readable);
+    assert.equal(readAgentCap(), 4);
+
+    // No file at all is not refused: the write starts from nothing.
+    fresh();
+    writeAgentCap(3);
+    assert.deepEqual(readPhoneAuthState(), { version: 1, devices: [], pairingTokens: [], fsbAgentCap: 3 });
+  });
+
+  test('the move leaves both files as they were when the phone file is one this build cannot read', () => {
+    fresh();
+    writeShared(wide(session(), { devices: [device()], pairingTokens: [code()], fsbAgentCap: 4 }));
+    const newer = `${JSON.stringify({ version: 1, devices: [device()], pairingTokens: [], names: {} })}\n`;
+    writeFileSync(getPhoneAuthPath(), newer, { encoding: 'utf8', mode: 0o600 });
+    const sharedBefore = facts(getBridgeAuthPath());
+    const phoneBefore = facts(getPhoneAuthPath());
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: false, reason: 'phone-file-unreadable' });
+    assert.deepEqual(facts(getBridgeAuthPath()), sharedBefore);
+    assert.deepEqual(facts(getPhoneAuthPath()), phoneBefore);
+    assert.deepEqual(leftoverTempFiles(), []);
+    fresh();
   });
 
   test('a state that fails the check is not written', () => {

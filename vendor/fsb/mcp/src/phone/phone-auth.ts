@@ -79,9 +79,18 @@ export type PhoneMigrationResult =
       | 'no-shared-file'
       | 'nothing-to-move'
       | 'shared-file-invalid'
+      | 'phone-file-unreadable'
       | 'phone-file-unwritable'
       | 'shared-file-changed';
   };
+
+/**
+ * What a write says when the phone file is there and this build cannot read
+ * it: not JSON, not the strict shape (a newer build's file, a hand edit), or
+ * not readable. It names the file and carries nothing that is in it.
+ */
+export const PHONE_FILE_UNREADABLE =
+  'The phone pairing file ~/.fsb/phone-auth.json is there and this build cannot read it, so it was left as it is and nothing was written';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -162,9 +171,16 @@ function serialize(state: PhoneAuthState): string {
   return `${JSON.stringify(ordered)}\n`;
 }
 
-type FileRead = { kind: 'absent' } | { kind: 'unavailable' } | { kind: 'text'; text: string };
+type FileRead =
+  | { kind: 'absent' }
+  | { kind: 'not-a-file' }
+  | { kind: 'unavailable' }
+  | { kind: 'text'; text: string };
 
-/** The text of a regular file. A symlink, a directory, or a file that cannot be read is unavailable. */
+/**
+ * The text of a regular file. A symlink or a directory is not a file, and a
+ * file that cannot be read is unavailable.
+ */
 function readRegularFile(path: string): FileRead {
   let target;
   try {
@@ -173,7 +189,7 @@ function readRegularFile(path: string): FileRead {
     const code = (error as NodeJS.ErrnoException).code;
     return code === 'ENOENT' || code === 'ENOTDIR' ? { kind: 'absent' } : { kind: 'unavailable' };
   }
-  if (target.isSymbolicLink() || !target.isFile()) return { kind: 'unavailable' };
+  if (target.isSymbolicLink() || !target.isFile()) return { kind: 'not-a-file' };
   try {
     return { kind: 'text', text: readFileSync(path, 'utf8') };
   } catch {
@@ -248,16 +264,48 @@ function writePrivateFile(path: string, text: string, mustExist: boolean): void 
   }
 }
 
-/** What the phone file holds, or null when it is absent, not a regular file, or not the strict shape. */
-function readPhoneFile(path: string): PhoneAuthState | null {
+/**
+ * What the phone file is. Absent is no file at all. A state is a file of the
+ * strict shape. Anything else at the path is unusable: a link or a directory
+ * (`notAFile`), or a file that cannot be read, is not JSON, or is not the
+ * shape. A file a newer build or a hand edit left is unusable here, and that
+ * is not the same as nothing stored: a write must not start from nothing over it.
+ */
+type PhoneFileRead =
+  | { kind: 'absent' }
+  | { kind: 'state'; state: PhoneAuthState }
+  | { kind: 'unusable'; notAFile: boolean };
+
+function readPhoneFile(path: string): PhoneFileRead {
   const read = readRegularFile(path);
-  if (read.kind !== 'text') return null;
+  if (read.kind === 'absent') return { kind: 'absent' };
+  if (read.kind === 'not-a-file') return { kind: 'unusable', notAFile: true };
+  if (read.kind === 'unavailable') return { kind: 'unusable', notAFile: false };
   try {
     const parsed: unknown = JSON.parse(read.text);
-    return isPhoneAuthState(parsed) ? parsed : null;
+    return isPhoneAuthState(parsed) ? { kind: 'state', state: parsed } : { kind: 'unusable', notAFile: false };
   } catch {
-    return null;
+    return { kind: 'unusable', notAFile: false };
   }
+}
+
+/** What a reader is given: the state, and nothing stored for a file that is absent or unusable. */
+function readableState(read: PhoneFileRead): PhoneAuthState {
+  return read.kind === 'state' ? read.state : emptyState();
+}
+
+/**
+ * The state a write starts from. An absent file starts from nothing. A file
+ * that is there and unusable is refused and left as it is: a link or a
+ * directory as the writer has always refused it, and anything else with an
+ * error that names the file and carries nothing from it.
+ */
+function stateToChange(path: string): PhoneAuthState {
+  const read = readPhoneFile(path);
+  if (read.kind === 'state') return read.state;
+  if (read.kind === 'absent') return emptyState();
+  if (read.notAFile) throw new Error('Pairing state target is unavailable');
+  throw new Error(PHONE_FILE_UNREADABLE);
 }
 
 function writePhoneFile(path: string, state: PhoneAuthState): void {
@@ -284,25 +332,32 @@ export function getPhoneAuthPath(homeDir = homedir()): string {
  */
 export function readPhoneAuthState(): PhoneAuthState {
   migrateOnce();
-  return readPhoneFile(getPhoneAuthPath()) ?? emptyState();
+  return readableState(readPhoneFile(getPhoneAuthPath()));
 }
 
 /**
  * Replaces the phone file with this state: directory 0700, file 0600, written
  * beside the target and renamed over it. A state that fails the strict check
  * is refused and nothing is written. A symlink or a non-file at the path, or
- * at the directory, is refused and left in place.
+ * at the directory, is refused and left in place, and so is a file this build
+ * cannot read.
  */
 export function savePhoneAuthState(state: PhoneAuthState): void {
   migrateOnce();
-  writePhoneFile(getPhoneAuthPath(), state);
+  const path = getPhoneAuthPath();
+  stateToChange(path);
+  writePhoneFile(path, state);
 }
 
-/** Reads the phone file, applies the change, saves the result, and returns what it saved. */
+/**
+ * Reads the phone file, applies the change, saves the result, and returns
+ * what it saved. A file that is there and that this build cannot read is
+ * refused: the change is not applied and nothing is written.
+ */
 export function updatePhoneAuthState(change: (state: PhoneAuthState) => PhoneAuthState): PhoneAuthState {
   migrateOnce();
   const path = getPhoneAuthPath();
-  const next = change(readPhoneFile(path) ?? emptyState());
+  const next = change(stateToChange(path));
   writePhoneFile(path, next);
   return next;
 }
@@ -446,7 +501,14 @@ export function migratePhoneStateFromBridgeAuth(
   const sharedCap = typeof shared.fsbAgentCap === 'number' ? shared.fsbAgentCap : undefined;
 
   const phonePath = getPhoneAuthPath();
-  const stored = readPhoneFile(phonePath) ?? emptyState();
+  // A phone file this build cannot read is not merged into from nothing: both
+  // files are left as they are, and the phone keys stay in the shared file. A
+  // link or a directory there is refused as the write would refuse it.
+  const phoneRead = readPhoneFile(phonePath);
+  if (phoneRead.kind === 'unusable') {
+    return { moved: false, reason: phoneRead.notAFile ? 'phone-file-unwritable' : 'phone-file-unreadable' };
+  }
+  const stored = readableState(phoneRead);
   const devices = [...stored.devices];
   const pairingTokens = [...stored.pairingTokens];
   let added = false;
