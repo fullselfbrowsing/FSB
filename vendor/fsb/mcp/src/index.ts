@@ -136,7 +136,7 @@ Usage:
   fsb-mcp-server pair [--reset]     Diagnostic/backward-compatible bridge credential command
   fsb-mcp-server pair --phone [--host <ipv4>] [--usb]
                                  Print a 60-second pairing QR for a phone on the same Wi-Fi.
-                                 --usb prints the USB code instead (adb reverse tcp:7225).
+                                 --usb prints the USB code instead (adb reverse tcp:7225 tcp:7228).
                                  The server needs no phone flag: --phone on the server is accepted and ignored, and a paired phone appears in list_browsers.
   fsb-mcp-server status             Show bridge and extension status
   fsb-mcp-server doctor             Diagnose the primary MCP failure layer
@@ -144,7 +144,7 @@ Usage:
   fsb-mcp-server wait-for-extension Wait until the extension connects
   fsb-mcp-server install             Install FSB to an MCP client config (21 platforms)
   fsb-mcp-server install --phone [--serial <id>] [--apk <path>] [--usb] [--host <ipv4>]
-                                 Install the phone APK, reverse tcp:7225, and print a 60-second QR.
+                                 Install the phone APK, reverse tcp:7225 on the phone to tcp:7228 here, and print a 60-second QR.
                                  A connected phone gets a Wi-Fi code. An emulator, or --usb, gets the cable code.
                                  Open App info and tap Allow restricted settings. Restricted Settings still requires that tap.
   fsb-mcp-server install --list      Show all platforms with detection status
@@ -561,10 +561,15 @@ async function runPhonePair(flags: Record<string, FlagValue>): Promise<void> {
   };
 
   if (readPhoneFlags('pair', flags).usb) {
-    const payload = issuePairingToken({ now: Date.now(), dial: 'ws://127.0.0.1:7225' });
+    const { CABLE_DIAL, CABLE_PORT, CABLE_REVERSE } = await import('./phone/lan-address.js');
+    const payload = issuePairingToken({ now: Date.now(), dial: CABLE_DIAL });
     const qr = await renderTerminal(payload, window);
     process.stdout.write('FSB device pairing over USB. This code expires in 60 seconds and works once.\n');
     print(qr);
+    // Said every time, and no port is asked about: the phone's dial is
+    // carried to the cable listener of a running server, not to the hub.
+    process.stdout.write(`The phone reaches this computer through: adb ${CABLE_REVERSE.join(' ')}\n`);
+    process.stdout.write(`A running FSB MCP server opens its cable listener on port ${CABLE_PORT} when it sees this code. Start your agent if it is not running.\n`);
     return;
   }
 

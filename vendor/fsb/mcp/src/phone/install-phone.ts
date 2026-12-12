@@ -2,9 +2,9 @@ import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LAN_PORT, pickLanAddress, resolveLanAddress } from './lan-address.js';
+import { CABLE_DIAL, CABLE_PORT, CABLE_REVERSE, LAN_PORT, pickLanAddress, resolveLanAddress } from './lan-address.js';
 import { loadOrCreateLanIdentity } from './lan-identity.js';
-import { LAN_PURPOSE, issuePairingToken, renderTerminal, type PairingPayload } from './pair-qr.js';
+import { LAN_PURPOSE, dialServedBy, issuePairingToken, renderTerminal, type PairingPayload } from './pair-qr.js';
 
 export type AdbRunner = (args: string[]) => Promise<string>;
 
@@ -27,8 +27,12 @@ export interface InstallPhoneInput {
   lanAddress?: () => Promise<string | null> | string | null;
   /** Supplies the Wi-Fi certificate fingerprint. Injected by tests. */
   identity?: () => { fingerprint: string };
-  /** Reports whether the Wi-Fi listener is running on this computer. Injected by tests. */
-  probe?: () => Promise<boolean>;
+  /**
+   * Reports whether something on this computer answers on a port: the Wi-Fi
+   * listener's for a Wi-Fi code, the cable listener's for a cable code.
+   * Injected by tests.
+   */
+  probe?: (port: number) => Promise<boolean>;
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -38,7 +42,7 @@ const defaultApk = 'android/app/build/outputs/apk/debug/app-debug.apk';
 export function installPhoneHelp(): string {
   return [
     'fsb-mcp-server install --phone [--serial <id>] [--apk <path>] [--usb] [--host <ipv4>]',
-    'Install the phone APK with adb on PATH, reverse tcp:7225, and print a 60-second QR.',
+    'Install the phone APK with adb on PATH, reverse tcp:7225 on the phone to tcp:7228 here, and print a 60-second QR.',
     'A connected phone gets a Wi-Fi code. An emulator, or --usb, gets the cable code.',
     '--host names this computer\'s private IPv4 address when the wrong one is picked.',
     'Open App info and tap Allow restricted settings. Restricted Settings still requires that tap.',
@@ -75,9 +79,11 @@ export async function installPhone(input: InstallPhoneInput = {}): Promise<numbe
   const apk = input.apk ?? defaultApk;
   stdout(`Using serial ${serial}\n`);
   await adb(['-s', serial, 'install', '-r', apk]);
-  await adb(['-s', serial, 'reverse', 'tcp:7225', 'tcp:7225']);
+  // The phone's port 7225 to the cable listener on this computer, and never
+  // to the hub port: fixed strings after the serial.
+  await adb(['-s', serial, ...CABLE_REVERSE]);
   const now = input.now ?? Date.now();
-  const cable = (): PairingPayload => issuePairingToken({ now, dial: 'ws://127.0.0.1:7225' });
+  const cable = (): PairingPayload => issuePairingToken({ now, dial: CABLE_DIAL });
   let payload: PairingPayload;
   let wifiAddress: string | null = null;
   let note = '';
@@ -122,19 +128,26 @@ export async function installPhone(input: InstallPhoneInput = {}): Promise<numbe
   if (wifiAddress) {
     stdout(`This computer: ${wifiAddress}, port ${LAN_PORT}.\n`);
     stdout('The phone must be on the same Wi-Fi network as this computer. The cable can be unplugged once the phone shows it is paired.\n');
-    const listening = await (input.probe ?? defaultProbe)();
+    const listening = await (input.probe ?? defaultProbe)(LAN_PORT);
     if (!listening) {
       stdout(`Nothing is listening on port ${LAN_PORT} yet. A running FSB MCP server opens it when it sees this code. Start your agent if it is not running.\n`);
+    }
+  } else if (dialServedBy(payload.dial, 'cable')) {
+    // The tunnel ends at the cable listener, which a running server opens
+    // when it sees this code. Without one the phone's dial reaches nothing.
+    const listening = await (input.probe ?? defaultProbe)(CABLE_PORT);
+    if (!listening) {
+      stdout(`Nothing is listening on port ${CABLE_PORT} yet. A running FSB MCP server opens its cable listener when it sees this code. Start your agent if it is not running.\n`);
     }
   }
   stdout('Open App info and tap Allow restricted settings. Restricted Settings still requires that tap.\n');
   return 0;
 }
 
-async function defaultProbe(): Promise<boolean> {
+async function defaultProbe(port: number): Promise<boolean> {
   // A running server opens the listener when it sees the code, about a second after it is written.
   const { waitForListener } = await import('./lan-start.js');
-  return waitForListener(LAN_PORT);
+  return waitForListener(port);
 }
 
 export function parseDevices(listing: string): string[] {

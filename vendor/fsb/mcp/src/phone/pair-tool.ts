@@ -7,9 +7,9 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { WebSocketBridge } from '../bridge.js';
 import { defaultAdb, type AdbRunner } from './install-phone.js';
-import { LAN_PORT, pickLanAddress } from './lan-address.js';
+import { CABLE_DIAL, CABLE_REVERSE, LAN_PORT, pickLanAddress } from './lan-address.js';
 import { loadOrCreateLanIdentity } from './lan-identity.js';
-import { phoneLanFor, waitForListener, type PhoneLanController } from './lan-start.js';
+import { phoneCableFor, phoneLanFor, waitForListener, type PhoneLanController } from './lan-start.js';
 import {
   LAN_PURPOSE,
   USB_PURPOSE,
@@ -37,9 +37,8 @@ const LISTENER_WAIT_MS = 2_000;
 const ADB_LIMIT_MS = 15_000;
 const ADB_MESSAGE_LIMIT = 200;
 
-const HUB_DIAL = 'ws://127.0.0.1:7225';
-const HUB_ADDRESS = '127.0.0.1:7225';
-const ADB_REVERSE = ['reverse', 'tcp:7225', 'tcp:7225'] as const;
+/** What the phone dials over the cable, as the result reports it: its own loopback. */
+const CABLE_ADDRESS = CABLE_DIAL.slice('ws://'.length);
 
 export type PairPhoneMode = 'wifi' | 'usb';
 
@@ -60,6 +59,8 @@ export interface PairPhoneDeps {
   now?: () => number;
   /** The Wi-Fi listener's controller. Defaults to the one the bridge's server started. */
   lan?: PhoneLanController;
+  /** The cable listener's controller. Defaults to the one the bridge's server started. */
+  cable?: PhoneLanController;
   /** Whether something on this computer answers on the port. Defaults to a wait of up to two seconds. */
   probe?: (port: number) => Promise<boolean>;
   /** Runs a function after a delay and returns what cancels it. Defaults to a timer that does not keep the process alive. */
@@ -243,10 +244,23 @@ async function wifiRoute(address: string, deps: PairPhoneDeps): Promise<Route> {
 }
 
 async function usbRoute(deps: PairPhoneDeps): Promise<Route> {
+  // The cable's tunnel ends at the cable listener, which takes a phone and
+  // nothing else, and not at the hub port. It is asked for before the tunnel
+  // is set up, so the tunnel never points at a port this server did not try
+  // to open.
+  const handle = (deps.cable ?? phoneCableFor(deps.bridge)).ensure();
+  if (!handle) {
+    return {
+      ok: false,
+      text: 'This server set up no cable listener, and a tool call does not open one. No code was issued.',
+    };
+  }
+  await handle.settled.catch(() => {});
   const adb = deps.adb ?? defaultAdb;
   try {
-    // Three fixed strings. Nothing the caller sent reaches adb.
-    await withLimit(adb([...ADB_REVERSE]), deps.adbTimeoutMs ?? ADB_LIMIT_MS);
+    // Three fixed strings: the phone's port 7225 to the cable listener.
+    // Nothing the caller sent reaches adb.
+    await withLimit(adb([...CABLE_REVERSE]), deps.adbTimeoutMs ?? ADB_LIMIT_MS);
   } catch (error: unknown) {
     const said = oneLine(error instanceof Error ? error.message : String(error), ADB_MESSAGE_LIMIT);
     return {
@@ -254,7 +268,7 @@ async function usbRoute(deps: PairPhoneDeps): Promise<Route> {
       text: `The cable link could not be set up, so no code was issued. adb said: ${said || 'nothing'}. Plug the phone in with USB debugging on and call pair_phone again.`,
     };
   }
-  return { ok: true, mode: 'usb', address: HUB_ADDRESS, dial: HUB_DIAL, purpose: USB_PURPOSE };
+  return { ok: true, mode: 'usb', address: CABLE_ADDRESS, dial: CABLE_DIAL, purpose: USB_PURPOSE };
 }
 
 async function pairPhoneOnce(args: { mode?: PairPhoneMode }, deps: PairPhoneDeps): Promise<PairPhoneResult> {

@@ -43,8 +43,9 @@ async function install(serial: string, input: InstallPhoneInput = {}): Promise<{
   return { code, calls, payloads, out, err };
 }
 
+/** Whether the phone's port 7225 was carried to the cable listener on this computer's 7228. */
 function reversed(calls: string[][], serial: string): boolean {
-  return calls.some((args) => args.join(' ') === `-s ${serial} reverse tcp:7225 tcp:7225`);
+  return calls.some((args) => args.join(' ') === `-s ${serial} reverse tcp:7225 tcp:7228`);
 }
 
 describe('install --phone', () => {
@@ -99,7 +100,7 @@ describe('install --phone', () => {
     assert.deepEqual(calls, [['devices']]);
   });
 
-  test('one device installs, reverses tcp:7225, and does not log the token', async () => {
+  test('one device installs, reverses tcp:7225 to tcp:7228, and does not log the token', async () => {
     const calls: string[][] = [];
     let out = '';
     let err = '';
@@ -118,13 +119,15 @@ describe('install --phone', () => {
         dial: 'ws://127.0.0.1:7225',
       }),
       render: async () => 'QR\n',
+      // The cable port is asked about through this, not on this computer.
+      probe: async () => true,
       stdout: (chunk) => { out += chunk; },
       stderr: (chunk) => { err += chunk; },
       nativeHost: () => { nativeHost += 1; },
     });
     assert.equal(code, 0);
     assert.equal(calls.some((args) => args.includes('-s') && args.includes('emulator-5554') && args.includes('install') && args.includes('-r')), true);
-    assert.equal(calls.some((args) => args.join(' ').includes('reverse tcp:7225 tcp:7225')), true);
+    assert.equal(calls.some((args) => args.join(' ').includes('reverse tcp:7225 tcp:7228')), true);
     assert.equal(out.includes('fsb-device-pair'), true);
     assert.equal(out.includes('token-should-stay-hidden'), false);
     assert.equal(err.includes('token-should-stay-hidden'), false);
@@ -184,6 +187,63 @@ describe('install --phone', () => {
       assert.equal(out.includes('7227'), false);
       assert.equal(out.includes('Wi-Fi'), false);
     }
+  });
+
+  test('the tunnel is one fixed command to the cable listener, and none points at the hub port', async () => {
+    const apk = '/tmp/fsb-for-android.apk';
+    for (const [serial, input] of [
+      ['R5CT123', {}],
+      ['R5CT123', { usb: true }],
+      ['emulator-5554', {}],
+    ] as Array<[string, InstallPhoneInput]>) {
+      const { code, calls } = await install(serial, { ...input, apk });
+      assert.equal(code, 0);
+      assert.deepEqual(calls, [
+        ['devices'],
+        ['-s', serial, 'install', '-r', apk],
+        ['-s', serial, 'reverse', 'tcp:7225', 'tcp:7228'],
+      ]);
+      assert.equal(calls.some((args) => args.at(-1) === 'tcp:7225'), false, 'nothing is carried to the hub port');
+    }
+  });
+
+  test('after a cable code the cable port is asked about, and a silent one is called out', async () => {
+    for (const [serial, input] of [
+      ['emulator-5554', {}],
+      ['R5CT123', { usb: true }],
+      ['R5CT123', { lanAddress: async () => null }],
+    ] as Array<[string, InstallPhoneInput]>) {
+      const asked: number[] = [];
+      const silent = await install(serial, {
+        ...input,
+        probe: async (port) => {
+          asked.push(port);
+          return false;
+        },
+      });
+      assert.equal(silent.code, 0);
+      assert.equal(silent.payloads[0].dial, 'ws://127.0.0.1:7225');
+      assert.deepEqual(asked, [7228], 'the cable listener\'s port, and not the Wi-Fi one');
+      assert.match(
+        silent.out,
+        /Nothing is listening on port 7228 yet\. A running FSB MCP server opens its cable listener when it sees this code\. Start your agent if it is not running\./,
+      );
+
+      const heard = await install(serial, { ...input, probe: async () => true });
+      assert.equal(heard.out.includes('Nothing is listening'), false);
+    }
+
+    // A Wi-Fi code is checked on the Wi-Fi port only.
+    const asked: number[] = [];
+    const overWifi = await install('R5CT123', {
+      probe: async (port) => {
+        asked.push(port);
+        return false;
+      },
+    });
+    assert.equal(overWifi.payloads[0].purpose, 'fsb-device-lan');
+    assert.deepEqual(asked, [7227]);
+    assert.equal(overWifi.out.includes('7228'), false);
   });
 
   test('no private address falls back to the cable code and says so', async () => {

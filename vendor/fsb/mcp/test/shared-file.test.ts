@@ -432,6 +432,7 @@ function browserOf(hub: Hub, installInstanceId: string): BrowserRosterEntry {
 /** What pair_phone needs that is not the code store: a stand-in for adb, a stated address, and a clock. */
 function rig(overrides: Partial<PairPhoneDeps> = {}): { deps: PairPhoneDeps; adbCalls: string[][] } {
   const adbCalls: string[][] = [];
+  const cableHandle: PhoneLanHandle = { settled: Promise.resolve(), port: () => 0, close: async () => {} };
   const deps: PairPhoneDeps = {
     bridge: {} as WebSocketBridge,
     adb: async (args) => {
@@ -448,6 +449,13 @@ function rig(overrides: Partial<PairPhoneDeps> = {}): { deps: PairPhoneDeps; adb
       handle: () => null,
       close: async () => {},
     },
+    // A cable listener said to be up. The real cable port is not opened or asked about.
+    cable: {
+      ensure: () => cableHandle,
+      handle: () => cableHandle,
+      close: async () => {},
+    },
+    probe: async () => true,
     // The code runs out by its own clock. Nothing here waits for it.
     schedule: () => () => {},
     ...overrides,
@@ -538,7 +546,8 @@ async function everyPhoneOperation(): Promise<{ cable: PairedPhone; wifi: Paired
       const usb = rig();
       const overCable = factsOf(await pairPhone({ mode: 'usb' }, usb.deps));
       assert.equal(overCable.mode, 'usb');
-      assert.deepEqual(usb.adbCalls, [['reverse', 'tcp:7225', 'tcp:7225']]);
+      // The phone's port 7225 is carried to the cable listener, not to the hub.
+      assert.deepEqual(usb.adbCalls, [['reverse', 'tcp:7225', 'tcp:7228']]);
       assert.deepEqual(storedCodes().map((code) => code.dial), ['ws://127.0.0.1:7225']);
       const air = wifiRig();
       const overWifi = factsOf(await pairPhone({ mode: 'wifi' }, air.deps));

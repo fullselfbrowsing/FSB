@@ -15,13 +15,15 @@ adb devices
 node vendor/fsb/mcp/build/index.js install --phone --serial DEVICE_SERIAL --apk /absolute/path/to/fsb-for-android.apk
 ```
 
-The installer selects that serial, installs the APK, establishes `adb reverse tcp:7225 tcp:7225`, and shows a single-use pairing QR that expires after 60 seconds. For a connected phone the QR is a Wi-Fi code, described in the next section. Add `--usb` for the cable code. An emulator always gets the cable code. Set up your MCP client to run `node /absolute/path/to/vendor/fsb/mcp/build/index.js` over stdio from the same desktop account, with no flag. A client entry written for an earlier build that still passes `--phone` to the server keeps working: the flag is accepted and ignored, and the server writes one line to stderr saying so. Open FSB for Android, choose **Scan pairing QR**, grant camera access when asked, then review the named agent and choose **Allow pairing**. If the code expires, rerun the installer for a fresh one. Use **Resume agent** after taking over the screen.
+The installer selects that serial, installs the APK, establishes `adb reverse tcp:7225 tcp:7228`, which carries the phone's own port 7225 to the cable listener on this computer's port 7228, and shows a single-use pairing QR that expires after 60 seconds. For a connected phone the QR is a Wi-Fi code, described in the next section. Add `--usb` for the cable code. An emulator always gets the cable code. Set up your MCP client to run `node /absolute/path/to/vendor/fsb/mcp/build/index.js` over stdio from the same desktop account, with no flag. A client entry written for an earlier build that still passes `--phone` to the server keeps working: the flag is accepted and ignored, and the server writes one line to stderr saying so. Open FSB for Android, choose **Scan pairing QR**, grant camera access when asked, then review the named agent and choose **Allow pairing**. If the code expires, rerun the installer for a fresh one. Use **Resume agent** after taking over the screen.
 
 If Android restricts accessibility for this install, open **Settings → Apps → Full Self Browsing → App info → ⋮ → Allow restricted settings**. Complete the phone's prompt, then enable Full Self Browsing under Accessibility and review its device consent screen. An ADB install can still require this tap. [Android Help](https://support.google.com/android/answer/12623953)
 
-The reverse port mapping is the cable path and belongs to the current ADB connection. After a phone restart or lost tunnel, reconnect the phone and run `adb -s DEVICE_SERIAL reverse tcp:7225 tcp:7225`. For a new cable code run `node vendor/fsb/mcp/build/index.js pair --phone --usb`. A phone paired over Wi-Fi does not use this mapping.
+The reverse port mapping is the cable path and belongs to the current ADB connection. After a phone restart or lost tunnel, reconnect the phone and run `adb -s DEVICE_SERIAL reverse tcp:7225 tcp:7228`. For a new cable code run `node vendor/fsb/mcp/build/index.js pair --phone --usb`. A phone paired over Wi-Fi does not use this mapping.
 
-The cable path dials the hub on port 7225, so it needs this build to be the server that owns that port. See Known limits.
+Do not run `adb reverse tcp:7225 tcp:7225` by hand. That carries the phone's port to the hub itself, and the hub takes any socket on its loopback that says it is a second server process as one, with no secret asked. Any app on the phone could then dial its own port 7225, read the list of browsers and phones, and drive the phone and the browser through the hub. The cable listener on port 7228 takes a phone and nothing else: a first frame that is not a pairing code or a stored phone secret closes the socket. Check the mapping with `adb reverse --list`, which should show `tcp:7225 tcp:7228`.
+
+The phone still dials its own `127.0.0.1:7225`, so the app and the pairing QR are the same as before. The cable path ends at the cable listener on port 7228 on this computer's loopback. A running server of this build opens it when this computer has a phone pairing that has not run out or a cable code that is still good, or when `pair_phone` asks for the cable. `--no-lan` does not close it, because it is not on the network. Only one process holds it. See Known limits.
 
 ## Pair over Wi-Fi
 
@@ -44,7 +46,7 @@ Scan only a code from your own terminal or your own agent's chat. A Wi-Fi code d
 
 Options:
 
-- `pair --phone --usb` prints the cable code instead. The phone then dials through `adb reverse tcp:7225 tcp:7225`.
+- `pair --phone --usb` prints the cable code instead. The phone then dials through `adb reverse tcp:7225 tcp:7228`, which the command prints.
 - `pair --phone --host 192.168.1.23` names this computer's address. Use it when a VPN hides the Wi-Fi address or the computer is on several networks. The address must be a private IPv4 address.
 - `--no-lan` on the server keeps the Wi-Fi listener closed. Nothing is opened and the phone pairing file is not watched.
 - `install --phone` accepts `--usb` and `--host` with the same meaning.
@@ -60,7 +62,7 @@ When the phone does not connect:
 - Only one server process holds port 7227. A second server process on the same computer waits and takes over the listener when the first exits. The phone is attached to the process that holds the port.
 - Deleting `~/.fsb/lan-identity.json` makes the server create a new certificate. Every phone paired over Wi-Fi must then pair again.
 
-The server uses three ports on this computer. Port 7225 is the loopback hub that browser extensions and a phone on the cable dial. Port 7226 is the HTTP mode and the local service. Port 7227 is the phone's Wi-Fi listener. The hub binds to loopback only.
+The server uses four ports on this computer. Port 7225 is the loopback hub that browser extensions dial. Port 7226 is the HTTP mode and the local service. Port 7227 is the phone's Wi-Fi listener. Port 7228 is the phone's cable listener, where `adb reverse` carries the phone's own port 7225. The hub and the cable listener bind to loopback only.
 
 Phone state has a file of its own. The phones paired with this computer, the pairing codes that are waiting, and the agent cap are in `~/.fsb/phone-auth.json`. Only the owner can read it: the file is mode 0600 and its directory is mode 0700. This server does not write `~/.fsb/bridge-auth.json` when a phone pairs, when a code is issued or cancelled, or when the cap changes. A stock FSB install under the same account keeps that file as it wrote it, with its five keys, and keeps its browser pairing. A `pair --reset` replaces the browser session and removes no phone binding. This holds for the cable path and the Wi-Fi path alike.
 
@@ -82,7 +84,7 @@ It returns three blocks:
 
 The code works once and lasts 60 seconds. One code issued from chat is live at a time: a second call cancels the first and removes its image. The phone still asks its owner to choose **Allow pairing**. The long-lived secret the phone receives when it pairs is in no tool result.
 
-For `usb`, the tool runs `adb reverse tcp:7225 tcp:7225` with the `adb` on PATH and no serial, so it expects one device. The phone must be plugged in with USB debugging on.
+For `usb`, the tool asks its server's cable listener to open, then runs `adb reverse tcp:7225 tcp:7228` with the `adb` on PATH and no serial, so it expects one device. The phone must be plugged in with USB debugging on. Nothing the caller sends reaches adb.
 
 When it cannot issue a code it says why and issues none: the listener is turned off because the server was started with `--no-lan`, nothing answers on port 7227, no local network address was found for `wifi`, the cable link could not be set up, or a file under `~/.fsb` could not be written. Each Wi-Fi refusal names `mode: "usb"` as the other way.
 
@@ -131,9 +133,9 @@ The details in the phone's entry come from the app. An app build from before thi
 
 ## Known limits
 
-- A stock FSB server that owns port 7225 refuses a phone's socket. Pairing over the cable needs this build to be the hub.
+- A stock FSB server that owns port 7225 refuses a phone's socket there. The cable no longer goes to that port: it ends at this build's cable listener on port 7228, so with a stock server owning port 7225 a phone on the cable can now pair, as a phone on Wi-Fi can. This has not been verified by a run.
 - A stock FSB server attached to this build's hub as a second process does not list the phone. It sees its browsers as before.
-- A phone on Wi-Fi belongs to the process that holds port 7227. That process lists it and reaches it whether or not it owns port 7225. It does not pass the phone up to the hub, so other server processes on the computer do not see a Wi-Fi phone unless the process holding the listener is also the hub. A phone on the cable is at the hub, and every process of this build sees it.
+- A phone on Wi-Fi belongs to the process that holds port 7227, and a phone on the cable to the process that holds port 7228. That process lists it and reaches it whether or not it owns port 7225. It does not pass the phone up to the hub, so other server processes on the computer see the phone only when the process holding its listener is also the hub.
 - The combination of this build and a real stock FSB server on one computer has still not been run. The tests use this build's own hub, a stand-in hub, and upstream's own functions for the browser pairing file. The shared state file is no longer the known problem with that combination: phone state is in `~/.fsb/phone-auth.json`, and `~/.fsb/bridge-auth.json` is left as a stock server writes it. The check to make by hand is in `android/DEVICE-GAP.md`.
 - A stock FSB server that starts with `serve` or `http` while `~/.fsb/bridge-auth.json` still holds phone keys does not accept the file, and writes a new session with no bound extension and no phone keys. The browser pairing is replaced, and the phones must be paired again. This can only happen before this build has run once after this change, because the first command of this build moves the phone keys out. It is upstream's behaviour for a file it does not accept, and it was already so before this change. A stock server started over stdio writes nothing in that case. It reads the file as no session, so it lets the browser extension in without the authority its pairing gives until the file holds five keys again.
 - A server process of a build of this repository from before this change still keeps phone state in `~/.fsb/bridge-auth.json`. This build moves what it finds there at its next start. Until that old process is stopped, a pairing code issued by this build is unknown to it, so a cable pairing through a hub of the old build is refused.

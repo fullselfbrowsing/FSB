@@ -31,6 +31,14 @@ The by-hand check, for the owner:
 7. Read a snapshot with `get_page_snapshot`.
 8. List Chrome's tabs in the same session: `list_tabs` with `browser: "chrome"`.
 
+The cable link, after the code review (CR-02). The tunnel no longer goes to the hub port: `install --phone` and `pair_phone` with `mode: "usb"` run `adb reverse tcp:7225 tcp:7228`, and the phone's own port 7225 reaches a listener on this computer's loopback port 7228 that takes a phone and nothing else. The check to make by hand, with the phone plugged in and paired over the cable:
+
+1. `adb reverse --list` shows `tcp:7225 tcp:7228`, and no line that maps the phone's port to `tcp:7225` on this computer.
+2. From the phone, open a WebSocket to `ws://127.0.0.1:7225` with no Origin and send `{"type":"relay:hello","instanceId":"check"}` as the first frame, for example from a terminal app on the phone. The socket is closed with code 1008, nothing is sent back, and `list_browsers` on this computer is unchanged.
+3. The paired phone is still listed in `list_browsers` with `link: "usb"`, and a snapshot can be read from it.
+
+On a computer with an earlier tunnel still in place, `adb reverse --remove tcp:7225` before step 1. What stands in for these steps, in `vendor/fsb/mcp/test/cable-listener.test.ts` and `vendor/fsb/mcp/test/pair-phone.test.ts`: "its port is 7228, beside the other three, and the tunnel to it is one fixed adb command", "a first frame of relay:hello, an mcp: frame, an ext: frame, or text that is no frame is closed and registers nothing", "a phone pairs through it with a cable code and is listed with link usb, and its secret then signs in through it", and "over the cable the tunnel ends at the cable listener, which is asked for first, and nothing the caller sends reaches adb". They use a listener on a port the system picks and do not show what adb or the phone's own network stack do.
+
 The app must be built from this source. Any APK built before this phase, including the release candidate the entry above names, has no answer to `mcp:get-diagnostics`, no `recents` key, and the old pairing copy. That folder is not in this worktree.
 
 What stands in for each step, with a fake phone and a fake extension on real loopback sockets, in `vendor/fsb/mcp/test`:
@@ -64,7 +72,7 @@ Also not run, from the phase's list of manual checks:
 - This build beside a real stock FSB server. No real stock FSB server was run. The tests use this build's own hub, a stand-in hub, and upstream's own functions for the browser pairing file. A stock 0.95.0 server refuses a phone's socket on port 7225 and does not list a phone as a relay of this build's hub. It accepts `~/.fsb/bridge-auth.json` only with exactly its five keys. Since plan 10-07 this build keeps phone state in `~/.fsb/phone-auth.json` and leaves `~/.fsb/bridge-auth.json` as a stock server writes it, so the two installs are meant to run under one account with nothing set apart for either. The check to make by hand, for the owner:
 
   1. With a stock FSB server running under the same account and its browser extension paired, note a checksum of `~/.fsb/bridge-auth.json`, for example with `shasum -a 256`.
-  2. Start this build from an MCP client and pair a phone. With the stock server holding port 7225 the phone pairs over Wi-Fi, because a stock hub refuses a phone's socket on the cable path.
+  2. Start this build from an MCP client and pair a phone. With the stock server holding port 7225 the phone pairs over Wi-Fi, or over the cable, whose tunnel since the code review ends at this build's cable listener on port 7228 and not at the stock hub. The cable case has not been run.
   3. Take the checksum again. It is the same, or it changed exactly once, to the five keys with the same values, if the file held phone keys from an earlier build of this repository.
   4. Confirm that the stock server still reports its extension as paired, and that this build lists the phone in `list_browsers`.
 
