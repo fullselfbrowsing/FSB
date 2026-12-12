@@ -38,6 +38,7 @@ import {
   rotateBridgeSessionSecret,
 } from './bridge-auth.js';
 import { migratePhoneStateAtStart } from './phone/phone-auth.js';
+import { readPhoneFlags } from './phone/cli-flags.js';
 
 type FlagValue = boolean | string;
 
@@ -484,7 +485,7 @@ async function runStdioServer(flags: Record<string, FlagValue> = {}): Promise<vo
   // A phone on the same Wi-Fi dials a separate TLS listener, which opens when
   // this machine has a paired phone or a Wi-Fi pairing code, and not
   // otherwise. The hub above stays on loopback.
-  const lan = startPhoneLanWhenNeeded(runtime.bridge, { noLan: flags['no-lan'] === true });
+  const lan = startPhoneLanWhenNeeded(runtime.bridge, { noLan: readPhoneFlags('stdio', flags).noLan });
 
   const shutdown = (): void => {
     console.error('[FSB MCP] Shutting down...');
@@ -542,7 +543,7 @@ async function runPhonePair(flags: Record<string, FlagValue>): Promise<void> {
     process.stdout.write(qr.endsWith('\n') ? qr : `${qr}\n`);
   };
 
-  if (flags.usb === true) {
+  if (readPhoneFlags('pair', flags).usb) {
     const payload = issuePairingToken({ now: Date.now(), dial: 'ws://127.0.0.1:7225' });
     const qr = await renderTerminal(payload, window);
     process.stdout.write('FSB device pairing over USB. This code expires in 60 seconds and works once.\n');
@@ -590,7 +591,7 @@ async function runPhonePair(flags: Record<string, FlagValue>): Promise<void> {
 }
 
 export async function runPair(flags: Record<string, FlagValue>): Promise<void> {
-  if (flags.phone === true) {
+  if (readPhoneFlags('pair', flags).phone) {
     await runPhonePair(flags);
     return;
   }
@@ -718,6 +719,16 @@ async function main(): Promise<void> {
   // found them there would see no browser session, and serve would replace it.
   migratePhoneStateAtStart();
 
+  // --no-lan, --phone and --usb are read by whether they were written, not by
+  // the value upstream's parser gave them. A line that cannot be what was
+  // meant is said, and nothing is started.
+  const phoneFlags = readPhoneFlags(command, flags);
+  if (phoneFlags.usage) {
+    console.error(phoneFlags.usage);
+    process.exitCode = 2;
+    return;
+  }
+
   switch (command) {
     case 'stdio':
       await runStdioServer(flags);
@@ -745,12 +756,12 @@ async function main(): Promise<void> {
       printHelp();
       return;
     case 'install':
-      if (flags.phone === true) {
+      if (phoneFlags.phone) {
         const { installPhone } = await import('./phone/install-phone.js');
         const code = await installPhone({
           serial: typeof flags.serial === 'string' ? flags.serial : undefined,
           apk: typeof flags.apk === 'string' ? flags.apk : undefined,
-          usb: flags.usb === true,
+          usb: phoneFlags.usb,
           host: flags.host,
         });
         if (code !== 0) process.exitCode = code;

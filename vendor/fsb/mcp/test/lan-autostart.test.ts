@@ -9,8 +9,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { resetBridgePairing, rotateBridgeSessionSecret } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
+import { readPhoneFlags } from '../src/phone/cli-flags.js';
 import { getLanIdentityPath } from '../src/phone/lan-identity.js';
 import {
   phoneFlagNotice,
@@ -92,6 +94,22 @@ function retire(...codes: PairingPayload[]): void {
     const transport = code.dial.startsWith('wss://') ? 'wifi' : 'hub';
     consumePairingToken({ token: code.token, now: code.exp + 1, transport });
   }
+}
+
+/**
+ * Upstream's argument parser, taken out of the entry point's text and run as
+ * it is written. The entry point runs the command line when it is imported,
+ * so it cannot be imported here.
+ */
+function upstreamParseArgs(): (argv: string[]) => { command: string; flags: Record<string, unknown> } {
+  const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
+  const start = source.indexOf('function parseArgs(');
+  const end = source.indexOf('\n}\n', start);
+  assert.ok(start >= 0 && end > start, 'the entry point has a parseArgs function');
+  const script = ts.transpileModule(source.slice(start, end + 3), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  }).outputText;
+  return new Function(`${script}\nreturn parseArgs;`)() as ReturnType<typeof upstreamParseArgs>;
 }
 
 /** A controller on a port the system picks, with its lines kept, closed when the test is done. */
@@ -503,7 +521,11 @@ describe('the Wi-Fi listener starts with no flag', { concurrency: false }, () =>
     assert.equal(/(process\.stdout\.write|console\.log)\(notice/.test(code), false);
 
     assert.equal(count('startPhoneLanWhenNeeded('), 1);
-    assert.match(code, /startPhoneLanWhenNeeded\(runtime\.bridge, \{ noLan: flags\['no-lan'\] === true \}\)/);
+    // The three phone flags are read in one place, which the next test runs
+    // with real command lines. The entry point compares none of them itself.
+    assert.match(code, /startPhoneLanWhenNeeded\(runtime\.bridge, \{ noLan: readPhoneFlags\('stdio', flags\)\.noLan \}\)/);
+    assert.equal(/flags(\.|\[')(no-lan|phone|usb)\b('\])?\s*[=!]==?/.test(code), false);
+    assert.match(code, /if \(phoneFlags\.usage\) \{\s*console\.error\(phoneFlags\.usage\);\s*process\.exitCode = 2;\s*return;/);
     assert.equal(count('startPhoneLan('), 0);
     assert.equal(code.includes("flags.phone === true &&"), false);
 
@@ -523,6 +545,112 @@ describe('the Wi-Fi listener starts with no flag', { concurrency: false }, () =>
     assert.ok(code.includes('accepted and ignored'));
     assert.ok(code.includes('Do not open the Wi-Fi listener for a paired phone'));
     assert.equal(/with --phone before scanning/i.test(code), false);
+  });
+
+  test('--no-lan, --phone and --usb count when they are written, whatever the parser gave them as a value', () => {
+    const parse = upstreamParseArgs();
+    const read = (...argv: string[]): { command: string } & ReturnType<typeof readPhoneFlags> => {
+      const { command, flags } = parse(argv);
+      return { command, ...readPhoneFlags(command, flags) };
+    };
+    const line = (argv: string[]): string => `fsb-mcp-server ${argv.join(' ')}`;
+
+    // What the parser does with a flag written before a word: the word is its value.
+    assert.deepEqual(parse(['--no-lan', 'stdio']), { command: 'stdio', flags: { 'no-lan': 'stdio' } });
+    assert.deepEqual(parse(['pair', '--phone', 'usb']), { command: 'pair', flags: { phone: 'usb' } });
+
+    // --no-lan is on however it was written, on every server command.
+    for (const argv of [
+      ['--no-lan'],
+      ['--no-lan', 'stdio'],
+      ['stdio', '--no-lan'],
+      ['--no-lan=1'],
+      ['--no-lan', 'true'],
+      ['--no-lan=true'],
+      ['--no-lan=yes'],
+      ['serve', '--no-lan'],
+      ['serve', '--no-lan', '--port', '7226'],
+      ['http', '--port', '7226', '--no-lan'],
+      ['--phone', '--no-lan'],
+    ]) {
+      const got = read(...argv);
+      assert.equal(got.noLan, true, line(argv));
+      assert.equal(got.usage, null, line(argv));
+    }
+    // And off when it was not written, or was written off.
+    for (const argv of [
+      [],
+      ['stdio'],
+      ['serve'],
+      ['serve', '--port', '7226'],
+      ['--no-lan=false'],
+      ['serve', '--no-lan', 'false'],
+      ['--nolan'],
+      ['--phone'],
+    ]) {
+      const got = read(...argv);
+      assert.equal(got.noLan, false, line(argv));
+      assert.equal(got.usage, null, line(argv));
+    }
+
+    // A flag that took the command as its value. The parser's command is then
+    // the default, stdio: nothing is started, and the line says how to write it.
+    for (const [argv, meant, flag] of [
+      [['--no-lan', 'serve'], 'serve', 'no-lan'],
+      [['--no-lan', 'http', '--port', '7226'], 'http', 'no-lan'],
+      [['--usb', 'pair', '--phone'], 'pair', 'usb'],
+      [['--phone', 'install'], 'install', 'phone'],
+    ] as const) {
+      const got = read(...argv);
+      assert.equal(got.command, 'stdio', line([...argv]));
+      assert.ok(got.usage, line([...argv]));
+      assert.ok(got.usage.includes(`fsb-mcp-server ${meant} --${flag}`), got.usage);
+      assert.equal(got.usage.includes('\n'), false, 'one line');
+    }
+
+    // pair and install are about a phone when --phone was written.
+    for (const [argv, usb] of [
+      [['pair', '--phone'], false],
+      [['pair', '--phone=true'], false],
+      [['pair', '--phone', '--host', '192.168.1.23'], false],
+      [['pair', '--phone', '--usb'], true],
+      [['pair', '--usb', '--phone'], true],
+      [['pair', '--phone', '--usb=1'], true],
+      [['install', '--phone'], false],
+      [['install', '--phone', '--serial', 'emulator-5554'], false],
+      [['install', '--phone', '--usb', '--serial', 'emulator-5554'], true],
+      [['install', '--usb', '--phone', '--apk', '/tmp/fsb.apk'], true],
+    ] as const) {
+      const got = read(...argv);
+      assert.equal(got.phone, true, line([...argv]));
+      assert.equal(got.usb, usb, line([...argv]));
+      assert.equal(got.usage, null, line([...argv]));
+    }
+    // Without it, or with it written off, they are upstream's commands.
+    for (const argv of [['pair'], ['pair', '--reset'], ['pair', '--phone=false'], ['install'], ['install', '--list']]) {
+      const got = read(...argv);
+      assert.equal(got.phone, false, line(argv));
+      assert.equal(got.usage, null, line(argv));
+    }
+
+    // `pair --phone usb` used to fall through to the browser's diagnostic
+    // pairing code. It is now a usage line, and nothing is printed or installed.
+    for (const argv of [['pair', '--phone', 'usb'], ['pair', '--phone=wifi'], ['install', '--phone', 'emulator-5554']]) {
+      const got = read(...argv);
+      assert.ok(got.usage, line(argv));
+      assert.ok(got.usage.includes(`fsb-mcp-server ${argv[0]} --phone --usb`), got.usage);
+    }
+
+    // On a server --phone is still accepted and ignored, whatever follows it.
+    for (const argv of [['--phone'], ['--phone', 'x'], ['serve', '--phone', 'usb'], ['stdio', '--phone=1']]) {
+      assert.equal(read(...argv).usage, null, line(argv));
+    }
+    // Someone who asked for help gets help.
+    assert.deepEqual(read('--no-lan', 'serve', '--help'), {
+      command: 'help', noLan: true, phone: false, usb: false, usage: null,
+    });
+    // Only a flag that was given counts.
+    assert.equal(readPhoneFlags('stdio', Object.create({ 'no-lan': true }) as Record<string, unknown>).noLan, false);
   });
 
   test('waiting for the listener answers at once when it is open and gives up when it is not', async () => {
