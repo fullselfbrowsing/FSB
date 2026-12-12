@@ -999,6 +999,49 @@ scenario('an unset attribute says so and points to the snapshot', { wires: ['xai
   t.eq(answers(world, 3)[0], 'ok\nThe element has no "title" attribute.', 'any other unset attribute is just unset');
 });
 
+// Found in stage 3: the model wrote the answer, eleven books as a table, as
+// text beside complete_task, whose summary only said "Listed all 11 books".
+scenario('a closing call keeps the answer written beside it', {}, async (t, world) => {
+  world.addTab();
+  const table = '| # | Title | Price |\n|---|---|---|\n| 1 | It\'s Only the Himalayas | £45.17 |\n| 2 | Full Moon over Noah\'s Ark | £49.43 |';
+  world.model.push(turn('', [call('read_page', {})]), turn('I found both books. Here is the list:\n' + table, [call('complete_task', { summary: 'Listed both books with their prices.' })]));
+  const listed = world.go({ task: 'List the books and their prices' });
+  await world.run();
+  const end = only(t, world, listed);
+  t.eq([end.outcome, end.result], ['success', 'Listed both books with their prices.\n\nI found both books. Here is the list:\n' + table], 'the summary, then the answer written beside the call');
+  world.model.push(turn('Marking the task complete.', [call('complete_task', { summary: 'Sent the form and saw confirmation number 4821.' })]));
+  const short = world.go({ sessionId: 'session_short', task: 'Send the contact form' });
+  await world.run();
+  t.eq(only(t, world, short).result, 'Sent the form and saw confirmation number 4821.', 'a line that only announces the call is left out');
+  world.model.push(turn('Only the first page loaded. Its rows:\n' + table, [call('partial_task', { summary: 'Read page 1 of 3.', blocker: 'Page 2 does not load' })]));
+  const partial = world.go({ sessionId: 'session_partial', task: 'List every row on all three pages' });
+  await world.run();
+  t.eq(only(t, world, partial).result.split('\n\n').slice(0, 3), ['Read page 1 of 3.', 'Only the first page loaded. Its rows:\n' + table, 'Blocker: Page 2 does not load'], 'a partial report keeps it too, before the blocker');
+});
+
+// Found in stage 3: blocked at a sign-in page, the model typed made-up
+// passwords (admin, password) until the step limit.
+scenario('a password field takes only text the task gives', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/signin' });
+  const refusal = 'This is a password field, and the task does not give this text. The autopilot never guesses a password.';
+  tab.page.on.type = (p) => (p.refuseSecret === true && p.selector === '#password'
+    ? { success: false, code: 'SECRET_NOT_GIVEN', error: refusal }
+    : { success: true, hadEffect: true, actualValue: p.selector === '#password' ? '[hidden]' : p.text });
+  world.model.push(turn('', [call('type_text', { selector: '#email', text: 'admin@shop.test' }), call('type_text', { selector: '#password', text: 'admin' })]),
+    turn('', [call('partial_task', { summary: 'Reached the sign-in page.', blocker: 'The account needs a sign-in' })]));
+  const guessed = world.go({ task: 'Change my display name to Dana W.', tabId: tab.id });
+  await world.run();
+  t.eq(tab.page.log.map((entry) => [entry.params.selector, entry.params.refuseSecret]), [['#email', true], ['#password', true]], 'text the task does not give goes out marked');
+  t.eq(answers(world, 1), ['ok · value set\nfield now holds: "admin@shop.test"', 'error: ' + refusal], 'a field that is not secret still takes it; the password field refuses');
+  t.ok(!sent(world, 1).includes('refuseSecret'), 'the mark never reaches the model');
+  t.eq(only(t, world, guessed).outcome, 'partial', 'and the run ends naming the sign-in');
+  tab.page.log.length = 0;
+  world.model.push(turn('', [call('type_text', { selector: '#password', text: 'Tulip-42' })]), done('Signed in'));
+  world.go({ sessionId: 'session_given', task: 'Sign in with dana@shop.test and the password Tulip-42', tabId: tab.id });
+  await world.run();
+  t.eq(tab.page.log.map((entry) => [entry.params.selector, entry.params.refuseSecret]), [['#password', undefined]], 'a password the task gives is typed');
+});
+
 // ---- what v0.9.99 gave the autopilot ------------------------------------------------
 scenario('the saved-card tools reach the vault, tied to the run', { wires: ['xai'] }, async (t, world) => {
   const tab = world.addTab({ url: 'https://shop.test/checkout' });

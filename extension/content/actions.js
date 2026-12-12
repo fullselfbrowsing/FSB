@@ -2962,6 +2962,14 @@ const tools = {
         element = editingTarget;
       }
 
+      // The autopilot marks text its task does not give (ai/loop-tools.js
+      // dispatch), and a password field refuses it, so a made-up password is
+      // never typed. MCP clients do not send the mark.
+      if (params.refuseSecret === true && typeof FSB.isSecretField === 'function' && FSB.isSecretField(element)) {
+        return { success: false, code: 'SECRET_NOT_GIVEN', hadEffect: false,
+          error: 'This is a password field, and the task does not give this text. The autopilot never guesses a password: if the task needs a sign-in, end with partial_task and name the sign-in as the blocker.' };
+      }
+
       logger.logActionExecution(FSB.sessionId, 'type', 'element_ready', { tagName: element.tagName, scrolled: readiness.scrolled });
 
       // Capture pre-state for verification

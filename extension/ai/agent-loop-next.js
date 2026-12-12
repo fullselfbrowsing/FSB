@@ -326,7 +326,7 @@
       if (Tools.isTerminal(call.name) && !call.argsParseError) {   // with broken arguments it is answered as an error below
         // A completion claim written before the model saw the page, or one whose summary reports a refusal, is asked for again.
         const held = call.name !== 'complete_task' ? null : (run.debt ? notes.claimHeld(run.debt) : (owed && paid ? notes.claimAfterRead : Context.refusalHold(run, call)));
-        if (!held) { ending = Context.endingFor(call); break; }
+        if (!held) { ending = Context.endingFor(call, reply.text); break; }
         results.push({ id: call.id, name: call.name, text: held, isError: true });
         halted = notes.skipped;
         continue;

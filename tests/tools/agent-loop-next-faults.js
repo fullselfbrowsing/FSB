@@ -208,6 +208,12 @@ const FAULTS = [
   { id: 'report-in-call-dropped', file: CORE, find: '(asked.reply.text || Context.reportFromCalls(asked.reply.calls))', replace: 'asked.reply.text' },
   { id: 'recording-not-ended', file: CORE, find: 'await Tools.endRecording(sessionId);', replace: 'void 0;' },
   { id: 'refusal-claim-not-held', file: CORE, find: 'notes.claimAfterRead : Context.refusalHold(run, call)));', replace: 'notes.claimAfterRead : null));' },
+  // Stage 3: the answer written beside a closing call, and made-up passwords.
+  { id: 'closing-text-dropped', file: CORE, find: 'ending = Context.endingFor(call, reply.text);', replace: 'ending = Context.endingFor(call);' },
+  { id: 'closing-text-replaces-summary', file: CONTEXT, find: "return !summary || extra.includes(summary) ? extra : summary + '\\n\\n' + extra;", replace: 'return extra;' },
+  { id: 'closing-announcement-kept', file: CONTEXT, find: 'if (extra.length <= summary.length) return summary;', replace: 'if (!extra) return summary;' },
+  { id: 'guessed-password-unmarked', file: TOOLS, find: '? Object.assign({}, args, { refuseSecret: true }) : args;', replace: '? args : args;' },
+  { id: 'given-password-marked', file: TOOLS, find: "!String(session.task || '').includes(String(args.text || ''))", replace: 'true' },
   { id: 'refusal-held-every-time', file: CONTEXT, find: 'run.refusalAsked = true;', replace: 'void 0;' },
   { id: 'moved-page-not-settled', file: TOOLS, find: '|| raw.navigationTriggered || movedHere ||', replace: '|| raw.navigationTriggered ||' },
   { id: 'refusal-note-dropped', file: TOOLS, find: "(LOOP_NOTES[t.name] ? ' ' + LOOP_NOTES[t.name] : '')", replace: "''" }

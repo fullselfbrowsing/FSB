@@ -22,6 +22,8 @@
 <button id="continue" disabled>Continue</button>
 <!-- A click whose only effect is a one-character text change elsewhere, and one with no effect. -->
 <button id="add">Add to basket</button> <span id="basket">Basket: none</span> <button id="noop">Does nothing</button>
+<!-- A password field: the autopilot types only a password its task gives. -->
+<form id="signin"><label>Password <input type="password" id="pw"></label></form>
 <script>
 // Just enough of the extension APIs for the real content scripts to load in a
 // plain page. Messages go straight to messaging.js's own listeners.

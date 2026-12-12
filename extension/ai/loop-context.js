@@ -245,12 +245,21 @@
   }
 
   // What a terminal call asks for, as the ending the loop records.
-  function endingFor(call) {
+  // `said` is the text the model wrote beside the call. Found in stage 3: the
+  // answer, eleven books as a table, sat there, and the summary only said
+  // "Listed all 11 books". Text longer than the summary follows it; a shorter
+  // line only announces the call and is left out.
+  function endingFor(call, said) {
     const args = call.args || {};
     const text = (value) => (value === null || value === undefined ? '' : String(value).trim());
-    if (call.name === 'complete_task') return { outcome: 'success', reason: 'complete_task', summary: text(args.summary) };
+    const beside = (summary) => {
+      const extra = text(said);
+      if (extra.length <= summary.length) return summary;
+      return !summary || extra.includes(summary) ? extra : summary + '\n\n' + extra;
+    };
+    if (call.name === 'complete_task') return { outcome: 'success', reason: 'complete_task', summary: beside(text(args.summary)) };
     if (call.name === 'fail_task') return { outcome: 'error', reason: 'fail_task', error: text(args.reason) || 'Task failed' };
-    return { outcome: 'partial', reason: text(args.reason) || 'blocked', summary: text(args.summary), blocker: text(args.blocker) || 'An external blocker prevented the final step', nextStep: text(args.next_step) };
+    return { outcome: 'partial', reason: text(args.reason) || 'blocked', summary: beside(text(args.summary)), blocker: text(args.blocker) || 'An external blocker prevented the final step', nextStep: text(args.next_step) };
   }
 
   // The text the user is shown for an ending.

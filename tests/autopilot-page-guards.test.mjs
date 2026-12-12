@@ -312,6 +312,18 @@ test('a click whose only effect is a short text change elsewhere counts as havin
   assert.equal(nothing.mayHaveExecuted, true);
 });
 
+test('a password field refuses text the autopilot marks as not given by the task', { skip: !chrome }, async () => {
+  const guessed = await fsbSend({ action: 'executeAction', tool: 'type', params: { selector: '#pw', text: 'admin', refuseSecret: true } });
+  assert.equal(guessed.success, false, JSON.stringify(guessed));
+  assert.equal(guessed.code, 'SECRET_NOT_GIVEN');
+  assert.equal(await evaluate(`document.querySelector('#pw').value`), '', 'nothing was typed');
+  const plain = await fsbSend({ action: 'executeAction', tool: 'type', params: { selector: '#name', text: 'Ada', refuseSecret: true } });
+  assert.equal(plain.success, true, 'a field that is not secret still takes marked text: ' + JSON.stringify(plain));
+  const given = await fsbSend({ action: 'executeAction', tool: 'type', params: { selector: '#pw', text: 'Tulip-42' } });
+  assert.equal(given.success, true, JSON.stringify(given));
+  assert.equal(await evaluate(`document.querySelector('#pw').value`), 'Tulip-42', 'unmarked text is typed, as for MCP clients');
+});
+
 test('a checkbox shows its state, not its value attribute', { skip: !chrome }, async () => {
   const before = await snapshot();
   const ref = refFor(before, 'checkbox "Gift wrap" \\[unchecked\\]`');
