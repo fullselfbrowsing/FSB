@@ -22,11 +22,15 @@ Things found while executing a plan that are outside that plan's scope. Nothing 
 - **Why it was left:** the fix is in upstream text, not in a line or two of this repository's own files.
 - **Also, read from the code and not run:** `wait-for-extension` uses `bridge.isConnected`, which counts a phone, so with only a phone attached it would print `FSB extension connected.`
 
+- **Resolved in the code review:** WR-05, commit `84c3b0a`: `topology.extensionConnected` no longer counts a phone, so `status` and `doctor` agree with what the hub tells its relays.
+
 ### 3. A pairing can be stored with no phone holding it
 
 - **Where:** `vendor/fsb/mcp/src/bridge.ts` (the `device:pair` handler) and `vendor/fsb/mcp/src/lan-listener.ts`, around `consumePairingToken`.
 - **What happens:** if the socket dies between the code being spent and the phone attaching, the binding is stored and `device:paired` is never sent. The machine then lists a paired phone that no phone can sign in as, until the binding runs out in 60 days.
 - **What plan 10-05 changed:** nothing. `voidPairingToken` and `onPairingTokenConsumed` do not touch a binding. With `list_browsers` such a binding is now visible, in `otherDevices` with reason `not_connected`.
+
+- **Resolved in the code review:** WR-03, commit `398c6b1`: capacity is asked before a code is spent on every way in, and a binding whose phone did not attach is removed. Bindings that expire are dropped a day later at every write, and `pair --phone --forget <name>` removes one by hand (WR-58, `1bf7271`).
 
 ### 4. The top-level default names the phone when the session is on it
 
@@ -34,11 +38,15 @@ Things found while executing a plan that are outside that plan's scope. Nothing 
 - **What is seen:** when the session is on the phone, the top-level `default` is the phone's key and the browser's entry has `default: false`, while the phone's own entry has `default: false` as D-29 requires. The entry is right. The top-level value follows upstream's rule that the session's browser is where an unnamed call goes, which is true for that session.
 - **Why it was left:** changing it means editing upstream's rule in `tools/browsers.ts`, past the few lines the plan allows.
 
+- **Resolved in the code review:** WR-59, commit `954d2a6`: the top-level `default` names the browser the routing rule picks and never a phone, and the phone's entry shows `current: true` when the session is on it.
+
 ### 5. The text code in a `pair_phone` result carries terminal colour codes
 
 - **Where:** `vendor/fsb/mcp/src/phone/pair-tool.ts`, the third content block.
 - **What it is:** the half-height rendering from `renderTerminal`, as D-32 and the plan state. It sets its own colours with ANSI escape codes, so it is right on any terminal theme when it is written to a terminal as it is.
 - **What is not known:** whether a given MCP client shows a tool result's text with those codes applied. A client that shows them as characters shows a code nobody can scan, and an agent cannot repeat the block in its own message. The image block and the saved file do not have this problem. This is for the device check with a real client.
+
+- **Resolved in the code review:** WR-60, commit `f8f6aa1`: the text code is drawn with Unicode block characters and carries no escape codes.
 
 ## From plan 10-06
 

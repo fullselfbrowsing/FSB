@@ -65,7 +65,7 @@ CR-02 was the one finding the reviewer left to the owner. Under the run's standi
 | IN-55 | info | fixed | 2fa6b14 |
 | IN-56 | info | fixed | e37fd4d |
 | IN-57 | info | fixed | 35c2f7c |
-| IN-58 | info | fixed | 3ee9a28 |
+| IN-58 | info | fixed, then reverted to the approved plan's copy (D-57) | 3ee9a28, 1c303e4 |
 | IN-59 | info | left: same as IN-05 | - |
 | IN-60 | info | fixed | 281affe |
 | IN-61 | info | fixed | 5aa8dff |
@@ -80,6 +80,8 @@ CR-02 was the one finding the reviewer left to the owner. Under the run's standi
 
 - **X-03, `b148ca7`.** The pairing CLI test in `pair-qr.test.ts` starts the CLI, which looked for the Wi-Fi listener on `127.0.0.1:7227` about a dozen times per run. The shared helper `test/bridge-test-home.ts`, which every test and every CLI child a test starts loads first, now refuses a dial to ports 7225 to 7228 at once and fails a listen on one as a port in use. New test `test/port-guard.test.ts` (3 tests) keeps the guard honest, including that a system-picked port still works.
 - **WR-06 follow-up, `a49dcf4`.** `scripts/check-lan-interop.mjs` checked the Wi-Fi round trip with `mcp:ping`, which upstream never sends to a browser and which pass 1's WR-06 allowlist now refuses to write to a phone, so the check failed. It now asks `mcp:get-diagnostics`, the question `list_browsers` asks a phone, and the JVM `LanInteropTest` answers it through a stand-in diagnostics handler. The allowlist stays as pass 1 made it.
+
+- **After verification, `a403c34` and `1c303e4`.** Verification named three departures recorded only in this report. `rosterForCall` moved from `agent-bridge.ts` to `src/phone/call-roster.ts` (D-56), and IN-58's copy change was reverted because the approved plan names the pairing screen's copy (D-57). See 10-VERIFICATION.md, "Resolution of the departures".
 
 ## Final results (run by the orchestrator at `a49dcf4`)
 
