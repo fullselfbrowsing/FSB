@@ -1,0 +1,187 @@
+// A paired phone as list_browsers shows it.
+//
+// A connected phone is one of the browsers: its entry says what the phone
+// reports about itself where a browser's entry has its tabs. A paired phone
+// that is away is listed apart, with the reason. Every entry is built key by
+// key from a fixed set, so nothing a phone sends and nothing in the pairing
+// file reaches a tool result unless it is named here. The pairing file's
+// long-lived credential is never read, and a device id is never printed whole.
+
+import type { WebSocketBridge } from '../bridge.js';
+import { readBridgeAuthState } from '../bridge-auth.js';
+import {
+  browserKeyCandidates,
+  onlyPhonesConnected,
+  PHONE_ONLY_HINT,
+  type BrowserRoute,
+} from '../browser-routing.js';
+import type { BrowserRosterEntry, MCPMessageType } from '../types.js';
+
+const MAX_DEVICE_NAME_LENGTH = 64;
+const MAX_APP_VERSION_LENGTH = 32;
+const MAX_PACKAGE_LENGTH = 255;
+const MAX_APP_LABEL_LENGTH = 80;
+const MAX_WINDOW_COUNT = 64;
+
+// Segments of letters, digits and underscores, each starting with a letter.
+// One segment is allowed: the platform's own package is named "android".
+const ANDROID_PACKAGE_PATTERN = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)*$/;
+
+// The C0 and C1 controls, the line and paragraph separators, and the
+// bidirectional overrides. None belongs in a one-line name, and each can make
+// text a phone sent read as something it is not.
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
+
+/** What an agent needs to know to use the shared tools on a phone. */
+export const PHONE_USAGE =
+  'On a phone, apps are tabs. open_tab or navigate with app://<package> or an https link opens an app. '
+  + 'list_tabs lists the open apps, and switch_tab takes a window id from that list. go_back is Back. '
+  + 'press_key takes home and recents, and close_tab goes home. '
+  + 'search_capabilities and then invoke_capability reach settings pages, shortcuts, and share. '
+  + 'Browser-only tools are refused with TOOL_NOT_ON_PHONE and a hint that names what to use instead.';
+
+export interface PhoneBrowserEntry {
+  browser: string;
+  kind: 'android';
+  deviceName: string | null;
+  appVersion: string | null;
+  foregroundApp: { package: string; label: string | null } | null;
+  windows: number | null;
+  link: 'usb' | 'wifi' | null;
+  bindingExpiresAt: number | null;
+  connectedAt: string | null;
+  current: boolean;
+  default: false;
+  usage: string;
+}
+
+export interface OtherPhoneDevice {
+  browser: string;
+  kind: 'android';
+  reason: 'not_connected' | 'binding_expired';
+  bindingExpiresAt: number | null;
+}
+
+type PhoneDetails = Pick<PhoneBrowserEntry, 'deviceName' | 'appVersion' | 'foregroundApp' | 'windows'>;
+
+const NO_DETAILS: PhoneDetails = { deviceName: null, appVersion: null, foregroundApp: null, windows: null };
+
+/** A short one-line string a phone sent, or null when it is not one. */
+function shortText(value: unknown, max: number): string | null {
+  if (typeof value !== 'string' || value.length > max) return null;
+  const clean = value.replace(CONTROL_CHARACTERS, '').trim();
+  return clean ? clean : null;
+}
+
+function packageName(value: unknown): string | null {
+  return typeof value === 'string' && value.length <= MAX_PACKAGE_LENGTH && ANDROID_PACKAGE_PATTERN.test(value)
+    ? value
+    : null;
+}
+
+function windowCount(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_WINDOW_COUNT
+    ? value
+    : null;
+}
+
+// As tools/browsers.ts prints a time for a browser.
+function isoTime(value: number | null | undefined): string | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? new Date(value).toISOString()
+    : null;
+}
+
+/**
+ * What the phone says about itself, asked of that phone alone. Five named
+ * fields are copied, each after its own check, and a field that fails is
+ * null. Whatever else the reply carries is left behind. An older app build
+ * answers not-ready, and a phone may not answer at all: either way the phone
+ * is still listed, without these details.
+ */
+async function readPhoneDetails(bridge: WebSocketBridge, browser: string, timeoutMs: number): Promise<PhoneDetails> {
+  try {
+    const reply = await bridge.sendAndWait(
+      { type: 'mcp:get-diagnostics' as MCPMessageType, payload: {}, browser },
+      { timeout: timeoutMs },
+    );
+    if (!reply || reply.success !== true || reply.kind !== 'android') return NO_DETAILS;
+    const foregroundPackage = packageName(reply.foregroundPackage);
+    return {
+      deviceName: shortText(reply.model, MAX_DEVICE_NAME_LENGTH),
+      appVersion: shortText(reply.appVersion, MAX_APP_VERSION_LENGTH),
+      foregroundApp: foregroundPackage
+        ? { package: foregroundPackage, label: shortText(reply.foregroundLabel, MAX_APP_LABEL_LENGTH) }
+        : null,
+      windows: windowCount(reply.windowCount),
+    };
+  } catch {
+    return NO_DETAILS;
+  }
+}
+
+/** The stored phone bindings as this file needs them: which device, and until when. Nothing else is read. */
+function storedBindings(): Array<{ deviceId: string; expiresAt: number | null }> {
+  const devices = readBridgeAuthState()?.devices ?? [];
+  return devices.map((record) => ({
+    deviceId: record.deviceId,
+    expiresAt: typeof record.expiresAt === 'number' ? record.expiresAt : null,
+  }));
+}
+
+/**
+ * The list_browsers entry of a connected phone. `now` is the clock reading
+ * the list is made at; the entry itself states times and compares none.
+ */
+export async function phoneBrowserEntry(
+  bridge: WebSocketBridge,
+  entry: BrowserRosterEntry,
+  options: { current: boolean; timeoutMs: number; now: number },
+): Promise<PhoneBrowserEntry> {
+  const details = await readPhoneDetails(bridge, entry.key, options.timeoutMs);
+  const binding = storedBindings().find((stored) => stored.deviceId === entry.installInstanceId);
+  return {
+    browser: entry.key,
+    kind: 'android',
+    deviceName: details.deviceName,
+    appVersion: details.appVersion,
+    foregroundApp: details.foregroundApp,
+    windows: details.windows,
+    link: entry.link === 'usb' || entry.link === 'wifi' ? entry.link : null,
+    bindingExpiresAt: binding?.expiresAt ?? null,
+    connectedAt: isoTime(entry.connectedAt),
+    current: options.current,
+    default: false,
+    usage: PHONE_USAGE,
+  };
+}
+
+/**
+ * Paired phones that are not among the connected ones, each under the name it
+ * would be listed by, with why it is away and when its pairing runs out.
+ */
+export function otherPhoneDevices(roster: readonly BrowserRosterEntry[], now: number): OtherPhoneDevice[] {
+  const connected = new Set(
+    roster.filter((entry) => entry.kind === 'android').map((entry) => entry.installInstanceId),
+  );
+  return storedBindings()
+    .filter((binding) => !connected.has(binding.deviceId))
+    .map((binding) => ({
+      browser: browserKeyCandidates('android', null, binding.deviceId)[0] ?? 'android',
+      kind: 'android',
+      reason: binding.expiresAt !== null && binding.expiresAt <= now ? 'binding_expired' : 'not_connected',
+      bindingExpiresAt: binding.expiresAt,
+    }));
+}
+
+/**
+ * What list_browsers says when this session is in no browser and only phones
+ * are attached, or null in every other case. A phone is never the default, so
+ * such a session has to name it. A session tied to a browser that is away is
+ * told so by the list's own sentence, which is right for it.
+ */
+export function phoneOnlyRosterHint(route: BrowserRoute | null): string | null {
+  return route && !route.ok && route.browser === null && onlyPhonesConnected(route.connectedBrowsers)
+    ? PHONE_ONLY_HINT
+    : null;
+}
