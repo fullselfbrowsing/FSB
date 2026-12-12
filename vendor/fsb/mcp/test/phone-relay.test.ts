@@ -1,6 +1,7 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { describe, test } from 'node:test';
 import WebSocket, { WebSocketServer } from 'ws';
@@ -16,7 +17,7 @@ import { LanListener } from '../src/lan-listener.js';
 import { claimedAgentIds, resetAgentClaims, setAgentCap } from '../src/phone/ownership-cap.js';
 import type { PlatformTarget } from '../src/platforms.js';
 import type { BrowserRosterEntry, MCPMessageType } from '../src/types.js';
-import { rewriteDevices, seedPhoneState, type DeviceRecord } from './phone-state.js';
+import { phoneFilePath, rewriteDevices, seedPhoneState, type DeviceRecord } from './phone-state.js';
 
 // A phone and more than one bridge. In the first half a second bridge joins a
 // hub as a relay, as a second server process does, and reaches a phone that is
@@ -622,6 +623,45 @@ describe('a phone at the hub, reached through a relay', { concurrency: false }, 
       // The relay learns it from the hub's next roster.
       assert.equal(await until(() => !relay.isConnectedTo(key)), true);
       assert.equal(hub.isIdle(), true);
+    });
+  });
+
+  test('a forwarded frame while the pairing file cannot be read is refused to the relay alone, and the phone stays at the hub', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const phone = await stage.usbPhone(hub, record);
+      const relay = await stage.relayOf(hub);
+      const key = keyFor(record);
+      assert.equal(await until(() => relay.isConnectedTo(key)), true);
+
+      const path = phoneFilePath();
+      const stored = readFileSync(path, 'utf8');
+      writeFileSync(path, '{"version":1,', 'utf8');
+      let answer: unknown;
+      try {
+        answer = await relay.sendAndWait({ type: 'mcp:get-tabs', payload: {}, browser: key }, { timeout: 2_000 });
+      } finally {
+        writeFileSync(path, stored, 'utf8');
+      }
+      assert.deepEqual(answer, {
+        success: false,
+        error: 'The phone pairing file ~/.fsb/phone-auth.json could not be read, so nothing was sent to the phone. It is still attached; try the call again.',
+        errorCode: 'PHONE_PAIRING_UNREADABLE',
+        code: 'PHONE_PAIRING_UNREADABLE',
+      });
+      await delay(50);
+      assert.deepEqual(phone.frames, []);
+      assert.equal(phone.socket.readyState, WebSocket.OPEN);
+      assert.equal(hub.isConnectedTo(key), true);
+      assert.equal(relay.isConnectedTo(key), true);
+
+      // The file reads again, and the relay's next frame reaches the phone.
+      const call = relay.sendAndWait({ type: 'mcp:get-tabs', payload: {}, browser: key }, { timeout: 2_000 });
+      const frame = await phone.take((candidate) => candidate.type === 'mcp:get-tabs');
+      phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true } });
+      assert.deepEqual(await call, { success: true });
     });
   });
 

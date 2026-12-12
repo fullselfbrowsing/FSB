@@ -20,7 +20,14 @@ import { claimedAgentIds, resetAgentClaims, setAgentCap } from '../src/phone/own
 import { consumePairingToken, issuePairingToken } from '../src/phone/pair-qr.js';
 import type { PhoneTool } from '../src/phone/parity-tools.js';
 import type { BrowserRosterEntry } from '../src/types.js';
-import { rewriteDevices, seedPhoneState, storedCodes, storedDevices, type DeviceRecord } from './phone-state.js';
+import {
+  phoneFilePath,
+  rewriteDevices,
+  seedPhoneState,
+  storedCodes,
+  storedDevices,
+  type DeviceRecord,
+} from './phone-state.js';
 
 // A paired phone as a slot of kind android in the hub's own slots map, shown
 // with fake phone sockets. A fake phone connects the way the app does: an
@@ -1661,6 +1668,58 @@ describe('sends to a phone', { concurrency: false }, () => {
         return true;
       });
       assert.equal(hub.bridge.isIdle(), true);
+    });
+  });
+
+  test('a pairing file that cannot be read refuses that one send, sends the phone nothing, and keeps it attached', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+      const path = phoneFilePath();
+      const stored = fs.readFileSync(path, 'utf8');
+      const unreadable = {
+        success: false,
+        error: 'The phone pairing file ~/.fsb/phone-auth.json could not be read, so nothing was sent to the phone. It is still attached; try the call again.',
+        errorCode: 'PHONE_PAIRING_UNREADABLE',
+        code: 'PHONE_PAIRING_UNREADABLE',
+      };
+
+      // A file another build left, a hand edit half done, and a file that
+      // cannot be opened: none of them says the binding was removed.
+      for (const [what, makeUnreadable] of [
+        ['text that is not JSON', () => fs.writeFileSync(path, '{"version":1,', 'utf8')],
+        ['a file with one more field', () => fs.writeFileSync(path, stored.replace(/}\s*$/, ',"names":{}}'), 'utf8')],
+        ['a file that cannot be opened', () => fs.chmodSync(path, 0o000)],
+      ] as Array<[string, () => void]>) {
+        makeUnreadable();
+        let answer: unknown;
+        try {
+          answer = await hub.bridge.sendAndWait(
+            { type: 'mcp:get-tabs', payload: {}, browser: key },
+            { timeout: 2_000 },
+          );
+        } finally {
+          fs.chmodSync(path, 0o600);
+          fs.writeFileSync(path, stored, 'utf8');
+        }
+        assert.deepEqual(answer, unreadable, what);
+        for (const needle of [record.deviceId, record.secret]) {
+          assert.equal(JSON.stringify(answer).includes(needle), false, what);
+        }
+        await delay(50);
+        assert.deepEqual(phone.frames, [], what);
+        assert.equal(phone.socket.readyState, WebSocket.OPEN, what);
+        assert.equal(hub.bridge.isConnectedTo(key), true, what);
+      }
+
+      // The file reads again, and the next send goes to the phone.
+      const call = hub.bridge.sendAndWait({ type: 'mcp:get-tabs', payload: {}, browser: key }, { timeout: 2_000 });
+      const frame = await phone.take((candidate) => candidate.type === 'mcp:get-tabs');
+      phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true } });
+      assert.deepEqual(await call, { success: true });
+      assert.notEqual(hub.bridge.topology.lastDisconnectReason, 'device_binding_ended');
     });
   });
 

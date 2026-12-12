@@ -367,6 +367,25 @@ export function findDevice(deviceId: string): DeviceRecord | null {
   return readPhoneAuthState().devices.find((entry) => entry.deviceId === deviceId) ?? null;
 }
 
+/**
+ * A phone's stored binding, told apart from a phone file that is there and
+ * could not be read. `none` is a binding that is not stored: never paired, or
+ * removed. `unreadable` says nothing about the binding: the file could not be
+ * read at this moment, or is one this build cannot read.
+ */
+export type DeviceLookup =
+  | { kind: 'found'; record: DeviceRecord }
+  | { kind: 'none' }
+  | { kind: 'unreadable' };
+
+export function lookupDevice(deviceId: string): DeviceLookup {
+  migrateOnce();
+  const read = readPhoneFile(getPhoneAuthPath());
+  if (read.kind === 'unusable') return { kind: 'unreadable' };
+  const record = readableState(read).devices.find((entry) => entry.deviceId === deviceId);
+  return record ? { kind: 'found', record } : { kind: 'none' };
+}
+
 /** The pairing codes that are stored. A code leaves the list when it is used, cancelled, or tried after it ran out. */
 export function readPairingTokens(): PairingTokenRecord[] {
   return readPhoneAuthState().pairingTokens;

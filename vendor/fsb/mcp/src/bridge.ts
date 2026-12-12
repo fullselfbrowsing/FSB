@@ -46,7 +46,7 @@ import { phoneFrameRefusal, phoneWirePayload } from './phone/adapt.js';
 import { compareSecret, parseDeviceOrigin, stampDevice } from './phone/device-session.js';
 import { AGENT_IDLE_RELEASE_MS, claimAgent, releaseAgent, type ClaimResult } from './phone/ownership-cap.js';
 import { consumePairingToken } from './phone/pair-qr.js';
-import { findDevice, updatePhoneAuthState, type DeviceRecord } from './phone/phone-auth.js';
+import { findDevice, lookupDevice, updatePhoneAuthState, type DeviceRecord } from './phone/phone-auth.js';
 
 interface PendingRequest {
   resolve: (value: MCPResponse) => void;
@@ -124,6 +124,9 @@ interface AgentPlace {
  *                 this slot. The phone is sent nothing, and the caller is
  *                 told so it can register again under the cap.
  *   unpaired   -- the phone's pairing has ended and its slot is being closed.
+ *   unreadable -- the pairing file could not be read, so whether the phone is
+ *                 still paired is not known. This frame is not sent and the
+ *                 slot is kept: the next send asks the file again.
  */
 type PhoneSend<T> =
   | { outcome: 'send'; frame: T }
@@ -131,7 +134,8 @@ type PhoneSend<T> =
   | { outcome: 'cap'; claim: Extract<ClaimResult, { ok: false }> }
   | { outcome: 'refused'; refusal: Record<string, unknown> }
   | { outcome: 'unregistered' }
-  | { outcome: 'unpaired' };
+  | { outcome: 'unpaired' }
+  | { outcome: 'unreadable' };
 
 /**
  * An extension socket the hub has accepted but cannot name yet. Two profiles
@@ -2435,7 +2439,11 @@ export class WebSocketBridge {
     owner = 'local',
   ): PhoneSend<T> {
     const deviceId = slot.deviceId ?? '';
-    if (!this._deviceBindingLive(deviceId)) {
+    // A file that could not be read is not a binding that was removed: this
+    // one frame is refused and the phone stays attached.
+    const binding = lookupDevice(deviceId);
+    if (binding.kind === 'unreadable') return { outcome: 'unreadable' };
+    if (!this._deviceBindingLive(deviceId, binding.kind === 'found' ? binding.record : null)) {
       this._closeUnpairedPhone(slot);
       return { outcome: 'unpaired' };
     }
@@ -2501,12 +2509,27 @@ export class WebSocketBridge {
   }
 
   /**
+   * What a frame is answered with when the pairing file could not be read
+   * to check the phone's binding. The phone is sent nothing and stays
+   * attached. It names the file and carries nothing that is in it.
+   */
+  private _phonePairingUnreadable(): Record<string, unknown> {
+    return {
+      success: false,
+      error: 'The phone pairing file ~/.fsb/phone-auth.json could not be read, so nothing was sent to the phone. It is still attached; try the call again.',
+      errorCode: 'PHONE_PAIRING_UNREADABLE',
+      code: 'PHONE_PAIRING_UNREADABLE',
+    };
+  }
+
+  /**
    * The preparation step for a call this process makes itself. An ended
    * pairing and a reached cap are thrown, as sendAndWait throws for a browser
    * that is not attached. A registration comes back as the answer the call
-   * resolves with, and so do the answer to a frame a phone is never sent and
-   * the answer to an agent that holds no place. Anything else comes back as
-   * the frame to send.
+   * resolves with, and so do the answer to a frame a phone is never sent,
+   * the answer to an agent that holds no place, and the answer when the
+   * pairing file could not be read. Anything else comes back as the frame
+   * to send.
    */
   private _prepareLocalPhoneSend<T extends Record<string, unknown>>(
     slot: ExtensionSlot,
@@ -2524,6 +2547,8 @@ export class WebSocketBridge {
         return { answer: prepared.refusal };
       case 'unregistered':
         return { answer: this._phoneAgentNotRegistered() };
+      case 'unreadable':
+        return { answer: this._phonePairingUnreadable() };
       default:
         return { frame: prepared.frame };
     }
@@ -2590,9 +2615,9 @@ export class WebSocketBridge {
    * A relay's frame for a phone it named. What the preparation step refuses
    * or answers is answered to that relay here and never forwarded, in the
    * frames a relay already reads: a registration as mcp:result, a reached
-   * cap, a frame a phone is never sent, an agent that holds no place, or an
-   * ended pairing as mcp:error, the last in the shape the hub gives any
-   * named browser that is not attached.
+   * cap, a frame a phone is never sent, an agent that holds no place, a
+   * pairing file that could not be read, or an ended pairing as mcp:error,
+   * the last in the shape the hub gives any named browser that is not attached.
    * Anything else is recorded as a browser's frame is, so the phone's answer
    * finds its relay, and written to the phone stamped, narrowed, and without
    * the `browser` field. An agent the relay registers is the relay's: its
@@ -2617,6 +2642,8 @@ export class WebSocketBridge {
       reply = { type: 'mcp:error', payload: prepared.refusal };
     } else if (prepared.outcome === 'unregistered') {
       reply = { type: 'mcp:error', payload: this._phoneAgentNotRegistered() };
+    } else if (prepared.outcome === 'unreadable') {
+      reply = { type: 'mcp:error', payload: this._phonePairingUnreadable() };
     } else {
       const gone = this._phoneUnpairedError(slot);
       reply = {
