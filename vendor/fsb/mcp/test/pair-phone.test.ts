@@ -882,6 +882,54 @@ describe('pair_phone', { concurrency: false }, () => {
     }
   });
 
+  test('the sweep takes only names this tool writes', async () => {
+    mkdirSync(pairingDirectory(), { recursive: true, mode: 0o700 });
+    const ours = join(pairingDirectory(), 'pair-00000000feedface.png');
+    // No name here differs from ours by case alone: a file system may not tell those apart.
+    const theirs = ['pair-of-shoes.png', 'pair-00000000feedfacz.png', 'pair-0123.png', 'pair-00000000feedface0.png']
+      .map((name) => join(pairingDirectory(), name));
+    const threeMinutesAgo = new Date(Date.now() - 3 * 60_000);
+    for (const path of [ours, ...theirs]) {
+      writeFileSync(path, 'left behind');
+      utimesSync(path, threeMinutesAgo, threeMinutesAgo);
+    }
+    try {
+      const info = infoOf(await pairPhone({}, rig().deps));
+      assert.equal(existsSync(ours), false, 'an old image of this tool\'s is gone');
+      for (const path of theirs) assert.ok(existsSync(path), `${basename(path)} is not one of this tool's names and is left`);
+      assert.ok(existsSync(info.path));
+    } finally {
+      for (const path of [ours, ...theirs]) rmSync(path, { force: true });
+    }
+  });
+
+  test('a link in place of the image directory is refused before anything is swept, and nothing is removed through it', async () => {
+    const elsewhere = mkdtempSync(join(tmpdir(), 'fsb-pair-phone-pictures-'));
+    const kept = ['pair-of-shoes.png', 'pair-00000000deadbeef.png', 'holiday.png'].map((name) => join(elsewhere, name));
+    const threeMinutesAgo = new Date(Date.now() - 3 * 60_000);
+    for (const path of kept) {
+      writeFileSync(path, 'a picture of the owner\'s');
+      utimesSync(path, threeMinutesAgo, threeMinutesAgo);
+    }
+    rmSync(pairingDirectory(), { recursive: true, force: true });
+    symlinkSync(elsewhere, pairingDirectory());
+    try {
+      const before = storedCodes().length;
+      const made = rig();
+      const text = refusalOf(await pairPhone({}, made.deps));
+      assert.match(text, /could not be saved/);
+      for (const path of kept) assert.ok(existsSync(path), `${basename(path)} is still there`);
+      assert.deepEqual(readdirSync(elsewhere).sort(), kept.map((path) => basename(path)).sort(), 'nothing was added or removed');
+      // Refused before the cable or the Wi-Fi was touched.
+      assert.deepEqual(made.adbCalls, []);
+      assert.deepEqual(made.probes, []);
+      assert.ok(storedCodes().length <= before, 'no code was issued');
+    } finally {
+      rmSync(pairingDirectory(), { force: true });
+      rmSync(elsewhere, { recursive: true, force: true });
+    }
+  });
+
   test('when the image directory is not a directory of its own, no code is issued', async () => {
     const elsewhere = mkdtempSync(join(tmpdir(), 'fsb-pair-phone-elsewhere-'));
     const blocked: Array<[string, () => void]> = [

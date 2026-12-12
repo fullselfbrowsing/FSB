@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { chmodSync, lstatSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, readdirSync, unlinkSync, writeFileSync, type Stats } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -28,7 +28,8 @@ const QRCode = require('qrcode') as {
 
 const PAIRING_DIRECTORY_MODE = 0o700;
 const PAIRING_IMAGE_MODE = 0o600;
-const PAIRING_IMAGE_NAME = /^pair-.*\.png$/;
+/** The names saveImage gives, and no other: a file this tool did not write is never swept. */
+const PAIRING_IMAGE_NAME = /^pair-[0-9a-f]{16}\.png$/;
 /** An image this old belongs to a code that ran out long ago, in a process that did not clean up. */
 const STALE_IMAGE_MS = 2 * 60_000;
 /** The image goes this long after its code stops working. */
@@ -132,6 +133,22 @@ function retireLiveCode(): void {
 
 function pairingDirectory(): string {
   return join(homedir(), '.fsb', 'pairing');
+}
+
+/**
+ * What is at the image directory's path, looked at without following a link
+ * and without creating anything: nothing yet, a directory of its own, or
+ * something this tool must not use, such as a link to another directory or a
+ * file.
+ */
+function directoryAt(directory: string): 'absent' | 'directory' | 'refused' {
+  let entry: Stats;
+  try {
+    entry = lstatSync(directory);
+  } catch (error: unknown) {
+    return (error as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? 'absent' : 'refused';
+  }
+  return !entry.isSymbolicLink() && entry.isDirectory() ? 'directory' : 'refused';
 }
 
 /** Images are compared with the file system's own clock, which is the one that stamped them. */
@@ -295,7 +312,11 @@ async function pairPhoneOnce(args: { mode?: PairPhoneMode }, deps: PairPhoneDeps
   } catch {
     return refusal('The pairing state under ~/.fsb could not be written, so the previous code could not be cancelled. No new code was issued.');
   }
-  sweepStaleImages(pairingDirectory());
+  // The directory is looked at before anything in it is touched. Through a
+  // link the sweep would remove files in whatever directory the link names.
+  const found = directoryAt(pairingDirectory());
+  if (found === 'refused') return refusal('The pairing image could not be saved under ~/.fsb/pairing. No code was issued.');
+  if (found === 'directory') sweepStaleImages(pairingDirectory());
 
   let route: Route;
   if (args.mode === 'usb') {
