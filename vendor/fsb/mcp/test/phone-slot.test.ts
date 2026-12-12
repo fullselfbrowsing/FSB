@@ -19,6 +19,7 @@ import {
 import { BROWSER_KEY_PATTERN, browserKeyCandidates } from '../src/browser-routing.js';
 import { LanListener } from '../src/lan-listener.js';
 import { isPhoneBrowser, phoneWirePayload } from '../src/phone/adapt.js';
+import { hubPortPhoneLine, resetHubPortPhoneNotice } from '../src/phone/hub-port-notice.js';
 import { claimedAgentIds, resetAgentClaims, setAgentCap } from '../src/phone/ownership-cap.js';
 import { consumePairingToken, issuePairingToken } from '../src/phone/pair-qr.js';
 import type { PhoneTool } from '../src/phone/parity-tools.js';
@@ -550,6 +551,87 @@ describe('phone slot entry', { concurrency: false }, () => {
       // The code was not spent.
       assert.equal(consumePairingToken({ token: issued.token, now: Date.now(), transport: 'hub' }).ok, true);
     }, { handshakeTimeoutMs: 10_000 });
+  });
+
+  test('the first phone on the hub port writes one stderr line per process about the old cable mapping, with no secret and no device id, and a browser or a listener\'s phone writes none', async () => {
+    const onPort = device();
+    const other = device();
+    const viaListener = device();
+    const { sessionSecret } = seed([onPort, other, viaListener]);
+    resetHubPortPhoneNotice();
+    const logged: string[] = [];
+    const consoleError = console.error;
+    const notices = (): string[] => logged.filter((line) => line.includes('came in on the hub port'));
+    const side = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+    await new Promise<void>((resolve) => side.once('listening', () => resolve()));
+    let hubPort = 0;
+    let paired: Record<string, unknown> = {};
+    let token = '';
+    try {
+      console.error = (...parts: unknown[]): void => void logged.push(parts.map(String).join(' '));
+      await withHub(async (hub) => {
+        hubPort = hub.port;
+        // A browser, and a phone a listener of this process handed over, write nothing.
+        await hub.attachExtension(ORIGIN_A, INSTALL_A);
+        const accepted = new Promise<WebSocket>((resolve) => side.once('connection', (socket) => resolve(socket)));
+        const client = new WebSocket(`ws://127.0.0.1:${(side.address() as { port: number }).port}`);
+        hub.track(client);
+        assert.equal(await new Peer(client).opened, true);
+        assert.equal(
+          hub.bridge.attachAuthenticatedDevice(await accepted, { authenticated: true, deviceId: viaListener.deviceId }),
+          true,
+        );
+        assert.deepEqual(notices(), []);
+
+        // The first phone on the hub port writes it.
+        await hub.attach(onPort);
+        assert.equal(notices().length, 1);
+
+        // Another phone on the hub port, a pairing there, and the first phone
+        // coming back on a new socket write nothing more.
+        await hub.attach(other);
+        const issued = issuePairingToken({ now: Date.now(), dial: `ws://127.0.0.1:${hub.port}` });
+        token = issued.token;
+        const pairing = hub.dial(null);
+        assert.equal(await pairing.opened, true);
+        pairing.send(pairFrame(issued.token));
+        paired = (await pairing.take((frame) => frame.type === 'device:paired')).payload as Record<string, unknown>;
+        await hub.attach(onPort);
+        assert.equal(notices().length, 1);
+      });
+      // A second bridge in the same process writes nothing more either.
+      await withHub(async (hub) => {
+        await hub.attach(onPort);
+      });
+    } finally {
+      console.error = consoleError;
+      await new Promise<void>((resolve) => side.close(() => resolve()));
+    }
+
+    assert.equal(notices().length, 1);
+    const [line] = notices();
+    assert.equal(line, hubPortPhoneLine(hubPort));
+    assert.ok(line.includes(`hub port ${hubPort}`), line);
+    assert.ok(line.includes('earlier build'), line);
+    assert.ok(line.includes('Any app on that phone can reach this port'), line);
+    assert.ok(line.includes('pair_phone with mode usb'), line);
+    assert.ok(line.includes('install --phone'), line);
+    assert.ok(line.includes('adb reverse tcp:7225 tcp:7228'), line);
+    assert.equal(line.includes('\n'), false);
+    const secretsAndIds = [
+      onPort.secret, onPort.deviceId,
+      other.secret, other.deviceId,
+      viaListener.secret, viaListener.deviceId,
+      token, String(paired.secret), String(paired.deviceId),
+      sessionSecret,
+    ];
+    for (const value of secretsAndIds) {
+      assert.ok(value.length >= 16);
+      assert.equal(line.includes(value), false);
+    }
+    // Not even the part of a device id a browser key is made of.
+    assert.equal(line.includes('android-'), false);
+    assert.equal(line.includes('fsb-device://'), false);
   });
 
   test('an Origin that only looks like a device is refused at the upgrade', async () => {

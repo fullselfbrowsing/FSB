@@ -44,6 +44,7 @@ import {
 } from './browser-routing.js';
 import { phoneFrameRefusal, phoneWirePayload } from './phone/adapt.js';
 import { compareSecret, parseDeviceOrigin, stampDevice } from './phone/device-session.js';
+import { noteHubPortPhone } from './phone/hub-port-notice.js';
 import { AGENT_IDLE_RELEASE_MS, claimAgent, releaseAgent, type ClaimResult } from './phone/ownership-cap.js';
 import { consumePairingToken } from './phone/pair-qr.js';
 import { findDevice, lookupDevice, updatePhoneAuthState, type DeviceRecord } from './phone/phone-auth.js';
@@ -2388,6 +2389,10 @@ export class WebSocketBridge {
     ws.on('close', () => {
       this._releasePhoneClaims(slot);
     });
+    // Only a tunnel an earlier build set up still brings a phone to the hub
+    // port, and every app on that phone can reach the hub through it. One
+    // line per process says so, with nothing from the phone in it.
+    if (cameIn === 'hub-port') noteHubPortPhone(this.listeningPort());
     return true;
   }
 

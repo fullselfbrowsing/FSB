@@ -39,6 +39,14 @@ The cable link, after the code review (CR-02). The tunnel no longer goes to the 
 
 On a computer with an earlier tunnel still in place, `adb reverse --remove tcp:7225` before step 1. What stands in for these steps, in `vendor/fsb/mcp/test/cable-listener.test.ts` and `vendor/fsb/mcp/test/pair-phone.test.ts`: "its port is 7228, beside the other three, and the tunnel to it is one fixed adb command", "a first frame of relay:hello, an mcp: frame, an ext: frame, or text that is no frame is closed and registers nothing", "a phone pairs through it with a cable code and is listed with link usb, and its secret then signs in through it", and "over the cable the tunnel ends at the cable listener, which is asked for first, and nothing the caller sends reaches adb". They use a listener on a port the system picks and do not show what adb or the phone's own network stack do.
 
+After an upgrade from an earlier build (code review iteration 2, WR-102). Every earlier installer ran `adb reverse tcp:7225 tcp:7225`, and that mapping outlives the upgrade while the phone stays plugged in. The check to make by hand, with the phone left plugged in from an earlier build and nothing re-run:
+
+1. `adb reverse --list` still shows `tcp:7225 tcp:7225`.
+2. Start the server of this build, with no other server holding port 7225. When the phone signs in, stderr has one line saying a phone came in on the hub port through a cable mapping an earlier build set up, that any app on that phone can reach that port, and that `pair_phone` with `mode: "usb"` or `install --phone` moves the cable to port 7228. The line has no secret, no pairing code, and no device id, and it is not written again in that process.
+3. Run `pair_phone` with `mode: "usb"`, or `install --phone`. `adb reverse --list` then shows `tcp:7225 tcp:7228` and no `tcp:7225 tcp:7225`, and once the phone has signed in again it is listed with `link: "usb"`.
+
+What stands in for these steps is `vendor/fsb/mcp/test/phone-slot.test.ts`: "the first phone on the hub port writes one stderr line per process about the old cable mapping, with no secret and no device id, and a browser or a listener's phone writes none". It attaches fake phones to a hub on a port the system picks and does not show what adb does.
+
 The app must be built from this source. Any APK built before this phase, including the release candidate the entry above names, has no answer to `mcp:get-diagnostics`, no `recents` key, and the old pairing copy. That folder is not in this worktree.
 
 What stands in for each step, with a fake phone and a fake extension on real loopback sockets, in `vendor/fsb/mcp/test`:
