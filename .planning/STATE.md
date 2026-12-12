@@ -5,14 +5,14 @@ milestone_name: Whole architecture
 current_phase: 10
 current_phase_name: One server
 status: executing
-stopped_at: Completed 10-03-PLAN.md
-last_updated: "2026-12-11T23:56:33.160Z"
-last_activity: 2026-12-11 -- Completed 10-03-PLAN.md
+stopped_at: Completed 10-04-PLAN.md
+last_updated: "2026-12-12T00:33:03.385Z"
+last_activity: 2026-12-12 -- Completed 10-04-PLAN.md
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 36
-  completed_plans: 33
+  completed_plans: 34
   percent: 80
 ---
 
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 10 (One server) — EXECUTING
-Plan: 4 of 6
+Plan: 5 of 6
 Status: Ready to execute
-Last activity: 2026-12-11 -- Completed 10-03-PLAN.md
-Progress: [█████████░] 92%
+Last activity: 2026-12-12 -- Completed 10-04-PLAN.md
+Progress: [█████████░] 94%
 
 **Current Phase:** 10
 **Current Phase Name:** One server
@@ -70,6 +70,7 @@ Progress: [█████████░] 92%
 | Phase 10 P01 | 30min | 4 tasks | 108 files |
 | Phase 10 P02 | 37min | 3 tasks | 6 files |
 | Phase 10 P03 | 46min | 3 tasks | 5 files |
+| Phase 10 P04 | 33min | 3 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -91,6 +92,10 @@ Progress: [█████████░] 92%
 - [Phase 10]: A phone on this process's Wi-Fi listener is listed and reached in every bridge mode: hub, relay of any hub, disconnected, attached before connect resolves, and after a promotion with no extension. Known limits: a call in flight to it is rejected when the hub connection drops or the process leaves hub mode, and behind a hub that sends no roster the roster is that phone alone.
 - [Phase 10]: A phone's answer is routed only when a recorded route names that phone for that id, in every mode, and a hub frame cannot settle a call to a phone its relay holds. bridge.ts differs from upstream 0.95.0 by 14 changed lines.
 - [Phase 10]: After plan 10-03 the vendored suite is 156 entries, 150 pass, 6 fail, all closed by plan 10-04 and named in 10-03-SUMMARY.md. It returns without --test-force-exit. OS-SLOT, OS-RELAY, and OS-DIFF stay unchecked: OS-RELAY holds at the bridge level, no later plan lists it, and it needs checking off once plans 10-04 and 10-05 give it a tool-level path.
+- [Phase 10]: Plan 10-04: a tool call routed to a phone is shaped or refused by one hook (phoneHook in phone/adapt.ts) called in both routed senders of agent-bridge.ts straight after the call is given its browser. It runs before the session registers, so a refused call sends nothing, not even agent:register, and does not move the session. agent-bridge.ts differs from upstream 0.95.0 by 12 added lines and runtime.ts by 2.
+- [Phase 10]: Browser-only tools, the task runner, settings, and any message type the phone does not serve are refused with TOOL_NOT_ON_PHONE, the name of the tool, and a hint. Arguments that fit the upstream tool and not the phone (refresh-poll watches, a vault fill with no id or no ref, a site guide with no domain) are refused as invalid_arguments. The back tool is gone from the allowlist; go_back is the tool.
+- [Phase 10]: fill_credential takes optional ref and username_ref and use_payment_method takes optional ref, for a phone only. The phone is sent exactly credential_id and ref (and username_ref when given). phoneHook removes those keys from a vault fill on every route that is not a phone, so a browser receives the keys upstream sends and never a ref.
+- [Phase 10]: After plan 10-04 the vendored suite is 207 tests, 207 pass, 0 fail, 0 cancelled, 0 skipped, and returns without --test-force-exit, so any failure from here is new. The one red test in the repository is deploy/fsb-server/test/long-action.test.ts (plan 10-06). scripts/check-lan-interop.mjs was updated and not run; plan 10-06 runs it. OS-SLOT, OS-REFUSE, and OS-ADAPT are checked off. OS-DIFF and OS-RELAY stay open for plans 10-05 and 10-06.
 
 ### Roadmap Evolution
 
@@ -119,6 +124,6 @@ The signed release candidate in .context/release/ predates Phase 8 and needs a r
 
 ## Session Continuity
 
-Last session: 2026-12-11T23:56:24.985Z
-Stopped at: Completed 10-03-PLAN.md
+Last session: 2026-12-12T00:32:46.208Z
+Stopped at: Completed 10-04-PLAN.md
 Resume file: None

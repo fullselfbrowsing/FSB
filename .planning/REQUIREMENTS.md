@@ -69,10 +69,10 @@ Added 2026-12-11 with Phase 10. The owner chose to move the vendored server to u
 
 - [ ] **OS-BASE**: vendor/fsb/mcp is upstream fsb-mcp-server 0.95.0 at commit 1a9abc52db57d1365b9d6318aa908f20d24afc82, recorded in vendor/fsb/UPSTREAM.md, plus the phone work. Pins follow upstream: @modelcontextprotocol/sdk 1.32.2, ws 8.23.0, zod 3.25.76. Stock browser behaviour is unchanged.
 - [ ] **OS-NOFLAG**: The running server takes no phone flag. install --phone and pair --phone stay. stdio --phone is accepted and ignored with one stderr line.
-- [ ] **OS-SLOT**: An authenticated phone socket is a slot of kind android with key android-<first 8 characters of the device id>. browser: "android" or that key routes a session to it and later calls in the session stay there. A phone is never the default target. With only a phone attached, an unnamed call fails and names the phone's browser value.
+- [x] **OS-SLOT**: An authenticated phone socket is a slot of kind android with key android-<first 8 characters of the device id>. browser: "android" or that key routes a session to it and later calls in the session stay there. A phone is never the default target. With only a phone attached, an unnamed call fails and names the phone's browser value.
 - [ ] **OS-LIST**: list_browsers lists a connected phone with its browser key, kind android, device name, app version, foreground app, window count, link type, binding expiry, and a short usage note. A paired phone that is not connected appears in otherDevices with a reason.
-- [ ] **OS-REFUSE**: A browser-only tool called on a phone (hover, execute_js, upload_file, drop_file, set_attribute, fill_sheet, read_sheet, search, go_forward, refresh) is refused with TOOL_NOT_ON_PHONE and a hint, and nothing is sent to the phone. The extra back tool is gone; go_back does the same thing.
-- [ ] **OS-ADAPT**: The vault, trigger, memory, recording, and capability tools accept upstream's argument names when the call goes to a phone. The conversion lives in the phone adapter. ai/tool-definitions.cjs is not edited.
+- [x] **OS-REFUSE**: A browser-only tool called on a phone (hover, execute_js, upload_file, drop_file, set_attribute, fill_sheet, read_sheet, search, go_forward, refresh) is refused with TOOL_NOT_ON_PHONE and a hint, and nothing is sent to the phone. The extra back tool is gone; go_back does the same thing.
+- [x] **OS-ADAPT**: The vault, trigger, memory, recording, and capability tools accept upstream's argument names when the call goes to a phone. The conversion lives in the phone adapter. ai/tool-definitions.cjs is not edited.
 - [ ] **OS-PAIR**: pair_phone returns the pairing QR as a PNG image block, a JSON text block with expiresAt, mode, address, and the path of the saved PNG, and a text QR. The code works once and lasts 60 seconds. One chat-issued code is live at a time. The PNG is saved under ~/.fsb/pairing with mode 0600 and removed on use or expiry. The long-lived secret never appears in a tool result.
 - [ ] **OS-LAN-START**: The server opens the Wi-Fi listener with no flag when a phone binding exists at startup or when a Wi-Fi code is issued. --no-lan turns it off. A machine with no phone opens nothing.
 - [ ] **OS-RELAY**: A second server process lists and reaches the phone through the hub. A phone attached to this process is still reachable when a stock FSB server owns port 7225.
@@ -359,10 +359,10 @@ Every v1 requirement maps to exactly one phase. Split work is not a second mappi
 | TOOL-H10 | Phase 3 | Complete |
 | OS-BASE | Phase 10 | Pending |
 | OS-NOFLAG | Phase 10 | Pending |
-| OS-SLOT | Phase 10 | Pending |
+| OS-SLOT | Phase 10 | Complete |
 | OS-LIST | Phase 10 | Pending |
-| OS-REFUSE | Phase 10 | Pending |
-| OS-ADAPT | Phase 10 | Pending |
+| OS-REFUSE | Phase 10 | Complete |
+| OS-ADAPT | Phase 10 | Complete |
 | OS-PAIR | Phase 10 | Pending |
 | OS-LAN-START | Phase 10 | Pending |
 | OS-RELAY | Phase 10 | Pending |

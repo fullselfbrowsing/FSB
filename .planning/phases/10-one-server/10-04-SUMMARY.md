@@ -403,7 +403,7 @@ Every command was run. Results are what the command printed.
 
 **12. Three requirements were marked complete.** Plans 10-01 to 10-03 marked none. See Decisions Made.
 
-**13. STATE.md and ROADMAP.md were updated by this executor.** The orchestrator ran this plan as a sequential executor and asked for the updates.
+**13. STATE.md and ROADMAP.md were updated by this executor.** The orchestrator ran this plan as a sequential executor and asked for the updates. `requirements.mark-complete` was run for the three requirements above. After the handlers ran, two things they changed were put back by hand: the spacing of the Phase 10 row in the roadmap's progress table, and the "Completed 10-04-PLAN.md" note on the last-activity lines of STATE.md. `state.add-decision` refused a text file outside the project directory, so the four decisions were passed inline.
 
 ## Known Stubs
 
