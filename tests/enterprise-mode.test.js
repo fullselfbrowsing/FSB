@@ -400,6 +400,56 @@ test('a live settings panel follows managed on, managed off, and policy removal'
   assert.equal(b.local.fsbFailureDiagnosticsOptOut, true);
 });
 
+test('privacy updates preserve recording drafts while Enterprise mode still enforces its preferences', async () => {
+  const recordingKeys = ['fsbPageRecordingEnabled', 'fsbMcpSessionRecordingEnabled'];
+  for (const saved of [true, false]) {
+    const b = browser(Object.fromEntries(recordingKeys.map(key => [key, saved])));
+    const elements = new Map();
+    function element(id) {
+      if (!elements.has(id)) elements.set(id, {
+        id, events: {}, checked: false, disabled: false, textContent: '',
+        addEventListener(name, handler) { this.events[name] = handler; }
+      });
+      return elements.get(id);
+    }
+    const touched = new Set();
+    b.ctx.FSBSettingsSync = { inspect: () => ({ touched: [...touched] }) };
+    b.ctx.document = { readyState: 'complete', getElementById: element };
+    b.ctx.fsbUiLocale = { fill: (node, key, english) => { node.textContent = english; } };
+    b.load('utils/install-identity.js');
+    b.load('ui/install-identity-ui.js');
+    await b.policy.ready;
+    for (const key of recordingKeys) {
+      assert.equal(element(key).checked, saved);
+      element(key).checked = !saved;
+      touched.add(key);
+    }
+    for (const id of ['fsbFailureDiagnosticsOptOut', 'fsbTelemetryOptOut']) {
+      element(id).checked = false;
+      await element(id).events.change();
+      for (const key of recordingKeys) {
+        assert.equal(element(key).checked, !saved, `${id} preserves the ${key} draft`);
+        assert.equal(b.local[key], saved, 'drafts still wait for Save');
+      }
+    }
+    await b.storage.managed.set({ EnterpriseMode: true });
+    for (const key of recordingKeys) {
+      assert.equal(element(key).disabled, true);
+      assert.equal(element(key).checked, false);
+    }
+    await b.storage.managed.set({ EnterpriseMode: undefined });
+    for (const key of recordingKeys) {
+      assert.equal(element(key).disabled, false);
+      assert.equal(element(key).checked, saved, 'policy release restores the saved preference');
+    }
+    touched.clear();
+    await b.storage.local.set(Object.fromEntries(recordingKeys.map(key => [key, !saved])));
+    for (const key of recordingKeys) {
+      assert.equal(element(key).checked, !saved, 'clean controls follow external writes');
+    }
+  }
+});
+
 test('enabling Enterprise mode seals runs left open by an earlier individual replay opt-out', async () => {
   const b = browser();
   const reasons = [];

@@ -149,13 +149,15 @@ npx -y fsb-mcp-server@latest install --all
 
 Reload your client and open its MCP tools. Look for the FSB server with `open_tab` and `get_text`. Some hosts display a prefix such as `fsb` on each tool name.
 
+Run `npx -y fsb-mcp-server@latest install` with no flag to set up every agent the installer detects on this machine. Each agent with a skills folder also gets the FSB skill; add `--no-skill` to leave it out.
+
 For the full directory run `npx -y fsb-mcp-server@latest install --list`. Append `--dry-run` to an install command to preview what it writes. If your host accepts a manual stdio entry, use `npx` as the command and `["-y", "fsb-mcp-server@latest"]` as its arguments. [Platform-specific configurations and agent skills](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md)
 
 ## Try your first task
 
 > Open FSB’s About page in a new tab. Find the demo trailer and give me its title and YouTube link.
 
-A client can make the following calls against the public [FSB About page](https://full-selfbrowsing.com/about). These examples use Codex. For Claude Code set `client` to `Claude`, or use `Cursor` in Cursor. The short `visual_reason` appears on the page while FSB acts.
+A client can make the following calls against the public [FSB About page](https://full-selfbrowsing.com/about). These examples use Codex. For Claude Code set `client` to `Claude`, or use `Cursor` in Grok Build (formerly Cursor). The short `visual_reason` appears on the page while FSB acts.
 
 **Open a task tab** with `open_tab`.
 

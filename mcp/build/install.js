@@ -1,8 +1,10 @@
-import { PLATFORMS, resolvePlatformTarget, getEntryForPlatform, CLINE_TIMEOUT_SECONDS } from './platforms.js';
-import { installToConfig, isFsbConfiguredAnywhere, removeFromConfig, serializeByFormat, } from './config-writer.js';
+import { PLATFORMS, resolvePlatformTarget, getEntryForPlatform, getPlatformTargetCandidates, resolvePlatformSkillsDir, CLINE_TIMEOUT_SECONDS, } from './platforms.js';
+import { hasFsbEntry, installToConfig, isFsbConfiguredAnywhere, removeFromConfig, serializeByFormat, } from './config-writer.js';
 import { FSB_MCP_VERSION, FSB_SERVER_NAME } from './version.js';
-import { claudeBundleInUse, configureClaudeSkill } from './claude-skill.js';
+import { claudeBundleInUse, claudeCodeDetected, configureClaudeSkill } from './claude-skill.js';
+import { receiptName, syncAgentSkill } from './skill-files.js';
 import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
@@ -63,9 +65,10 @@ const NATIVE_HOST_BROWSER_LABELS = Object.freeze({
 const BOUNDED_VERSION_PATTERN = /^\d{1,9}\.\d{1,9}\.\d{1,9}(?:-[0-9A-Za-z.-]{1,64})?$/u;
 const BOUNDED_REASON_PATTERN = /^[a-z][a-z0-9-]{0,63}$/u;
 const PROVIDER_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
-// Client install flags that leave a run "bare": with only these, install sets
-// up the helper and then prints the usage.
-const BARE_INSTALL_FLAGS = new Set(['dry-run', 'no-native-host', 'extension-id']);
+// Client install flags that leave a run "bare": with only these, install goes
+// to every agent it detects. With none detected it sets up the helper and
+// then prints the usage.
+const BARE_INSTALL_FLAGS = new Set(['dry-run', 'no-native-host', 'extension-id', 'no-skill']);
 function defaultNativeHostLayout() {
     if (!['darwin', 'linux', 'win32'].includes(process.platform))
         return null;
@@ -847,7 +850,7 @@ export function getInstallNextStep(platformKey, variant = null) {
         case 'claude-desktop':
             return 'Restart Claude Desktop after editing the MCP config.';
         case 'cursor':
-            return 'Restart Cursor after editing ~/.cursor/mcp.json.';
+            return 'Restart Grok Build (formerly Cursor) after editing ~/.cursor/mcp.json.';
         case 'vscode':
             return 'Open the MCP view in VS Code, trust/start the server if prompted, then reload VS Code if it does not start automatically.';
         case 'antigravity':
@@ -881,6 +884,8 @@ export function getInstallNextStep(platformKey, variant = null) {
             return 'Restart BoltAI after editing the MCP config.';
         case 'opencode':
             return 'Restart OpenCode after editing ~/.config/opencode/opencode.json.';
+        case 't3-code':
+            return 'T3 Code reads settings.json as soon as it is saved, and agent sessions get FSB when they next start. Settings > Tools lists it.';
         case 'jetbrains':
             return 'Restart the JetBrains IDE after adding the MCP server in settings.';
         case 'chatgpt':
@@ -1021,7 +1026,7 @@ export function getSetupSections(httpEndpoint, cursorDeeplink) {
             ],
         },
         {
-            title: 'Cursor',
+            title: 'Grok Build (formerly Cursor)',
             lines: [
                 'Config: ~/.cursor/mcp.json',
                 'Add:',
@@ -1198,6 +1203,25 @@ export function getSetupSections(httpEndpoint, cursorDeeplink) {
             ],
         },
         {
+            title: 'T3 Code',
+            lines: [
+                'Config: ~/.t3/userdata/settings.json',
+                '  (T3CODE_HOME replaces ~/.t3 when it is set, as in T3 Code)',
+                'Add:',
+                '  {',
+                '    "mcpServers": {',
+                '      "fsb": {',
+                '        "command": "npx",',
+                '        "args": ["-y", "fsb-mcp-server@latest"]',
+                '      }',
+                '    }',
+                '  }',
+                'Or add it in Settings > Tools.',
+                'Next step:',
+                '  ' + getInstallNextStep('t3-code'),
+            ],
+        },
+        {
             title: 'JetBrains (AI Assistant / Junie)',
             lines: [
                 'Open Settings > Tools > AI Assistant > MCP Servers',
@@ -1353,13 +1377,14 @@ function printPlatformListDetailed() {
         const target = resolvePlatformTarget(key);
         const status = target.detected ? 'detected' : 'not detected';
         const osNote = platform.osRestriction ? ' (' + platform.osRestriction + ' only)' : '';
-        console.log('  --' + platform.flag.padEnd(18) + platform.displayName.padEnd(20) + status + osNote);
+        const skillNote = platform.skillsDir ? ', with the FSB skill' : '';
+        console.log('  --' + platform.flag.padEnd(18) + platform.displayName.padEnd(20) + status + osNote + skillNote);
     }
     if (cliPlatforms.length > 0) {
         console.log('');
         console.log('CLI-based (' + cliPlatforms.length + '):');
         for (const [, platform] of cliPlatforms) {
-            console.log('  --' + platform.flag.padEnd(18) + platform.displayName);
+            console.log('  --' + platform.flag.padEnd(18) + platform.displayName.padEnd(20) + 'with the FSB skill');
         }
     }
     if (instructionsPlatforms.length > 0) {
@@ -1376,7 +1401,9 @@ function printPlatformListDetailed() {
 function printInstallUsage() {
     console.log('FSB MCP Server ' + FSB_MCP_VERSION);
     console.log('');
-    console.log('Usage: fsb-mcp-server install --<platform>');
+    console.log('Usage: fsb-mcp-server install [--<platform>]');
+    console.log('');
+    console.log('With no platform named, install sets up every agent it detects on this machine.');
     console.log('');
     console.log('Platforms:');
     console.log(buildPlatformList());
@@ -1385,7 +1412,7 @@ function printInstallUsage() {
     console.log('  --all               Install to all detected platforms');
     console.log('  --list              Show all platforms with detection status');
     console.log('  --dry-run           Preview changes without modifying files');
-    console.log('  --no-skill          Configure Claude Code with the standalone MCP server');
+    console.log('  --no-skill          Configure the MCP server only, without the FSB skill');
     console.log('  --no-native-host    Skip FSB\'s local helper');
     console.log('  --extension-id <id> Extension ID the local helper allows (unpacked builds)');
 }
@@ -1440,6 +1467,10 @@ function configureClaude(action, flags) {
         return false;
     }
 }
+/** "1 agent", "3 detected agents". */
+function countAgents(count, qualifier = '') {
+    return count + ' ' + qualifier + (count === 1 ? 'agent' : 'agents');
+}
 function getTargetPlatform(target) {
     if (target.targetLabel === target.platform.displayName) {
         return target.platform;
@@ -1447,15 +1478,140 @@ function getTargetPlatform(target) {
     return { ...target.platform, displayName: target.targetLabel };
 }
 /**
+ * The agents found on this machine: each file-based client whose config file
+ * or its folder exists (the rule --all and --list use), and Claude Code when
+ * its CLI answers. Clients that only print setup steps are never detected.
+ */
+function detectInstalledAgents() {
+    const detected = [];
+    for (const [key, platform] of Object.entries(PLATFORMS)) {
+        if (platform.installMode === 'file') {
+            if (resolvePlatformTarget(key).detected)
+                detected.push(key);
+        }
+        else if (key === 'claude-code') {
+            let answers = false;
+            try {
+                answers = claudeCodeDetected();
+            }
+            catch {
+                // A CLI that cannot be started is not a Claude Code to install to.
+            }
+            if (answers)
+                detected.push(key);
+        }
+    }
+    return detected;
+}
+const productionInstallChecks = Object.freeze({ detectAgents: detectInstalledAgents });
+function noteSkillFolder(folders, target) {
+    const skillsDir = resolvePlatformSkillsDir(target.platformKey, target.variant);
+    if (!skillsDir)
+        return;
+    const names = folders.get(skillsDir) ?? [];
+    if (!names.includes(target.platform.displayName))
+        names.push(target.platform.displayName);
+    folders.set(skillsDir, names);
+}
+/**
+ * Whether a client that loads skills from this folder still has an FSB entry.
+ * Several clients share one folder, so the skill there outlives any one of
+ * them. A config that exists but cannot be read counts as still using FSB.
+ * @param skillsDir - The skills folder in question
+ * @param assumeRemoved - Clients a dry run would remove FSB from
+ */
+function skillsDirStillUsed(skillsDir, assumeRemoved) {
+    for (const [key, platform] of Object.entries(PLATFORMS)) {
+        if (platform.installMode !== 'file' || assumeRemoved.has(key))
+            continue;
+        for (const candidate of getPlatformTargetCandidates(key, platform)) {
+            if (resolvePlatformSkillsDir(key, candidate.variant) !== skillsDir)
+                continue;
+            let raw;
+            try {
+                raw = readFileSync(candidate.configPath, 'utf8');
+            }
+            catch (error) {
+                const code = error.code;
+                if (code === 'ENOENT' || code === 'ENOTDIR')
+                    continue;
+                return true;
+            }
+            try {
+                if (hasFsbEntry(raw, platform))
+                    return true;
+            }
+            catch {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+/**
+ * Writes the FSB skill into each skills folder the run's clients read, or
+ * removes the copy this installer wrote once no client that reads the folder
+ * has FSB any more. One line per folder; a problem is a warning and never
+ * fails the client install.
+ */
+function runSkillStep(action, folders, preview, assumeRemoved = new Set()) {
+    for (const [skillsDir, names] of folders) {
+        const target = join(skillsDir, 'fsb');
+        try {
+            if (action === 'remove' && skillsDirStillUsed(skillsDir, assumeRemoved)) {
+                if (existsSync(join(target, receiptName))) {
+                    console.log('○ Kept the FSB skill at ' + target + ' (another agent that reads it still has FSB)');
+                }
+                continue;
+            }
+            const { outcome, kept } = syncAgentSkill(action, skillsDir, preview);
+            // Files the user edited, or that this installer never wrote, stay.
+            const keptNote = kept > 0 ? ' (kept ' + kept + (kept === 1 ? ' edited file)' : ' edited files)') : '';
+            switch (outcome) {
+                case 'installed':
+                    console.log((preview
+                        ? '[DRY RUN] Would install the FSB skill for ' + names.join(', ') + ': ' + target
+                        : '✓ Installed the FSB skill for ' + names.join(', ') + ': ' + target) + keptNote);
+                    break;
+                case 'current':
+                    console.log('○ The FSB skill for ' + names.join(', ') + ' is up to date: ' + target);
+                    break;
+                case 'kept':
+                    console.log('○ Kept the files at ' + target + ' (not written by this installer, or edited since)');
+                    break;
+                case 'foreign':
+                    console.log('○ The FSB skill at ' + target + ' is managed by another tool and was left as is');
+                    break;
+                case 'removed':
+                    console.log((preview
+                        ? '[DRY RUN] Would remove the FSB skill: ' + target
+                        : '✓ Removed the FSB skill: ' + target) + keptNote);
+                    break;
+                case 'absent':
+                    break;
+            }
+        }
+        catch (error) {
+            console.error('⚠ The FSB skill at ' + target + ' was not changed: '
+                + (error instanceof Error ? error.message : String(error)));
+        }
+    }
+}
+/**
  * Install FSB into one or more platform config files.
  * Iterates matched platforms, resolves config paths, and calls installToConfig.
  * Platform-specific entry shapes are handled by getEntryForPlatform().
+ * A bare `install`, one that names no platform, goes to every agent detected
+ * on the machine. Each configured client that has a skills folder also gets
+ * the FSB skill there (skipped with --no-skill).
  * Every run that writes a client config, and a bare `install`, then sets up
  * or refreshes FSB's local helper once (skipped with --no-native-host).
  *
  * @param flags - Parsed CLI flags (platform keys mapped to boolean)
+ * @param nativeHostOperations - The native-host layer the helper step calls
+ * @param installChecks - How a bare install finds the agents on the machine
  */
-export async function runInstall(flags, nativeHostOperations = unavailableNativeHostCliOperations) {
+export async function runInstall(flags, nativeHostOperations = unavailableNativeHostCliOperations, installChecks = productionInstallChecks) {
     if (nativeHostTargetRequested(flags)) {
         if (flags && typeof flags === 'object' && Object.hasOwn(flags, 'ensure')) {
             const ensureFlags = nativeEnsureFlags(flags);
@@ -1489,16 +1645,40 @@ export async function runInstall(flags, nativeHostOperations = unavailableNative
             }
         }
     }
+    // An install that names no agent goes to every agent found on this machine.
+    // A mistyped or retired client flag is not such a run: it only shows the usage.
+    const dryRun = flags['dry-run'] === true;
+    const noSkill = flags['no-skill'] === true;
+    let detectedAgents = [];
+    if (!isAll && Object.keys(flags).every((key) => BARE_INSTALL_FLAGS.has(key))) {
+        detectedAgents = installChecks.detectAgents().filter((key) => Object.hasOwn(PLATFORMS, key));
+        for (const key of detectedAgents)
+            flags[key] = true;
+    }
+    const isDetectedRun = detectedAgents.length > 0;
+    // A run over several agents ends with one summary, not a next step for each.
+    const isSweep = isAll || isDetectedRun;
+    if (isDetectedRun) {
+        console.log('FSB MCP Server ' + FSB_MCP_VERSION);
+        console.log('');
+        console.log('Detected ' + countAgents(detectedAgents.length) + ': '
+            + detectedAgents.map((key) => PLATFORMS[key].displayName).join(', '));
+        console.log('');
+    }
     let successCount = 0;
     let totalCount = 0;
+    // Agents that have FSB once the run ends, counting those that had it already.
+    let readyCount = 0;
+    const skillFolders = new Map();
     if (flags['claude-code'] === true) {
         totalCount++;
         if (configureClaude('install', flags)) {
             successCount++;
-            if (!isAll && !flags['dry-run'])
+            readyCount++;
+            if (!isSweep && !dryRun)
                 console.log('  Next step: ' + getInstallNextStep('claude-code'));
         }
-        else if (!isAll)
+        else if (!isSweep)
             process.exitCode = 1;
     }
     // Instructions-only platforms: print setup guidance
@@ -1513,6 +1693,8 @@ export async function runInstall(flags, nativeHostOperations = unavailableNative
         // mistyped or retired client flag only shows the usage.
         if (Object.keys(flags).every((key) => BARE_INSTALL_FLAGS.has(key))) {
             await runInstallHelperStep(flags, nativeHostOperations);
+            console.log('');
+            console.log('No agents detected on this machine. Name one to set it up anyway.');
             console.log('');
         }
         printInstallUsage();
@@ -1537,10 +1719,13 @@ export async function runInstall(flags, nativeHostOperations = unavailableNative
         }
         // Build platform-specific entry shape
         const entry = getEntryForPlatform(key);
-        if (flags['dry-run'] === true) {
+        if (dryRun) {
             printDryRunPreview(target, entry);
             totalCount++;
             successCount++;
+            readyCount++;
+            if (!noSkill)
+                noteSkillFolder(skillFolders, target);
             continue;
         }
         const result = await installToConfig(target.configPath, getTargetPlatform(target), FSB_SERVER_NAME, entry);
@@ -1549,17 +1734,46 @@ export async function runInstall(flags, nativeHostOperations = unavailableNative
         if (result.status === 'created' || result.status === 'updated') {
             successCount++;
         }
-        if (!isAll && (result.status === 'created' || result.status === 'updated' || result.status === 'skipped')) {
+        // 'skipped' is a client that had the entry already.
+        const configured = result.status === 'created' || result.status === 'updated' || result.status === 'skipped';
+        if (configured) {
+            readyCount++;
+            if (!noSkill)
+                noteSkillFolder(skillFolders, target);
+        }
+        if (!isSweep && configured) {
             const nextStep = getInstallNextStep(key, target.variant);
             if (nextStep) {
                 console.log('  Next step: ' + nextStep);
             }
         }
     }
+    // Each configured client's skills folder gets the FSB skill, once per folder.
+    runSkillStep('install', skillFolders, dryRun);
     if (isAll) {
-        const verb = flags['dry-run'] === true ? 'Would install to' : 'Installed to';
+        const verb = dryRun ? 'Would install to' : 'Installed to';
         console.log('');
         console.log(verb + ' ' + successCount + ' of ' + Object.keys(PLATFORMS).length + ' platforms');
+    }
+    if (isDetectedRun) {
+        console.log('');
+        console.log(dryRun
+            ? 'Would set up FSB in ' + readyCount + ' of ' + countAgents(detectedAgents.length, 'detected ') + '.'
+            : 'FSB is set up in ' + readyCount + ' of ' + countAgents(detectedAgents.length, 'detected ')
+                + '. Restart ' + (detectedAgents.length === 1 ? 'it' : 'them') + ' to load FSB.');
+        const notDetected = [];
+        for (const [key, platform] of Object.entries(PLATFORMS)) {
+            if (platform.installMode === 'instructions' || detectedAgents.includes(key))
+                continue;
+            if (platform.installMode === 'file' && resolvePlatformTarget(key).configPath === null)
+                continue;
+            notDetected.push(platform.displayName);
+        }
+        if (notDetected.length > 0) {
+            console.log('Not detected: ' + notDetected.join(', ') + '. To set one up anyway: fsb-mcp-server install --<platform>');
+        }
+        if (!dryRun && readyCount === 0)
+            process.exitCode = 1;
     }
     // Runs that only print setup steps write no config, so they leave the helper alone.
     if (matched.length > 0 || flags['claude-code'] === true) {
@@ -1643,6 +1857,10 @@ export async function runUninstall(flags, nativeHostOperations = unavailableNati
     }
     let successCount = 0;
     let totalCount = 0;
+    const dryRun = flags['dry-run'] === true;
+    const skillFolders = new Map();
+    // Clients a dry run would remove FSB from: their configs still hold it.
+    const previewedRemovals = new Set();
     if (flags['claude-code'] === true) {
         totalCount++;
         if (configureClaude('uninstall', flags))
@@ -1679,10 +1897,12 @@ export async function runUninstall(flags, nativeHostOperations = unavailableNati
             totalCount++;
             continue;
         }
-        if (flags['dry-run'] === true) {
+        if (dryRun) {
             console.log('[DRY RUN] Would remove FSB from ' + target.targetLabel + ': ' + target.configPath);
             totalCount++;
             successCount++;
+            previewedRemovals.add(key);
+            noteSkillFolder(skillFolders, target);
             continue;
         }
         const result = await removeFromConfig(target.configPath, getTargetPlatform(target), FSB_SERVER_NAME);
@@ -1691,7 +1911,12 @@ export async function runUninstall(flags, nativeHostOperations = unavailableNati
         if (result.status === 'removed') {
             successCount++;
         }
+        if (result.status === 'removed' || result.status === 'not-found') {
+            noteSkillFolder(skillFolders, target);
+        }
     }
+    // The skill goes with the last client that reads its folder.
+    runSkillStep('remove', skillFolders, dryRun, previewedRemovals);
     if (isAll) {
         const verb = flags['dry-run'] === true ? 'Would remove from' : 'Removed from';
         console.log('');

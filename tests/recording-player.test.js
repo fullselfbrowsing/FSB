@@ -261,7 +261,8 @@ test('the speed picker restores a supported preference and changes the running p
 test('posters and controls work offline and every new label is translated', () => {
   assert.doesNotMatch(html, /(?:src|href)="https?:/);
   assert.match(pageJs, /fa-solid fa-globe/);
-  assert.match(pageJs, /link\.href = 'recording-player\.html\?session=' \+ encodeURIComponent\(row\.historySessionId\)/);
+  // Rail cards open the next session already playing (autoplay=1).
+  assert.match(pageJs, /link\.href = 'recording-player\.html\?session=' \+ encodeURIComponent\(row\.historySessionId\) \+ '&autoplay=1';/);
   for (const english of ['Full screen', 'Exit full screen', 'Other sessions', 'No other sessions have a recording yet.',
     'Show more', 'Recording', 'Expires $WHEN$', 'Expires soon', 'Autopilot', 'Show FSB overlays']) {
     const key = copyKey(english);

@@ -53,6 +53,8 @@ function runCli(args, fixture, options = {}) {
     if (key.startsWith('FSB_NATIVE_HOST_') && !Object.hasOwn(options.env ?? {}, key)) delete env[key];
   }
   if (!Object.hasOwn(options.env ?? {}, 'CLAUDE_CONFIG_DIR')) delete env.CLAUDE_CONFIG_DIR;
+  // T3CODE_HOME moves T3 Code's settings out of the temporary home.
+  if (!Object.hasOwn(options.env ?? {}, 'T3CODE_HOME')) delete env.T3CODE_HOME;
   // A client install also publishes FSB's local helper, which packs this
   // package. Client tests write only the client config; the helper tests opt
   // in with `nativeHost: true`.
@@ -201,7 +203,7 @@ function run() {
     const requiredDryRunHosts = [
       'Claude Code',
       'Claude Desktop',
-      'Cursor',
+      'Grok Build (Cursor)',
       'VS Code',
       'Antigravity',
       'Cline',
@@ -209,6 +211,7 @@ function run() {
       'Codex CLI',
       'Gemini CLI',
       'Continue',
+      'T3 Code',
     ];
 
     for (const host of requiredDryRunHosts) {
@@ -235,6 +238,19 @@ function run() {
       'dry-run shows the shared Cline settings path',
     );
     assertIncludes(output, '"timeout": 1800', 'dry-run shows the Cline request timeout');
+    for (const skillFolder of [
+      path.join('.agents', 'skills', 'fsb'),
+      path.join('.cline', 'skills', 'fsb'),
+      path.join('.copilot', 'skills', 'fsb'),
+      path.join('.gemini', 'config', 'skills', 'fsb'),
+    ]) {
+      assertIncludes(output, skillFolder, `dry-run previews the skill folder ${skillFolder}`);
+    }
+    assert(
+      /\[DRY RUN\] Would install the FSB skill for [^\n]*Grok Build \(Cursor\)[^\n]*Codex CLI[^\n]*: /u.test(output),
+      'dry-run names the clients that share one skill folder on one line',
+    );
+    assert(!fs.existsSync(path.join(fixture.home, '.agents')), 'install --all --dry-run writes no skill');
     assertIncludes(
       output,
       "[DRY RUN] FSB's local helper (native messaging host)",
@@ -249,6 +265,210 @@ function run() {
       assert(!fs.existsSync(path.join(fixture.home, '.fsb', helperPath)),
         `install --all --dry-run creates no ~/.fsb/${helperPath}`);
     }
+  });
+
+  // A bare install writes to every agent it detects, so each one below runs
+  // with an empty PATH: detection never reaches a real claude command.
+  const emptyPath = (fixture) => {
+    const emptyBin = path.join(fixture.root, 'empty-bin');
+    fs.mkdirSync(emptyBin, { recursive: true });
+    return { PATH: emptyBin };
+  };
+  const skillSource = path.join(repoRoot, 'skills', 'fsb');
+  const skillDocs = ['SKILL.md', 'USAGE.md',
+    ...fs.readdirSync(path.join(skillSource, 'references')).filter((name) => name.endsWith('.md')).map((name) => `references/${name}`)];
+  const sharedSkill = (fixture) => path.join(fixture.home, '.agents', 'skills', 'fsb');
+  const assertSkillInstalled = (folder, label) => {
+    for (const name of skillDocs) {
+      assert(
+        fs.existsSync(path.join(folder, name))
+          && fs.readFileSync(path.join(folder, name)).equals(fs.readFileSync(path.join(skillSource, name))),
+        `${label} holds ${name} byte for byte`,
+      );
+    }
+    assert(fs.existsSync(path.join(folder, '.fsb-install.json')), `${label} records what the installer wrote`);
+  };
+
+  console.log('\n--- bare install with no agent on the machine ---');
+  withTempHome('mcp-install-bare-none', (fixture) => {
+    const result = runCli(['install'], fixture, { env: emptyPath(fixture) });
+    const output = `${result.stdout}${result.stderr}`;
+    assertEqual(result.status, 0, 'a bare install with no agent exits cleanly');
+    assertIncludes(output, 'No agents detected on this machine', 'a bare install says that it found no agent');
+    assertIncludes(output, 'Usage: fsb-mcp-server install [--<platform>]', 'a bare install with no agent prints the usage');
+    assertNotIncludes(output, 'Detected ', 'a bare install with no agent lists none');
+    assertEqual(
+      fs.readdirSync(fixture.home).filter((name) => name !== '.fsb').join(','),
+      '',
+      'a bare install with no agent writes no client config and no skill',
+    );
+  });
+
+  console.log('\n--- bare install goes to every detected agent ---');
+  withTempHome('mcp-install-bare-detected', (fixture) => {
+    const env = emptyPath(fixture);
+    const cursorPath = path.join(fixture.home, '.cursor', 'mcp.json');
+    const codexPath = path.join(fixture.home, '.codex', 'config.toml');
+    const clineSkill = path.join(fixture.home, '.cline', 'skills', 'fsb');
+    fs.mkdirSync(path.dirname(cursorPath), { recursive: true });
+    fs.mkdirSync(path.dirname(codexPath), { recursive: true });
+    fs.mkdirSync(path.dirname(clineSettingsPath(fixture)), { recursive: true });
+
+    const preview = runCli(['install', '--dry-run'], fixture, { env });
+    const previewOutput = `${preview.stdout}${preview.stderr}`;
+    assertEqual(preview.status, 0, 'a bare install --dry-run exits cleanly');
+    assertIncludes(previewOutput, 'Detected 3 agents: Grok Build (Cursor), Cline, Codex CLI', 'the dry run lists the detected agents');
+    assertIncludes(previewOutput, '[DRY RUN] Would install the FSB skill for Grok Build (Cursor), Codex CLI: ' + sharedSkill(fixture),
+      'the dry run previews the shared skill folder once for the clients that read it');
+    assertIncludes(previewOutput, '[DRY RUN] Would install the FSB skill for Cline: ' + clineSkill,
+      'the dry run previews the Cline skill folder');
+    assertIncludes(previewOutput, 'Would set up FSB in 3 of 3 detected agents.', 'the dry run ends with its summary');
+    assert(!fs.existsSync(cursorPath) && !fs.existsSync(codexPath) && !fs.existsSync(clineSettingsPath(fixture)),
+      'a bare install --dry-run writes no client config');
+    assert(!fs.existsSync(sharedSkill(fixture)) && !fs.existsSync(clineSkill), 'a bare install --dry-run writes no skill');
+
+    const result = runCli(['install'], fixture, { env });
+    const output = `${result.stdout}${result.stderr}`;
+    assertEqual(result.status, 0, 'a bare install exits cleanly');
+    assertIncludes(output, 'Detected 3 agents: Grok Build (Cursor), Cline, Codex CLI', 'a bare install lists the detected agents');
+    for (const name of ['Grok Build (Cursor)', 'Cline', 'Codex CLI']) {
+      assertIncludes(output, `Installed to ${name}`, `a bare install writes the ${name} config`);
+    }
+    assertIncludes(output, 'FSB is set up in 3 of 3 detected agents. Restart them to load FSB.', 'a bare install ends with its summary');
+    assert(/^Not detected: [^\n]*Claude Code[^\n]*VS Code/mu.test(output), 'a bare install names the agents it did not find');
+    assertNotIncludes(output, 'Next step:', 'a bare install prints one summary, not a next step for each agent');
+    assertNotIncludes(output, 'Usage: fsb-mcp-server install', 'a bare install that found agents prints no usage');
+    assertEqual(readJson(cursorPath).mcpServers.fsb.command, process.platform === 'win32' ? 'cmd' : 'npx',
+      'a bare install writes the Cursor entry');
+    assertIncludes(readText(codexPath), '[mcp_servers.fsb]', 'a bare install writes the Codex entry');
+    assertEqual(readJson(clineSettingsPath(fixture)).mcpServers.fsb.timeout, 1800, 'a bare install writes the Cline entry');
+    assertSkillInstalled(sharedSkill(fixture), 'the shared skill folder');
+    assertSkillInstalled(clineSkill, 'the Cline skill folder');
+    for (const untouched of ['.gemini', '.copilot', '.continue', '.claude', '.config']) {
+      assert(!fs.existsSync(path.join(fixture.home, untouched)), `a bare install leaves ${untouched} alone when its agent is absent`);
+    }
+
+    const again = runCli(['install'], fixture, { env });
+    const againOutput = `${again.stdout}${again.stderr}`;
+    assertIncludes(againOutput, 'The FSB skill for Grok Build (Cursor), Codex CLI is up to date', 'a second bare install rewrites no skill');
+    assertIncludes(againOutput, 'FSB is set up in 3 of 3 detected agents', 'agents that already had FSB still count as set up');
+
+    // One skill folder serves Cursor and Codex: it stays until the last of them goes.
+    const firstRemoval = runCli(['uninstall', '--cursor'], fixture);
+    assertIncludes(`${firstRemoval.stdout}${firstRemoval.stderr}`,
+      'Kept the FSB skill at ' + sharedSkill(fixture) + ' (another agent that reads it still has FSB)',
+      'uninstalling one client keeps the skill another client still reads');
+    assertSkillInstalled(sharedSkill(fixture), 'the shared skill folder after one of its clients left');
+
+    const dryRemoval = runCli(['uninstall', '--codex', '--dry-run'], fixture);
+    assertIncludes(`${dryRemoval.stdout}${dryRemoval.stderr}`, '[DRY RUN] Would remove the FSB skill: ' + sharedSkill(fixture),
+      'a dry-run uninstall of the last client previews the skill removal');
+    assertSkillInstalled(sharedSkill(fixture), 'the shared skill folder after a dry-run uninstall');
+
+    const lastRemoval = runCli(['uninstall', '--codex'], fixture);
+    assertIncludes(`${lastRemoval.stdout}${lastRemoval.stderr}`, 'Removed the FSB skill: ' + sharedSkill(fixture),
+      'uninstalling the last client removes the shared skill');
+    assert(!fs.existsSync(sharedSkill(fixture)), 'the shared skill folder is gone with its last client');
+    assertSkillInstalled(clineSkill, 'the Cline skill folder while Cline still has FSB');
+
+    runCli(['uninstall', '--cline'], fixture);
+    assert(!fs.existsSync(clineSkill), 'uninstall --cline removes the Cline skill');
+  });
+
+  // Antigravity keeps its configs in ~/.gemini, the folder that holds Gemini
+  // CLI's settings.json, so that folder alone must not count as Gemini CLI.
+  console.log('\n--- Antigravity alone is not Gemini CLI ---');
+  withTempHome('mcp-install-antigravity-not-gemini', (fixture) => {
+    const env = emptyPath(fixture);
+    const geminiSettings = path.join(fixture.home, '.gemini', 'settings.json');
+    fs.mkdirSync(path.join(fixture.home, '.gemini', 'antigravity'), { recursive: true });
+
+    const preview = runCli(['install', '--dry-run'], fixture, { env });
+    const previewOutput = `${preview.stdout}${preview.stderr}`;
+    assertIncludes(previewOutput, 'Detected 1 agent: Antigravity\n', 'a bare install detects Antigravity alone');
+    assertNotIncludes(previewOutput, '[DRY RUN] Gemini CLI', 'a bare install does not preview Gemini CLI');
+
+    const list = runCli(['install', '--list'], fixture, { env });
+    assert(/--gemini\s+Gemini CLI\s+not detected/u.test(list.stdout), 'install --list shows Gemini CLI as not detected');
+
+    const result = runCli(['install'], fixture, { env });
+    const output = `${result.stdout}${result.stderr}`;
+    assertEqual(result.status, 0, 'a bare install with Antigravity alone exits cleanly');
+    assertIncludes(output, 'FSB is set up in 1 of 1 detected agent.', 'a bare install sets up Antigravity alone');
+    assert(fs.existsSync(path.join(fixture.home, '.gemini', 'antigravity', 'mcp_config.json')),
+      'a bare install writes the Antigravity config');
+    assert(!fs.existsSync(geminiSettings), 'a bare install creates no Gemini CLI settings.json');
+    assert(!fs.existsSync(path.join(fixture.home, '.agents')), 'a bare install writes no shared skill for Gemini CLI');
+
+    writeText(geminiSettings, '{}\n');
+    const withGemini = runCli(['install', '--dry-run'], fixture, { env });
+    assertIncludes(`${withGemini.stdout}${withGemini.stderr}`, 'Detected 2 agents: Antigravity, Gemini CLI',
+      'Gemini CLI counts once its settings.json exists');
+  });
+
+  console.log('\n--- a named client gets the skill; edited files stay ---');
+  withTempHome('mcp-install-skill-edited', (fixture) => {
+    const skillFile = path.join(sharedSkill(fixture), 'SKILL.md');
+    fs.mkdirSync(path.join(fixture.home, '.codex'), { recursive: true });
+    const install = runCli(['install', '--codex'], fixture);
+    const installOutput = `${install.stdout}${install.stderr}`;
+    assertIncludes(installOutput, 'Installed the FSB skill for Codex CLI: ' + sharedSkill(fixture), 'install --codex writes the skill');
+    assertIncludes(installOutput, 'Next step:', 'a named client still gets its next step');
+    assertSkillInstalled(sharedSkill(fixture), 'the skill folder of a named client');
+
+    fs.appendFileSync(skillFile, '\nA note of my own.\n');
+    const edited = readText(skillFile);
+    const again = runCli(['install', '--codex'], fixture);
+    assertIncludes(`${again.stdout}${again.stderr}`, 'Kept the files at ' + sharedSkill(fixture), 'a reinstall reports the edited file it kept');
+    assert(readText(skillFile) === edited, 'a reinstall never overwrites an edited skill file');
+
+    const removal = runCli(['uninstall', '--codex'], fixture);
+    assertIncludes(`${removal.stdout}${removal.stderr}`, 'Removed the FSB skill: ' + sharedSkill(fixture) + ' (kept 1 edited file)',
+      'uninstall says that it kept the edited file');
+    assert(readText(skillFile) === edited, 'uninstall leaves an edited skill file in place');
+    assert(!fs.existsSync(path.join(sharedSkill(fixture), 'USAGE.md')), 'uninstall removes the files it wrote');
+    assert(!fs.existsSync(path.join(sharedSkill(fixture), '.fsb-install.json')), 'uninstall removes its receipt');
+  });
+
+  console.log('\n--- --no-skill configures the server alone ---');
+  withTempHome('mcp-install-no-skill', (fixture) => {
+    fs.mkdirSync(path.join(fixture.home, '.codex'), { recursive: true });
+    const named = runCli(['install', '--codex', '--no-skill'], fixture);
+    assertIncludes(`${named.stdout}${named.stderr}`, 'Installed to Codex CLI', 'install --codex --no-skill writes the client config');
+    assertNotIncludes(`${named.stdout}${named.stderr}`, 'FSB skill', 'install --codex --no-skill says nothing about a skill');
+    const bare = runCli(['install', '--no-skill'], fixture, { env: emptyPath(fixture) });
+    assertIncludes(`${bare.stdout}${bare.stderr}`, 'Detected 1 agent: Codex CLI', '--no-skill alone is still a bare install');
+    assert(!fs.existsSync(path.join(fixture.home, '.agents')), '--no-skill writes no skill folder');
+  });
+
+  if (process.platform !== 'win32') {
+    console.log('\n--- a skill another tool linked in is left alone ---');
+    withTempHome('mcp-install-skill-linked', (fixture) => {
+      const store = path.join(fixture.root, 'skill-store', 'fsb');
+      writeText(path.join(store, 'SKILL.md'), 'Installed by another tool.\n');
+      fs.mkdirSync(path.dirname(sharedSkill(fixture)), { recursive: true });
+      fs.symlinkSync(store, sharedSkill(fixture));
+      fs.mkdirSync(path.join(fixture.home, '.codex'), { recursive: true });
+
+      const install = runCli(['install', '--codex'], fixture);
+      assertEqual(install.status, 0, 'a linked skill folder never fails the client install');
+      assertIncludes(`${install.stdout}${install.stderr}`, 'is managed by another tool and was left as is',
+        'install reports the skill another tool manages');
+      assertEqual(fs.readdirSync(store).join(','), 'SKILL.md', 'install writes nothing through the link');
+      assertEqual(readText(path.join(store, 'SKILL.md')), 'Installed by another tool.\n', 'install leaves the linked skill as it was');
+
+      runCli(['uninstall', '--codex'], fixture);
+      assert(fs.lstatSync(sharedSkill(fixture)).isSymbolicLink(), 'uninstall leaves the link in place');
+      assertEqual(fs.readdirSync(store).join(','), 'SKILL.md', 'uninstall removes nothing through the link');
+    });
+  }
+
+  console.log('\n--- install --list marks the agents that get the skill ---');
+  withTempHome('mcp-install-list-skill', (fixture) => {
+    const list = runCli(['install', '--list'], fixture);
+    assert(/--codex\s+Codex CLI\s+not detected, with the FSB skill/u.test(list.stdout), '--list marks a file-based agent that gets the skill');
+    assert(/--claude-code\s+Claude Code\s+with the FSB skill/u.test(list.stdout), '--list marks Claude Code as getting the skill');
+    assert(/--claude-desktop\s+Claude Desktop\s+not detected\n/u.test(list.stdout), '--list leaves an agent with no skills folder unmarked');
   });
 
   console.log('\n--- codex install + uninstall round trip ---');
@@ -636,6 +856,169 @@ function run() {
     );
   });
 
+  // T3 Code gives the servers in its settings file to every agent it runs. It
+  // saves each server in its own shape whenever a setting changes, and runs on
+  // default settings when the file does not parse, so the installer writes
+  // that shape and never writes a file it could not read.
+  const t3SettingsPath = (base) => path.join(base, 'userdata', 'settings.json');
+  const t3ServerEntry = process.platform === 'win32'
+    ? { command: 'cmd', args: ['/c', 'npx', '-y', 'fsb-mcp-server@latest'] }
+    : { command: 'npx', args: ['-y', 'fsb-mcp-server@latest'] };
+  const t3StoredEntry = { enabled: true, transport: { type: 'stdio', ...t3ServerEntry, env: [] } };
+
+  console.log('\n--- t3 code install + uninstall round trip ---');
+  withTempHome('mcp-install-t3-code', (fixture) => {
+    const env = emptyPath(fixture);
+    const settingsPath = t3SettingsPath(path.join(fixture.home, '.t3'));
+    const playwright = {
+      enabled: true,
+      transport: { type: 'stdio', command: 'npx', args: ['@playwright/mcp@latest'], env: [] },
+    };
+    writeText(settingsPath, JSON.stringify({
+      disabledSkills: ['grill-me'],
+      mcpServers: { playwright },
+    }, null, 2) + '\n');
+
+    const list = runCli(['install', '--list'], fixture, { env });
+    assert(/--t3-code\s+T3 Code\s+detected, with the FSB skill/u.test(list.stdout),
+      'install --list shows T3 Code as detected and getting the skill');
+
+    const preview = runCli(['install', '--t3-code', '--dry-run'], fixture, { env });
+    const previewOutput = `${preview.stdout}${preview.stderr}`;
+    assertIncludes(previewOutput, 'Config: ' + settingsPath, 'the dry run previews the T3 Code settings file');
+    assertIncludes(previewOutput, '"transport": {', 'the dry run previews the entry in the shape T3 Code saves');
+
+    const installed = runCli(['install', '--t3-code'], fixture, { env });
+    const installOutput = `${installed.stdout}${installed.stderr}`;
+    const config = readJson(settingsPath);
+    assertEqual(installed.status, 0, 't3 code install exits cleanly');
+    assertIncludes(installOutput, 'Installed to T3 Code: ' + settingsPath, 't3 code install reports the settings file');
+    assertIncludes(installOutput, 'agent sessions get FSB when they next start', 't3 code install prints its next step');
+    assertEqual(JSON.stringify(config.mcpServers.fsb), JSON.stringify(t3StoredEntry),
+      't3 code install writes the entry in the shape T3 Code saves');
+    assertEqual(JSON.stringify(config.mcpServers.playwright), JSON.stringify(playwright),
+      't3 code install keeps the other servers');
+    assertEqual(JSON.stringify(config.disabledSkills), JSON.stringify(['grill-me']),
+      't3 code install keeps the other settings');
+    assertIncludes(installOutput, 'Installed the FSB skill for T3 Code: ' + sharedSkill(fixture),
+      't3 code install writes the skill to the shared folder');
+    assertSkillInstalled(sharedSkill(fixture), 'the T3 Code skill folder');
+
+    const again = runCli(['install', '--t3-code'], fixture, { env });
+    assertIncludes(`${again.stdout}${again.stderr}`, 'T3 Code already configured', 'a second t3 code install changes nothing');
+
+    // T3 Code rewrites the whole file whenever a setting changes.
+    const resaved = JSON.stringify({
+      mcpServers: {
+        playwright,
+        fsb: { transport: { env: [], args: t3ServerEntry.args, command: t3ServerEntry.command, type: 'stdio' }, enabled: true },
+      },
+      disabledSkills: ['grill-me'],
+    }, null, 2) + '\n';
+    writeText(settingsPath, resaved);
+    const afterResave = runCli(['install', '--t3-code'], fixture, { env });
+    assertIncludes(`${afterResave.stdout}${afterResave.stderr}`, 'T3 Code already configured',
+      'an install after T3 Code saved the file changes nothing');
+    assertEqual(readText(settingsPath), resaved, 'an install after T3 Code saved the file leaves its bytes alone');
+
+    const switchedOff = JSON.stringify({ mcpServers: { fsb: { ...t3StoredEntry, enabled: false } } }, null, 2) + '\n';
+    writeText(settingsPath, switchedOff);
+    const offAgain = runCli(['install', '--t3-code'], fixture, { env });
+    assertIncludes(`${offAgain.stdout}${offAgain.stderr}`, 'T3 Code already configured',
+      'a reinstall leaves a server switched off in T3 Code alone');
+    assertEqual(readText(settingsPath), switchedOff, 'a reinstall keeps "enabled": false');
+
+    writeText(settingsPath, JSON.stringify({
+      mcpServers: { fsb: { enabled: false, command: 'node', args: ['/old/fsb/build/index.js'] } },
+    }));
+    const stale = runCli(['install', '--t3-code'], fixture, { env });
+    assertIncludes(`${stale.stdout}${stale.stderr}`, 'Updated T3 Code', 'a stale T3 Code entry is updated');
+    assertEqual(JSON.stringify(readJson(settingsPath).mcpServers.fsb), JSON.stringify({ ...t3StoredEntry, enabled: false }),
+      'updating a stale entry replaces its command and keeps "enabled": false');
+
+    const withComments = [
+      '{',
+      '  // Servers for every agent',
+      '  "mcpServers": {',
+      '    "playwright": { "command": "npx", "args": ["@playwright/mcp@latest"] },',
+      '  },',
+      '}',
+      '',
+    ].join('\n');
+    writeText(settingsPath, withComments);
+    const commented = runCli(['install', '--t3-code'], fixture, { env });
+    assertIncludes(`${commented.stdout}${commented.stderr}`, 'Installed to T3 Code',
+      'a settings file with comments and trailing commas installs');
+    const rewritten = readJson(settingsPath);
+    assertEqual(JSON.stringify(rewritten.mcpServers.fsb), JSON.stringify(t3StoredEntry), 'the commented file gains the fsb entry');
+    assert(Object.hasOwn(rewritten.mcpServers, 'playwright'), 'the commented file keeps its other server');
+    assertEqual(readText(settingsPath + '.bak'), withComments, 'the original commented file stays in the backup');
+
+    const invalid = '{\n  "mcpServers": {\n    "playwright": { "command": "npx" \n';
+    writeText(settingsPath, invalid);
+    fs.rmSync(sharedSkill(fixture), { recursive: true, force: true });
+    const broken = runCli(['install', '--t3-code'], fixture, { env });
+    const brokenOutput = `${broken.stdout}${broken.stderr}`;
+    assertIncludes(brokenOutput, 'Failed to configure T3 Code', 'a settings file that does not parse fails the install');
+    assertEqual(readText(settingsPath), invalid, 'a settings file that does not parse is left byte for byte');
+    assert(!fs.existsSync(sharedSkill(fixture)), 'a failed T3 Code install writes no skill');
+
+    writeText(settingsPath, JSON.stringify({ disabledSkills: ['grill-me'], mcpServers: { playwright } }, null, 2) + '\n');
+    runCli(['install', '--t3-code'], fixture, { env });
+    const removed = runCli(['uninstall', '--t3-code'], fixture);
+    const removedOutput = `${removed.stdout}${removed.stderr}`;
+    const afterRemoval = readJson(settingsPath);
+    assertEqual(removed.status, 0, 't3 code uninstall exits cleanly');
+    assertIncludes(removedOutput, 'Removed from T3 Code', 't3 code uninstall reports the removal');
+    assert(!Object.hasOwn(afterRemoval.mcpServers, 'fsb'), 't3 code uninstall removes the fsb entry');
+    assertEqual(JSON.stringify(afterRemoval.mcpServers.playwright), JSON.stringify(playwright),
+      't3 code uninstall keeps the other servers');
+    assertEqual(JSON.stringify(afterRemoval.disabledSkills), JSON.stringify(['grill-me']),
+      't3 code uninstall keeps the other settings');
+    assertIncludes(removedOutput, 'Removed the FSB skill: ' + sharedSkill(fixture),
+      't3 code uninstall removes the skill once no other agent reading it has FSB');
+  });
+
+  console.log('\n--- a bare install finds T3 Code by its userdata folder ---');
+  withTempHome('mcp-install-t3-code-bare', (fixture) => {
+    const env = emptyPath(fixture);
+    const settingsPath = t3SettingsPath(path.join(fixture.home, '.t3'));
+    fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+
+    const preview = runCli(['install', '--dry-run'], fixture, { env });
+    const previewOutput = `${preview.stdout}${preview.stderr}`;
+    assertIncludes(previewOutput, 'Detected 1 agent: T3 Code\n', 'a bare install detects T3 Code by its userdata folder');
+    assertIncludes(previewOutput, '[DRY RUN] Would install the FSB skill for T3 Code: ' + sharedSkill(fixture),
+      'the dry run previews the T3 Code skill folder');
+
+    const result = runCli(['install'], fixture, { env });
+    assertIncludes(`${result.stdout}${result.stderr}`, 'FSB is set up in 1 of 1 detected agent.',
+      'a bare install sets up T3 Code');
+    assertEqual(JSON.stringify(readJson(settingsPath)), JSON.stringify({ mcpServers: { fsb: t3StoredEntry } }),
+      'a bare install creates the T3 Code settings file with the fsb entry alone');
+  });
+
+  console.log('\n--- T3CODE_HOME moves the T3 Code settings ---');
+  withTempHome('mcp-install-t3-code-home', (fixture) => {
+    const t3Home = path.join(fixture.root, 't3-home');
+    fs.mkdirSync(path.join(t3Home, 'userdata'), { recursive: true });
+
+    const installed = runCli(['install', '--t3-code'], fixture, { env: { T3CODE_HOME: `  ${t3Home}  ` } });
+    assertIncludes(`${installed.stdout}${installed.stderr}`, 'Installed to T3 Code: ' + t3SettingsPath(t3Home),
+      'T3CODE_HOME, trimmed, names the folder T3 Code keeps its settings in');
+    assertEqual(JSON.stringify(readJson(t3SettingsPath(t3Home)).mcpServers.fsb), JSON.stringify(t3StoredEntry),
+      'T3CODE_HOME receives the fsb entry');
+    assert(!fs.existsSync(path.join(fixture.home, '.t3')), 'T3CODE_HOME leaves ~/.t3 alone');
+
+    const tilde = runCli(['install', '--t3-code', '--dry-run'], fixture, { env: { T3CODE_HOME: '~/t3-custom' } });
+    assertIncludes(`${tilde.stdout}${tilde.stderr}`, t3SettingsPath(path.join(fixture.home, 't3-custom')),
+      'a T3CODE_HOME that starts with ~ is read from the home folder');
+
+    const blank = runCli(['install', '--t3-code', '--dry-run'], fixture, { env: { T3CODE_HOME: '   ' } });
+    assertIncludes(`${blank.stdout}${blank.stderr}`, t3SettingsPath(path.join(fixture.home, '.t3')),
+      'a blank T3CODE_HOME falls back to ~/.t3');
+  });
+
   if (!PRODUCTION_HELPER_RUNS) {
     console.log('\n--- native target isolation ---');
     console.log('  SKIP: a real helper install on Windows writes HKCU; it runs only on CI');
@@ -665,7 +1048,7 @@ function run() {
       );
       assertIncludes(
         helpOutput,
-        'fsb-mcp-server install             Install FSB to an MCP client config (21 platforms)',
+        'fsb-mcp-server install             Install FSB to an MCP client config (22 platforms)',
         'help preserves the legacy install line byte-for-byte',
       );
       assertIncludes(
