@@ -71,6 +71,50 @@ describe('install --phone', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
+  test('zero devices and no gap path writes nothing, says so on stderr, and exits 1', async () => {
+    // The file the old default overwrote: the by-hand record in this repository.
+    const record = new URL('../../../../android/DEVICE-GAP.md', import.meta.url);
+    const before = existsSync(record) ? await readFile(record) : null;
+    const calls: string[][] = [];
+    let out = '';
+    let err = '';
+    const code = await installPhone({
+      adb: async (args) => {
+        calls.push(args);
+        return 'List of devices attached\n';
+      },
+      stdout: (chunk) => { out += chunk; },
+      stderr: (chunk) => { err += chunk; },
+    });
+    assert.equal(code, 1, 'nothing was installed, so it does not report success');
+    assert.deepEqual(calls, [['devices']], 'adb was asked for the list and nothing else');
+    assert.equal(out, '');
+    assert.match(err, /no emulator or device in state device, so nothing was installed/);
+    assert.match(err, /unauthorized needs its Allow USB debugging dialog accepted/);
+    const after = existsSync(record) ? await readFile(record) : null;
+    assert.deepEqual(after, before, 'the by-hand record is left as it was');
+  });
+
+  test('a phone listed as unauthorized is named, with the dialog to accept, and nothing is written', async () => {
+    const record = new URL('../../../../android/DEVICE-GAP.md', import.meta.url);
+    const before = existsSync(record) ? await readFile(record) : null;
+    const calls: string[][] = [];
+    let err = '';
+    const code = await installPhone({
+      adb: async (args) => {
+        calls.push(args);
+        return 'List of devices attached\nR5CT1234ABC\tunauthorized\n';
+      },
+      stdout: () => {},
+      stderr: (chunk) => { err += chunk; },
+    });
+    assert.equal(code, 1);
+    assert.deepEqual(calls, [['devices']]);
+    assert.match(err, /R5CT1234ABC is listed as unauthorized: unlock the phone, accept its Allow USB debugging dialog/);
+    const after = existsSync(record) ? await readFile(record) : null;
+    assert.deepEqual(after, before);
+  });
+
   test('two devices and no serial exits 2 without install', async () => {
     const calls: string[][] = [];
     const code = await installPhone({

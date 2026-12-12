@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
 import { CABLE_DIAL, CABLE_PORT, CABLE_REVERSE, LAN_PORT, pickLanAddress, resolveLanAddress } from './lan-address.js';
 import { loadOrCreateLanIdentity } from './lan-identity.js';
 import { LAN_PURPOSE, dialServedBy, issuePairingToken, renderTerminal, type PairingPayload } from './pair-qr.js';
@@ -15,6 +14,10 @@ export interface InstallPhoneInput {
   now?: number;
   stdout?: (chunk: string) => void;
   stderr?: (chunk: string) => void;
+  /**
+   * Where to write a not-run record when no device is in state device. Only
+   * a harness that wants that file passes it; without it nothing is written.
+   */
   gapPath?: string;
   issue?: () => PairingPayload;
   render?: (payload: PairingPayload) => Promise<string>;
@@ -35,8 +38,6 @@ export interface InstallPhoneInput {
   probe?: (port: number) => Promise<boolean>;
 }
 
-const here = dirname(fileURLToPath(import.meta.url));
-const defaultGap = resolve(here, '../../../../../android/DEVICE-GAP.md');
 const defaultApk = 'android/app/build/outputs/apk/debug/app-debug.apk';
 
 export function installPhoneHelp(): string {
@@ -64,8 +65,20 @@ export async function installPhone(input: InstallPhoneInput = {}): Promise<numbe
   const listing = await adb(['devices']);
   const devices = parseDevices(listing);
   if (devices.length === 0) {
-    await writeGap(input.gapPath ?? defaultGap, 'adb devices listed no emulator or device in state device');
-    return 0;
+    if (input.gapPath) {
+      await writeGap(input.gapPath, 'adb devices listed no emulator or device in state device');
+      return 0;
+    }
+    // Nothing was installed, so this is said, and no file is written: a
+    // default path would land in whatever directory sits above the package.
+    stderr('adb devices lists no emulator or device in state device, so nothing was installed.\n');
+    const waiting = parseUnauthorized(listing);
+    if (waiting.length > 0) {
+      stderr(`${waiting.join(', ')} ${waiting.length === 1 ? 'is' : 'are'} listed as unauthorized: unlock the phone, accept its Allow USB debugging dialog, and run this again.\n`);
+    } else {
+      stderr('Plug the phone in with USB debugging on. A phone adb lists as unauthorized needs its Allow USB debugging dialog accepted first.\n');
+    }
+    return 1;
   }
   if (!input.serial && devices.length > 1) {
     stderr(`More than one device. Pass --serial.\n${devices.join('\n')}\n`);
@@ -153,6 +166,14 @@ async function defaultProbe(port: number): Promise<boolean> {
 export function parseDevices(listing: string): string[] {
   return listing.split(/\r?\n/).flatMap((line) => {
     const match = line.match(/^(\S+)\s+device$/);
+    return match ? [match[1]] : [];
+  });
+}
+
+/** Serials adb lists as waiting for the phone's Allow USB debugging dialog. */
+function parseUnauthorized(listing: string): string[] {
+  return listing.split(/\r?\n/).flatMap((line) => {
+    const match = line.match(/^(\S+)\s+unauthorized$/);
     return match ? [match[1]] : [];
   });
 }
