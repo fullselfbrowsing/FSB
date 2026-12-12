@@ -350,11 +350,11 @@ export function readPhonePairings(): PhonePairings {
 // Builds of this repository before phone-auth.json kept phone state in the
 // shared file, as up to three keys beside upstream's five. Upstream accepts
 // that file only with exactly its five keys, so a shared file that still
-// holds phone keys reads as no session at all, and a server start that finds
-// no session writes a new one. The move therefore runs before anything reads
-// the shared file: at the start of every command (migratePhoneStateAtStart),
-// and before the first phone-state read in a process that does not start
-// there (migrateOnce).
+// holds phone keys reads as no session at all, and a serve or http start that
+// finds no session writes a new one. A stdio start writes nothing. The move
+// therefore runs before anything reads the shared file: at the start of every
+// command (migratePhoneStateAtStart), and before the first phone-state read
+// in a process that does not start there (migrateOnce).
 
 /** The five keys upstream writes, in the order upstream writes them. */
 const SESSION_KEYS = ['version', 'allowedExtensionOrigin', 'sessionSecret', 'sessionId', 'rotatedAt'] as const;
