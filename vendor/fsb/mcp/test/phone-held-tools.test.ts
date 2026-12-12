@@ -109,13 +109,18 @@ class Fake {
   }
 }
 
+// What each end answers mcp:capture-screenshot with. The screenshot test sets these.
+const shots: { phone: Frame; extension: Frame } = { phone: { success: true }, extension: { success: true } };
+
 function phoneAnswer(frame: Frame): Frame {
+  if (frame.type === 'mcp:capture-screenshot') return structuredClone(shots.phone);
   if (frame.type === 'mcp:get-diagnostics') return structuredClone(DIAGNOSTICS);
   if (frame.type === 'mcp:get-tabs') return structuredClone(PHONE_WINDOWS);
   return { success: true, from: 'phone' };
 }
 
 function extensionAnswer(frame: Frame): Frame {
+  if (frame.type === 'mcp:capture-screenshot') return structuredClone(shots.extension);
   if (frame.type === 'agent:register') return { success: true, agentId: `agent_${randomBytes(8).toString('hex')}` };
   if (frame.type === 'mcp:get-tabs') return structuredClone(BROWSER_TABS);
   if (frame.type === 'mcp:get-diagnostics') {
@@ -147,6 +152,14 @@ function entriesOf(result: Frame): Frame[] {
   return result.browsers as Frame[];
 }
 
+/** What a tool call came back with: its text, that text read as JSON when it is, and any image parts. */
+interface AgentAnswer {
+  isError: boolean;
+  text: string;
+  json: Frame | null;
+  images: Array<{ data: string; mimeType: string }>;
+}
+
 interface Stage {
   /** A hub another process would own, with one fake extension attached. */
   hubWithExtension(): Promise<{ hub: WebSocketBridge; extension: Fake; chromeKey: string }>;
@@ -155,7 +168,7 @@ interface Stage {
   /** A fake phone on a bridge's own Wi-Fi listener, whatever that bridge is to the hub port. */
   wifiPhone(owner: WebSocketBridge, record: DeviceRecord): Promise<Fake>;
   /** An MCP session on a runtime that uses the bridge. */
-  agent(bridge: WebSocketBridge): Promise<(name: string, args?: Frame) => Promise<{ isError: boolean; text: string; json: Frame | null }>>;
+  agent(bridge: WebSocketBridge): Promise<(name: string, args?: Frame) => Promise<AgentAnswer>>;
 }
 
 async function onStage(devices: DeviceRecord[], fn: (stage: Stage) => Promise<void>): Promise<void> {
@@ -224,7 +237,9 @@ async function onStage(devices: DeviceRecord[], fn: (stage: Stage) => Promise<vo
       });
       return async (name, args = {}) => {
         const result = await client.callTool({ name, arguments: args });
-        const parts = Array.isArray(result.content) ? result.content as Array<{ text?: unknown }> : [];
+        const parts = Array.isArray(result.content)
+          ? result.content as Array<{ type?: unknown; text?: unknown; data?: unknown; mimeType?: unknown }>
+          : [];
         const text = parts.map((part) => (typeof part.text === 'string' ? part.text : '')).join('\n');
         let json: Frame | null = null;
         try {
@@ -232,7 +247,10 @@ async function onStage(devices: DeviceRecord[], fn: (stage: Stage) => Promise<vo
         } catch {
           json = null;
         }
-        return { isError: result.isError === true, text, json };
+        const images = parts
+          .filter((part) => part.type === 'image')
+          .map((part) => ({ data: String(part.data), mimeType: String(part.mimeType) }));
+        return { isError: result.isError === true, text, json, images };
       };
     },
   };
@@ -325,6 +343,68 @@ describe('the tools on a server that holds a phone and does not own the hub port
       assert.equal(phone.requests('agent:register').length, 0);
       assert.deepEqual(rosterOf(hub).map((entry) => entry.kind), ['chrome']);
     });
+  });
+
+  test('a screenshot is read in a phone\'s shape only when it comes from a phone, and a browser\'s as upstream reads it', async () => {
+    const record = binding();
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]).toString('base64');
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]).toString('base64');
+    const NO_PNG = 'The extension returned no PNG image payload.';
+    const NO_IMAGE = 'The phone returned no image payload.';
+    try {
+      await onStage([record], async (stage) => {
+        const { hub, extension } = await stage.hubWithExtension();
+        const phone = await stage.wifiPhone(hub, record);
+        const call = await stage.agent(hub);
+        const refusal = (answer: AgentAnswer): string => String(answer.json?.error);
+
+        // From the browser. Upstream reads image_data with mime_type image/png
+        // and nothing else: the phone's field names and a JPEG are refused.
+        shots.extension = { success: true, image_data: png, mime_type: 'image/png', metadata: {} };
+        const browserShot = await call('capture_screenshot');
+        assert.deepEqual(browserShot.images, [{ data: png, mimeType: 'image/png' }], browserShot.text);
+        for (const answer of [
+          { success: true, image: jpeg, mimeType: 'image/jpeg' },
+          { success: true, image: png, mimeType: 'image/png' },
+          { success: true, image_data: jpeg, mime_type: 'image/jpeg' },
+          { success: true, image_data: png, mimeType: 'image/png' },
+        ]) {
+          shots.extension = answer;
+          const refused = await call('capture_screenshot');
+          assert.deepEqual(refused.images, [], JSON.stringify(Object.keys(answer)));
+          assert.equal(refusal(refused), NO_PNG);
+        }
+        assert.equal(phone.requests('mcp:capture-screenshot').length, 0);
+        const toBrowser = extension.requests('mcp:capture-screenshot').length;
+
+        // On the phone. It sends image and mimeType, JPEG or PNG, and the
+        // bytes have to be what the type says.
+        assert.equal((await call('list_tabs', { browser: 'android' })).isError, false);
+        shots.phone = { success: true, status: 'ok', image: jpeg, mimeType: 'image/jpeg' };
+        const phoneShot = await call('capture_screenshot');
+        assert.deepEqual(phoneShot.images, [{ data: jpeg, mimeType: 'image/jpeg' }], phoneShot.text);
+        shots.phone = { success: true, status: 'ok', image: png, mimeType: 'image/png' };
+        assert.deepEqual((await call('capture_screenshot')).images, [{ data: png, mimeType: 'image/png' }]);
+        for (const answer of [
+          { success: true, status: 'ok' },
+          { success: true, image: '', mimeType: 'image/jpeg' },
+          { success: true, image: jpeg, mimeType: 'image/gif' },
+          { success: true, image: png, mimeType: 'image/jpeg' },
+          { success: true, image: jpeg, mimeType: 'image/png' },
+          { success: true, image: Buffer.from('not an image').toString('base64'), mimeType: 'image/jpeg' },
+        ]) {
+          shots.phone = answer;
+          const refused = await call('capture_screenshot');
+          assert.deepEqual(refused.images, [], JSON.stringify(answer).slice(0, 80));
+          assert.equal(refusal(refused), NO_IMAGE);
+        }
+        assert.equal(phone.requests('mcp:capture-screenshot').length, 8);
+        assert.equal(extension.requests('mcp:capture-screenshot').length, toBrowser, 'the browser was asked nothing more');
+      });
+    } finally {
+      shots.phone = { success: true };
+      shots.extension = { success: true };
+    }
   });
 
   test('a server that never joined a hub lists its own phone and reaches it when the call names it', async () => {
