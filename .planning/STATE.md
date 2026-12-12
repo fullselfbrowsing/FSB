@@ -5,14 +5,14 @@ milestone_name: Whole architecture
 current_phase: 10
 current_phase_name: One server
 status: executing
-stopped_at: Completed 10-04-PLAN.md
-last_updated: "2026-12-12T00:33:03.385Z"
-last_activity: 2026-12-12 -- Completed 10-04-PLAN.md
+stopped_at: Completed 10-05-PLAN.md
+last_updated: "2026-12-12T01:38:34.744Z"
+last_activity: 2026-12-12 -- Completed 10-05-PLAN.md
 progress:
   total_phases: 10
   completed_phases: 8
   total_plans: 36
-  completed_plans: 34
+  completed_plans: 35
   percent: 80
 ---
 
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 10 (One server) — EXECUTING
-Plan: 5 of 6
+Plan: 6 of 6
 Status: Ready to execute
-Last activity: 2026-12-12 -- Completed 10-04-PLAN.md
-Progress: [█████████░] 94%
+Last activity: 2026-12-12 -- Completed 10-05-PLAN.md
+Progress: [██████████] 97%
 
 **Current Phase:** 10
 **Current Phase Name:** One server
@@ -71,6 +71,7 @@ Progress: [█████████░] 94%
 | Phase 10 P02 | 37min | 3 tasks | 6 files |
 | Phase 10 P03 | 46min | 3 tasks | 5 files |
 | Phase 10 P04 | 33min | 3 tasks | 14 files |
+| Phase 10 P05 | 65min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -96,6 +97,12 @@ Progress: [█████████░] 94%
 - [Phase 10]: Browser-only tools, the task runner, settings, and any message type the phone does not serve are refused with TOOL_NOT_ON_PHONE, the name of the tool, and a hint. Arguments that fit the upstream tool and not the phone (refresh-poll watches, a vault fill with no id or no ref, a site guide with no domain) are refused as invalid_arguments. The back tool is gone from the allowlist; go_back is the tool.
 - [Phase 10]: fill_credential takes optional ref and username_ref and use_payment_method takes optional ref, for a phone only. The phone is sent exactly credential_id and ref (and username_ref when given). phoneHook removes those keys from a vault fill on every route that is not a phone, so a browser receives the keys upstream sends and never a ref.
 - [Phase 10]: After plan 10-04 the vendored suite is 207 tests, 207 pass, 0 fail, 0 cancelled, 0 skipped, and returns without --test-force-exit, so any failure from here is new. The one red test in the repository is deploy/fsb-server/test/long-action.test.ts (plan 10-06). scripts/check-lan-interop.mjs was updated and not run; plan 10-06 runs it. OS-SLOT, OS-REFUSE, and OS-ADAPT are checked off. OS-DIFF and OS-RELAY stay open for plans 10-05 and 10-06.
+- [Phase 10]: Plan 10-05: list_browsers and the Wi-Fi listener rule read the pairing file through readPhonePairings in bridge-auth.ts, which keeps no session for the process and returns no credential, because readBridgeAuthState makes a process keep the first session it reads. A connected phone's entry is built from fixed keys, with five fields copied from its mcp:get-diagnostics reply after checks; a paired phone that is away is in otherDevices.
+- [Phase 10]: Plan 10-05: the Wi-Fi listener starts in the stdio server process only. startPhoneLanWhenNeeded opens it for a phone pairing that has not run out or a Wi-Fi code that is still good, and otherwise watches bridge-auth.json with fs.watchFile at one second and persistent false; --no-lan opens and watches nothing. The HTTP mode opens it only when pair_phone is called there for Wi-Fi. --phone on the server is one stderr line and nothing else.
+- [Phase 10]: Plan 10-05: pair_phone learns its code was used through onPairingTokenConsumed in the same process; a timer one second after the code runs out removes the image when the code was used through another process. One chat-issued code is live at a time, calls take turns, and adb is given 15 seconds.
+- [Phase 10]: Plan 10-05: pair_phone is registered in runtime.ts on the line after createServer and before annotateTools, and updates its own handle after registering, so tools/annotations.ts stays upstream's text and no stderr line about a missing annotation entry is written. runtime.ts differs from upstream by four added lines.
+- [Phase 10]: Plan 10-05: the phone-only hint in list_browsers is given only when the session is in no browser; a session tied to a browser that is away keeps upstream's sentence.
+- [Phase 10]: After plan 10-05 the vendored suite is 279 tests, 279 pass, 0 fail, 0 cancelled, 0 skipped, and returns without --test-force-exit. OS-LIST, OS-PAIR, OS-LAN-START, and OS-NOFLAG are checked off. OS-DIFF holds and stays open for plan 10-06. OS-RELAY stays open: a second server listing and reaching the phone is shown with the tools, a phone held by this process behind a stock hub is shown at the bridge level only, and no remaining plan lists it.
 
 ### Roadmap Evolution
 
@@ -116,6 +123,8 @@ Phone state and a browser FSB install share ~/.fsb/bridge-auth.json, and an inst
 
 The signed release candidate in .context/release/ predates Phase 8 and needs a rebuild to carry Wi-Fi pairing.
 
+Found in plan 10-05, for the Phase 10 code review: a running server keeps the first bridge session it reads, and persist in phone/pair-qr.ts writes it back. A pair --reset made while a server runs can be undone when that server pairs a phone, and since plan 10-05 when pair_phone issues or cancels a code. Checked in a scratch run and not changed. See .planning/phases/10-one-server/deferred-items.md, item 1.
+
 ## Deferred Items
 
 | Category | Item | Status | Deferred At |
@@ -124,6 +133,6 @@ The signed release candidate in .context/release/ predates Phase 8 and needs a r
 
 ## Session Continuity
 
-Last session: 2026-12-12T00:32:46.208Z
-Stopped at: Completed 10-04-PLAN.md
+Last session: 2026-12-12T01:38:23.715Z
+Stopped at: Completed 10-05-PLAN.md
 Resume file: None
