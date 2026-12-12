@@ -1,6 +1,8 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { connectedBrowserSummary } from '../src/agent-bridge.js';
+import type { WebSocketBridge } from '../src/bridge.js';
 import {
   BROWSER_KEY_PATTERN,
   browserKeyCandidates,
@@ -147,6 +149,42 @@ describe('phone routing', () => {
       ok: true,
       browser: PHONE_A,
     });
+  });
+
+  test('a phone in the roster does not hide which browser was focused last', () => {
+    const EDGE = 'chrome-9c1d7e22';
+    const browsers = [
+      entry(CHROME, 'chrome', { focusedAt: 5_000 }),
+      entry(EDGE, 'chrome', { focusedAt: 9_000 }),
+    ];
+    /** The summary an agent is shown to choose a browser, from a bridge with this roster. */
+    const summaryOf = (roster: BrowserRosterEntry[], current: string | null = null) =>
+      connectedBrowserSummary({ browserRoster: roster } as unknown as WebSocketBridge, current);
+    const withoutPhone = summaryOf(browsers);
+    assert.deepEqual(withoutPhone, [
+      { browser: CHROME, current: false, lastFocused: false },
+      { browser: EDGE, current: false, lastFocused: true },
+    ]);
+
+    // The phone is listed, is never the one focused last, and changes nothing the browsers say.
+    const withPhone = summaryOf([...browsers, entry(PHONE_A, 'android')], PHONE_A);
+    assert.deepEqual(withPhone, [
+      { browser: CHROME, current: false, lastFocused: false },
+      { browser: EDGE, current: false, lastFocused: true },
+      { browser: PHONE_A, current: true, lastFocused: false },
+    ]);
+    // Wherever the phone stands in the roster, and whatever it claims about focus.
+    const phoneFirst = summaryOf([entry(PHONE_A, 'android', { focusedAt: 99_000 }), ...browsers]);
+    assert.deepEqual(phoneFirst?.map((line) => line.lastFocused), [false, false, true]);
+
+    // A browser that reports no focus still leaves it unknown, as it always did.
+    const unknown = summaryOf([entry(CHROME, 'chrome', { focusedAt: 5_000 }), entry(SAFARI, 'safari'), entry(PHONE_A, 'android')]);
+    assert.deepEqual(unknown?.map((line) => line.lastFocused), [false, false, false]);
+    // With one browser and a phone there is still a choice to show, and that browser is the one.
+    assert.deepEqual(summaryOf([entry(CHROME, 'chrome', { focusedAt: 5_000 }), entry(PHONE_A, 'android')]), [
+      { browser: CHROME, current: false, lastFocused: true },
+      { browser: PHONE_A, current: false, lastFocused: false },
+    ]);
   });
 
   test('an empty roster resolves as it always has', () => {

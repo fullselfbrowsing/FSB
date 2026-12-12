@@ -211,7 +211,9 @@ export function connectedBrowserSummary(
   if (!roster || roster.length < 2) return null;
   // Known only when every browser reports focus. It is not always the default:
   // a Safari focused last does not take that from a Chromium browser.
-  const lastFocused = lastFocusedBrowser(roster);
+  // A phone reports no focus, ever, and is not asked: with one in the roster
+  // the browsers' own answer would otherwise never be known.
+  const lastFocused = lastFocusedBrowser(roster.filter((entry) => entry.kind !== 'android'));
   return roster.map((entry) => ({
     browser: entry.key,
     current: entry.key === current,
