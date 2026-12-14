@@ -114,3 +114,5 @@ Also not run, from the phase's list of manual checks:
   | 4, this build keeps its phone | "a held phone outlives the writes a stock server makes to the browser pairing file", where upstream's own functions write the file in place of a stock server and a stand-in hub holds the port |
 
   These show this build's side. What a real stock server does when this build joins its hub as a second process, and what its extension reports afterwards, is not known until the check is run.
+
+On 2026-12-14, quick task 261214-f7j kept the pairing binding, a pending pairing code, the vault entries and session recordings out of cloud backup and phone-to-phone transfer. Whether a manufacturer's transfer tool honours the device-transfer rules was not checked: that needs two phones. To check by hand, move a paired phone with a saved login to a new phone with the maker's transfer tool, install the app there, and confirm the new phone asks to pair, lists no saved logins, and has no recorded sessions. `BackupRulesTest` checks the rules files and the manifest.

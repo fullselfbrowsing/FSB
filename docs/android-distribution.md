@@ -160,6 +160,7 @@ The details in the phone's entry come from the app. An app build from before thi
 - When the session is on the phone, the top-level `default` in `list_browsers` still names a browser, the one a session in no browser would reach, or is null when only phones are attached. It does not say where this session's calls that name no browser go: the top-level `current` and the phone's `current: true` say that, and with more than one entry the hint says the session stays on the phone.
 - The task runner is refused on a nearby phone. The remote relay on `fsb-server` is a separate surface with its own list.
 - `npm install` in `vendor/fsb/mcp` reported four advisories on upstream's own pins on 2026-12-11: `zod` 3.25.76 (high), `@modelcontextprotocol/sdk` 1.32.2 through `@hono/node-server` (two, moderate), and `esbuild` through the dev dependency `tsx` (low). `npm ci` in `deploy/fsb-server` reported one (high). The pins follow upstream and were not changed.
+- Moving to a new phone does not carry the pairing, the vault or session recordings. They are kept out of backup and out of phone-to-phone transfer. A binding belongs to one phone, and the vault's key never leaves the phone it was made on. Pair the new phone with a fresh code, and save its logins and cards again. The old phone's binding shows under `otherDevices` until it is removed with `pair --phone --forget <browser>`.
 - Nothing in this document's phone sections has been run on a phone. See `android/DEVICE-GAP.md`.
 
 ## Distribution and verification

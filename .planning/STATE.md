@@ -6,8 +6,8 @@ current_phase: 10
 current_phase_name: One server
 status: verifying
 stopped_at: Phase 10 verification human_needed, awaiting the owner; Phase 9 merged in by quick task 261212-li5
-last_updated: "2026-12-12T21:45:00.000Z"
-last_activity: 2026-12-12 -- Quick task 261212-li5 merged Phase 10 (one server) with Phase 9 (session playback)
+last_updated: "2026-12-14T17:10:00.000Z"
+last_activity: 2026-12-14 -- Quick task 261214-f7j kept the pairing and the vault out of backup and phone-to-phone transfer
 progress:
   total_phases: 10
   completed_phases: 9
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 Phase: 10 (One server) — VERIFYING
 Plan: 7 of 7
 Status: Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves. Phase 9 and Phase 10 were built at the same time in two workspaces and merged by quick task 261212-li5. The milestone stays open on the audit gaps.
-Last activity: 2026-12-12 - Completed quick task 261212-li5: merged Phase 10 (one server) with Phase 9 (session playback)
+Last activity: 2026-12-14 - Completed quick task 261214-f7j: kept the pairing binding, the pending pairing code and the vault entries out of backup and phone-to-phone transfer
 Progress: [█████████░] 90%
 
 **Current Phase:** 10
@@ -145,7 +145,7 @@ The signed release candidate in .context/release/ predates Phases 8 to 10 and ne
 
 RD-PLAYBACK-FPS is unmeasured: session playback's overlay frame rate, the owner's condition for keeping the feature, needs a phone. The six manual checks are in .planning/phases/09-session-playback/09-VALIDATION.md and android/DEVICE-GAP.md.
 
-The pairing binding is a plain file in app storage, and on some Android 12 and later phones a phone-to-phone transfer can copy it to a new phone. Present since Phase 3, found in the Phase 9 review. Excluding it in data_extraction_rules.xml is one line and is the owner's decision.
+Resolved in quick task 261214-f7j: the pairing binding, a pending pairing code, and the vault entries are kept out of cloud backup and phone-to-phone transfer, beside the session recordings. The owner's answer on 2026-12-14 was "whichever is easy". Excluding them was chosen because a binding names one phone, and the vault's Keystore key never leaves the phone it was made on. A new phone pairs again with a fresh code. Whether a manufacturer's transfer tool honours the rules needs two phones and is in android/DEVICE-GAP.md.
 
 Resolved in plan 10-07: a running server no longer keeps the first bridge session it reads, and nothing writes one back. This was found in plan 10-05. bridge-auth.ts is byte-equal to upstream 0.95.0, and persist in phone/pair-qr.ts writes the phone file only, so a pair --reset made while a server runs is not undone when that server pairs a phone or when pair_phone issues or cancels a code. Shown by shared-file.test.ts 'a session another process stores later is the one the running hub sees, and phone pairing leaves it in the file'. See .planning/phases/10-one-server/deferred-items.md, items 1 and 6.
 
@@ -157,6 +157,7 @@ For the Phase 10 code review and verification, after plan 10-07: OS-BASE and OS-
 |---|-------------|------|--------|-----------|
 | 261211-huo | Fix three review findings: camera settings stop, onDestroy recording order, pill bounce | 2026-12-11 | 5874939, c4330ce, fc4b8df | [261211-huo-fix-three-review-findings-camera-setting](./quick/261211-huo-fix-three-review-findings-camera-setting/) |
 | 261212-li5 | Merge Phase 10 (one server) into this branch; name the replay tools in a phone's refusal | 2026-12-12 | cbc9bbe, 5e4b307, 1f25ed8 | [261212-li5-merge-phase-10-one-server-into-this-bran](./quick/261212-li5-merge-phase-10-one-server-into-this-bran/) |
+| 261214-f7j | Keep the pairing binding, the pending pairing code and the vault entries out of backup and phone-to-phone transfer | 2026-12-14 | 852aea7 | [261214-f7j-keep-the-pairing-binding-the-pending-pai](./quick/261214-f7j-keep-the-pairing-binding-the-pending-pai/) |
 
 ## Deferred Items
 
