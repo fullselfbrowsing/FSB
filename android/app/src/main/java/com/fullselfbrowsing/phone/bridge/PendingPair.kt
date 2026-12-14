@@ -11,7 +11,8 @@ class PendingPairRecord(
 )
 
 object PendingPair {
-    private const val FILE = "fsb-pending-pair"
+    /** Under the app's files directory. Kept out of backup and phone-to-phone transfer. */
+    internal const val FILE = "fsb-pending-pair"
 
     fun save(
         filesDir: File,

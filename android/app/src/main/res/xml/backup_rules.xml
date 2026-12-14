@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 reads this file in place of data_extraction_rules.xml. Session recordings stay on this phone. -->
+<!-- Android 11 reads this file in place of data_extraction_rules.xml, which says why each of these stays on this phone. -->
 <full-backup-content>
     <exclude domain="file" path="recordings" />
+    <exclude domain="file" path="fsb-device-session" />
+    <exclude domain="file" path="fsb-pending-pair" />
+    <exclude domain="sharedpref" path="fsb-phone-vault.xml" />
 </full-backup-content>

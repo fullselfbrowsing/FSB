@@ -1,14 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     allowBackup="false" stops cloud backup, but on Android 12 and later some manufacturers still copy app
-    files during a phone-to-phone transfer. Session recordings are pictures of the person's screen and stay
-    on this phone, so they are excluded from both.
+    files during a phone-to-phone transfer. These stay on this phone and are excluded from both:
+    - recordings: pictures of the person's screen.
+    - fsb-device-session: the pairing binding. A binding names one phone; a new phone pairs again.
+    - fsb-pending-pair: a one-time pairing code that lives at most 60 seconds.
+    - fsb-phone-vault.xml: vault entries. Their Keystore key never leaves this phone, so a copy could never be filled.
+    backup_rules.xml holds the same list for Android 11.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="recordings" />
+        <exclude domain="file" path="fsb-device-session" />
+        <exclude domain="file" path="fsb-pending-pair" />
+        <exclude domain="sharedpref" path="fsb-phone-vault.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="recordings" />
+        <exclude domain="file" path="fsb-device-session" />
+        <exclude domain="file" path="fsb-pending-pair" />
+        <exclude domain="sharedpref" path="fsb-phone-vault.xml" />
     </device-transfer>
 </data-extraction-rules>

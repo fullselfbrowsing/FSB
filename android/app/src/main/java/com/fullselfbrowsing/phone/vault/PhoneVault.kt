@@ -31,7 +31,7 @@ internal data class VaultEntry(
 }
 
 internal class PhoneVault(context: Context) {
-    private val store = context.getSharedPreferences("fsb-phone-vault", Context.MODE_PRIVATE)
+    private val store = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun entries(app: String? = null, kind: VaultKind? = null): List<VaultEntry> =
         store.all.keys.mapNotNull { saved(it)?.entry }
@@ -124,6 +124,8 @@ internal class PhoneVault(context: Context) {
     private data class EncryptedEntry(val entry: VaultEntry, val iv: ByteArray, val data: ByteArray)
 
     companion object {
+        /** The entries' preferences file. Kept out of backup and phone-to-phone transfer: the key never leaves this phone. */
+        internal const val PREFS = "fsb-phone-vault"
         private const val KEY_ALIAS = "fsb.phone.vault.aes"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val MAX_ENTRIES = 100

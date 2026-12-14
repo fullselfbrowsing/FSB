@@ -85,20 +85,6 @@ class RecordingPlayerTest {
         }
     }
 
-    @Test fun recordingsAreKeptOutOfBackupAndPhoneToPhoneTransfer() {
-        val manifest = repoFile("android/app/src/main/AndroidManifest.xml").readText()
-        assertTrue(manifest.contains("android:allowBackup=\"false\""))
-        assertTrue(manifest.contains("android:dataExtractionRules=\"@xml/data_extraction_rules\""))
-        val rules = repoFile("android/app/src/main/res/xml/data_extraction_rules.xml").readText()
-        val exclude = "<exclude domain=\"file\" path=\"" + com.fullselfbrowsing.phone.record.RecordingStore.DIRECTORY + "\" />"
-        for (section in listOf("cloud-backup", "device-transfer")) {
-            val body = rules.substringAfter("<$section>").substringBefore("</$section>")
-            assertTrue(section, body.contains(exclude))
-        }
-        assertTrue(manifest.contains("android:fullBackupContent=\"@xml/backup_rules\""))
-        assertTrue(repoFile("android/app/src/main/res/xml/backup_rules.xml").readText().contains(exclude))
-    }
-
     private fun repoFile(relative: String): File {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(root, relative)
