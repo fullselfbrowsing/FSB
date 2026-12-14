@@ -5875,8 +5875,21 @@
     // crosses back. Leave data as the raw json on a throw or a missing engine.
     var data = r.json;
     var projectionMiss = false;
-    var jp = (spec.extract || spec.pagination) ? _getJmespathEngine() : null;
-    if (spec.extract && data != null) {
+    var responseShape = spec.schemaVersion === 3 && spec.responseShape;
+    var shapeMismatch = false;
+    var jp = (spec.extract || spec.pagination || responseShape) ? _getJmespathEngine() : null;
+    if (responseShape) {
+      // Normalized reads expose only their projection, including on failure.
+      data = undefined;
+      if (!(r.status >= 400 || r.redirected || r.bodyLimitExceeded)) {
+        try {
+          if (r.json != null && jp.search(r.json, responseShape) === true) {
+            data = jp.search(r.json, spec.extract);
+          }
+        } catch (shapeErr) { /* A failed guard or extract leaves no projected data. */ }
+        shapeMismatch = data == null;
+      }
+    } else if (spec.extract && data != null) {
       try {
         var projected = jp && typeof jp.search === 'function' ? jp.search(data, spec.extract) : null;
         if (projected == null && spec.schemaVersion === 3) {
@@ -5890,18 +5903,22 @@
     }
 
     var out = {
-      success: true,
+      success: !shapeMismatch,
       status: r.status,
       finalUrl: r.finalUrl,
       redirected: r.redirected,
       data: data,
-      text: r.text,
       truncated: r.truncated === true
     };
+    if (!responseShape) { out.text = r.text; }
+    if (shapeMismatch) {
+      out.responseShapeMismatch = true;
+      if (r.json == null) { out.responseJsonMissing = true; }
+    }
     if (r.headers) { out.headers = r.headers; }
     if (r.bodyLimitExceeded) { out.bodyLimitExceeded = true; }
     if (projectionMiss) { out.projectionMiss = true; }
-    if (spec.schemaVersion === 3 && spec.pagination) {
+    if (spec.schemaVersion === 3 && spec.pagination && (!responseShape || data != null)) {
       out.nextCursor = null;
       if (jp && typeof jp.search === 'function' && r.json != null) {
         try {

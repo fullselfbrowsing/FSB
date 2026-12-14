@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 3,
+  "id": "zendesk.list_users",
+  "origin": "https://zendesk.com",
+  "endpoint": "/api/v2/users.json",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number"
+      },
+      "per_page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Results per page"
+      },
+      "role": {
+        "type": "string",
+        "enum": [
+          "end-user",
+          "agent",
+          "admin"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "page": "{{page?}}",
+      "per_page": "{{per_page?}}",
+      "role": "{{role?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{users: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), name: to_string(not_null(name, '')), email: to_string(not_null(email, '')), role: to_string(not_null(role, '')), active: active == `true`, phone: to_string(not_null(phone, '')), organization_id: (organization_id == `true` && `1` || (to_number(organization_id) >= `-1.7976931348623157e308` && to_number(organization_id) <= `1.7976931348623157e308` && to_number(organization_id)) || `0`), created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, ''))}), users), count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}",
+  "tenantFamily": "zendesk.com",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(users) == 'array'"
+}

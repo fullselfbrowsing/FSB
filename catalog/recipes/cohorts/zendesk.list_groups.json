@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "zendesk.list_groups",
+  "origin": "https://zendesk.com",
+  "endpoint": "/api/v2/groups.json",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{groups: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), name: to_string(not_null(name, '')), description: to_string(not_null(description, '')), default: default == `true`, created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, ''))}), groups), count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}",
+  "tenantFamily": "zendesk.com",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(groups) == 'array'"
+}

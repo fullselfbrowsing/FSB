@@ -101,10 +101,10 @@ Make direct reads reliable enough to advertise from evidence. Build the recipe p
 | 72. Chrome smoke and hotfix evidence | 3/3 | Complete |
 | 73. Recipe runtime and typed outcomes | 3/3 | Complete |
 | 74. Compiler parity and two-read pilot | 2/2 | Signed-in pilot deferred |
-| 75. Catalog migration and P0 repairs | 1/1 | 278 read recipes across 26 cohorts, audit follow-up and final live checks open |
+| 75. Catalog migration and P0 repairs | 1/1 | 316 read recipes across 31 cohorts, audit follow-up and final live checks open |
 | 76. Opt-in observation and drift recovery | 1/1 | Offline acceptance criteria passed |
 | 77. Account-backed reads and browser fallback | 1/1 | 147 recipe-bound page actions and visible-page fallback, live checks deferred |
 | 78. Recurring smoke and spec checks | 1/1 | Conformance in CI, public smoke awaiting opt-in |
-| 79. Handler retirement and final coverage audit | 1/1 | Coverage audit reports 655 more replacements needed, live verification and retirement deferred |
+| 79. Handler retirement and final coverage audit | 1/1 | Coverage audit reports 617 more replacements needed, live verification and retirement deferred |
 
 **Coverage** 21 of 21 requirements mapped.

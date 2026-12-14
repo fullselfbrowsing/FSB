@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "zendesk.get_ticket",
+  "origin": "https://zendesk.com",
+  "endpoint": "/api/v2/tickets/{{ticket_id}}.json",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "ticket_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Ticket ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "ticket_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{ticket: {id: (ticket.id == `true` && `1` || (to_number(ticket.id) >= `-1.7976931348623157e308` && to_number(ticket.id) <= `1.7976931348623157e308` && to_number(ticket.id)) || `0`), subject: to_string(not_null(ticket.subject, '')), description: to_string(not_null(ticket.description, '')), status: to_string(not_null(ticket.status, '')), priority: to_string(not_null(ticket.priority, '')), type: to_string(not_null(ticket.type, '')), requester_id: (ticket.requester_id == `true` && `1` || (to_number(ticket.requester_id) >= `-1.7976931348623157e308` && to_number(ticket.requester_id) <= `1.7976931348623157e308` && to_number(ticket.requester_id)) || `0`), submitter_id: (ticket.submitter_id == `true` && `1` || (to_number(ticket.submitter_id) >= `-1.7976931348623157e308` && to_number(ticket.submitter_id) <= `1.7976931348623157e308` && to_number(ticket.submitter_id)) || `0`), assignee_id: (ticket.assignee_id == `true` && `1` || (to_number(ticket.assignee_id) >= `-1.7976931348623157e308` && to_number(ticket.assignee_id) <= `1.7976931348623157e308` && to_number(ticket.assignee_id)) || `0`), group_id: (ticket.group_id == `true` && `1` || (to_number(ticket.group_id) >= `-1.7976931348623157e308` && to_number(ticket.group_id) <= `1.7976931348623157e308` && to_number(ticket.group_id)) || `0`), organization_id: (ticket.organization_id == `true` && `1` || (to_number(ticket.organization_id) >= `-1.7976931348623157e308` && to_number(ticket.organization_id) <= `1.7976931348623157e308` && to_number(ticket.organization_id)) || `0`), tags: map(&to_string(not_null(@, '')), (type(ticket.tags) == 'array' && ticket.tags || `[]`)), created_at: to_string(not_null(ticket.created_at, '')), updated_at: to_string(not_null(ticket.updated_at, '')), due_at: to_string(not_null(ticket.due_at, '')), url: to_string(not_null(ticket.url, ''))}}",
+  "tenantFamily": "zendesk.com",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(ticket) == 'object'"
+}

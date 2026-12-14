@@ -1762,6 +1762,43 @@
     },
     {
       "schemaVersion": 3,
+      "id": "bitbucket.list_workspaces",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/user/workspaces",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination (default 1)"
+          },
+          "pagelen": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Number of results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "pagelen": "{{pagelen?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "merge(@, {values: map(&merge(workspace, {name: not_null(workspace.name, ''), administrator: administrator == `true`}), values[?type(workspace) == 'object'])})",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && type(values) == 'array' && !contains(keys(@), '__proto__') && length(values[?type(workspace) == 'object' && contains(keys(workspace), '__proto__')]) == `0`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "circleci.get_context",
       "origin": "https://app.circleci.com",
       "endpoint": "/api/v2/context/{{context_id}}",
@@ -2722,6 +2759,27 @@
     },
     {
       "schemaVersion": 3,
+      "id": "datadog.get_current_user",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v2/current_user",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "datadog.get_dashboard",
       "origin": "https://app.datadoghq.com",
       "endpoint": "/api/v1/dashboard/{{dashboard_id}}",
@@ -2887,6 +2945,39 @@
       },
       "request": {
         "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.get_monitor_groups",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/monitor/{{monitor_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "monitor_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Monitor ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "monitor_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "group_states": "all"
+        },
         "header": {
           "Accept": "application/json"
         }
@@ -3248,6 +3339,27 @@
     },
     {
       "schemaVersion": 3,
+      "id": "datadog.list_api_keys",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v2/api_keys",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "datadog.list_dashboards",
       "origin": "https://app.datadoghq.com",
       "endpoint": "/api/v1/dashboard",
@@ -3401,6 +3513,39 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.list_monitor_downtimes",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/monitor/{{monitor_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "monitor_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Monitor ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "monitor_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "with_downtimes": "true"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
     },
     {
       "schemaVersion": 3,
@@ -6474,6 +6619,27 @@
     },
     {
       "schemaVersion": 3,
+      "id": "netlify.list_deploy_keys",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/deploy_keys",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "netlify.list_deploys",
       "origin": "https://app.netlify.com",
       "endpoint": "/access-control/bb-api/api/v1/sites/{{site_id}}/deploys",
@@ -6557,6 +6723,43 @@
       "request": {
         "query": {
           "account_slug": "{{account_slug?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.list_form_submissions",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/access-control/bb-api/api/v1/forms/{{form_id}}/submissions",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "form_id": {
+            "type": "string"
+          },
+          "page": {
+            "type": "number"
+          },
+          "per_page": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "form_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "per_page": "{{per_page?}}"
         },
         "header": {
           "Accept": "application/json"
@@ -6718,6 +6921,205 @@
       },
       "extract": "data",
       "expectedShape": "(type(actor.organization) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.get_current_user",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/users/@me/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "reddit.list_subscriptions",
+      "origin": "https://www.reddit.com",
+      "endpoint": "/subreddits/mine/subscriber.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of results to return",
+            "default": 25
+          },
+          "after": {
+            "type": "string",
+            "description": "Pagination cursor for the next page",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "after": "{{after?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{subreddits: map(&(data | {display_name: to_string(not_null(((display_name == `0` || display_name == `false` || display_name == '' || display_name == `null`) && [''] || [display_name]) | [0], '')), title: to_string(not_null(((title == `0` || title == `false` || title == '' || title == `null`) && [''] || [title]) | [0], '')), public_description: to_string(not_null(((public_description == `0` || public_description == `false` || public_description == '' || public_description == `null`) && [''] || [public_description]) | [0], '')), description: to_string(not_null(((description == `0` || description == `false` || description == '' || description == `null`) && [''] || [description]) | [0], '')), subscribers: (subscribers == `true` && `1` || (to_number(subscribers) >= `-1.7976931348623157e308` && to_number(subscribers) <= `1.7976931348623157e308` && to_number(subscribers)) || `0`), active_user_count: (active_user_count == `true` && `1` || (to_number(active_user_count) >= `-1.7976931348623157e308` && to_number(active_user_count) <= `1.7976931348623157e308` && to_number(active_user_count)) || `0`), created_utc: (created_utc == `true` && `1` || (to_number(created_utc) >= `-1.7976931348623157e308` && to_number(created_utc) <= `1.7976931348623157e308` && to_number(created_utc)) || `0`), over18: !contains(`[null, false, 0, \"\"]`, over18), url: to_string(not_null(((url == `0` || url == `false` || url == '' || url == `null`) && [''] || [url]) | [0], '')), subreddit_type: to_string(not_null(((subreddit_type == `0` || subreddit_type == `false` || subreddit_type == '' || subreddit_type == `null`) && [''] || [subreddit_type]) | [0], ''))}), data.children[?!contains(`[null, false, 0, \"\"]`, data)]), after: data.after}",
+      "emptyAsMissing": [
+        "after"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(data.children) == 'array'",
+      "pagination": {
+        "param": "after",
+        "next": "data.after"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "reddit.read_inbox",
+      "origin": "https://www.reddit.com",
+      "endpoint": "/message/inbox.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of results to return",
+            "default": 25
+          },
+          "after": {
+            "type": "string",
+            "description": "Pagination cursor for the next page",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "after": "{{after?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{messages: map(&(data | {id: to_string(not_null(((id == `0` || id == `false` || id == '' || id == `null`) && [''] || [id]) | [0], '')), name: to_string(not_null(((name == `0` || name == `false` || name == '' || name == `null`) && [''] || [name]) | [0], '')), author: to_string(not_null(((author == `0` || author == `false` || author == '' || author == `null`) && [''] || [author]) | [0], '')), subject: to_string(not_null(((subject == `0` || subject == `false` || subject == '' || subject == `null`) && [''] || [subject]) | [0], '')), body: to_string(not_null(((body == `0` || body == `false` || body == '' || body == `null`) && [''] || [body]) | [0], '')), dest: to_string(not_null(((dest == `0` || dest == `false` || dest == '' || dest == `null`) && [''] || [dest]) | [0], '')), created_utc: (created_utc == `true` && `1` || (to_number(created_utc) >= `-1.7976931348623157e308` && to_number(created_utc) <= `1.7976931348623157e308` && to_number(created_utc)) || `0`), was_comment: !contains(`[null, false, 0, \"\"]`, was_comment), new: !contains(`[null, false, 0, \"\"]`, new)}), data.children[?!contains(`[null, false, 0, \"\"]`, data)]), after: data.after}",
+      "emptyAsMissing": [
+        "after"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(data.children) == 'array'",
+      "pagination": {
+        "param": "after",
+        "next": "data.after"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "reddit.search_subreddits",
+      "origin": "https://www.reddit.com",
+      "endpoint": "/subreddits/search.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of results",
+            "default": 25
+          },
+          "after": {
+            "type": "string",
+            "description": "Pagination cursor",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "q": "{{query}}",
+          "limit": "{{limit}}",
+          "after": "{{after?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{subreddits: map(&(data | {display_name: to_string(not_null(((display_name == `0` || display_name == `false` || display_name == '' || display_name == `null`) && [''] || [display_name]) | [0], '')), title: to_string(not_null(((title == `0` || title == `false` || title == '' || title == `null`) && [''] || [title]) | [0], '')), public_description: to_string(not_null(((public_description == `0` || public_description == `false` || public_description == '' || public_description == `null`) && [''] || [public_description]) | [0], '')), description: to_string(not_null(((description == `0` || description == `false` || description == '' || description == `null`) && [''] || [description]) | [0], '')), subscribers: (subscribers == `true` && `1` || (to_number(subscribers) >= `-1.7976931348623157e308` && to_number(subscribers) <= `1.7976931348623157e308` && to_number(subscribers)) || `0`), active_user_count: (active_user_count == `true` && `1` || (to_number(active_user_count) >= `-1.7976931348623157e308` && to_number(active_user_count) <= `1.7976931348623157e308` && to_number(active_user_count)) || `0`), created_utc: (created_utc == `true` && `1` || (to_number(created_utc) >= `-1.7976931348623157e308` && to_number(created_utc) <= `1.7976931348623157e308` && to_number(created_utc)) || `0`), over18: !contains(`[null, false, 0, \"\"]`, over18), url: to_string(not_null(((url == `0` || url == `false` || url == '' || url == `null`) && [''] || [url]) | [0], '')), subreddit_type: to_string(not_null(((subreddit_type == `0` || subreddit_type == `false` || subreddit_type == '' || subreddit_type == `null`) && [''] || [subreddit_type]) | [0], ''))}), data.children[?!contains(`[null, false, 0, \"\"]`, data)]), after: data.after}",
+      "emptyAsMissing": [
+        "after"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(data.children) == 'array'",
+      "pagination": {
+        "param": "after",
+        "next": "data.after"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "sentry.list_organizations",
+      "origin": "https://sentry.io",
+      "endpoint": "/api/0/organizations/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "cursor": "{{cursor?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{organizations: map(&(not_null(@, `{}`) | {id: to_string(not_null(id, '')), name: to_string(not_null(name, '')), slug: to_string(not_null(slug, '')), date_created: to_string(not_null(dateCreated, '')), status: to_string(not_null(((status.id == `0` || status.id == `false` || status.id == '' || status.id == `null`) && [(type(status) == 'object' && '[object Object]' || status)] || [status.id]) | [0], ''))}), @)}",
+      "tenantFamily": "sentry.io",
+      "emptyAsMissing": [
+        "cursor"
+      ],
+      "responseShape": "type(@) == 'array'"
     },
     {
       "schemaVersion": 3,
@@ -8073,6 +8475,375 @@
     },
     {
       "schemaVersion": 3,
+      "id": "webflow.get_current_user",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/user",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{user: {id: to_string(not_null(_id, '')), email: to_string(not_null(email, '')), first_name: to_string(not_null(firstName, '')), last_name: to_string(not_null(lastName, '')), username: to_string(not_null(username, '')), verified: verified == `true`, created_on: to_string(not_null(createdOn, '')), plan: to_string(not_null(plan, '')), two_factor_enabled: twoFactorEnabled == `true`}}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && (contains(keys(@), '_id') || contains(keys(@), 'email') || contains(keys(@), 'username'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.get_site_domains",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/sites/{{site_short_name}}/domains",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "site_short_name": {
+            "type": "string",
+            "description": "Site short name / URL slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "site_short_name"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{domains: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), name: to_string(not_null(name, '')), stage: to_string(not_null(stage, '')), has_valid_ssl: hasValidSSL == `true`, created_on: to_string(not_null(createdOn, ''))}), domains), subdomain: {id: to_string(not_null(subdomain._id, '')), name: to_string(not_null(subdomain.name, '')), stage: to_string(not_null(subdomain.stage, '')), has_valid_ssl: subdomain.hasValidSSL == `true`}}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(domains) == 'array' && type(subdomain) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.get_site_hosting",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/sites/{{site_short_name}}/hosting",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "site_short_name": {
+            "type": "string",
+            "description": "Site short name / URL slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "site_short_name"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{pages: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), title: to_string(not_null(title, '')), slug: to_string(not_null(slug, '')), type: to_string(not_null(type, '')), archived: archived == `true`, draft: draft == `true`, created_on: to_string(not_null(createdOn, '')), last_updated: to_string(not_null(lastUpdated, ''))}), pages), redirects: map(&(not_null(@, `{}`) | {from: to_string(not_null(from, '')), to: to_string(not_null(to, '')), status_code: ((((statusCode == `0` || statusCode == `false` || statusCode == '' || statusCode == `null`) && [`301`] || [statusCode]) | [0]) == `true` && `1` || (to_number((((statusCode == `0` || statusCode == `false` || statusCode == '' || statusCode == `null`) && [`301`] || [statusCode]) | [0])) >= `-1.7976931348623157e308` && to_number((((statusCode == `0` || statusCode == `false` || statusCode == '' || statusCode == `null`) && [`301`] || [statusCode]) | [0])) <= `1.7976931348623157e308` && to_number((((statusCode == `0` || statusCode == `false` || statusCode == '' || statusCode == `null`) && [`301`] || [statusCode]) | [0]))) || `0`)}), (type(redirects) == 'array' && redirects || `[]`))}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(pages) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.get_site_pages",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/sites/{{site_short_name}}/pages",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "site_short_name": {
+            "type": "string",
+            "description": "Site short name / URL slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "site_short_name"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{pages: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), title: to_string(not_null(title, '')), slug: to_string(not_null(slug, '')), type: to_string(not_null(type, '')), archived: archived == `true`, draft: draft == `true`, created_on: to_string(not_null(createdOn, '')), last_updated: to_string(not_null(lastUpdated, ''))}), @)}",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.get_site_permissions",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/sites/{{site_short_name}}/permissions",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "site_short_name": {
+            "type": "string",
+            "description": "Site short name / URL slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "site_short_name"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{permissions: @}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.get_site",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/sites/{{site_short_name}}/domains",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "site_short_name": {
+            "type": "string",
+            "description": "Site short name / URL slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "site_short_name"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{site: {id: to_string(not_null(site._id, '')), name: to_string(not_null(site.name, '')), short_name: to_string(not_null(site.shortName, '')), archived: site.archived == `true`, created_on: to_string(not_null(site.createdOn, '')), last_updated: to_string(not_null(site.lastUpdated, '')), last_published: to_string(not_null(site.lastPublished, '')), preview_url: to_string(not_null(site.previewUrl, '')), workspace_id: to_string(not_null(site.workspace, '')), timezone: to_string(not_null(site.timezone, '')), ssl_hosting: site.sslHosting == `true`, form_submissions: (site.formSubmissions == `true` && `1` || (to_number(site.formSubmissions) >= `-1.7976931348623157e308` && to_number(site.formSubmissions) <= `1.7976931348623157e308` && to_number(site.formSubmissions)) || `0`), style_count: (site.styleCount == `true` && `1` || (to_number(site.styleCount) >= `-1.7976931348623157e308` && to_number(site.styleCount) <= `1.7976931348623157e308` && to_number(site.styleCount)) || `0`), asset_size: (site.assetSize == `true` && `1` || (to_number(site.assetSize) >= `-1.7976931348623157e308` && to_number(site.assetSize) <= `1.7976931348623157e308` && to_number(site.assetSize)) || `0`)}}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(site) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.get_workspace_permissions",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/workspaces/{{workspace_slug}}/permissions",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_slug": {
+            "type": "string",
+            "description": "Workspace URL slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_slug"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{permissions: @}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.get_workspace",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/workspaces/{{workspace_slug}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_slug": {
+            "type": "string",
+            "description": "Workspace URL slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_slug"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{workspace: {id: to_string(not_null(workspace._id, '')), name: to_string(not_null(workspace.name, '')), slug: to_string(not_null(workspace.slug, '')), role: to_string(not_null(workspace.role, '')), site_count: (workspace.siteCount == `true` && `1` || (to_number(workspace.siteCount) >= `-1.7976931348623157e308` && to_number(workspace.siteCount) <= `1.7976931348623157e308` && to_number(workspace.siteCount)) || `0`), used_seats: (workspace.usedSeats == `true` && `1` || (to_number(workspace.usedSeats) >= `-1.7976931348623157e308` && to_number(workspace.usedSeats) <= `1.7976931348623157e308` && to_number(workspace.usedSeats)) || `0`), total_seats: (workspace.totalSeats == `true` && `1` || (to_number(workspace.totalSeats) >= `-1.7976931348623157e308` && to_number(workspace.totalSeats) <= `1.7976931348623157e308` && to_number(workspace.totalSeats)) || `0`), created_on: to_string(not_null(workspace.createdOn, ''))}}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(workspace) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.list_folders",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/workspaces/{{workspace_slug}}/folders",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_slug": {
+            "type": "string",
+            "description": "Workspace URL slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_slug"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{folders: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), name: to_string(not_null(name, '')), site_ids: map(&to_string(not_null(@, '')), (type(sites) == 'array' && sites || `[]`)), created_on: to_string(not_null(createdOn, ''))}), folders)}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(folders) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.list_site_forms",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/sites/{{site_short_name}}/forms",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "site_short_name": {
+            "type": "string",
+            "description": "Site short name / URL slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "site_short_name"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{forms: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), name: to_string(not_null(name, '')), slug: to_string(not_null(slug, '')), submission_count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}), forms)}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(forms) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.list_sites",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/workspaces/{{workspace_slug}}/sites",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_slug": {
+            "type": "string",
+            "description": "Workspace URL slug"
+          },
+          "page": {
+            "description": "Page number (default 1)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_slug"
+        ]
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{sites: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), name: to_string(not_null(name, '')), short_name: to_string(not_null(shortName, '')), archived: archived == `true`, created_on: to_string(not_null(createdOn, '')), last_updated: to_string(not_null(lastUpdated, '')), last_published: to_string(not_null(lastPublished, '')), preview_url: to_string(not_null(previewUrl, '')), workspace_id: to_string(not_null(workspace, ''))}), sites), total_count: (paginationMetadata.totalCount == `true` && `1` || (to_number(paginationMetadata.totalCount) >= `-1.7976931348623157e308` && to_number(paginationMetadata.totalCount) <= `1.7976931348623157e308` && to_number(paginationMetadata.totalCount)) || `0`), total_pages: (paginationMetadata.totalPages == `true` && `1` || (to_number(paginationMetadata.totalPages) >= `-1.7976931348623157e308` && to_number(paginationMetadata.totalPages) <= `1.7976931348623157e308` && to_number(paginationMetadata.totalPages)) || `0`), page: ((((paginationMetadata.page == `0` || paginationMetadata.page == `false` || paginationMetadata.page == '' || paginationMetadata.page == `null`) && [`1`] || [paginationMetadata.page]) | [0]) == `true` && `1` || (to_number((((paginationMetadata.page == `0` || paginationMetadata.page == `false` || paginationMetadata.page == '' || paginationMetadata.page == `null`) && [`1`] || [paginationMetadata.page]) | [0])) >= `-1.7976931348623157e308` && to_number((((paginationMetadata.page == `0` || paginationMetadata.page == `false` || paginationMetadata.page == '' || paginationMetadata.page == `null`) && [`1`] || [paginationMetadata.page]) | [0])) <= `1.7976931348623157e308` && to_number((((paginationMetadata.page == `0` || paginationMetadata.page == `false` || paginationMetadata.page == '' || paginationMetadata.page == `null`) && [`1`] || [paginationMetadata.page]) | [0]))) || `0`)}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(sites) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.list_workspace_members",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/workspaces/{{workspace_slug}}/members",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_slug": {
+            "type": "string",
+            "description": "Workspace URL slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_slug"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{members: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), email: to_string(not_null(email, '')), first_name: to_string(not_null(firstName, '')), last_name: to_string(not_null(lastName, '')), username: to_string(not_null(username, '')), workspace_role: to_string(not_null(roles.workspace, '')), site_role: to_string(not_null(roles.site, '')), two_factor_enabled: twoFactorEnabled == `true`, last_login: (lastLogin == `true` && `1` || (to_number(lastLogin) >= `-1.7976931348623157e308` && to_number(lastLogin) <= `1.7976931348623157e308` && to_number(lastLogin)) || `0`)}), members), invites: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), email: to_string(not_null(email, '')), status: to_string(not_null(status, '')), workspace_role: to_string(not_null(role, ''))}), invites)}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(members) == 'array' && type(invites) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.list_workspaces",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/workspaces",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{workspaces: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), name: to_string(not_null(name, '')), slug: to_string(not_null(slug, '')), role: to_string(not_null(role, '')), site_count: (siteCount == `true` && `1` || (to_number(siteCount) >= `-1.7976931348623157e308` && to_number(siteCount) <= `1.7976931348623157e308` && to_number(siteCount)) || `0`), used_seats: (usedSeats == `true` && `1` || (to_number(usedSeats) >= `-1.7976931348623157e308` && to_number(usedSeats) <= `1.7976931348623157e308` && to_number(usedSeats)) || `0`), total_seats: (totalSeats == `true` && `1` || (to_number(totalSeats) >= `-1.7976931348623157e308` && to_number(totalSeats) <= `1.7976931348623157e308` && to_number(totalSeats)) || `0`), created_on: to_string(not_null(createdOn, ''))}), workspaces)}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(workspaces) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
       "id": "whatsapp.get_chat",
       "origin": "https://web.whatsapp.com",
       "endpoint": "/",
@@ -8860,6 +9631,483 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.search) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zendesk.get_current_user",
+      "origin": "https://zendesk.com",
+      "endpoint": "/api/v2/users/me.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{user: {id: (user.id == `true` && `1` || (to_number(user.id) >= `-1.7976931348623157e308` && to_number(user.id) <= `1.7976931348623157e308` && to_number(user.id)) || `0`), name: to_string(not_null(user.name, '')), email: to_string(not_null(user.email, '')), role: to_string(not_null(user.role, '')), active: user.active == `true`, phone: to_string(not_null(user.phone, '')), organization_id: (user.organization_id == `true` && `1` || (to_number(user.organization_id) >= `-1.7976931348623157e308` && to_number(user.organization_id) <= `1.7976931348623157e308` && to_number(user.organization_id)) || `0`), created_at: to_string(not_null(user.created_at, '')), updated_at: to_string(not_null(user.updated_at, ''))}}",
+      "tenantFamily": "zendesk.com",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(user) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zendesk.get_organization",
+      "origin": "https://zendesk.com",
+      "endpoint": "/api/v2/organizations/{{organization_id}}.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "organization_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Organization ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "organization_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{organization: {id: (organization.id == `true` && `1` || (to_number(organization.id) >= `-1.7976931348623157e308` && to_number(organization.id) <= `1.7976931348623157e308` && to_number(organization.id)) || `0`), name: to_string(not_null(organization.name, '')), domain_names: map(&to_string(not_null(@, '')), (type(organization.domain_names) == 'array' && organization.domain_names || `[]`)), details: to_string(not_null(organization.details, '')), notes: to_string(not_null(organization.notes, '')), tags: map(&to_string(not_null(@, '')), (type(organization.tags) == 'array' && organization.tags || `[]`)), created_at: to_string(not_null(organization.created_at, '')), updated_at: to_string(not_null(organization.updated_at, ''))}}",
+      "tenantFamily": "zendesk.com",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(organization) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zendesk.get_ticket",
+      "origin": "https://zendesk.com",
+      "endpoint": "/api/v2/tickets/{{ticket_id}}.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Ticket ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ticket_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{ticket: {id: (ticket.id == `true` && `1` || (to_number(ticket.id) >= `-1.7976931348623157e308` && to_number(ticket.id) <= `1.7976931348623157e308` && to_number(ticket.id)) || `0`), subject: to_string(not_null(ticket.subject, '')), description: to_string(not_null(ticket.description, '')), status: to_string(not_null(ticket.status, '')), priority: to_string(not_null(ticket.priority, '')), type: to_string(not_null(ticket.type, '')), requester_id: (ticket.requester_id == `true` && `1` || (to_number(ticket.requester_id) >= `-1.7976931348623157e308` && to_number(ticket.requester_id) <= `1.7976931348623157e308` && to_number(ticket.requester_id)) || `0`), submitter_id: (ticket.submitter_id == `true` && `1` || (to_number(ticket.submitter_id) >= `-1.7976931348623157e308` && to_number(ticket.submitter_id) <= `1.7976931348623157e308` && to_number(ticket.submitter_id)) || `0`), assignee_id: (ticket.assignee_id == `true` && `1` || (to_number(ticket.assignee_id) >= `-1.7976931348623157e308` && to_number(ticket.assignee_id) <= `1.7976931348623157e308` && to_number(ticket.assignee_id)) || `0`), group_id: (ticket.group_id == `true` && `1` || (to_number(ticket.group_id) >= `-1.7976931348623157e308` && to_number(ticket.group_id) <= `1.7976931348623157e308` && to_number(ticket.group_id)) || `0`), organization_id: (ticket.organization_id == `true` && `1` || (to_number(ticket.organization_id) >= `-1.7976931348623157e308` && to_number(ticket.organization_id) <= `1.7976931348623157e308` && to_number(ticket.organization_id)) || `0`), tags: map(&to_string(not_null(@, '')), (type(ticket.tags) == 'array' && ticket.tags || `[]`)), created_at: to_string(not_null(ticket.created_at, '')), updated_at: to_string(not_null(ticket.updated_at, '')), due_at: to_string(not_null(ticket.due_at, '')), url: to_string(not_null(ticket.url, ''))}}",
+      "tenantFamily": "zendesk.com",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(ticket) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zendesk.get_user",
+      "origin": "https://zendesk.com",
+      "endpoint": "/api/v2/users/{{user_id}}.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "User ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "user_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{user: {id: (user.id == `true` && `1` || (to_number(user.id) >= `-1.7976931348623157e308` && to_number(user.id) <= `1.7976931348623157e308` && to_number(user.id)) || `0`), name: to_string(not_null(user.name, '')), email: to_string(not_null(user.email, '')), role: to_string(not_null(user.role, '')), active: user.active == `true`, phone: to_string(not_null(user.phone, '')), organization_id: (user.organization_id == `true` && `1` || (to_number(user.organization_id) >= `-1.7976931348623157e308` && to_number(user.organization_id) <= `1.7976931348623157e308` && to_number(user.organization_id)) || `0`), created_at: to_string(not_null(user.created_at, '')), updated_at: to_string(not_null(user.updated_at, ''))}}",
+      "tenantFamily": "zendesk.com",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(user) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zendesk.get_view_tickets",
+      "origin": "https://zendesk.com",
+      "endpoint": "/api/v2/views/{{view_id}}/tickets.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "view_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "View ID"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "view_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "per_page": "{{per_page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{tickets: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), subject: to_string(not_null(subject, '')), description: to_string(not_null(description, '')), status: to_string(not_null(status, '')), priority: to_string(not_null(priority, '')), type: to_string(not_null(type, '')), requester_id: (requester_id == `true` && `1` || (to_number(requester_id) >= `-1.7976931348623157e308` && to_number(requester_id) <= `1.7976931348623157e308` && to_number(requester_id)) || `0`), submitter_id: (submitter_id == `true` && `1` || (to_number(submitter_id) >= `-1.7976931348623157e308` && to_number(submitter_id) <= `1.7976931348623157e308` && to_number(submitter_id)) || `0`), assignee_id: (assignee_id == `true` && `1` || (to_number(assignee_id) >= `-1.7976931348623157e308` && to_number(assignee_id) <= `1.7976931348623157e308` && to_number(assignee_id)) || `0`), group_id: (group_id == `true` && `1` || (to_number(group_id) >= `-1.7976931348623157e308` && to_number(group_id) <= `1.7976931348623157e308` && to_number(group_id)) || `0`), organization_id: (organization_id == `true` && `1` || (to_number(organization_id) >= `-1.7976931348623157e308` && to_number(organization_id) <= `1.7976931348623157e308` && to_number(organization_id)) || `0`), tags: map(&to_string(not_null(@, '')), (type(tags) == 'array' && tags || `[]`)), created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, '')), due_at: to_string(not_null(due_at, '')), url: to_string(not_null(url, ''))}), tickets), count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}",
+      "tenantFamily": "zendesk.com",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(tickets) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zendesk.list_groups",
+      "origin": "https://zendesk.com",
+      "endpoint": "/api/v2/groups.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{groups: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), name: to_string(not_null(name, '')), description: to_string(not_null(description, '')), default: default == `true`, created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, ''))}), groups), count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}",
+      "tenantFamily": "zendesk.com",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(groups) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zendesk.list_organizations",
+      "origin": "https://zendesk.com",
+      "endpoint": "/api/v2/organizations.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "per_page": "{{per_page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{organizations: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), name: to_string(not_null(name, '')), domain_names: map(&to_string(not_null(@, '')), (type(domain_names) == 'array' && domain_names || `[]`)), details: to_string(not_null(details, '')), notes: to_string(not_null(notes, '')), tags: map(&to_string(not_null(@, '')), (type(tags) == 'array' && tags || `[]`)), created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, ''))}), organizations), count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}",
+      "tenantFamily": "zendesk.com",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(organizations) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zendesk.list_tags",
+      "origin": "https://zendesk.com",
+      "endpoint": "/api/v2/tags.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{tags: map(&(not_null(@, `{}`) | {name: to_string(not_null(name, '')), count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}), tags)}",
+      "tenantFamily": "zendesk.com",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(tags) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zendesk.list_ticket_comments",
+      "origin": "https://zendesk.com",
+      "endpoint": "/api/v2/tickets/{{ticket_id}}/comments.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Ticket ID"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ticket_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "per_page": "{{per_page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{comments: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), body: to_string(not_null(body, '')), author_id: (author_id == `true` && `1` || (to_number(author_id) >= `-1.7976931348623157e308` && to_number(author_id) <= `1.7976931348623157e308` && to_number(author_id)) || `0`), public: public != `false`, created_at: to_string(not_null(created_at, ''))}), comments)}",
+      "tenantFamily": "zendesk.com",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(comments) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zendesk.list_tickets",
+      "origin": "https://zendesk.com",
+      "endpoint": "/api/v2/tickets.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "sort_by": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "per_page": "{{per_page?}}",
+          "sort_by": "{{sort_by?}}",
+          "sort_order": "{{sort_order?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{tickets: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), subject: to_string(not_null(subject, '')), description: to_string(not_null(description, '')), status: to_string(not_null(status, '')), priority: to_string(not_null(priority, '')), type: to_string(not_null(type, '')), requester_id: (requester_id == `true` && `1` || (to_number(requester_id) >= `-1.7976931348623157e308` && to_number(requester_id) <= `1.7976931348623157e308` && to_number(requester_id)) || `0`), submitter_id: (submitter_id == `true` && `1` || (to_number(submitter_id) >= `-1.7976931348623157e308` && to_number(submitter_id) <= `1.7976931348623157e308` && to_number(submitter_id)) || `0`), assignee_id: (assignee_id == `true` && `1` || (to_number(assignee_id) >= `-1.7976931348623157e308` && to_number(assignee_id) <= `1.7976931348623157e308` && to_number(assignee_id)) || `0`), group_id: (group_id == `true` && `1` || (to_number(group_id) >= `-1.7976931348623157e308` && to_number(group_id) <= `1.7976931348623157e308` && to_number(group_id)) || `0`), organization_id: (organization_id == `true` && `1` || (to_number(organization_id) >= `-1.7976931348623157e308` && to_number(organization_id) <= `1.7976931348623157e308` && to_number(organization_id)) || `0`), tags: map(&to_string(not_null(@, '')), (type(tags) == 'array' && tags || `[]`)), created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, '')), due_at: to_string(not_null(due_at, '')), url: to_string(not_null(url, ''))}), tickets), count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}",
+      "tenantFamily": "zendesk.com",
+      "emptyAsMissing": [
+        "sort_by"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(tickets) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zendesk.list_users",
+      "origin": "https://zendesk.com",
+      "endpoint": "/api/v2/users.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "end-user",
+              "agent",
+              "admin"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page": "{{page?}}",
+          "per_page": "{{per_page?}}",
+          "role": "{{role?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{users: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), name: to_string(not_null(name, '')), email: to_string(not_null(email, '')), role: to_string(not_null(role, '')), active: active == `true`, phone: to_string(not_null(phone, '')), organization_id: (organization_id == `true` && `1` || (to_number(organization_id) >= `-1.7976931348623157e308` && to_number(organization_id) <= `1.7976931348623157e308` && to_number(organization_id)) || `0`), created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, ''))}), users), count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}",
+      "tenantFamily": "zendesk.com",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(users) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zendesk.list_views",
+      "origin": "https://zendesk.com",
+      "endpoint": "/api/v2/views.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{views: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), title: to_string(not_null(title, '')), active: active == `true`, description: to_string(not_null(description, '')), created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, ''))}), views), count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}",
+      "tenantFamily": "zendesk.com",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(views) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zendesk.search",
+      "origin": "https://zendesk.com",
+      "endpoint": "/api/v2/search.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "sort_by": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "query": "{{query}}",
+          "page": "{{page?}}",
+          "per_page": "{{per_page?}}",
+          "sort_by": "{{sort_by?}}",
+          "sort_order": "{{sort_order?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{results: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), result_type: to_string(not_null(result_type, '')), subject: to_string(not_null(((subject == `0` || subject == `false` || subject == '' || subject == `null`) && [name] || [subject]) | [0], '')), status: to_string(not_null(status, '')), created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, ''))}), results), count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}",
+      "tenantFamily": "zendesk.com",
+      "emptyAsMissing": [
+        "sort_by"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(results) == 'array'"
     },
     {
       "schemaVersion": 2,
@@ -113258,9 +114506,11 @@
           "netlify.list_audit_events",
           "netlify.list_build_hooks",
           "netlify.list_builds",
+          "netlify.list_deploy_keys",
           "netlify.list_deploys",
           "netlify.list_dns_records",
           "netlify.list_dns_zones",
+          "netlify.list_form_submissions",
           "netlify.list_forms",
           "netlify.list_hooks",
           "netlify.list_members",
@@ -113347,7 +114597,8 @@
           "bitbucket.list_pull_requests",
           "bitbucket.list_repositories",
           "bitbucket.list_tags",
-          "bitbucket.list_workspace_members"
+          "bitbucket.list_workspace_members",
+          "bitbucket.list_workspaces"
         ]
       },
       {
@@ -113379,6 +114630,7 @@
         "id": "datadog-reads",
         "enabled": true,
         "operations": [
+          "datadog.get_current_user",
           "datadog.get_dashboard",
           "datadog.get_downtime",
           "datadog.get_host_info",
@@ -113386,6 +114638,7 @@
           "datadog.get_incident",
           "datadog.get_metric_metadata",
           "datadog.get_monitor",
+          "datadog.get_monitor_groups",
           "datadog.get_notebook",
           "datadog.get_org_config",
           "datadog.get_permissions",
@@ -113396,10 +114649,12 @@
           "datadog.get_synthetics_test",
           "datadog.get_usage_summary",
           "datadog.get_user",
+          "datadog.list_api_keys",
           "datadog.list_dashboards",
           "datadog.list_host_tags",
           "datadog.list_hosts",
           "datadog.list_incidents",
+          "datadog.list_monitor_downtimes",
           "datadog.list_monitors",
           "datadog.list_notebooks",
           "datadog.list_services",
@@ -113669,6 +114924,67 @@
           "whatsapp.list_chats",
           "whatsapp.list_contacts",
           "whatsapp.list_messages"
+        ]
+      },
+      {
+        "id": "webflow-reads",
+        "enabled": true,
+        "operations": [
+          "webflow.get_current_user",
+          "webflow.get_site",
+          "webflow.get_site_domains",
+          "webflow.get_site_hosting",
+          "webflow.get_site_pages",
+          "webflow.get_site_permissions",
+          "webflow.get_workspace",
+          "webflow.get_workspace_permissions",
+          "webflow.list_folders",
+          "webflow.list_site_forms",
+          "webflow.list_sites",
+          "webflow.list_workspace_members",
+          "webflow.list_workspaces"
+        ]
+      },
+      {
+        "id": "zendesk-reads",
+        "enabled": true,
+        "operations": [
+          "zendesk.get_current_user",
+          "zendesk.get_organization",
+          "zendesk.get_ticket",
+          "zendesk.get_user",
+          "zendesk.get_view_tickets",
+          "zendesk.list_groups",
+          "zendesk.list_organizations",
+          "zendesk.list_tags",
+          "zendesk.list_ticket_comments",
+          "zendesk.list_tickets",
+          "zendesk.list_users",
+          "zendesk.list_views",
+          "zendesk.search"
+        ]
+      },
+      {
+        "id": "posthog-reads",
+        "enabled": true,
+        "operations": [
+          "posthog.get_current_user"
+        ]
+      },
+      {
+        "id": "reddit-reads",
+        "enabled": true,
+        "operations": [
+          "reddit.list_subscriptions",
+          "reddit.read_inbox",
+          "reddit.search_subreddits"
+        ]
+      },
+      {
+        "id": "sentry-reads",
+        "enabled": true,
+        "operations": [
+          "sentry.list_organizations"
         ]
       }
     ]

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "webflow.get_current_user",
+  "origin": "https://webflow.com",
+  "endpoint": "/api/user",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{user: {id: to_string(not_null(_id, '')), email: to_string(not_null(email, '')), first_name: to_string(not_null(firstName, '')), last_name: to_string(not_null(lastName, '')), username: to_string(not_null(username, '')), verified: verified == `true`, created_on: to_string(not_null(createdOn, '')), plan: to_string(not_null(plan, '')), two_factor_enabled: twoFactorEnabled == `true`}}",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && (contains(keys(@), '_id') || contains(keys(@), 'email') || contains(keys(@), 'username'))"
+}

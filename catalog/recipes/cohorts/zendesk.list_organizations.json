@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "zendesk.list_organizations",
+  "origin": "https://zendesk.com",
+  "endpoint": "/api/v2/organizations.json",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number"
+      },
+      "per_page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Results per page"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "page": "{{page?}}",
+      "per_page": "{{per_page?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{organizations: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), name: to_string(not_null(name, '')), domain_names: map(&to_string(not_null(@, '')), (type(domain_names) == 'array' && domain_names || `[]`)), details: to_string(not_null(details, '')), notes: to_string(not_null(notes, '')), tags: map(&to_string(not_null(@, '')), (type(tags) == 'array' && tags || `[]`)), created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, ''))}), organizations), count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}",
+  "tenantFamily": "zendesk.com",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(organizations) == 'array'"
+}

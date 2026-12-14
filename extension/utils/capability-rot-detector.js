@@ -166,6 +166,9 @@
     var transport = classifyTransportFailure(result);
     if (transport) { return transport; }
 
+    if (result.responseShapeMismatch === true) {
+      return { broken: !result.responseJsonMissing, code: 'RECIPE_RESPONSE_SHAPE_INVALID', reason: 'response-shape-mismatch' };
+    }
     if (result.success === false) {
       return { broken: false, code: 'RECIPE_NETWORK_ERROR', reason: 'fetch-failed' };
     }

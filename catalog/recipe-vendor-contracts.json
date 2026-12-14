@@ -153,6 +153,33 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/whatsapp.js",
       "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
+    },
+    "zendesk": {
+      "kind": "openapi",
+      "url": "https://developer.zendesk.com/zendesk/oas.yaml",
+      "sha256": "bf9787a9d9eff57d26e07715981bf0a79fd7359a52d2baf3179ea560be6ab588",
+      "reviewedSnapshot": "Last-Modified 2026-11-24"
+    },
+    "webflow-dashboard": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/webflow.js",
+      "note": "The dashboard uses same-origin session reads on webflow.com. The separate public Data API on api.webflow.com is documented at https://developers.webflow.com/data/reference/rest-introduction. The shipped handler and response fixtures pin the existing dashboard request and projection."
+    },
+    "sentry": {
+      "kind": "openapi",
+      "url": "https://raw.githubusercontent.com/getsentry/sentry-api-schema/d8e95f7f3c95b8aa5f60983f6f2239b71ac529d6/openapi-derefed.json",
+      "sha256": "bd867f48620577e4e95447d87e2cb8e14aeeeb860f5ffc40d5b45adfee6e1115",
+      "reviewedSnapshot": "commit d8e95f7f3c95, 2026-11-14"
+    },
+    "posthog-session": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/posthog.js",
+      "note": "The authenticated user endpoint is documented at https://posthog.com/docs/api. The existing same-origin browser transport and response shape are pinned by the handler and fixtures."
+    },
+    "reddit-session": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/reddit.js",
+      "note": "The documented Reddit listing paths and cursor inputs are at https://www.reddit.com/dev/api. The existing same-origin browser transport uses .json on www.reddit.com and is pinned by the handler and fixtures."
     }
   },
   "contracts": {
@@ -852,6 +879,23 @@
         "pagelen": "The shared pagination contract applies to this endpoint. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination"
       }
     },
+    "bitbucket.list_workspaces": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/!api/2.0/user/workspaces",
+      "source": "bitbucket",
+      "specPaths": [
+        "/user/workspaces"
+      ],
+      "queryKeys": [
+        "administrator",
+        "sort"
+      ],
+      "queryExceptions": {
+        "page": "The shared pagination contract applies to this route. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination",
+        "pagelen": "The shared pagination contract applies to this route. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination"
+      }
+    },
     "circleci.get_context": {
       "origin": "https://app.circleci.com",
       "method": "GET",
@@ -1300,6 +1344,16 @@
       ],
       "tenantFamily": "atlassian.net"
     },
+    "datadog.get_current_user": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v2/current_user",
+      "source": "datadog-v2",
+      "specPaths": [
+        "/api/v2/current_user"
+      ],
+      "queryKeys": []
+    },
     "datadog.get_dashboard": {
       "origin": "https://app.datadoghq.com",
       "method": "GET",
@@ -1392,6 +1446,23 @@
         "with_assets",
         "with_downtimes"
       ]
+    },
+    "datadog.get_monitor_groups": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/monitor/{{monitor_id}}",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/monitor/{monitor_id}"
+      ],
+      "queryKeys": [
+        "group_states",
+        "with_assets",
+        "with_downtimes"
+      ],
+      "fixedQuery": {
+        "group_states": "all"
+      }
     },
     "datadog.get_notebook": {
       "origin": "https://app.datadoghq.com",
@@ -1520,6 +1591,28 @@
       ],
       "queryKeys": []
     },
+    "datadog.list_api_keys": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v2/api_keys",
+      "source": "datadog-v2",
+      "specPaths": [
+        "/api/v2/api_keys"
+      ],
+      "queryKeys": [
+        "filter",
+        "filter[category]",
+        "filter[created_at][end]",
+        "filter[created_at][start]",
+        "filter[modified_at][end]",
+        "filter[modified_at][start]",
+        "filter[remote_config_read_enabled]",
+        "include",
+        "page[number]",
+        "page[size]",
+        "sort"
+      ]
+    },
     "datadog.list_dashboards": {
       "origin": "https://app.datadoghq.com",
       "method": "GET",
@@ -1579,6 +1672,23 @@
         "page[offset]",
         "page[size]"
       ]
+    },
+    "datadog.list_monitor_downtimes": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/monitor/{{monitor_id}}",
+      "source": "datadog-v1",
+      "specPaths": [
+        "/api/v1/monitor/{monitor_id}"
+      ],
+      "queryKeys": [
+        "group_states",
+        "with_assets",
+        "with_downtimes"
+      ],
+      "fixedQuery": {
+        "with_downtimes": "true"
+      }
     },
     "datadog.list_monitors": {
       "origin": "https://app.datadoghq.com",
@@ -2905,6 +3015,16 @@
         "per_page"
       ]
     },
+    "netlify.list_deploy_keys": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/deploy_keys",
+      "source": "netlify",
+      "specPaths": [
+        "/deploy_keys"
+      ],
+      "queryKeys": []
+    },
     "netlify.list_deploys": {
       "origin": "https://app.netlify.com",
       "method": "GET",
@@ -2943,6 +3063,19 @@
       ],
       "queryKeys": [
         "account_slug"
+      ]
+    },
+    "netlify.list_form_submissions": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/access-control/bb-api/api/v1/forms/{{form_id}}/submissions",
+      "source": "netlify",
+      "specPaths": [
+        "/forms/{form_id}/submissions"
+      ],
+      "queryKeys": [
+        "page",
+        "per_page"
       ]
     },
     "netlify.list_forms": {
@@ -3006,6 +3139,61 @@
         "operationName": "NewRelicOrganization",
         "query": "query NewRelicOrganization { actor { organization { id name } } }"
       }
+    },
+    "posthog.get_current_user": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/users/@me/",
+      "source": "posthog-session",
+      "queryKeys": []
+    },
+    "reddit.list_subscriptions": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/subreddits/mine/subscriber.json",
+      "source": "reddit-session",
+      "queryKeys": [
+        "after",
+        "limit"
+      ]
+    },
+    "reddit.read_inbox": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/message/inbox.json",
+      "source": "reddit-session",
+      "queryKeys": [
+        "after",
+        "limit"
+      ]
+    },
+    "reddit.search_subreddits": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/subreddits/search.json",
+      "source": "reddit-session",
+      "queryKeys": [
+        "after",
+        "limit",
+        "q"
+      ]
+    },
+    "sentry.list_organizations": {
+      "origin": "https://sentry.io",
+      "method": "GET",
+      "endpoint": "/api/0/organizations/",
+      "source": "sentry",
+      "specPaths": [
+        "/organizations/"
+      ],
+      "queryKeys": [
+        "cursor",
+        "owner",
+        "per_page",
+        "query",
+        "sortBy"
+      ],
+      "tenantFamily": "sentry.io"
     },
     "steam.get_current_user": {
       "origin": "https://store.steampowered.com",
@@ -3579,6 +3767,99 @@
         "until"
       ]
     },
+    "webflow.get_current_user": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/user",
+      "source": "webflow-dashboard",
+      "queryKeys": []
+    },
+    "webflow.get_site": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/sites/{{site_short_name}}/domains",
+      "source": "webflow-dashboard",
+      "queryKeys": []
+    },
+    "webflow.get_site_domains": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/sites/{{site_short_name}}/domains",
+      "source": "webflow-dashboard",
+      "queryKeys": []
+    },
+    "webflow.get_site_hosting": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/sites/{{site_short_name}}/hosting",
+      "source": "webflow-dashboard",
+      "queryKeys": []
+    },
+    "webflow.get_site_pages": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/sites/{{site_short_name}}/pages",
+      "source": "webflow-dashboard",
+      "queryKeys": []
+    },
+    "webflow.get_site_permissions": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/sites/{{site_short_name}}/permissions",
+      "source": "webflow-dashboard",
+      "queryKeys": []
+    },
+    "webflow.get_workspace": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/workspaces/{{workspace_slug}}",
+      "source": "webflow-dashboard",
+      "queryKeys": []
+    },
+    "webflow.get_workspace_permissions": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/workspaces/{{workspace_slug}}/permissions",
+      "source": "webflow-dashboard",
+      "queryKeys": []
+    },
+    "webflow.list_folders": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/workspaces/{{workspace_slug}}/folders",
+      "source": "webflow-dashboard",
+      "queryKeys": []
+    },
+    "webflow.list_site_forms": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/sites/{{site_short_name}}/forms",
+      "source": "webflow-dashboard",
+      "queryKeys": []
+    },
+    "webflow.list_sites": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/workspaces/{{workspace_slug}}/sites",
+      "source": "webflow-dashboard",
+      "queryKeys": [
+        "page"
+      ]
+    },
+    "webflow.list_workspace_members": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/workspaces/{{workspace_slug}}/members",
+      "source": "webflow-dashboard",
+      "queryKeys": []
+    },
+    "webflow.list_workspaces": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/workspaces",
+      "source": "webflow-dashboard",
+      "queryKeys": []
+    },
     "whatsapp.get_chat": {
       "origin": "https://web.whatsapp.com",
       "method": "GET",
@@ -3985,6 +4266,236 @@
         "action": "query",
         "list": "search"
       }
+    },
+    "zendesk.get_current_user": {
+      "origin": "https://zendesk.com",
+      "method": "GET",
+      "endpoint": "/api/v2/users/me.json",
+      "source": "zendesk",
+      "specPaths": [
+        "/api/v2/users/me"
+      ],
+      "queryKeys": [
+        "include"
+      ],
+      "tenantFamily": "zendesk.com"
+    },
+    "zendesk.get_organization": {
+      "origin": "https://zendesk.com",
+      "method": "GET",
+      "endpoint": "/api/v2/organizations/{{organization_id}}.json",
+      "source": "zendesk",
+      "specPaths": [
+        "/api/v2/organizations/{organization_id}"
+      ],
+      "queryKeys": [
+        "include",
+        "include_boundary_indicators",
+        "include_item_cursors"
+      ],
+      "tenantFamily": "zendesk.com"
+    },
+    "zendesk.get_ticket": {
+      "origin": "https://zendesk.com",
+      "method": "GET",
+      "endpoint": "/api/v2/tickets/{{ticket_id}}.json",
+      "source": "zendesk",
+      "specPaths": [
+        "/api/v2/tickets/{ticket_id}"
+      ],
+      "queryKeys": [
+        "include",
+        "reduced_payload_size",
+        "remove_duplicate_fields"
+      ],
+      "tenantFamily": "zendesk.com"
+    },
+    "zendesk.get_user": {
+      "origin": "https://zendesk.com",
+      "method": "GET",
+      "endpoint": "/api/v2/users/{{user_id}}.json",
+      "source": "zendesk",
+      "specPaths": [
+        "/api/v2/users/{user_id}"
+      ],
+      "queryKeys": [
+        "include"
+      ],
+      "tenantFamily": "zendesk.com"
+    },
+    "zendesk.get_view_tickets": {
+      "origin": "https://zendesk.com",
+      "method": "GET",
+      "endpoint": "/api/v2/views/{{view_id}}/tickets.json",
+      "source": "zendesk",
+      "specPaths": [
+        "/api/v2/views/{view_id}/tickets"
+      ],
+      "queryKeys": [
+        "sort_by",
+        "sort_order"
+      ],
+      "queryExceptions": {
+        "page": "The shared offset pagination contract applies to this route. https://developer.zendesk.com/api-reference/introduction/pagination/",
+        "per_page": "The shared offset pagination contract applies to this route. https://developer.zendesk.com/api-reference/introduction/pagination/"
+      },
+      "tenantFamily": "zendesk.com"
+    },
+    "zendesk.list_groups": {
+      "origin": "https://zendesk.com",
+      "method": "GET",
+      "endpoint": "/api/v2/groups.json",
+      "source": "zendesk",
+      "specPaths": [
+        "/api/v2/groups"
+      ],
+      "queryKeys": [
+        "exclude_deleted",
+        "include",
+        "include_boundary_indicators",
+        "include_item_cursors",
+        "page",
+        "per_page",
+        "sort"
+      ],
+      "tenantFamily": "zendesk.com"
+    },
+    "zendesk.list_organizations": {
+      "origin": "https://zendesk.com",
+      "method": "GET",
+      "endpoint": "/api/v2/organizations.json",
+      "source": "zendesk",
+      "specPaths": [
+        "/api/v2/organizations"
+      ],
+      "queryKeys": [
+        "include_boundary_indicators",
+        "include_item_cursors",
+        "page",
+        "per_page",
+        "sort"
+      ],
+      "tenantFamily": "zendesk.com"
+    },
+    "zendesk.list_tags": {
+      "origin": "https://zendesk.com",
+      "method": "GET",
+      "endpoint": "/api/v2/tags.json",
+      "source": "zendesk",
+      "specPaths": [
+        "/api/v2/tags"
+      ],
+      "queryKeys": [
+        "page",
+        "per_page",
+        "sort"
+      ],
+      "tenantFamily": "zendesk.com"
+    },
+    "zendesk.list_ticket_comments": {
+      "origin": "https://zendesk.com",
+      "method": "GET",
+      "endpoint": "/api/v2/tickets/{{ticket_id}}/comments.json",
+      "source": "zendesk",
+      "specPaths": [
+        "/api/v2/tickets/{ticket_id}/comments"
+      ],
+      "queryKeys": [
+        "include",
+        "include_inline_images",
+        "page",
+        "per_page",
+        "sort",
+        "sort_order"
+      ],
+      "tenantFamily": "zendesk.com"
+    },
+    "zendesk.list_tickets": {
+      "origin": "https://zendesk.com",
+      "method": "GET",
+      "endpoint": "/api/v2/tickets.json",
+      "source": "zendesk",
+      "specPaths": [
+        "/api/v2/tickets"
+      ],
+      "queryKeys": [
+        "external_id",
+        "include",
+        "page",
+        "per_page",
+        "sort",
+        "sort_by",
+        "sort_order",
+        "support_type_scope"
+      ],
+      "tenantFamily": "zendesk.com"
+    },
+    "zendesk.list_users": {
+      "origin": "https://zendesk.com",
+      "method": "GET",
+      "endpoint": "/api/v2/users.json",
+      "source": "zendesk",
+      "specPaths": [
+        "/api/v2/users"
+      ],
+      "queryKeys": [
+        "brand_id",
+        "external_id",
+        "include",
+        "include_boundary_indicators",
+        "include_item_cursors",
+        "page",
+        "per_page",
+        "permission_set",
+        "role",
+        "role[]",
+        "sort"
+      ],
+      "tenantFamily": "zendesk.com"
+    },
+    "zendesk.list_views": {
+      "origin": "https://zendesk.com",
+      "method": "GET",
+      "endpoint": "/api/v2/views.json",
+      "source": "zendesk",
+      "specPaths": [
+        "/api/v2/views"
+      ],
+      "queryKeys": [
+        "access",
+        "active",
+        "group_id",
+        "page",
+        "per_page",
+        "sort",
+        "sort_by",
+        "sort_order"
+      ],
+      "tenantFamily": "zendesk.com"
+    },
+    "zendesk.search": {
+      "origin": "https://zendesk.com",
+      "method": "GET",
+      "endpoint": "/api/v2/search.json",
+      "source": "zendesk",
+      "specPaths": [
+        "/api/v2/search"
+      ],
+      "queryKeys": [
+        "brand_id",
+        "include",
+        "query",
+        "sort_by",
+        "sort_order"
+      ],
+      "requiredQuery": [
+        "query"
+      ],
+      "queryExceptions": {
+        "page": "The shared offset pagination contract applies to this route. https://developer.zendesk.com/api-reference/introduction/pagination/",
+        "per_page": "The shared offset pagination contract applies to this route. https://developer.zendesk.com/api-reference/introduction/pagination/"
+      },
+      "tenantFamily": "zendesk.com"
     }
   }
 }

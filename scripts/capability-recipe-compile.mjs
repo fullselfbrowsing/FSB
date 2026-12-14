@@ -90,6 +90,10 @@ async function capture(handler, args, origin) {
     if (!allowedName || typeof value !== 'string') reject('unsupported-header');
     headers[allowedName] = value;
   }
+  const preferredType = headers.Accept?.split(/[;,]/, 1)[0].trim().toLowerCase();
+  if (['text/html', 'application/xhtml+xml', 'text/plain'].includes(preferredType)) {
+    reject('requires-non-json-response-adapter');
+  }
   const query = Object.fromEntries(url.searchParams);
   if (Object.keys(query).length !== Array.from(url.searchParams).length) reject('repeated-query-key');
   if (Object.keys(query).some(name => credentialKey.test(name) && !cursorKeys.has(name.toLowerCase()))) {
@@ -119,7 +123,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
   try {
     if (handler.sideEffectClass !== 'read') reject('operation-is-not-a-read');
     if (handler.executionAvailable === false) reject('handler-unavailable');
-    const { origin = handler.origin, tenantFamily, expectedShape, extract = '@', pagination } = options;
+    const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination, emptyAsMissing } = options;
     const params = structuredClone(handler.params || { type: 'object', properties: {} });
     if (params.type !== 'object' || !params.properties) reject('unsupported-parameter-schema');
     params.additionalProperties = false;
@@ -130,6 +134,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     const required = new Set(params.required || []);
     const samples = sampleReadArguments(params);
     const args = samples.slice(0, 2);
+    for (const name of emptyAsMissing || []) samples.push({ ...args[0], [name]: '' });
     const requests = await Promise.all(samples.map(input => capture(handler, input, origin)));
     const [first, second, omitted] = requests;
     if (requests.slice(1).some(item => item.auth !== first.auth
@@ -140,11 +145,16 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (paths.some(path => path.length !== paths[0].length)) reject('varying-path');
     const endpoint = paths[0].map((part, i) => {
       const values = [part, paths[1][i]];
-      const name = matchInput(values.map(decodeURIComponent), names, ...args);
+      let name = matchInput(values.map(decodeURIComponent), names, ...args);
+      let suffix = '';
+      if (!name && values.every(value => value.endsWith('.json'))) {
+        suffix = '.json';
+        name = matchInput(values.map(value => decodeURIComponent(value.slice(0, -suffix.length))), names, ...args);
+      }
       if (name) {
         if (!required.has(name)) reject('optional-path-parameter');
         used.add(name);
-        return '{{' + name + '}}';
+        return '{{' + name + '}}' + suffix;
       }
       if (part !== values[1] || part !== paths[2][i]) reject('transformed-path');
       return part;
@@ -185,6 +195,8 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       extract
     };
     if (tenantFamily) recipe.tenantFamily = tenantFamily;
+    if (emptyAsMissing) recipe.emptyAsMissing = emptyAsMissing;
+    if (responseShape) recipe.responseShape = responseShape;
     if (expectedShape) recipe.expectedShape = expectedShape;
     if (pagination) recipe.pagination = pagination;
 

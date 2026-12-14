@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "zendesk.get_organization",
+  "origin": "https://zendesk.com",
+  "endpoint": "/api/v2/organizations/{{organization_id}}.json",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "organization_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Organization ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "organization_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{organization: {id: (organization.id == `true` && `1` || (to_number(organization.id) >= `-1.7976931348623157e308` && to_number(organization.id) <= `1.7976931348623157e308` && to_number(organization.id)) || `0`), name: to_string(not_null(organization.name, '')), domain_names: map(&to_string(not_null(@, '')), (type(organization.domain_names) == 'array' && organization.domain_names || `[]`)), details: to_string(not_null(organization.details, '')), notes: to_string(not_null(organization.notes, '')), tags: map(&to_string(not_null(@, '')), (type(organization.tags) == 'array' && organization.tags || `[]`)), created_at: to_string(not_null(organization.created_at, '')), updated_at: to_string(not_null(organization.updated_at, ''))}}",
+  "tenantFamily": "zendesk.com",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(organization) == 'object'"
+}

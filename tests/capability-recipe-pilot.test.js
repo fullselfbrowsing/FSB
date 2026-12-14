@@ -23,7 +23,7 @@ const jiraArgs = { jql: 'project = DEMO AND text ~ "a & b"' };
 const jiraFirstPage = { issues: [{ key: 'DEMO-101' }], nextPageToken: 'page+2/=' };
 const jiraSecondPage = { issues: [{ key: 'DEMO-102' }], isLast: true };
 
-async function replayPair(recipe, handler, args, payload, origin = recipe.origin) {
+async function replayPair(recipe, handler, args, payload, origin = recipe.origin, http = {}) {
   const tabId = 7;
   const requests = [];
   const worlds = [];
@@ -33,8 +33,9 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     const { method, headers, credentials, body, redirect, mode } = init;
     const normalized = Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]));
     requests.push({ url, method, headers: normalized, credentials, body, redirect, mode });
-    const response = new Response(JSON.stringify(payload), {
-      headers: { 'Content-Type': 'application/json' }
+    const response = new Response(http.body ?? JSON.stringify(payload), {
+      status: http.status,
+      headers: { 'Content-Type': 'application/json', ...http.headers }
     });
     Object.defineProperty(response, 'url', { value: url });
     return response;
@@ -51,7 +52,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     } }
   };
   try {
-    const legacy = await handler.handle(args, { origin, tabId, executeBoundSpec });
+    const legacy = await handler.handle(args, { origin, tabId, url: origin + '/current-tab', executeBoundSpec });
     const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
     assert.equal(bound.success, true, JSON.stringify(bound));
     const migrated = await executeBoundSpec(bound.spec, tabId);
@@ -70,8 +71,8 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     assert.equal(!verdict.code, legacy.success, recipe.id + ' response parity for ' + JSON.stringify(payload)
       + ' (' + (legacy.reason || legacy.code || 'legacy success') + ', ' + (verdict.code || 'recipe success') + ')');
     if (legacy.success) {
-      assert.equal(migrated.finalUrl, legacy.finalUrl);
-      assert.equal(migrated.status, legacy.status);
+      if (Object.hasOwn(legacy, 'finalUrl')) assert.equal(migrated.finalUrl, legacy.finalUrl);
+      if (Object.hasOwn(legacy, 'status')) assert.equal(migrated.status, legacy.status);
       assert.deepEqual(migrated.data, legacy.data);
     }
     return { legacy, migrated, request: current };
@@ -100,6 +101,16 @@ test('the compiler rejects a segment binding that changes a slash-delimited proj
   const handler = require('../catalog/handlers/circleci.js')['circleci.get_project'];
   const result = await compileReadCandidate('circleci.get_project', handler);
   assert.equal(result.reason, 'request-parity');
+});
+
+test('the JSON compiler leaves document bootstraps and raw text reads for an adapter', async () => {
+  const { compileReadCandidate } = await compiler;
+  for (const slug of ['mongodb.get_current_user', 'gitlab.get_job_log']) {
+    const app = slug.split('.')[0];
+    const handler = require('../catalog/handlers/' + app + '.js')[slug];
+    const result = await compileReadCandidate(slug, handler);
+    assert.equal(result.reason, 'requires-non-json-response-adapter', slug);
+  }
 });
 
 test('Wikipedia article sections preserve the escaped request and the full response', async () => {
@@ -172,23 +183,84 @@ test('reviewed cohorts preserve handler requests and results with optional input
     const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
     const generated = await compileReadCandidate(slug, handler, options);
     assert.deepEqual(generated.recipe, recipe, slug + ' has reproducible request bindings');
-    for (const args of sampleReadArguments(handler.params)) {
+    const argsSamples = sampleReadArguments(handler.params);
+    for (const key of options.emptyAsMissing || []) argsSamples.push({ ...argsSamples[0], [key]: '' });
+    for (const args of argsSamples) {
       for (const payload of payloads) {
         const { legacy } = await replayPair(recipe, handler, args, payload);
         assert.equal(legacy.success, true, slug + ' honors its valid response contract');
       }
       const invalid = await replayPair(recipe, handler, args, { error: 'invalid fixture response' });
       assert.equal(invalid.legacy.success, false, slug + ' rejects a vendor error object');
+      if (recipe.responseShape && !Array.isArray(payloads[0])) {
+        const error = await replayPair(recipe, handler, args, { ...payloads[0], error: 'invalid fixture response' });
+        assert.equal(error.legacy.success, false, slug + ' rejects an error alongside otherwise valid data');
+        assert.equal(error.migrated.success, false);
+        assert.equal(error.migrated.data, undefined);
+        assert.equal(error.migrated.text, undefined);
+      }
       if (slug.startsWith('wikipedia.') && !Array.isArray(payloads[0])) {
         const error = await replayPair(recipe, handler, args, { ...payloads[0], error: { code: 'missingtitle' } });
         assert.equal(error.legacy.success, false, slug + ' rejects an error alongside otherwise valid data');
       }
       if (recipe.tenantFamily) {
-        const tenant = 'https://other-fixture-team.atlassian.net';
+        const tenant = 'https://other-fixture-team.' + recipe.tenantFamily;
         await replayPair(recipe, handler, args, payloads[0], tenant);
       }
     }
   }
+});
+
+test('Zendesk recipes bind to the selected tenant origin and reject unrelated tab origins', async () => {
+  await compiler;
+  const recipe = require('../catalog/recipes/cohorts/zendesk.get_ticket.json');
+  const options = { trustedProvenance: 'bundled' };
+  const tabOrigin = 'https://fixture-tenant.zendesk.com';
+  const args = { ticket_id: 314 };
+  const valid = interpretRecipe(recipe, args, { ...options, tabOrigin });
+  assert.equal(valid.spec.url, tabOrigin + '/api/v2/tickets/314.json');
+  for (const invalid of ['https://fakezendesk.com', 'https://fixture.zendesk.com.example.test',
+    'http://fixture.zendesk.com', 'https://user@fixture.zendesk.com', 'https://fixture.zendesk.com/path']) {
+    const out = interpretRecipe(recipe, args, { ...options, tabOrigin: invalid });
+    assert.equal(out.code, 'RECIPE_ORIGIN_MISMATCH', invalid);
+  }
+});
+
+test('normalized reads suppress raw error bodies while preserving transport outcomes', async () => {
+  await compiler;
+  const recipe = require('../catalog/recipes/cohorts/zendesk.get_current_user.json');
+  const handler = require('../catalog/handlers/zendesk.js')[recipe.id];
+  const html = await replayPair(recipe, handler, {}, null, recipe.origin, {
+    body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' }
+  });
+  assert.equal(html.migrated.success, false);
+  assert.equal(html.migrated.text, undefined);
+  assert.equal(classifyRecipeBroken(html.migrated, recipe).broken, false);
+
+  const limited = await replayPair(recipe, handler, {}, { error: 'rate limited' }, recipe.origin, {
+    status: 429, headers: { 'Retry-After': '2' }
+  });
+  const verdict = classifyRecipeBroken(limited.migrated, recipe);
+  assert.equal(verdict.status, 429);
+  assert.equal(verdict.retryAfterMs, 2000);
+  assert.equal(limited.migrated.data, undefined);
+  assert.equal(limited.migrated.text, undefined);
+});
+
+test('Reddit subscription pagination preserves opaque cursors and treats a blank cursor as the first page', async () => {
+  await compiler;
+  const recipe = require('../catalog/recipes/cohorts/reddit.list_subscriptions.json');
+  const handler = require('../catalog/handlers/reddit.js')[recipe.id];
+  const first = await replayPair(recipe, handler, { limit: 1, after: '' }, {
+    data: { children: [{ data: { display_name: 'fixture-one' } }], after: 't5_fixture+2/=' }
+  });
+  assert.equal(new URL(first.request.url).searchParams.has('after'), false);
+  assert.equal(first.migrated.nextCursor, first.legacy.data.after);
+  const second = await replayPair(recipe, handler, { limit: 1, after: first.migrated.nextCursor }, {
+    data: { children: [{ data: { display_name: 'fixture-two' } }], after: null }
+  });
+  assert.equal(new URL(second.request.url).searchParams.get('after'), 't5_fixture+2/=');
+  assert.equal(second.migrated.nextCursor, null);
 });
 
 test('Asana project listing binds a first-page cursor on the next request', async () => {

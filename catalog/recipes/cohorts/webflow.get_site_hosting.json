@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "webflow.get_site_hosting",
+  "origin": "https://webflow.com",
+  "endpoint": "/api/sites/{{site_short_name}}/hosting",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "site_short_name": {
+        "type": "string",
+        "description": "Site short name / URL slug"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "site_short_name"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{pages: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), title: to_string(not_null(title, '')), slug: to_string(not_null(slug, '')), type: to_string(not_null(type, '')), archived: archived == `true`, draft: draft == `true`, created_on: to_string(not_null(createdOn, '')), last_updated: to_string(not_null(lastUpdated, ''))}), pages), redirects: map(&(not_null(@, `{}`) | {from: to_string(not_null(from, '')), to: to_string(not_null(to, '')), status_code: ((((statusCode == `0` || statusCode == `false` || statusCode == '' || statusCode == `null`) && [`301`] || [statusCode]) | [0]) == `true` && `1` || (to_number((((statusCode == `0` || statusCode == `false` || statusCode == '' || statusCode == `null`) && [`301`] || [statusCode]) | [0])) >= `-1.7976931348623157e308` && to_number((((statusCode == `0` || statusCode == `false` || statusCode == '' || statusCode == `null`) && [`301`] || [statusCode]) | [0])) <= `1.7976931348623157e308` && to_number((((statusCode == `0` || statusCode == `false` || statusCode == '' || statusCode == `null`) && [`301`] || [statusCode]) | [0]))) || `0`)}), (type(redirects) == 'array' && redirects || `[]`))}",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(pages) == 'array'"
+}

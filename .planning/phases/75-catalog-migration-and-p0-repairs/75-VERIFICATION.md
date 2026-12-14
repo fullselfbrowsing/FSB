@@ -5,7 +5,7 @@ status: human_needed
 
 # Recipe cohorts and confirmed catalog repairs
 
-The enabled manifest selects 278 fixture-parity reads across 26 cohorts, including 131 HTTP recipes and 147 fixed page actions. The HTTP cohorts include Bitbucket, CircleCI, Confluence, Datadog, Jira, and Vercel. Jira and Confluence bind to the selected Atlassian tenant. Disabling a cohort restores its legacy handlers. Reproducibility, bound requests, error envelopes, optional arguments, rollback and Asana pagination pass in extension validation.
+This phase selected 278 fixture-parity reads across 26 cohorts, including 131 HTTP recipes and 147 fixed page actions. The HTTP cohorts include Bitbucket, CircleCI, Confluence, Datadog, Jira, and Vercel. Jira and Confluence bind to the selected Atlassian tenant. Disabling a cohort restores its legacy handlers. Reproducibility, bound requests, error envelopes, optional arguments, rollback and Asana pagination pass in extension validation. [Current migration coverage](../79-handler-retirement-and-final-coverage-audit/79-VERIFICATION.md)
 
 The New Relic POST read uses a fixed named query, same-origin transport, and the existing consent gate. Modified query or origin combinations remain blocked. The guarded-write evidence gate passes with zero unrecorded activations.
 

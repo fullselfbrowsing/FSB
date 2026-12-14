@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "webflow.get_workspace",
+  "origin": "https://webflow.com",
+  "endpoint": "/api/workspaces/{{workspace_slug}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workspace_slug": {
+        "type": "string",
+        "description": "Workspace URL slug"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "workspace_slug"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{workspace: {id: to_string(not_null(workspace._id, '')), name: to_string(not_null(workspace.name, '')), slug: to_string(not_null(workspace.slug, '')), role: to_string(not_null(workspace.role, '')), site_count: (workspace.siteCount == `true` && `1` || (to_number(workspace.siteCount) >= `-1.7976931348623157e308` && to_number(workspace.siteCount) <= `1.7976931348623157e308` && to_number(workspace.siteCount)) || `0`), used_seats: (workspace.usedSeats == `true` && `1` || (to_number(workspace.usedSeats) >= `-1.7976931348623157e308` && to_number(workspace.usedSeats) <= `1.7976931348623157e308` && to_number(workspace.usedSeats)) || `0`), total_seats: (workspace.totalSeats == `true` && `1` || (to_number(workspace.totalSeats) >= `-1.7976931348623157e308` && to_number(workspace.totalSeats) <= `1.7976931348623157e308` && to_number(workspace.totalSeats)) || `0`), created_on: to_string(not_null(workspace.createdOn, ''))}}",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(workspace) == 'object'"
+}

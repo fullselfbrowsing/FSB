@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "webflow.list_workspaces",
+  "origin": "https://webflow.com",
+  "endpoint": "/api/workspaces",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{workspaces: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), name: to_string(not_null(name, '')), slug: to_string(not_null(slug, '')), role: to_string(not_null(role, '')), site_count: (siteCount == `true` && `1` || (to_number(siteCount) >= `-1.7976931348623157e308` && to_number(siteCount) <= `1.7976931348623157e308` && to_number(siteCount)) || `0`), used_seats: (usedSeats == `true` && `1` || (to_number(usedSeats) >= `-1.7976931348623157e308` && to_number(usedSeats) <= `1.7976931348623157e308` && to_number(usedSeats)) || `0`), total_seats: (totalSeats == `true` && `1` || (to_number(totalSeats) >= `-1.7976931348623157e308` && to_number(totalSeats) <= `1.7976931348623157e308` && to_number(totalSeats)) || `0`), created_on: to_string(not_null(createdOn, ''))}), workspaces)}",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(workspaces) == 'array'"
+}

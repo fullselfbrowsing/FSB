@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "webflow.get_site_domains",
+  "origin": "https://webflow.com",
+  "endpoint": "/api/sites/{{site_short_name}}/domains",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "site_short_name": {
+        "type": "string",
+        "description": "Site short name / URL slug"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "site_short_name"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{domains: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), name: to_string(not_null(name, '')), stage: to_string(not_null(stage, '')), has_valid_ssl: hasValidSSL == `true`, created_on: to_string(not_null(createdOn, ''))}), domains), subdomain: {id: to_string(not_null(subdomain._id, '')), name: to_string(not_null(subdomain.name, '')), stage: to_string(not_null(subdomain.stage, '')), has_valid_ssl: subdomain.hasValidSSL == `true`}}",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(domains) == 'array' && type(subdomain) == 'object'"
+}

@@ -190,7 +190,7 @@
       schemaVersion: { const: BUNDLED_RECIPE_SCHEMA_VERSION },
       id: { type: 'string', pattern: '^[a-z0-9-]+\\.[A-Za-z0-9_.-]+$', maxLength: 128 },
       origin: { type: 'string', pattern: '^https://[a-z0-9][a-z0-9.-]*(?::[0-9]{1,5})?$', maxLength: 256 },
-      tenantFamily: { const: 'atlassian.net' },
+      tenantFamily: { enum: ['atlassian.net', 'sentry.io', 'zendesk.com'] },
       endpoint: {
         type: 'string',
         pattern: '^/(?!/)[^?#\\s\\\\]*$',
@@ -220,6 +220,7 @@
           additionalProperties: { const: false }
         }
       },
+      emptyAsMissing: { type: 'array', items: parameterName, uniqueItems: true, minItems: 1, maxItems: 32 },
       request: {
         type: 'object',
         additionalProperties: false,
@@ -254,6 +255,7 @@
         not: { required: ['body', 'graphql'] }
       },
       extract: projection,
+      responseShape: projection,
       expectedShape: projection,
       pagination: {
         type: 'object',
@@ -265,6 +267,7 @@
       timeoutMs: { type: 'integer', minimum: 100, maximum: 15000 }
     },
     allOf: [
+      { if: { required: ['responseShape'] }, then: { required: ['extract'] } },
       {
         if: { properties: { method: { const: 'GET' } } },
         then: { properties: { request: { not: { anyOf: [{ required: ['body'] }, { required: ['graphql'] }] } } } }
@@ -273,7 +276,7 @@
         if: { required: ['pageRead'] },
         then: {
           properties: { method: { const: 'GET' }, endpoint: { const: '/' }, authStrategy: { const: 'none' } },
-          not: { anyOf: ['request', 'tenantFamily', 'pagination', 'extract', 'expectedShape', 'maxBytes', 'timeoutMs']
+          not: { anyOf: ['request', 'tenantFamily', 'emptyAsMissing', 'pagination', 'extract', 'responseShape', 'expectedShape', 'maxBytes', 'timeoutMs']
             .map(function (key) { return { required: [key] }; }) }
         }
       }

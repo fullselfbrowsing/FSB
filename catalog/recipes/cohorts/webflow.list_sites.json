@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 3,
+  "id": "webflow.list_sites",
+  "origin": "https://webflow.com",
+  "endpoint": "/api/workspaces/{{workspace_slug}}/sites",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workspace_slug": {
+        "type": "string",
+        "description": "Workspace URL slug"
+      },
+      "page": {
+        "description": "Page number (default 1)",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "workspace_slug"
+    ]
+  },
+  "request": {
+    "query": {
+      "page": "{{page?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{sites: map(&(not_null(@, `{}`) | {id: to_string(not_null(_id, '')), name: to_string(not_null(name, '')), short_name: to_string(not_null(shortName, '')), archived: archived == `true`, created_on: to_string(not_null(createdOn, '')), last_updated: to_string(not_null(lastUpdated, '')), last_published: to_string(not_null(lastPublished, '')), preview_url: to_string(not_null(previewUrl, '')), workspace_id: to_string(not_null(workspace, ''))}), sites), total_count: (paginationMetadata.totalCount == `true` && `1` || (to_number(paginationMetadata.totalCount) >= `-1.7976931348623157e308` && to_number(paginationMetadata.totalCount) <= `1.7976931348623157e308` && to_number(paginationMetadata.totalCount)) || `0`), total_pages: (paginationMetadata.totalPages == `true` && `1` || (to_number(paginationMetadata.totalPages) >= `-1.7976931348623157e308` && to_number(paginationMetadata.totalPages) <= `1.7976931348623157e308` && to_number(paginationMetadata.totalPages)) || `0`), page: ((((paginationMetadata.page == `0` || paginationMetadata.page == `false` || paginationMetadata.page == '' || paginationMetadata.page == `null`) && [`1`] || [paginationMetadata.page]) | [0]) == `true` && `1` || (to_number((((paginationMetadata.page == `0` || paginationMetadata.page == `false` || paginationMetadata.page == '' || paginationMetadata.page == `null`) && [`1`] || [paginationMetadata.page]) | [0])) >= `-1.7976931348623157e308` && to_number((((paginationMetadata.page == `0` || paginationMetadata.page == `false` || paginationMetadata.page == '' || paginationMetadata.page == `null`) && [`1`] || [paginationMetadata.page]) | [0])) <= `1.7976931348623157e308` && to_number((((paginationMetadata.page == `0` || paginationMetadata.page == `false` || paginationMetadata.page == '' || paginationMetadata.page == `null`) && [`1`] || [paginationMetadata.page]) | [0]))) || `0`)}",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(sites) == 'array'"
+}

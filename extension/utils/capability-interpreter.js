@@ -289,13 +289,20 @@
     return { nodes: 2048, characters: V3_MAX_REQUEST_BYTES };
   }
 
-  function prepareV3Args(args, params) {
+  function prepareV3Args(args, recipe) {
     if (!args || typeof args !== 'object' || Array.isArray(args)) {
       throw new Error('invalid-param-object');
     }
     var budget = v3Budget();
     var result = bindV3Json(args, budget, null, 0);
+    var params = recipe.params;
     var properties = params ? params.properties : {};
+    for (var name of recipe.emptyAsMissing || []) {
+      if (!owns(properties, name) || properties[name].type !== 'string' || (params.required || []).includes(name)) {
+        throw new Error('invalid-empty-argument-param');
+      }
+      if (result[name] === '') { delete result[name]; }
+    }
     for (var key of Object.keys(properties)) {
       var field = properties[key];
       if (!owns(result, key) && field && owns(field, 'default')) {
@@ -313,10 +320,24 @@
       /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.atlassian\.net$/.test(origin);
   }
 
+  function familyTenantOrigin(origin, family) {
+    if (typeof origin !== 'string') { return false; }
+    try {
+      var url = new URL(origin);
+      return url.origin === origin && url.protocol === 'https:' &&
+        (url.hostname === family || url.hostname.endsWith('.' + family));
+    } catch (err) { return false; }
+  }
+
   function bindV3Request(recipe, args, authMod, opts) {
     var origin = recipe.origin;
     if (recipe.tenantFamily === 'atlassian.net') {
       if (!atlassianTenantOrigin(origin) || !atlassianTenantOrigin(opts.tabOrigin)) {
+        return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'tenant-origin' });
+      }
+      origin = opts.tabOrigin;
+    } else if (recipe.tenantFamily) {
+      if (origin !== 'https://' + recipe.tenantFamily || !familyTenantOrigin(opts.tabOrigin, recipe.tenantFamily)) {
         return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'tenant-origin' });
       }
       origin = opts.tabOrigin;
@@ -387,6 +408,7 @@
         extract: recipe.extract || null,
         expectedShape: recipe.expectedShape || null
       };
+      if (recipe.responseShape !== undefined) { spec.responseShape = recipe.responseShape; }
       if (recipe.maxBytes !== undefined) { spec.maxBytes = recipe.maxBytes; }
       if (recipe.timeoutMs !== undefined) { spec.timeoutMs = recipe.timeoutMs; }
       if (recipe.pagination) {
@@ -606,7 +628,7 @@
     var safeArgs = (args && typeof args === 'object') ? args : {};
     if (isV3) {
       try {
-        safeArgs = prepareV3Args(args == null ? {} : args, recipe.params);
+        safeArgs = prepareV3Args(args == null ? {} : args, recipe);
       } catch (err) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: err.message });
       }

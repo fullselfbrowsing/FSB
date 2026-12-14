@@ -22,9 +22,11 @@
         "netlify.list_audit_events",
         "netlify.list_build_hooks",
         "netlify.list_builds",
+        "netlify.list_deploy_keys",
         "netlify.list_deploys",
         "netlify.list_dns_records",
         "netlify.list_dns_zones",
+        "netlify.list_form_submissions",
         "netlify.list_forms",
         "netlify.list_hooks",
         "netlify.list_members",
@@ -111,7 +113,8 @@
         "bitbucket.list_pull_requests",
         "bitbucket.list_repositories",
         "bitbucket.list_tags",
-        "bitbucket.list_workspace_members"
+        "bitbucket.list_workspace_members",
+        "bitbucket.list_workspaces"
       ]
     },
     {
@@ -143,6 +146,7 @@
       "id": "datadog-reads",
       "enabled": true,
       "operations": [
+        "datadog.get_current_user",
         "datadog.get_dashboard",
         "datadog.get_downtime",
         "datadog.get_host_info",
@@ -150,6 +154,7 @@
         "datadog.get_incident",
         "datadog.get_metric_metadata",
         "datadog.get_monitor",
+        "datadog.get_monitor_groups",
         "datadog.get_notebook",
         "datadog.get_org_config",
         "datadog.get_permissions",
@@ -160,10 +165,12 @@
         "datadog.get_synthetics_test",
         "datadog.get_usage_summary",
         "datadog.get_user",
+        "datadog.list_api_keys",
         "datadog.list_dashboards",
         "datadog.list_host_tags",
         "datadog.list_hosts",
         "datadog.list_incidents",
+        "datadog.list_monitor_downtimes",
         "datadog.list_monitors",
         "datadog.list_notebooks",
         "datadog.list_services",
@@ -433,6 +440,67 @@
         "whatsapp.list_chats",
         "whatsapp.list_contacts",
         "whatsapp.list_messages"
+      ]
+    },
+    {
+      "id": "webflow-reads",
+      "enabled": true,
+      "operations": [
+        "webflow.get_current_user",
+        "webflow.get_site",
+        "webflow.get_site_domains",
+        "webflow.get_site_hosting",
+        "webflow.get_site_pages",
+        "webflow.get_site_permissions",
+        "webflow.get_workspace",
+        "webflow.get_workspace_permissions",
+        "webflow.list_folders",
+        "webflow.list_site_forms",
+        "webflow.list_sites",
+        "webflow.list_workspace_members",
+        "webflow.list_workspaces"
+      ]
+    },
+    {
+      "id": "zendesk-reads",
+      "enabled": true,
+      "operations": [
+        "zendesk.get_current_user",
+        "zendesk.get_organization",
+        "zendesk.get_ticket",
+        "zendesk.get_user",
+        "zendesk.get_view_tickets",
+        "zendesk.list_groups",
+        "zendesk.list_organizations",
+        "zendesk.list_tags",
+        "zendesk.list_ticket_comments",
+        "zendesk.list_tickets",
+        "zendesk.list_users",
+        "zendesk.list_views",
+        "zendesk.search"
+      ]
+    },
+    {
+      "id": "posthog-reads",
+      "enabled": true,
+      "operations": [
+        "posthog.get_current_user"
+      ]
+    },
+    {
+      "id": "reddit-reads",
+      "enabled": true,
+      "operations": [
+        "reddit.list_subscriptions",
+        "reddit.read_inbox",
+        "reddit.search_subreddits"
+      ]
+    },
+    {
+      "id": "sentry-reads",
+      "enabled": true,
+      "operations": [
+        "sentry.list_organizations"
       ]
     }
   ]
