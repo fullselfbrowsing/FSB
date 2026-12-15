@@ -9,10 +9,19 @@ import { runInThisContext } from 'node:vm';
 const root = new URL('../', import.meta.url);
 const require = createRequire(import.meta.url);
 const supportedHeaderNames = new Map([
-  ['accept', 'Accept'], ['x-requested-with', 'X-Requested-With'], ['x-spiferack', 'x-spiferack']
+  ['accept', 'Accept'], ['content-type', 'Content-Type'], ['x-requested-with', 'X-Requested-With'], ['x-spiferack', 'x-spiferack']
+]);
+const csrfSources = {
+  'leetcode-cookie': { from: 'cookie', selector: 'csrftoken', header: 'x-csrftoken' },
+  'retool-cookie': { from: 'cookie', selector: 'xsrfToken', header: 'X-Xsrf-Token' }
+};
+const graphqlTransports = new Map([
+  ['leetcode', { origin: 'https://leetcode.com', endpoint: '/graphql/', csrf: 'leetcode-cookie' }],
+  ['meticulous', { origin: 'https://app.meticulous.ai', endpoint: '/api/graphql' }],
+  ['medium', { origin: 'https://medium.com', endpoint: '/_/graphql', singleElementBatch: true }]
 ]);
 const credentialKey = /(?:token|authorization|cookie|session|secret|password|(?:api|access|private)[_-]?key|signature)/i;
-const cursorKeys = new Set(['nextpagetoken', 'pagetoken', 'cursor', 'next_cursor']);
+const cursorKeys = new Set(['nextpagetoken', 'pagetoken', 'page-token', 'cursor', 'next_cursor']);
 const bootstrapFixtures = new Map([
   ['https://chatgpt.com/api/auth/session', { accessToken: 'fixture-token' }],
   ['https://claude.ai/api/organizations', [{ uuid: 'fixture-organization' }]],
@@ -55,7 +64,8 @@ function sampleParam(name, property, variant, slot) {
   return reject('unsupported-parameter');
 }
 
-export function sampleReadArguments(params, { npmPackageName, emptyAsMissing, sampleStringArrays } = {}) {
+export function sampleReadArguments(params, { npmPackageName, circleciProjectSlug, emptyAsMissing,
+  sampleStringArrays, sampleBooleanCombinations, repeatQuery } = {}) {
   const names = Object.keys(params.properties);
   const sample = variant => Object.fromEntries(names.map((name, slot) => {
     const property = params.properties[name];
@@ -71,10 +81,14 @@ export function sampleReadArguments(params, { npmPackageName, emptyAsMissing, sa
   const requiredOnly = Object.fromEntries(Object.entries(variants[0]).filter(([name]) => required.has(name)));
   const escaped = sample(2);
   if (npmPackageName) escaped[npmPackageName] = '@fixture/escaped &é% package';
+  if (circleciProjectSlug) escaped.project_slug = 'gh/fixture/escaped &é% project';
   const empty = (emptyAsMissing || []).map(name => ({
     ...variants[0], [name]: params.properties[name]?.type === 'array' ? [] : ''
   }));
-  return [...variants, requiredOnly, escaped, ...empty];
+  const mixedBooleans = sampleBooleanCombinations ? names.filter(name => params.properties[name].type === 'boolean')
+    .map(name => ({ ...variants[0], [name]: false })) : [];
+  const repeated = (repeatQuery || []).map(name => ({ ...variants[0], [name]: [...variants[0][name], '', 'fixture &é/'] }));
+  return [...variants, requiredOnly, escaped, ...empty, ...mixedBooleans, ...repeated];
 }
 
 async function probeRequest(handler, args, origin) {
@@ -98,14 +112,15 @@ async function probeRequest(handler, args, origin) {
   return requests[0];
 }
 
-async function capture(handler, args, origin) {
+async function capture(handler, args, origin, { csrfSource, publicAppView, repeatQuery }) {
   const spec = await probeRequest(handler, args, origin);
-  if (!spec || spec.method !== 'GET' || spec.body != null || spec.followRedirects || spec.csrfSource
+  if (!spec || spec.method !== 'GET' || spec.body != null || spec.followRedirects || !isDeepStrictEqual(spec.csrfSource, csrfSource)
       || spec.authSource || spec._authNeed || !['none', 'same-origin-cookie'].includes(spec.authStrategy)
       || spec.credentials && spec.credentials !== (spec.authStrategy === 'none' ? 'omit' : 'include')
       || spec.origin !== origin || spec.extract && spec.extract !== '@') reject('unsupported-request');
   const url = new URL(spec.url, origin);
-  if (url.origin !== origin || url.protocol !== 'https:' || url.username || url.password || url.hash
+  const targetOrigin = publicAppView && origin === 'https://bsky.app' ? 'https://api.bsky.app' : origin;
+  if (url.origin !== targetOrigin || url.protocol !== 'https:' || url.username || url.password || url.hash
       || spec.query && Object.keys(spec.query).length) reject('unsupported-target');
   const headers = {};
   for (const [name, value] of Object.entries(spec.headers || {})) {
@@ -118,7 +133,9 @@ async function capture(handler, args, origin) {
     reject('requires-non-json-response-adapter');
   }
   const query = Object.fromEntries(url.searchParams);
-  if (Object.keys(query).length !== Array.from(url.searchParams).length) reject('repeated-query-key');
+  if (Object.keys(query).some(key => url.searchParams.getAll(key).length > 1 && !repeatQuery?.includes(key))) {
+    reject('repeated-query-key');
+  }
   if (Object.keys(query).some(name => credentialKey.test(name) && !cursorKeys.has(name.toLowerCase()))) {
     reject('credential-query-key');
   }
@@ -147,7 +164,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (handler.sideEffectClass !== 'read') reject('operation-is-not-a-read');
     if (handler.executionAvailable === false) reject('handler-unavailable');
     const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination,
-      emptyAsMissing, npmPackageName, omitEmptyQuery } = options;
+      emptyAsMissing, npmPackageName, circleciProjectSlug, omitEmptyQuery, csrf, publicAppView, repeatQuery } = options;
     const params = structuredClone(handler.params || { type: 'object', properties: {} });
     if (params.type !== 'object' || !params.properties) reject('unsupported-parameter-schema');
     params.additionalProperties = false;
@@ -158,7 +175,9 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     const required = new Set(params.required || []);
     const samples = sampleReadArguments(params, options);
     const args = samples.slice(0, 2);
-    const requests = await Promise.all(samples.map(input => capture(handler, input, origin)));
+    const csrfSource = csrfSources[csrf];
+    const transport = { csrfSource, publicAppView, repeatQuery };
+    const requests = await Promise.all(samples.map(input => capture(handler, input, origin, transport)));
     const [first, second, omitted] = requests;
 
     const used = new Set();
@@ -222,7 +241,11 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       extract
     };
     if (tenantFamily) recipe.tenantFamily = tenantFamily;
+    if (csrf) recipe.request.csrf = csrf;
     if (npmPackageName) recipe.request.npmPackageName = npmPackageName;
+    if (circleciProjectSlug) recipe.request.circleciProjectSlug = circleciProjectSlug;
+    if (publicAppView) recipe.request.publicAppView = publicAppView;
+    if (repeatQuery) recipe.request.repeatQuery = repeatQuery;
     if (omitEmptyQuery) {
       recipe.request.omitEmptyQuery = omitEmptyQuery;
       for (const key of omitEmptyQuery) {
@@ -230,7 +253,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
         if (!name || params.properties[name]?.type !== 'string') reject('invalid-empty-query-parameter');
         const sample = { ...args[0], [name]: '' };
         samples.push(sample);
-        requests.push(await capture(handler, sample, origin));
+        requests.push(await capture(handler, sample, origin, transport));
       }
     }
     if (emptyAsMissing) recipe.emptyAsMissing = emptyAsMissing;
@@ -244,7 +267,9 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     for (const [i, sample] of samples.entries()) {
       const bound = interpretRecipe(recipe, sample, { trustedProvenance: 'bundled', tabOrigin: origin });
       if (!bound.success) reject('invalid-recipe');
-      if (bound.spec.url !== requests[i].url.href) reject('request-parity');
+      const captured = requests[i].url;
+      const expectedUrl = publicAppView ? 'https://public.api.bsky.app' + captured.pathname + captured.search : captured.href;
+      if (bound.spec.url !== expectedUrl || !isDeepStrictEqual(bound.spec.csrfSource, csrfSource)) reject('request-parity');
     }
     return { slug, status: 'candidate', recipe };
   } catch (error) {
@@ -252,68 +277,96 @@ export async function compileReadCandidate(slug, handler, options = {}) {
   }
 }
 
-function bindGraphqlVariables(first, second, omitted, [arg1, arg2], params, used) {
+function bindGraphqlVariables(first, second, omitted, [arg1, arg2], params, used, explicitBindings) {
   return Object.fromEntries(Object.entries(first).map(([key, value]) => {
-    const matched = Object.keys(params.properties).filter(name => isDeepStrictEqual(arg1[name], value)
-      && isDeepStrictEqual(arg2[name], second?.[key]));
+    const explicit = explicitBindings?.[key];
+    const negate = explicit?.startsWith('!');
+    const matched = explicit ? [negate ? explicit.slice(1) : explicit] : Object.keys(params.properties)
+      .filter(name => isDeepStrictEqual(arg1[name], value) && isDeepStrictEqual(arg2[name], second?.[key]));
     if (matched.length === 0 && value && typeof value === 'object' && !Array.isArray(value)) {
-      return [key, bindGraphqlVariables(value, second?.[key], omitted?.[key], [arg1, arg2], params, used)];
+      return [key, bindGraphqlVariables(value, second?.[key], omitted?.[key], [arg1, arg2], params, used, explicitBindings)];
     }
     if (matched.length !== 1) reject('unsupported-graphql-variable');
     const [name] = matched;
+    if (!Object.hasOwn(params.properties, name) || negate && params.properties[name].type !== 'boolean') {
+      reject('invalid-graphql-variable-binding');
+    }
     const required = (params.required || []).includes(name);
     const optional = !required && !Object.hasOwn(omitted || {}, key);
-    if (!required && !optional) addDefault(params, name, String(omitted[key]));
+    if (!required && !optional) addDefault(params, name, String(negate ? !omitted[key] : omitted[key]));
     used.add(name);
-    return [key, '{{' + name + (optional ? '?' : '') + '}}'];
+    return [key, '{{' + (negate ? '!' : '') + name + (optional ? '?' : '') + '}}'];
   }));
 }
 
-export async function compileLeetCodeRead(slug, handler, options = {}) {
+export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
   try {
-    const origin = 'https://leetcode.com';
-    const endpoint = '/graphql/';
+    const transport = graphqlTransports.get(slug.split('.')[0]);
+    if (!transport) reject('unsupported-graphql-transport');
+    const { origin, endpoint, csrf, singleElementBatch } = transport;
     const contract = handler.queryContract;
-    const csrfSource = { from: 'cookie', selector: 'csrftoken', header: 'x-csrftoken' };
+    const csrfSource = csrfSources[csrf];
     const header = { Accept: 'application/json', 'Content-Type': 'application/json' };
     const operationName = /^query\s+([A-Za-z_][A-Za-z0-9_]*)\b/.exec(contract?.query)?.[1];
-    if (!slug.startsWith('leetcode.') || handler.sideEffectClass !== 'read' || handler.origin !== origin
-        || !operationName || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(contract.responseKey)) {
+    if (handler.sideEffectClass !== 'read' || handler.origin !== origin
+        || !operationName || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(contract.responseKey)
+        || singleElementBatch && !['object', 'id'].includes(contract.responseKind)) {
       reject('unsupported-graphql-contract');
     }
+    const requestHeaders = singleElementBatch ? { ...header, 'graphql-operation': operationName } : header;
     const params = structuredClone(handler.params);
     params.additionalProperties = false;
     const samples = sampleReadArguments(params, options);
     const payloads = await Promise.all(samples.map(async args => {
       const spec = await probeRequest(handler, args, origin);
-      const payload = JSON.parse(spec.body);
+      const body = JSON.parse(spec.body);
+      const payload = singleElementBatch ? body[0] : body;
+      const expected = { query: contract.query, variables: payload.variables };
+      const expectedBody = singleElementBatch ? [{ ...expected, operationName }] : expected;
       if (spec.url !== origin + endpoint || spec.origin !== origin || spec.method !== 'POST'
-          || spec.authStrategy !== 'same-origin-cookie' || spec.extract !== 'data'
+          || spec.authStrategy !== 'same-origin-cookie' || spec.extract !== (singleElementBatch ? '@' : 'data')
           || spec.followRedirects || spec.authSource || spec._authNeed || Object.keys(spec.query || {}).length
           || spec.credentials && spec.credentials !== 'include'
-          || !isDeepStrictEqual(spec.csrfSource, csrfSource) || !isDeepStrictEqual(spec.headers, header)
-          || !isDeepStrictEqual(payload, { query: contract.query, variables: payload.variables })) {
+          || !isDeepStrictEqual(spec.csrfSource, csrfSource) || !isDeepStrictEqual(spec.headers, requestHeaders)
+          || !isDeepStrictEqual(body, expectedBody)) {
         reject('unsupported-graphql-transport');
       }
       return payload.variables;
     }));
     const [first, second, omitted] = payloads;
     const used = new Set();
-    const variables = bindGraphqlVariables(first, second, omitted, samples, params, used);
-    if (Object.keys(params.properties).some(name => !used.has(name))) reject('unused-sampled-parameter');
+    const variables = bindGraphqlVariables(first, second, omitted, samples, params, used, options.variableBindings);
+    const unused = Object.keys(params.properties).filter(name => !used.has(name));
+    if (!isDeepStrictEqual(new Set(unused), new Set(options.ignoredArguments || []))) reject('unused-sampled-parameter');
     const dataShape = "type(@) == 'object' && type(error) != 'string' && type(message) != 'string'"
       + " && type(errors) != 'array' && contains(keys(@), '" + contract.responseKey + "')";
+    const responseGuard = contract.requiresSignedIn ? ' && userStatus.isSignedIn == `true`'
+      : contract.responseKind === 'signed-in-user' ? " && authInfo.isSignedIn == `true` && type(authInfo.user) == 'object'"
+      : ['object', 'array'].includes(contract.responseKind) ? " && type(" + contract.responseKey + ") == '" + contract.responseKind + "'"
+      : '';
     const recipe = {
       schemaVersion: 3, id: slug, origin, endpoint, method: 'POST', authStrategy: 'same-origin-cookie', params,
-      request: { header, csrf: 'leetcode-cookie', graphql: { operationName, query: contract.query, variables } },
+      request: { header, ...(csrf ? { csrf } : {}), graphql: {
+        operationName, query: contract.query, variables, ...(singleElementBatch ? { singleElementBatch: true } : {})
+      } },
       extract: 'data',
-      responseShape: 'data | (' + dataShape + (contract.requiresSignedIn ? ' && userStatus.isSignedIn == `true`' : '') + ')'
+      responseShape: 'data | (' + dataShape + responseGuard + ')'
     };
+    if (singleElementBatch) {
+      const envelope = "((type(@) == 'array' && [[0]] || [@]) | [0])";
+      const key = 'data.' + contract.responseKey;
+      const idGuard = contract.responseKind === 'id' ? " && type(" + key + ".id) == 'string' && length(" + key + '.id) > `0`' : '';
+      recipe.extract = envelope + ' | data';
+      recipe.responseShape = envelope + " | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`)"
+        + " && type(data) == 'object' && type(" + key + ") == 'object'" + idGuard + ')';
+    }
     if (options.emptyAsMissing) recipe.emptyAsMissing = options.emptyAsMissing;
     for (const [index, args] of samples.entries()) {
       const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      const expected = { operationName, query: contract.query, variables: payloads[index] };
       if (!bound.success || bound.spec.url !== origin + endpoint || !isDeepStrictEqual(bound.spec.csrfSource, csrfSource)
-          || !isDeepStrictEqual(JSON.parse(bound.spec.body), { operationName, query: contract.query, variables: payloads[index] })) {
+          || !isDeepStrictEqual(bound.spec.headers, requestHeaders)
+          || !isDeepStrictEqual(JSON.parse(bound.spec.body), singleElementBatch ? [expected] : expected)) {
         reject('graphql-request-parity');
       }
     }
@@ -362,6 +415,29 @@ export async function compilePageReadCandidate(slug, handler) {
   }
 }
 
+async function readUnavailableReason(handler) {
+  let attemptedTransport = false;
+  const forbidTransport = async () => {
+    attemptedTransport = true;
+    reject('unavailable-handler-requested-transport');
+  };
+  try {
+    const result = await handler.handle({}, {
+      origin: handler.origin,
+      executeBoundSpec: forbidTransport,
+      executeBoundPageRead: forbidTransport
+    });
+    const reason = result?.reason || result?.code;
+    if (!attemptedTransport && result?.success === false && typeof reason === 'string'
+        && /^[A-Za-z][A-Za-z0-9_-]{0,95}$/.test(reason)) {
+      return reason;
+    }
+  } catch (_error) {
+    return null;
+  }
+  return null;
+}
+
 export async function compileCatalogReads(slugs = []) {
   const entries = new Map();
   for (const file of readdirSync(new URL('catalog/handlers/', root)).sort()) {
@@ -375,8 +451,10 @@ export async function compileCatalogReads(slugs = []) {
   const results = [];
   for (const slug of slugs.length ? slugs : Array.from(entries.keys()).sort()) {
     const handler = entries.get(slug);
-    results.push(handler ? await compileReadCandidate(slug, handler)
-      : { slug, status: 'unsupported', reason: 'unknown-read-operation' });
+    const result = handler ? await compileReadCandidate(slug, handler)
+      : { slug, status: 'unsupported', reason: 'unknown-read-operation' };
+    if (result.reason === 'handler-unavailable') result.unavailableReason = await readUnavailableReason(handler);
+    results.push(result);
   }
   return results;
 }

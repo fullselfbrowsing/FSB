@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 3,
+  "id": "meticulous.get_test_run_pr_description",
+  "origin": "https://app.meticulous.ai",
+  "endpoint": "/api/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "test_run_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Test run ID"
+      }
+    },
+    "required": [
+      "test_run_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "GetTestRunPullRequestDescription",
+      "query": "query GetTestRunPullRequestDescription($testRunId: String!) { testRun(id: $testRunId) { id pullRequest { id prDescription } } }",
+      "variables": {
+        "testRunId": "{{test_run_id}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'testRun') && type(testRun) == 'object')"
+}

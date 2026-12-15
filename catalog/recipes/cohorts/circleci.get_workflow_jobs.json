@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "circleci.get_workflow_jobs",
+  "origin": "https://app.circleci.com",
+  "endpoint": "/api/v2/workflow/{{workflow_id}}/job",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workflow_id": {
+        "type": "string"
+      },
+      "page_token": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "workflow_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "page-token": "{{page_token?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
+}

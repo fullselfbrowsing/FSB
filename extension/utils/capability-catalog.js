@@ -114,17 +114,24 @@
     var request = recipe.request;
     var graphql = request && request.graphql;
     if (!graphql || request.body || request.query) { return false; }
-    if (recipe.origin === 'https://leetcode.com' && recipe.id.startsWith('leetcode.')) {
+    var leetCode = recipe.origin === 'https://leetcode.com' && recipe.id.startsWith('leetcode.')
+      && recipe.endpoint === '/graphql/' && request.csrf === 'leetcode-cookie';
+    var meticulous = recipe.origin === 'https://app.meticulous.ai' && recipe.id.startsWith('meticulous.')
+      && recipe.endpoint === '/api/graphql' && !request.csrf;
+    var medium = recipe.origin === 'https://medium.com' && recipe.id.startsWith('medium.')
+      && recipe.endpoint === '/_/graphql' && !request.csrf && graphql.singleElementBatch === true;
+    if (medium || leetCode || meticulous) {
       var entry = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) ? REGISTRY[recipe.id] : null;
       var contract = entry && entry.handler && entry.handler.queryContract;
       var namedQuery = contract && /^query\s+([A-Za-z_][A-Za-z0-9_]*)\b/.exec(contract.query);
       return !!contract && entry.handler.sideEffectClass === 'read' && graphql.query === contract.query
-        && recipe.endpoint === '/graphql/' && request.csrf === 'leetcode-cookie'
         && !!namedQuery && graphql.operationName === namedQuery[1]
-        && recipe.extract === 'data' && typeof recipe.responseShape === 'string' && recipe.responseShape.length > 0;
+        && !!graphql.singleElementBatch === medium
+        && (medium || recipe.extract === 'data') && typeof recipe.responseShape === 'string' && recipe.responseShape.length > 0;
     }
     return recipe.id === 'newrelic.get_organization' && recipe.origin === 'https://one.newrelic.com'
       && recipe.endpoint === '/graphql' && !request.csrf
+      && !graphql.singleElementBatch
       && graphql.operationName === 'NewRelicOrganization'
       && graphql.query === 'query NewRelicOrganization { actor { organization { id name } } }'
       && (!graphql.variables || Object.keys(graphql.variables).length === 0);

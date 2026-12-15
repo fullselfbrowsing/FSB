@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 3,
+  "id": "meticulous.get_test_run",
+  "origin": "https://app.meticulous.ai",
+  "endpoint": "/api/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "test_run_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Test run ID"
+      }
+    },
+    "required": [
+      "test_run_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "GetTestRun",
+      "query": "query GetTestRun($testRunId: String!) { testRun(id: $testRunId) { id commitSha executionSha meticulousSha status createdAt updatedAt project { id name organization { id name } } configData { testCases arguments environment { ci cloudReplay trigger } } stats { totalScreenshots totalSessions totalSessionsReplayed sessionsSkipped screenshotsSkipped } describeTested pullRequest { id approvalState createdAt updatedAt latestTestRunId } labelActions { id replayDiffId screenshotFileName label data createdAt } } }",
+      "variables": {
+        "testRunId": "{{test_run_id}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'testRun') && type(testRun) == 'object')"
+}

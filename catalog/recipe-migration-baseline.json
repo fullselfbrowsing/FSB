@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "sourceCommit": "bfffd0a08",
-  "minimumPercent": 80,
+  "minimumPercent": 100,
   "slugDigest": "6f857e47882107f7afbc8d2338fbc1a2de70c45786f3d752e40fdbafadff44aa",
   "operations": [
     "airbnb.get_current_user",

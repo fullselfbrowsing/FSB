@@ -109,15 +109,15 @@
   }
 
   function hasObjectKey(key) {
-    return function(data) {
+    return Object.assign(function(data) {
       return isPlainObject(data[key]);
-    };
+    }, { responseKind: 'object' });
   }
 
   function objectKeyHasId(key) {
-    return function(data) {
+    return Object.assign(function(data) {
       return isPlainObject(data[key]) && typeof data[key].id === 'string' && data[key].id.length > 0;
-    };
+    }, { responseKind: 'id' });
   }
 
   function hasOwnKey(key) {
@@ -177,6 +177,7 @@
       origin: MEDIUM_ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      queryContract: Object.freeze({ query: query, responseKey: expectedKey, responseKind: guard === viewerHasId ? 'id' : guard && guard.responseKind }),
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'medium-execute-bound-spec-unavailable');

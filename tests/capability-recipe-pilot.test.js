@@ -30,6 +30,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
   const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location, document: globalThis.document };
   globalThis.location = { origin };
   if (recipe.request.csrf === 'leetcode-cookie') globalThis.document = { cookie: 'csrftoken=fixture-csrf' };
+  if (recipe.request.csrf === 'retool-cookie') globalThis.document = { cookie: 'xsrfToken=fixture-csrf' };
   globalThis.fetch = async (url, init) => {
     const { method, headers, credentials, body, redirect, mode } = init;
     const normalized = Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]));
@@ -65,25 +66,34 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     assert.deepEqual(worlds, ['MAIN', 'ISOLATED']);
     assert.equal(requests.length, 2);
     const [previous, current] = requests;
-    assert.equal(current.mode, 'same-origin');
-    assert.equal(current.credentials, 'include');
-    assert.equal(new URL(current.url).origin, origin);
-    if (recipe.request.csrf === 'leetcode-cookie') {
+    const targetOrigin = recipe.request.publicAppView ? 'https://public.api.bsky.app' : origin;
+    const mode = recipe.request.publicAppView ? 'cors' : 'same-origin';
+    assert.equal(current.mode, mode);
+    assert.equal(current.credentials, recipe.authStrategy === 'none' ? 'omit' : 'include');
+    assert.equal(new URL(current.url).origin, targetOrigin);
+    if (recipe.request.graphql?.singleElementBatch) {
+      assert.deepEqual(JSON.parse(current.body), JSON.parse(previous.body));
+      assert.equal(current.headers['graphql-operation'], recipe.request.graphql.operationName);
+    } else if (recipe.request.graphql && recipe.responseShape) {
       const { operationName, ...payload } = JSON.parse(current.body);
       assert.equal(operationName, recipe.request.graphql.operationName);
       assert.deepEqual(payload, JSON.parse(previous.body));
-      assert.equal(current.headers['x-csrftoken'], 'fixture-csrf');
     }
+    if (recipe.request.csrf === 'leetcode-cookie') assert.equal(current.headers['x-csrftoken'], 'fixture-csrf');
+    if (recipe.request.csrf === 'retool-cookie') assert.equal(current.headers['x-xsrf-token'], 'fixture-csrf');
+    const oldUrl = new URL(previous.url);
+    if (recipe.request.publicAppView) assert.equal(oldUrl.origin, 'https://api.bsky.app');
+    const expectedUrl = recipe.request.publicAppView ? targetOrigin + oldUrl.pathname + oldUrl.search : previous.url;
     assert.deepEqual(current, {
-      ...previous, mode: 'same-origin',
-      body: recipe.request.csrf === 'leetcode-cookie' ? current.body : previous.body
+      ...previous, url: expectedUrl, mode,
+      body: recipe.request.graphql && recipe.responseShape ? current.body : previous.body
     });
 
     const verdict = classifyRecipeBroken(migrated, recipe);
     assert.equal(!verdict.code, legacy.success, recipe.id + ' response parity for ' + JSON.stringify(payload)
       + ' (' + (legacy.reason || legacy.code || 'legacy success') + ', ' + (verdict.code || 'recipe success') + ')');
     if (legacy.success) {
-      if (Object.hasOwn(legacy, 'finalUrl')) assert.equal(migrated.finalUrl, legacy.finalUrl);
+      if (Object.hasOwn(legacy, 'finalUrl')) assert.equal(migrated.finalUrl, expectedUrl);
       if (Object.hasOwn(legacy, 'status')) assert.equal(migrated.status, legacy.status);
       assert.deepEqual(migrated.data, legacy.data);
     }
@@ -249,14 +259,14 @@ test('npm recipes scope package segments and preserve a blank page-one search', 
   assert.equal(interpretRecipe(unrelated, { name: 'fixture' }, { ...options, tabOrigin: unrelated.origin }).success, false);
 });
 
-test('LeetCode recipes preserve named query variables, defaults, and response shapes', async () => {
-  const { sampleReadArguments, compileLeetCodeRead } = await compiler;
-  const { leetCodeCohortCases } = await cohortGuide;
+test('reviewed GraphQL recipes preserve named query variables, defaults, and response shapes', async () => {
+  const { sampleReadArguments, compileGraphqlReadCandidate } = await compiler;
+  const { leetCodeCohortCases, meticulousCohortCases, mediumCohortCases } = await cohortGuide;
   const operations = new Set(require('../catalog/recipe-migration.json').cohorts.flatMap(cohort => cohort.operations));
-  for (const { slug, handler, payloads, options } of leetCodeCohortCases()) {
+  for (const { slug, handler, payloads, options } of [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases()]) {
     assert.ok(operations.has(slug), slug);
     const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
-    const compiled = await compileLeetCodeRead(slug, handler, options);
+    const compiled = await compileGraphqlReadCandidate(slug, handler, options);
     assert.deepEqual(compiled.recipe, recipe, slug);
     for (const args of sampleReadArguments(handler.params, options)) {
       for (const payload of payloads) {
@@ -302,6 +312,96 @@ test('the packaged LeetCode cohort approves only the handler query on its own or
     assert.equal(catalog.isReviewedPostRead({ ...entry.recipe, origin: 'https://fixture.example' }), false);
     modified.request.graphql.query = entry.recipe.request.graphql.query;
     delete modified.request.csrf;
+    assert.equal(catalog.isReviewedPostRead(modified), false);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Retool binds the active tenant and keeps cookie credentials on that origin', async () => {
+  await compiler;
+  const recipe = require('../catalog/recipes/cohorts/retool.get_current_user.json');
+  const handler = require('../catalog/handlers/retool.js')[recipe.id];
+  const tenant = 'https://fixture-team.retool.com';
+  const out = await replayPair(recipe, handler, {}, { user: { name: 'Fixture' } }, tenant);
+  assert.equal(out.request.url, tenant + '/api/user');
+  assert.equal(out.request.headers['x-xsrf-token'], 'fixture-csrf');
+  for (const tabOrigin of ['https://retool.com.fixture.example', 'https://fixture.dev.retool.com', 'https://fixture.retool.com:444']) {
+    const bound = interpretRecipe(recipe, {}, { trustedProvenance: 'bundled', tabOrigin });
+    assert.equal(bound.code, 'RECIPE_ORIGIN_MISMATCH', tabOrigin);
+  }
+});
+
+test('the packaged Meticulous read inverts the existing test-case flag through the capability router', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  require('../catalog/handlers/meticulous.js');
+  catalog.seedHeadHandlers();
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    const origin = 'https://app.meticulous.ai';
+    const entry = catalog.resolve('meticulous.get_test_run_test_cases', origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(entry.postRead, true);
+    const { invoke } = require('../extension/utils/capability-router.js');
+    for (const include_passes of [true, false, undefined]) {
+      const args = { test_run_id: 'fixture-run', ...(include_passes === undefined ? {} : { include_passes }) };
+      const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, args,
+        { data: { testRun: { testCaseResults: [] } } }, origin, { invoke });
+      assert.equal(migrated.tier, 'T1b');
+      assert.equal(JSON.parse(request.body).variables.excludePasses, !include_passes);
+    }
+    const changed = structuredClone(entry.recipe);
+    changed.request.graphql.operationName = 'Other';
+    assert.equal(catalog.isReviewedPostRead(changed), false);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('CircleCI keeps project path segments and consumes the next-page token', async () => {
+  const recipe = require('../catalog/recipes/cohorts/circleci.get_workflow_runs.json');
+  const handler = require('../catalog/handlers/circleci.js')[recipe.id];
+  const args = { project_slug: 'gh/fixture/team-project', workflow_name: 'build and test' };
+  const first = await replayPair(recipe, handler, args, { items: [{ id: 'first' }], next_page_token: 'second+page/=' });
+  assert.equal(new URL(first.request.url).pathname, '/api/v2/insights/gh/fixture/team-project/workflows/build%20and%20test');
+  const second = await replayPair(recipe, handler, { ...args, page_token: first.migrated.data.next_page_token },
+    { items: [{ id: 'second' }], next_page_token: null });
+  assert.equal(new URL(second.request.url).searchParams.get('page-token'), 'second+page/=');
+});
+
+test('Bluesky batches public profile reads without carrying session credentials', async () => {
+  const recipe = require('../catalog/recipes/cohorts/bsky.get_user_profiles.json');
+  const handler = require('../catalog/handlers/bsky.js')[recipe.id];
+  const actors = ['did:plc:fixture-user', '', 'another.example'];
+  const { request } = await replayPair(recipe, handler, { actors }, { profiles: [] });
+  assert.deepEqual(new URL(request.url).searchParams.getAll('actors'), [actors[0], actors[2]]);
+  assert.equal(request.credentials, 'omit');
+  const altered = { ...recipe, authStrategy: 'same-origin-cookie' };
+  assert.equal(interpretRecipe(altered, { actors }, { trustedProvenance: 'bundled', tabOrigin: recipe.origin }).success, false);
+});
+
+test('the packaged Medium read sends one named query through the capability router', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  require('../catalog/handlers/medium.js');
+  catalog.seedHeadHandlers();
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    const origin = 'https://medium.com';
+    const entry = catalog.resolve('medium.get_post', origin);
+    assert.equal(entry.postRead, true);
+    const { invoke } = require('../extension/utils/capability-router.js');
+    const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, { post_id: 'fixture-post' },
+      [{ data: { post: { id: 'fixture-post' } } }], origin, { invoke });
+    assert.equal(migrated.tier, 'T1b');
+    assert.equal(JSON.parse(request.body).length, 1);
+    const modified = structuredClone(entry.recipe);
+    delete modified.request.graphql.singleElementBatch;
     assert.equal(catalog.isReviewedPostRead(modified), false);
   } finally {
     if (previous === undefined) delete globalThis.FsbRecipeIndex;

@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.4.0
 milestone_name: Verified App APIs
 status: verifying
-last_updated: "2026-12-15T20:51:47Z"
+last_updated: "2026-12-15T21:17:08Z"
 last_activity: 2026-12-15
 progress:
   total_phases: 8
@@ -30,9 +30,9 @@ progress:
 Phase: 79 of 79 — Handler retirement and final coverage audit
 Plan: 79-01
 Status: Offline migration and coverage audit in progress. Browser tests deferred by request.
-Last activity: 2026-12-15 — Added npm, LeetCode, Figma, and Claude recipe cohorts
+Last activity: 2026-12-15 — Raised the migration target to all 1,166 baseline reads and added 99 reviewed recipes
 
-The migration audit reports 357 fixture-parity routes among 1,166 baseline reads, with 576 more needed to reach 933. It identifies 57 request candidates needing contract review and 706 reads needing a different binding. Final live evidence and retirement remain open.
+The migration audit reports 456 fixture-parity routes among 1,166 baseline reads, with 710 more needed for full coverage. It identifies 59 request candidates needing contract review, 605 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
 
 ## Milestone Continuity
 
@@ -423,7 +423,7 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 ## Session Continuity
 
 Last session: 2026-12-11
-Stopped at: Phase 79 audit with 357 reads migrated and the final browser pass deferred
+Stopped at: Phase 79 audit with 456 reads migrated toward full coverage and the final browser pass deferred
 Resume file: None
 
 ## Next Actions

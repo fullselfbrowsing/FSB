@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { compileLeetCodeRead, compilePageReadCandidate, compileReadCandidate } from './capability-recipe-compile.mjs';
+import { compileGraphqlReadCandidate, compilePageReadCandidate, compileReadCandidate } from './capability-recipe-compile.mjs';
 
 const require = createRequire(import.meta.url);
 const output = new URL('../catalog/recipes/cohorts/', import.meta.url);
@@ -17,6 +17,28 @@ const objectFixture = { id: 'fixture-1', name: 'Fixture' };
 const list = { predicate: array, payloads: [arrayFixture, []] };
 const item = { predicate: object, payloads: [objectFixture] };
 const isObject = 'type(@) == \'object\'';
+const terraformItem = { predicate: envelope + " && type(data) == 'object'", payloads: [{ data: objectFixture }] };
+const terraformList = arrayField(envelope, 'data');
+const retoolObject = envelope + " && type(error) != 'object' && type(statusCode) != 'number'";
+const retoolItem = { predicate: retoolObject, payloads: [objectFixture] };
+
+function retoolObjectField(key) {
+  return { predicate: retoolObject + " && type(" + key + ") == 'object'", payloads: [{ [key]: objectFixture }] };
+}
+
+function retoolArrays(...keys) {
+  return {
+    predicate: retoolObject + ' && (' + keys.map(key => "type(" + key + ") == 'array'").join(' || ') + ')',
+    payloads: keys.flatMap(key => [{ [key]: arrayFixture }, { [key]: [] }])
+  };
+}
+
+function retoolOptionalArrays(...keys) {
+  return {
+    predicate: retoolObject + keys.map(key => " && (!contains(keys(@), '" + key + "') || type(" + key + ") == 'array')").join(''),
+    payloads: [{}, ...keys.map(key => ({ [key]: arrayFixture }))]
+  };
+}
 
 function knownKeys(keys) {
   return '(' + keys.map(key => "contains(keys(@), '" + key + "')").join(' || ') + ')';
@@ -53,6 +75,8 @@ const bitbucketWorkspaces = {
   ]
 };
 const circleItem = objectWith(object, ['id', 'login', 'slug']);
+const circleItems = arrayField(object, 'items');
+const bskyObject = envelope + " && type(error) != 'object' && type(error) != 'array'";
 const vercelObject = object + " && type(error) != 'object' && type(error) != 'array'";
 
 const zendeskObject = envelope + " && type(detail) != 'object'";
@@ -251,6 +275,76 @@ function wikiList(key) {
 }
 
 const groups = {
+  bsky: {
+    get_author_feed: arrayField(bskyObject, 'feed'),
+    get_feed: arrayField(bskyObject, 'feed'),
+    get_followers: arrayField(bskyObject, 'followers'),
+    get_follows: arrayField(bskyObject, 'follows'),
+    get_list_feed: arrayField(bskyObject, 'feed'),
+    get_post_thread: {
+      predicate: bskyObject + " && (type(thread) == 'object' || type(thread) == 'array')",
+      payloads: [{ thread: { post: objectFixture } }]
+    },
+    get_posts: { ...arrayField(bskyObject, 'posts'), repeatQuery: ['uris'] },
+    get_user_profile: {
+      predicate: bskyObject + " && (type(did) == 'string' || type(handle) == 'string')",
+      payloads: [{ did: 'did:plc:fixture-user', handle: 'fixture.example' }]
+    },
+    get_user_profiles: { ...arrayField(bskyObject, 'profiles'), repeatQuery: ['actors'] },
+    search_users: arrayField(bskyObject, 'actors'),
+    search_users_typeahead: arrayField(bskyObject, 'actors')
+  },
+  retool: {
+    get_app: retoolObjectField('page'),
+    get_app_state: {
+      predicate: retoolObject + " && type(page.data.appState) == 'string'",
+      payloads: [{ page: { data: { appState: '[]' } } }]
+    },
+    get_current_user: retoolObjectField('user'),
+    get_organization: retoolObjectField('org'),
+    get_source_control_settings: retoolObjectField('settings'),
+    get_workflow: { ...retoolItem, emptyAsMissing: ['branch_name'] },
+    get_workflow_releases: list,
+    get_workflow_run: retoolItem,
+    get_workflow_run_count: retoolObjectField('workflowRunsCountByWorkflow'),
+    get_workflow_run_log: retoolOptionalArrays('logs'),
+    get_workflows_config: retoolItem,
+    list_agents: retoolArrays('agents'),
+    list_app_tags: retoolArrays('tags'),
+    list_apps: retoolArrays('pages', 'folders'),
+    list_branches: retoolArrays('branches'),
+    list_environments: retoolArrays('environments'),
+    list_experiments: retoolItem,
+    list_grids: list,
+    list_page_names: retoolArrays('pageNames'),
+    list_page_saves: retoolArrays('saves'),
+    list_playground_queries: retoolArrays('userQueries', 'orgQueries'),
+    list_resources: retoolArrays('resources'),
+    list_user_spaces: retoolArrays('userSpaces'),
+    list_workflow_triggers: retoolOptionalArrays('deployedTriggers', 'latestSavedTriggers'),
+    list_workflows: retoolArrays('workflowsMetadata', 'workflowFolders')
+  },
+  terraform: {
+    get_apply: terraformItem,
+    get_current_state_version: terraformItem,
+    get_current_user: terraformItem,
+    get_organization: terraformItem,
+    get_plan: terraformItem,
+    get_project: terraformItem,
+    get_run: terraformItem,
+    get_team: terraformItem,
+    get_variable_set: terraformItem,
+    get_workspace: terraformItem,
+    list_organization_members: terraformList,
+    list_organizations: terraformList,
+    list_projects: terraformList,
+    list_runs: terraformList,
+    list_team_access: terraformList,
+    list_teams: terraformList,
+    list_variable_sets: terraformList,
+    list_workspace_variables: terraformList,
+    list_workspaces: terraformList
+  },
   claude: {
     list_organizations: {
       responseShape: array,
@@ -395,9 +489,20 @@ const groups = {
   circleci: {
     get_context: circleItem,
     get_current_user: circleItem,
+    get_flaky_tests: { ...item, circleciProjectSlug: true },
     get_pipeline: circleItem,
     get_pipeline_config: item,
-    get_workflow: circleItem
+    get_pipeline_workflows: circleItems,
+    get_project: { ...circleItem, circleciProjectSlug: true },
+    get_project_workflow_metrics: { ...circleItems, circleciProjectSlug: true },
+    get_workflow: circleItem,
+    get_workflow_job_metrics: { ...circleItems, circleciProjectSlug: true },
+    get_workflow_jobs: circleItems,
+    get_workflow_runs: { ...circleItems, circleciProjectSlug: true },
+    list_context_env_vars: circleItems,
+    list_contexts: circleItems,
+    list_env_vars: { ...circleItems, circleciProjectSlug: true },
+    list_schedules: { ...circleItems, circleciProjectSlug: true }
   },
   datadog: {
     get_current_user: ddData,
@@ -575,7 +680,9 @@ const groups = {
 export function cohortCases() {
   return Object.entries(groups).flatMap(([app, operations]) => {
     const handlers = require('../catalog/handlers/' + app + '.js');
-    const tenantFamily = { jira: 'atlassian.net', confluence: 'atlassian.net', sentry: 'sentry.io', zendesk: 'zendesk.com' }[app];
+    const tenantFamily = {
+      jira: 'atlassian.net', confluence: 'atlassian.net', retool: 'retool.com', sentry: 'sentry.io', zendesk: 'zendesk.com'
+    }[app];
     return Object.entries(operations).map(([action, contract]) => {
       const slug = app + '.' + action;
       return {
@@ -587,11 +694,16 @@ export function cohortCases() {
         options: {
           expectedShape: contract.predicate ? '(' + contract.predicate + ') || `null`' : undefined,
           responseShape: contract.responseShape,
-          emptyAsMissing: contract.emptyAsMissing,
+          emptyAsMissing: app === 'bsky' && handlers[slug].params.properties.cursor ? ['cursor'] : contract.emptyAsMissing,
           npmPackageName: contract.npmPackageName,
+          circleciProjectSlug: contract.circleciProjectSlug,
+          publicAppView: app === 'bsky' ? true : undefined,
+          repeatQuery: contract.repeatQuery,
+          sampleStringArrays: !!contract.repeatQuery,
           omitEmptyQuery: contract.omitEmptyQuery,
           extract: contract.extract,
           pagination: contract.pagination,
+          csrf: app === 'retool' ? 'retool-cookie' : undefined,
           tenantFamily
         }
       };
@@ -640,6 +752,35 @@ export function leetCodeCohortCases() {
   });
 }
 
+export function meticulousCohortCases() {
+  const handlers = require('../catalog/handlers/meticulous.js');
+  const options = {
+    'meticulous.get_test_run_diffs': { ignoredArguments: ['only_with_screenshot_diffs'] },
+    'meticulous.get_test_run_coverage': { ignoredArguments: ['category', 'route_filter', 'limit'] },
+    'meticulous.get_test_run_test_cases': { variableBindings: { excludePasses: '!include_passes' } },
+    'meticulous.search_sessions': { variableBindings: {
+      includeEmptySessions: 'include_empty_sessions', includeAutomatedSessions: 'include_automated_sessions'
+    }, sampleBooleanCombinations: true }
+  };
+  return Object.entries(handlers).filter(([, handler]) => handler.queryContract).map(([slug, handler]) => {
+    const { responseKey, responseKind } = handler.queryContract;
+    const payloads = responseKind === 'array'
+      ? [{ data: { [responseKey]: arrayFixture } }, { data: { [responseKey]: [] } }]
+      : [{ data: { [responseKey]: responseKind === 'signed-in-user' ? { isSignedIn: true, user: objectFixture } : objectFixture } }];
+    return { slug, handler, payloads, options: options[slug] || {} };
+  });
+}
+
+export function mediumCohortCases() {
+  const handlers = require('../catalog/handlers/medium.js');
+  return Object.entries(handlers).filter(([, handler]) => handler.queryContract).map(([slug, handler]) => {
+    const { responseKey } = handler.queryContract;
+    const envelope = { data: { [responseKey]: objectFixture } };
+    const options = slug === 'medium.get_post_responses' ? { emptyAsMissing: ['cursor'] } : {};
+    return { slug, handler, payloads: [envelope, [{ ...envelope, errors: [] }]], options };
+  });
+}
+
 export function pageReadCohortCases() {
   const apps = {
     airbnb: ['get_listing_from_page', 'get_search_results'],
@@ -672,7 +813,7 @@ function writeOrCheck(slug, recipe, write) {
 async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
   const requests = cohortCases();
-  const graphql = leetCodeCohortCases();
+  const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases()];
   const pageReads = pageReadCohortCases();
   for (const item of requests) {
     const { slug, status, recipe, reason } = await compileReadCandidate(item.slug, item.handler, item.options);
@@ -680,7 +821,7 @@ async function main(write) {
     writeOrCheck(slug, recipe, write);
   }
   for (const item of graphql) {
-    const { slug, status, recipe, reason } = await compileLeetCodeRead(item.slug, item.handler, item.options);
+    const { slug, status, recipe, reason } = await compileGraphqlReadCandidate(item.slug, item.handler, item.options);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }

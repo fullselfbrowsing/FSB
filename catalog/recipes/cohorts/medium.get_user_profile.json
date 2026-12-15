@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "medium.get_user_profile",
+  "origin": "https://medium.com",
+  "endpoint": "/_/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Medium username without @"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "username"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "UserByUsername",
+      "query": "query UserByUsername($username: ID!) { userResult(username: $username) { ... on User { id name username bio imageId mediumMemberAt twitterScreenName membership { tier id } viewerEdge { id createdAt } socialStats { followerCount followingCount } } } }",
+      "variables": {
+        "username": "{{username}}"
+      },
+      "singleElementBatch": true
+    }
+  },
+  "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+  "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.userResult) == 'object' && type(data.userResult.id) == 'string' && length(data.userResult.id) > `0`)"
+}

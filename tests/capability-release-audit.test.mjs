@@ -11,6 +11,7 @@ import {
   applyDescriptorOverride, readDescriptorOverrides, validateDescriptorOverrides, verifyDescriptorOverrides
 } from '../scripts/lib/capability-catalog-overrides.mjs';
 import { buildMigrationAudit } from '../scripts/report-capability-migration-audit.mjs';
+import { compileCatalogReads } from '../scripts/capability-recipe-compile.mjs';
 import { summarizeSmoke } from '../scripts/summarize-capability-smoke.mjs';
 import { checkCatalogConformance, verifyRecipeContracts } from '../scripts/verify-capability-conformance.mjs';
 
@@ -35,7 +36,17 @@ test('each bundled migration contract and the pinned baseline match the tracked 
   assert.ok(overrides > 0);
   const baseline = readJson('catalog/recipe-migration-baseline.json');
   assert.equal(baseline.operations.length, 1166);
-  assert.equal(Math.ceil(baseline.operations.length * baseline.minimumPercent / 100), 933);
+  // The full-coverage milestone keeps the original operation inventory.
+  assert.equal(baseline.minimumPercent, 100);
+});
+
+test('the compiler reports dispositions for retired and unconfirmed reads without executing requests', async () => {
+  const results = await compileCatalogReads(['cloudflare.list_firewall_rules', 'clickup.get_current_user', 'etsy.get_listing']);
+  assert.deepEqual(results.map(result => [result.status, result.reason, result.unavailableReason]), [
+    ['unsupported', 'handler-unavailable', 'RECIPE_ENDPOINT_RETIRED'],
+    ['unsupported', 'handler-unavailable', 'clickup-session-auth-unsupported'],
+    ['unsupported', 'handler-unavailable', 'etsy-read-transport-unconfirmed']
+  ]);
 });
 
 test('offline conformance detects vendor endpoint, query-name, and GraphQL changes', () => {

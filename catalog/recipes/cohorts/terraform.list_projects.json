@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 3,
+  "id": "terraform.list_projects",
+  "origin": "https://app.terraform.io",
+  "endpoint": "/api/v2/organizations/{{organization}}/projects",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "organization": {
+        "type": "string"
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "default": 1
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 20
+      }
+    },
+    "required": [
+      "organization"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "page[number]": "{{page}}",
+      "page[size]": "{{page_size}}"
+    },
+    "header": {
+      "Accept": "application/vnd.api+json",
+      "Content-Type": "application/vnd.api+json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+}

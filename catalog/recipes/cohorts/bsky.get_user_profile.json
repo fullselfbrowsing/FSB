@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "bsky.get_user_profile",
+  "origin": "https://bsky.app",
+  "endpoint": "/xrpc/app.bsky.actor.getProfile",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "actor": {
+        "type": "string",
+        "minLength": 1,
+        "description": "DID or handle of the user"
+      }
+    },
+    "required": [
+      "actor"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "actor": "{{actor}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "publicAppView": true
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(did) == 'string' || type(handle) == 'string')) || `null`"
+}

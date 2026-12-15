@@ -91,7 +91,7 @@ Make direct reads reliable enough to advertise from evidence. Build the recipe p
 **Depends on**: Phase 78
 **Requirements**: DONE-01, DONE-02
 **Success Criteria**:
-1. At least 80% of the eligible call-making read baseline routes to recipes with parity. Each retired handler has a verified replacement, and unmatched handlers have an explicit disposition.
+1. All 1,166 operations in the pinned call-making read baseline route to recipes with parity. Each retired handler has a verified replacement, and unmatched handlers have an explicit disposition.
 2. The full catalog has a dated browser or observed outcome for eligible apps and an explicit reason where access or policy prevents verification. Repeated smoke runs on separate dates show which operations are stable and which need follow-up.
 
 ## Progress
@@ -101,10 +101,10 @@ Make direct reads reliable enough to advertise from evidence. Build the recipe p
 | 72. Chrome smoke and hotfix evidence | 3/3 | Complete |
 | 73. Recipe runtime and typed outcomes | 3/3 | Complete |
 | 74. Compiler parity and two-read pilot | 2/2 | Signed-in pilot deferred |
-| 75. Catalog migration and P0 repairs | 1/1 | 357 read recipes across 35 cohorts, audit follow-up and final live checks open |
+| 75. Catalog migration and P0 repairs | 1/1 | 456 read recipes across 40 cohorts, audit follow-up and final live checks open |
 | 76. Opt-in observation and drift recovery | 1/1 | Offline acceptance criteria passed |
 | 77. Account-backed reads and browser fallback | 1/1 | 147 recipe-bound page actions and visible-page fallback, live checks deferred |
 | 78. Recurring smoke and spec checks | 1/1 | Conformance in CI, public smoke awaiting opt-in |
-| 79. Handler retirement and final coverage audit | 1/1 | Coverage audit reports 576 more replacements needed, live verification and retirement deferred |
+| 79. Handler retirement and final coverage audit | 1/1 | Coverage audit reports 710 more replacements needed for full coverage, live verification and retirement deferred |
 
 **Coverage** 21 of 21 requirements mapped.

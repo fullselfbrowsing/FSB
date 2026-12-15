@@ -135,6 +135,18 @@
       var timer;
       try {
         var headers = Object.assign({}, (spec && spec.headers) || {});
+        var publicAppView = spec && spec.schemaVersion === 3 && spec.publicAppView === true;
+        if (publicAppView) {
+          var appViewUrl = new URL(spec.url);
+          if (spec.origin !== 'https://bsky.app' || appViewUrl.origin !== 'https://public.api.bsky.app'
+              || appViewUrl.username || appViewUrl.password || appViewUrl.hash
+              || !/^\/xrpc\/app\.bsky\.[a-z]+\.[A-Za-z]+$/.test(appViewUrl.pathname)
+              || spec.method !== 'GET' || spec.authStrategy !== 'none' || (spec.credentials && spec.credentials !== 'omit')
+              || spec.csrfSource || spec.authSource || spec._authNeed || spec.body != null || spec.followRedirects
+              || Object.keys(headers).some(function (name) { return name !== 'Accept' || headers[name] !== 'application/json'; })) {
+            return { error: 'request-origin-mismatch', failureKind: 'origin' };
+          }
+        }
 
         // FETCH-02 (D-05): live CSRF scrape, in-page, BEFORE the request.
         if (spec && spec.csrfSource && spec.csrfSource.header) {
@@ -288,7 +300,8 @@
         var requestUrl = (spec && spec.url) || '';
         if (enforceOrigin) {
           var activeOrigin = typeof location !== 'undefined' ? location.origin : null;
-          if (!activeOrigin || activeOrigin !== spec.origin || new URL(requestUrl, activeOrigin).origin !== activeOrigin) {
+          var expectedTarget = publicAppView ? 'https://public.api.bsky.app' : activeOrigin;
+          if (!activeOrigin || activeOrigin !== spec.origin || new URL(requestUrl, activeOrigin).origin !== expectedTarget) {
             return { error: 'request-origin-mismatch', failureKind: 'origin' };
           }
         }
@@ -310,7 +323,7 @@
           signal: controller.signal
         };
         if (enforceOrigin) {
-          init.mode = 'same-origin';
+          init.mode = publicAppView ? 'cors' : 'same-origin';
         }
         // Only attach a body for non-GET/HEAD methods.
         if (spec && spec.body != null && method !== 'GET' && method !== 'HEAD') {

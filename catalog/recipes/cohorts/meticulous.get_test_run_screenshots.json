@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 3,
+  "id": "meticulous.get_test_run_screenshots",
+  "origin": "https://app.meticulous.ai",
+  "endpoint": "/api/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "test_run_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Test run ID"
+      },
+      "replay_diff_limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "description": "Max replay diffs to return",
+        "default": 50
+      },
+      "replay_diff_offset": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Offset for replay diffs pagination",
+        "default": 0
+      },
+      "test_case_limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "description": "Max test case results to return",
+        "default": 50
+      },
+      "test_case_offset": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Offset for test case pagination",
+        "default": 0
+      }
+    },
+    "required": [
+      "test_run_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "GetTestRunScreenshots",
+      "query": "query GetTestRunScreenshots($testRunId: String!, $replayDiffLimit: Int!, $replayDiffOffset: Int!, $testCaseResultLimit: Int!, $testCaseResultOffset: Int!) { testRun(id: $testRunId) { replayDiffs(excludeNoDiffs: true, limit: $replayDiffLimit, offset: $replayDiffOffset) { id headReplay { id status isAccurate parameters { appUrl } } baseReplay { id status isAccurate parameters { appUrl } } screenshotDiffResults { id outcome userVisibleOutcome groupId changedSectionsClassNames isClassNamesListTruncated diffInBoundingBoxOfIgnoredElement width mismatchPixels diffHash baseReplayScreenshot { filename publicUrl replayId route { url group } } headReplayScreenshot { filename publicUrl replayId route { url group } } diffScreenshot { baseReplayId filename publicUrlThumb publicUrlFull } firstFailedRetry { id outcome userVisibleOutcome groupId changedSectionsClassNames isClassNamesListTruncated diffInBoundingBoxOfIgnoredElement width mismatchPixels diffHash baseReplayScreenshot { filename publicUrl replayId route { url group } } headReplayScreenshot { filename publicUrl replayId route { url group } } diffScreenshot { baseReplayId filename publicUrlThumb publicUrlFull } headReplayId } } } testCaseResults(excludePasses: true, limit: $testCaseResultLimit, offset: $testCaseResultOffset) { headReplay { id status isAccurate parameters { appUrl } screenshotsData { filename publicUrl replayId route { url group } identifier { __typename ... on ScreenshotAfterEvent { type eventNumber } ... on EndStateScreenshot { type } } } } session { id } } } }",
+      "variables": {
+        "testRunId": "{{test_run_id}}",
+        "replayDiffLimit": "{{replay_diff_limit}}",
+        "replayDiffOffset": "{{replay_diff_offset}}",
+        "testCaseResultLimit": "{{test_case_limit}}",
+        "testCaseResultOffset": "{{test_case_offset}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'testRun') && type(testRun) == 'object')"
+}

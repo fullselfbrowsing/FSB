@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 3,
+  "id": "meticulous.get_replay",
+  "origin": "https://app.meticulous.ai",
+  "endpoint": "/api/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "replay_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Replay ID"
+      }
+    },
+    "required": [
+      "replay_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "GetReplay",
+      "query": "query GetReplay($replayId: String!) { replay(id: $replayId) { id commitSha meticulousSha status version createdAt updatedAt isAccurate project { id name organization { name } } parameters { appUrl originalAppUrl } session { id } } }",
+      "variables": {
+        "replayId": "{{replay_id}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'replay') && type(replay) == 'object')"
+}

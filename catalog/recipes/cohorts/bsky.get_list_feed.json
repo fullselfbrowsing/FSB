@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 3,
+  "id": "bsky.get_list_feed",
+  "origin": "https://bsky.app",
+  "endpoint": "/xrpc/app.bsky.feed.getListFeed",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "list": {
+        "type": "string",
+        "minLength": 1,
+        "description": "AT URI of the list"
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Pagination cursor"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum number of posts to return"
+      }
+    },
+    "required": [
+      "list"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "list": "{{list}}",
+      "cursor": "{{cursor?}}",
+      "limit": "{{limit?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "publicAppView": true
+  },
+  "extract": "@",
+  "emptyAsMissing": [
+    "cursor"
+  ],
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(feed) == 'array') || `null`"
+}

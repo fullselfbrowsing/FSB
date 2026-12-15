@@ -114,6 +114,7 @@ export function buildMigrationAudit({
       route: row.resolvedTier,
       inBaseline, cohort: cohort?.id ?? null, fixtureParity, recipeActive, browserStatus, migrationStatus,
       compilerReason: compilerResult?.reason ?? null,
+      ...(migrationStatus === 'unavailable' ? { unavailableReason: compilerResult?.unavailableReason ?? null } : {}),
       latestBrowserObservation: observation,
       currentBrowserObservation: currentObservation,
       passingDates: dates,

@@ -190,7 +190,7 @@
       schemaVersion: { const: BUNDLED_RECIPE_SCHEMA_VERSION },
       id: { type: 'string', pattern: '^[a-z0-9-]+\\.[A-Za-z0-9_.-]+$', maxLength: 128 },
       origin: { type: 'string', pattern: '^https://[a-z0-9][a-z0-9.-]*(?::[0-9]{1,5})?$', maxLength: 256 },
-      tenantFamily: { enum: ['atlassian.net', 'sentry.io', 'zendesk.com'] },
+      tenantFamily: { enum: ['atlassian.net', 'retool.com', 'sentry.io', 'zendesk.com'] },
       endpoint: {
         type: 'string',
         pattern: '^/(?!/)[^?#\\s\\\\]*$',
@@ -232,13 +232,16 @@
           },
           omitEmptyQuery: { type: 'array', items: parameterName, uniqueItems: true, minItems: 1, maxItems: 32 },
           npmPackageName: { const: 'name' },
-          csrf: { const: 'leetcode-cookie' },
+          circleciProjectSlug: { const: true },
+          publicAppView: { const: true },
+          repeatQuery: { type: 'array', items: { enum: ['actors', 'uris'] }, uniqueItems: true, minItems: 1, maxItems: 2 },
+          csrf: { enum: ['leetcode-cookie', 'retool-cookie'] },
           header: {
             type: 'object',
             additionalProperties: false,
             properties: {
               'Accept': headerValue,
-              'Content-Type': { enum: ['application/json', 'application/json; charset=utf-8'] },
+              'Content-Type': { enum: ['application/json', 'application/json; charset=utf-8', 'application/vnd.api+json'] },
               'newrelic-requesting-services': { const: 'platform|nr1-ui' },
               'x-spiferack': { const: '1' },
               'X-Requested-With': headerValue
@@ -252,6 +255,7 @@
             properties: {
               operationName: parameterName,
               query: { type: 'string', minLength: 1, maxLength: 16384 },
+              singleElementBatch: { const: true },
               variables: payloadObject
             }
           }

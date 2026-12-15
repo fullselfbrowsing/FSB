@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 3,
+  "id": "meticulous.get_test_run_source_code",
+  "origin": "https://app.meticulous.ai",
+  "endpoint": "/api/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "test_run_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Test run ID"
+      },
+      "path": {
+        "type": "string",
+        "minLength": 1,
+        "description": "File path relative to repository root"
+      }
+    },
+    "required": [
+      "test_run_id",
+      "path"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "GetTestRunWithSourceCodeFile",
+      "query": "query GetTestRunWithSourceCodeFile($testRunId: String!, $path: String!) { testRun(id: $testRunId) { id sourceCode(path: $path) } }",
+      "variables": {
+        "testRunId": "{{test_run_id}}",
+        "path": "{{path}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'testRun') && type(testRun) == 'object')"
+}

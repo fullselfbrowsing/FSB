@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 3,
+  "id": "retool.list_workflow_triggers",
+  "origin": "https://retool.com",
+  "endpoint": "/api/workflowTrigger",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "workflow_id": {
+        "type": "string",
+        "description": "Workflow ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "workflow_id"
+    ]
+  },
+  "request": {
+    "query": {
+      "workflowId": "{{workflow_id}}"
+    },
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "csrf": "retool-cookie"
+  },
+  "extract": "@",
+  "tenantFamily": "retool.com",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (!contains(keys(@), 'deployedTriggers') || type(deployedTriggers) == 'array') && (!contains(keys(@), 'latestSavedTriggers') || type(latestSavedTriggers) == 'array')) || `null`"
+}

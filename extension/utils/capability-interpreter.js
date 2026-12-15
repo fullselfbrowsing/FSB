@@ -224,7 +224,7 @@
     return { success: true, query: q.value, headers: h.value, body: b.value };
   }
 
-  var V3_PARAM = /^\{\{([A-Za-z_][A-Za-z0-9_]{0,63})(\?)?\}\}$/;
+  var V3_PARAM = /^\{\{(!)?([A-Za-z_][A-Za-z0-9_]{0,63})(\?)?\}\}$/;
   var V3_MAX_REQUEST_BYTES = 65536;
   var V3_MAX_CURSOR_LENGTH = 2048;
 
@@ -243,11 +243,16 @@
       if (bindings) {
         var match = V3_PARAM.exec(value);
         if (match) {
-          var name = match[1];
-          var optional = !!match[2];
+          var negate = !!match[1];
+          var name = match[2];
+          var optional = !!match[3];
           if (!owns(bindings.properties, name)) { throw new Error('undeclared-param'); }
+          if (negate && (!bindings.graphql || bindings.properties[name].type !== 'boolean' || optional)) {
+            throw new Error('invalid-negated-param');
+          }
           if (optional) { bindings.optional.add(name); }
           if (owns(bindings.args, name)) {
+            if (negate) { return !bindings.args[name]; }
             return bindV3Json(bindings.args[name], budget, null, depth);
           }
           if (optional) { return undefined; }
@@ -340,6 +345,12 @@
         return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'tenant-origin' });
       }
       origin = opts.tabOrigin;
+    } else if (recipe.tenantFamily === 'retool.com') {
+      if (origin !== 'https://retool.com' || typeof opts.tabOrigin !== 'string'
+          || !/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)?retool\.com$/.test(opts.tabOrigin)) {
+        return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'tenant-origin' });
+      }
+      origin = opts.tabOrigin;
     } else if (recipe.tenantFamily) {
       if (origin !== 'https://' + recipe.tenantFamily || !familyTenantOrigin(opts.tabOrigin, recipe.tenantFamily)) {
         return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'tenant-origin' });
@@ -351,6 +362,15 @@
       var properties = recipe.params ? recipe.params.properties : {};
       var bindings = { properties: properties, args: args, optional: new Set() };
       var request = recipe.request || {};
+      var targetOrigin = origin;
+      if (request.publicAppView) {
+        if (!recipe.id.startsWith('bsky.') || origin !== 'https://bsky.app' || recipe.method !== 'GET'
+            || recipe.authStrategy !== 'none' || !/^\/xrpc\/app\.bsky\.[a-z]+\.[A-Za-z]+$/.test(recipe.endpoint)) {
+          throw new Error('invalid-public-appview-request');
+        }
+        targetOrigin = 'https://public.api.bsky.app';
+      }
+      if (request.repeatQuery && !request.publicAppView) { throw new Error('invalid-repeated-query'); }
       if (request.npmPackageName || owns(request.header || {}, 'x-spiferack')) {
         if (origin !== 'https://www.npmjs.com' || !recipe.id.startsWith('npm.') || recipe.method !== 'GET') {
           throw new Error('invalid-npm-request');
@@ -358,6 +378,10 @@
         if (request.npmPackageName && recipe.endpoint !== '/package/{{name}}' && recipe.endpoint !== '/package/{{name}}/v/{{version}}') {
           throw new Error('invalid-npm-package-endpoint');
         }
+      }
+      if (request.circleciProjectSlug && (origin !== 'https://app.circleci.com' || !recipe.id.startsWith('circleci.')
+          || recipe.method !== 'GET' || !/^\/api\/v2\/(?:project|insights)\/\{\{project_slug\}\}(?:\/|$)/.test(recipe.endpoint))) {
+        throw new Error('invalid-circleci-project-endpoint');
       }
       var budget = v3Budget();
       var pathLength = recipe.endpoint.length;
@@ -370,14 +394,17 @@
         if (name === request.npmPackageName) {
           if (!/^(?:@[^/]+\/)?[^/]+$/.test(value)) { throw new Error('invalid-npm-package-name'); }
           bound = value.split('/').map(encodeURIComponent).join('/');
+        } else if (name === 'project_slug' && request.circleciProjectSlug) {
+          if (!/^[^/]+(?:\/[^/]+\/[^/]+)?$/.test(value)) { throw new Error('invalid-circleci-project-slug'); }
+          bound = value.split('/').map(encodeURIComponent).join('/');
         }
         pathLength += bound.length - match.length;
         if (pathLength > 16384) { throw new Error('request-url-size'); }
         return bound;
       });
       if (/[{}]/.test(path)) { throw new Error('invalid-endpoint-template'); }
-      var url = new URL(path, origin);
-      if (url.origin !== origin || url.pathname !== path) {
+      var url = new URL(path, targetOrigin);
+      if (url.origin !== targetOrigin || url.pathname !== path) {
         return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'request-target' });
       }
       var query = bindV3Json(request.query || {}, budget, bindings, 0);
@@ -385,6 +412,15 @@
       for (var name of Object.keys(query)) {
         var value = query[name];
         if (value === '' && request.omitEmptyQuery && request.omitEmptyQuery.includes(name)) { continue; }
+        if (request.repeatQuery && request.repeatQuery.includes(name)) {
+          if (!Array.isArray(value) || value.length > 25 || value.some(function (item) { return typeof item !== 'string'; })) {
+            throw new Error('invalid-repeated-query-param');
+          }
+          for (var item of value) {
+            if (item !== '') { queryPairs.push(encodeURIComponent(name) + '=' + encodeURIComponent(item)); }
+          }
+          continue;
+        }
         if (typeof value !== 'string' && typeof value !== 'boolean' && !Number.isFinite(value)) {
           throw new Error('invalid-query-param');
         }
@@ -394,6 +430,7 @@
       if (requestUrl.length > 16384) { throw new Error('request-url-size'); }
 
       var payload = null;
+      var headers = Object.assign({}, request.header);
       if (request.graphql) {
         var graphql = request.graphql;
         // The named query is fixed by the recipe. Only its variables accept
@@ -403,8 +440,16 @@
         payload = {
           operationName: graphql.operationName,
           query: graphql.query,
-          variables: bindV3Json(graphql.variables || {}, budget, bindings, 0)
+          variables: bindV3Json(graphql.variables || {}, budget, Object.assign({ graphql: true }, bindings), 0)
         };
+        if (graphql.singleElementBatch) {
+          if (origin !== 'https://medium.com' || !recipe.id.startsWith('medium.') || recipe.method !== 'POST'
+              || recipe.endpoint !== '/_/graphql' || recipe.authStrategy !== 'same-origin-cookie') {
+            throw new Error('invalid-medium-graphql-request');
+          }
+          headers['graphql-operation'] = graphql.operationName;
+          payload = [payload];
+        }
       } else if (request.body) {
         payload = bindV3Json(request.body, budget, bindings, 0);
       }
@@ -412,7 +457,6 @@
       if (body !== null && new TextEncoder().encode(body).length > V3_MAX_REQUEST_BYTES) {
         throw new Error('request-data-size');
       }
-      var headers = Object.assign({}, request.header);
       if (body !== null && !headers['Content-Type']) { headers['Content-Type'] = 'application/json'; }
 
       var spec = {
@@ -427,12 +471,19 @@
         expectedShape: recipe.expectedShape || null
       };
       if (recipe.responseShape !== undefined) { spec.responseShape = recipe.responseShape; }
+      if (request.publicAppView) { spec.publicAppView = true; }
       if (request.csrf === 'leetcode-cookie') {
         if (!recipe.id.startsWith('leetcode.') || origin !== 'https://leetcode.com' || recipe.method !== 'POST'
             || recipe.endpoint !== '/graphql/' || recipe.authStrategy !== 'same-origin-cookie' || !request.graphql) {
           throw new Error('invalid-leetcode-request');
         }
         spec.csrfSource = { from: 'cookie', selector: 'csrftoken', header: 'x-csrftoken' };
+      } else if (request.csrf === 'retool-cookie') {
+        if (!recipe.id.startsWith('retool.') || recipe.tenantFamily !== 'retool.com' || recipe.method !== 'GET'
+            || !recipe.endpoint.startsWith('/api/') || recipe.authStrategy !== 'same-origin-cookie') {
+          throw new Error('invalid-retool-request');
+        }
+        spec.csrfSource = { from: 'cookie', selector: 'xsrfToken', header: 'X-Xsrf-Token' };
       }
       if (recipe.maxBytes !== undefined) { spec.maxBytes = recipe.maxBytes; }
       if (recipe.timeoutMs !== undefined) { spec.timeoutMs = recipe.timeoutMs; }

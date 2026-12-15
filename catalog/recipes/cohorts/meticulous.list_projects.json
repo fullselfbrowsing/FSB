@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "meticulous.list_projects",
+  "origin": "https://app.meticulous.ai",
+  "endpoint": "/api/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "GetProjectListItems",
+      "query": "query GetProjectListItems { projects { id name hostKind repositoryData status organization { id name createdAt updatedAt } latestSuccessfulTestRun { createdAt stats { totalSessions totalScreenshots } } } }",
+      "variables": {}
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'projects') && type(projects) == 'array')"
+}

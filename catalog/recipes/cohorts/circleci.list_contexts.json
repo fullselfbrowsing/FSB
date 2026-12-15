@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 3,
+  "id": "circleci.list_contexts",
+  "origin": "https://app.circleci.com",
+  "endpoint": "/api/v2/context",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "owner_id": {
+        "type": "string"
+      },
+      "owner_type": {
+        "type": "string",
+        "enum": [
+          "account",
+          "organization"
+        ]
+      },
+      "page_token": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "owner_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "owner-id": "{{owner_id}}",
+      "owner-type": "{{owner_type?}}",
+      "page-token": "{{page_token?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
+}

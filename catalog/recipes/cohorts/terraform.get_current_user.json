@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "terraform.get_current_user",
+  "origin": "https://app.terraform.io",
+  "endpoint": "/api/v2/account/details",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/vnd.api+json",
+      "Content-Type": "application/vnd.api+json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+}

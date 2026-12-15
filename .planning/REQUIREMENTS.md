@@ -50,7 +50,7 @@
 
 ### Retirement and catalog audit
 
-- [ ] **DONE-01** At least 80% of the pinned eligible call-making read baseline routes to recipes with parity evidence. Retire a handler only after its replacement has approved parity and current browser evidence.
+- [ ] **DONE-01** All 1,166 operations in the pinned call-making read baseline route to recipes with parity evidence. Retire a handler only after its replacement has approved parity and current browser evidence.
 - [ ] **DONE-02** The closing audit reports dated live or observed outcomes across the full catalog, with explicit reasons for access- or policy-blocked apps. Repeat eligible smoke runs on separate dates and report remaining gaps at the operation level.
 
 ## Deferred
@@ -82,7 +82,7 @@
 | APP-02 | Phase 77 | Fallback and provenance repairs implemented, remaining contracts under review |
 | CI-01 | Phase 78 | Workflow implemented and opt-in, live execution deferred |
 | CI-02 | Phase 78 | Complete |
-| DONE-01 | Phase 79 | 357 of 1,166 reads migrated, 933 required |
+| DONE-01 | Phase 79 | 456 of 1,166 reads migrated, 1,166 required |
 | DONE-02 | Phase 79 | Audit implemented, live and repeated evidence deferred |
 
 **Coverage** 21 mapped, 0 unmapped.

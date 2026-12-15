@@ -55,8 +55,12 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const request = recipe.request || {};
     if (request.header?.['x-spiferack'] !== contract.spiferack
       || request.npmPackageName !== contract.npmPackageName
+      || request.circleciProjectSlug !== contract.circleciProjectSlug
+      || request.publicAppView !== contract.publicAppView
+      || !isDeepStrictEqual(request.repeatQuery, contract.repeatQuery)
       || !isDeepStrictEqual(request.omitEmptyQuery, contract.omitEmptyQuery)
-      || request.csrf !== contract.csrf) {
+      || request.csrf !== contract.csrf
+      || (contract.contentType && request.header?.['Content-Type'] !== contract.contentType)) {
       failures.push(slug + ': request header or parameter encoding differs from the reviewed contract');
     }
     const query = request.query || {};

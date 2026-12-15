@@ -123,9 +123,20 @@
       "operations": [
         "circleci.get_context",
         "circleci.get_current_user",
+        "circleci.get_flaky_tests",
         "circleci.get_pipeline",
         "circleci.get_pipeline_config",
-        "circleci.get_workflow"
+        "circleci.get_pipeline_workflows",
+        "circleci.get_project",
+        "circleci.get_project_workflow_metrics",
+        "circleci.get_workflow",
+        "circleci.get_workflow_job_metrics",
+        "circleci.get_workflow_jobs",
+        "circleci.get_workflow_runs",
+        "circleci.list_context_env_vars",
+        "circleci.list_contexts",
+        "circleci.list_env_vars",
+        "circleci.list_schedules"
       ]
     },
     {
@@ -566,6 +577,124 @@
         "figma.list_comments",
         "figma.list_file_versions",
         "figma.list_team_projects"
+      ]
+    },
+    {
+      "id": "retool-reads",
+      "enabled": true,
+      "operations": [
+        "retool.get_app",
+        "retool.get_app_state",
+        "retool.get_current_user",
+        "retool.get_organization",
+        "retool.get_source_control_settings",
+        "retool.get_workflow",
+        "retool.get_workflow_releases",
+        "retool.get_workflow_run",
+        "retool.get_workflow_run_count",
+        "retool.get_workflow_run_log",
+        "retool.get_workflows_config",
+        "retool.list_agents",
+        "retool.list_app_tags",
+        "retool.list_apps",
+        "retool.list_branches",
+        "retool.list_environments",
+        "retool.list_experiments",
+        "retool.list_grids",
+        "retool.list_page_names",
+        "retool.list_page_saves",
+        "retool.list_playground_queries",
+        "retool.list_resources",
+        "retool.list_user_spaces",
+        "retool.list_workflow_triggers",
+        "retool.list_workflows"
+      ]
+    },
+    {
+      "id": "meticulous-reads",
+      "enabled": true,
+      "operations": [
+        "meticulous.get_current_user",
+        "meticulous.get_project",
+        "meticulous.get_project_pull_request",
+        "meticulous.get_replay",
+        "meticulous.get_replay_screenshots",
+        "meticulous.get_session",
+        "meticulous.get_session_events",
+        "meticulous.get_test_run",
+        "meticulous.get_test_run_coverage",
+        "meticulous.get_test_run_diffs",
+        "meticulous.get_test_run_pr_description",
+        "meticulous.get_test_run_screenshots",
+        "meticulous.get_test_run_source_code",
+        "meticulous.get_test_run_test_cases",
+        "meticulous.list_github_repositories",
+        "meticulous.list_organization_members",
+        "meticulous.list_organizations",
+        "meticulous.list_projects",
+        "meticulous.list_replays",
+        "meticulous.list_sessions",
+        "meticulous.search_sessions"
+      ]
+    },
+    {
+      "id": "terraform-reads",
+      "enabled": true,
+      "operations": [
+        "terraform.get_apply",
+        "terraform.get_current_state_version",
+        "terraform.get_current_user",
+        "terraform.get_organization",
+        "terraform.get_plan",
+        "terraform.get_project",
+        "terraform.get_run",
+        "terraform.get_team",
+        "terraform.get_variable_set",
+        "terraform.get_workspace",
+        "terraform.list_organization_members",
+        "terraform.list_organizations",
+        "terraform.list_projects",
+        "terraform.list_runs",
+        "terraform.list_team_access",
+        "terraform.list_teams",
+        "terraform.list_variable_sets",
+        "terraform.list_workspace_variables",
+        "terraform.list_workspaces"
+      ]
+    },
+    {
+      "id": "bsky-reads",
+      "enabled": true,
+      "operations": [
+        "bsky.get_author_feed",
+        "bsky.get_feed",
+        "bsky.get_followers",
+        "bsky.get_follows",
+        "bsky.get_list_feed",
+        "bsky.get_post_thread",
+        "bsky.get_posts",
+        "bsky.get_user_profile",
+        "bsky.get_user_profiles",
+        "bsky.search_users",
+        "bsky.search_users_typeahead"
+      ]
+    },
+    {
+      "id": "medium-reads",
+      "enabled": true,
+      "operations": [
+        "medium.get_collection",
+        "medium.get_current_user",
+        "medium.get_notification_count",
+        "medium.get_post",
+        "medium.get_post_responses",
+        "medium.get_recommended_publishers",
+        "medium.get_tag_feed",
+        "medium.get_user_profile",
+        "medium.list_recommended_tags",
+        "medium.search_collections",
+        "medium.search_posts",
+        "medium.search_tags"
       ]
     }
   ]

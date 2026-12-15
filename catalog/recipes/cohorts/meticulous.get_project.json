@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 3,
+  "id": "meticulous.get_project",
+  "origin": "https://app.meticulous.ai",
+  "endpoint": "/api/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "organization_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Organization name"
+      },
+      "project_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Project name"
+      }
+    },
+    "required": [
+      "organization_name",
+      "project_name"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "GetProject",
+      "query": "query GetProject($organizationName: String!, $projectName: String!) { project(input: { organizationName: $organizationName, projectName: $projectName }) { id name hostKind repositoryData status createdAt updatedAt organization { id name createdAt updatedAt } settings { enterpriseGradeSecurity } sessionSelectionConfig { autoSessionSelection { enabled } } } }",
+      "variables": {
+        "organizationName": "{{organization_name}}",
+        "projectName": "{{project_name}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'project') && type(project) == 'object')"
+}

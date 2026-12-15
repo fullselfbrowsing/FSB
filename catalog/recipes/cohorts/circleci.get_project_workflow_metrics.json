@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 3,
+  "id": "circleci.get_project_workflow_metrics",
+  "origin": "https://app.circleci.com",
+  "endpoint": "/api/v2/insights/{{project_slug}}/workflows",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_slug": {
+        "type": "string"
+      },
+      "page_token": {
+        "type": "string"
+      },
+      "branch": {
+        "type": "string"
+      },
+      "reporting_window": {
+        "type": "string",
+        "enum": [
+          "last-7-days",
+          "last-30-days",
+          "last-60-days",
+          "last-90-days"
+        ]
+      }
+    },
+    "required": [
+      "project_slug"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "branch": "{{branch?}}",
+      "reporting-window": "{{reporting_window?}}",
+      "page-token": "{{page_token?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "circleciProjectSlug": true
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
+}

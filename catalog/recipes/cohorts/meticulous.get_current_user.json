@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "meticulous.get_current_user",
+  "origin": "https://app.meticulous.ai",
+  "endpoint": "/api/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "GetUserContext",
+      "query": "query GetUserContext { authInfo { isSignedIn user { id sub email firstName lastName isAdmin canAccessMetrics createdAt updatedAt } } }",
+      "variables": {}
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'authInfo') && authInfo.isSignedIn == `true` && type(authInfo.user) == 'object')"
+}

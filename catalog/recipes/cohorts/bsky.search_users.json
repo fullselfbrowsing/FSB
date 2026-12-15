@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 3,
+  "id": "bsky.search_users",
+  "origin": "https://bsky.app",
+  "endpoint": "/xrpc/app.bsky.actor.searchActors",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "q": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search query"
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Pagination cursor"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum number of profiles to return"
+      }
+    },
+    "required": [
+      "q"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "q": "{{q}}",
+      "cursor": "{{cursor?}}",
+      "limit": "{{limit?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "publicAppView": true
+  },
+  "extract": "@",
+  "emptyAsMissing": [
+    "cursor"
+  ],
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(actors) == 'array') || `null`"
+}

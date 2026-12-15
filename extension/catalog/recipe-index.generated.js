@@ -1799,6 +1799,505 @@
     },
     {
       "schemaVersion": 3,
+      "id": "bsky.get_author_feed",
+      "origin": "https://bsky.app",
+      "endpoint": "/xrpc/app.bsky.feed.getAuthorFeed",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "actor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "DID or handle of the user"
+          },
+          "filter": {
+            "type": "string",
+            "enum": [
+              "posts_with_replies",
+              "posts_no_replies",
+              "posts_with_media",
+              "posts_and_author_threads"
+            ],
+            "description": "Filter posts by type"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of posts to return"
+          }
+        },
+        "required": [
+          "actor"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "actor": "{{actor}}",
+          "filter": "{{filter?}}",
+          "cursor": "{{cursor?}}",
+          "limit": "{{limit?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "publicAppView": true
+      },
+      "extract": "@",
+      "emptyAsMissing": [
+        "cursor"
+      ],
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(feed) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bsky.get_feed",
+      "origin": "https://bsky.app",
+      "endpoint": "/xrpc/app.bsky.feed.getFeed",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "feed": {
+            "type": "string",
+            "minLength": 1,
+            "description": "AT URI of the feed generator"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of posts to return"
+          }
+        },
+        "required": [
+          "feed"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "feed": "{{feed}}",
+          "cursor": "{{cursor?}}",
+          "limit": "{{limit?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "publicAppView": true
+      },
+      "extract": "@",
+      "emptyAsMissing": [
+        "cursor"
+      ],
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(feed) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bsky.get_followers",
+      "origin": "https://bsky.app",
+      "endpoint": "/xrpc/app.bsky.graph.getFollowers",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "actor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "DID or handle of the user"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of profiles to return"
+          }
+        },
+        "required": [
+          "actor"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "actor": "{{actor}}",
+          "cursor": "{{cursor?}}",
+          "limit": "{{limit?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "publicAppView": true
+      },
+      "extract": "@",
+      "emptyAsMissing": [
+        "cursor"
+      ],
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(followers) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bsky.get_follows",
+      "origin": "https://bsky.app",
+      "endpoint": "/xrpc/app.bsky.graph.getFollows",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "actor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "DID or handle of the user"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of profiles to return"
+          }
+        },
+        "required": [
+          "actor"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "actor": "{{actor}}",
+          "cursor": "{{cursor?}}",
+          "limit": "{{limit?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "publicAppView": true
+      },
+      "extract": "@",
+      "emptyAsMissing": [
+        "cursor"
+      ],
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(follows) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bsky.get_list_feed",
+      "origin": "https://bsky.app",
+      "endpoint": "/xrpc/app.bsky.feed.getListFeed",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "string",
+            "minLength": 1,
+            "description": "AT URI of the list"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of posts to return"
+          }
+        },
+        "required": [
+          "list"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "list": "{{list}}",
+          "cursor": "{{cursor?}}",
+          "limit": "{{limit?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "publicAppView": true
+      },
+      "extract": "@",
+      "emptyAsMissing": [
+        "cursor"
+      ],
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(feed) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bsky.get_post_thread",
+      "origin": "https://bsky.app",
+      "endpoint": "/xrpc/app.bsky.feed.getPostThread",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "uri": {
+            "type": "string",
+            "minLength": 1,
+            "description": "AT URI of the post"
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Reply depth to fetch"
+          },
+          "parent_height": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Parent height to fetch"
+          }
+        },
+        "required": [
+          "uri"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "uri": "{{uri}}",
+          "depth": "{{depth?}}",
+          "parentHeight": "{{parent_height?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "publicAppView": true
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(thread) == 'object' || type(thread) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bsky.get_posts",
+      "origin": "https://bsky.app",
+      "endpoint": "/xrpc/app.bsky.feed.getPosts",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "uris": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 25,
+            "items": {
+              "type": "string"
+            },
+            "description": "AT URIs of posts to fetch"
+          }
+        },
+        "required": [
+          "uris"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "uris": "{{uris}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "publicAppView": true,
+        "repeatQuery": [
+          "uris"
+        ]
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(posts) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bsky.get_user_profile",
+      "origin": "https://bsky.app",
+      "endpoint": "/xrpc/app.bsky.actor.getProfile",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "actor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "DID or handle of the user"
+          }
+        },
+        "required": [
+          "actor"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "actor": "{{actor}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "publicAppView": true
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(did) == 'string' || type(handle) == 'string')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bsky.get_user_profiles",
+      "origin": "https://bsky.app",
+      "endpoint": "/xrpc/app.bsky.actor.getProfiles",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "actors": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 25,
+            "items": {
+              "type": "string"
+            },
+            "description": "DIDs or handles of users to look up"
+          }
+        },
+        "required": [
+          "actors"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "actors": "{{actors}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "publicAppView": true,
+        "repeatQuery": [
+          "actors"
+        ]
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(profiles) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bsky.search_users_typeahead",
+      "origin": "https://bsky.app",
+      "endpoint": "/xrpc/app.bsky.actor.searchActorsTypeahead",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Maximum number of profiles to return"
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "q": "{{q}}",
+          "limit": "{{limit?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "publicAppView": true
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(actors) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "bsky.search_users",
+      "origin": "https://bsky.app",
+      "endpoint": "/xrpc/app.bsky.actor.searchActors",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of profiles to return"
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "q": "{{q}}",
+          "cursor": "{{cursor?}}",
+          "limit": "{{limit?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "publicAppView": true
+      },
+      "extract": "@",
+      "emptyAsMissing": [
+        "cursor"
+      ],
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(actors) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "circleci.get_context",
       "origin": "https://app.circleci.com",
       "endpoint": "/api/v2/context/{{context_id}}",
@@ -1848,6 +2347,35 @@
     },
     {
       "schemaVersion": 3,
+      "id": "circleci.get_flaky_tests",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/insights/{{project_slug}}/flaky-tests",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_slug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_slug"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "circleciProjectSlug": true
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string') || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "circleci.get_pipeline_config",
       "origin": "https://app.circleci.com",
       "endpoint": "/api/v2/pipeline/{{pipeline_id}}/config",
@@ -1873,6 +2401,39 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.get_pipeline_workflows",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/pipeline/{{pipeline_id}}/workflow",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "pipeline_id": {
+            "type": "string"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pipeline_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page-token": "{{page_token?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
     },
     {
       "schemaVersion": 3,
@@ -1904,6 +2465,206 @@
     },
     {
       "schemaVersion": 3,
+      "id": "circleci.get_project_workflow_metrics",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/insights/{{project_slug}}/workflows",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_slug": {
+            "type": "string"
+          },
+          "page_token": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "reporting_window": {
+            "type": "string",
+            "enum": [
+              "last-7-days",
+              "last-30-days",
+              "last-60-days",
+              "last-90-days"
+            ]
+          }
+        },
+        "required": [
+          "project_slug"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "branch": "{{branch?}}",
+          "reporting-window": "{{reporting_window?}}",
+          "page-token": "{{page_token?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "circleciProjectSlug": true
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.get_project",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/project/{{project_slug}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_slug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_slug"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "circleciProjectSlug": true
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'id') || contains(keys(@), 'login') || contains(keys(@), 'slug'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.get_workflow_job_metrics",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/insights/{{project_slug}}/workflows/{{workflow_name}}/jobs",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_slug": {
+            "type": "string"
+          },
+          "workflow_name": {
+            "type": "string"
+          },
+          "page_token": {
+            "type": "string"
+          },
+          "reporting_window": {
+            "type": "string",
+            "enum": [
+              "last-7-days",
+              "last-30-days",
+              "last-60-days",
+              "last-90-days"
+            ]
+          }
+        },
+        "required": [
+          "project_slug",
+          "workflow_name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "reporting-window": "{{reporting_window?}}",
+          "page-token": "{{page_token?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "circleciProjectSlug": true
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.get_workflow_jobs",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/workflow/{{workflow_id}}/job",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workflow_id": {
+            "type": "string"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workflow_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page-token": "{{page_token?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.get_workflow_runs",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/insights/{{project_slug}}/workflows/{{workflow_name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_slug": {
+            "type": "string"
+          },
+          "workflow_name": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_slug",
+          "workflow_name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "branch": "{{branch?}}",
+          "page-token": "{{page_token?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "circleciProjectSlug": true
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "circleci.get_workflow",
       "origin": "https://app.circleci.com",
       "endpoint": "/api/v2/workflow/{{workflow_id}}",
@@ -1929,6 +2690,144 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'id') || contains(keys(@), 'login') || contains(keys(@), 'slug'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.list_context_env_vars",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/context/{{context_id}}/environment-variable",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "context_id": {
+            "type": "string"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "context_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page-token": "{{page_token?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.list_contexts",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/context",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "owner_id": {
+            "type": "string"
+          },
+          "owner_type": {
+            "type": "string",
+            "enum": [
+              "account",
+              "organization"
+            ]
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "owner-id": "{{owner_id}}",
+          "owner-type": "{{owner_type?}}",
+          "page-token": "{{page_token?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.list_env_vars",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/project/{{project_slug}}/envvar",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_slug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_slug"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "circleciProjectSlug": true
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.list_schedules",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/project/{{project_slug}}/schedule",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_slug": {
+            "type": "string"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_slug"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page-token": "{{page_token?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "circleciProjectSlug": true
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
     },
     {
       "schemaVersion": 3,
@@ -7460,6 +8359,1442 @@
     },
     {
       "schemaVersion": 3,
+      "id": "medium.get_collection",
+      "origin": "https://medium.com",
+      "endpoint": "/_/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "collection_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Medium collection/publication ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "collection_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "CollectionQuery",
+          "query": "query CollectionQuery($collectionId: ID!) { collection(id: $collectionId) { id name slug description subscriberCount domain shortDescription creator { id name username } } }",
+          "variables": {
+            "collectionId": "{{collection_id}}"
+          },
+          "singleElementBatch": true
+        }
+      },
+      "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+      "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.collection) == 'object' && type(data.collection.id) == 'string' && length(data.collection.id) > `0`)"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "medium.get_current_user",
+      "origin": "https://medium.com",
+      "endpoint": "/_/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "ViewerQuery",
+          "query": "query ViewerQuery { viewer { id name username bio imageId mediumMemberAt twitterScreenName membership { tier id } viewerEdge { id createdAt } socialStats { followerCount followingCount } } }",
+          "variables": {},
+          "singleElementBatch": true
+        }
+      },
+      "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+      "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.viewer) == 'object' && type(data.viewer.id) == 'string' && length(data.viewer.id) > `0`)"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "medium.get_notification_count",
+      "origin": "https://medium.com",
+      "endpoint": "/_/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "UnreadNotificationCount",
+          "query": "query UnreadNotificationCount { notificationStatus { unreadNotificationCount } }",
+          "variables": {},
+          "singleElementBatch": true
+        }
+      },
+      "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+      "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.notificationStatus) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "medium.get_post_responses",
+      "origin": "https://medium.com",
+      "endpoint": "/_/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "post_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Medium post ID"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Maximum responses to return",
+            "default": 10
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Opaque pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "post_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "PostResponsesQuery",
+          "query": "query PostResponsesQuery($postId: ID!, $paging: PagingOptions) { post(id: $postId) { id postResponses { count } threadedPostResponses(paging: $paging) { posts { id title uniqueSlug mediumUrl firstPublishedAt readingTime clapCount voterCount isLocked creator { id name username } collection { id name slug } extendedPreviewContent { subtitle } } pagingInfo { next { limit to } } } } }",
+          "variables": {
+            "postId": "{{post_id}}",
+            "paging": {
+              "limit": "{{limit}}",
+              "to": "{{cursor?}}"
+            }
+          },
+          "singleElementBatch": true
+        }
+      },
+      "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+      "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.post) == 'object' && type(data.post.id) == 'string' && length(data.post.id) > `0`)",
+      "emptyAsMissing": [
+        "cursor"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "medium.get_post",
+      "origin": "https://medium.com",
+      "endpoint": "/_/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "post_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Medium post ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "post_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "PostQuery",
+          "query": "query PostQuery($id: ID!) { post(id: $id) { id title uniqueSlug mediumUrl firstPublishedAt latestPublishedAt readingTime clapCount voterCount responsesCount isLocked visibility creator { id name username imageId } collection { id name slug } tags { id displayTitle normalizedTagSlug } extendedPreviewContent { subtitle } } }",
+          "variables": {
+            "id": "{{post_id}}"
+          },
+          "singleElementBatch": true
+        }
+      },
+      "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+      "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.post) == 'object' && type(data.post.id) == 'string' && length(data.post.id) > `0`)"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "medium.get_recommended_publishers",
+      "origin": "https://medium.com",
+      "endpoint": "/_/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Maximum recommendations to return",
+            "default": 10
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor from a previous response",
+            "default": ""
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "RecommendedPublishersQuery",
+          "query": "query RecommendedPublishersQuery($first: Int!, $after: String!) { recommendedPublishers(first: $first, after: $after, mode: ALL) { edges { node { __typename ... on User { id name bio username } ... on Collection { id name description slug } } cursor } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "first": "{{limit}}",
+            "after": "{{cursor}}"
+          },
+          "singleElementBatch": true
+        }
+      },
+      "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+      "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.recommendedPublishers) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "medium.get_tag_feed",
+      "origin": "https://medium.com",
+      "endpoint": "/_/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tag_slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Medium tag slug"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Maximum results to return",
+            "default": 10
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "tag_slug"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "TagFeedQuery",
+          "query": "query TagFeedQuery($tagSlug: String!, $paging: PagingOptions!) { personalisedTagFeed(tagSlug: $tagSlug, paging: $paging) { items { feedId post { id title uniqueSlug mediumUrl firstPublishedAt readingTime clapCount voterCount isLocked creator { id name username } collection { id name slug } extendedPreviewContent { subtitle } } } pagingInfo { next { limit page } } } }",
+          "variables": {
+            "tagSlug": "{{tag_slug}}",
+            "paging": {
+              "limit": "{{limit}}"
+            }
+          },
+          "singleElementBatch": true
+        }
+      },
+      "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+      "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.personalisedTagFeed) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "medium.get_user_profile",
+      "origin": "https://medium.com",
+      "endpoint": "/_/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Medium username without @"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "username"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "UserByUsername",
+          "query": "query UserByUsername($username: ID!) { userResult(username: $username) { ... on User { id name username bio imageId mediumMemberAt twitterScreenName membership { tier id } viewerEdge { id createdAt } socialStats { followerCount followingCount } } } }",
+          "variables": {
+            "username": "{{username}}"
+          },
+          "singleElementBatch": true
+        }
+      },
+      "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+      "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.userResult) == 'object' && type(data.userResult.id) == 'string' && length(data.userResult.id) > `0`)"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "medium.list_recommended_tags",
+      "origin": "https://medium.com",
+      "endpoint": "/_/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "description": "Maximum tags to return",
+            "default": 20
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "RecommendedTagsQuery",
+          "query": "query RecommendedTagsQuery($first: Int!) { recommendedTags(input: {first: $first}) { edges { node { id displayTitle normalizedTagSlug postCount } } } }",
+          "variables": {
+            "first": "{{limit}}"
+          },
+          "singleElementBatch": true
+        }
+      },
+      "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+      "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.recommendedTags) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "medium.search_collections",
+      "origin": "https://medium.com",
+      "endpoint": "/_/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query text"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Maximum results to return",
+            "default": 10
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "SearchCollectionsQuery",
+          "query": "query SearchCollectionsQuery($query: String!, $pagingOptions: SearchPagingOptions) { search(query: $query) { ... on Search { collections(pagingOptions: $pagingOptions) { ... on SearchCollection { items { id name slug description subscriberCount } pagingInfo { next { limit page } } } } } } }",
+          "variables": {
+            "query": "{{query}}",
+            "pagingOptions": {
+              "limit": "{{limit}}",
+              "page": "{{page}}"
+            }
+          },
+          "singleElementBatch": true
+        }
+      },
+      "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+      "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.search) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "medium.search_posts",
+      "origin": "https://medium.com",
+      "endpoint": "/_/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query text"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Maximum results to return",
+            "default": 10
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "SearchQuery",
+          "query": "query SearchQuery($query: String!, $pagingOptions: SearchPagingOptions) { search(query: $query) { ... on Search { posts(pagingOptions: $pagingOptions) { ... on SearchPost { items { id title uniqueSlug mediumUrl firstPublishedAt readingTime clapCount voterCount isLocked creator { id name username } collection { id name slug } extendedPreviewContent { subtitle } } pagingInfo { next { limit page } } } } } } }",
+          "variables": {
+            "query": "{{query}}",
+            "pagingOptions": {
+              "limit": "{{limit}}",
+              "page": "{{page}}"
+            }
+          },
+          "singleElementBatch": true
+        }
+      },
+      "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+      "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.search) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "medium.search_tags",
+      "origin": "https://medium.com",
+      "endpoint": "/_/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query text"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Maximum results to return",
+            "default": 10
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "SearchTagsQuery",
+          "query": "query SearchTagsQuery($query: String!, $pagingOptions: SearchPagingOptions) { search(query: $query) { ... on Search { tags(pagingOptions: $pagingOptions) { ... on SearchTag { items { id displayTitle normalizedTagSlug postCount } pagingInfo { next { limit page } } } } } } }",
+          "variables": {
+            "query": "{{query}}",
+            "pagingOptions": {
+              "limit": "{{limit}}",
+              "page": "{{page}}"
+            }
+          },
+          "singleElementBatch": true
+        }
+      },
+      "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
+      "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.search) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.get_current_user",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetUserContext",
+          "query": "query GetUserContext { authInfo { isSignedIn user { id sub email firstName lastName isAdmin canAccessMetrics createdAt updatedAt } } }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'authInfo') && authInfo.isSignedIn == `true` && type(authInfo.user) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.get_project_pull_request",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "organization_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Organization name"
+          },
+          "project_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project name"
+          },
+          "pull_request_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Hosting provider PR identifier"
+          }
+        },
+        "required": [
+          "organization_name",
+          "project_name",
+          "pull_request_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetProjectPullRequest",
+          "query": "query GetProjectPullRequest($organizationName: String!, $projectName: String!, $pullRequestId: String!) { project(input: { organizationName: $organizationName, projectName: $projectName }) { pullRequest(hostingProviderPullRequestId: $pullRequestId) { id approvalState createdAt updatedAt latestTestRunId } } }",
+          "variables": {
+            "organizationName": "{{organization_name}}",
+            "projectName": "{{project_name}}",
+            "pullRequestId": "{{pull_request_id}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'project') && type(project) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.get_project",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "organization_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Organization name"
+          },
+          "project_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project name"
+          }
+        },
+        "required": [
+          "organization_name",
+          "project_name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetProject",
+          "query": "query GetProject($organizationName: String!, $projectName: String!) { project(input: { organizationName: $organizationName, projectName: $projectName }) { id name hostKind repositoryData status createdAt updatedAt organization { id name createdAt updatedAt } settings { enterpriseGradeSecurity } sessionSelectionConfig { autoSessionSelection { enabled } } } }",
+          "variables": {
+            "organizationName": "{{organization_name}}",
+            "projectName": "{{project_name}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'project') && type(project) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.get_replay_screenshots",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "replay_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Replay ID"
+          }
+        },
+        "required": [
+          "replay_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetReplayScreenshots",
+          "query": "query GetReplayScreenshots($replayId: String!) { replay(id: $replayId) { id screenshotsData { filename publicUrl replayId route { url group } identifier { __typename ... on ScreenshotAfterEvent { type eventNumber } ... on EndStateScreenshot { type } } } } }",
+          "variables": {
+            "replayId": "{{replay_id}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'replay') && type(replay) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.get_replay",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "replay_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Replay ID"
+          }
+        },
+        "required": [
+          "replay_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetReplay",
+          "query": "query GetReplay($replayId: String!) { replay(id: $replayId) { id commitSha meticulousSha status version createdAt updatedAt isAccurate project { id name organization { name } } parameters { appUrl originalAppUrl } session { id } } }",
+          "variables": {
+            "replayId": "{{replay_id}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'replay') && type(replay) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.get_session_events",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Session ID"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetSessionUserEvents",
+          "query": "query GetSessionUserEvents($sessionId: String!) { session(id: $sessionId) { id data { userEvents { type timestamp selector clientX clientY } } } }",
+          "variables": {
+            "sessionId": "{{session_id}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'session') && type(session) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.get_session",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Session ID"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetSession",
+          "query": "query GetSession($sessionId: String!) { session(id: $sessionId) { id hostname datetime numberUserEvents numberBytes source startUrl abandoned description isPatched project { id name organization { id name } } metadata { navigator { webdriver } } } }",
+          "variables": {
+            "sessionId": "{{session_id}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'session') && type(session) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.get_test_run_coverage",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "test_run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Test run ID"
+          },
+          "pr_mode": {
+            "type": "boolean",
+            "description": "Whether to use PR mode for coverage calculation",
+            "default": true
+          },
+          "replay_id": {
+            "type": "string",
+            "description": "Optional replay ID to scope coverage to"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "with_diffs",
+              "without_diffs",
+              "not_compared",
+              "all"
+            ],
+            "description": "Client display category preference"
+          },
+          "route_filter": {
+            "type": "string",
+            "description": "Client route filter preference"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Client display limit preference"
+          }
+        },
+        "required": [
+          "test_run_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetTestRunWithCoverage",
+          "query": "query GetTestRunWithCoverage($testRunId: String!, $prMode: Boolean!, $replayId: String) { testRun(id: $testRunId) { id commitSha executionSha meticulousSha status createdAt updatedAt project { id name organization { id name } } configData { testCases arguments environment { ci cloudReplay trigger } } stats { totalScreenshots totalSessions totalSessionsReplayed sessionsSkipped screenshotsSkipped } describeTested pullRequest { id approvalState createdAt updatedAt latestTestRunId } labelActions { id replayDiffId screenshotFileName label data createdAt } coverage(prMode: $prMode, replayId: $replayId) { screenshotsComparedWithDiffs { route { group url } variants { variantId screenshots { filename publicUrl replayId fetchedFromBase } } } screenshotsComparedButWithoutDiffs { route { group url } variants { variantId screenshots { filename publicUrl replayId fetchedFromBase } } } screenshotsNotCompared { route { group url } variants { variantId screenshots { filename publicUrl replayId fetchedFromBase } } } numUnmappedFiles coveredSourcesBlobUrl coverageDetailsBlobUrl coveredReplaysByFileBlobUrl coveredScreenshotsByFileBlobUrl coverageByReplayBlobUrl } } }",
+          "variables": {
+            "testRunId": "{{test_run_id}}",
+            "prMode": "{{pr_mode}}",
+            "replayId": "{{replay_id?}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'testRun') && type(testRun) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.get_test_run_diffs",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "test_run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Test run ID"
+          },
+          "only_with_screenshot_diffs": {
+            "type": "boolean",
+            "description": "Accepted for descriptor compatibility; filtering remains server-response dependent"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Max results to return",
+            "default": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination",
+            "default": 0
+          }
+        },
+        "required": [
+          "test_run_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetTestRunReplayDiffs",
+          "query": "query GetTestRunReplayDiffs($testRunId: String!, $limit: Int!, $offset: Int!) { testRun(id: $testRunId) { replayDiffs(excludeNoDiffs: true, limit: $limit, offset: $offset) { id headReplay { id status isAccurate parameters { appUrl } } baseReplay { id status isAccurate parameters { appUrl } } screenshotDiffResults { id outcome userVisibleOutcome groupId changedSectionsClassNames isClassNamesListTruncated diffInBoundingBoxOfIgnoredElement width mismatchPixels diffHash baseReplayScreenshot { filename publicUrl replayId route { url group } } headReplayScreenshot { filename publicUrl replayId route { url group } } diffScreenshot { baseReplayId filename publicUrlThumb publicUrlFull } firstFailedRetry { id outcome userVisibleOutcome groupId changedSectionsClassNames isClassNamesListTruncated diffInBoundingBoxOfIgnoredElement width mismatchPixels diffHash baseReplayScreenshot { filename publicUrl replayId route { url group } } headReplayScreenshot { filename publicUrl replayId route { url group } } diffScreenshot { baseReplayId filename publicUrlThumb publicUrlFull } headReplayId } } } } }",
+          "variables": {
+            "testRunId": "{{test_run_id}}",
+            "limit": "{{limit}}",
+            "offset": "{{offset}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'testRun') && type(testRun) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.get_test_run_pr_description",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "test_run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Test run ID"
+          }
+        },
+        "required": [
+          "test_run_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetTestRunPullRequestDescription",
+          "query": "query GetTestRunPullRequestDescription($testRunId: String!) { testRun(id: $testRunId) { id pullRequest { id prDescription } } }",
+          "variables": {
+            "testRunId": "{{test_run_id}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'testRun') && type(testRun) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.get_test_run_screenshots",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "test_run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Test run ID"
+          },
+          "replay_diff_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Max replay diffs to return",
+            "default": 50
+          },
+          "replay_diff_offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for replay diffs pagination",
+            "default": 0
+          },
+          "test_case_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Max test case results to return",
+            "default": 50
+          },
+          "test_case_offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for test case pagination",
+            "default": 0
+          }
+        },
+        "required": [
+          "test_run_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetTestRunScreenshots",
+          "query": "query GetTestRunScreenshots($testRunId: String!, $replayDiffLimit: Int!, $replayDiffOffset: Int!, $testCaseResultLimit: Int!, $testCaseResultOffset: Int!) { testRun(id: $testRunId) { replayDiffs(excludeNoDiffs: true, limit: $replayDiffLimit, offset: $replayDiffOffset) { id headReplay { id status isAccurate parameters { appUrl } } baseReplay { id status isAccurate parameters { appUrl } } screenshotDiffResults { id outcome userVisibleOutcome groupId changedSectionsClassNames isClassNamesListTruncated diffInBoundingBoxOfIgnoredElement width mismatchPixels diffHash baseReplayScreenshot { filename publicUrl replayId route { url group } } headReplayScreenshot { filename publicUrl replayId route { url group } } diffScreenshot { baseReplayId filename publicUrlThumb publicUrlFull } firstFailedRetry { id outcome userVisibleOutcome groupId changedSectionsClassNames isClassNamesListTruncated diffInBoundingBoxOfIgnoredElement width mismatchPixels diffHash baseReplayScreenshot { filename publicUrl replayId route { url group } } headReplayScreenshot { filename publicUrl replayId route { url group } } diffScreenshot { baseReplayId filename publicUrlThumb publicUrlFull } headReplayId } } } testCaseResults(excludePasses: true, limit: $testCaseResultLimit, offset: $testCaseResultOffset) { headReplay { id status isAccurate parameters { appUrl } screenshotsData { filename publicUrl replayId route { url group } identifier { __typename ... on ScreenshotAfterEvent { type eventNumber } ... on EndStateScreenshot { type } } } } session { id } } } }",
+          "variables": {
+            "testRunId": "{{test_run_id}}",
+            "replayDiffLimit": "{{replay_diff_limit}}",
+            "replayDiffOffset": "{{replay_diff_offset}}",
+            "testCaseResultLimit": "{{test_case_limit}}",
+            "testCaseResultOffset": "{{test_case_offset}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'testRun') && type(testRun) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.get_test_run_source_code",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "test_run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Test run ID"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "File path relative to repository root"
+          }
+        },
+        "required": [
+          "test_run_id",
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetTestRunWithSourceCodeFile",
+          "query": "query GetTestRunWithSourceCodeFile($testRunId: String!, $path: String!) { testRun(id: $testRunId) { id sourceCode(path: $path) } }",
+          "variables": {
+            "testRunId": "{{test_run_id}}",
+            "path": "{{path}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'testRun') && type(testRun) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.get_test_run_test_cases",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "test_run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Test run ID"
+          },
+          "include_passes": {
+            "type": "boolean",
+            "description": "Include passing test cases",
+            "default": false
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Max results to return",
+            "default": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination",
+            "default": 0
+          }
+        },
+        "required": [
+          "test_run_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetTestRunTestCaseResults",
+          "query": "query GetTestRunTestCaseResults($testRunId: String!, $limit: Int!, $offset: Int!, $excludePasses: Boolean!) { testRun(id: $testRunId) { testCaseResults(excludePasses: $excludePasses, limit: $limit, offset: $offset) { headReplay { id status isAccurate parameters { appUrl } screenshotsData { filename publicUrl replayId route { url group } identifier { __typename ... on ScreenshotAfterEvent { type eventNumber } ... on EndStateScreenshot { type } } } } session { id } } } }",
+          "variables": {
+            "testRunId": "{{test_run_id}}",
+            "limit": "{{limit}}",
+            "offset": "{{offset}}",
+            "excludePasses": "{{!include_passes}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'testRun') && type(testRun) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.get_test_run",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "test_run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Test run ID"
+          }
+        },
+        "required": [
+          "test_run_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetTestRun",
+          "query": "query GetTestRun($testRunId: String!) { testRun(id: $testRunId) { id commitSha executionSha meticulousSha status createdAt updatedAt project { id name organization { id name } } configData { testCases arguments environment { ci cloudReplay trigger } } stats { totalScreenshots totalSessions totalSessionsReplayed sessionsSkipped screenshotsSkipped } describeTested pullRequest { id approvalState createdAt updatedAt latestTestRunId } labelActions { id replayDiffId screenshotFileName label data createdAt } } }",
+          "variables": {
+            "testRunId": "{{test_run_id}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'testRun') && type(testRun) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.list_github_repositories",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetGitHubRepositories",
+          "query": "query GetGitHubRepositories { gitHubRepositories { id name owner url fullName } }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'gitHubRepositories') && type(gitHubRepositories) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.list_organization_members",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "organization_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Organization name"
+          }
+        },
+        "required": [
+          "organization_name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetOrganizationMemberships",
+          "query": "query GetOrganizationMemberships($organizationName: String!) { organizationMemberships(organizationName: $organizationName) { id role createdAt user { id sub email firstName lastName isAdmin canAccessMetrics createdAt updatedAt } } }",
+          "variables": {
+            "organizationName": "{{organization_name}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'organizationMemberships') && type(organizationMemberships) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.list_organizations",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetOrganizations",
+          "query": "query GetOrganizations { organizations { id name createdAt updatedAt } }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'organizations') && type(organizations) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.list_projects",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetProjectListItems",
+          "query": "query GetProjectListItems { projects { id name hostKind repositoryData status organization { id name createdAt updatedAt } latestSuccessfulTestRun { createdAt stats { totalSessions totalScreenshots } } } }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'projects') && type(projects) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.list_replays",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project ID"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Number of rows to return",
+            "default": 50
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetReplaysForProject",
+          "query": "query GetReplaysForProject($projectId: String!, $n: Int!) { replaysForProject(input: { projectId: $projectId, n: $n }) { id commitSha meticulousSha status version createdAt updatedAt isAccurate project { id name organization { name } } parameters { appUrl originalAppUrl } session { id } } }",
+          "variables": {
+            "projectId": "{{project_id}}",
+            "n": "{{count}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'replaysForProject') && type(replaysForProject) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.list_sessions",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project ID"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Number of rows to return",
+            "default": 50
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetSessionsForProject",
+          "query": "query GetSessionsForProject($projectId: String!, $n: Int!) { sessionsForProject(input: { projectId: $projectId, n: $n }) { id hostname datetime numberUserEvents numberBytes source startUrl abandoned description isPatched project { id name organization { id name } } metadata { navigator { webdriver } } } }",
+          "variables": {
+            "projectId": "{{project_id}}",
+            "n": "{{count}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'sessionsForProject') && type(sessionsForProject) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "meticulous.search_sessions",
+      "origin": "https://app.meticulous.ai",
+      "endpoint": "/api/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project ID to search within"
+          },
+          "query": {
+            "type": "string",
+            "description": "Search query string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Number of rows to return",
+            "default": 50
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination",
+            "default": 0
+          },
+          "include_empty_sessions": {
+            "type": "boolean",
+            "description": "Include sessions with no user events",
+            "default": false
+          },
+          "include_automated_sessions": {
+            "type": "boolean",
+            "description": "Include automated sessions",
+            "default": false
+          }
+        },
+        "required": [
+          "project_id",
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "GetSessionsBySearch",
+          "query": "query GetSessionsBySearch($projectId: String!, $searchQuery: String!, $n: Int!, $offset: Int!, $includeEmptySessions: Boolean!, $includeAutomatedSessions: Boolean!) { sessionsBySearch(input: { projectId: $projectId, searchQuery: $searchQuery, n: $n, offset: $offset, includeEmptySessions: $includeEmptySessions, includeAutomatedSessions: $includeAutomatedSessions }) { id hostname datetime numberUserEvents numberBytes source startUrl abandoned description isPatched project { id name organization { id name } } metadata { navigator { webdriver } } } }",
+          "variables": {
+            "projectId": "{{project_id}}",
+            "searchQuery": "{{query}}",
+            "n": "{{count}}",
+            "offset": "{{offset}}",
+            "includeEmptySessions": "{{include_empty_sessions}}",
+            "includeAutomatedSessions": "{{include_automated_sessions}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'sessionsBySearch') && type(sessionsBySearch) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
       "id": "minimax.get_current_user",
       "origin": "https://agent.minimax.io",
       "endpoint": "/",
@@ -8595,6 +10930,691 @@
     },
     {
       "schemaVersion": 3,
+      "id": "retool.get_app_state",
+      "origin": "https://retool.com",
+      "endpoint": "/api/pages/uuids/{{page_uuid}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_uuid": {
+            "type": "string",
+            "description": "App UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_uuid"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && type(page.data.appState) == 'string') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.get_app",
+      "origin": "https://retool.com",
+      "endpoint": "/api/pages/uuids/{{page_uuid}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_uuid": {
+            "type": "string",
+            "description": "App UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_uuid"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && type(page) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.get_current_user",
+      "origin": "https://retool.com",
+      "endpoint": "/api/user",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && type(user) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.get_organization",
+      "origin": "https://retool.com",
+      "endpoint": "/api/organization",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && type(org) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.get_source_control_settings",
+      "origin": "https://retool.com",
+      "endpoint": "/api/sourceControl/settings",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && type(settings) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.get_workflow_releases",
+      "origin": "https://retool.com",
+      "endpoint": "/api/workflow/{{workflow_id}}/releases",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workflow_id": {
+            "type": "string",
+            "description": "Workflow ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workflow_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.get_workflow_run_count",
+      "origin": "https://retool.com",
+      "endpoint": "/api/workflowRun/getCountByWorkflow",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && type(workflowRunsCountByWorkflow) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.get_workflow_run_log",
+      "origin": "https://retool.com",
+      "endpoint": "/api/workflowRun/getLog",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "description": "Workflow run ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "run_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "runId": "{{run_id}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (!contains(keys(@), 'logs') || type(logs) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.get_workflow_run",
+      "origin": "https://retool.com",
+      "endpoint": "/api/workflowRun/{{run_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "description": "Workflow run ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "run_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.get_workflow",
+      "origin": "https://retool.com",
+      "endpoint": "/api/workflow/{{workflow_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workflow_id": {
+            "type": "string",
+            "description": "Workflow ID"
+          },
+          "branch_name": {
+            "type": "string",
+            "description": "Source control branch name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workflow_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "branchName": "{{branch_name?}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "emptyAsMissing": [
+        "branch_name"
+      ],
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.get_workflows_config",
+      "origin": "https://retool.com",
+      "endpoint": "/api/workflow/workflowsConfiguration",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_agents",
+      "origin": "https://retool.com",
+      "endpoint": "/api/agents",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(agents) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_app_tags",
+      "origin": "https://retool.com",
+      "endpoint": "/api/pages/uuids/{{page_uuid}}/tags",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_uuid": {
+            "type": "string",
+            "description": "App UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_uuid"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(tags) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_apps",
+      "origin": "https://retool.com",
+      "endpoint": "/api/pages",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(pages) == 'array' || type(folders) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_branches",
+      "origin": "https://retool.com",
+      "endpoint": "/api/branches",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(branches) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_environments",
+      "origin": "https://retool.com",
+      "endpoint": "/api/environments",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(environments) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_experiments",
+      "origin": "https://retool.com",
+      "endpoint": "/api/experiments",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_grids",
+      "origin": "https://retool.com",
+      "endpoint": "/api/grid",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_page_names",
+      "origin": "https://retool.com",
+      "endpoint": "/api/editor/pageNames",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(pageNames) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_page_saves",
+      "origin": "https://retool.com",
+      "endpoint": "/api/pages/uuids/{{page_uuid}}/saves",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_uuid": {
+            "type": "string",
+            "description": "App UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_uuid"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(saves) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_playground_queries",
+      "origin": "https://retool.com",
+      "endpoint": "/api/playground",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(userQueries) == 'array' || type(orgQueries) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_resources",
+      "origin": "https://retool.com",
+      "endpoint": "/api/resources",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(resources) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_user_spaces",
+      "origin": "https://retool.com",
+      "endpoint": "/api/organization/userSpaces",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(userSpaces) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_workflow_triggers",
+      "origin": "https://retool.com",
+      "endpoint": "/api/workflowTrigger",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workflow_id": {
+            "type": "string",
+            "description": "Workflow ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workflow_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "workflowId": "{{workflow_id}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (!contains(keys(@), 'deployedTriggers') || type(deployedTriggers) == 'array') && (!contains(keys(@), 'latestSavedTriggers') || type(latestSavedTriggers) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_workflows",
+      "origin": "https://retool.com",
+      "endpoint": "/api/workflow/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "extract": "@",
+      "tenantFamily": "retool.com",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(workflowsMetadata) == 'array' || type(workflowFolders) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "sentry.list_organizations",
       "origin": "https://sentry.io",
       "endpoint": "/api/0/organizations/",
@@ -9448,6 +12468,656 @@
         "namespace": "telegram",
         "action": "search_messages"
       }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.get_apply",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/applies/{{apply_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "apply_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "apply_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.get_current_state_version",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/workspaces/{{workspace_id}}/current-state-version",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.get_current_user",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/account/details",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.get_organization",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/organizations/{{organization}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "organization"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.get_plan",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/plans/{{plan_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "plan_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.get_project",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/projects/{{project_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.get_run",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/runs/{{run_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.get_team",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/teams/{{team_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.get_variable_set",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/varsets/{{varset_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "varset_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "varset_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.get_workspace",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/workspaces/{{workspace_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.list_organization_members",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/organizations/{{organization}}/organization-memberships",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "default": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": [
+          "organization"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page[number]": "{{page}}",
+          "page[size]": "{{page_size}}"
+        },
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.list_organizations",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/organizations",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "default": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page[number]": "{{page}}",
+          "page[size]": "{{page_size}}"
+        },
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.list_projects",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/organizations/{{organization}}/projects",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "default": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": [
+          "organization"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page[number]": "{{page}}",
+          "page[size]": "{{page_size}}"
+        },
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.list_runs",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/workspaces/{{workspace_id}}/runs",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "default": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": [
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page[number]": "{{page}}",
+          "page[size]": "{{page_size}}"
+        },
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.list_team_access",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/team-workspaces",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "filter[workspace][id]": "{{workspace_id}}"
+        },
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.list_teams",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/organizations/{{organization}}/teams",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "default": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": [
+          "organization"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page[number]": "{{page}}",
+          "page[size]": "{{page_size}}"
+        },
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.list_variable_sets",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/organizations/{{organization}}/varsets",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "default": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": [
+          "organization"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page[number]": "{{page}}",
+          "page[size]": "{{page_size}}"
+        },
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.list_workspace_variables",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/workspaces/{{workspace_id}}/vars",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.list_workspaces",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/api/v2/organizations/{{organization}}/workspaces",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "search": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "default": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": [
+          "organization"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page[number]": "{{page}}",
+          "page[size]": "{{page_size}}",
+          "search[name]": "{{search?}}"
+        },
+        "header": {
+          "Accept": "application/vnd.api+json",
+          "Content-Type": "application/vnd.api+json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
     },
     {
       "schemaVersion": 3,
@@ -116111,9 +119781,20 @@
         "operations": [
           "circleci.get_context",
           "circleci.get_current_user",
+          "circleci.get_flaky_tests",
           "circleci.get_pipeline",
           "circleci.get_pipeline_config",
-          "circleci.get_workflow"
+          "circleci.get_pipeline_workflows",
+          "circleci.get_project",
+          "circleci.get_project_workflow_metrics",
+          "circleci.get_workflow",
+          "circleci.get_workflow_job_metrics",
+          "circleci.get_workflow_jobs",
+          "circleci.get_workflow_runs",
+          "circleci.list_context_env_vars",
+          "circleci.list_contexts",
+          "circleci.list_env_vars",
+          "circleci.list_schedules"
         ]
       },
       {
@@ -116554,6 +120235,124 @@
           "figma.list_comments",
           "figma.list_file_versions",
           "figma.list_team_projects"
+        ]
+      },
+      {
+        "id": "retool-reads",
+        "enabled": true,
+        "operations": [
+          "retool.get_app",
+          "retool.get_app_state",
+          "retool.get_current_user",
+          "retool.get_organization",
+          "retool.get_source_control_settings",
+          "retool.get_workflow",
+          "retool.get_workflow_releases",
+          "retool.get_workflow_run",
+          "retool.get_workflow_run_count",
+          "retool.get_workflow_run_log",
+          "retool.get_workflows_config",
+          "retool.list_agents",
+          "retool.list_app_tags",
+          "retool.list_apps",
+          "retool.list_branches",
+          "retool.list_environments",
+          "retool.list_experiments",
+          "retool.list_grids",
+          "retool.list_page_names",
+          "retool.list_page_saves",
+          "retool.list_playground_queries",
+          "retool.list_resources",
+          "retool.list_user_spaces",
+          "retool.list_workflow_triggers",
+          "retool.list_workflows"
+        ]
+      },
+      {
+        "id": "meticulous-reads",
+        "enabled": true,
+        "operations": [
+          "meticulous.get_current_user",
+          "meticulous.get_project",
+          "meticulous.get_project_pull_request",
+          "meticulous.get_replay",
+          "meticulous.get_replay_screenshots",
+          "meticulous.get_session",
+          "meticulous.get_session_events",
+          "meticulous.get_test_run",
+          "meticulous.get_test_run_coverage",
+          "meticulous.get_test_run_diffs",
+          "meticulous.get_test_run_pr_description",
+          "meticulous.get_test_run_screenshots",
+          "meticulous.get_test_run_source_code",
+          "meticulous.get_test_run_test_cases",
+          "meticulous.list_github_repositories",
+          "meticulous.list_organization_members",
+          "meticulous.list_organizations",
+          "meticulous.list_projects",
+          "meticulous.list_replays",
+          "meticulous.list_sessions",
+          "meticulous.search_sessions"
+        ]
+      },
+      {
+        "id": "terraform-reads",
+        "enabled": true,
+        "operations": [
+          "terraform.get_apply",
+          "terraform.get_current_state_version",
+          "terraform.get_current_user",
+          "terraform.get_organization",
+          "terraform.get_plan",
+          "terraform.get_project",
+          "terraform.get_run",
+          "terraform.get_team",
+          "terraform.get_variable_set",
+          "terraform.get_workspace",
+          "terraform.list_organization_members",
+          "terraform.list_organizations",
+          "terraform.list_projects",
+          "terraform.list_runs",
+          "terraform.list_team_access",
+          "terraform.list_teams",
+          "terraform.list_variable_sets",
+          "terraform.list_workspace_variables",
+          "terraform.list_workspaces"
+        ]
+      },
+      {
+        "id": "bsky-reads",
+        "enabled": true,
+        "operations": [
+          "bsky.get_author_feed",
+          "bsky.get_feed",
+          "bsky.get_followers",
+          "bsky.get_follows",
+          "bsky.get_list_feed",
+          "bsky.get_post_thread",
+          "bsky.get_posts",
+          "bsky.get_user_profile",
+          "bsky.get_user_profiles",
+          "bsky.search_users",
+          "bsky.search_users_typeahead"
+        ]
+      },
+      {
+        "id": "medium-reads",
+        "enabled": true,
+        "operations": [
+          "medium.get_collection",
+          "medium.get_current_user",
+          "medium.get_notification_count",
+          "medium.get_post",
+          "medium.get_post_responses",
+          "medium.get_recommended_publishers",
+          "medium.get_tag_feed",
+          "medium.get_user_profile",
+          "medium.list_recommended_tags",
+          "medium.search_collections",
+          "medium.search_posts",
+          "medium.search_tags"
         ]
       }
     ]
