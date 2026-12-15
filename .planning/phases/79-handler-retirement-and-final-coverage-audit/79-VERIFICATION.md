@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 456 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 710 replacements to implement. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 465 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 701 replacements to implement. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 456 |
+| Recipe active with fixture parity | 465 |
 | Candidate needs response and vendor contract review | 59 |
-| Existing read needs a different recipe binding | 605 |
+| Existing read needs a different recipe binding | 596 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -35,6 +35,8 @@ The next 41 migrations covered 11 npm reads, 24 LeetCode reads, five Figma reads
 Successful session fixtures moved 13 apparent GET candidates into the adapter backlog. These operations in ChatGPT, Claude, Docker Hub, and Figma issue a follow-up request once the initial session or organization response contains usable data.
 
 The full-coverage batch added 99 reads. Retool gained 25 tenant-bound reads, Meticulous gained 21 named GraphQL reads, Terraform gained 19 JSON:API reads, Medium gained 12 single-query reads, CircleCI gained 11 reads with project and page-token binding, and Bluesky gained 11 reads on its anonymous public AppView. Fixture replay checks the approved request paths, session transport, parameters, and response shapes. [CircleCI pagination](https://circleci.com/docs/guides/toolkit/api-developers-guide/#pagination) · [Bluesky AppView](https://docs.bsky.app/docs/api/app-bsky-feed-get-feed) · [Terraform JSON:API](https://developer.hashicorp.com/terraform/cloud-docs/api-docs)
+
+Nine Hacker News recipes use the existing bundled HTML parser after a bounded, same-origin GET. The fixtures cover page-one defaults, page-two requests, profile whitespace, malformed and oversized documents, and the packaged router. The decoder returns parsed results and preserves typed HTTP failures.
 
 The audit records a source disposition for each of the 46 unavailable reads. Eleven ClickUp reads lack supported session authentication and five previously used endpoints are retired. The remaining 30 need a confirmed transport or response parser. Each still counts toward the 100% target.
 

@@ -376,6 +376,43 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
   }
 }
 
+export function sampleHtmlReadArguments(params) {
+  const samples = sampleReadArguments(params);
+  if (params.properties.username) samples.push({ username: '  fixture &é  ' });
+  return samples;
+}
+
+export async function compileHtmlReadCandidate(slug, handler) {
+  try {
+    const contract = handler.htmlContract;
+    if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false || !contract || !slug.startsWith('hackernews.')) {
+      reject('unsupported-document-contract');
+    }
+    const origin = handler.origin;
+    const recipe = {
+      schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET', authStrategy: 'same-origin-cookie',
+      params: structuredClone(handler.params),
+      request: { query: { ...contract.query }, header: { Accept: 'text/html' } },
+      responseDecoder: 'hackernews-html'
+    };
+    for (const args of sampleHtmlReadArguments(recipe.params)) {
+      const captured = await probeRequest(handler, args, origin);
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      if (!bound.success || !captured || captured.url !== bound.spec.url || captured.origin !== origin
+          || captured.method !== 'GET' || captured.authStrategy !== recipe.authStrategy
+          || captured.body != null || captured.extract != null || captured.followRedirects
+          || captured.csrfSource || captured._authNeed || captured.authSource
+          || captured.query && Object.keys(captured.query).length
+          || !isDeepStrictEqual(captured.headers, bound.spec.headers)) {
+        reject('document-request-parity');
+      }
+    }
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
+}
+
 export async function compilePageReadCandidate(slug, handler) {
   try {
     if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false) reject('operation-is-not-a-read');

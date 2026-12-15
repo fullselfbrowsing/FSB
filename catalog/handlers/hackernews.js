@@ -404,12 +404,26 @@
     return { success: true, text: result.text, status: result.status, finalUrl: result.finalUrl, redirected: result.redirected };
   }
 
-  function htmlHandler(slug, params, pathForArgs, parseResult) {
+  function htmlHandler(slug, params, endpoint, query, pathForArgs, parseResult) {
+    function decode(result, args) {
+      var html = guardHtml(result, slug);
+      if (!html || html.success !== true) { return html; }
+      var data = parseResult(html.text, args || {});
+      if (!data) { return fallback(slug, 'hackernews-html-shape-mismatch'); }
+      return {
+        success: true,
+        status: html.status,
+        finalUrl: html.finalUrl,
+        redirected: html.redirected,
+        data: data
+      };
+    }
     return {
       tier: 'T1a',
       origin: HACKERNEWS_ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      htmlContract: Object.freeze({ endpoint: endpoint, query: Object.freeze(query), decode: decode }),
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'hackernews-execute-bound-spec-unavailable');
@@ -417,33 +431,24 @@
         var path = pathForArgs(args || {});
         if (!path) { return fallback(slug, 'hackernews-invalid-args'); }
         var res = await ctx.executeBoundSpec(buildGetSpec(path), ctx.tabId);
-        var html = guardHtml(res, slug);
-        if (!html || html.success !== true) { return html; }
-        var data = parseResult(html.text, args || {});
-        if (!data) { return fallback(slug, 'hackernews-html-shape-mismatch'); }
-        return {
-          success: true,
-          status: html.status,
-          finalUrl: html.finalUrl,
-          redirected: html.redirected,
-          data: data
-        };
+        return decode(res, args);
       }
     };
   }
 
   function listHandler(slug, basePath) {
-    return htmlHandler(slug, PAGE_PARAMS, function(args) {
+    return htmlHandler(slug, PAGE_PARAMS, basePath, { p: '{{page?}}' }, function(args) {
       return pagePath(basePath, args);
     }, parseStoryList);
   }
 
   var handlers = {
-    'hackernews.get_item': htmlHandler('hackernews.get_item', ITEM_PARAMS, itemPath, function(html, args) {
+    'hackernews.get_item': htmlHandler('hackernews.get_item', ITEM_PARAMS, '/item', { id: '{{id}}' }, itemPath, function(html, args) {
       return parseItem(html, positiveInt(args && args.id, 0));
     }),
-    'hackernews.get_story_comments': htmlHandler('hackernews.get_story_comments', COMMENTS_PARAMS, commentsPath, parseComments),
-    'hackernews.get_user': htmlHandler('hackernews.get_user', USER_PARAMS, userPath, function(html, args) {
+    'hackernews.get_story_comments': htmlHandler('hackernews.get_story_comments', COMMENTS_PARAMS, '/item',
+      { id: '{{story_id}}', p: '{{page?}}' }, commentsPath, parseComments),
+    'hackernews.get_user': htmlHandler('hackernews.get_user', USER_PARAMS, '/user', { id: '{{username}}' }, userPath, function(html, args) {
       return parseUser(html, args && args.username);
     }),
     'hackernews.list_ask_stories': listHandler('hackernews.list_ask_stories', '/ask'),

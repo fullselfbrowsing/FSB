@@ -225,6 +225,11 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/medium.js",
       "note": "The bundled Medium browser handler supplies the named query, single-request batch structure, operation header and response guard. Fixtures exercise both singleton arrays and direct reply objects."
+    },
+    "hackernews": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/hackernews.js",
+      "note": "The vendored Hacker News readers use the public website document routes and parse the visible story, comment and profile markup. The fixtures replay the reviewed routes and selectors."
     }
   },
   "contracts": {
@@ -3104,6 +3109,97 @@
         "namespace": "gmaps",
         "action": "get_directions_info"
       }
+    },
+    "hackernews.get_item": {
+      "origin": "https://news.ycombinator.com",
+      "method": "GET",
+      "endpoint": "/item",
+      "source": "hackernews",
+      "queryKeys": [
+        "id"
+      ],
+      "responseDecoder": "hackernews-html"
+    },
+    "hackernews.get_story_comments": {
+      "origin": "https://news.ycombinator.com",
+      "method": "GET",
+      "endpoint": "/item",
+      "source": "hackernews",
+      "queryKeys": [
+        "id",
+        "p"
+      ],
+      "responseDecoder": "hackernews-html"
+    },
+    "hackernews.get_user": {
+      "origin": "https://news.ycombinator.com",
+      "method": "GET",
+      "endpoint": "/user",
+      "source": "hackernews",
+      "queryKeys": [
+        "id"
+      ],
+      "responseDecoder": "hackernews-html"
+    },
+    "hackernews.list_ask_stories": {
+      "origin": "https://news.ycombinator.com",
+      "method": "GET",
+      "endpoint": "/ask",
+      "source": "hackernews",
+      "queryKeys": [
+        "p"
+      ],
+      "responseDecoder": "hackernews-html"
+    },
+    "hackernews.list_best_stories": {
+      "origin": "https://news.ycombinator.com",
+      "method": "GET",
+      "endpoint": "/best",
+      "source": "hackernews",
+      "queryKeys": [
+        "p"
+      ],
+      "responseDecoder": "hackernews-html"
+    },
+    "hackernews.list_job_stories": {
+      "origin": "https://news.ycombinator.com",
+      "method": "GET",
+      "endpoint": "/jobs",
+      "source": "hackernews",
+      "queryKeys": [
+        "p"
+      ],
+      "responseDecoder": "hackernews-html"
+    },
+    "hackernews.list_new_stories": {
+      "origin": "https://news.ycombinator.com",
+      "method": "GET",
+      "endpoint": "/newest",
+      "source": "hackernews",
+      "queryKeys": [
+        "p"
+      ],
+      "responseDecoder": "hackernews-html"
+    },
+    "hackernews.list_show_stories": {
+      "origin": "https://news.ycombinator.com",
+      "method": "GET",
+      "endpoint": "/show",
+      "source": "hackernews",
+      "queryKeys": [
+        "p"
+      ],
+      "responseDecoder": "hackernews-html"
+    },
+    "hackernews.list_top_stories": {
+      "origin": "https://news.ycombinator.com",
+      "method": "GET",
+      "endpoint": "/news",
+      "source": "hackernews",
+      "queryKeys": [
+        "p"
+      ],
+      "responseDecoder": "hackernews-html"
     },
     "jira.get_issue": {
       "origin": "https://example.atlassian.net",

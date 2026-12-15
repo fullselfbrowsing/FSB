@@ -696,6 +696,21 @@
         "medium.search_posts",
         "medium.search_tags"
       ]
+    },
+    {
+      "id": "hackernews-reads",
+      "enabled": true,
+      "operations": [
+        "hackernews.get_item",
+        "hackernews.get_story_comments",
+        "hackernews.get_user",
+        "hackernews.list_ask_stories",
+        "hackernews.list_best_stories",
+        "hackernews.list_job_stories",
+        "hackernews.list_new_stories",
+        "hackernews.list_show_stories",
+        "hackernews.list_top_stories"
+      ]
     }
   ]
 }

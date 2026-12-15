@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { compileGraphqlReadCandidate, compilePageReadCandidate, compileReadCandidate } from './capability-recipe-compile.mjs';
+import { compileGraphqlReadCandidate, compileHtmlReadCandidate, compilePageReadCandidate, compileReadCandidate } from './capability-recipe-compile.mjs';
 
 const require = createRequire(import.meta.url);
 const output = new URL('../catalog/recipes/cohorts/', import.meta.url);
@@ -781,6 +781,10 @@ export function mediumCohortCases() {
   });
 }
 
+export function htmlReadCohortCases() {
+  return Object.entries(require('../catalog/handlers/hackernews.js')).map(([slug, handler]) => ({ slug, handler }));
+}
+
 export function pageReadCohortCases() {
   const apps = {
     airbnb: ['get_listing_from_page', 'get_search_results'],
@@ -814,6 +818,7 @@ async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
   const requests = cohortCases();
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases()];
+  const htmlReads = htmlReadCohortCases();
   const pageReads = pageReadCohortCases();
   for (const item of requests) {
     const { slug, status, recipe, reason } = await compileReadCandidate(item.slug, item.handler, item.options);
@@ -825,12 +830,17 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
+  for (const item of htmlReads) {
+    const { slug, status, recipe, reason } = await compileHtmlReadCandidate(item.slug, item.handler);
+    if (status !== 'candidate') throw new Error(slug + ': ' + reason);
+    writeOrCheck(slug, recipe, write);
+  }
   for (const item of pageReads) {
     const { slug, status, recipe, reason } = await compilePageReadCandidate(item.slug, item.handler);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
-  console.log('Checked ' + (requests.length + graphql.length + pageReads.length) + ' reviewed read recipes.');
+  console.log('Checked ' + (requests.length + graphql.length + htmlReads.length + pageReads.length) + ' reviewed read recipes.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

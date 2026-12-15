@@ -52,6 +52,10 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         || recipe.method !== 'GET' || recipe.authStrategy !== 'none' || recipe.request))) {
       failures.push(slug + ': page read differs from the reviewed action');
     }
+    if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
+      && (!reviewedException || recipe.method !== 'GET' || recipe.request?.header?.Accept !== 'text/html'))) {
+      failures.push(slug + ': document read differs from the reviewed decoder');
+    }
     const request = recipe.request || {};
     if (request.header?.['x-spiferack'] !== contract.spiferack
       || request.npmPackageName !== contract.npmPackageName

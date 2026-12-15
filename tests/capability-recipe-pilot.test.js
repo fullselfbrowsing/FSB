@@ -90,7 +90,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     });
 
     const verdict = classifyRecipeBroken(migrated, recipe);
-    assert.equal(!verdict.code, legacy.success, recipe.id + ' response parity for ' + JSON.stringify(payload)
+    assert.equal(migrated.success === true && !verdict.code, legacy.success, recipe.id + ' response parity for ' + JSON.stringify(payload)
       + ' (' + (legacy.reason || legacy.code || 'legacy success') + ', ' + (verdict.code || 'recipe success') + ')');
     if (legacy.success) {
       if (Object.hasOwn(legacy, 'finalUrl')) assert.equal(migrated.finalUrl, expectedUrl);
@@ -403,6 +403,69 @@ test('the packaged Medium read sends one named query through the capability rout
     const modified = structuredClone(entry.recipe);
     delete modified.request.graphql.singleElementBatch;
     assert.equal(catalog.isReviewedPostRead(modified), false);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Hacker News recipes parse the same documents and preserve page and username bindings', async () => {
+  const { compileHtmlReadCandidate, sampleHtmlReadArguments } = await compiler;
+  const { htmlReadCohortCases } = await cohortGuide;
+  const migration = require('../catalog/recipe-migration.json');
+  const operations = new Set(migration.cohorts.flatMap(cohort => cohort.operations));
+  const storyHtml = '<table><tr class="athing" id="123"><td><span class="titleline">'
+    + '<a href="https://example.test/story">Fixture &amp; story</a></span></td></tr>'
+    + '<tr><td><span class="score">42 points</span><a class="hnuser">fixture</a></td></tr>'
+    + '<tr class="athing comtr" id="456"><td><span class="commtext">Fixture comment</span></td></tr>'
+    + '</table><a class="morelink" href="news?p=2">More</a>';
+  const userHtml = '<table><tr><td>user:</td><td>fixture</td></tr><tr><td>karma:</td><td>42</td></tr></table>';
+  for (const { slug, handler } of htmlReadCohortCases()) {
+    assert.ok(operations.has(slug), slug);
+    const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
+    const compiled = await compileHtmlReadCandidate(slug, handler);
+    assert.deepEqual(compiled.recipe, recipe, slug);
+    for (const args of sampleHtmlReadArguments(handler.params)) {
+      const headers = { 'Content-Type': 'text/html' };
+      const body = slug === 'hackernews.get_user' ? userHtml : storyHtml;
+      const { migrated, request } = await replayPair(recipe, handler, args, null, recipe.origin, { headers, body });
+      const query = new URL(request.url).searchParams;
+      assert.equal(migrated.success, true, slug);
+      assert.equal(migrated.text, undefined, slug);
+      assert.equal(query.get('p'), args.page > 1 ? String(args.page) : null, slug);
+      if (args.username) assert.equal(query.get('id'), args.username.trim());
+      const invalid = await replayPair(recipe, handler, args, null, recipe.origin, { headers, body: '<html>Sign in</html>' });
+      assert.equal(invalid.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING', slug);
+      assert.equal(invalid.migrated.text, undefined, slug);
+    }
+  }
+  const recipe = require('../catalog/recipes/cohorts/hackernews.list_top_stories.json');
+  const handler = require('../catalog/handlers/hackernews.js')[recipe.id];
+  const limited = await replayPair(recipe, handler, {}, null, recipe.origin, { status: 429, headers: { 'Retry-After': '2' } });
+  assert.equal(classifyRecipeBroken(limited.migrated, recipe).retryAfterMs, 2000);
+  const opts = { trustedProvenance: 'bundled', tabOrigin: recipe.origin };
+  assert.equal(interpretRecipe({ ...recipe, endpoint: '/login' }, {}, opts).success, false);
+  assert.equal(interpretRecipe({ ...recipe, request: { ...recipe.request, query: { unrelated: 'fixture' } } }, {}, opts).success, false);
+  assert.equal(interpretRecipe(recipe, {}, { ...opts, trustedProvenance: 'learned' }).success, false);
+
+  const large = await replayPair(recipe, handler, {}, null, recipe.origin, {
+    body: '<html>' + ' '.repeat(256 * 1024) + '</html>', headers: { 'Content-Type': 'text/html' }
+  });
+  assert.equal(classifyRecipeBroken(large.migrated, recipe).code, 'RECIPE_RESPONSE_TOO_LARGE');
+
+  const catalog = require('../extension/utils/capability-catalog.js');
+  catalog.seedHeadHandlers();
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    const entry = catalog.resolve(recipe.id, recipe.origin);
+    assert.equal(entry.tier, 'T1b');
+    const { invoke } = require('../extension/utils/capability-router.js');
+    const { migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, { page: 2 }, null, recipe.origin, {
+      invoke, body: storyHtml, headers: { 'Content-Type': 'text/html' }
+    });
+    assert.equal(migrated.tier, 'T1b');
+    assert.equal(migrated.data.stories[0].title, 'Fixture & story');
   } finally {
     if (previous === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = previous;

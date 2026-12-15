@@ -7030,6 +7030,282 @@
     },
     {
       "schemaVersion": 3,
+      "id": "hackernews.get_item",
+      "origin": "https://news.ycombinator.com",
+      "endpoint": "/item",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Item ID"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "id": "{{id}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "hackernews-html"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hackernews.get_story_comments",
+      "origin": "https://news.ycombinator.com",
+      "endpoint": "/item",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "story_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Story ID to get comments for"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          }
+        },
+        "required": [
+          "story_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "id": "{{story_id}}",
+          "p": "{{page?}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "hackernews-html"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hackernews.get_user",
+      "origin": "https://news.ycombinator.com",
+      "endpoint": "/user",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Username (case-sensitive)"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "id": "{{username}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "hackernews-html"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hackernews.list_ask_stories",
+      "origin": "https://news.ycombinator.com",
+      "endpoint": "/ask",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "p": "{{page?}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "hackernews-html"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hackernews.list_best_stories",
+      "origin": "https://news.ycombinator.com",
+      "endpoint": "/best",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "p": "{{page?}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "hackernews-html"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hackernews.list_job_stories",
+      "origin": "https://news.ycombinator.com",
+      "endpoint": "/jobs",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "p": "{{page?}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "hackernews-html"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hackernews.list_new_stories",
+      "origin": "https://news.ycombinator.com",
+      "endpoint": "/newest",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "p": "{{page?}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "hackernews-html"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hackernews.list_show_stories",
+      "origin": "https://news.ycombinator.com",
+      "endpoint": "/show",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "p": "{{page?}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "hackernews-html"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hackernews.list_top_stories",
+      "origin": "https://news.ycombinator.com",
+      "endpoint": "/news",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "p": "{{page?}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "hackernews-html"
+    },
+    {
+      "schemaVersion": 3,
       "id": "jira.get_issue",
       "origin": "https://example.atlassian.net",
       "endpoint": "/rest/api/3/issue/{{issue_key}}",
@@ -120353,6 +120629,21 @@
           "medium.search_collections",
           "medium.search_posts",
           "medium.search_tags"
+        ]
+      },
+      {
+        "id": "hackernews-reads",
+        "enabled": true,
+        "operations": [
+          "hackernews.get_item",
+          "hackernews.get_story_comments",
+          "hackernews.get_user",
+          "hackernews.list_ask_stories",
+          "hackernews.list_best_stories",
+          "hackernews.list_job_stories",
+          "hackernews.list_new_stories",
+          "hackernews.list_show_stories",
+          "hackernews.list_top_stories"
         ]
       }
     ]

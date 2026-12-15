@@ -263,6 +263,7 @@
         not: { required: ['body', 'graphql'] }
       },
       extract: projection,
+      responseDecoder: { const: 'hackernews-html' },
       responseShape: projection,
       expectedShape: projection,
       pagination: {
@@ -276,6 +277,14 @@
     },
     allOf: [
       { if: { required: ['responseShape'] }, then: { required: ['extract'] } },
+      {
+        if: { required: ['responseDecoder'] },
+        then: {
+          required: ['request', 'params'],
+          not: { anyOf: ['extract', 'responseShape', 'expectedShape', 'pagination', 'pageRead']
+            .map(function (key) { return { required: [key] }; }) }
+        }
+      },
       {
         if: { properties: { method: { const: 'GET' } } },
         then: { properties: { request: { not: { anyOf: [{ required: ['body'] }, { required: ['graphql'] }] } } } }

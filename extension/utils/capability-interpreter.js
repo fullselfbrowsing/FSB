@@ -363,6 +363,19 @@
       var bindings = { properties: properties, args: args, optional: new Set() };
       var request = recipe.request || {};
       var targetOrigin = origin;
+      if (recipe.responseDecoder === 'hackernews-html') {
+        var handlers = global.FsbHandlerHackernews;
+        var handler = handlers && owns(handlers, recipe.id) && handlers[recipe.id];
+        var contract = handler && handler.htmlContract;
+        if (!contract || origin !== 'https://news.ycombinator.com' || recipe.tenantFamily
+            || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+            || Object.keys(request).length !== 2 || !request.query || !request.header
+            || Object.keys(request.header).length !== 1 || request.header.Accept !== 'text/html'
+            || recipe.endpoint !== contract.endpoint
+            || JSON.stringify(request.query) !== JSON.stringify(contract.query)) {
+          throw new Error('invalid-hackernews-document-request');
+        }
+      }
       if (request.publicAppView) {
         if (!recipe.id.startsWith('bsky.') || origin !== 'https://bsky.app' || recipe.method !== 'GET'
             || recipe.authStrategy !== 'none' || !/^\/xrpc\/app\.bsky\.[a-z]+\.[A-Za-z]+$/.test(recipe.endpoint)) {
@@ -411,6 +424,13 @@
       var queryPairs = [];
       for (var name of Object.keys(query)) {
         var value = query[name];
+        if (recipe.responseDecoder === 'hackernews-html') {
+          if (name === 'p' && value === 1) { continue; }
+          if (name === 'id' && recipe.endpoint === '/user') {
+            value = typeof value === 'string' ? value.trim() : '';
+            if (!value) { throw new Error('empty-hackernews-username'); }
+          }
+        }
         if (value === '' && request.omitEmptyQuery && request.omitEmptyQuery.includes(name)) { continue; }
         if (request.repeatQuery && request.repeatQuery.includes(name)) {
           if (!Array.isArray(value) || value.length > 25 || value.some(function (item) { return typeof item !== 'string'; })) {
@@ -471,6 +491,9 @@
         expectedShape: recipe.expectedShape || null
       };
       if (recipe.responseShape !== undefined) { spec.responseShape = recipe.responseShape; }
+      if (recipe.responseDecoder === 'hackernews-html') {
+        spec.hackernewsHtml = { id: recipe.id, args: args };
+      }
       if (request.publicAppView) { spec.publicAppView = true; }
       if (request.csrf === 'leetcode-cookie') {
         if (!recipe.id.startsWith('leetcode.') || origin !== 'https://leetcode.com' || recipe.method !== 'POST'

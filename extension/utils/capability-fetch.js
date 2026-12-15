@@ -5839,12 +5839,17 @@
 
     // Keep redirected requests in an isolated world with the browser's fetch.
     var results;
+    var fetchSpec = spec;
+    if (spec.hackernewsHtml) {
+      fetchSpec = Object.assign({}, spec);
+      delete fetchSpec.hackernewsHtml;
+    }
     try {
       results = await c.scripting.executeScript({
         target: { tabId: tabId },
         world: spec.followRedirects === true || spec.schemaVersion === 3 ? 'ISOLATED' : 'MAIN',
         func: capabilityFetchInPage,
-        args: [spec]
+        args: [fetchSpec]
       });
     } catch (execErr) {
       // executeScript itself threw (restricted page, tab gone). Terminal + delete.
@@ -5881,6 +5886,22 @@
     }
     if (r.error) {
       return Object.assign({ success: false, error: r.error }, r.failureKind ? { failureKind: r.failureKind } : {});
+    }
+
+    if (spec.schemaVersion === 3 && spec.hackernewsHtml) {
+      if (r.redirected || r.status >= 400 || r.truncated) {
+        return { success: false, status: r.status, redirected: r.redirected, headers: r.headers,
+          bodyLimitExceeded: r.truncated === true };
+      }
+      var html = spec.hackernewsHtml;
+      var handlers = global.FsbHandlerHackernews;
+      var handler = handlers && Object.prototype.hasOwnProperty.call(handlers, html.id) && handlers[html.id];
+      if (!handler || !handler.htmlContract || spec.origin !== handler.origin || spec.method !== 'GET') {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-response-decoder' });
+      }
+      return handler.htmlContract.decode({
+        success: true, status: r.status, finalUrl: r.finalUrl, redirected: r.redirected, text: r.text
+      }, html.args);
     }
 
     // ---- 5. Service-worker-side read-only extract (D-07). -------------------
