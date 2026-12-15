@@ -1672,7 +1672,7 @@ export async function runInstall(flags, nativeHostOperations = unavailableNative
     const skillFolders = new Map();
     if (flags['claude-code'] === true) {
         totalCount++;
-        if (configureClaude('install', flags)) {
+        if (configureClaude('install', flags) === true) {
             successCount++;
             readyCount++;
             if (!isSweep && !dryRun)
@@ -1863,9 +1863,12 @@ export async function runUninstall(flags, nativeHostOperations = unavailableNati
     const previewedRemovals = new Set();
     if (flags['claude-code'] === true) {
         totalCount++;
-        if (configureClaude('uninstall', flags))
+        // A registration it kept, or nothing to remove, is not a removal and not
+        // a failure either.
+        const removal = configureClaude('uninstall', flags);
+        if (removal === true)
             successCount++;
-        else if (!isAll)
+        else if (removal === false && !isAll)
             process.exitCode = 1;
     }
     // Instructions-only platforms: print manual removal message

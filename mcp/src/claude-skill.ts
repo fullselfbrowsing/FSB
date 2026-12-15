@@ -39,7 +39,7 @@ export function claudeBundleInUse(env: NodeJS.ProcessEnv): boolean {
 
 // The profile's skills folder holds the bundle or the plain skill.
 function syncFiles(root: string, mode: SkillMode, preview: boolean) {
-  syncSkillFiles(join(root, 'skills'), mode, preview);
+  return syncSkillFiles(join(root, 'skills'), mode, preview);
 }
 
 export function isClaudeFsbServer(name: string, entry: unknown): boolean {
@@ -75,6 +75,21 @@ function isStandard(server: Record<string, unknown>) {
     && Object.keys(server).every(key => ['type', 'command', 'args', 'env'].includes(key));
 }
 
+// How to remove one registration: the CLI command, or the entry to delete
+// when its name is not a word the CLI takes.
+function removalStep(entry: ReturnType<typeof standaloneEntries>[number]): string {
+  const location = entry.directory ? ' in ' + entry.directory : '';
+  return /^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(entry.name)
+    ? 'run claude mcp remove --scope ' + entry.scope + ' ' + entry.name + location
+    : 'remove the entry named ' + JSON.stringify(entry.name) + ' from the ' + entry.scope + ' configuration' + location;
+}
+
+// What a change to Claude Code did: true when it is done, false when it
+// failed. An uninstall can also end 'kept', when an FSB registration that
+// install does not add is still there, or 'absent', when it found nothing of
+// FSB's. Neither counts as a client FSB was removed from.
+export type ClaudeOutcome = boolean | 'kept' | 'absent';
+
 // npm installs Claude Code on Windows as claude.cmd, and Node starts a .cmd
 // file only through a shell. There the command runs through cmd.exe, the way
 // probeClaudeCodeCli in config-writer.ts runs it. Every argument is a fixed
@@ -109,7 +124,7 @@ interface ClaudeChange {
   supportsBundle: boolean;
 }
 
-function changeClaudeProfile({ root, action, preview, noSkill, supportsBundle }: ClaudeChange): boolean {
+function changeClaudeProfile({ root, action, preview, noSkill, supportsBundle }: ClaudeChange): ClaudeOutcome {
   const entries = standaloneEntries(root);
   const user = entries.find(entry => entry.scope === 'user' && entry.name === 'fsb');
   const marketplace = marketplaceInstalls(root).find(entry => entry.scope === 'user' || entry.projectPath === process.cwd());
@@ -117,19 +132,29 @@ function changeClaudeProfile({ root, action, preview, noSkill, supportsBundle }:
   const target = join(root, 'skills', 'fsb');
   for (const entry of entries) {
     if (action === 'install' && (marketplace || !isStandard(entry.server) || entry.scope !== 'user' || entry.name !== 'fsb')) {
-      const location = entry.directory ? ' in ' + entry.directory : '';
-      const nextStep = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(entry.name)
-        ? 'run claude mcp remove --scope ' + entry.scope + ' ' + entry.name + location
-        : 'remove the entry named ' + JSON.stringify(entry.name) + ' from the ' + entry.scope + ' configuration' + location;
-      console.log('  Existing ' + entry.name + ' registration (' + entry.scope + '). To switch to the plugin alone, ' + nextStep + '.');
+      console.log('  Existing ' + entry.name + ' registration (' + entry.scope + '). To switch to the plugin alone, ' + removalStep(entry) + '.');
     }
   }
   if (action === 'uninstall') {
-    syncFiles(root, 'remove', preview);
+    const files = syncFiles(root, 'remove', preview);
+    // Uninstall removes the registration install adds and no other. Any other
+    // was written by the user or another tool, so it stays, and the run says
+    // so with the command that removes it.
+    const removable = user && isStandard(user.server) ? user : undefined;
+    const kept = entries.filter(entry => entry !== removable);
+    for (const entry of kept) {
+      console.log('  ' + (preview ? 'Would keep' : 'Kept') + ' the ' + entry.name + ' registration (' + entry.scope
+        + '), which is not the one install adds. To remove it, ' + removalStep(entry) + '.');
+    }
     if (marketplace) console.log('  Marketplace installation is managed by Claude. To remove it: claude plugin uninstall ' + marketplaceId);
-    if (!user || !isStandard(user.server)) return true;
-    console.log('  ' + (preview ? 'Would run ' : 'Running ') + 'claude mcp remove --scope user fsb');
-    return preview || claude(['mcp', 'remove', '--scope', 'user', 'fsb']).status === 0;
+    if (removable) {
+      console.log('  ' + (preview ? 'Would run ' : 'Running ') + 'claude mcp remove --scope user fsb');
+      if (!preview && claude(['mcp', 'remove', '--scope', 'user', 'fsb']).status !== 0) return false;
+    }
+    if (kept.length || marketplace) return 'kept';
+    if (removable || files.removed || files.kept) return true;
+    console.log('  FSB not configured in Claude Code');
+    return 'absent';
   }
   if (marketplace) {
     if (noSkill) {
@@ -176,7 +201,7 @@ function changeClaudeProfile({ root, action, preview, noSkill, supportsBundle }:
   return true;
 }
 
-export function configureClaudeSkill(action: 'install' | 'uninstall', preview: boolean, noSkill: boolean): boolean {
+export function configureClaudeSkill(action: 'install' | 'uninstall', preview: boolean, noSkill: boolean): ClaudeOutcome {
   const root = profile();
   console.log((preview ? '[DRY RUN] ' : '') + 'Claude Code');
   const help = action === 'install' ? claude(['plugin', 'init', '--help']) : undefined;
