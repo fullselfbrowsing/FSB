@@ -107,14 +107,24 @@
   }
 
   function isReviewedPostRead(recipe) {
-    if (!recipe || recipe.schemaVersion !== 3 || recipe.id !== 'newrelic.get_organization'
-        || recipe.method !== 'POST' || recipe.origin !== 'https://one.newrelic.com'
-        || recipe.endpoint !== '/graphql' || recipe.authStrategy !== 'same-origin-cookie' || recipe.tenantFamily) {
+    if (!recipe || typeof recipe.id !== 'string' || recipe.schemaVersion !== 3 || recipe.method !== 'POST'
+        || recipe.authStrategy !== 'same-origin-cookie' || recipe.tenantFamily) {
       return false;
     }
     var request = recipe.request;
     var graphql = request && request.graphql;
-    return !!graphql && !request.body && !request.query
+    if (!graphql || request.body || request.query) { return false; }
+    if (recipe.origin === 'https://leetcode.com' && recipe.id.startsWith('leetcode.')) {
+      var entry = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) ? REGISTRY[recipe.id] : null;
+      var contract = entry && entry.handler && entry.handler.queryContract;
+      var namedQuery = contract && /^query\s+([A-Za-z_][A-Za-z0-9_]*)\b/.exec(contract.query);
+      return !!contract && entry.handler.sideEffectClass === 'read' && graphql.query === contract.query
+        && recipe.endpoint === '/graphql/' && request.csrf === 'leetcode-cookie'
+        && !!namedQuery && graphql.operationName === namedQuery[1]
+        && recipe.extract === 'data' && typeof recipe.responseShape === 'string' && recipe.responseShape.length > 0;
+    }
+    return recipe.id === 'newrelic.get_organization' && recipe.origin === 'https://one.newrelic.com'
+      && recipe.endpoint === '/graphql' && !request.csrf
       && graphql.operationName === 'NewRelicOrganization'
       && graphql.query === 'query NewRelicOrganization { actor { organization { id name } } }'
       && (!graphql.variables || Object.keys(graphql.variables).length === 0);

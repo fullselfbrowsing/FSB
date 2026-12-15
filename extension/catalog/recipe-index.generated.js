@@ -1932,6 +1932,27 @@
     },
     {
       "schemaVersion": 3,
+      "id": "claude.list_organizations",
+      "origin": "https://claude.ai",
+      "endpoint": "/api/organizations",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{organizations: map(&(not_null(@, `{}`) | {uuid: to_string(not_null(uuid, '')), name: to_string(not_null(name, '')), billing_type: billing_type, capabilities: map(&to_string(not_null(@, '')), (type(capabilities) == 'array' && capabilities || `[]`)), rate_limit_tier: to_string(not_null(rate_limit_tier, '')), created_at: to_string(not_null(created_at, ''))}), @)}",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
       "id": "clickhouse.get_organization",
       "origin": "https://console.clickhouse.cloud",
       "endpoint": "/",
@@ -4066,6 +4087,156 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "figma.get_file_components",
+      "origin": "https://www.figma.com",
+      "endpoint": "/api/files/{{file_key}}/components",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "file_key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Figma file key"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "file_key"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'meta') && [meta] || [@]) | [0]) | (not_null(@, `{}`) | {components: map(&(not_null(@, `{}`) | {key: to_string(not_null(key, '')), name: to_string(not_null(name, '')), description: to_string(not_null(description, '')), node_id: to_string(not_null(node_id, '')), thumbnail_url: thumbnail_url, containing_frame: to_string(not_null(containing_frame.name, '')), created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, ''))}), (type(components) == 'array' && components || `[]`))})",
+      "responseShape": "(type(@) == 'array' || (type(@) == 'object' && error != `true` && type(message) != 'string' && type(errors) != 'array' && success != `false`))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "figma.get_file",
+      "origin": "https://www.figma.com",
+      "endpoint": "/api/files/{{file_key}}/meta",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "file_key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Figma file key"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "file_key"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'meta') && [meta] || [@]) | [0]) | (not_null(@, `{}`) | {file: {key: to_string(not_null(key, '')), name: to_string(not_null(name, '')), description: description, editor_type: to_string(not_null(((editor_type == `0` || editor_type == `false` || editor_type == '' || editor_type == `null`) && ['design'] || [editor_type]) | [0], '')), team_id: to_string(not_null(team_id, '')), folder_id: to_string(not_null(folder_id, '')), creator_id: to_string(not_null(creator_id, '')), created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, '')), thumbnail_url: thumbnail_url, url: to_string(not_null(((url == `0` || url == `false` || url == '' || url == `null`) && [edit_url] || [url]) | [0], '')), link_access: to_string(not_null(link_access, '')), trashed_at: trashed_at}})",
+      "responseShape": "(type(@) == 'array' || (type(@) == 'object' && error != `true` && type(message) != 'string' && type(errors) != 'array' && success != `false`))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "figma.list_comments",
+      "origin": "https://www.figma.com",
+      "endpoint": "/api/file/{{file_key}}/comments",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "file_key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Figma file key"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "file_key"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'meta') && [meta] || [@]) | [0]) | (not_null(@, `{}`) | {comments: map(&(not_null(@, `{}`) | {id: to_string(not_null(id, '')), message: to_string(not_null(message, '')), user_id: to_string(not_null(((user_id == `0` || user_id == `false` || user_id == '' || user_id == `null`) && [user.id] || [user_id]) | [0], '')), user_handle: to_string(not_null(((user_handle == `0` || user_handle == `false` || user_handle == '' || user_handle == `null`) && [user.handle] || [user_handle]) | [0], '')), created_at: to_string(not_null(created_at, '')), resolved_at: resolved_at, parent_id: (parent_id == `null` && `[null]` || [to_string(not_null(parent_id, ''))]) | [0]}), (type(@) == 'array' && @ || `[]`))})",
+      "responseShape": "(type(@) == 'array' || (type(@) == 'object' && error != `true` && type(message) != 'string' && type(errors) != 'array' && success != `false`))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "figma.list_file_versions",
+      "origin": "https://www.figma.com",
+      "endpoint": "/api/files/{{file_key}}/versions",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "file_key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Figma file key"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "file_key"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'meta') && [meta] || [@]) | [0]) | (not_null(@, `{}`) | {versions: map(&(not_null(@, `{}`) | {id: to_string(not_null(id, '')), created_at: to_string(not_null(created_at, '')), label: to_string(not_null(label, '')), description: to_string(not_null(description, '')), user_handle: to_string(not_null(user.handle, ''))}), (type(versions) == 'array' && versions || `[]`))})",
+      "responseShape": "(type(@) == 'array' || (type(@) == 'object' && error != `true` && type(message) != 'string' && type(errors) != 'array' && success != `false`))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "figma.list_team_projects",
+      "origin": "https://www.figma.com",
+      "endpoint": "/api/teams/{{team_id}}/projects",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Figma team ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "team_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'meta') && [meta] || [@]) | [0]) | (not_null(@, `{}`) | {projects: map(&(not_null(@, `{}`) | {id: to_string(not_null(id, '')), name: to_string(not_null(name, ''))}), (type(projects) == 'array' && projects || `[]`))})",
+      "responseShape": "(type(@) == 'array' || (type(@) == 'object' && error != `true` && type(message) != 'string' && type(errors) != 'array' && success != `false`))"
     },
     {
       "schemaVersion": 3,
@@ -6331,6 +6502,964 @@
     },
     {
       "schemaVersion": 3,
+      "id": "leetcode.get_code_snippets",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "titleSlug": {
+            "type": "string",
+            "description": "Problem URL slug"
+          }
+        },
+        "required": [
+          "titleSlug"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "codeSnippets",
+          "query": "query codeSnippets($titleSlug: String!) { question(titleSlug: $titleSlug) { codeSnippets { lang langSlug code } } }",
+          "variables": {
+            "titleSlug": "{{titleSlug}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'question'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_contest_history",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "LeetCode username"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "userContestHistory",
+          "query": "query userContestHistory($username: String!) { userContestRankingHistory(username: $username) { attended rating ranking contest { title startTime } } }",
+          "variables": {
+            "username": "{{username}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'userContestRankingHistory'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_contest_ranking",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "LeetCode username"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "userContestRankingInfo",
+          "query": "query userContestRankingInfo($username: String!) { userContestRanking(username: $username) { attendedContestsCount rating globalRanking totalParticipants topPercentage } }",
+          "variables": {
+            "username": "{{username}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'userContestRanking'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_current_user",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "globalData",
+          "query": "query globalData { userStatus { userId username avatar isSignedIn isMockUser isPremium isVerified checkedInToday notificationStatus { lastModified numUnread } activeSessionId } }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'userStatus') && userStatus.isSignedIn == `true`)"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_daily_challenge",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "questionOfToday",
+          "query": "query questionOfToday { activeDailyCodingChallengeQuestion { date link question { acRate difficulty freqBar frontendQuestionId: questionFrontendId isFavor paidOnly: isPaidOnly status title titleSlug topicTags { name slug } hasSolution hasVideoSolution } } }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'activeDailyCodingChallengeQuestion'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_problem_hints",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "titleSlug": {
+            "type": "string",
+            "description": "Problem URL slug"
+          }
+        },
+        "required": [
+          "titleSlug"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "questionHints",
+          "query": "query questionHints($titleSlug: String!) { question(titleSlug: $titleSlug) { title hints } }",
+          "variables": {
+            "titleSlug": "{{titleSlug}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'question'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_problem_solution",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "titleSlug": {
+            "type": "string",
+            "description": "Problem URL slug"
+          }
+        },
+        "required": [
+          "titleSlug"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "officialSolution",
+          "query": "query officialSolution($titleSlug: String!) { question(titleSlug: $titleSlug) { solution { id title content contentTypeId paidOnly hasVideoSolution } } }",
+          "variables": {
+            "titleSlug": "{{titleSlug}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'question'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_problem_stats",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "titleSlug": {
+            "type": "string",
+            "description": "Problem URL slug"
+          }
+        },
+        "required": [
+          "titleSlug"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "questionStats",
+          "query": "query questionStats($titleSlug: String!) { question(titleSlug: $titleSlug) { questionId title difficulty likes dislikes stats } }",
+          "variables": {
+            "titleSlug": "{{titleSlug}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'question'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_problem",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "titleSlug": {
+            "type": "string",
+            "description": "Problem URL slug"
+          }
+        },
+        "required": [
+          "titleSlug"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "questionData",
+          "query": "query questionData($titleSlug: String!) { question(titleSlug: $titleSlug) { questionId questionFrontendId title titleSlug content difficulty likes dislikes isLiked isPaidOnly categoryTitle acRate status topicTags { name slug } hints similarQuestions exampleTestcases sampleTestCase codeSnippets { lang langSlug code } } }",
+          "variables": {
+            "titleSlug": "{{titleSlug}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'question'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_similar_problems",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "titleSlug": {
+            "type": "string",
+            "description": "Problem URL slug"
+          }
+        },
+        "required": [
+          "titleSlug"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "similarQuestions",
+          "query": "query similarQuestions($titleSlug: String!) { question(titleSlug: $titleSlug) { similarQuestions } }",
+          "variables": {
+            "titleSlug": "{{titleSlug}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'question'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_submission",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "submissionId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Submission ID (numeric)"
+          }
+        },
+        "required": [
+          "submissionId"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "submissionDetails",
+          "query": "query submissionDetails($submissionId: Int!) { submissionDetails(submissionId: $submissionId) { runtime runtimeDisplay runtimePercentile memory memoryDisplay memoryPercentile code timestamp statusCode lang { name verboseName } question { questionId title titleSlug } notes topicTags { slug name } runtimeError compileError lastTestcase } }",
+          "variables": {
+            "submissionId": "{{submissionId}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'submissionDetails'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_user_badges",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "LeetCode username"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "userBadges",
+          "query": "query userBadges($username: String!) { matchedUser(username: $username) { badges { id displayName icon creationDate } upcomingBadges { name icon } } }",
+          "variables": {
+            "username": "{{username}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'matchedUser'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_user_calendar",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "LeetCode username"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Filter by year"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "userProfileCalendar",
+          "query": "query userProfileCalendar($username: String!, $year: Int) { matchedUser(username: $username) { userCalendar(year: $year) { activeYears streak totalActiveDays submissionCalendar } } }",
+          "variables": {
+            "username": "{{username}}",
+            "year": "{{year?}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'matchedUser'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_user_language_stats",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "LeetCode username"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "languageStats",
+          "query": "query languageStats($username: String!) { matchedUser(username: $username) { languageProblemCount { languageName problemsSolved } } }",
+          "variables": {
+            "username": "{{username}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'matchedUser'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_user_profile",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "LeetCode username"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "userPublicProfile",
+          "query": "query userPublicProfile($username: String!) { matchedUser(username: $username) { username profile { realName aboutMe userAvatar reputation ranking company school websites countryName skillTags } } }",
+          "variables": {
+            "username": "{{username}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'matchedUser'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_user_progress",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "LeetCode username"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "userProfileUserQuestionProgressV2",
+          "query": "query userProfileUserQuestionProgressV2($userSlug: String!) { userProfileUserQuestionProgressV2(userSlug: $userSlug) { numAcceptedQuestions { difficulty count } numFailedQuestions { difficulty count } numUntouchedQuestions { difficulty count } } }",
+          "variables": {
+            "userSlug": "{{username}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'userProfileUserQuestionProgressV2'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_user_skill_stats",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "LeetCode username"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "skillStats",
+          "query": "query skillStats($username: String!) { matchedUser(username: $username) { tagProblemCounts { advanced { tagName tagSlug problemsSolved } intermediate { tagName tagSlug problemsSolved } fundamental { tagName tagSlug problemsSolved } } } }",
+          "variables": {
+            "username": "{{username}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'matchedUser'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.get_user_submit_stats",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "LeetCode username"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "userSubmitStats",
+          "query": "query userSubmitStats($username: String!) { matchedUser(username: $username) { submitStats: submitStatsGlobal { acSubmissionNum { difficulty count submissions } } } }",
+          "variables": {
+            "username": "{{username}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'matchedUser'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.list_discussions",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "description": "Question ID"
+          },
+          "orderBy": {
+            "type": "string",
+            "enum": [
+              "most_votes",
+              "newest_to_oldest",
+              "most_relevant"
+            ],
+            "description": "Sort order",
+            "default": "most_votes"
+          },
+          "skip": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Number to skip (default 0)",
+            "default": 0
+          },
+          "first": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Number of topics (default 10, max 25)",
+            "default": 10
+          }
+        },
+        "required": [
+          "questionId"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "questionTopicsList",
+          "query": "query questionTopicsList($questionId: String!, $orderBy: TopicSortingOption, $skip: Int, $first: Int) { questionTopicsList(questionId: $questionId, orderBy: $orderBy, skip: $skip, first: $first) { totalNum edges { node { id title viewCount post { voteCount creationDate } tags { name slug } } } } }",
+          "variables": {
+            "questionId": "{{questionId}}",
+            "orderBy": "{{orderBy}}",
+            "skip": "{{skip}}",
+            "first": "{{first}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'questionTopicsList'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.list_favorites",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "favoritesList",
+          "query": "query favoritesList { favoritesLists { allFavorites { idHash name isPublicFavorite questions { titleSlug } } } }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'favoritesLists'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.list_problems",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "categorySlug": {
+            "type": "string",
+            "description": "Category slug",
+            "default": ""
+          },
+          "skip": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Number of problems to skip (default 0)",
+            "default": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of problems to return (default 20, max 100)",
+            "default": 20
+          },
+          "difficulty": {
+            "type": "string",
+            "enum": [
+              "EASY",
+              "MEDIUM",
+              "HARD"
+            ],
+            "description": "Filter by difficulty"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_STARTED",
+              "AC",
+              "TRIED"
+            ],
+            "description": "Filter by status"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Filter by topic tag slugs"
+          },
+          "searchKeywords": {
+            "type": "string",
+            "description": "Search by keyword in problem title"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "problemsetQuestionList",
+          "query": "query problemsetQuestionList($categorySlug: String, $limit: Int, $skip: Int, $filters: QuestionListFilterInput) { problemsetQuestionList: questionList(categorySlug: $categorySlug, limit: $limit, skip: $skip, filters: $filters) { totalNum data { acRate difficulty freqBar frontendQuestionId: questionFrontendId isFavor paidOnly: isPaidOnly status title titleSlug topicTags { name slug } hasSolution hasVideoSolution } } }",
+          "variables": {
+            "categorySlug": "{{categorySlug}}",
+            "skip": "{{skip}}",
+            "limit": "{{limit}}",
+            "filters": {
+              "difficulty": "{{difficulty?}}",
+              "status": "{{status?}}",
+              "tags": "{{tags?}}",
+              "searchKeywords": "{{searchKeywords?}}"
+            }
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'problemsetQuestionList'))",
+      "emptyAsMissing": [
+        "searchKeywords",
+        "tags"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.list_recent_submissions",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "LeetCode username"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Number of submissions to return (default 10, max 20)",
+            "default": 10
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "recentAcSubmissions",
+          "query": "query recentAcSubmissions($username: String!, $limit: Int!) { recentAcSubmissionList(username: $username, limit: $limit) { id title titleSlug timestamp statusDisplay lang } }",
+          "variables": {
+            "username": "{{username}}",
+            "limit": "{{limit}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'recentAcSubmissionList'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.list_submissions",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "questionSlug": {
+            "type": "string",
+            "description": "Filter by problem slug"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination (default 0)",
+            "default": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40,
+            "description": "Number of submissions to return (default 20, max 40)",
+            "default": 20
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "submissionList",
+          "query": "query submissionList($offset: Int!, $limit: Int!, $questionSlug: String) { submissionList(offset: $offset, limit: $limit, questionSlug: $questionSlug) { lastKey hasNext submissions { id statusDisplay lang runtime timestamp url isPending title memory titleSlug } } }",
+          "variables": {
+            "offset": "{{offset}}",
+            "limit": "{{limit}}",
+            "questionSlug": "{{questionSlug?}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'submissionList'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "leetcode.list_topic_tags",
+      "origin": "https://leetcode.com",
+      "endpoint": "/graphql/",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "leetcode-cookie",
+        "graphql": {
+          "operationName": "questionTopicTags",
+          "query": "query questionTopicTags { questionTopicTags { edges { node { name slug } } } }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'questionTopicTags'))"
+    },
+    {
+      "schemaVersion": 3,
       "id": "minimax.get_current_user",
       "origin": "https://agent.minimax.io",
       "endpoint": "/",
@@ -6921,6 +8050,381 @@
       },
       "extract": "data",
       "expectedShape": "(type(actor.organization) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "npm.get_organization",
+      "origin": "https://www.npmjs.com",
+      "endpoint": "/org/{{name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Organization name"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Page number for packages pagination (default 0)",
+            "default": 0
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page": "{{page}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "x-spiferack": "1"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(scope) == 'object' || type(packages) == 'object' || type(orgs) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "npm.get_package_dependencies",
+      "origin": "https://www.npmjs.com",
+      "endpoint": "/package/{{name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "npm package or organization name"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "x-spiferack": "1"
+        },
+        "npmPackageName": "name"
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(packageVersion) == 'object' || type(capsule) == 'object' || type(packument) == 'object' || (contains(keys(@), 'readme') || contains(keys(@), 'downloads') || contains(keys(@), 'dependents')))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "npm.get_package_dependents",
+      "origin": "https://www.npmjs.com",
+      "endpoint": "/package/{{name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "npm package or organization name"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "x-spiferack": "1"
+        },
+        "npmPackageName": "name"
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(packageVersion) == 'object' || type(capsule) == 'object' || type(packument) == 'object' || (contains(keys(@), 'readme') || contains(keys(@), 'downloads') || contains(keys(@), 'dependents')))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "npm.get_package_downloads",
+      "origin": "https://www.npmjs.com",
+      "endpoint": "/package/{{name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "npm package or organization name"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "x-spiferack": "1"
+        },
+        "npmPackageName": "name"
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(packageVersion) == 'object' || type(capsule) == 'object' || type(packument) == 'object' || (contains(keys(@), 'readme') || contains(keys(@), 'downloads') || contains(keys(@), 'dependents')))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "npm.get_package_readme",
+      "origin": "https://www.npmjs.com",
+      "endpoint": "/package/{{name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "npm package or organization name"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "x-spiferack": "1"
+        },
+        "npmPackageName": "name"
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(packageVersion) == 'object' || type(capsule) == 'object' || type(packument) == 'object' || (contains(keys(@), 'readme') || contains(keys(@), 'downloads') || contains(keys(@), 'dependents')))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "npm.get_package_version",
+      "origin": "https://www.npmjs.com",
+      "endpoint": "/package/{{name}}/v/{{version}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Package name"
+          },
+          "version": {
+            "type": "string",
+            "description": "Package version"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "x-spiferack": "1"
+        },
+        "npmPackageName": "name"
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(packageVersion) == 'object' || type(capsule) == 'object' || type(packument) == 'object' || (contains(keys(@), 'readme') || contains(keys(@), 'downloads') || contains(keys(@), 'dependents')))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "npm.get_package_versions",
+      "origin": "https://www.npmjs.com",
+      "endpoint": "/package/{{name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "npm package or organization name"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "activeTab": "versions"
+        },
+        "header": {
+          "Accept": "application/json",
+          "x-spiferack": "1"
+        },
+        "npmPackageName": "name"
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(packageVersion) == 'object' || type(capsule) == 'object' || type(packument) == 'object' || (contains(keys(@), 'readme') || contains(keys(@), 'downloads') || contains(keys(@), 'dependents')))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "npm.get_package",
+      "origin": "https://www.npmjs.com",
+      "endpoint": "/package/{{name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "npm package or organization name"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "x-spiferack": "1"
+        },
+        "npmPackageName": "name"
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(packageVersion) == 'object' || type(capsule) == 'object' || type(packument) == 'object' || (contains(keys(@), 'readme') || contains(keys(@), 'downloads') || contains(keys(@), 'dependents')))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "npm.get_user_packages",
+      "origin": "https://www.npmjs.com",
+      "endpoint": "/~{{username}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "npm username"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination (default 0)",
+            "default": 0
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page": "{{page}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "x-spiferack": "1"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(scope) == 'object' || type(packages) == 'object' || type(orgs) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "npm.get_user_profile",
+      "origin": "https://www.npmjs.com",
+      "endpoint": "/~{{username}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "npm username"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "x-spiferack": "1"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(scope) == 'object' || type(packages) == 'object' || type(orgs) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "npm.search_packages",
+      "origin": "https://www.npmjs.com",
+      "endpoint": "/search",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query text with optional qualifiers"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination (default 0)",
+            "default": 0
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "q": "{{query}}",
+          "page": "{{page}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "x-spiferack": "1"
+        },
+        "omitEmptyQuery": [
+          "q"
+        ]
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(objects) == 'array') || `null`"
     },
     {
       "schemaVersion": 3,
@@ -114985,6 +116489,71 @@
         "enabled": true,
         "operations": [
           "sentry.list_organizations"
+        ]
+      },
+      {
+        "id": "npm-reads",
+        "enabled": true,
+        "operations": [
+          "npm.get_organization",
+          "npm.get_package",
+          "npm.get_package_dependencies",
+          "npm.get_package_dependents",
+          "npm.get_package_downloads",
+          "npm.get_package_readme",
+          "npm.get_package_version",
+          "npm.get_package_versions",
+          "npm.get_user_packages",
+          "npm.get_user_profile",
+          "npm.search_packages"
+        ]
+      },
+      {
+        "id": "leetcode-reads",
+        "enabled": true,
+        "operations": [
+          "leetcode.get_code_snippets",
+          "leetcode.get_contest_history",
+          "leetcode.get_contest_ranking",
+          "leetcode.get_current_user",
+          "leetcode.get_daily_challenge",
+          "leetcode.get_problem",
+          "leetcode.get_problem_hints",
+          "leetcode.get_problem_solution",
+          "leetcode.get_problem_stats",
+          "leetcode.get_similar_problems",
+          "leetcode.get_submission",
+          "leetcode.get_user_badges",
+          "leetcode.get_user_calendar",
+          "leetcode.get_user_language_stats",
+          "leetcode.get_user_profile",
+          "leetcode.get_user_progress",
+          "leetcode.get_user_skill_stats",
+          "leetcode.get_user_submit_stats",
+          "leetcode.list_discussions",
+          "leetcode.list_favorites",
+          "leetcode.list_problems",
+          "leetcode.list_recent_submissions",
+          "leetcode.list_submissions",
+          "leetcode.list_topic_tags"
+        ]
+      },
+      {
+        "id": "claude-reads",
+        "enabled": true,
+        "operations": [
+          "claude.list_organizations"
+        ]
+      },
+      {
+        "id": "figma-reads",
+        "enabled": true,
+        "operations": [
+          "figma.get_file",
+          "figma.get_file_components",
+          "figma.list_comments",
+          "figma.list_file_versions",
+          "figma.list_team_projects"
         ]
       }
     ]

@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { compilePageReadCandidate, compileReadCandidate } from './capability-recipe-compile.mjs';
+import { compileLeetCodeRead, compilePageReadCandidate, compileReadCandidate } from './capability-recipe-compile.mjs';
 
 const require = createRequire(import.meta.url);
 const output = new URL('../catalog/recipes/cohorts/', import.meta.url);
@@ -122,6 +122,36 @@ const ticketFixture = { id: '21', subject: 'Fixture ticket', requester_id: 9, ta
 const userFixture = { id: 43, name: 'Fixture user', active: true, organization_id: '2' };
 const organizationFixture = { id: 2, name: 'Fixture team', domain_names: ['example.test'], tags: [] };
 
+const npmObject = envelope + " && type(error) != 'object' && type(error) != 'array'";
+const npmPackage = {
+  predicate: npmObject + " && (type(packageVersion) == 'object' || type(capsule) == 'object'"
+    + " || type(packument) == 'object' || " + knownKeys(['readme', 'downloads', 'dependents']) + ')',
+  payloads: [{ packageVersion: { name: '@fixture/pkg', version: '1.0.0' } }, { downloads: 0 }],
+  npmPackageName: 'name'
+};
+const npmProfile = {
+  predicate: npmObject + " && (type(scope) == 'object' || type(packages) == 'object' || type(orgs) == 'object')",
+  payloads: [{ scope: { name: 'fixture' }, packages: { objects: [] } }]
+};
+
+const figmaEnvelope = "(type(@) == 'array' || (type(@) == 'object' && error != `true`"
+  + " && type(message) != 'string' && type(errors) != 'array' && success != `false`))";
+const figmaMeta = "((type(@) == 'object' && contains(keys(@), 'meta') && [meta] || [@]) | [0])";
+const figmaError = { error: true, message: 'Invalid fixture response' };
+const rawField = field => field;
+
+function figmaRows(key, fields, row, fromArray = false) {
+  return {
+    responseShape: figmaEnvelope,
+    extract: figmaMeta + ' | (not_null(@, `{}`) | {' + key + ': '
+      + mapRows(listValue(fromArray ? '@' : key), fields) + '})',
+    payloads: fromArray ? [{ meta: [row, null] }, [row], { meta: null }] : [
+      { meta: { [key]: [row, null] } }, { [key]: [] }, { meta: null }
+    ],
+    invalidPayload: figmaError
+  };
+}
+
 const webflowObject = envelope + ' && success != `false`';
 const webflowId = [textField, '_id'];
 const webflowCreated = [textField, 'createdOn'];
@@ -221,6 +251,57 @@ function wikiList(key) {
 }
 
 const groups = {
+  claude: {
+    list_organizations: {
+      responseShape: array,
+      extract: '{organizations: ' + mapRows('@', {
+        uuid: textField, name: textField, billing_type: rawField,
+        capabilities: textList, rate_limit_tier: textField, created_at: textField
+      }) + '}',
+      payloads: [[{ uuid: 'fixture-org', name: 'Fixture', capabilities: ['chat'], ignored: true }, null], []]
+    }
+  },
+  figma: {
+    get_file: {
+      responseShape: figmaEnvelope,
+      extract: figmaMeta + ' | (not_null(@, `{}`) | {file: ' + fieldMap({
+        key: textField, name: textField, description: rawField,
+        editor_type: field => textField(defaultValue(field, "'design'")),
+        team_id: textField, folder_id: textField, creator_id: textField, created_at: textField, updated_at: textField,
+        thumbnail_url: rawField, url: field => textField(defaultValue(field, 'edit_url')), link_access: textField, trashed_at: rawField
+      }) + '})',
+      payloads: [{ meta: { key: 'file-1', name: 'Fixture', edit_url: 'https://www.figma.com/design/file-1' } }, { meta: null }],
+      invalidPayload: figmaError
+    },
+    get_file_components: figmaRows('components', {
+      key: textField, name: textField, description: textField, node_id: textField, thumbnail_url: rawField,
+      containing_frame: [textField, 'containing_frame.name'], created_at: textField, updated_at: textField
+    }, { key: 'component-1', name: 'Fixture component', containing_frame: { name: 'Fixture frame' } }),
+    list_comments: figmaRows('comments', {
+      id: textField, message: textField,
+      user_id: field => textField(defaultValue(field, 'user.id')),
+      user_handle: field => textField(defaultValue(field, 'user.handle')),
+      created_at: textField, resolved_at: rawField,
+      parent_id: field => '(' + field + ' == `null` && `[null]` || [' + textField(field) + ']) | [0]'
+    }, { id: 'fixture-comment', message: 'Fixture', user: { id: '7', handle: 'fixture-user' }, parent_id: 3 }, true),
+    list_file_versions: figmaRows('versions', {
+      id: textField, created_at: textField, label: textField, description: textField, user_handle: [textField, 'user.handle']
+    }, { id: 'fixture-version', label: 'Fixture', user: { handle: 'fixture-user' } }),
+    list_team_projects: figmaRows('projects', { id: textField, name: textField }, { id: 'fixture-project', name: 'Fixture' })
+  },
+  npm: {
+    get_organization: npmProfile,
+    get_package: npmPackage,
+    get_package_dependencies: npmPackage,
+    get_package_dependents: npmPackage,
+    get_package_downloads: npmPackage,
+    get_package_readme: npmPackage,
+    get_package_version: npmPackage,
+    get_package_versions: npmPackage,
+    get_user_packages: npmProfile,
+    get_user_profile: npmProfile,
+    search_packages: { ...arrayField(npmObject, 'objects'), omitEmptyQuery: ['q'] }
+  },
   netlify: {
     get_account: item,
     get_deploy: item,
@@ -502,16 +583,60 @@ export function cohortCases() {
         slug,
         handler: handlers[slug],
         payloads: contract.payloads,
+        invalidPayload: contract.invalidPayload,
         options: {
           expectedShape: contract.predicate ? '(' + contract.predicate + ') || `null`' : undefined,
           responseShape: contract.responseShape,
           emptyAsMissing: contract.emptyAsMissing,
+          npmPackageName: contract.npmPackageName,
+          omitEmptyQuery: contract.omitEmptyQuery,
           extract: contract.extract,
           pagination: contract.pagination,
           tenantFamily
         }
       };
     });
+  });
+}
+
+export function leetCodeCohortCases() {
+  const handlers = require('../catalog/handlers/leetcode.js');
+  const problem = { title: 'Fixture problem', titleSlug: 'fixture-problem' };
+  const profile = { username: 'fixture-user', profile: { ranking: 12 } };
+  const fixtures = {
+    get_code_snippets: { codeSnippets: [{ lang: 'JavaScript', langSlug: 'javascript', code: 'return 1' }] },
+    get_contest_history: [{ attended: true, ranking: 4, contest: { title: 'Fixture contest' } }],
+    get_contest_ranking: { rating: 1234, globalRanking: 42 },
+    get_current_user: { isSignedIn: true, username: 'fixture-user', userId: '7' },
+    get_daily_challenge: { date: '2026-12-15', question: problem },
+    get_problem: problem,
+    get_problem_hints: { ...problem, hints: ['Fixture hint'] },
+    get_problem_solution: { solution: { id: '3', title: 'Fixture solution' } },
+    get_problem_stats: { ...problem, questionId: '9', likes: 12 },
+    get_similar_problems: { similarQuestions: '[]' },
+    get_submission: { statusCode: 10, question: problem, lang: { name: 'javascript' } },
+    get_user_badges: { badges: [{ id: '3', displayName: 'Fixture badge' }] },
+    get_user_calendar: { userCalendar: { activeYears: [2026], streak: 2 } },
+    get_user_language_stats: { languageProblemCount: [{ languageName: 'JavaScript', problemsSolved: 3 }] },
+    get_user_profile: profile,
+    get_user_progress: { numAcceptedQuestions: [{ difficulty: 'EASY', count: 3 }] },
+    get_user_skill_stats: { tagProblemCounts: { advanced: [], intermediate: [], fundamental: [] } },
+    get_user_submit_stats: { submitStats: { acSubmissionNum: [{ difficulty: 'Easy', count: 3, submissions: 4 }] } },
+    list_discussions: { totalNum: 1, edges: [{ node: { id: '3', title: 'Fixture discussion' } }] },
+    list_favorites: { allFavorites: [{ idHash: 'fixture-favorite', name: 'Fixture list' }] },
+    list_problems: { totalNum: 1, data: [problem] },
+    list_recent_submissions: [{ id: '42', ...problem, lang: 'javascript' }],
+    list_submissions: { lastKey: 'fixture-next', hasNext: true, submissions: [{ id: '42', ...problem }] },
+    list_topic_tags: { edges: [{ node: { name: 'Fixture tag', slug: 'fixture-tag' } }] }
+  };
+  return Object.entries(fixtures).map(([action, payload]) => {
+    const slug = 'leetcode.' + action;
+    const handler = handlers[slug];
+    const { responseKey, requiresSignedIn } = handler.queryContract;
+    const payloads = [{ data: { [responseKey]: payload } }];
+    if (!requiresSignedIn) payloads.push({ data: { [responseKey]: null } });
+    const options = action === 'list_problems' ? { sampleStringArrays: true, emptyAsMissing: ['searchKeywords', 'tags'] } : {};
+    return { slug, handler, payloads, options };
   });
 }
 
@@ -547,9 +672,15 @@ function writeOrCheck(slug, recipe, write) {
 async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
   const requests = cohortCases();
+  const graphql = leetCodeCohortCases();
   const pageReads = pageReadCohortCases();
   for (const item of requests) {
     const { slug, status, recipe, reason } = await compileReadCandidate(item.slug, item.handler, item.options);
+    if (status !== 'candidate') throw new Error(slug + ': ' + reason);
+    writeOrCheck(slug, recipe, write);
+  }
+  for (const item of graphql) {
+    const { slug, status, recipe, reason } = await compileLeetCodeRead(item.slug, item.handler, item.options);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
@@ -558,7 +689,7 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
-  console.log('Checked ' + (requests.length + pageReads.length) + ' reviewed read recipes.');
+  console.log('Checked ' + (requests.length + graphql.length + pageReads.length) + ' reviewed read recipes.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -180,6 +180,26 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/reddit.js",
       "note": "The documented Reddit listing paths and cursor inputs are at https://www.reddit.com/dev/api. The existing same-origin browser transport uses .json on www.reddit.com and is pinned by the handler and fixtures."
+    },
+    "npm-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/npm.js",
+      "note": "The npm website uses the x-spiferack header for these same-origin page reads. The existing handler and fixtures pin the website transport, package and scope path encoding, and response envelopes."
+    },
+    "leetcode-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/leetcode.js",
+      "note": "The shipped LeetCode handler defines the same-origin named queries, response keys and existing cookie CSRF transport. Fixture replay pins each query and variable schema."
+    },
+    "claude-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/claude.js",
+      "note": "The shipped handler pins the browser session endpoint and the fields exposed from its response. Fixture replay covers the vendor envelope and resulting data shape."
+    },
+    "figma-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/figma.js",
+      "note": "The shipped handler pins the browser session endpoint and the fields exposed from its response. Fixture replay covers the vendor envelope and resulting data shape."
     }
   },
   "contracts": {
@@ -944,6 +964,13 @@
       "specPaths": [
         "/workflow/{id}"
       ],
+      "queryKeys": []
+    },
+    "claude.list_organizations": {
+      "origin": "https://claude.ai",
+      "method": "GET",
+      "endpoint": "/api/organizations",
+      "source": "claude-web",
       "queryKeys": []
     },
     "clickhouse.get_organization": {
@@ -1899,6 +1926,41 @@
         "query",
         "tags_query"
       ]
+    },
+    "figma.get_file": {
+      "origin": "https://www.figma.com",
+      "method": "GET",
+      "endpoint": "/api/files/{{file_key}}/meta",
+      "source": "figma-web",
+      "queryKeys": []
+    },
+    "figma.get_file_components": {
+      "origin": "https://www.figma.com",
+      "method": "GET",
+      "endpoint": "/api/files/{{file_key}}/components",
+      "source": "figma-web",
+      "queryKeys": []
+    },
+    "figma.list_comments": {
+      "origin": "https://www.figma.com",
+      "method": "GET",
+      "endpoint": "/api/file/{{file_key}}/comments",
+      "source": "figma-web",
+      "queryKeys": []
+    },
+    "figma.list_file_versions": {
+      "origin": "https://www.figma.com",
+      "method": "GET",
+      "endpoint": "/api/files/{{file_key}}/versions",
+      "source": "figma-web",
+      "queryKeys": []
+    },
+    "figma.list_team_projects": {
+      "origin": "https://www.figma.com",
+      "method": "GET",
+      "endpoint": "/api/teams/{{team_id}}/projects",
+      "source": "figma-web",
+      "queryKeys": []
     },
     "gcal.get_calendar": {
       "origin": "https://calendar.google.com",
@@ -2902,6 +2964,373 @@
       ],
       "tenantFamily": "atlassian.net"
     },
+    "leetcode.get_code_snippets": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "codeSnippets",
+        "query": "query codeSnippets($titleSlug: String!) { question(titleSlug: $titleSlug) { codeSnippets { lang langSlug code } } }",
+        "variables": {
+          "titleSlug": "{{titleSlug}}"
+        }
+      }
+    },
+    "leetcode.get_contest_history": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "userContestHistory",
+        "query": "query userContestHistory($username: String!) { userContestRankingHistory(username: $username) { attended rating ranking contest { title startTime } } }",
+        "variables": {
+          "username": "{{username}}"
+        }
+      }
+    },
+    "leetcode.get_contest_ranking": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "userContestRankingInfo",
+        "query": "query userContestRankingInfo($username: String!) { userContestRanking(username: $username) { attendedContestsCount rating globalRanking totalParticipants topPercentage } }",
+        "variables": {
+          "username": "{{username}}"
+        }
+      }
+    },
+    "leetcode.get_current_user": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "globalData",
+        "query": "query globalData { userStatus { userId username avatar isSignedIn isMockUser isPremium isVerified checkedInToday notificationStatus { lastModified numUnread } activeSessionId } }",
+        "variables": {}
+      }
+    },
+    "leetcode.get_daily_challenge": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "questionOfToday",
+        "query": "query questionOfToday { activeDailyCodingChallengeQuestion { date link question { acRate difficulty freqBar frontendQuestionId: questionFrontendId isFavor paidOnly: isPaidOnly status title titleSlug topicTags { name slug } hasSolution hasVideoSolution } } }",
+        "variables": {}
+      }
+    },
+    "leetcode.get_problem": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "questionData",
+        "query": "query questionData($titleSlug: String!) { question(titleSlug: $titleSlug) { questionId questionFrontendId title titleSlug content difficulty likes dislikes isLiked isPaidOnly categoryTitle acRate status topicTags { name slug } hints similarQuestions exampleTestcases sampleTestCase codeSnippets { lang langSlug code } } }",
+        "variables": {
+          "titleSlug": "{{titleSlug}}"
+        }
+      }
+    },
+    "leetcode.get_problem_hints": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "questionHints",
+        "query": "query questionHints($titleSlug: String!) { question(titleSlug: $titleSlug) { title hints } }",
+        "variables": {
+          "titleSlug": "{{titleSlug}}"
+        }
+      }
+    },
+    "leetcode.get_problem_solution": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "officialSolution",
+        "query": "query officialSolution($titleSlug: String!) { question(titleSlug: $titleSlug) { solution { id title content contentTypeId paidOnly hasVideoSolution } } }",
+        "variables": {
+          "titleSlug": "{{titleSlug}}"
+        }
+      }
+    },
+    "leetcode.get_problem_stats": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "questionStats",
+        "query": "query questionStats($titleSlug: String!) { question(titleSlug: $titleSlug) { questionId title difficulty likes dislikes stats } }",
+        "variables": {
+          "titleSlug": "{{titleSlug}}"
+        }
+      }
+    },
+    "leetcode.get_similar_problems": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "similarQuestions",
+        "query": "query similarQuestions($titleSlug: String!) { question(titleSlug: $titleSlug) { similarQuestions } }",
+        "variables": {
+          "titleSlug": "{{titleSlug}}"
+        }
+      }
+    },
+    "leetcode.get_submission": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "submissionDetails",
+        "query": "query submissionDetails($submissionId: Int!) { submissionDetails(submissionId: $submissionId) { runtime runtimeDisplay runtimePercentile memory memoryDisplay memoryPercentile code timestamp statusCode lang { name verboseName } question { questionId title titleSlug } notes topicTags { slug name } runtimeError compileError lastTestcase } }",
+        "variables": {
+          "submissionId": "{{submissionId}}"
+        }
+      }
+    },
+    "leetcode.get_user_badges": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "userBadges",
+        "query": "query userBadges($username: String!) { matchedUser(username: $username) { badges { id displayName icon creationDate } upcomingBadges { name icon } } }",
+        "variables": {
+          "username": "{{username}}"
+        }
+      }
+    },
+    "leetcode.get_user_calendar": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "userProfileCalendar",
+        "query": "query userProfileCalendar($username: String!, $year: Int) { matchedUser(username: $username) { userCalendar(year: $year) { activeYears streak totalActiveDays submissionCalendar } } }",
+        "variables": {
+          "username": "{{username}}",
+          "year": "{{year?}}"
+        }
+      }
+    },
+    "leetcode.get_user_language_stats": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "languageStats",
+        "query": "query languageStats($username: String!) { matchedUser(username: $username) { languageProblemCount { languageName problemsSolved } } }",
+        "variables": {
+          "username": "{{username}}"
+        }
+      }
+    },
+    "leetcode.get_user_profile": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "userPublicProfile",
+        "query": "query userPublicProfile($username: String!) { matchedUser(username: $username) { username profile { realName aboutMe userAvatar reputation ranking company school websites countryName skillTags } } }",
+        "variables": {
+          "username": "{{username}}"
+        }
+      }
+    },
+    "leetcode.get_user_progress": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "userProfileUserQuestionProgressV2",
+        "query": "query userProfileUserQuestionProgressV2($userSlug: String!) { userProfileUserQuestionProgressV2(userSlug: $userSlug) { numAcceptedQuestions { difficulty count } numFailedQuestions { difficulty count } numUntouchedQuestions { difficulty count } } }",
+        "variables": {
+          "userSlug": "{{username}}"
+        }
+      }
+    },
+    "leetcode.get_user_skill_stats": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "skillStats",
+        "query": "query skillStats($username: String!) { matchedUser(username: $username) { tagProblemCounts { advanced { tagName tagSlug problemsSolved } intermediate { tagName tagSlug problemsSolved } fundamental { tagName tagSlug problemsSolved } } } }",
+        "variables": {
+          "username": "{{username}}"
+        }
+      }
+    },
+    "leetcode.get_user_submit_stats": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "userSubmitStats",
+        "query": "query userSubmitStats($username: String!) { matchedUser(username: $username) { submitStats: submitStatsGlobal { acSubmissionNum { difficulty count submissions } } } }",
+        "variables": {
+          "username": "{{username}}"
+        }
+      }
+    },
+    "leetcode.list_discussions": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "questionTopicsList",
+        "query": "query questionTopicsList($questionId: String!, $orderBy: TopicSortingOption, $skip: Int, $first: Int) { questionTopicsList(questionId: $questionId, orderBy: $orderBy, skip: $skip, first: $first) { totalNum edges { node { id title viewCount post { voteCount creationDate } tags { name slug } } } } }",
+        "variables": {
+          "questionId": "{{questionId}}",
+          "orderBy": "{{orderBy}}",
+          "skip": "{{skip}}",
+          "first": "{{first}}"
+        }
+      }
+    },
+    "leetcode.list_favorites": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "favoritesList",
+        "query": "query favoritesList { favoritesLists { allFavorites { idHash name isPublicFavorite questions { titleSlug } } } }",
+        "variables": {}
+      }
+    },
+    "leetcode.list_problems": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "problemsetQuestionList",
+        "query": "query problemsetQuestionList($categorySlug: String, $limit: Int, $skip: Int, $filters: QuestionListFilterInput) { problemsetQuestionList: questionList(categorySlug: $categorySlug, limit: $limit, skip: $skip, filters: $filters) { totalNum data { acRate difficulty freqBar frontendQuestionId: questionFrontendId isFavor paidOnly: isPaidOnly status title titleSlug topicTags { name slug } hasSolution hasVideoSolution } } }",
+        "variables": {
+          "categorySlug": "{{categorySlug}}",
+          "skip": "{{skip}}",
+          "limit": "{{limit}}",
+          "filters": {
+            "difficulty": "{{difficulty?}}",
+            "status": "{{status?}}",
+            "tags": "{{tags?}}",
+            "searchKeywords": "{{searchKeywords?}}"
+          }
+        }
+      }
+    },
+    "leetcode.list_recent_submissions": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "recentAcSubmissions",
+        "query": "query recentAcSubmissions($username: String!, $limit: Int!) { recentAcSubmissionList(username: $username, limit: $limit) { id title titleSlug timestamp statusDisplay lang } }",
+        "variables": {
+          "username": "{{username}}",
+          "limit": "{{limit}}"
+        }
+      }
+    },
+    "leetcode.list_submissions": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "submissionList",
+        "query": "query submissionList($offset: Int!, $limit: Int!, $questionSlug: String) { submissionList(offset: $offset, limit: $limit, questionSlug: $questionSlug) { lastKey hasNext submissions { id statusDisplay lang runtime timestamp url isPending title memory titleSlug } } }",
+        "variables": {
+          "offset": "{{offset}}",
+          "limit": "{{limit}}",
+          "questionSlug": "{{questionSlug?}}"
+        }
+      }
+    },
+    "leetcode.list_topic_tags": {
+      "origin": "https://leetcode.com",
+      "method": "POST",
+      "endpoint": "/graphql/",
+      "source": "leetcode-web",
+      "queryKeys": [],
+      "csrf": "leetcode-cookie",
+      "graphql": {
+        "operationName": "questionTopicTags",
+        "query": "query questionTopicTags { questionTopicTags { edges { node { name slug } } } }",
+        "variables": {}
+      }
+    },
     "minimax.get_current_user": {
       "origin": "https://agent.minimax.io",
       "method": "GET",
@@ -3139,6 +3568,116 @@
         "operationName": "NewRelicOrganization",
         "query": "query NewRelicOrganization { actor { organization { id name } } }"
       }
+    },
+    "npm.get_organization": {
+      "origin": "https://www.npmjs.com",
+      "method": "GET",
+      "endpoint": "/org/{{name}}",
+      "source": "npm-web",
+      "queryKeys": [
+        "page"
+      ],
+      "spiferack": "1"
+    },
+    "npm.get_package": {
+      "origin": "https://www.npmjs.com",
+      "method": "GET",
+      "endpoint": "/package/{{name}}",
+      "source": "npm-web",
+      "queryKeys": [],
+      "spiferack": "1",
+      "npmPackageName": "name"
+    },
+    "npm.get_package_dependencies": {
+      "origin": "https://www.npmjs.com",
+      "method": "GET",
+      "endpoint": "/package/{{name}}",
+      "source": "npm-web",
+      "queryKeys": [],
+      "spiferack": "1",
+      "npmPackageName": "name"
+    },
+    "npm.get_package_dependents": {
+      "origin": "https://www.npmjs.com",
+      "method": "GET",
+      "endpoint": "/package/{{name}}",
+      "source": "npm-web",
+      "queryKeys": [],
+      "spiferack": "1",
+      "npmPackageName": "name"
+    },
+    "npm.get_package_downloads": {
+      "origin": "https://www.npmjs.com",
+      "method": "GET",
+      "endpoint": "/package/{{name}}",
+      "source": "npm-web",
+      "queryKeys": [],
+      "spiferack": "1",
+      "npmPackageName": "name"
+    },
+    "npm.get_package_readme": {
+      "origin": "https://www.npmjs.com",
+      "method": "GET",
+      "endpoint": "/package/{{name}}",
+      "source": "npm-web",
+      "queryKeys": [],
+      "spiferack": "1",
+      "npmPackageName": "name"
+    },
+    "npm.get_package_version": {
+      "origin": "https://www.npmjs.com",
+      "method": "GET",
+      "endpoint": "/package/{{name}}/v/{{version}}",
+      "source": "npm-web",
+      "queryKeys": [],
+      "spiferack": "1",
+      "npmPackageName": "name"
+    },
+    "npm.get_package_versions": {
+      "origin": "https://www.npmjs.com",
+      "method": "GET",
+      "endpoint": "/package/{{name}}",
+      "source": "npm-web",
+      "queryKeys": [
+        "activeTab"
+      ],
+      "spiferack": "1",
+      "npmPackageName": "name",
+      "fixedQuery": {
+        "activeTab": "versions"
+      }
+    },
+    "npm.get_user_packages": {
+      "origin": "https://www.npmjs.com",
+      "method": "GET",
+      "endpoint": "/~{{username}}",
+      "source": "npm-web",
+      "queryKeys": [
+        "page"
+      ],
+      "spiferack": "1"
+    },
+    "npm.get_user_profile": {
+      "origin": "https://www.npmjs.com",
+      "method": "GET",
+      "endpoint": "/~{{username}}",
+      "source": "npm-web",
+      "queryKeys": [],
+      "spiferack": "1"
+    },
+    "npm.search_packages": {
+      "origin": "https://www.npmjs.com",
+      "method": "GET",
+      "endpoint": "/search",
+      "source": "npm-web",
+      "queryKeys": [
+        "page",
+        "q"
+      ],
+      "spiferack": "1",
+      "omitEmptyQuery": [
+        "q"
+      ]
     },
     "posthog.get_current_user": {
       "origin": "https://us.posthog.com",

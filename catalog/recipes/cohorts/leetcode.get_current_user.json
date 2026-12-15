@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "leetcode.get_current_user",
+  "origin": "https://leetcode.com",
+  "endpoint": "/graphql/",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "csrf": "leetcode-cookie",
+    "graphql": {
+      "operationName": "globalData",
+      "query": "query globalData { userStatus { userId username avatar isSignedIn isMockUser isPremium isVerified checkedInToday notificationStatus { lastModified numUnread } activeSessionId } }",
+      "variables": {}
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'userStatus') && userStatus.isSignedIn == `true`)"
+}

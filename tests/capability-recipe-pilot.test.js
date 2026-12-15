@@ -27,8 +27,9 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
   const tabId = 7;
   const requests = [];
   const worlds = [];
-  const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location };
+  const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location, document: globalThis.document };
   globalThis.location = { origin };
+  if (recipe.request.csrf === 'leetcode-cookie') globalThis.document = { cookie: 'csrftoken=fixture-csrf' };
   globalThis.fetch = async (url, init) => {
     const { method, headers, credentials, body, redirect, mode } = init;
     const normalized = Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]));
@@ -55,7 +56,9 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     const legacy = await handler.handle(args, { origin, tabId, url: origin + '/current-tab', executeBoundSpec });
     const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
     assert.equal(bound.success, true, JSON.stringify(bound));
-    const migrated = await executeBoundSpec(bound.spec, tabId);
+    const migrated = http.invoke
+      ? await http.invoke(recipe.id, args, { origin, tabId, url: origin + '/current-tab' })
+      : await executeBoundSpec(bound.spec, tabId);
 
     // The v3 transport additionally pins the origin. The data sent to the
     // vendor and the existing cookie policy must otherwise match exactly.
@@ -65,7 +68,16 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     assert.equal(current.mode, 'same-origin');
     assert.equal(current.credentials, 'include');
     assert.equal(new URL(current.url).origin, origin);
-    assert.deepEqual(current, { ...previous, mode: 'same-origin' });
+    if (recipe.request.csrf === 'leetcode-cookie') {
+      const { operationName, ...payload } = JSON.parse(current.body);
+      assert.equal(operationName, recipe.request.graphql.operationName);
+      assert.deepEqual(payload, JSON.parse(previous.body));
+      assert.equal(current.headers['x-csrftoken'], 'fixture-csrf');
+    }
+    assert.deepEqual(current, {
+      ...previous, mode: 'same-origin',
+      body: recipe.request.csrf === 'leetcode-cookie' ? current.body : previous.body
+    });
 
     const verdict = classifyRecipeBroken(migrated, recipe);
     assert.equal(!verdict.code, legacy.success, recipe.id + ' response parity for ' + JSON.stringify(payload)
@@ -110,6 +122,16 @@ test('the JSON compiler leaves document bootstraps and raw text reads for an ada
     const handler = require('../catalog/handlers/' + app + '.js')[slug];
     const result = await compileReadCandidate(slug, handler);
     assert.equal(result.reason, 'requires-non-json-response-adapter', slug);
+  }
+});
+
+test('successful session fixtures expose follow-up requests before GET compilation', async () => {
+  const { compileReadCandidate } = await compiler;
+  for (const slug of ['chatgpt.get_current_user', 'claude.list_projects', 'dockerhub.get_current_user', 'figma.list_recent_files']) {
+    const app = slug.split('.')[0];
+    const handlers = require('../catalog/handlers/' + app + '.js');
+    const result = await compileReadCandidate(slug, handlers[slug]);
+    assert.equal(result.reason, 'requires-one-request', slug);
   }
 });
 
@@ -178,22 +200,21 @@ test('reviewed cohorts preserve handler requests and results with optional input
   const { cohortCases } = await cohortGuide;
   const migration = require('../catalog/recipe-migration.json');
   const operations = new Set(migration.cohorts.flatMap(cohort => cohort.operations));
-  for (const { slug, handler, options, payloads } of cohortCases()) {
+  for (const { slug, handler, options, payloads, invalidPayload = { error: 'invalid fixture response' } } of cohortCases()) {
     assert.ok(operations.has(slug), slug + ' is included in its reviewed cohort');
     const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
     const generated = await compileReadCandidate(slug, handler, options);
     assert.deepEqual(generated.recipe, recipe, slug + ' has reproducible request bindings');
-    const argsSamples = sampleReadArguments(handler.params);
-    for (const key of options.emptyAsMissing || []) argsSamples.push({ ...argsSamples[0], [key]: '' });
+    const argsSamples = sampleReadArguments(handler.params, options);
     for (const args of argsSamples) {
       for (const payload of payloads) {
         const { legacy } = await replayPair(recipe, handler, args, payload);
         assert.equal(legacy.success, true, slug + ' honors its valid response contract');
       }
-      const invalid = await replayPair(recipe, handler, args, { error: 'invalid fixture response' });
+      const invalid = await replayPair(recipe, handler, args, invalidPayload);
       assert.equal(invalid.legacy.success, false, slug + ' rejects a vendor error object');
       if (recipe.responseShape && !Array.isArray(payloads[0])) {
-        const error = await replayPair(recipe, handler, args, { ...payloads[0], error: 'invalid fixture response' });
+        const error = await replayPair(recipe, handler, args, { ...payloads[0], ...invalidPayload });
         assert.equal(error.legacy.success, false, slug + ' rejects an error alongside otherwise valid data');
         assert.equal(error.migrated.success, false);
         assert.equal(error.migrated.data, undefined);
@@ -208,6 +229,83 @@ test('reviewed cohorts preserve handler requests and results with optional input
         await replayPair(recipe, handler, args, payloads[0], tenant);
       }
     }
+  }
+});
+
+test('npm recipes scope package segments and preserve a blank page-one search', async () => {
+  const lookup = require('../catalog/recipes/cohorts/npm.get_package.json');
+  const search = require('../catalog/recipes/cohorts/npm.search_packages.json');
+  const handlers = require('../catalog/handlers/npm.js');
+  const scoped = await replayPair(lookup, handlers[lookup.id], { name: '@fixture/pkg' }, { readme: 'Fixture' });
+  assert.equal(new URL(scoped.request.url).pathname, '/package/%40fixture/pkg');
+  assert.equal(scoped.request.headers['x-spiferack'], '1');
+  const blank = await replayPair(search, handlers[search.id], { query: '' }, { objects: [] });
+  assert.equal(new URL(blank.request.url).search, '?page=0');
+  const options = { trustedProvenance: 'bundled', tabOrigin: lookup.origin };
+  for (const name of ['incorrect/path', '@fixture/..', '@fixture/pkg/extra']) {
+    assert.equal(interpretRecipe(lookup, { name }, options).success, false, name);
+  }
+  const unrelated = { ...lookup, origin: 'https://fixture.example' };
+  assert.equal(interpretRecipe(unrelated, { name: 'fixture' }, { ...options, tabOrigin: unrelated.origin }).success, false);
+});
+
+test('LeetCode recipes preserve named query variables, defaults, and response shapes', async () => {
+  const { sampleReadArguments, compileLeetCodeRead } = await compiler;
+  const { leetCodeCohortCases } = await cohortGuide;
+  const operations = new Set(require('../catalog/recipe-migration.json').cohorts.flatMap(cohort => cohort.operations));
+  for (const { slug, handler, payloads, options } of leetCodeCohortCases()) {
+    assert.ok(operations.has(slug), slug);
+    const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
+    const compiled = await compileLeetCodeRead(slug, handler, options);
+    assert.deepEqual(compiled.recipe, recipe, slug);
+    for (const args of sampleReadArguments(handler.params, options)) {
+      for (const payload of payloads) {
+        const { migrated } = await replayPair(recipe, handler, args, payload);
+        assert.equal(migrated.success, true, slug);
+        assert.equal(migrated.text, undefined, slug);
+      }
+      const invalid = await replayPair(recipe, handler, args, { errors: [{ message: 'Fixture error' }] });
+      assert.equal(invalid.migrated.success, false, slug);
+      assert.equal(invalid.migrated.data, undefined, slug);
+    }
+  }
+  const slug = 'leetcode.get_current_user';
+  const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
+  const handler = require('../catalog/handlers/leetcode.js')[slug];
+  const guest = await replayPair(recipe, handler, {}, { data: { userStatus: { isSignedIn: false } } });
+  assert.equal(guest.migrated.success, false);
+});
+
+test('the packaged LeetCode cohort approves only the handler query on its own origin', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  require('../catalog/handlers/leetcode.js');
+  catalog.seedHeadHandlers();
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    const origin = 'https://leetcode.com';
+    const entry = catalog.resolve('leetcode.get_problem', origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(entry.postRead, true);
+    assert.ok(entry.legacyHandler);
+    const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+    const consent = await FsbConsentGate.evaluate({ slug: entry.recipe.id, origin, entry });
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal(consent.method, 'POST');
+    const { migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, { titleSlug: 'fixture-problem' },
+      { data: { question: { title: 'Fixture problem' } } }, origin, { invoke });
+    assert.equal(migrated.tier, 'T1b');
+    const modified = structuredClone(entry.recipe);
+    modified.request.graphql.query = 'query Other { question { title } }';
+    assert.equal(catalog.isReviewedPostRead(modified), false);
+    assert.equal(catalog.isReviewedPostRead({ ...entry.recipe, origin: 'https://fixture.example' }), false);
+    modified.request.graphql.query = entry.recipe.request.graphql.query;
+    delete modified.request.csrf;
+    assert.equal(catalog.isReviewedPostRead(modified), false);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
   }
 });
 

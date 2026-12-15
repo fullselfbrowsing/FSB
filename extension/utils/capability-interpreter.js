@@ -298,10 +298,14 @@
     var params = recipe.params;
     var properties = params ? params.properties : {};
     for (var name of recipe.emptyAsMissing || []) {
-      if (!owns(properties, name) || properties[name].type !== 'string' || (params.required || []).includes(name)) {
+      if (!owns(properties, name) || !['string', 'array'].includes(properties[name].type) || (params.required || []).includes(name)) {
         throw new Error('invalid-empty-argument-param');
       }
-      if (result[name] === '') { delete result[name]; }
+      var argument = result[name];
+      if (properties[name].type === 'string' && argument === ''
+          || properties[name].type === 'array' && Array.isArray(argument) && argument.length === 0) {
+        delete result[name];
+      }
     }
     for (var key of Object.keys(properties)) {
       var field = properties[key];
@@ -347,13 +351,26 @@
       var properties = recipe.params ? recipe.params.properties : {};
       var bindings = { properties: properties, args: args, optional: new Set() };
       var request = recipe.request || {};
+      if (request.npmPackageName || owns(request.header || {}, 'x-spiferack')) {
+        if (origin !== 'https://www.npmjs.com' || !recipe.id.startsWith('npm.') || recipe.method !== 'GET') {
+          throw new Error('invalid-npm-request');
+        }
+        if (request.npmPackageName && recipe.endpoint !== '/package/{{name}}' && recipe.endpoint !== '/package/{{name}}/v/{{version}}') {
+          throw new Error('invalid-npm-package-endpoint');
+        }
+      }
       var budget = v3Budget();
       var pathLength = recipe.endpoint.length;
       var path = recipe.endpoint.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, function(match, name) {
         if (!owns(args, name) || (typeof args[name] !== 'string' && typeof args[name] !== 'number')) {
           throw new Error('invalid-endpoint-param');
         }
-        var bound = encodeURIComponent(String(args[name]));
+        var value = String(args[name]);
+        var bound = encodeURIComponent(value);
+        if (name === request.npmPackageName) {
+          if (!/^(?:@[^/]+\/)?[^/]+$/.test(value)) { throw new Error('invalid-npm-package-name'); }
+          bound = value.split('/').map(encodeURIComponent).join('/');
+        }
         pathLength += bound.length - match.length;
         if (pathLength > 16384) { throw new Error('request-url-size'); }
         return bound;
@@ -367,6 +384,7 @@
       var queryPairs = [];
       for (var name of Object.keys(query)) {
         var value = query[name];
+        if (value === '' && request.omitEmptyQuery && request.omitEmptyQuery.includes(name)) { continue; }
         if (typeof value !== 'string' && typeof value !== 'boolean' && !Number.isFinite(value)) {
           throw new Error('invalid-query-param');
         }
@@ -409,6 +427,13 @@
         expectedShape: recipe.expectedShape || null
       };
       if (recipe.responseShape !== undefined) { spec.responseShape = recipe.responseShape; }
+      if (request.csrf === 'leetcode-cookie') {
+        if (!recipe.id.startsWith('leetcode.') || origin !== 'https://leetcode.com' || recipe.method !== 'POST'
+            || recipe.endpoint !== '/graphql/' || recipe.authStrategy !== 'same-origin-cookie' || !request.graphql) {
+          throw new Error('invalid-leetcode-request');
+        }
+        spec.csrfSource = { from: 'cookie', selector: 'csrftoken', header: 'x-csrftoken' };
+      }
       if (recipe.maxBytes !== undefined) { spec.maxBytes = recipe.maxBytes; }
       if (recipe.timeoutMs !== undefined) { spec.timeoutMs = recipe.timeoutMs; }
       if (recipe.pagination) {

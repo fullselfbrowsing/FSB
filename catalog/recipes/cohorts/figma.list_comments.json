@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "figma.list_comments",
+  "origin": "https://www.figma.com",
+  "endpoint": "/api/file/{{file_key}}/comments",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "file_key": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Figma file key"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "file_key"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "((type(@) == 'object' && contains(keys(@), 'meta') && [meta] || [@]) | [0]) | (not_null(@, `{}`) | {comments: map(&(not_null(@, `{}`) | {id: to_string(not_null(id, '')), message: to_string(not_null(message, '')), user_id: to_string(not_null(((user_id == `0` || user_id == `false` || user_id == '' || user_id == `null`) && [user.id] || [user_id]) | [0], '')), user_handle: to_string(not_null(((user_handle == `0` || user_handle == `false` || user_handle == '' || user_handle == `null`) && [user.handle] || [user_handle]) | [0], '')), created_at: to_string(not_null(created_at, '')), resolved_at: resolved_at, parent_id: (parent_id == `null` && `[null]` || [to_string(not_null(parent_id, ''))]) | [0]}), (type(@) == 'array' && @ || `[]`))})",
+  "responseShape": "(type(@) == 'array' || (type(@) == 'object' && error != `true` && type(message) != 'string' && type(errors) != 'array' && success != `false`))"
+}

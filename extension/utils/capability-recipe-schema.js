@@ -230,6 +230,9 @@
             maxProperties: 64,
             additionalProperties: { type: ['string', 'number', 'boolean'], maxLength: 8192 }
           },
+          omitEmptyQuery: { type: 'array', items: parameterName, uniqueItems: true, minItems: 1, maxItems: 32 },
+          npmPackageName: { const: 'name' },
+          csrf: { const: 'leetcode-cookie' },
           header: {
             type: 'object',
             additionalProperties: false,
@@ -237,6 +240,7 @@
               'Accept': headerValue,
               'Content-Type': { enum: ['application/json', 'application/json; charset=utf-8'] },
               'newrelic-requesting-services': { const: 'platform|nr1-ui' },
+              'x-spiferack': { const: '1' },
               'X-Requested-With': headerValue
             }
           },

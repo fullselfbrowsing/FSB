@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "figma.list_file_versions",
+  "origin": "https://www.figma.com",
+  "endpoint": "/api/files/{{file_key}}/versions",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "file_key": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Figma file key"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "file_key"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "((type(@) == 'object' && contains(keys(@), 'meta') && [meta] || [@]) | [0]) | (not_null(@, `{}`) | {versions: map(&(not_null(@, `{}`) | {id: to_string(not_null(id, '')), created_at: to_string(not_null(created_at, '')), label: to_string(not_null(label, '')), description: to_string(not_null(description, '')), user_handle: to_string(not_null(user.handle, ''))}), (type(versions) == 'array' && versions || `[]`))})",
+  "responseShape": "(type(@) == 'array' || (type(@) == 'object' && error != `true` && type(message) != 'string' && type(errors) != 'array' && success != `false`))"
+}

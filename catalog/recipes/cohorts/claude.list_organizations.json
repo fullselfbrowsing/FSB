@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "claude.list_organizations",
+  "origin": "https://claude.ai",
+  "endpoint": "/api/organizations",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{organizations: map(&(not_null(@, `{}`) | {uuid: to_string(not_null(uuid, '')), name: to_string(not_null(name, '')), billing_type: billing_type, capabilities: map(&to_string(not_null(@, '')), (type(capabilities) == 'array' && capabilities || `[]`)), rate_limit_tier: to_string(not_null(rate_limit_tier, '')), created_at: to_string(not_null(created_at, ''))}), @)}",
+  "responseShape": "type(@) == 'array'"
+}

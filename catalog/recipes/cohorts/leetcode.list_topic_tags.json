@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "leetcode.list_topic_tags",
+  "origin": "https://leetcode.com",
+  "endpoint": "/graphql/",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "csrf": "leetcode-cookie",
+    "graphql": {
+      "operationName": "questionTopicTags",
+      "query": "query questionTopicTags { questionTopicTags { edges { node { name slug } } } }",
+      "variables": {}
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'questionTopicTags'))"
+}

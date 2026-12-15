@@ -502,6 +502,71 @@
       "operations": [
         "sentry.list_organizations"
       ]
+    },
+    {
+      "id": "npm-reads",
+      "enabled": true,
+      "operations": [
+        "npm.get_organization",
+        "npm.get_package",
+        "npm.get_package_dependencies",
+        "npm.get_package_dependents",
+        "npm.get_package_downloads",
+        "npm.get_package_readme",
+        "npm.get_package_version",
+        "npm.get_package_versions",
+        "npm.get_user_packages",
+        "npm.get_user_profile",
+        "npm.search_packages"
+      ]
+    },
+    {
+      "id": "leetcode-reads",
+      "enabled": true,
+      "operations": [
+        "leetcode.get_code_snippets",
+        "leetcode.get_contest_history",
+        "leetcode.get_contest_ranking",
+        "leetcode.get_current_user",
+        "leetcode.get_daily_challenge",
+        "leetcode.get_problem",
+        "leetcode.get_problem_hints",
+        "leetcode.get_problem_solution",
+        "leetcode.get_problem_stats",
+        "leetcode.get_similar_problems",
+        "leetcode.get_submission",
+        "leetcode.get_user_badges",
+        "leetcode.get_user_calendar",
+        "leetcode.get_user_language_stats",
+        "leetcode.get_user_profile",
+        "leetcode.get_user_progress",
+        "leetcode.get_user_skill_stats",
+        "leetcode.get_user_submit_stats",
+        "leetcode.list_discussions",
+        "leetcode.list_favorites",
+        "leetcode.list_problems",
+        "leetcode.list_recent_submissions",
+        "leetcode.list_submissions",
+        "leetcode.list_topic_tags"
+      ]
+    },
+    {
+      "id": "claude-reads",
+      "enabled": true,
+      "operations": [
+        "claude.list_organizations"
+      ]
+    },
+    {
+      "id": "figma-reads",
+      "enabled": true,
+      "operations": [
+        "figma.get_file",
+        "figma.get_file_components",
+        "figma.list_comments",
+        "figma.list_file_versions",
+        "figma.list_team_projects"
+      ]
     }
   ]
 }

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "figma.get_file",
+  "origin": "https://www.figma.com",
+  "endpoint": "/api/files/{{file_key}}/meta",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "file_key": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Figma file key"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "file_key"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "((type(@) == 'object' && contains(keys(@), 'meta') && [meta] || [@]) | [0]) | (not_null(@, `{}`) | {file: {key: to_string(not_null(key, '')), name: to_string(not_null(name, '')), description: description, editor_type: to_string(not_null(((editor_type == `0` || editor_type == `false` || editor_type == '' || editor_type == `null`) && ['design'] || [editor_type]) | [0], '')), team_id: to_string(not_null(team_id, '')), folder_id: to_string(not_null(folder_id, '')), creator_id: to_string(not_null(creator_id, '')), created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, '')), thumbnail_url: thumbnail_url, url: to_string(not_null(((url == `0` || url == `false` || url == '' || url == `null`) && [edit_url] || [url]) | [0], '')), link_access: to_string(not_null(link_access, '')), trashed_at: trashed_at}})",
+  "responseShape": "(type(@) == 'array' || (type(@) == 'object' && error != `true` && type(message) != 'string' && type(errors) != 'array' && success != `false`))"
+}

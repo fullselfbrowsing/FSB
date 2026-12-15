@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 3,
+  "id": "leetcode.list_discussions",
+  "origin": "https://leetcode.com",
+  "endpoint": "/graphql/",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "questionId": {
+        "type": "string",
+        "description": "Question ID"
+      },
+      "orderBy": {
+        "type": "string",
+        "enum": [
+          "most_votes",
+          "newest_to_oldest",
+          "most_relevant"
+        ],
+        "description": "Sort order",
+        "default": "most_votes"
+      },
+      "skip": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Number to skip (default 0)",
+        "default": 0
+      },
+      "first": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 25,
+        "description": "Number of topics (default 10, max 25)",
+        "default": 10
+      }
+    },
+    "required": [
+      "questionId"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "csrf": "leetcode-cookie",
+    "graphql": {
+      "operationName": "questionTopicsList",
+      "query": "query questionTopicsList($questionId: String!, $orderBy: TopicSortingOption, $skip: Int, $first: Int) { questionTopicsList(questionId: $questionId, orderBy: $orderBy, skip: $skip, first: $first) { totalNum edges { node { id title viewCount post { voteCount creationDate } tags { name slug } } } } }",
+      "variables": {
+        "questionId": "{{questionId}}",
+        "orderBy": "{{orderBy}}",
+        "skip": "{{skip}}",
+        "first": "{{first}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'questionTopicsList'))"
+}

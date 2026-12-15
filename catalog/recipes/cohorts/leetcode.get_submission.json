@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 3,
+  "id": "leetcode.get_submission",
+  "origin": "https://leetcode.com",
+  "endpoint": "/graphql/",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "submissionId": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Submission ID (numeric)"
+      }
+    },
+    "required": [
+      "submissionId"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "csrf": "leetcode-cookie",
+    "graphql": {
+      "operationName": "submissionDetails",
+      "query": "query submissionDetails($submissionId: Int!) { submissionDetails(submissionId: $submissionId) { runtime runtimeDisplay runtimePercentile memory memoryDisplay memoryPercentile code timestamp statusCode lang { name verboseName } question { questionId title titleSlug } notes topicTags { slug name } runtimeError compileError lastTestcase } }",
+      "variables": {
+        "submissionId": "{{submissionId}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'submissionDetails'))"
+}
