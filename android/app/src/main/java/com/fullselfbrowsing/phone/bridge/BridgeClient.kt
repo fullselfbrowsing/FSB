@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.bridge
 
 import com.fullselfbrowsing.phone.Diagnostics
+import com.fullselfbrowsing.phone.act.ResultWords
 import com.fullselfbrowsing.phone.indicator.IconActivity
 import com.fullselfbrowsing.phone.safety.NoGoList
 import com.fullselfbrowsing.phone.safety.PhoneAction
@@ -410,11 +411,20 @@ class BridgeClient(
             )
         }
 
+        /**
+         * The result frame. A refusal also carries `error` and `recoveryHint` from [ResultWords], since the server
+         * knows almost none of the phone's codes and prints a generic "page state" refusal for the rest. Words the
+         * result already has are kept.
+         */
         fun resultJson(id: String, result: HandleResult): String {
+            val fields = LinkedHashMap(result.payload)
+            if (!result.success) {
+                for ((key, value) in ResultWords.fields(result.errorCode)) if (fields[key] == null) fields[key] = value
+            }
             val payload = buildString {
                 append("{\"success\":").append(result.success)
                 result.errorCode?.let { append(",\"errorCode\":\"").append(EnvelopeCodec.escape(it)).append('"') }
-                for ((key, value) in result.payload) {
+                for ((key, value) in fields) {
                     if (value == null) continue
                     append(",\"").append(EnvelopeCodec.escape(key)).append("\":")
                     append(jsonValue(value))
