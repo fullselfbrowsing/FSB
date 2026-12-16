@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "todoist.get_section",
+  "origin": "https://app.todoist.com",
+  "endpoint": "/api/v1/sections/{{section_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "section_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Section ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "section_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "todoist"
+  }
+}

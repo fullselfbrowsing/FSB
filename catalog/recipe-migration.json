@@ -992,6 +992,24 @@
         "hack2hire.list_question_comments",
         "hack2hire.list_questions"
       ]
+    },
+    {
+      "id": "todoist-reads",
+      "enabled": true,
+      "operations": [
+        "todoist.get_comment",
+        "todoist.get_label",
+        "todoist.get_project",
+        "todoist.get_section",
+        "todoist.get_task",
+        "todoist.list_collaborators",
+        "todoist.list_comments",
+        "todoist.list_labels",
+        "todoist.list_projects",
+        "todoist.list_sections",
+        "todoist.list_shared_labels",
+        "todoist.list_tasks"
+      ]
     }
   ]
 }

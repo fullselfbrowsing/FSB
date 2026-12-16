@@ -65,7 +65,8 @@ const storageCarrier = 'fixture-bearer-only-in-page';
 const storageUser = 'fixture-signed-in-user';
 const storageFixture = {
   ALGRO_TOKEN: JSON.stringify(storageCarrier),
-  USER_ID: JSON.stringify(storageUser)
+  USER_ID: JSON.stringify(storageUser),
+  User: JSON.stringify({ token: storageCarrier, user_id: storageUser })
 };
 
 async function replayPair(recipe, handler, args, payload, origin = recipe.origin, http = {}) {
@@ -1999,6 +2000,121 @@ test('Snowflake page reads project session data and replay fixed entity reads on
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete globalThis[key];
       else globalThis[key] = value;
+    }
+  }
+});
+
+test('packaged Todoist reads preserve browser requests and mapped task data through the router', async () => {
+  const { todoistCohortCases } = await cohortGuide;
+  const { sampleReadArguments } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const { slug, handler, payloads, options } of todoistCohortCases()) {
+      const entry = catalog.resolve(slug, handler.origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.handler.sideEffectClass, 'read');
+      const args = slug === 'todoist.list_comments' ? [{ task_id: 'fixture-task' }, { project_id: 'fixture-project' },
+        { task_id: '', project_id: 'fixture-project' }] : sampleReadArguments(handler.params, options);
+      for (const input of args) {
+        for (const payload of payloads) {
+          const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler,
+            input, payload, handler.origin, { invoke });
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(request.credentials, 'include');
+          assert.equal(request.redirect, 'manual');
+          assert.equal(request.headers.authorization, 'Bearer ' + storageCarrier);
+          assert.equal(request.headers['x-user-id'], undefined);
+          assert.equal(migrated.headers, undefined);
+          assert.equal(JSON.stringify(migrated).includes('unreturned'), false);
+          assert.equal(Object.hasOwn(migrated.data, 'next_cursor'), Object.hasOwn(payload, 'next_cursor'));
+          assert.equal(migrated.data.next_cursor, payload.next_cursor);
+        }
+      }
+      const failed = await replayPair(entry.recipe, entry.legacyHandler.handler, args[0], {
+        ...payloads[0], error: 'Fixture vendor error'
+      });
+      assert.equal(failed.migrated.responseShapeMismatch, true);
+      assert.equal(failed.migrated.data, undefined);
+      assert.equal(failed.migrated.text, undefined);
+    }
+    const origin = 'https://app.todoist.com';
+    const entry = catalog.resolve('todoist.get_task', origin);
+    const consent = await FsbConsentGate.evaluate({ slug: entry.recipe.id, origin, entry });
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal(consent.method, 'GET');
+    assert.equal(catalog.resolve('todoist.create_task', origin).tier, 'T1a');
+    const limited = await replayPair(entry.recipe, entry.legacyHandler.handler, { task_id: 'fixture-task' }, {
+      error: 'Fixture rate limit'
+    }, origin, { invoke, status: 429, headers: { 'Retry-After': '2' } });
+    assert.equal(limited.migrated.code, 'RECIPE_RATE_LIMITED');
+    assert.equal(limited.migrated.retryAfterMs, 2000);
+    migration.cohorts.find(cohort => cohort.id === 'todoist-reads').enabled = false;
+    assert.equal(catalog.resolve(entry.recipe.id, origin).tier, 'T1a');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Todoist storage transport stays on the selected browser origin and requires a valid User object', async () => {
+  await cohortGuide;
+  require('../catalog/handlers/todoist.js');
+  const recipe = require('../catalog/recipes/cohorts/todoist.get_task.json');
+  const bound = interpretRecipe(recipe, { task_id: 'fixture-task' }, {
+    trustedProvenance: 'bundled', tabOrigin: recipe.origin
+  });
+  assert.equal(bound.success, true);
+  const original = { location: globalThis.location, fetch: globalThis.fetch };
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  globalThis.location = { origin: recipe.origin };
+  let lookups = 0;
+  let requests = 0;
+  let user = storageFixture.User;
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true, value: { getItem: name => {
+      lookups++;
+      assert.equal(name, 'User');
+      return user;
+    } }
+  });
+  globalThis.fetch = async () => { requests++; throw new Error('Fixture error containing ' + storageCarrier); };
+  try {
+    const spec = bound.spec;
+    for (const override of [
+      { url: spec.url.replace('app.todoist.com', 'api.todoist.com') },
+      { url: spec.url.replace('/api/v1/tasks/', '/api/v1/sync/') },
+      { url: spec.url + '?public_key=foreign' },
+      { origin: 'https://api.todoist.com' },
+      { method: 'DELETE' },
+      { credentials: 'omit' },
+      { followRedirects: true }
+    ]) {
+      assert.equal((await capabilityFetchInPage({ ...spec, ...override })).failureKind, 'origin');
+    }
+    assert.equal(lookups, 0);
+    assert.equal(requests, 0);
+    for (const stored of [null, 'malformed', JSON.stringify('wrong type'), JSON.stringify({ user_id: 'missing-token' })]) {
+      user = stored;
+      assert.equal((await capabilityFetchInPage(spec)).failureKind, 'auth');
+    }
+    assert.equal(requests, 0);
+    user = storageFixture.User;
+    const failed = await capabilityFetchInPage(spec);
+    assert.equal(failed.failureKind, 'network');
+    assert.equal(JSON.stringify(failed).includes(storageCarrier), false);
+    assert.equal(requests, 1);
+  } finally {
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else delete globalThis.localStorage;
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
     }
   }
 });

@@ -28,6 +28,15 @@ const storageReadTransports = {
       parseJson: true, header: 'Authorization', prefix: 'Bearer ',
       extraHeaders: [{ header: 'x-user-id', storageKey: 'USER_ID', parseJson: true }]
     }
+  },
+  todoist: {
+    origin: 'https://app.todoist.com',
+    targetOrigin: 'https://app.todoist.com',
+    authStrategy: 'same-origin-cookie',
+    authNeed: {
+      kind: 'bearer', source: 'storage', storage: 'localStorage', tokenKey: 'User', tokenField: 'token',
+      parseJson: true, header: 'Authorization', prefix: 'Bearer '
+    }
   }
 };
 const graphqlTransports = new Map([

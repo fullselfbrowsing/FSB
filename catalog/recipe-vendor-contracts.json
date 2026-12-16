@@ -316,6 +316,13 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/hack2hire.js",
       "note": "Pinned OpenTabs 4b17021637d2 Hack2Hire API and tools document these browser GET requests from www.hack2hire.com to the first-party API with its existing bearer and user-ID headers, no cookies, and an envelope containing data. Browser validation is deferred."
+    },
+    "todoist": {
+      "kind": "openapi",
+      "url": "https://developer.todoist.com/openapi.json",
+      "sha256": "7423572f69edfd40710bd7037a149443cd894e144c9d80b7791be9399238000e",
+      "reviewedSnapshot": "fetched 2026-12-16",
+      "note": "The public spec documents paths, queries and envelopes on api.todoist.com. The same-origin app.todoist.com browser transport and selected-session bearer match pinned OpenTabs 4b17021637d2 and the existing handler. Browser alias behavior remains unverified."
     }
   },
   "contracts": {
@@ -8129,6 +8136,173 @@
         "search[name]"
       ],
       "contentType": "application/vnd.api+json"
+    },
+    "todoist.get_comment": {
+      "origin": "https://app.todoist.com",
+      "method": "GET",
+      "endpoint": "/api/v1/comments/{{comment_id}}",
+      "source": "todoist",
+      "specPaths": [
+        "/api/v1/comments/{comment_id}"
+      ],
+      "queryKeys": [],
+      "storageRead": "todoist",
+      "targetOrigin": "https://app.todoist.com",
+      "authStrategy": "same-origin-cookie"
+    },
+    "todoist.get_label": {
+      "origin": "https://app.todoist.com",
+      "method": "GET",
+      "endpoint": "/api/v1/labels/{{label_id}}",
+      "source": "todoist",
+      "specPaths": [
+        "/api/v1/labels/{label_id}"
+      ],
+      "queryKeys": [],
+      "storageRead": "todoist",
+      "targetOrigin": "https://app.todoist.com",
+      "authStrategy": "same-origin-cookie"
+    },
+    "todoist.get_project": {
+      "origin": "https://app.todoist.com",
+      "method": "GET",
+      "endpoint": "/api/v1/projects/{{project_id}}",
+      "source": "todoist",
+      "specPaths": [
+        "/api/v1/projects/{project_id}"
+      ],
+      "queryKeys": [],
+      "storageRead": "todoist",
+      "targetOrigin": "https://app.todoist.com",
+      "authStrategy": "same-origin-cookie"
+    },
+    "todoist.get_section": {
+      "origin": "https://app.todoist.com",
+      "method": "GET",
+      "endpoint": "/api/v1/sections/{{section_id}}",
+      "source": "todoist",
+      "specPaths": [
+        "/api/v1/sections/{section_id}"
+      ],
+      "queryKeys": [],
+      "storageRead": "todoist",
+      "targetOrigin": "https://app.todoist.com",
+      "authStrategy": "same-origin-cookie"
+    },
+    "todoist.get_task": {
+      "origin": "https://app.todoist.com",
+      "method": "GET",
+      "endpoint": "/api/v1/tasks/{{task_id}}",
+      "source": "todoist",
+      "specPaths": [
+        "/api/v1/tasks/{task_id}"
+      ],
+      "queryKeys": [],
+      "storageRead": "todoist",
+      "targetOrigin": "https://app.todoist.com",
+      "authStrategy": "same-origin-cookie"
+    },
+    "todoist.list_collaborators": {
+      "origin": "https://app.todoist.com",
+      "method": "GET",
+      "endpoint": "/api/v1/projects/{{project_id}}/collaborators",
+      "source": "todoist",
+      "specPaths": [
+        "/api/v1/projects/{project_id}/collaborators"
+      ],
+      "queryKeys": [],
+      "storageRead": "todoist",
+      "targetOrigin": "https://app.todoist.com",
+      "authStrategy": "same-origin-cookie"
+    },
+    "todoist.list_comments": {
+      "origin": "https://app.todoist.com",
+      "method": "GET",
+      "endpoint": "/api/v1/comments",
+      "source": "todoist",
+      "specPaths": [
+        "/api/v1/comments"
+      ],
+      "queryKeys": [
+        "task_id",
+        "project_id"
+      ],
+      "storageRead": "todoist",
+      "targetOrigin": "https://app.todoist.com",
+      "authStrategy": "same-origin-cookie"
+    },
+    "todoist.list_labels": {
+      "origin": "https://app.todoist.com",
+      "method": "GET",
+      "endpoint": "/api/v1/labels",
+      "source": "todoist",
+      "specPaths": [
+        "/api/v1/labels"
+      ],
+      "queryKeys": [],
+      "storageRead": "todoist",
+      "targetOrigin": "https://app.todoist.com",
+      "authStrategy": "same-origin-cookie"
+    },
+    "todoist.list_projects": {
+      "origin": "https://app.todoist.com",
+      "method": "GET",
+      "endpoint": "/api/v1/projects",
+      "source": "todoist",
+      "specPaths": [
+        "/api/v1/projects"
+      ],
+      "queryKeys": [],
+      "storageRead": "todoist",
+      "targetOrigin": "https://app.todoist.com",
+      "authStrategy": "same-origin-cookie"
+    },
+    "todoist.list_sections": {
+      "origin": "https://app.todoist.com",
+      "method": "GET",
+      "endpoint": "/api/v1/sections",
+      "source": "todoist",
+      "specPaths": [
+        "/api/v1/sections"
+      ],
+      "queryKeys": [
+        "project_id"
+      ],
+      "storageRead": "todoist",
+      "targetOrigin": "https://app.todoist.com",
+      "authStrategy": "same-origin-cookie"
+    },
+    "todoist.list_shared_labels": {
+      "origin": "https://app.todoist.com",
+      "method": "GET",
+      "endpoint": "/api/v1/labels/shared",
+      "source": "todoist",
+      "specPaths": [
+        "/api/v1/labels/shared"
+      ],
+      "queryKeys": [
+        "omit_personal"
+      ],
+      "storageRead": "todoist",
+      "targetOrigin": "https://app.todoist.com",
+      "authStrategy": "same-origin-cookie"
+    },
+    "todoist.list_tasks": {
+      "origin": "https://app.todoist.com",
+      "method": "GET",
+      "endpoint": "/api/v1/tasks",
+      "source": "todoist",
+      "specPaths": [
+        "/api/v1/tasks"
+      ],
+      "queryKeys": [
+        "project_id",
+        "section_id",
+        "label"
+      ],
+      "storageRead": "todoist",
+      "targetOrigin": "https://app.todoist.com",
+      "authStrategy": "same-origin-cookie"
     },
     "tumblr.get_blocks": {
       "origin": "https://www.tumblr.com",

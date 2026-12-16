@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "todoist.get_task",
+  "origin": "https://app.todoist.com",
+  "endpoint": "/api/v1/tasks/{{task_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "task_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Task ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "task_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "todoist"
+  }
+}

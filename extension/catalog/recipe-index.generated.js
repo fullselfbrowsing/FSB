@@ -20197,6 +20197,355 @@
     },
     {
       "schemaVersion": 3,
+      "id": "todoist.get_comment",
+      "origin": "https://app.todoist.com",
+      "endpoint": "/api/v1/comments/{{comment_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comment ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "comment_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "todoist"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "todoist.get_label",
+      "origin": "https://app.todoist.com",
+      "endpoint": "/api/v1/labels/{{label_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "label_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Label ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "label_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "todoist"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "todoist.get_project",
+      "origin": "https://app.todoist.com",
+      "endpoint": "/api/v1/projects/{{project_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "todoist"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "todoist.get_section",
+      "origin": "https://app.todoist.com",
+      "endpoint": "/api/v1/sections/{{section_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "section_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Section ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "section_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "todoist"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "todoist.get_task",
+      "origin": "https://app.todoist.com",
+      "endpoint": "/api/v1/tasks/{{task_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Task ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "todoist"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "todoist.list_collaborators",
+      "origin": "https://app.todoist.com",
+      "endpoint": "/api/v1/projects/{{project_id}}/collaborators",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "todoist"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "todoist.list_comments",
+      "origin": "https://app.todoist.com",
+      "endpoint": "/api/v1/comments",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "description": "Task ID to list comments for"
+          },
+          "project_id": {
+            "type": "string",
+            "description": "Project ID to list comments for"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "task_id": "{{task_id?}}",
+          "project_id": "{{project_id?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "todoist"
+      },
+      "emptyAsMissing": [
+        "task_id",
+        "project_id"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "todoist.list_labels",
+      "origin": "https://app.todoist.com",
+      "endpoint": "/api/v1/labels",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "todoist"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "todoist.list_projects",
+      "origin": "https://app.todoist.com",
+      "endpoint": "/api/v1/projects",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "todoist"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "todoist.list_sections",
+      "origin": "https://app.todoist.com",
+      "endpoint": "/api/v1/sections",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Filter sections by project ID"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "project_id": "{{project_id?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "todoist"
+      },
+      "emptyAsMissing": [
+        "project_id"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "todoist.list_shared_labels",
+      "origin": "https://app.todoist.com",
+      "endpoint": "/api/v1/labels/shared",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "omit_personal": {
+            "type": "boolean",
+            "description": "Whether to exclude personal labels from the results"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "omit_personal": "{{omit_personal?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "todoist"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "todoist.list_tasks",
+      "origin": "https://app.todoist.com",
+      "endpoint": "/api/v1/tasks",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Filter tasks by project ID"
+          },
+          "section_id": {
+            "type": "string",
+            "description": "Filter tasks by section ID"
+          },
+          "label": {
+            "type": "string",
+            "description": "Filter tasks by label name"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "project_id": "{{project_id?}}",
+          "section_id": "{{section_id?}}",
+          "label": "{{label?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "todoist"
+      },
+      "emptyAsMissing": [
+        "project_id",
+        "section_id",
+        "label"
+      ]
+    },
+    {
+      "schemaVersion": 3,
       "id": "tumblr.get_blocks",
       "origin": "https://www.tumblr.com",
       "endpoint": "/api/v2/blog/{{blog_name}}/blocks",
@@ -128554,6 +128903,24 @@
           "hack2hire.list_question_coding_problems",
           "hack2hire.list_question_comments",
           "hack2hire.list_questions"
+        ]
+      },
+      {
+        "id": "todoist-reads",
+        "enabled": true,
+        "operations": [
+          "todoist.get_comment",
+          "todoist.get_label",
+          "todoist.get_project",
+          "todoist.get_section",
+          "todoist.get_task",
+          "todoist.list_collaborators",
+          "todoist.list_comments",
+          "todoist.list_labels",
+          "todoist.list_projects",
+          "todoist.list_sections",
+          "todoist.list_shared_labels",
+          "todoist.list_tasks"
         ]
       }
     ]

@@ -377,20 +377,36 @@
             'hack2hire.list_my_visits': ['/user/filter-visit-post-records', 'page perPage postId'],
             'hack2hire.list_question_coding_problems': ['/coding/filter', 'postId'],
             'hack2hire.list_question_comments': ['/comment/filter', 'page perPage postId codingQuestionId'],
-            'hack2hire.list_questions': ['/post/filter', 'page perPage companyTags type algorithmTags stages difficulty selectedCollectionKey sortBy']
+            'hack2hire.list_questions': ['/post/filter', 'page perPage companyTags type algorithmTags stages difficulty selectedCollectionKey sortBy'],
+            'todoist.get_comment': ['/comments/([^/]+)'],
+            'todoist.get_label': ['/labels/(?!shared$|search$)([^/]+)'],
+            'todoist.get_project': ['/projects/(?!archived$|search$)([^/]+)'],
+            'todoist.get_section': ['/sections/(?!search$)([^/]+)'],
+            'todoist.get_task': ['/tasks/(?!filter$|completed$)([^/]+)'],
+            'todoist.list_collaborators': ['/projects/([^/]+)/collaborators'],
+            'todoist.list_comments': ['/comments', 'task_id project_id'],
+            'todoist.list_labels': ['/labels'],
+            'todoist.list_projects': ['/projects'],
+            'todoist.list_sections': ['/sections', 'project_id'],
+            'todoist.list_shared_labels': ['/labels/shared', 'omit_personal'],
+            'todoist.list_tasks': ['/tasks', 'project_id section_id label']
           };
-          var storageRoute = Object.hasOwn(storageRoutes, storageRead) && storageRoutes[storageRead];
-          var storageOrigin = 'https://www.hack2hire.com';
-          storageTarget = 'https://api.hack2hire.com';
+          var storageRoute = typeof storageRead === 'string' && Object.hasOwn(storageRoutes, storageRead) && storageRoutes[storageRead];
+          var todoistStorage = storageRoute && storageRead.startsWith('todoist.');
+          var storageOrigin = todoistStorage ? 'https://app.todoist.com' : 'https://www.hack2hire.com';
+          var storagePrefix = todoistStorage ? '/api/v1' : '/algro/v1';
+          var storageAuth = todoistStorage ? 'same-origin-cookie' : 'none';
+          var storageCredentials = todoistStorage ? 'include' : 'omit';
+          storageTarget = todoistStorage ? storageOrigin : 'https://api.hack2hire.com';
           var storageUrl = new URL(spec.url);
-          var storageMatch = storageRoute && new RegExp('^/algro/v1' + storageRoute[0] + '$').exec(storageUrl.pathname);
+          var storageMatch = storageRoute && new RegExp('^' + storagePrefix + storageRoute[0] + '$').exec(storageUrl.pathname);
           var storageQueryKeys = storageRoute && storageRoute[1] ? storageRoute[1].split(' ') : [];
-          if (spec.schemaVersion !== 3 || spec.method !== 'GET' || spec.authStrategy !== 'none'
+          if (spec.schemaVersion !== 3 || spec.method !== 'GET' || spec.authStrategy !== storageAuth
               || spec.origin !== storageOrigin || typeof location === 'undefined' || location.origin !== storageOrigin
               || storageUrl.origin !== storageTarget
               || storageUrl.username || storageUrl.password || storageUrl.hash || !storageMatch
               || storageMatch.slice(1).some(function (part) { return /[\\/]|%[a-f0-9]{2}/i.test(decodeURIComponent(part)); })
-              || (spec.credentials && spec.credentials !== 'omit')
+              || (spec.credentials && spec.credentials !== storageCredentials)
               || spec.csrfSource || spec.authSource || spec._authNeed || spec.body != null || spec.followRedirects
               || spec.publicAppView || Object.keys(headers).length !== 1 || headers.Accept !== 'application/json'
               || Array.from(storageUrl.searchParams).some(function (pair) {
@@ -400,7 +416,7 @@
                 && !storageUrl.searchParams.has('postId') && !storageUrl.searchParams.has('codingQuestionId'))) {
             return { error: 'request-origin-mismatch', failureKind: 'origin' };
           }
-          storageNeed = {
+          storageNeed = todoistStorage ? { tokenKey: 'User', tokenField: 'token', strictJson: true } : {
             tokenKey: 'ALGRO_TOKEN',
             strictJson: true,
             extraHeaders: [{ header: 'x-user-id', storageKey: 'USER_ID', parseJson: true }]
@@ -6437,7 +6453,8 @@
         return { success: false, status: r.status, redirected: r.redirected, headers: r.headers,
           bodyLimitExceeded: r.truncated === true };
       }
-      var storageHandlers = global.FsbHandlerHack2hire;
+      var storageHandlers = typeof spec.storageRead === 'string' && spec.storageRead.startsWith('todoist.')
+        ? global.FsbHandlerTodoist : global.FsbHandlerHack2hire;
       var storageHandler = storageHandlers && Object.hasOwn(storageHandlers, spec.storageRead) && storageHandlers[spec.storageRead];
       if (!storageHandler || !storageHandler.decodeReadResponse || spec.origin !== storageHandler.origin || spec.method !== 'GET') {
         return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-storage-read' });

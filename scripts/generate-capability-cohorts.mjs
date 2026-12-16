@@ -1223,6 +1223,45 @@ export function hack2hireCohortCases() {
   });
 }
 
+export function todoistCohortCases() {
+  const handlers = require('../catalog/handlers/todoist.js');
+  const comment = { id: 'fixture-comment', item_id: 'fixture-task', content: 'Fixture comment', attachment: { name: 'unreturned' } };
+  const label = { id: 'fixture-label', name: 'Fixture', color: 'blue', order: '3', is_favorite: false };
+  const project = { id: 'fixture-project', name: 'Fixture', is_shared: true, description: '', parent_id: null };
+  const section = { id: 'fixture-section', name: 'Fixture', project_id: project.id, section_order: 3 };
+  const task = {
+    id: 'fixture-task', content: 'Fixture task', project_id: project.id, priority: '3', checked: true,
+    responsible_uid: null, due: { date: '2026-12-16', string: 'today', is_recurring: false },
+    deadline: { date: '2026-12-31' }, duration: { amount: '10' }, labels: ['Fixture'], private_extra: 'unreturned'
+  };
+  const paged = row => [{ results: [row], next_cursor: 'fixture-next+page/=' }, { results: [], next_cursor: null }, { results: [] }];
+  const payloads = {
+    get_comment: [comment, {}],
+    get_label: [label, {}],
+    get_project: [project, {}],
+    get_section: [section, {}],
+    get_task: [task, {}],
+    list_collaborators: paged({ id: 'fixture-collaborator', name: 'Fixture', email: 'fixture@example.test' }),
+    list_comments: paged(comment),
+    list_labels: paged(label),
+    list_projects: paged(project),
+    list_sections: paged(section),
+    list_shared_labels: paged('Fixture'),
+    list_tasks: paged(task)
+  };
+  return Object.entries(payloads).map(([action, values]) => {
+    const slug = 'todoist.' + action;
+    const handler = handlers[slug];
+    const emptyAsMissing = Object.entries(handler.params.properties)
+      .filter(([name, field]) => field.type === 'string' && !(handler.params.required || []).includes(name))
+      .map(([name]) => name);
+    return {
+      slug, handler, payloads: values,
+      options: { storageRead: 'todoist', ...(emptyAsMissing.length ? { emptyAsMissing } : {}) }
+    };
+  });
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1234,7 +1273,7 @@ async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
   const requests = [
     ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
-    ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases()
+    ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases()
   ];
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases()];
   const orchestra = starbucksOrchestraCohortCases();

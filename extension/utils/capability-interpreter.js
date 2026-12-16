@@ -457,16 +457,20 @@
         targetOrigin = 'https://client-api.linear.app';
       }
       var contextId = opts.sessionContextId;
-      if (request.storageRead === 'hack2hire') {
-        var hack2hire = global.FsbHandlerHack2hire;
-        var hackRead = hack2hire && owns(hack2hire, recipe.id) && hack2hire[recipe.id];
-        if (!hackRead || hackRead.sideEffectClass !== 'read' || !hackRead.decodeReadResponse
-            || origin !== 'https://www.hack2hire.com' || opts.tabOrigin !== origin
-            || recipe.authStrategy !== 'none' || !recipe.endpoint.startsWith('/algro/v1/')
+      if (request.storageRead) {
+        var todoistStorage = request.storageRead === 'todoist';
+        var storageHandlers = todoistStorage ? global.FsbHandlerTodoist : global.FsbHandlerHack2hire;
+        var storageHandler = storageHandlers && owns(storageHandlers, recipe.id) && storageHandlers[recipe.id];
+        var storageOrigin = todoistStorage ? 'https://app.todoist.com' : 'https://www.hack2hire.com';
+        var storageAuth = todoistStorage ? 'same-origin-cookie' : 'none';
+        var storagePrefix = todoistStorage ? '/api/v1/' : '/algro/v1/';
+        if (!storageHandler || storageHandler.sideEffectClass !== 'read' || !storageHandler.decodeReadResponse
+            || origin !== storageOrigin || opts.tabOrigin !== origin
+            || recipe.authStrategy !== storageAuth || !recipe.endpoint.startsWith(storagePrefix)
             || Object.keys(request.header || {}).length !== 1 || request.header.Accept !== 'application/json') {
-          throw new Error('invalid-hack2hire-storage-read');
+          throw new Error('invalid-storage-read');
         }
-        targetOrigin = 'https://api.hack2hire.com';
+        targetOrigin = todoistStorage ? storageOrigin : 'https://api.hack2hire.com';
       }
       if (recipe.sessionContext === 'amplitude-organization') {
         var amplitude = global.FsbHandlerAmplitude;

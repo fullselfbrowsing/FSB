@@ -251,7 +251,7 @@
               bookmark: { const: true }
             }
           },
-          storageRead: { const: 'hack2hire' },
+          storageRead: { enum: ['hack2hire', 'todoist'] },
           repeatQuery: { type: 'array', items: { enum: ['actors', 'uris'] }, uniqueItems: true, minItems: 1, maxItems: 2 },
           csrf: { enum: ['leetcode-cookie', 'redfin-cookie', 'retool-cookie'] },
           header: {
