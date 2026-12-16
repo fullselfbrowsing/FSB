@@ -282,6 +282,14 @@ class VaultSafetyTest {
         val named = main.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != "VaultFile.kt" }
             .filter { it.readText().contains("kotpassDecode") }.map { it.name }.toList()
         assertEquals(emptyList<String>(), named)
+        // Inside VaultFile it is named three times: its definition, decode's default decoder, and decodeGuarded's,
+        // each of them a decoder that decode hands checked bytes to. A fourth name would be a way around the check.
+        assertEquals(3, Regex("kotpassDecode\\(").findAll(source).count())
+        assertEquals(1, Regex("private fun kotpassDecode\\(").findAll(source).count())
+        assertTrue(source.contains(
+            "fun decodeGuarded(bytes: ByteArray, credentials: Credentials, guard: StreamGuard): KeePassDatabase =\n" +
+                "        decode(bytes, credentials, own = false) { b, c -> kotpassDecode(b, c, guard) }\n",
+        ))
     }
 
     @Test
