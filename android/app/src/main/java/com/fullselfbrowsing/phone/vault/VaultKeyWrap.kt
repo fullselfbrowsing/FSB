@@ -53,8 +53,8 @@ internal object VaultKeyWrap {
     /**
      * Whether a new enrollment invalidated the Keystore key: a cipher no longer initializes with it, or the Keystore
      * refuses to hand the key out at all (UnrecoverableKeyException, which some keystores throw for an invalidated
-     * key, as VaultTabKey reads it). Asks for no fingerprint. False when there is no key, and when the Keystore fails
-     * in any other way, so nothing here ever throws.
+     * key, as the tab's own fingerprint key reads it). Asks for no fingerprint. False when there is no key, and when
+     * the Keystore fails in any other way, so nothing here ever throws.
      */
     fun invalidated(): Boolean {
         val key = try {
