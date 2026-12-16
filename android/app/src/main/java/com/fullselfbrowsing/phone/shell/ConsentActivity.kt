@@ -161,7 +161,7 @@ class ConsentActivity : ComponentActivity() {
                 Primary("Pair again") { HandsetState.dismiss(this@ConsentActivity); panel = false; scan() }
                 Secondary("Done") { HandsetState.dismiss(this@ConsentActivity); finish() }
             }
-            ShellScreen.Panel -> ControlPanel(scan, vault, stop, rulesRequest)
+            ShellScreen.Panel -> ControlPanel(scan, vault, stop, rulesRequest, pairingStatus)
             ShellScreen.Review -> PairingPage(qr, pairFailed, scan) { panel = true }
             ShellScreen.Pairing -> {
                 AskForNotificationsOnce()

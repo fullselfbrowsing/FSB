@@ -76,9 +76,11 @@ private val handledRulesRequests = WeakHashMap<Any, Int>()
  * The app's home screen while the phone is bound, and open without a pairing too. [rulesRequest] counts the times
  * the activity was asked to open Rules (a request notification, or a Grant the service turned away). Only a request
  * this panel has not handled switches to the Rules tab, so a later opening of the panel starts on Overview as usual.
+ * [pairingStatus] is the last pairing attempt's outcome, which the unpaired Overview shows, since a scan started
+ * there comes back to the panel and not to the pairing page (review WR-03).
  */
 @Composable
-internal fun ControlPanel(scan: () -> Unit, vault: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0) {
+internal fun ControlPanel(scan: () -> Unit, vault: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0, pairingStatus: String = "") {
     var tab by rememberSaveable { mutableStateOf("Overview") }
     val context = LocalContext.current
     val bound by HandsetState.bound.collectAsState()
@@ -114,7 +116,7 @@ internal fun ControlPanel(scan: () -> Unit, vault: () -> Unit, stop: () -> Unit,
                 Header(overviewStatus(bound, reconnecting, paused))
                 Hero("Control ", "panel")
                 when (tab) {
-                    "Overview" -> Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, scan, vault, stop)
+                    "Overview" -> Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, pairingStatus, scan, vault, stop)
                     "Sessions" -> Sessions { watching = it }
                     "Rules" -> Rules()
                     else -> {
@@ -163,7 +165,7 @@ internal fun ControlPanel(scan: () -> Unit, vault: () -> Unit, stop: () -> Unit,
  */
 @Composable
 private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pairFailed: Boolean, unreachable: Boolean,
-    agent: String, scan: () -> Unit, vault: () -> Unit, stop: () -> Unit) {
+    agent: String, pairingStatus: String, scan: () -> Unit, vault: () -> Unit, stop: () -> Unit) {
     val context = LocalContext.current
     Panel {
         if (bound) {
@@ -178,7 +180,12 @@ private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pai
                     pauseLatch.trip()
                 }
             }
-        } else Text(OverviewCopy.NOT_PAIRED)
+        } else {
+            Text(OverviewCopy.NOT_PAIRED)
+            // What came of a pairing started here: sent, expired, waiting for Accessibility, or a failed Wi-Fi try.
+            val status = ConsentCopy.pairingStatus(pairingStatus, pairFailed)
+            if (status.isNotBlank()) Text(status)
+        }
     }
     if (bound && pairFailed && !(reconnecting && unreachable)) Text(ConsentCopy.pairFailed)
     if (bound && (pairFailed || (reconnecting && unreachable))) Primary("Scan a fresh code", onClick = scan)

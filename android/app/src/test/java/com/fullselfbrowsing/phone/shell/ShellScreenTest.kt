@@ -78,7 +78,8 @@ class ShellScreenTest {
             "when (shellScreen(stopped.isNotEmpty(), qr != null, bound, panel))",
             "BackHandler(backReturns(qr != null, panel, bound))",
             "LaunchedEffect(rulesRequest) { if (rulesRequest > 0) panel = true }",
-            "ShellScreen.Panel -> ControlPanel(scan, vault, stop, rulesRequest)",
+            // The pairing status goes to the panel too, which shows it while unpaired (review WR-03).
+            "ShellScreen.Panel -> ControlPanel(scan, vault, stop, rulesRequest, pairingStatus)",
             "ShellScreen.Review -> PairingPage(qr, pairFailed, scan) { panel = true }",
             "ShellScreen.Pairing ->",
             "Secondary(\"Control panel\", Modifier.weight(1f), openPanel)",
@@ -109,7 +110,12 @@ class ShellScreenTest {
             "OverviewCopy.SAVED_LOGINS",
             "\"Kept from the agent\" to blockedSummary",
             ".totals(range)",
+            // A pairing started from the unpaired Overview reports back there (review WR-03).
+            "val status = ConsentCopy.pairingStatus(pairingStatus, pairFailed)",
         )) assertTrue(expression, panel.contains(expression))
+        val unpaired = panel.substringAfter("Text(OverviewCopy.NOT_PAIRED)").substringBefore("\n        }\n")
+        assertTrue(unpaired.contains("ConsentCopy.pairingStatus(pairingStatus, pairFailed)"))
+        assertTrue(unpaired.contains("if (status.isNotBlank()) Text(status)"))
         assertFalse(panel.contains("remember { UsageMeter.install("))
         // Not a snapshot that only a resume refreshes.
         assertFalse(panel.contains("{ serviceOn = "))
