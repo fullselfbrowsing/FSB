@@ -116,3 +116,12 @@ Also not run, from the phase's list of manual checks:
   These show this build's side. What a real stock server does when this build joins its hub as a second process, and what its extension reports afterwards, is not known until the check is run.
 
 On 2026-12-14, quick task 261214-f7j kept the pairing binding, a pending pairing code, the vault entries and session recordings out of cloud backup and phone-to-phone transfer. Whether a manufacturer's transfer tool honours the device-transfer rules was not checked: that needs two phones. To check by hand, move a paired phone with a saved login to a new phone with the maker's transfer tool, install the app there, and confirm the new phone asks to pair, lists no saved logins, and has no recorded sessions. `BackupRulesTest` checks the rules files and the manifest.
+
+On 2026-12-16, quick task 261216-0bo let the phone's owner take screenshots and screen recordings of the app's consent, control panel, playback, pairing scan, confirmation and reply-sharing screens. The vault screen still refuses every capture. The app's card in the recent apps screen is blank from Android 13, because the agent can take a screenshot there. On Android 11 and 12 the card shows the last of those screens. None of them draws a secret. This was not checked on a phone. The check to make by hand, after installing a debug APK built from this source:
+
+1. Take a screenshot with the power and volume down keys on the consent screen, the control panel, the pairing scan screen and a confirmation sheet. Each is saved.
+2. Do the same on the phone vault screen. It is refused.
+3. Open the recent apps screen. The app's card shows no picture of the app on Android 13 and later.
+4. With a session running, call `capture_screenshot` while the consent screen is open. It is refused with `capture_refused`, as before.
+
+`ScreenCaptureTest` checks the source: the vault is the only screen with `FLAG_SECURE`, every other screen blanks its recent apps card, and the agent's capture still refuses each screen.

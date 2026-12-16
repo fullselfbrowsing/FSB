@@ -5,9 +5,9 @@ milestone_name: Whole architecture
 current_phase: 10
 current_phase_name: One server
 status: verifying
-stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r; pairing scanner fixed for the Wi-Fi QR by quick task 261215-vs5 and paired on the owner's phone; overlay made to follow the extension's visual session by quick task 261215-wu5 and checked on the owner's phone
-last_updated: "2026-12-16T06:05:00.000Z"
-last_activity: 2026-12-15 -- Quick task 261215-wu5 made the phone overlay behave like the Chrome extension
+stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r; pairing scanner fixed for the Wi-Fi QR by quick task 261215-vs5 and paired on the owner's phone; overlay made to follow the extension's visual session by quick task 261215-wu5 and checked on the owner's phone; screenshots allowed on every app screen but the vault by quick task 261216-0bo, not yet checked on a phone
+last_updated: "2026-12-16T06:30:00.000Z"
+last_activity: 2026-12-16 -- Quick task 261216-0bo let the owner take screenshots of every app screen but the vault
 progress:
   total_phases: 10
   completed_phases: 9
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 Phase: 10 (One server) — VERIFYING
 Plan: 7 of 7
 Status: Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves. Phase 9 and Phase 10 were built at the same time in two workspaces and merged by quick task 261212-li5. The milestone stays open on the audit gaps.
-Last activity: 2026-12-15 - Completed quick task 261215-wu5: made the phone overlay behave like the Chrome extension (checked on the owner's phone)
+Last activity: 2026-12-16 - Completed quick task 261216-0bo: let the owner take screenshots of every app screen but the vault (not yet checked on a phone)
 Progress: [█████████░] 90%
 
 **Current Phase:** 10
@@ -169,6 +169,7 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 | 261215-v1r | Drop the remote phone and the phone task runner, and remove their code | 2026-12-15 | 16472c5, 1ab9add | [261215-v1r-drop-the-remote-phone-and-the-phone-task](./quick/261215-v1r-drop-the-remote-phone-and-the-phone-task/) |
 | 261215-vs5 | Make the pairing scanner read the Wi-Fi pairing QR | 2026-12-15 | f36aafd, 1ddcea3 | [261215-vs5-make-the-pairing-scanner-read-the-wi-fi-](./quick/261215-vs5-make-the-pairing-scanner-read-the-wi-fi-/) |
 | 261215-wu5 | Make the phone overlay behave like the Chrome extension | 2026-12-15 | f9e7221 | [261215-wu5-make-the-phone-overlay-behave-like-the-c](./quick/261215-wu5-make-the-phone-overlay-behave-like-the-c/) |
+| 261216-0bo | Allow regular screenshots inside the phone app, except the vault | 2026-12-16 | 9d6e103, 841aca5 | [261216-0bo-allow-regular-screenshots-inside-the-pho](./quick/261216-0bo-allow-regular-screenshots-inside-the-pho/) |
 
 ## Deferred Items
 
