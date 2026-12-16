@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 686 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 480 replacements across 92 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 709 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 457 replacements across 91 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 686 |
+| Recipe active with fixture parity | 709 |
 | Candidate needs response and vendor contract review | 50 |
-| Existing read needs a different recipe binding | 384 |
+| Existing read needs a different recipe binding | 361 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -73,6 +73,10 @@ The fixtures check first-party request binding, normalized responses, and legacy
 - **Cloudflare and Pinterest** still need decisions on Cloudflare’s caller-defined GraphQL operation, its retired firewall rules endpoint, and the side effects of Pinterest’s current-user POST. [Cloudflare API deprecations](https://developers.cloudflare.com/fundamentals/api/reference/deprecations/)
 - **Snowflake** still needs verified account-origin binding for database browsing and search, schemas, tables, warehouses, shared objects, and saved queries. Those handlers use a session credential on an account-specific host.
 - **ChatGPT and Discord** still need supported authorization that preserves the existing reads. ChatGPT’s export and API Conversations resource have different contracts. Discord requires OAuth2 or bot access for user-account automation. [ChatGPT data export](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data) · [OpenAI Conversations API](https://developers.openai.com/api/reference/resources/conversations) · [Discord automation policy](https://support.discord.com/hc/en-us/articles/115002192352-Automated-User-Accounts-Self-Bots)
+
+## Developer platforms and analytics
+
+Batch 09 activated 23 of 40 assigned reads with fixture parity and legacy rollback. The remaining 17 have operation-level holds. [Batch 09 handoff](79-BATCH-09.md)
 
 ## Final browser verification
 
