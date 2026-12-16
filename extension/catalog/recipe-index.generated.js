@@ -5460,6 +5460,36 @@
     },
     {
       "schemaVersion": 3,
+      "id": "datadog.list_metric_tags",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/ui/metrics/all-tags/{{metric_name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "metric_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Metric name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "metric_name"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'tags')) || type(tags) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "datadog.list_monitor_downtimes",
       "origin": "https://app.datadoghq.com",
       "endpoint": "/api/v1/monitor/{{monitor_id}}",
@@ -5490,6 +5520,27 @@
       },
       "extract": "@",
       "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.list_monitor_tags",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/monitor/tags",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'tags')) || type(tags) == 'array')) || `null`"
     },
     {
       "schemaVersion": 3,
@@ -128152,7 +128203,9 @@
           "datadog.list_host_tags",
           "datadog.list_hosts",
           "datadog.list_incidents",
+          "datadog.list_metric_tags",
           "datadog.list_monitor_downtimes",
+          "datadog.list_monitor_tags",
           "datadog.list_monitors",
           "datadog.list_notebooks",
           "datadog.list_services",

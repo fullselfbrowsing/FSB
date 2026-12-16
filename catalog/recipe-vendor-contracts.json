@@ -83,6 +83,11 @@
       "sha256": "dd2e963ac44e0b166cc7546b929f20cd1b5a3521fda55e6fe509a764fe4b25b7",
       "reviewedSnapshot": "commit 600fdb27515d, 2026-12-01"
     },
+    "datadog-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/datadog.js",
+      "note": "The monitor tag list and the metric tag list use same-origin browser routes on app.datadoghq.com that the published v1 and v2 specs do not describe. The routes, empty query and tags array match the pinned OpenTabs snapshot at 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/datadog/src/tools/list-monitor-tags.ts and list-metric-tags.ts. The public metric tag read in the datadog-v2 source, ListTagsByMetricName at /api/v2/metrics/{metric_name}/all-tags, returns a different JSON:API response. Fixture replay pins the existing request and tags guard."
+    },
     "jira-software": {
       "kind": "openapi",
       "url": "https://dac-static.atlassian.com/cloud/jira/software/swagger.v3.json",
@@ -2643,6 +2648,13 @@
         "page[size]"
       ]
     },
+    "datadog.list_metric_tags": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/ui/metrics/all-tags/{{metric_name}}",
+      "source": "datadog-web",
+      "queryKeys": []
+    },
     "datadog.list_monitor_downtimes": {
       "origin": "https://app.datadoghq.com",
       "method": "GET",
@@ -2659,6 +2671,13 @@
       "fixedQuery": {
         "with_downtimes": "true"
       }
+    },
+    "datadog.list_monitor_tags": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/monitor/tags",
+      "source": "datadog-web",
+      "queryKeys": []
     },
     "datadog.list_monitors": {
       "origin": "https://app.datadoghq.com",

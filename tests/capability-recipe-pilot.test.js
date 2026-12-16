@@ -2138,6 +2138,22 @@ test('packaged Datadog reads keep the legacy requests, results and failures', as
         { calls: [], called_by: [] }, {}, []],
       invalid: [{ calls: ['fixture-db'], errors: ['Fixture forbidden'] }, { name: 'fixture-web', error: 'Fixture error' }, 'fixture'],
       blank: [{ service_name: '' }, { service_name: 'fixture-web', env: '' }]
+    },
+    'datadog.list_metric_tags': {
+      requests: [
+        [{ metric_name: 'system.cpu.user' }, '/api/ui/metrics/all-tags/system.cpu.user'],
+        [{ metric_name: 'fixture metric/a&é%' }, '/api/ui/metrics/all-tags/fixture%20metric%2Fa%26%C3%A9%25']
+      ],
+      payloads: [{ tags: ['host:fixture-a', 'env:fixture'] }, { tags: [] }, {}],
+      invalid: [{ tags: ['host:fixture-a'], errors: ['Fixture forbidden'] }, { tags: [], error: 'Fixture error' },
+        { tags: 'host:fixture-a' }, { tags: null }, ['host:fixture-a']],
+      blank: [{ metric_name: '' }]
+    },
+    'datadog.list_monitor_tags': {
+      requests: [[{}, '/api/v1/monitor/tags']],
+      payloads: [{ tags: ['env:fixture', 'team:fixture'] }, { tags: [] }, {}],
+      invalid: [{ tags: ['env:fixture'], errors: ['Fixture forbidden'] }, { tags: {} }, ['env:fixture']],
+      blank: []
     }
   };
   try {
@@ -2235,7 +2251,8 @@ test('packaged Datadog reads keep the legacy requests, results and failures', as
         }
       }
     }
-    for (const [slug, args] of [['datadog.get_service_dependencies', { service_name: '..' }]]) {
+    for (const [slug, args] of [['datadog.get_service_dependencies', { service_name: '..' }],
+      ['datadog.list_metric_tags', { metric_name: '..' }]]) {
       const recipe = catalog.resolve(slug, origin).recipe;
       const dotted = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
       assert.equal(dotted.code, 'RECIPE_ORIGIN_MISMATCH', slug);

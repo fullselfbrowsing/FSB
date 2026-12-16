@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.list_monitor_tags",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/api/v1/monitor/tags",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'tags')) || type(tags) == 'array')) || `null`"
+}
