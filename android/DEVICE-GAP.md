@@ -247,3 +247,16 @@ The checks to make by hand, after installing a debug APK built from this source:
 7. On a fresh install on Android 13 or later, the first open with FSB off in Accessibility asks for the notification permission once, after the splash, and never again whatever the answer. With FSB on in Accessibility, including on a cold start before the service connects, the dialog never shows and the agent is not stopped.
 8. The version at the bottom of Settings is centred.
 9. A Claude Code session is stamped `Claude` by the hub, and the Overview's footnote prices it at Claude Opus 4.7's list price.
+
+The code review's fixes, made the same day, add these checks. None was run on a phone.
+
+10. With the control panel open, turn FSB on in Accessibility and come straight back: the Kill Switch shows as soon as the service connects, with no need to leave and reopen the panel. Turn FSB off in Accessibility and come back: the button is gone.
+11. On Android 13 or later, after updating from a build that never asked, with a pairing stored and FSB off in Accessibility, open the app so the notification dialog shows over the pairing page. Without answering, press Home, turn FSB on in Accessibility, and return to FSB from recents. The dialog is in front, the agent is not stopped, and the pairing is kept. Answer it, and a permission screen brought to the front afterwards stops the agent as before.
+12. On a fresh install on Android 13 or later, leave the app during the splash. The notification dialog does not show until the pairing page is back in front.
+13. Unpaired, open the control panel, tap Scan pairing QR, scan a code and tap Allow pairing. The Overview says the request was sent, or that the code expired, or that FSB must be turned on in Accessibility first, or that the Wi-Fi pairing failed.
+14. While bound, tap Pair a new terminal and pair again. The Binding tile shows the new binding's time left, about 59 d, as soon as the pairing lands, without leaving the panel.
+15. After a Kill, open Control panel from the pairing page and go to Sessions. It asks for FSB to be turned on to list the recorded sessions, rather than saying there are none.
+16. On a phone about 360 dp wide at font size 130 percent, a large token count shrinks to fit its tile instead of ending in an ellipsis.
+17. While paired, turn FSB off in Accessibility, not with the Kill Switch, and open the control panel. The header reads FSB off, and the Overview says the phone is paired but FSB is off.
+18. Leave the Overview open across midnight. Within a minute, the Today figures start again from the new day.
+19. On Android 14 and later, swipe the notification away several times. Note whether each re-post sounds or vibrates (review IN-08, under Not checked above).
