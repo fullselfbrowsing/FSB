@@ -511,6 +511,12 @@ private fun FingerprintUnlock(say: (String) -> Unit, reload: () -> Unit) {
                 if (!withContext(Dispatchers.IO) { VaultLock.biometricOn(context) }) return@launch
                 val step = tabKeyPrompt(activity, started, LockState.Locked, since, fresh = false,
                     title = VaultCopy.BIOMETRIC_UNLOCK_TITLE, detail = VaultCopy.CARD_TITLE, negative = VaultCopy.USE_PIN)
+                // The prompt showed and the generation moved under it. If the prompt itself stopped the screen
+                // (RESEARCH A7, unverified on a phone), the return would open it again, and again: the generation that
+                // stop made is settled, so the owner reaches the PIN boxes, and the button still opens it.
+                if ((step is KeyPrompt.Authorized || step == KeyPrompt.Cancelled) && VaultLock.generation != started) {
+                    TabPrompt.settled = VaultLock.generation
+                }
                 when (step) {
                     is KeyPrompt.Authorized ->
                         // The proof is a Keystore call, so it runs on the key's own thread, never on main.
@@ -530,6 +536,13 @@ private fun FingerprintUnlock(say: (String) -> Unit, reload: () -> Unit) {
                 }
             } finally {
                 prompting = false
+            }
+            // A return while this one was in flight found it prompting and opened nothing: open the prompt that lock
+            // is owed now, once, since open settles the generation it opens for.
+            if (VaultLock.generation != TabPrompt.settled && VaultLock.state.value == LockState.Locked &&
+                activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            ) {
+                open(SystemClock.uptimeMillis())
             }
         }
     }

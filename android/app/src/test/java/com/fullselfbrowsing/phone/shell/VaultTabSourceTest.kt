@@ -253,6 +253,22 @@ class VaultTabSourceTest {
         assertTrue(unlock.indexOf("VaultTabKey.proved(step.cipher)") in 0 until unlock.indexOf("unlockByBiometric("))
         // The proof is a Keystore call, so it runs on the tab key's own thread, never on main.
         assertTrue(unlock.contains("withContext(VaultTabKey.thread) { VaultTabKey.proved(step.cipher) }"))
+        // A prompt that showed while the generation moved settles the new one, so a stop the prompt itself caused
+        // cannot reopen it in a loop; a Stale, which never showed, settles nothing.
+        val settle = "if ((step is KeyPrompt.Authorized || step == KeyPrompt.Cancelled) && VaultLock.generation != started) {\n" +
+            "                    TabPrompt.settled = VaultLock.generation"
+        assertTrue(unlock.indexOf(settle) in unlock.indexOf("tabKeyPrompt(") until unlock.indexOf("when (step) {"))
+        // A return that found a prompt in flight gets its own prompt once that one ends, only while Locked and in front.
+        assertTrue(unlock.contains("prompting = false\n            }\n"))
+        val owed = unlock.substringAfter("prompting = false\n            }\n").substringBefore("\n        }\n    }\n")
+        assertTrue(owed.length < 600)
+        for (expression in listOf("VaultLock.generation != TabPrompt.settled", "VaultLock.state.value == LockState.Locked",
+            "activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)", "open(SystemClock.uptimeMillis())")) {
+            assertTrue(expression, owed.contains(expression))
+        }
+        // open settles the generation before anything suspends, so that reopening runs at most once per generation.
+        val open = unlock.substringAfter("fun open(since: Long) {").substringBefore("scope.launch {")
+        assertTrue(open.indexOf("if (prompting || changed) return") < open.indexOf("TabPrompt.settled = started"))
         // A switch just turned off is read from the prefs before any prompt opens.
         assertTrue(unlock.indexOf("VaultLock.biometricOn(context)") in 0 until unlock.indexOf("tabKeyPrompt("))
         // One prompt at a time, each after the gap the vault's operations keep, and only in its generation.
