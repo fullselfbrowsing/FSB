@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 493 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 673 replacements to implement. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 686 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 480 replacements across 92 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 493 |
-| Candidate needs response and vendor contract review | 54 |
-| Existing read needs a different recipe binding | 573 |
+| Recipe active with fixture parity | 686 |
+| Candidate needs response and vendor contract review | 50 |
+| Existing read needs a different recipe binding | 384 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -45,6 +45,34 @@ Five Reddit reads migrated in the same batch. The profile and flair recipes pres
 The audit records a source disposition for each of the 46 unavailable reads. Eleven ClickUp reads lack supported session authentication and five previously used endpoints are retired. The remaining 30 need a confirmed transport or response parser. Each still counts toward the 100% target.
 
 Terraform plan downloads need a verified redirect path, and the documented state-version listing uses workspace and organization names. Three legacy CircleCI job endpoints use project slugs and job numbers where the current Cloud reference uses a job ID. Medium's three viewer-scoped operations require a preceding viewer request. [Terraform plans](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/plans#retrieve-the-json-execution-plan) · [Terraform state versions](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/state-versions#list-state-versions-for-a-workspace) · [CircleCI API v2](https://circleci.com/docs/api/v2/)
+
+## Selected app batch
+
+The fixtures check first-party request binding, normalized responses, and legacy rollback. Linear and Amplitude use fixed GraphQL documents. Dashboard routes bind to the selected first-party tab. Stripe also checks the selected merchant and test or live mode. Snowflake projects diagnostics and list data, with pagination checked across two synthetic pages.
+
+| App | Migrated | Remaining |
+|---|---:|---:|
+| Linear | 28 | 0 |
+| Stripe | 21 | 0 |
+| Tumblr | 20 | 0 |
+| MongoDB Atlas | 16 | 0 |
+| Starbucks | 12 | 3 |
+| Amplitude | 14 | 0 |
+| Cloudflare | 12 | 2 |
+| Hack2Hire | 14 | 0 |
+| Lucid | 14 | 0 |
+| Pinterest | 13 | 1 |
+| ChatGPT | 0 | 13 |
+| Discord | 0 | 13 |
+| Redfin | 12 | 0 |
+| Snowflake | 5 | 7 |
+| Todoist | 12 | 0 |
+| **Total** | **193** | **39** |
+
+- **Starbucks** links to the payment-method page used by the wallet recipe, which validates the four-digit display field. The stored-value card read returns card numbers. The quote and checkout reads need review of order context creation and browser navigation. [Starbucks account menu](https://www.starbucks.com/rewards/mobile-apps/)
+- **Cloudflare and Pinterest** still need decisions on Cloudflare’s caller-defined GraphQL operation, its retired firewall rules endpoint, and the side effects of Pinterest’s current-user POST. [Cloudflare API deprecations](https://developers.cloudflare.com/fundamentals/api/reference/deprecations/)
+- **Snowflake** still needs verified account-origin binding for database browsing and search, schemas, tables, warehouses, shared objects, and saved queries. Those handlers use a session credential on an account-specific host.
+- **ChatGPT and Discord** still need supported authorization that preserves the existing reads. ChatGPT’s export and API Conversations resource have different contracts. Discord requires OAuth2 or bot access for user-account automation. [ChatGPT data export](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data) · [OpenAI Conversations API](https://developers.openai.com/api/reference/resources/conversations) · [Discord automation policy](https://support.discord.com/hc/en-us/articles/115002192352-Automated-User-Accounts-Self-Bots)
 
 ## Final browser verification
 
