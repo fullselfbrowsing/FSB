@@ -5417,8 +5417,44 @@ function fsbForgetOrphanTabOnUserTouch(tabId) {
   if (forgotten && typeof forgotten.catch === 'function') forgotten.catch(function () {});
 }
 
+// When the active tab closes, Chrome brings another tab in its window forward
+// by itself. That is not the user choosing the tab, so an orphan it lands on
+// stays an orphan; otherwise an agent closing a row of orphans would see the
+// next one turn into the user's tab before it got to it. Any tab closing in a
+// window counts, as tabs.onRemoved does not say whether it was the active one.
+// close_tab notes its window before it closes an active tab (globalThis
+// fsbNoteTabClosingInWindow), so its own closes hold whichever of the two
+// events arrives first. Memory only: one time per window.
+var FSB_TAB_CLOSE_ACTIVATION_MS = 1000;
+var fsbTabClosedAtByWindow = new Map();
+
+function fsbNoteTabClosingInWindow(windowId) {
+  if (typeof windowId !== 'number') return;
+  fsbTabClosedAtByWindow.set(windowId, Date.now());
+}
+
+function fsbActivationFollowsTabClose(windowId) {
+  var closedAt = fsbTabClosedAtByWindow.get(windowId);
+  if (typeof closedAt !== 'number') return false;
+  if (Date.now() - closedAt < FSB_TAB_CLOSE_ACTIVATION_MS) return true;
+  fsbTabClosedAtByWindow.delete(windowId);
+  return false;
+}
+
+globalThis.fsbNoteTabClosingInWindow = fsbNoteTabClosingInWindow;
+
+chrome.tabs.onRemoved.addListener(function (_tabId, removeInfo) {
+  try {
+    if (!removeInfo || typeof removeInfo.windowId !== 'number') return;
+    // A closing window brings nothing forward in it.
+    if (removeInfo.isWindowClosing === true) fsbTabClosedAtByWindow.delete(removeInfo.windowId);
+    else fsbNoteTabClosingInWindow(removeInfo.windowId);
+  } catch (_err) { /* never block other onRemoved listeners */ }
+});
+
 chrome.tabs.onActivated.addListener(function (activeInfo) {
   try {
+    if (activeInfo && fsbActivationFollowsTabClose(activeInfo.windowId)) return;
     fsbForgetOrphanTabOnUserTouch(activeInfo && activeInfo.tabId);
   } catch (_err) { /* never block other onActivated listeners */ }
 });

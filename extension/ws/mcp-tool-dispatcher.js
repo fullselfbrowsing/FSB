@@ -2464,6 +2464,15 @@ async function handleCloseTabRoute({ params }) {
     const refused = closeTabRefusal(tabId, tab, params);
     if (refused) return refused;
 
+    // Closing the active tab makes Chrome bring a neighbour forward, often an
+    // orphan beside it. Noted first, so background.js does not take that for
+    // the user choosing the orphan, whichever browser event comes first.
+    if (tab && tab.active === true
+        && typeof globalThis !== 'undefined'
+        && typeof globalThis.fsbNoteTabClosingInWindow === 'function') {
+      try { globalThis.fsbNoteTabClosingInWindow(tab.windowId); } catch (_error) { /* best-effort */ }
+    }
+
     await chrome.tabs.remove(tabId);
     if (typeof globalThis !== 'undefined'
         && globalThis.fsbAgentRegistryInstance

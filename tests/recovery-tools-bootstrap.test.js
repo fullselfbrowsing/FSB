@@ -491,12 +491,16 @@ async function testDispatcherCloseTabClosesBackgroundOwnedTab() {
     activeTab: { id: 10, url: 'https://google.com/', title: 'Google', active: true, windowId: 1 },
     tabs: [{ id: 20, url: 'https://example.com/', title: 'Example', active: false, windowId: 1 }]
   });
+  const windowNotes = [];
+  globalThis.fsbNoteTabClosingInWindow = (windowId) => { windowNotes.push(windowId); };
   try {
     const result = await dispatcher.dispatchMcpToolRoute({
       tool: 'close_tab',
       params: { tabId: 20, agentId: 'agent_a', ownershipToken: 'tok-agent_a-20' }
     });
     check(result && result.success === true, 'close_tab succeeded');
+    check(windowNotes.length === 0,
+      'closing a background tab brings nothing forward, so its window is not noted');
     check(result.closed === true, 'close_tab reports closed:true');
     check(result.wasActive === false, 'close_tab reports wasActive:false for background tab');
     check(chromeMock.removeCalls.length === 1 && chromeMock.removeCalls[0] === 20, 'chrome.tabs.remove called for target tab');
@@ -508,6 +512,7 @@ async function testDispatcherCloseTabClosesBackgroundOwnedTab() {
     check(result.change_report.partial === true, 'close_tab change_report marks partial synthetic report');
   } finally {
     delete globalThis.fsbAgentRegistryInstance;
+    delete globalThis.fsbNoteTabClosingInWindow;
     delete global.chrome;
   }
 }
@@ -557,6 +562,11 @@ async function testDispatcherCloseTabAllowActiveClosesActiveTab() {
     activeTab: { id: 10, url: 'https://google.com/', title: 'Google', active: true, windowId: 1 },
     tabs: []
   });
+  // Each note records how many tabs had been removed when it was taken.
+  const windowNotes = [];
+  globalThis.fsbNoteTabClosingInWindow = (windowId) => {
+    windowNotes.push({ windowId, removedBefore: chromeMock.removeCalls.length });
+  };
   try {
     const result = await dispatcher.dispatchMcpToolRoute({
       tool: 'close_tab',
@@ -566,8 +576,11 @@ async function testDispatcherCloseTabAllowActiveClosesActiveTab() {
     check(result.wasActive === true, 'close_tab allow_active:true reports wasActive:true');
     check(chromeMock.removeCalls.length === 1 && chromeMock.removeCalls[0] === 10, 'chrome.tabs.remove called for active target');
     check(registry._releaseCalls.length === 1 && registry._releaseCalls[0] === 10, 'registry.releaseTab called for active target');
+    check(windowNotes.length === 1 && windowNotes[0].windowId === 1 && windowNotes[0].removedBefore === 0,
+      'closing the active tab notes its window before the tab is removed');
   } finally {
     delete globalThis.fsbAgentRegistryInstance;
+    delete globalThis.fsbNoteTabClosingInWindow;
     delete global.chrome;
   }
 }
@@ -669,6 +682,72 @@ async function testOrphanTabsCanBeListedClosedAndTakenOver() {
   }
 }
 
+// When the active tab closes, Chrome brings a neighbour forward by itself.
+// Runs background.js's orphan listeners against fake browser events: an
+// orphan brought forward that way stays an orphan, one the user picks later
+// becomes the user's.
+async function testBackgroundKeepsOrphanChromeBringsForward() {
+  console.log('\n--- background: an orphan Chrome brings forward after a close stays an orphan ---');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const start = source.indexOf('// An orphan (a tab an agent opened and then left) becomes the user\'s once the');
+  const end = source.indexOf('// Send periodic heartbeats to keep port connections validated', start);
+  check(start !== -1 && end > start, 'background.js orphan listener block found');
+  if (start === -1 || end <= start) return;
+
+  let now = 1000;
+  const listeners = { removed: [], activated: [], committed: [] };
+  const orphans = new Set([601, 602, 603]);
+  const context = {
+    Date: { now: () => now },
+    Map,
+    chrome: {
+      tabs: {
+        onRemoved: { addListener: (fn) => listeners.removed.push(fn) },
+        onActivated: { addListener: (fn) => listeners.activated.push(fn) }
+      },
+      webNavigation: { onCommitted: { addListener: (fn) => listeners.committed.push(fn) } }
+    },
+    fsbAgentRegistryInstance: {
+      isOrphanTab: (tabId) => orphans.has(tabId),
+      forgetOrphanTab: async (tabId) => orphans.delete(tabId)
+    }
+  };
+  context.globalThis = context;
+  vm.runInNewContext(source.slice(start, end), context, { filename: 'extension/background.js' });
+  const removed = (tabId, removeInfo) => listeners.removed.forEach((fn) => fn(tabId, removeInfo));
+  const activated = (tabId, windowId) => listeners.activated.forEach((fn) => fn({ tabId, windowId }));
+
+  check(listeners.removed.length === 1 && listeners.activated.length === 1
+    && typeof context.fsbNoteTabClosingInWindow === 'function',
+    'background.js listens for closed and activated tabs and offers close_tab its window note');
+
+  // tabs.onRemoved first, as Chrome sends it.
+  removed(600, { windowId: 1, isWindowClosing: false });
+  now += 10;
+  activated(601, 1);
+  check(orphans.has(601), 'an orphan brought forward right after a close in its window stays an orphan');
+
+  now += 4000;
+  activated(601, 1);
+  check(!orphans.has(601), 'the same orphan picked by the user later becomes the user\'s');
+
+  // close_tab notes its window before the removal, so the activation may
+  // arrive before tabs.onRemoved.
+  now += 4000;
+  context.fsbNoteTabClosingInWindow(1);
+  now += 5;
+  activated(602, 1);
+  removed(604, { windowId: 1, isWindowClosing: false });
+  check(orphans.has(602), 'close_tab\'s note holds even when the activation arrives before tabs.onRemoved');
+
+  // A close in another window says nothing about this one.
+  now += 4000;
+  removed(700, { windowId: 2, isWindowClosing: false });
+  now += 5;
+  activated(603, 1);
+  check(!orphans.has(603), 'a close in another window does not hold an orphan the user brings forward');
+}
+
 async function run() {
   await testBridgeOpenTabBypassesResolver();
   await testBridgeNavigateZeroOwnedFallback();
@@ -685,6 +764,7 @@ async function run() {
   await testDispatcherCloseTabRejectsActiveByDefault();
   await testDispatcherCloseTabAllowActiveClosesActiveTab();
   await testOrphanTabsCanBeListedClosedAndTakenOver();
+  await testBackgroundKeepsOrphanChromeBringsForward();
 
   console.log('\n=== Results: ' + passed + ' passed, ' + failed + ' failed ===');
   process.exit(failed > 0 ? 1 : 0);
