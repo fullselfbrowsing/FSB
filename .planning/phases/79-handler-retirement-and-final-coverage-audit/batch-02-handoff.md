@@ -26,10 +26,16 @@ All checks ran locally on Node 20.20.2. The packaged runtime build was `f0393a85
 | `npm run validate:extension` | Passed, including conformance for 702 contracts and 35 descriptor overrides |
 | Focused Node 20 tests | 80 passed across recipe, transport, routing, handlers, audit, observation and pagination suites |
 | `node scripts/report-capability-migration-audit.mjs` | Passed. All prior activations remained active and every new activation has fixture parity and legacy rollback. |
-| `npm test` | Queued behind other batches. The overlapping pretest attempt was stopped before the port-binding suites. |
+| `npm test` | Passed with exit code 0 on Node 20.20.2 and npm 10.8.2 after installing a Node 20 build of the local SQLite dependency. |
 
 The baseline full-suite attempt stopped when the native installer could not locate npm beside the standalone Node binary. The native-installer rerun passed all 2,297 checks after pairing Node 20 with npm 10.8.2 in the test worktree.
+
+The first integrated full-suite run stopped when the showcase server loaded a SQLite module built for Node 24. A matching local Node 20 build passed the telemetry regression and the full rerun. The overlapping pretest attempt was stopped before the port-binding suites.
 
 The standalone readiness test reported 42 passes and one failure on both the pinned base and this batch. Its Hacker News fixture expects T1a for `hackernews.get_story_comments`, which already resolves to T1b at the base.
 
 The audit leaves 464 baseline reads pending. Browser evidence and handler retirement remain deferred.
+
+## Milestone integration
+
+Batch 02 merged locally as `5c66bfdc3`. The combined audit rose from 707 to 723 active baseline reads. The merged extension passed catalog generation, packaging, validation, and 71 focused Node 20 tests.
