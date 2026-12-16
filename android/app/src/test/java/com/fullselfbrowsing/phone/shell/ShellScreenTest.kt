@@ -100,7 +100,8 @@ class ShellScreenTest {
         for (expression in listOf(
             "when (shellScreen(stopped.isNotEmpty(), qr != null, bound, panel))",
             "BackHandler(backReturns(qr != null, panel, bound))",
-            "LaunchedEffect(rulesRequest) { if (rulesRequest > 0) panel = true }",
+            // A Rules request opens the panel through PanelHold (review B-WR-06), tested below.
+            "LaunchedEffect(rulesRequest) { hold { onRulesRequest(rulesRequest) } }",
             // The pairing status goes to the panel too, which shows it while unpaired (review WR-03).
             "ShellScreen.Panel -> ControlPanel(scan, stop, rulesRequest, pairingStatus)",
             "ShellScreen.Review -> PairingPage(qr, pairFailed, scan) { panel = true }",
@@ -219,28 +220,99 @@ class ShellScreenTest {
         assertEquals(2, Regex("System\\.currentTimeMillis\\(\\)").findAll(panel.substringBefore("private fun Sessions(")).count())
     }
 
+    /** The shell's three effects on one composition, in the order Shell() declares them. */
+    private fun PanelHold.compose(rulesRequest: Int, bound: Boolean, unpairs: Long) =
+        onRulesRequest(rulesRequest).onBound(bound).onUnpairs(unpairs)
+
+    /** The screen the shell shows for [hold], with no stop reason and no QR under review. */
+    private fun screen(hold: PanelHold, bound: Boolean) = shellScreen(false, false, bound, hold.panel)
+
     @Test
-    fun everyUnpairLandsOnThePairingPageAndTheSettingsTabSitsInThePanel() {
-        // Quick task 261216-hhy, answer 12 and amendment 16.
+    fun anUnpairWhileBoundLandsOnThePairingPage() {
+        // Quick task 261216-hhy, answer 12. unpaired() drops bound and moves the counter on together, so the next
+        // composition runs the binding's effect and then the counter's.
+        var hold = PanelHold(panel = false, unpairsSeen = 0).compose(rulesRequest = 0, bound = true, unpairs = 0)
+        assertEquals(ShellScreen.Panel, screen(hold, bound = true))
+        hold = hold.onBound(false).onUnpairs(1)
+        assertEquals(PanelHold(panel = false, unpairsSeen = 1), hold)
+        assertEquals(ShellScreen.Pairing, screen(hold, bound = false))
+    }
+
+    @Test
+    fun anUnpairAfterARulesRequestLandsOnThePairingPage() {
+        // Amendment 16: a Rules request while bound holds the panel open, and bound going false alone keeps it.
+        var hold = PanelHold(panel = false, unpairsSeen = 0).compose(rulesRequest = 0, bound = true, unpairs = 0)
+        hold = hold.onRulesRequest(1)
+        assertTrue(hold.panel)
+        assertTrue("without the counter, the panel would stay", hold.onBound(false).panel)
+        hold = hold.onBound(false).onUnpairs(1)
+        assertEquals(ShellScreen.Pairing, screen(hold, bound = false))
+    }
+
+    @Test
+    fun anUnpairWithFsbOffLandsOnThePairingPage() {
+        // Amendment 16: with FSB off in Accessibility the phone is never bound, so only the counter moves.
+        var hold = PanelHold(panel = false, unpairsSeen = 0).compose(rulesRequest = 0, bound = false, unpairs = 0)
+        assertEquals(ShellScreen.Pairing, screen(hold, bound = false))
+        // The pairing page opens the panel, as its Rules link does.
+        hold = hold.copy(panel = true)
+        assertEquals(ShellScreen.Panel, screen(hold, bound = false))
+        hold = hold.onUnpairs(1)
+        assertEquals(PanelHold(panel = false, unpairsSeen = 1), hold)
+        assertEquals(ShellScreen.Pairing, screen(hold, bound = false))
+        // A later Rules request still opens the panel.
+        assertTrue(hold.onRulesRequest(2).panel)
+    }
+
+    @Test
+    fun aCounterThatStartedAgainWithANewProcessIsTakenInWithoutRouting() {
+        // The last count seen is saved with the screen; the counter lives as long as the process. After process
+        // death the saved 5 meets a counter back at 0: nothing routes, and 0 becomes the count seen.
+        var hold = PanelHold(panel = true, unpairsSeen = 5).compose(rulesRequest = 0, bound = false, unpairs = 0)
+        assertEquals(PanelHold(panel = true, unpairsSeen = 0), hold)
+        assertEquals(ShellScreen.Panel, screen(hold, bound = false))
+        // So the next Unpair, the counter's first, routes.
+        hold = hold.onUnpairs(1)
+        assertEquals(ShellScreen.Pairing, screen(hold, bound = false))
+        // A configuration change brings back the same count, and nothing routes.
+        assertEquals(PanelHold(panel = true, unpairsSeen = 3), PanelHold(panel = true, unpairsSeen = 3).compose(0, false, 3))
+    }
+
+    @Test
+    fun aBindingLetsGoOfAPanelOpenedBeforePairing() {
+        // Bound and Rules-requested on the first composition: the request's effect runs first and the binding's
+        // lets go of it, and the panel shows because the phone is bound; ControlPanel opens its Rules tab itself.
+        val first = PanelHold(panel = false, unpairsSeen = 0).compose(rulesRequest = 1, bound = true, unpairs = 0)
+        assertEquals(PanelHold(panel = false, unpairsSeen = 0), first)
+        assertEquals(ShellScreen.Panel, screen(first, bound = true))
+        // So losing the binding, as a Kill or an expiry does, lands on the pairing page.
+        assertEquals(ShellScreen.Pairing, screen(first.onBound(false), bound = false))
+        // A panel opened on the pairing page before pairing is let go once the phone binds.
+        assertFalse(PanelHold(panel = true, unpairsSeen = 0).onBound(true).panel)
+        // An unbound phone keeps a panel the owner opened.
+        assertTrue(PanelHold(panel = true, unpairsSeen = 0).onBound(false).panel)
+    }
+
+    @Test
+    fun theShellRunsItsPanelDecisionsThroughPanelHold() {
+        // One pin that Shell() feeds its three effects, in this order, through PanelHold and keeps what it returns.
         val consent = repoFile("$shell/ConsentActivity.kt")
         val shellBody = consent.substringAfter("private fun Shell() {").substringBefore("\n    }\n")
-        // A panel opened before pairing is let go once the phone binds.
-        assertTrue(shellBody.contains("LaunchedEffect(bound) { if (bound) panel = false }"))
-        // Each Unpair lets go of the panel too, even after a Rules request while bound, and with FSB off.
-        assertTrue(shellBody.contains("val unpairs by HandsetState.unpairs.collectAsState()"))
+        val effects = Regex("""LaunchedEffect\(rulesRequest\) \{ hold \{ onRulesRequest\(rulesRequest\) \} \}\s+""" +
+            """LaunchedEffect\(bound\) \{ hold \{ onBound\(bound\) \} \}\s+""" +
+            """LaunchedEffect\(unpairs\) \{ hold \{ onUnpairs\(unpairs\) \} \}""")
+        assertTrue(effects.containsMatchIn(shellBody))
         assertTrue(shellBody.contains("var unpairsSeen by rememberSaveable { mutableStateOf(HandsetState.unpairs.value) }"))
-        val effect = shellBody.substringAfter("LaunchedEffect(unpairs) {").substringBefore("\n        }\n")
-        val route = effect.indexOf("if (unpairs > unpairsSeen) panel = false")
-        assertTrue(route >= 0)
-        // Taken in every time, so a counter that started again with a new process does not route.
-        assertTrue(effect.indexOf("unpairsSeen = unpairs") > route)
-        assertFalse(effect.contains("if (unpairs > unpairsSeen) {"))
-        // After the Rules request's effect, which it may undo, and before the routing it feeds.
-        assertTrue(shellBody.indexOf("LaunchedEffect(rulesRequest)") < shellBody.indexOf("LaunchedEffect(bound)"))
+        assertTrue(Regex("""val next = PanelHold\(panel, unpairsSeen\)\.change\(\)\s+panel = next\.panel\s+unpairsSeen = next\.unpairsSeen""")
+            .containsMatchIn(shellBody))
         assertTrue(shellBody.indexOf("LaunchedEffect(unpairs)") < shellBody.indexOf("when (shellScreen("))
         // Shell() keeps no parameters.
         assertTrue(consent.contains("private fun Shell() {"))
+    }
 
+    @Test
+    fun theSettingsTabSitsInThePanelUnderItsSaveBar() {
+        // Quick task 261216-hhy, Task 2.
         val panel = repoFile("$shell/ControlPanel.kt")
         // One draft for the Settings tab, under the unchanged Save bar.
         assertTrue(panel.contains("val saved = savedSettings()"))

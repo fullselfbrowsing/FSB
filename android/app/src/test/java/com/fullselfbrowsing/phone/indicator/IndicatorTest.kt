@@ -386,8 +386,10 @@ class IndicatorTest {
         // The notification reads the service's own flag, appended after the three it always read.
         val notifier = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/AgentNotifier.kt").readText()
         val status = notifier.substringAfter("private fun statusNotification(): Notification {").substringBefore("\n    }\n")
-        assertTrue(status.contains("notificationState(HandsetState.bound.value, HandsetState.reconnecting.value, HandsetState.paused.value,\n" +
-            "                HandsetState.waiting.value)"))
+        // Review B-WR-06: by the arguments, in order, however the call is wrapped.
+        val call = Regex("""notificationState\(\s*HandsetState\.bound\.value,\s*HandsetState\.reconnecting\.value,\s*""" +
+            """HandsetState\.paused\.value,\s*HandsetState\.waiting\.value\s*\)""")
+        assertTrue(call.containsMatchIn(status))
     }
 
     private fun repoFile(relative: String): File {

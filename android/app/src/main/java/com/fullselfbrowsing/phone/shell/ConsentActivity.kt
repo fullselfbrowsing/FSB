@@ -143,19 +143,20 @@ class ConsentActivity : ComponentActivity() {
         val scan = { openScanner.launch(Intent(this, PairScanActivity::class.java)) }
         val stop = { PhoneAccessibilityService.active?.stopAgent(); Unit }
         BackHandler(backReturns(qr != null, panel, bound)) { if (qr != null) scanned = null else panel = false }
-        LaunchedEffect(rulesRequest) { if (rulesRequest > 0) panel = true }
-        // A panel opened before pairing is let go once the phone binds, so losing the binding lands on the pairing page.
-        LaunchedEffect(bound) { if (bound) panel = false }
-        // Each Unpair lands on the pairing page too (amendment 16): even after Rules was opened from a request while
-        // bound, and with FSB off in Accessibility, where the panel was open on an unbound phone and bound never moves.
-        // The counter lives as long as the process; the last one seen is saved with the screen. Setting it every time
-        // takes in, without routing, a counter that started again with a new process.
+        // The Unpair counter lives as long as the process; the last one seen is saved with the screen.
         val unpairs by HandsetState.unpairs.collectAsState()
         var unpairsSeen by rememberSaveable { mutableStateOf(HandsetState.unpairs.value) }
-        LaunchedEffect(unpairs) {
-            if (unpairs > unpairsSeen) panel = false
-            unpairsSeen = unpairs
+        // Each effect runs PanelHold, which ShellScreenTest drives through every case: a Rules request opens the
+        // panel; a binding lets go of a panel opened before pairing, so losing it lands on the pairing page; and each
+        // Unpair lands there too, even after a Rules request and with FSB off (amendment 16).
+        fun hold(change: PanelHold.() -> PanelHold) {
+            val next = PanelHold(panel, unpairsSeen).change()
+            panel = next.panel
+            unpairsSeen = next.unpairsSeen
         }
+        LaunchedEffect(rulesRequest) { hold { onRulesRequest(rulesRequest) } }
+        LaunchedEffect(bound) { hold { onBound(bound) } }
+        LaunchedEffect(unpairs) { hold { onUnpairs(unpairs) } }
         when (shellScreen(stopped.isNotEmpty(), qr != null, bound, panel)) {
             ShellScreen.Stopped -> Page {
                 Header("Stopped")
