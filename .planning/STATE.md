@@ -30,9 +30,9 @@ progress:
 Phase: 79 of 79 — Handler retirement and final coverage audit
 Plan: 79-01
 Status: Offline migration and coverage audit in progress. Browser tests deferred by request.
-Last activity: 2026-12-16. Integrated the remaining batch branches and added the GitLab profile recipe.
+Last activity: 2026-12-16. Integrated the remaining batch branches and added the GitLab profile and Datadog downtime recipes.
 
-The migration audit reports 833 fixture-parity routes among 1,166 baseline reads. The remaining 333 reads span 78 apps. It identifies 19 candidates needing contract review, 268 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
+The migration audit reports 834 fixture-parity routes among 1,166 baseline reads. The remaining 332 reads span 78 apps. It identifies 19 candidates needing contract review, 267 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
 
 ## Milestone Continuity
 
@@ -423,7 +423,7 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 ## Session Continuity
 
 Last session: 2026-12-16
-Stopped at: Phase 79 audit with 833 reads migrated toward full coverage and the final browser pass deferred
+Stopped at: Phase 79 audit with 834 reads migrated toward full coverage and the final browser pass deferred
 Resume file: None
 
 ## Next Actions
