@@ -1263,7 +1263,7 @@ export function todoistCohortCases() {
 }
 
 export function reviewedDocumentCohortCases() {
-  return ['booking', 'expedia', 'gmaps'].flatMap(app => Object.entries(require('../catalog/handlers/' + app + '.js'))
+  return ['booking', 'gmaps'].flatMap(app => Object.entries(require('../catalog/handlers/' + app + '.js'))
     .filter(([, handler]) => handler.documentRead)
     .map(([slug, handler]) => ({ slug, handler })));
 }

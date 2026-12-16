@@ -64,7 +64,7 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const documentPath = `catalog/handlers/${app}.js`;
     const reviewedDocument = recipe.responseDecoder === 'reviewed-document';
     const documentHandler = reviewedDocument && reviewedException && evidence.path === documentPath
-      && ['booking', 'expedia', 'gmaps'].includes(app) && require('../' + documentPath)[slug];
+      && ['booking', 'gmaps'].includes(app) && require('../' + documentPath)[slug];
     const documentRead = documentHandler?.documentRead;
     if (reviewedDocument && (!documentRead || documentHandler.sideEffectClass !== 'read'
       || recipe.origin !== documentHandler.origin || recipe.endpoint !== documentRead.endpoint
