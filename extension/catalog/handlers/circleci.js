@@ -297,6 +297,15 @@
     return result;
   }
 
+  function filterPipelinePage(data, branch) {
+    return {
+      ...data,
+      items: data.items.filter(function (item) {
+        return !!item && typeof item === 'object' && !!item.vcs && item.vcs.branch === branch;
+      })
+    };
+  }
+
   function guardedWrite(slug, sideEffectClass, params, reason) {
     return {
       tier: 'T1a',
@@ -330,6 +339,7 @@
       origin: CIRCLECI_ORIGIN,
       sideEffectClass: 'read',
       params: LIST_PIPELINES_PARAMS,
+      filterPageByBranch: filterPipelinePage,
       async handle(args, ctx) {
         var a = args || {};
         var project = encodePathPreservingSlash(a.project_slug);
@@ -345,13 +355,7 @@
         if (!mine || typeof a.branch !== 'string' || a.branch === '' || !out || out.success !== true) {
           return out;
         }
-        return Object.assign({}, out, {
-          data: Object.assign({}, out.data, {
-            items: out.data.items.filter(function (item) {
-              return !!item && typeof item === 'object' && !!item.vcs && item.vcs.branch === a.branch;
-            })
-          })
-        });
+        return Object.assign({}, out, { data: filterPipelinePage(out.data, a.branch) });
       }
     },
 

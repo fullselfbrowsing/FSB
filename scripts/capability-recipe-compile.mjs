@@ -319,8 +319,8 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (handler.sideEffectClass !== 'read') reject('operation-is-not-a-read');
     if (handler.executionAvailable === false) reject('handler-unavailable');
     const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination,
-      emptyAsMissing, npmPackageName, circleciProjectSlug, redditPath, omitEmptyQuery, csrf, publicAppView, repeatQuery,
-      sessionContext, lucidHost, responseDecoder, dashboardRead, storageRead, requiredEither } = options;
+      emptyAsMissing, npmPackageName, circleciProjectSlug, circleciPipelineMine, redditPath, omitEmptyQuery, csrf,
+      publicAppView, repeatQuery, sessionContext, lucidHost, responseDecoder, dashboardRead, storageRead, requiredEither } = options;
     const atlasContext = atlasContextFixtures.has(sessionContext);
     const lucidContext = lucidContextFixtures.has(sessionContext);
     const sessionContextId = atlasContextFixtures.get(sessionContext) ?? lucidContextFixtures.get(sessionContext)
@@ -355,7 +355,13 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       params.anyOf = requiredEither.map(name => ({ required: [name] }));
     }
     const required = new Set(params.required || []);
-    const samples = sampleReadArguments(params, options);
+    if (circleciPipelineMine && (slug !== 'circleci.list_pipelines' || !circleciProjectSlug
+        || params.properties.mine?.type !== 'boolean')) reject('unsupported-circleci-pipeline-read');
+    const variants = sampleReadArguments(params, options);
+    const mineSamples = circleciPipelineMine ? variants.filter(input => input.mine === true) : [];
+    const samples = circleciPipelineMine
+      ? variants.map(input => input.mine === true ? { ...input, mine: false } : input)
+      : variants;
     const args = samples.slice(0, 2);
     const csrfSource = csrfSources[csrf];
     const documentUrl = responseDecoder === 'starbucks-html' && handler.responseContract?.kind === responseDecoder
@@ -423,6 +429,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     const responseContract = responseDecoder ? handler.responseContract : null;
     if (responseDecoder && !lucidHost && (!responseContract || responseContract.kind !== responseDecoder
         || responseContract.endpoint !== endpoint)) reject('unsupported-response-decoder');
+    if (circleciPipelineMine) used.add('mine');
     if (names.some(name => !used.has(name) && !responseContract?.responseParams?.includes(name))) {
       reject('unused-sampled-parameter');
     }
@@ -454,6 +461,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (npmPackageName) recipe.request.npmPackageName = npmPackageName;
     if (redditPath) recipe.request.redditPath = redditPath;
     if (circleciProjectSlug) recipe.request.circleciProjectSlug = circleciProjectSlug;
+    if (circleciPipelineMine) recipe.request.circleciPipelineMine = circleciPipelineMine;
     if (publicAppView) recipe.request.publicAppView = publicAppView;
     if (lucidHost) recipe.request.lucidHost = lucidHost;
     if (repeatQuery) recipe.request.repeatQuery = repeatQuery;
@@ -473,6 +481,8 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (expectedShape) recipe.expectedShape = expectedShape;
     if (pagination) recipe.pagination = pagination;
 
+    samples.push(...mineSamples);
+    requests.push(...await Promise.all(mineSamples.map(input => capture(handler, input, origin, transport))));
     if (requests.some(item => item.auth !== first.auth || !isDeepStrictEqual(item.headers, first.headers))) {
       reject('varying-transport');
     }

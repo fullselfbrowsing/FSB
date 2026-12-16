@@ -625,6 +625,17 @@
           || recipe.method !== 'GET' || !/^\/api\/v2\/(?:project|insights)\/\{\{project_slug\}\}(?:\/|$)/.test(recipe.endpoint))) {
         throw new Error('invalid-circleci-project-endpoint');
       }
+      if (request.circleciPipelineMine && (recipe.id !== 'circleci.list_pipelines' || origin !== 'https://app.circleci.com'
+          || opts.tabOrigin !== origin || recipe.endpoint !== '/api/v2/project/{{project_slug}}/pipeline'
+          || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+          || recipe.sessionContext || recipe.tenantFamily || recipe.extract !== '@' || !recipe.responseShape
+          || !request.circleciProjectSlug || Object.keys(request).length !== 4
+          || !request.header || Object.keys(request.header).length !== 1 || request.header.Accept !== 'application/json'
+          || !request.query || Object.keys(request.query).length !== 2
+          || request.query.branch !== '{{branch?}}' || request.query['page-token'] !== '{{page_token?}}')) {
+        throw new Error('invalid-circleci-pipeline-request');
+      }
+      var mine = request.circleciPipelineMine && args.mine === true;
       var budget = v3Budget();
       var pathLength = recipe.endpoint.length;
       var path = recipe.endpoint.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, function(match, name) {
@@ -652,6 +663,7 @@
         return bound;
       });
       if (/[{}]/.test(path)) { throw new Error('invalid-endpoint-template'); }
+      if (mine) { path += '/mine'; }
       var url = new URL(path, targetOrigin);
       if (url.origin !== targetOrigin || url.pathname !== path) {
         return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'request-target' });
@@ -663,6 +675,8 @@
       var query = bindV3Json(queryInput, budget, bindings, 0);
       var queryPairs = [];
       for (var name of Object.keys(query)) {
+        // The mine route takes a page token. Its branch filter runs on that page.
+        if (mine && name === 'branch') { continue; }
         var value = query[name];
         if (recipe.responseDecoder === 'hackernews-html') {
           if (name === 'p' && value === 1) { continue; }
@@ -743,6 +757,7 @@
         expectedShape: recipe.expectedShape || null
       };
       if (recipe.responseShape !== undefined) { spec.responseShape = recipe.responseShape; }
+      if (mine && query.branch) { spec.circleciPipelineBranch = query.branch; }
       if (recipe.dashboardRead) { spec.dashboardRead = recipe.dashboardRead; }
       if (recipe.responseDecoder === 'mongodb-current-user') { spec.mongodbProfile = true; }
       if (request.lucidHost) { spec.lucidHost = request.lucidHost; }

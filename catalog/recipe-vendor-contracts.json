@@ -53,6 +53,13 @@
       "sha256": "8af9fc7a38f97941fbbd6b0b9051ca099a12e09c7d5e968cfc73ffb5c18fb635",
       "reviewedSnapshot": "Last-Modified 2026-12-01 (identical path set to https://circleci.com/api/v2/openapi.json)"
     },
+    "circleci-pipelines": {
+      "kind": "openapi",
+      "url": "https://circleci.com/docs/api/v2/openapi.json",
+      "sha256": "591681768b46180bec7c2480519a08b8e2969729f599ab6609eaf3df6392d0cf",
+      "reviewedSnapshot": "Fetched 2026-12-16",
+      "note": "Both project pipeline GET routes document the project slug and page-token contract. The existing CircleCI handler applies branch filtering locally to the mine route. Same-origin cookie transport is pinned to OpenTabs commit 4b17021637d2cac12b8d84d21c40e765aa7b85e9, plugins/circleci/src/circleci-api.ts."
+    },
     "confluence-v2": {
       "kind": "openapi",
       "url": "https://dac-static.atlassian.com/cloud/confluence/openapi-v2.v3.json",
@@ -1728,6 +1735,22 @@
       ],
       "queryKeys": [],
       "circleciProjectSlug": true
+    },
+    "circleci.list_pipelines": {
+      "origin": "https://app.circleci.com",
+      "method": "GET",
+      "endpoint": "/api/v2/project/{{project_slug}}/pipeline",
+      "source": "circleci-pipelines",
+      "specPaths": [
+        "/project/{project-slug}/pipeline",
+        "/project/{project-slug}/pipeline/mine"
+      ],
+      "queryKeys": [
+        "branch",
+        "page-token"
+      ],
+      "circleciProjectSlug": true,
+      "circleciPipelineMine": true
     },
     "circleci.list_schedules": {
       "origin": "https://app.circleci.com",

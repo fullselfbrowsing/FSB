@@ -239,6 +239,7 @@
           npmPackageName: { const: 'name' },
           redditPath: { enum: ['subreddit', 'username'] },
           circleciProjectSlug: { const: true },
+          circleciPipelineMine: { const: true },
           publicAppView: { const: true },
           lucidHost: { enum: ['users.lucid.app', 'documents.lucid.app', 'userdocslist.lucid.app'] },
           pinterestResource: {

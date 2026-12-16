@@ -117,6 +117,7 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       || request.npmPackageName !== contract.npmPackageName
       || request.redditPath !== contract.redditPath
       || request.circleciProjectSlug !== contract.circleciProjectSlug
+      || request.circleciPipelineMine !== contract.circleciPipelineMine
       || request.publicAppView !== contract.publicAppView
       || request.lucidHost !== contract.lucidHost || (request.lucidHost && !lucidRead)
       || !isDeepStrictEqual(request.pinterestResource, contract.pinterestResource)
@@ -127,6 +128,13 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       failures.push(slug + ': request header or parameter encoding differs from the reviewed contract');
     }
     const query = request.query || {};
+    if (request.circleciPipelineMine && (!pinnedSpec || slug !== 'circleci.list_pipelines'
+      || recipe.origin !== 'https://app.circleci.com' || recipe.method !== 'GET'
+      || recipe.authStrategy !== 'same-origin-cookie' || !request.circleciProjectSlug
+      || !isDeepStrictEqual(contract.specPaths, ['/project/{project-slug}/pipeline', '/project/{project-slug}/pipeline/mine'])
+      || !isDeepStrictEqual(query, { branch: '{{branch?}}', 'page-token': '{{page_token?}}' }))) {
+      failures.push(slug + ': mine route differs from the reviewed pipeline contract');
+    }
     const exceptions = Object.entries(contract.queryExceptions || {});
     if (exceptions.some(([key, reason]) => !Object.hasOwn(query, key) || typeof reason !== 'string' || !/https:\/\/\S+/.test(reason))) {
       failures.push(slug + ': query exceptions need a used parameter and a documented reason');

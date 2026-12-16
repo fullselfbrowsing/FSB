@@ -3360,6 +3360,48 @@
     },
     {
       "schemaVersion": 3,
+      "id": "circleci.list_pipelines",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/project/{{project_slug}}/pipeline",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_slug": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_slug"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "branch": "{{branch?}}",
+          "page-token": "{{page_token?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "circleciProjectSlug": true,
+        "circleciPipelineMine": true
+      },
+      "extract": "@",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
       "id": "circleci.list_schedules",
       "origin": "https://app.circleci.com",
       "endpoint": "/api/v2/project/{{project_slug}}/schedule",
@@ -128068,6 +128110,7 @@
           "circleci.list_context_env_vars",
           "circleci.list_contexts",
           "circleci.list_env_vars",
+          "circleci.list_pipelines",
           "circleci.list_schedules"
         ]
       },

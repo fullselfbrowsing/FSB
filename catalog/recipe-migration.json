@@ -156,6 +156,7 @@
         "circleci.list_context_env_vars",
         "circleci.list_contexts",
         "circleci.list_env_vars",
+        "circleci.list_pipelines",
         "circleci.list_schedules"
       ]
     },

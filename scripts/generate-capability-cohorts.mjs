@@ -524,6 +524,8 @@ const groups = {
     list_context_env_vars: circleItems,
     list_contexts: circleItems,
     list_env_vars: { ...circleItems, circleciProjectSlug: true },
+    list_pipelines: { responseShape: circleItems.predicate, payloads: circleItems.payloads,
+      circleciProjectSlug: true, circleciPipelineMine: true },
     list_schedules: { ...circleItems, circleciProjectSlug: true }
   },
   datadog: {
@@ -732,6 +734,7 @@ export function cohortCases() {
           npmPackageName: contract.npmPackageName,
           redditPath: contract.redditPath,
           circleciProjectSlug: contract.circleciProjectSlug,
+          circleciPipelineMine: contract.circleciPipelineMine,
           publicAppView: app === 'bsky' ? true : undefined,
           repeatQuery: contract.repeatQuery,
           sampleStringArrays: !!contract.repeatQuery,

@@ -159,7 +159,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       requests.splice(2, 1);
       requests.shift();
     } else {
-      assert.deepEqual(worlds, ['MAIN', 'ISOLATED']);
+      assert.deepEqual(worlds, http.rollback ? ['MAIN', 'MAIN'] : ['MAIN', 'ISOLATED']);
     }
     // The v3 transport additionally pins the origin. The data sent to the
     // vendor and the existing cookie policy must otherwise match exactly.
@@ -167,7 +167,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     const [previous, current] = requests;
     const targetOrigin = recipe.request.publicAppView ? 'https://public.api.bsky.app'
       : linear ? linearApi : recipe.request.lucidHost ? 'https://' + recipe.request.lucidHost : recipe.request.storageRead === 'hack2hire' ? 'https://api.hack2hire.com' : origin;
-    const mode = targetOrigin === origin ? 'same-origin' : 'cors';
+    const mode = http.rollback ? previous.mode : targetOrigin === origin ? 'same-origin' : 'cors';
     assert.equal(current.mode, mode);
     assert.equal(current.credentials, recipe.authStrategy === 'none' ? 'omit' : 'include');
     assert.equal(new URL(current.url).origin, targetOrigin);
@@ -491,6 +491,106 @@ test('CircleCI keeps project path segments and consumes the next-page token', as
   const second = await replayPair(recipe, handler, { ...args, page_token: first.migrated.data.next_page_token },
     { items: [{ id: 'second' }], next_page_token: null });
   assert.equal(new URL(second.request.url).searchParams.get('page-token'), 'second+page/=');
+});
+
+test('CircleCI pipeline recipes preserve project scope, mine and the next page', async () => {
+  await compiler;
+  require('../catalog/handlers/circleci.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  catalog.seedHeadHandlers();
+  const origin = 'https://app.circleci.com';
+  const slug = 'circleci.list_pipelines';
+  const saved = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex, FsbConsentGate: globalThis.FsbConsentGate, chrome: globalThis.chrome
+  };
+  const branch = 'release/next & é';
+  const cursor = 'plus+slash/equals=';
+  const data = {
+    items: [{ id: 'first', vcs: { branch } }, { id: 'other', vcs: { branch: 'main' } }, null],
+    next_page_token: cursor,
+    fixture_metadata: 'preserved'
+  };
+  try {
+    const index = require('../extension/catalog/recipe-index.generated.js');
+    globalThis.FsbRecipeIndex = index;
+    const { recipe, legacyHandler } = catalog.resolve(slug, origin);
+    assert.equal(legacyHandler.tier, 'T1a');
+    const replay = (args, payload, http = {}) => replayPair(recipe, legacyHandler.handler, args, payload, origin, { invoke, ...http });
+    for (const [project_slug, mine] of [
+      ['gh/fixture/repository', undefined],
+      ['bb/fixture/repository', false],
+      ['circleci/FixtureOrganizationId/FixtureProjectId', true]
+    ]) {
+      const firstArgs = mine === undefined ? { project_slug } : { project_slug, mine, branch };
+      const first = await replay(firstArgs, data);
+      const firstRequest = new URL(first.request.url);
+      const expectedPath = '/api/v2/project/' + project_slug + '/pipeline' + (mine ? '/mine' : '');
+      assert.equal(first.migrated.tier, 'T1b');
+      assert.equal(first.request.method, 'GET');
+      assert.equal(first.request.redirect, 'manual');
+      assert.equal(firstRequest.pathname, expectedPath);
+      assert.deepEqual([...firstRequest.searchParams], mine === false ? [['branch', branch]] : []);
+      assert.equal(first.migrated.data.next_page_token, cursor);
+      assert.equal(first.migrated.data.fixture_metadata, data.fixture_metadata);
+      assert.deepEqual(first.migrated.data.items, mine ? data.items.slice(0, 1) : data.items);
+
+      const second = await replay({ ...firstArgs, page_token: first.migrated.data.next_page_token }, {
+        items: [{ id: 'second', vcs: { branch } }], next_page_token: null
+      });
+      const secondRequest = new URL(second.request.url);
+      assert.equal(second.migrated.tier, 'T1b');
+      assert.equal(secondRequest.pathname, expectedPath);
+      assert.deepEqual([...secondRequest.searchParams],
+        mine === false ? [['branch', branch], ['page-token', cursor]] : [['page-token', cursor]]);
+      assert.equal(second.migrated.data.next_page_token, null);
+      assert.deepEqual(second.migrated.data.items.map(item => item.id), ['second']);
+    }
+
+    const mineArgs = { project_slug: 'gh/fixture/repository', mine: true };
+    const unfiltered = await replay(mineArgs, data);
+    assert.deepEqual(unfiltered.migrated.data, data);
+    const emptyBranch = await replay({ ...mineArgs, branch: '' }, data, { invoke: undefined });
+    assert.deepEqual(emptyBranch.migrated.data, data);
+    const forbidden = await replay(mineArgs, { message: 'Fixture permission denied' }, { status: 403 });
+    assert.equal(forbidden.migrated.code, 'RECIPE_FORBIDDEN');
+    assert.equal(forbidden.migrated.data, undefined);
+
+    const options = { trustedProvenance: 'bundled', tabOrigin: origin };
+    assert.equal(interpretRecipe(recipe, mineArgs, { ...options, tabOrigin: 'https://other.example' }).success, false);
+    assert.equal(interpretRecipe(recipe, { ...mineArgs, project_slug: 'gh/../me' }, options).success, false);
+    const other = { ...recipe, endpoint: '/api/v2/project/{{project_slug}}/envvar' };
+    assert.equal(interpretRecipe(other, mineArgs, options).success, false);
+
+    globalThis.chrome = {
+      tabs: { get: async tabId => ({ id: tabId, url: 'https://other.example/project' }) },
+      scripting: { executeScript: async () => assert.fail('disallowed read reached the selected tab') }
+    };
+    const { spec } = interpretRecipe(recipe, mineArgs, options);
+    assert.equal((await executeBoundSpec(spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+    globalThis.FsbConsentGate = { evaluate: async consent => {
+      assert.equal(consent.origin, origin);
+      assert.equal(consent.slug, slug);
+      assert.equal(consent.method, 'GET');
+      return { decision: 'off' };
+    } };
+    assert.equal((await invoke(slug, mineArgs, { origin, tabId: 7 })).code, 'RECIPE_CONSENT_REQUIRED');
+    globalThis.FsbConsentGate = saved.FsbConsentGate;
+
+    globalThis.FsbRecipeIndex = { ...index, migration: { ...index.migration, cohorts: index.migration.cohorts.map(cohort =>
+      cohort.id === 'circleci-reads' ? { ...cohort, enabled: false } : cohort
+    ) } };
+    const rollback = await replayPair(recipe, legacyHandler.handler, { ...mineArgs, branch }, data, origin, {
+      invoke, rollback: true
+    });
+    assert.equal(rollback.migrated.tier, 'T1a');
+    assert.deepEqual(rollback.migrated.data.items, data.items.slice(0, 1));
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
 });
 
 test('Bluesky batches public profile reads without carrying session credentials', async () => {

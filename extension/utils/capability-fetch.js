@@ -6306,12 +6306,14 @@
     if (spec.dashboardRead) {
       fetchSpec = Object.assign({}, spec, { dashboardPageUrl: tab.url });
     }
-    if (spec.hackernewsHtml || spec.reviewedDecoder || spec.pinterestDecoder || spec.linearDecode) {
+    if (spec.hackernewsHtml || spec.reviewedDecoder || spec.pinterestDecoder || spec.linearDecode
+        || spec.circleciPipelineBranch) {
       fetchSpec = Object.assign({}, fetchSpec);
       delete fetchSpec.hackernewsHtml;
       delete fetchSpec.reviewedDecoder;
       delete fetchSpec.pinterestDecoder;
       delete fetchSpec.linearDecode;
+      delete fetchSpec.circleciPipelineBranch;
     }
     if (mongoProfile) {
       fetchSpec = Object.assign({}, spec, { url: profileUrl });
@@ -6479,7 +6481,15 @@
       if (!(r.status >= 400 || r.redirected || r.bodyLimitExceeded)) {
         try {
           if (r.json != null && jp.search(r.json, responseShape) === true) {
-            data = jp.search(r.json, spec.extract);
+            var selected = jp.search(r.json, spec.extract);
+            if (spec.circleciPipelineBranch) {
+              var pipelines = global.FsbHandlerCircleci && global.FsbHandlerCircleci['circleci.list_pipelines'];
+              if (pipelines && selected && Array.isArray(selected.items)) {
+                data = pipelines.filterPageByBranch(selected, spec.circleciPipelineBranch);
+              }
+            } else {
+              data = selected;
+            }
           }
         } catch (shapeErr) { /* A failed guard or extract leaves no projected data. */ }
         shapeMismatch = data == null;
