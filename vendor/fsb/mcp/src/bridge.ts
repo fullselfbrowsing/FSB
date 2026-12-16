@@ -18,6 +18,8 @@ import type {
   ExtRequestHandler,
   MCPMessage,
   MCPResponse,
+  PhoneListenerKind,
+  PhoneListenerRole,
   RelayExtRoute,
   RelayHello,
   RelayState,
@@ -103,6 +105,11 @@ interface ExtensionSlot {
   // to be given its place. A frame that carries an agent id not in this map
   // is not sent (_preparePhoneSend).
   agentIds?: Map<string, AgentPlace>;
+  // A phone that came in through a listener of this relay, now being handed
+  // to a hub that takes phones (releaseListenerPhones). It is sent no new
+  // call and is not listed. Its calls in flight are answered first, and then
+  // its socket is closed so that the phone dials the hub's listener.
+  leaving?: boolean;
 }
 
 /** One agent's place against a phone's slot. */
@@ -350,6 +357,19 @@ const HUB_HANDOFF_RECONNECT_MS = 50;
 // so a service that is up but not taking the port cannot leave nobody as hub.
 const DAEMON_DEFERRAL_LIMIT = 3;
 const DAEMON_DEFERRAL_RECONNECT_MS = 250;
+// How long a relay that lost its hub waits for the next hub before it may hold
+// a phone listener itself. A promotion or a reconnect settles in a few seconds.
+// The wait keeps two processes from taking the phone in turn while that
+// happens. Once it runs out, a process that finds no hub at all still takes
+// the phone.
+const PHONE_LISTENER_WAIT_MS = 15_000;
+// How often a relay handing its phones to the hub looks whether their calls in
+// flight have ended.
+const PHONE_HANDOVER_POLL_MS = 100;
+// The close a phone gets when it is handed to the hub. The app reconnects on
+// any close; 1012 says the service is restarting, which is the nearest code.
+const PHONE_HANDOVER_CLOSE_CODE = 1012;
+const PHONE_HANDOVER_CLOSE_REASON = 'Moving to the hub';
 
 function hubHandoffProof(
   sessionSecret: string,
@@ -595,6 +615,19 @@ export class WebSocketBridge {
   // its place under the agent cap may be given to a newcomer.
   private phoneAgentIdleMs: number;
 
+  // Which process holds the phone listeners. As the hub: the listeners this
+  // process serves, told to its relays as 'phone-wifi' and 'phone-cable'. As
+  // a relay: the ones its hub said it serves. A relay holds no listener its
+  // hub serves, so a phone attaches to the hub and every process lists it.
+  private phoneListenerOffer = new Set<PhoneListenerKind>();
+  private relayHubPhoneListeners = new Set<PhoneListenerKind>();
+  private phoneListenerWaitMs: number;
+  // When this relay lost its hub, while it is still finding the next one.
+  private phoneRoleWaitSince: number | null = null;
+  private phoneRoleWaitTimer: ReturnType<typeof setTimeout> | null = null;
+  private phoneRoleListeners = new Set<() => void>();
+  private lastPhoneRoles = '';
+
   constructor(options: WebSocketBridgeOptions = {}) {
     this.port = options.port ?? 7225;
     this.host = options.host ?? '127.0.0.1';
@@ -661,6 +694,8 @@ export class WebSocketBridge {
     this.phoneAgentIdleMs = typeof agentIdle === 'number' && Number.isFinite(agentIdle) && agentIdle >= 0
       ? agentIdle
       : AGENT_IDLE_RELEASE_MS;
+    const listenerWait = options.phoneListenerWaitMs;
+    this.phoneListenerWaitMs = validWait(listenerWait) ? listenerWait : PHONE_LISTENER_WAIT_MS;
   }
 
   private static isLoopbackBindHost(host: string): boolean {
@@ -766,6 +801,7 @@ export class WebSocketBridge {
     this.relayCount = 0;
     this._clearBrowserState();
     this.mode = 'disconnected';
+    this._notePhoneListenerRole();
     console.error(`[FSB Bridge ${this.instanceId}] Disconnected`);
   }
 
@@ -781,7 +817,11 @@ export class WebSocketBridge {
     // extension. A phone this process holds itself is reached on its own
     // socket in every mode (_localPhone), and one in the hub's roster is the
     // hub's to carry (_hubListsPhone).
-    const phone = this._localPhone(msg.browser);
+    const held = this._localPhone(msg.browser);
+    // A phone this relay is handing to the hub takes no new call. Once the hub
+    // lists it the call goes there; until then it is not connected.
+    if (held?.leaving && !this._hubListsPhone(msg.browser)) throw this._phoneLeavingError(held);
+    const phone = held?.leaving ? null : held;
     if (!this.connected && !phone && !this._hubListsPhone(msg.browser)) {
       console.error(`[FSB Bridge ${this.instanceId}] sendAndWait: NOT CONNECTED (mode=${this.mode})`);
       throw new Error(FSB_ERROR_MESSAGES['extension_not_connected']);
@@ -977,6 +1017,88 @@ export class WebSocketBridge {
    */
   hasRoomForNewDevice(): boolean {
     return !this._noFreeBrowserSlot();
+  }
+
+  /**
+   * Which phone listeners this process serves when it is the hub. Its relays
+   * are told, in relay:welcome and relay:state, and then hold neither of
+   * them: a phone attaches to the hub, and every process lists and reaches it
+   * through the hub. Set by the listener controllers a server starts
+   * (lan-start.ts), and withdrawn when they close.
+   */
+  offerPhoneListener(listener: PhoneListenerKind, offered: boolean): void {
+    const had = this.phoneListenerOffer.has(listener);
+    if (offered === had) return;
+    if (offered) this.phoneListenerOffer.add(listener);
+    else this.phoneListenerOffer.delete(listener);
+    if (this.mode === 'hub') this._broadcastRelayState();
+  }
+
+  /**
+   * What this process does with a phone listener now (PhoneListenerRole).
+   *
+   * The hub serves. So does a process that is not connected, and a relay of
+   * a hub that does not serve that listener, which is how a relay of a stock
+   * hub keeps a phone of its own. A relay of a hub that serves it leaves it.
+   * A relay that lost its hub waits for the next one, and serves once the
+   * wait has run out with no hub found.
+   */
+  phoneListenerRole(listener: PhoneListenerKind): PhoneListenerRole {
+    if (this.mode !== 'relay') return 'serve';
+    if (this.hubConnected) return this.relayHubPhoneListeners.has(listener) ? 'leave' : 'serve';
+    const since = this.phoneRoleWaitSince;
+    return since !== null && Date.now() - since >= this.phoneListenerWaitMs ? 'serve' : 'wait';
+  }
+
+  /** Calls `onChange` when phoneListenerRole may have changed. Returns the step that stops it. */
+  onPhoneListenerRole(onChange: () => void): () => void {
+    this.phoneRoleListeners.add(onChange);
+    return () => {
+      this.phoneRoleListeners.delete(onChange);
+    };
+  }
+
+  /**
+   * Hand the phones that came in through one of this process's listeners to
+   * the hub, once the hub serves that listener. Each is sent no new call and
+   * is no longer listed. Its calls in flight are left to end, with the
+   * phone's answer or their own timeout. Then its places under the agent cap
+   * are given back and its socket is closed with 1012. The app reconnects on
+   * any close, and its next dial reaches the hub's listener.
+   *
+   * True when the phones were handed over or there were none. False when the
+   * hub stopped serving the listener before their calls ended: the phones
+   * stay, and are listed and sent calls again.
+   */
+  async releaseListenerPhones(listener: PhoneListenerKind): Promise<boolean> {
+    const link = listener === 'cable' ? 'usb' : 'wifi';
+    const leaving = [...this.slots.values()].filter((slot) => (
+      slot.kind === 'android' && slot.cameIn === 'listener' && slot.link === link
+    ));
+    if (leaving.length === 0) return true;
+    for (const slot of leaving) slot.leaving = true;
+    const current = (slot: ExtensionSlot): boolean => this.slots.get(slot.key) === slot;
+    while (
+      this.phoneListenerRole(listener) === 'leave'
+      && leaving.some((slot) => current(slot) && this._phoneCallInFlight(slot))
+    ) {
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, PHONE_HANDOVER_POLL_MS);
+        timer.unref?.();
+      });
+    }
+    if (this.phoneListenerRole(listener) !== 'leave') {
+      for (const slot of leaving) slot.leaving = false;
+      return false;
+    }
+    for (const slot of leaving) {
+      if (!current(slot)) continue;
+      this._releasePhoneClaims(slot);
+      if (slot.socket.readyState !== WebSocket.OPEN) continue;
+      console.error(`[FSB Bridge ${this.instanceId}] Handing ${slot.key} to the hub, which takes phones on the ${listener} listener`);
+      slot.socket.close(PHONE_HANDOVER_CLOSE_CODE, PHONE_HANDOVER_CLOSE_REASON);
+    }
+    return true;
   }
 
   get topology(): BridgeTopologyState {
@@ -1183,6 +1305,7 @@ export class WebSocketBridge {
     this.relayBrowsers = null;
     this.relayRefusedBrowsers = [];
     this.relayHubVersion = null;
+    this.relayHubPhoneListeners.clear();
     this.legacyRelayBrowsers.clear();
     this.slotGoneAt.clear();
     this.browserRefusals.clear();
@@ -1247,7 +1370,10 @@ export class WebSocketBridge {
         this.relayExtensionConnected = false;
         this.relayCount = 0;
         this.lastDisconnectReason = null;
+        this.relayHubPhoneListeners.clear();
         console.error(`[FSB Bridge ${this.instanceId}] Hub mode: WebSocket server listening on ${this.host}:${this.port}`);
+        // As the hub this process serves the phone listeners.
+        this._notePhoneListenerRole();
         resolve();
       });
 
@@ -1433,6 +1559,7 @@ export class WebSocketBridge {
     this._clearBrowserState();
     this.mode = 'disconnected';
     this.lastDisconnectReason = reason;
+    this._notePhoneListenerRole();
   }
 
   /** Whether a pending call went to a phone this process holds itself, on that phone's own socket. */
@@ -2652,9 +2779,71 @@ export class WebSocketBridge {
    * is how a session knows a hub that takes no browser name.
    */
   private _withLocalPhones(hubRoster: BrowserRosterEntry[] | null): BrowserRosterEntry[] | null {
-    const local = this._hubRoster().filter((entry) => entry.kind === 'android');
+    // A phone being handed to the hub is not this process's own any more: it
+    // is not listed from here, and the hub's entry for it, once the phone has
+    // dialed there, is not hidden by the slot that is still closing here.
+    const own = (key: string): boolean => {
+      const slot = this.slots.get(key);
+      return slot !== undefined && slot.leaving !== true;
+    };
+    const local = this._hubRoster().filter((entry) => entry.kind === 'android' && own(entry.key));
     if (local.length === 0) return hubRoster;
-    return [...(hubRoster ?? []).filter((entry) => !this.slots.has(entry.key)), ...local];
+    return [...(hubRoster ?? []).filter((entry) => !own(entry.key)), ...local];
+  }
+
+  /** Whether a call to a phone's slot is still waiting for the phone: one of this process's own, or one a relay sent. */
+  private _phoneCallInFlight(slot: ExtensionSlot): boolean {
+    for (const pending of this.pendingRequests.values()) {
+      if (pending.browser === slot.key) return true;
+    }
+    for (const route of this.messageOrigin.values()) {
+      if (route.browser === slot.key) return true;
+    }
+    return false;
+  }
+
+  /** The error for a call to a phone this relay is handing to the hub, before the hub lists it. */
+  private _phoneLeavingError(slot: ExtensionSlot): BrowserNotConnectedError {
+    const error = this._browserNotConnectedError(slot.key);
+    error.connectedBrowsers = (this.browserRoster ?? [])
+      .map((entry) => entry.key)
+      .filter((key) => key !== slot.key);
+    return error;
+  }
+
+  /**
+   * Tell the listener controllers when phoneListenerRole may have changed.
+   * Called wherever the mode, the hub connection, or the hub's offer
+   * changes. It also starts the wait of a relay that lost its hub, and ends
+   * that wait with one more call, so a wait that runs out is noticed.
+   */
+  private _notePhoneListenerRole(): void {
+    const waiting = this.mode === 'relay' && !this.hubConnected;
+    if (waiting && this.phoneRoleWaitSince === null) {
+      this.phoneRoleWaitSince = Date.now();
+      const timer = setTimeout(() => {
+        if (this.phoneRoleWaitTimer === timer) this.phoneRoleWaitTimer = null;
+        this._notePhoneListenerRole();
+      }, this.phoneListenerWaitMs + 10);
+      timer.unref?.();
+      this.phoneRoleWaitTimer = timer;
+    } else if (!waiting) {
+      this.phoneRoleWaitSince = null;
+      if (this.phoneRoleWaitTimer) {
+        clearTimeout(this.phoneRoleWaitTimer);
+        this.phoneRoleWaitTimer = null;
+      }
+    }
+    const roles = `${this.phoneListenerRole('wifi')} ${this.phoneListenerRole('cable')}`;
+    if (roles === this.lastPhoneRoles) return;
+    this.lastPhoneRoles = roles;
+    for (const onChange of [...this.phoneRoleListeners]) {
+      try {
+        onChange();
+      } catch {
+        // A controller's failure is its own; the bridge goes on.
+      }
+    }
   }
 
   /**
@@ -2939,6 +3128,15 @@ export class WebSocketBridge {
       browsers: this._hubRoster(),
       refusedBrowsers: refusals,
       hubVersion: FSB_MCP_VERSION,
+      // Left out when this hub serves no phone listener, so the frame is the
+      // one a stock hub sends.
+      ...(this.phoneListenerOffer.size > 0
+        ? {
+            capabilities: [...this.phoneListenerOffer].sort().map(
+              (listener): BridgeCapability => (listener === 'wifi' ? 'phone-wifi' : 'phone-cable'),
+            ),
+          }
+        : {}),
     };
   }
 
@@ -3599,6 +3797,16 @@ export class WebSocketBridge {
         this._rejectOnBrowserDisconnect(id, pending, this.lastDisconnectReason);
       }
     }
+    // Only the two phone listener names are read. Anything else a hub lists
+    // there, or a list that is not a list, says nothing of the phone.
+    this.relayHubPhoneListeners.clear();
+    if (Array.isArray(state.capabilities)) {
+      for (const capability of state.capabilities as unknown[]) {
+        if (capability === 'phone-wifi') this.relayHubPhoneListeners.add('wifi');
+        if (capability === 'phone-cable') this.relayHubPhoneListeners.add('cable');
+      }
+    }
+    this._notePhoneListenerRole();
   }
 
   private _rejectOnBrowserDisconnect(id: string, pending: PendingRequest, cause: string | null): void {
@@ -3625,6 +3833,8 @@ export class WebSocketBridge {
       this.activeHubInstanceId = null;
       this.relayExtensionConnected = false;
       this.connected = false;
+      this.relayHubPhoneListeners.clear();
+      this._notePhoneListenerRole();
 
       let welcomed = false;
       let handshakeSettled = false;
@@ -3767,8 +3977,12 @@ export class WebSocketBridge {
         this.relayBrowsers = null;
         this.relayRefusedBrowsers = [];
         this.relayHubVersion = null;
+        this.relayHubPhoneListeners.clear();
         this.lastDisconnectReason = 'hub_disconnected';
         console.error(`[FSB Bridge ${this.instanceId}] Relay mode: disconnected from hub`);
+        // Until the next hub is found, a phone listener this process holds
+        // stays and none is opened (phoneListenerRole 'wait').
+        this._notePhoneListenerRole();
 
         // Reject all pending requests
         // A call in flight to a phone this process holds was never the
@@ -4182,6 +4396,7 @@ export class WebSocketBridge {
     this.relayLastExtensionHeartbeatAt = null;
     this.relayExtensionAttachment = null;
     this.relayBrowsers = null;
+    this.relayHubPhoneListeners.clear();
     this.reconnectDelay = 0;
     this.daemonDeferrals = 0;
     this._cancelHubClaimRetry();

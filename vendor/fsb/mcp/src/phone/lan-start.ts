@@ -2,6 +2,7 @@ import { unwatchFile, watchFile } from 'node:fs';
 import { connect } from 'node:net';
 import type { WebSocketBridge } from '../bridge.js';
 import { LanListener, type ListenerStartOptions } from '../lan-listener.js';
+import type { PhoneListenerKind, PhoneListenerRole } from '../types.js';
 import { CABLE_PORT, LAN_PORT } from './lan-address.js';
 import { loadOrCreateLanIdentity, type LanIdentity } from './lan-identity.js';
 import { dialServedBy } from './pair-qr.js';
@@ -317,6 +318,14 @@ interface ControllerKind {
   wanted(): boolean;
   /** Opens the listener, after `after` when a listener it replaces is still closing. */
   open(after?: Promise<unknown>): PhoneLanHandle;
+  /** What this process does with the listener now (WebSocketBridge.phoneListenerRole). */
+  role(): PhoneListenerRole;
+  /** Calls `onChange` when role() may have changed. Returns the step that stops it. */
+  watchRole(onChange: () => void): () => void;
+  /** Hands the phones on this listener to the hub (WebSocketBridge.releaseListenerPhones). */
+  release(): Promise<boolean>;
+  /** Tells the bridge whether this process serves the listener when it is the hub. */
+  offer(offered: boolean): void;
   watchIntervalMs?: number;
   idleCheckMs?: number;
 }
@@ -324,6 +333,14 @@ interface ControllerKind {
 /**
  * Opens a listener when this machine has a phone that could dial it, and not
  * otherwise, and closes it again when that has ended.
+ *
+ * Only one process holds it: the hub, which tells its relays it serves it
+ * (role()). A relay of such a hub opens nothing on its own. If it holds the
+ * listener, because it opened it before it heard from the hub or because a
+ * pair_phone call claimed it, it hands its phones to the hub and closes it
+ * once no claim holds it. A relay of a hub that serves no listener, a stock
+ * hub among them, opens it as before. A relay that lost its hub keeps what it
+ * has and opens nothing until the next hub is found.
  *
  * At startup that is a stored pairing that has not run out, or a code for
  * this listener that is still good. Without one nothing is opened and the
@@ -372,15 +389,60 @@ function listenerController(kind: ControllerKind): PhoneListenerController {
     idleCheck = null;
   };
 
-  /** Whether anything needs the open listener now. A look at the file that fails keeps it. */
+  // The handover of this listener's phones to the hub, while it runs.
+  let releasing: Promise<void> | null = null;
+  let stopRoleWatch: (() => void) | null = null;
+
+  /** What the bridge says this process does with the listener. A look that fails serves, as before. */
+  const role = (): PhoneListenerRole => {
+    try {
+      return kind.role();
+    } catch {
+      return 'serve';
+    }
+  };
+
+  /**
+   * Whether anything needs the open listener now. A look at the file that
+   * fails keeps it. A listener whose hub serves it is needed only by a claim,
+   * a phone still on it, or a handover that is running.
+   */
   const needed = (current: PhoneLanHandle): boolean => {
     if (claims > 0) return true;
+    if (releasing) return true;
     if (current.holdsSockets?.() === true) return true;
+    if (role() === 'leave') return false;
     try {
       return kind.wanted();
     } catch {
       return true;
     }
+  };
+
+  /**
+   * Brings the listener in line with the role. A closed listener opens when
+   * the role is to serve and a phone could dial it, as the watch would open
+   * it. An open listener whose hub serves it hands its phones to the hub,
+   * when no claim holds it, and then closes. Every other case is the idle
+   * look.
+   */
+  const reconcile = async (): Promise<void> => {
+    if (off || closed) return;
+    const now = role();
+    if (!handle) {
+      if (now === 'serve') lookAgain();
+      return;
+    }
+    if (now === 'leave' && claims === 0 && !releasing && handle.holdsSockets?.() === true) {
+      const step = kind.release().then(() => undefined, () => undefined);
+      releasing = step;
+      try {
+        await step;
+      } finally {
+        if (releasing === step) releasing = null;
+      }
+    }
+    await controller.closeIfUnneeded();
   };
 
   const controller: PhoneListenerController = {
@@ -391,7 +453,7 @@ function listenerController(kind: ControllerKind): PhoneListenerController {
         stopWatching();
         handle = kind.open(closing ?? undefined);
         idleCheck = setInterval(() => {
-          void controller.closeIfUnneeded().catch(() => {});
+          void reconcile().catch(() => {});
         }, idleInterval);
         idleCheck.unref();
       }
@@ -408,7 +470,7 @@ function listenerController(kind: ControllerKind): PhoneListenerController {
           if (released) return;
           released = true;
           claims -= 1;
-          await controller.closeIfUnneeded();
+          await reconcile();
         },
       };
     },
@@ -430,6 +492,9 @@ function listenerController(kind: ControllerKind): PhoneListenerController {
     },
     async close() {
       closed = true;
+      stopRoleWatch?.();
+      stopRoleWatch = null;
+      kind.offer(false);
       stopWatching();
       stopIdleChecks();
       const current = handle;
@@ -440,7 +505,7 @@ function listenerController(kind: ControllerKind): PhoneListenerController {
   };
 
   function lookAgain(): void {
-    if (!closed && !handle && kind.wanted()) controller.ensure();
+    if (!closed && !handle && role() === 'serve' && kind.wanted()) controller.ensure();
   }
 
   function startWatching(): void {
@@ -459,12 +524,33 @@ function listenerController(kind: ControllerKind): PhoneListenerController {
 
   if (off) return controller;
 
-  if (kind.wanted()) {
+  kind.offer(true);
+  stopRoleWatch = kind.watchRole(() => {
+    // Not inside the bridge's own call: it is changing its mode or its hub.
+    setImmediate(() => {
+      void reconcile().catch(() => {});
+    });
+  });
+
+  if (role() === 'serve' && kind.wanted()) {
     controller.ensure();
     return controller;
   }
   startWatching();
   return controller;
+}
+
+/** What a controller asks its bridge about the listener it opens: whose it is, and handing it over. */
+function bridgeRole(
+  bridge: WebSocketBridge,
+  listener: PhoneListenerKind,
+): Pick<ControllerKind, 'role' | 'watchRole' | 'release' | 'offer'> {
+  return {
+    role: () => bridge.phoneListenerRole(listener),
+    watchRole: (onChange) => bridge.onPhoneListenerRole(onChange),
+    release: () => bridge.releaseListenerPhones(listener),
+    offer: (offered) => bridge.offerPhoneListener(listener, offered),
+  };
 }
 
 /**
@@ -482,6 +568,7 @@ export function startPhoneLanWhenNeeded(
   const controller = listenerController({
     ...(options.noLan === true ? { off: 'no-lan' as const } : {}),
     wanted: () => phoneCouldDial(now(), 'wifi'),
+    ...bridgeRole(bridge, 'wifi'),
     open: (after) => startPhoneLan(bridge, {
       port: options.port,
       host: options.host,
@@ -512,6 +599,7 @@ export function startPhoneCableWhenNeeded(
   const now = options.now ?? Date.now;
   const controller = listenerController({
     wanted: () => phoneCouldDial(now(), 'cable'),
+    ...bridgeRole(bridge, 'cable'),
     open: (after) => startPhoneCable(bridge, {
       port: options.port,
       log: options.log,

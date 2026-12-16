@@ -110,6 +110,9 @@ export interface BridgeOptions {
   // nothing before its place under the agent cap may be given to a newcomer
   // that the cap would otherwise refuse. Tests shorten it.
   phoneAgentIdleMs?: number;
+  // How long a relay that lost its hub waits for the next hub before it may
+  // hold a phone listener itself. Tests shorten it.
+  phoneListenerWaitMs?: number;
   allowedBrowserOrigins?: string[];
   capabilities?: BridgeCapability[];
   handleExtRequest?: ExtRequestHandler;
@@ -234,7 +237,23 @@ export interface RelayExtRoute {
 
 export type RelayMessage = RelayHello | RelayWelcome | RelayState | RelayExtRoute;
 
-export type BridgeCapability = 'agent-spawn';
+// 'agent-spawn' is a relay's, in relay:hello. 'phone-wifi' and 'phone-cable'
+// are a hub's, in relay:welcome and relay:state: this hub takes a phone on its
+// own Wi-Fi or cable listener, so a relay of it opens neither and hands the
+// hub a phone it holds. A stock hub sends neither, and a relay of one keeps
+// its phones itself.
+export type BridgeCapability = 'agent-spawn' | 'phone-wifi' | 'phone-cable';
+
+/** A phone listener: the Wi-Fi one (7227) or the cable one (7228). */
+export type PhoneListenerKind = 'wifi' | 'cable';
+
+/**
+ * What a process does with a phone listener. 'serve': it may hold it. 'leave':
+ * its hub takes phones on that listener, so it holds none and hands over the
+ * phones it has. 'wait': it is a relay that has lost its hub and is finding
+ * the next one, so it opens nothing new and closes nothing it has.
+ */
+export type PhoneListenerRole = 'serve' | 'leave' | 'wait';
 
 export interface ExtRequest {
   id: string;
