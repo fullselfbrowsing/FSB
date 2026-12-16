@@ -302,6 +302,9 @@ class IndicatorTest {
         assertEquals(0xFFDC2626.toInt(), KillSwitch.RED.toInt())
         assertTrue(status.contains(".setColor(KillSwitch.RED.toInt())"))
         assertTrue(status.contains(".setColorized(true)"))
+        // Updates to a notification still showing do not alert again (review IN-08). A re-post after a swipe is a
+        // new post, which may alert once on this channel: DEVICE-GAP lists it as a device check.
+        assertTrue(status.contains(".setOnlyAlertOnce(true)"))
         // Shown at once on Android 12 and later, behind the version check minSdk 30 needs.
         assertTrue(status.contains("if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) " +
             "builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)"))
@@ -355,6 +358,15 @@ class IndicatorTest {
         // A stop marks the service disabled before it leaves the foreground, so no later swipe brings it back.
         val stop = service.substringAfter("internal fun stopAgent(").substringBefore("\n    }\n")
         assertTrue(stop.indexOf("supervisor.selfDisabled = true") in 0 until stop.indexOf("stopForeground(STOP_FOREGROUND_REMOVE)"))
+        // Review IN-07: the re-post's check and post, the refresh's, and the stop's flag share one lock, so a post
+        // already past its check finishes before the stop goes on to remove it.
+        assertTrue(repost.contains("synchronized(notificationLock) {"))
+        assertTrue(repost.indexOf("synchronized(notificationLock)") < repost.indexOf("active === this"))
+        val refresh = service.substringAfter("private fun refreshNotification() {").substringBefore("\n    }\n")
+        assertTrue(refresh.indexOf("synchronized(notificationLock) {") in 0 until refresh.indexOf("notifier.refresh()"))
+        assertTrue(stop.contains("synchronized(notificationLock) { supervisor.selfDisabled = true }"))
+        assertTrue(stop.indexOf("synchronized(notificationLock)") < stop.indexOf("stopForeground(STOP_FOREGROUND_REMOVE)"))
+        assertEquals(1, Regex("private val notificationLock = Any\\(\\)").findAll(service).count())
     }
 
     private fun repoFile(relative: String): File {

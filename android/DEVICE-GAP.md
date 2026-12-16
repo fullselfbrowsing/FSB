@@ -234,6 +234,7 @@ Not checked:
 - Whether the swipe's delete intent reaches the bound service through `PendingIntent.getService`, and whether `startForeground` from it brings the notification back as the ongoing foreground one rather than a plain one that can be swiped again (RESEARCH assumption A1).
 - How close the estimate comes to the agent's own usage report. It counts the whole frame in both directions, text at 4 characters per token whatever the tokenizer, and a result once OkHttp queues it.
 - On Android 13 and later with the notification permission denied, the notification and its Kill action show only in the Task Manager. Volume down three times and the Kill Switch in the app still stop the agent.
+- Whether a re-post after a swipe sounds or vibrates (review IN-08). `setOnlyAlertOnce(true)` keeps an update to a notification that is still showing quiet. After a swipe the notification is gone, so the re-post is a new post on the `fsb-agent` channel, which alerts at default importance and may do so once per swipe. If it does, the fixes are a new silent channel (a new id, with the old one deleted, which resets the owner's settings for it) or `setSilent(true)` on the re-post only. Neither was made without a device to check it on.
 
 The checks to make by hand, after installing a debug APK built from this source:
 

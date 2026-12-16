@@ -1137,19 +1137,29 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * Orders the agent notification's posts against a stop (review IN-07). A refresh or a re-post checks the stop
+     * and posts under this lock, and a stop marks the service disabled under it before it leaves the foreground. A
+     * post already past its check finishes first, and the stop's stopForeground removes it; a later post sees the
+     * stop and posts nothing.
+     */
+    private val notificationLock = Any()
+
     private fun refreshNotification() {
         mainExecutor.execute {
-            if (active === this && ::notifier.isInitialized && !supervisor.selfDisabled) notifier.refresh()
+            synchronized(notificationLock) {
+                if (active === this && ::notifier.isInitialized && !supervisor.selfDisabled) notifier.refresh()
+            }
         }
     }
 
     /** Only the live, connected instance re-posts, and never after a stop: a swipe cannot bring the agent back. */
-    private fun repostNotification() { if (active === this && ::notifier.isInitialized && !supervisor.selfDisabled) notifier.repost() }
+    private fun repostNotification() = synchronized(notificationLock) { if (active === this && ::notifier.isInitialized && !supervisor.selfDisabled) notifier.repost() }
 
     internal fun stopAgent(reason: String = "You stopped the agent.") {
         HandsetState.stop(this, reason)
         mainExecutor.execute { if (::notifier.isInitialized) notifier.showStopped(reason) }
-        supervisor.selfDisabled = true
+        synchronized(notificationLock) { supervisor.selfDisabled = true }
         recentApps.clear()
         gestureSink.cancelInFlight()
         // Before the socket closes, so the session it ends is written without waiting for another picture.
