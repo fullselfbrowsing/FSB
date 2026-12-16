@@ -21,3 +21,14 @@ Product accent is `#ff6b35`. Overlay accent is `#ff8c00`. They are not swapped.
 The Android launcher foreground and Google Play listing icon use the version-free mark from `mcp/assets/fsb-mcp-icon.png` in Full Self Browsing at `1a9abc52d`. The adaptive foreground preserves the white lettering on transparency. The listing export fills the corners with black and carries an sRGB profile. The notification glyph follows the drawn B used in the FSB wordmark.
 
 The README logo, `docs/assets/fsb-logo-light.svg` and `docs/assets/fsb-logo-dark.svg`, is a read-only copy of `docs/assets/` in Full Self Browsing at `1a9abc52d`.
+
+## Showcase brand fold
+
+The phone's launch splash copies the showcase's Home logo, where "Full Self-Browsing" folds into the FSB mark. These files are read-only copies from Full Self Browsing at `1a9abc52db57d1365b9d6318aa908f20d24afc82` (`main` on 2026-12-10), byte for byte:
+
+- `showcase/brand-fold.component.scss`, from `showcase/angular/src/app/layout/brand-fold/`. It holds every timing and curve of the fold. `BrandFoldParityTest` fails if the phone's `BrandFold.TRACKS` drifts from it.
+- `showcase/brand-fold.component.html` and `showcase/brand-fold.component.ts`, from the same folder. They hold the words, the split mark and the drawn B's path.
+- `showcase/fsb-wordmark.css`, from `showcase/angular/src/styles/`. It holds the mark's geometry: thin F, heavy S, and a B 0.74em tall.
+- `decisions/0023-home-brand-fold-and-agents-merge.md`, from `design-system/decisions/`. It records the fold and its one motion exception, the S's overshoot.
+
+The splash keeps every per-part timing and curve. It is not a copy of the site's clock. The site holds the whole name for 2.2 s before the fold. The splash fades the name in over 250 ms, holds it until 1.2 s, folds by 1.86 s, holds the mark, and fades out by 2.5 s.
