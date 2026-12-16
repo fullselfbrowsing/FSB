@@ -238,27 +238,19 @@ private fun Rules() {
 private fun RulesLoaded(access: AppAccessStore) {
     val context = LocalContext.current
     val audit = remember { AuditLog.install(context.filesDir) }
-    val scope = rememberCoroutineScope()
-    // Modes and requests change from the service as well as here; the prefs listener brings them in.
+    // Modes and requests change from the service as well as here; the prefs listener brings them in. A write to the
+    // pending list moves only the pending card, so the app rows do not recompose for it (review IN-03).
     var revision by remember { mutableIntStateOf(0) }
+    var pendingRevision by remember { mutableIntStateOf(0) }
     DisposableEffect(context) {
         val prefs = context.getSharedPreferences(AppAccess.PREFS, Context.MODE_PRIVATE)
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == AppAccess.PENDING_KEY) pendingRevision++ else revision++
+        }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    // "asked 2 min ago" moves on, and a request past a day drops, while the tab is open.
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000)
-            now = System.currentTimeMillis()
-        }
-    }
     val policy = remember(revision) { access.policy }
-    val pending by produceState(emptyList<AppAccess.Request>(), revision, now) {
-        value = withContext(Dispatchers.IO) { access.pending() }
-    }
     val rows by produceState<List<RulesCopy.AppRow>?>(null) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -274,32 +266,8 @@ private fun RulesLoaded(access: AppAccessStore) {
     var allApps by rememberSaveable { mutableStateOf(false) }
     val matches = remember(rows, query) { RulesCopy.search(rows.orEmpty(), query) }
     val shown = if (allApps) matches else matches.take(APP_ROWS)
-
-    // A pending app with no launcher row still gets its own label; its package shows only as a last resort.
-    val pendingLabels = remember { mutableStateMapOf<String, String>() }
-    LaunchedEffect(pending, rows) {
-        if (rows == null) return@LaunchedEffect
-        for (request in pending) {
-            if (request.pkg in labels || request.pkg in pendingLabels) continue
-            val label = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(request.pkg, 0)).toString()
-                }.getOrNull()
-            }?.takeIf { it.isNotBlank() } ?: continue
-            pendingLabels[request.pkg] = label
-        }
-    }
     val icons = remember { mutableStateMapOf<String, ImageBitmap>() }
-    val wanted = remember(shown, pending) { (pending.map { it.pkg } + shown.map { it.pkg }).distinct() }
-    LaunchedEffect(wanted) {
-        for (pkg in wanted) {
-            if (pkg in icons) continue
-            val icon = withContext(Dispatchers.IO) {
-                runCatching { context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull()
-            } ?: continue
-            icons[pkg] = icon
-        }
-    }
+    LaunchedEffect(shown) { loadIcons(context, shown.map { it.pkg }, icons) }
 
     Facts("Always asks you" to "Sends, purchases, deletions, account changes, installs and permission grants.",
         "On phone" to "You type one-time codes yourself.",
@@ -315,48 +283,8 @@ private fun RulesLoaded(access: AppAccessStore) {
         Text(RulesCopy.DEFAULT_HINT, fontSize = 13.sp, color = colors.onSurfaceVariant)
     }
 
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(RulesCopy.PENDING_TITLE, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-            if (pending.isNotEmpty()) Surface(shape = RoundedCornerShape(50), color = colors.surfaceVariant) {
-                Text(RulesCopy.pendingPill(pending.size), Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                    fontFamily = mono, fontSize = 12.sp)
-            }
-        }
-        Text(RulesCopy.PENDING_BODY)
-        if (!context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
-            Secondary("Enable agent notifications") {
-                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-            }
-        }
-        if (pending.isEmpty()) Text(RulesCopy.PENDING_EMPTY, color = colors.onSurfaceVariant)
-        pending.forEach { request ->
-            val answer = { grant: Boolean ->
-                scope.launch {
-                    val done = withContext(Dispatchers.IO) {
-                        if (grant) AppAccess.grant(context, request.pkg) else AppAccess.deny(context, request.pkg)
-                    }
-                    revision++
-                    val said = if (!done) RulesCopy.NO_LONGER_PENDING else if (grant) "Access granted" else "Request denied"
-                    Toast.makeText(context, said, Toast.LENGTH_SHORT).show()
-                }
-                Unit
-            }
-            HorizontalDivider(color = colors.outlineVariant)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppIcon(icons[request.pkg])
-                Column(Modifier.weight(1f)) {
-                    Text(labels[request.pkg] ?: pendingLabels[request.pkg] ?: request.pkg, maxLines = 2,
-                        overflow = TextOverflow.Ellipsis)
-                    Text(RulesCopy.askedAgo(request.at, now), fontSize = 13.sp, color = colors.onSurfaceVariant)
-                }
-                // Primary fills its width; the box holds it to the width of its label.
-                Box(Modifier.width(IntrinsicSize.Max)) { Primary("Grant") { answer(true) } }
-                TextButton({ answer(false) }, Modifier.heightIn(min = 48.dp)) { Text("Deny") }
-            }
-        }
-    }
+    // Read inside the card, so a pending write or a tick recomposes the card alone.
+    PendingCard(access, { revision + pendingRevision }, rows != null, labels, icons) { revision++ }
 
     Panel {
         Text(RulesCopy.APPS_TITLE, fontWeight = FontWeight.SemiBold)
@@ -384,6 +312,98 @@ private fun RulesLoaded(access: AppAccessStore) {
     }
 
     AuditCard(audit, labels)
+}
+
+/**
+ * The pending requests, with Grant and Deny. Its own 30-second tick moves "asked 2 min ago" on and drops a request a
+ * day old while the tab is open; the tick lives here, so the app rows never recompose for it (review IN-03).
+ * [revision] reads a count that moves with any write to the access prefs, and [answered] reports a Grant or Deny
+ * made here.
+ */
+@Composable
+private fun PendingCard(access: AppAccessStore, revision: () -> Int, rowsLoaded: Boolean, labels: Map<String, String>,
+    icons: MutableMap<String, ImageBitmap>, answered: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    val pending by produceState(emptyList<AppAccess.Request>(), revision(), now) {
+        value = withContext(Dispatchers.IO) { access.pending() }
+    }
+    // A pending app with no launcher row still gets its own label; its package shows only as a last resort.
+    val pendingLabels = remember { mutableStateMapOf<String, String>() }
+    LaunchedEffect(pending, rowsLoaded) {
+        if (!rowsLoaded) return@LaunchedEffect
+        for (request in pending) {
+            if (request.pkg in labels || request.pkg in pendingLabels) continue
+            val label = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(request.pkg, 0)).toString()
+                }.getOrNull()
+            }?.takeIf { it.isNotBlank() } ?: continue
+            pendingLabels[request.pkg] = label
+        }
+    }
+    LaunchedEffect(pending) { loadIcons(context, pending.map { it.pkg }, icons) }
+
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(RulesCopy.PENDING_TITLE, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            if (pending.isNotEmpty()) Surface(shape = RoundedCornerShape(50), color = colors.surfaceVariant) {
+                Text(RulesCopy.pendingPill(pending.size), Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                    fontFamily = mono, fontSize = 12.sp)
+            }
+        }
+        Text(RulesCopy.PENDING_BODY)
+        if (!context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
+            Secondary("Enable agent notifications") {
+                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+            }
+        }
+        if (pending.isEmpty()) Text(RulesCopy.PENDING_EMPTY, color = colors.onSurfaceVariant)
+        pending.forEach { request ->
+            val answer = { grant: Boolean ->
+                scope.launch {
+                    val done = withContext(Dispatchers.IO) {
+                        if (grant) AppAccess.grant(context, request.pkg) else AppAccess.deny(context, request.pkg)
+                    }
+                    answered()
+                    val said = if (!done) RulesCopy.NO_LONGER_PENDING else if (grant) "Access granted" else "Request denied"
+                    Toast.makeText(context, said, Toast.LENGTH_SHORT).show()
+                }
+                Unit
+            }
+            HorizontalDivider(color = colors.outlineVariant)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppIcon(icons[request.pkg])
+                Column(Modifier.weight(1f)) {
+                    Text(labels[request.pkg] ?: pendingLabels[request.pkg] ?: request.pkg, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis)
+                    Text(RulesCopy.askedAgo(request.at, now), fontSize = 13.sp, color = colors.onSurfaceVariant)
+                }
+                // Primary fills its width; the box holds it to the width of its label.
+                Box(Modifier.width(IntrinsicSize.Max)) { Primary("Grant") { answer(true) } }
+                TextButton({ answer(false) }, Modifier.heightIn(min = 48.dp)) { Text("Deny") }
+            }
+        }
+    }
+}
+
+/** Reads each package's icon once, off the main thread, into [icons]. */
+private suspend fun loadIcons(context: Context, packages: List<String>, icons: MutableMap<String, ImageBitmap>) {
+    for (pkg in packages) {
+        if (pkg in icons) continue
+        val icon = withContext(Dispatchers.IO) {
+            runCatching { context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+        } ?: continue
+        icons[pkg] = icon
+    }
 }
 
 /** The Rules tab shows this many app rows until Show all apps. */

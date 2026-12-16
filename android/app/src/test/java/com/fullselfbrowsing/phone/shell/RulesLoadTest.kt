@@ -31,6 +31,22 @@ class RulesLoadTest {
         assertFalse(vault.contains("AppAccess.install(this)"))
     }
 
+    @Test
+    fun theTickLivesInThePendingCardAlone() {
+        // Review IN-03: the 30-second tick and pending writes recompose the pending card, not every app row.
+        val panel = file("$root/shell/ControlPanel.kt")
+        val loaded = panel.substringAfter("private fun RulesLoaded(access: AppAccessStore) {").substringBefore("\n}\n")
+        val card = panel.substringAfter("private fun PendingCard(").substringBefore("\n}\n")
+        assertTrue(card.contains("delay(30_000)"))
+        assertTrue(card.contains("produceState(emptyList<AppAccess.Request>(), revision(), now)"))
+        assertTrue(card.contains("RulesCopy.askedAgo(request.at, now)"))
+        assertFalse(loaded.contains("delay(30_000)"))
+        assertFalse(Regex("\\bnow\\b").containsMatchIn(loaded))
+        assertFalse(loaded.contains("access.pending()"))
+        assertTrue(loaded.contains("PendingCard(access, { revision + pendingRevision }, rows != null, labels, icons)"))
+        assertTrue(loaded.contains("if (key == AppAccess.PENDING_KEY) pendingRevision++ else revision++"))
+    }
+
     private fun file(relative: String): String {
         val repo = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(repo, relative).readText()
