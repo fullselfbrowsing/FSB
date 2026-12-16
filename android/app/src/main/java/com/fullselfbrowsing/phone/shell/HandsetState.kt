@@ -13,6 +13,11 @@ internal object HandsetState {
     val paused = MutableStateFlow(false)
     val stopped = MutableStateFlow("")
     val agent = MutableStateFlow(ConsentCopy.agentLabel)
+    /**
+     * Moves on with every pairing, after its binding is written, so a screen showing the binding reads it again. A
+     * re-pair while bound leaves [bound] true, which alone would not say the binding changed (review WR-05).
+     */
+    val bindingVersion = MutableStateFlow(0L)
 
     private fun state(c: Context) = c.getSharedPreferences("handset", Context.MODE_PRIVATE)
 
@@ -28,6 +33,7 @@ internal object HandsetState {
         pairFailed.value = false
         unreachable.value = false
         bound.value = true
+        bindingVersion.value = bindingVersion.value + 1
     }
 
     fun stop(c: Context, reason: String) {

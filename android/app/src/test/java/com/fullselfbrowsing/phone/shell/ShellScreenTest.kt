@@ -1,5 +1,8 @@
 package com.fullselfbrowsing.phone.shell
 
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -122,6 +125,28 @@ class ShellScreenTest {
         for (gone in listOf("\"Agent controls\"", "\"Phone vault\"", "\"App access\"", "\"Vol − ×3\"", "StopButton")) {
             assertFalse(gone, panel.contains(gone))
         }
+    }
+
+    @Test
+    fun everyPairingMovesTheBindingVersionEvenWhileBound() {
+        // Review WR-05: a re-pair while bound leaves bound true, so the Binding tile reads the binding on this.
+        val prefs = MemoryPrefs()
+        val context = object : ContextWrapper(null) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
+        }
+        val before = HandsetState.bindingVersion.value
+        HandsetState.paired(context, ConsentCopy.agentLabel)
+        assertTrue(HandsetState.bound.value)
+        assertEquals(before + 1, HandsetState.bindingVersion.value)
+        HandsetState.paired(context, ConsentCopy.agentLabel)
+        assertTrue(HandsetState.bound.value)
+        assertEquals(before + 2, HandsetState.bindingVersion.value)
+        HandsetState.stop(context, "Test stop.")
+        HandsetState.dismiss(context)
+        assertFalse(HandsetState.bound.value)
+        assertEquals("", HandsetState.stopped.value)
+        val panel = repoFile("$shell/ControlPanel.kt")
+        assertTrue(panel.contains("produceState<Pair<Long?, Boolean>?>(null, bound, bindingVersion)"))
     }
 
     private fun repoFile(relative: String): String {

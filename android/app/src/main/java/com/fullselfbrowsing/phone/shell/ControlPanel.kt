@@ -196,8 +196,10 @@ private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pai
     }
     // The meter reads its prefs and prunes when it installs, so that happens off the main thread.
     val meter = produceState(UsageMeter.current) { value = withContext(Dispatchers.IO) { UsageMeter.install(context) } }.value
-    // The secret is read only to learn whether one exists. It is never shown or logged.
-    val binding by produceState<Pair<Long?, Boolean>?>(null, bound) {
+    // The secret is read only to learn whether one exists. It is never shown or logged. Read again on every
+    // pairing, a re-pair while bound included (review WR-05).
+    val bindingVersion by HandsetState.bindingVersion.collectAsState()
+    val binding by produceState<Pair<Long?, Boolean>?>(null, bound, bindingVersion) {
         value = withContext(Dispatchers.IO) { TokenStore(context.filesDir).let { it.readExpiresAt() to (it.readSecret() != null) } }
     }
     if (meter == null) Text("Loading usage.", color = colors.onSurfaceVariant)
