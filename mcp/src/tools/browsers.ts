@@ -12,6 +12,7 @@ import {
   type OtherBrowserProfile,
 } from '../browser-profiles.js';
 import { mapFSBError } from '../errors.js';
+import { sleepingBrowsersOf } from '../browser-wake.js';
 
 // One slow profile must not hold the whole list back for long: a browser that
 // has not answered by now is listed without its tabs.
@@ -255,6 +256,22 @@ export async function listBrowsers(
   }
   if (refused.length > 0) result.notConnected = refused;
   if (others.length > 0) result.otherProfiles = others;
+
+  // Safari ends an idle extension's background worker, so FSB in Safari is
+  // often away for a moment. It is listed apart from the attached browsers.
+  const sleeping = sleepingBrowsersOf(bridge);
+  if (sleeping.length > 0) {
+    result.sleeping = sleeping.map((entry) => ({
+      browser: entry.key,
+      kind: entry.kind,
+      lastSeenAt: isoTime(entry.lastSeenAt),
+      ...(entry.wakeTimedOut ? { wakeTimedOut: true } : {}),
+    }));
+    const note = 'FSB in Safari is asleep or closed: Safari ends an idle extension\'s background worker, and FSB reconnects '
+      + 'on its own within about a minute while Safari is open. A call that needs it waits for it once; if it does not wake, '
+      + 'calls for it fail at once until it is back. Clicking FSB in Safari\'s toolbar or loading any page in Safari wakes it now.';
+    result.hint = roster.length === 0 || typeof result.hint !== 'string' ? note : `${result.hint} ${note}`;
+  }
   return result;
 }
 

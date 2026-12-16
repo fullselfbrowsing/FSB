@@ -220,6 +220,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/server-telemetry-ip-hash-compact.test.js',
   'node tests/overlay-top-layer-order.test.js',
   'node tests/browser-routing.test.js',
+  'node tests/mcp-browser-wake.test.js',
   'node tests/browser-profiles.test.js',
   'node tests/claude-plugin-spec.test.js',
   'node tests/chrome-mcp-only.test.js',

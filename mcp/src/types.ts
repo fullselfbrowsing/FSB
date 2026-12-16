@@ -172,6 +172,18 @@ export interface BrowserRosterEntry {
   since?: number;
 }
 
+/**
+ * A browser that was attached and has gone quiet. Safari ends an idle
+ * extension's background worker and wakes it again later, so FSB in Safari is
+ * away more often than it is attached; a call for it can wait for it to wake.
+ */
+export interface SleepingBrowserEntry {
+  key: string;
+  kind: BrowserKind;
+  // When it was last attached: the moment its socket closed.
+  lastSeenAt: number;
+}
+
 /** Why a browser that tried to attach is not in the roster. */
 export interface BrowserRefusal {
   kind: BrowserKind;
@@ -202,6 +214,9 @@ export interface RelayWelcome {
   browsers?: BrowserRosterEntry[];
   refusedBrowsers?: BrowserRefusal[];
   hubVersion?: string;
+  // Browsers the hub saw go quiet, sent only when there are some. A relay from
+  // before this ignores it.
+  sleepingBrowsers?: SleepingBrowserEntry[];
 }
 
 export interface RelayState {
@@ -216,6 +231,9 @@ export interface RelayState {
   browsers?: BrowserRosterEntry[];
   refusedBrowsers?: BrowserRefusal[];
   hubVersion?: string;
+  // Browsers the hub saw go quiet, sent only when there are some. A relay from
+  // before this ignores it.
+  sleepingBrowsers?: SleepingBrowserEntry[];
 }
 
 // Hub -> relay, sent just before an ext:request the hub forwards: which browser

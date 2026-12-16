@@ -453,6 +453,8 @@ async function runStdioServer(): Promise<void> {
   const runtime = createRuntime({
     bridge: new WebSocketBridge({ daemonHealthPort: DEFAULT_HTTP_PORT }),
   });
+  // Remember when Safari was last attached, so a call can wait for it to wake.
+  runtime.bridge.rememberBrowsers();
   const transport = new BrowserStdioTransport();
   await runtime.server.connect(transport);
 

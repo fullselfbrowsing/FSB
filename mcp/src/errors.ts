@@ -286,6 +286,19 @@ function isBridgeOwnershipError(
     || /bridge disconnected|port 7225|relay|disconnected mode/i.test(errorMsg);
 }
 
+// Safari ends an idle extension's background worker; FSB in Safari comes back
+// when Safari wakes it. The wake gate waited for it and it did not come.
+const SAFARI_WAKE_NEXT_ACTION = 'FSB in Safari reconnects on its own within about a minute while Safari is open. '
+  + 'To wake it now, click FSB in Safari\'s toolbar or load any page in Safari, then retry. If Safari is closed, open it first.';
+
+function safariAsleepWhy(fsbResult: Record<string, unknown> | null | undefined, where: string): string {
+  const waitedMs = typeof fsbResult?.waitedMs === 'number' && Number.isFinite(fsbResult.waitedMs) ? fsbResult.waitedMs : 0;
+  const waited = waitedMs > 0
+    ? `FSB waited ${Math.max(1, Math.round(waitedMs / 1000))} s for it to wake.`
+    : 'An earlier call already waited for it, so this one did not.';
+  return `${where}, which is asleep or closed: Safari ends an idle extension's background worker. ${waited}`;
+}
+
 function buildLayeredDetail(
   errorKey: string,
   fsbResult: Record<string, unknown> | null | undefined,
@@ -359,6 +372,13 @@ function buildLayeredDetail(
         nextAction: 'Open the FSB extension settings, choose a provider and model, then retry.',
       };
     case 'extension_not_connected':
+      if (fsbResult?.safariAsleep === true) {
+        return {
+          detected: LAYER_LABELS.extension,
+          why: `No browser is attached. The last one was ${safariAsleepWhy(fsbResult, `FSB in Safari (${browserName || 'safari'})`)}`,
+          nextAction: SAFARI_WAKE_NEXT_ACTION,
+        };
+      }
       if (isBridgeOwnershipError(fsbResult, errorMsg)) {
         return {
           detected: LAYER_LABELS.bridge,
@@ -448,6 +468,15 @@ function buildLayeredDetail(
       const refusal = typeof fsbResult?.refusalReason === 'string' ? fsbResult.refusalReason : '';
       const others = connectedBrowsers.filter((name) => name !== browserName);
       const where = browserName || 'the browser this call belongs to';
+      if (fsbResult?.safariAsleep === true) {
+        return {
+          detected: LAYER_LABELS.browserChoice,
+          why: `This call belongs to ${safariAsleepWhy(fsbResult, where)} The call was not sent to another browser.`,
+          nextAction: others.length > 0
+            ? `${SAFARI_WAKE_NEXT_ACTION} Or move to a connected browser by calling open_tab or list_tabs with browser set to ${others.map((name) => `"${name}"`).join(' or ')}.`
+            : SAFARI_WAKE_NEXT_ACTION,
+        };
+      }
       return {
         detected: LAYER_LABELS.browserChoice,
         why: refusal === 'extension_origin_pin_mismatch'
