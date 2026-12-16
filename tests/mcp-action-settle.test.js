@@ -6,12 +6,22 @@
  *
  * The page halves run here for real under a fake clock: the content script's
  * waitForPageStability (content/actions.js) and the change report's harvest
- * (ws/mcp-tool-dispatcher.js _fsbHarvestStartInPage, _fsbHarvestStopInPage,
- * _fsbWaitStableInPage). A click is dispatched at t = 0 and the page changes
- * once, at a chosen time; the change is in the report when it lands before
- * the harvest stops.
+ * (ws/mcp-tool-dispatcher.js _fsbHarvestStartInPage, _fsbHarvestStopInPage).
+ * An action is dispatched at t = 0 and the page changes once, at a chosen
+ * time; the change is in the report when it lands before the harvest stops.
  *
- * Also covers the internal stage timer (fsbMcpStageTimings).
+ * A content-script action that the service worker hands a settle window
+ * (content/messaging.js) makes its own last wait the report's: that wait
+ * lasts at least the window, 450 ms, and the harvest stops as soon as the
+ * action answers. Any other action keeps the report's own wait, which now
+ * runs in the page as the first step of the stop. Before the window, a click
+ * waited 300 ms in the content script and then 300 to 450 ms more in the
+ * report's wait (650 ms on a still page), and a change 600 ms after the click
+ * was still in its report. Now a still page answers in 450 ms, a change up to
+ * 450 ms after the click is in its report, and one at 600 ms is not.
+ *
+ * Also covers the wrapper's injections (wrapWithChangeReport), the content
+ * script's window, and the internal stage timer (fsbMcpStageTimings).
  *
  * Run: node tests/mcp-action-settle.test.js
  */
@@ -25,6 +35,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 const ACTIONS = fs.readFileSync(path.join(ROOT, 'extension/content/actions.js'), 'utf8');
 const DISPATCHER = fs.readFileSync(path.join(ROOT, 'extension/ws/mcp-tool-dispatcher.js'), 'utf8');
+const MESSAGING = fs.readFileSync(path.join(ROOT, 'extension/content/messaging.js'), 'utf8');
 
 function between(source, startMarker, endMarker) {
   const start = source.indexOf(startMarker);
@@ -38,8 +49,7 @@ const PAGE_SOURCE = [
   between(ACTIONS, 'async function waitForPageStability(',
     '\n// =============================================================================\n// END ACTION VERIFICATION UTILITIES'),
   between(DISPATCHER, 'function _fsbHarvestStartInPage(', '\n// Page-context harvest stop'),
-  between(DISPATCHER, 'function _fsbHarvestStopInPage(', '\n// Wait for DOM-stable'),
-  between(DISPATCHER, 'function _fsbWaitStableInPage(', '\n// Resolve the buildChangeReport')
+  between(DISPATCHER, 'function _fsbHarvestStopInPage(', '\n// Wait for DOM-stable')
 ].join('\n');
 
 // A clock whose timers run only when step() is called, in time order.
@@ -143,47 +153,153 @@ function makePage(clock) {
   };
 }
 
-// Today's click: the content script's own wait (content/actions.js click),
-// then the change report's second wait, then the stop. Times are from the
-// click; changeAt is when the page changes, or null for never.
+// ---- the content script's wait ------------------------------------------------------
+
+// One content-script wait: `settleWindow` is the window the service worker
+// sent with the action (none when null), `changes` when the page changes.
+async function contentWait(options, { settleWindow = null, changes = [] } = {}) {
+  const clock = fakeClock();
+  const page = makePage(clock);
+  const from = clock.now;
+  if (settleWindow) page.context.FSB._mcpSettleWindow = { ...settleWindow, consumed: false };
+  for (const at of changes) clock.setTimeout(() => page.mutate(), at);
+  const result = await runUntil(clock, page.run(`waitForPageStability(${JSON.stringify(options)})`));
+  const held = page.context.FSB._mcpSettleWindow;
+  return { endedAt: clock.now - from, result, consumed: !!(held && held.consumed) };
+}
+
+const CLICK_WAIT = { maxWait: 1000, stableTime: 200 };
+
+test('without a settle window a click waits 300 ms on a still page, tagged or not', async () => {
+  for (const options of [CLICK_WAIT, { ...CLICK_WAIT, settle: 'action' }]) {
+    const wait = await contentWait(options);
+    assert.equal(wait.endedAt, 300, JSON.stringify(options));
+    assert.equal(wait.result.stable, true);
+  }
+});
+
+test('in a settle window a click waits out the window, without the network floor', async () => {
+  const wait = await contentWait({ ...CLICK_WAIT, settle: 'action' }, { settleWindow: { minMs: 450 } });
+  assert.equal(wait.endedAt, 450);
+  assert.equal(wait.result.stable, true);
+  assert.equal(wait.consumed, true);
+});
+
+test('a wait without the settle tag leaves the window alone', async () => {
+  const wait = await contentWait(CLICK_WAIT, { settleWindow: { minMs: 450 } });
+  assert.equal(wait.endedAt, 300);
+  assert.equal(wait.consumed, false);
+});
+
+test('a control whose state already holds needs only 100 ms of quiet', async () => {
+  const wait = await contentWait({ ...CLICK_WAIT, settle: 'confirmed' }, { settleWindow: { minMs: 450 } });
+  assert.equal(wait.endedAt, 100);
+  assert.equal(wait.consumed, true);
+});
+
+test('in a settle window the wait still ends after its own quiet time', async () => {
+  // press_enter's wait: 300 ms of quiet after a change at 400 ms.
+  const wait = await contentWait({ maxWait: 2000, stableTime: 300, settle: 'action' },
+    { settleWindow: { minMs: 450 }, changes: [400] });
+  assert.equal(wait.endedAt, 700);
+});
+
+test("a settle window never outlasts the wait's own limit", async () => {
+  const wait = await contentWait({ ...CLICK_WAIT, settle: 'action' }, { settleWindow: { minMs: 5000 } });
+  assert.equal(wait.endedAt, 1000);
+});
+
+// ---- a click and its change report --------------------------------------------------
+
+// A click as it runs now: the harvest starts, the click dispatches at t = 0,
+// its last wait runs in the window the service worker sent, and the harvest
+// stops as soon as the click answers.
 async function clickTimeline(changeAt) {
   const clock = fakeClock();
   const page = makePage(clock);
   const clickedAt = clock.now;
   page.run(`_fsbHarvestStartInPage(null, 'h', Date.now() + 750)`);
+  page.context.FSB._mcpSettleWindow = { minMs: 450, consumed: false };
   if (changeAt !== null) clock.setTimeout(() => page.mutate(), changeAt);
-  await runUntil(clock, page.run('waitForPageStability({ maxWait: 1000, stableTime: 200 })'));
-  const contentDone = clock.now - clickedAt;
-  await runUntil(clock, page.run('_fsbWaitStableInPage()'));
-  const stoppedAt = clock.now - clickedAt;
+  await runUntil(clock, page.run(`waitForPageStability({ maxWait: 1000, stableTime: 200, settle: 'action' })`));
+  const answeredAt = clock.now - clickedAt;
   const stop = page.run(`_fsbHarvestStopInPage('h')`);
-  return { contentDone, stoppedAt, seen: stop.mutation_count > 0 };
+  return { answeredAt, seen: stop.mutation_count > 0 };
 }
 
-test('the content wait of a click lasts 300 ms on a still page: the network floor', async () => {
-  const clock = fakeClock();
-  const page = makePage(clock);
-  const startedAt = clock.now;
-  const result = await runUntil(clock, page.run('waitForPageStability({ maxWait: 1000, stableTime: 200 })'));
-  assert.equal(clock.now - startedAt, 300);
-  assert.equal(result.stable, true);
-});
-
-test('a click on a still page waits twice: the content script, then the change report', async () => {
+test('a click on a still page answers after its window, and its report waits no more', async () => {
   const timeline = await clickTimeline(null);
-  assert.equal(timeline.contentDone, 300);
-  assert.equal(timeline.stoppedAt, 650);
+  assert.equal(timeline.answeredAt, 450);
   assert.equal(timeline.seen, false);
 });
 
-for (const [changeAt, seen] of [[150, true], [400, true], [600, true], [800, false]]) {
+for (const [changeAt, seen] of [[150, true], [400, true], [600, false], [800, false]]) {
   test(`a page change ${changeAt} ms after a click ${seen ? 'is' : 'is not'} in its change report`, async () => {
     const timeline = await clickTimeline(changeAt);
     assert.equal(timeline.seen, seen, JSON.stringify(timeline));
   });
 }
 
-// ---- stage timer ---------------------------------------------------------------------
+// ---- the report's own wait, inside the stop -----------------------------------------
+
+// An action whose answer did not settle the page (press_key has no wait of
+// its own, a navigation answers for a page that went away): the stop first
+// waits for 300 ms of quiet, 450 ms at most, never past the deadline.
+async function stopTimeline(changeAt, { deadlineIn = 500, token = 'h' } = {}) {
+  const clock = fakeClock();
+  const page = makePage(clock);
+  const actedAt = clock.now;
+  page.run(`_fsbHarvestStartInPage(null, 'h', Date.now() + 750)`);
+  if (changeAt !== null) clock.setTimeout(() => page.mutate(), changeAt);
+  const stop = await runUntil(clock,
+    page.run(`_fsbHarvestStopInPage('${token}', { quietMs: 300, capMs: 450, deadline: Date.now() + ${deadlineIn} })`));
+  return { stoppedAt: clock.now - actedAt, stop };
+}
+
+test('the stop waits for 300 ms of quiet first, as the separate wait did', async () => {
+  const still = await stopTimeline(null);
+  assert.equal(still.stoppedAt, 350);
+  assert.equal(still.stop.mutation_count, 0);
+  assert.equal(still.stop.settle_partial, undefined);
+  const changed = await stopTimeline(150);
+  assert.equal(changed.stoppedAt, 450);
+  assert.equal(changed.stop.mutation_count, 1);
+  assert.equal(changed.stop.settle_partial, undefined);
+  const late = await stopTimeline(600);
+  assert.equal(late.stop.mutation_count, 0);
+});
+
+test('the stop never waits past the deadline, and says when the deadline cut it', async () => {
+  // The page ran the stop 100 ms after the service worker asked for it.
+  const cut = await stopTimeline(200, { deadlineIn: 400 });
+  assert.equal(cut.stoppedAt, 400);
+  assert.equal(cut.stop.mutation_count, 1);
+  assert.equal(cut.stop.settle_partial, true);
+  const late = await stopTimeline(null, { deadlineIn: -1 });
+  assert.equal(late.stoppedAt, 0);
+  assert.equal(late.stop.ok, true);
+  assert.equal(late.stop.settle_partial, true);
+});
+
+test('a stop in a document that replaced the harvested one waits, then reports the page', async () => {
+  const replaced = await stopTimeline(null, { token: 'gone' });
+  assert.equal(replaced.stoppedAt, 350);
+  assert.equal(replaced.stop.mutations.length, 0);
+  assert.equal(replaced.stop.afterState.title, 'Form');
+});
+
+test('a stop without settle answers at once', () => {
+  const clock = fakeClock();
+  const page = makePage(clock);
+  page.run(`_fsbHarvestStartInPage(null, 'h', Date.now() + 750)`);
+  page.mutate();
+  const stop = page.run(`_fsbHarvestStopInPage('h')`);
+  assert.equal(typeof stop.then, 'undefined');
+  assert.equal(stop.ok, true);
+  assert.equal(stop.mutation_count, 1);
+});
+
+// ---- the wrapper --------------------------------------------------------------------
 
 function loadDispatcher() {
   global.chrome = {
@@ -195,6 +311,185 @@ function loadDispatcher() {
   delete require.cache[modulePath];
   return require(modulePath);
 }
+
+const PAGE_URL = 'https://example.com/a';
+const STARTED = { ok: true, beforeState: { url: PAGE_URL, title: 'A', inputValues: {} } };
+const STOPPED = { ok: true, mutations: [], afterState: { url: PAGE_URL, title: 'A', inputValues: {} }, settle_ms: 5, mutation_count: 0 };
+const plainPage = (name) => (name === '_fsbHarvestStartInPage' ? STARTED : STOPPED);
+
+// One click through wrapWithChangeReport. page(name, args) answers each
+// injection; the click answers `answer`; urls are the tab's URL at each read.
+async function wrapClick({ answer, page = plainPage, urls = [PAGE_URL] }) {
+  const dispatcher = loadDispatcher();
+  dispatcher._setChangeReportsEnabledForTest(true);
+  const calls = [];
+  let reads = 0;
+  global.chrome.tabs.get = async (id) => ({ id, url: urls[Math.min(reads++, urls.length - 1)] });
+  global.chrome.scripting.executeScript = async (options) => {
+    calls.push({ name: options.func.name, args: options.args });
+    return [{ result: await page(options.func.name, options.args) }];
+  };
+  const settle = { window: null };
+  let windowAtAction;
+  const response = await dispatcher.wrapWithChangeReport({
+    toolName: 'click', tabId: 4, params: { selector: '#go' }, settle,
+    execute: async () => { windowAtAction = settle.window; return answer; }
+  });
+  return { response, calls, windowAtAction };
+}
+
+test('a content action that settled itself costs two injections and no second wait', async () => {
+  const { response, calls, windowAtAction } = await wrapClick({ answer: { success: true, _fsbSettled: true } });
+  assert.deepEqual(windowAtAction, { minMs: 450 });
+  assert.deepEqual(calls.map((call) => call.name), ['_fsbHarvestStartInPage', '_fsbHarvestStopInPage']);
+  assert.equal(calls[1].args.length, 1, 'a plain stop');
+  assert.equal('_fsbSettled' in response, false);
+  assert.ok(response.change_report);
+  assert.equal(response.change_report.partial, undefined);
+});
+
+test('an action that did not settle itself gets the wait inside its stop', async () => {
+  const answers = [
+    { success: true },
+    { success: true, hadEffect: true, navigationTriggered: true },
+    { success: false, outcome: 'unknown', mayHaveExecuted: true, errorCode: 'PAGE_UNRESPONSIVE' },
+    { success: false, outcome: 'failed', mayHaveExecuted: false, error: 'The action was not delivered' }
+  ];
+  for (const answer of answers) {
+    const before = Date.now();
+    const { response, calls } = await wrapClick({ answer });
+    assert.deepEqual(calls.map((call) => call.name), ['_fsbHarvestStartInPage', '_fsbHarvestStopInPage'], JSON.stringify(answer));
+    const settle = calls[1].args[1];
+    assert.equal(settle.quietMs, 300);
+    assert.equal(settle.capMs, 450);
+    assert.ok(settle.deadline >= before + 500 && settle.deadline <= Date.now() + 500);
+    assert.ok(response.change_report);
+  }
+});
+
+test('a settle whose injection failed at once is followed by a plain stop', async () => {
+  const page = (name, args) => (name === '_fsbHarvestStartInPage' ? STARTED : (args.length > 1 ? null : STOPPED));
+  const { response, calls } = await wrapClick({ answer: { success: true }, page });
+  assert.deepEqual(calls.map((call) => call.args.length), [3, 2, 1]);
+  assert.equal(response.change_report.title_changed, false);
+  assert.equal(response.change_report.partial, undefined);
+});
+
+test('a page too slow to settle in time marks the report partial', async () => {
+  const page = (name) => (name === '_fsbHarvestStartInPage' ? STARTED : { ...STOPPED, settle_partial: true });
+  const { response, calls } = await wrapClick({ answer: { success: true }, page });
+  assert.equal(calls.length, 2);
+  assert.equal(response.change_report.partial, true);
+});
+
+test('a page that never answers the stop keeps it no longer than the two old steps did', async () => {
+  const page = (name) => (name === '_fsbHarvestStartInPage' ? STARTED : new Promise(() => {}));
+  const before = Date.now();
+  const { response, calls } = await wrapClick({ answer: { success: true }, page });
+  const took = Date.now() - before;
+  assert.ok(took >= 1200 && took < 2500, `took ${took} ms`);
+  assert.equal(calls.length, 2, 'no second stop behind a hung one');
+  assert.equal(response.change_report.partial, true);
+});
+
+test('no settle window when the harvest could not start', async () => {
+  const page = (name) => (name === '_fsbHarvestStartInPage' ? null : STOPPED);
+  const { response, windowAtAction } = await wrapClick({ answer: { success: true }, page });
+  assert.equal(windowAtAction, null);
+  assert.equal(response.change_report, undefined);
+});
+
+test('a settled action whose tab changed origin skips the stop', async () => {
+  const { response, calls } = await wrapClick({
+    answer: { success: true, _fsbSettled: true },
+    urls: [PAGE_URL, 'https://other.example/b']
+  });
+  assert.deepEqual(calls.map((call) => call.name), ['_fsbHarvestStartInPage']);
+  assert.equal(response.change_report.cross_origin, true);
+  assert.equal('_fsbSettled' in response, false);
+});
+
+// ---- the content script's window ----------------------------------------------------
+
+// content/messaging.js's handler for an action message, with a click tool
+// the test supplies.
+function contentHandler(click) {
+  const source = between(MESSAGING, '  async function executeContentAction(', '\n  function fsbShouldReplaceFinalOverlay')
+    + '\n' + between(MESSAGING, '  async function handleAsyncMessage(',
+      '\n  // ============================================================================\n  // MAIN MESSAGE HANDLER');
+  const noop = () => {};
+  const FSB = {
+    sessionId: null,
+    tools: { click },
+    viewportGlow: { show: noop, dismiss: noop, setState: noop, destroy: noop },
+    actionGlowOverlay: { show: noop, hide: noop, destroy: noop },
+    highlightManager: { hide: noop },
+    progressOverlay: { noteAction: noop },
+    invalidateElementIndexes: noop,
+    querySelectorWithShadow: () => null
+  };
+  const context = vm.createContext({
+    FSB,
+    logger: { logComm: noop, logActionExecution: noop, logTiming: noop, warn: noop, debug: noop, error: noop },
+    document: { activeElement: null },
+    hiddenTabCode: () => null,
+    frameNotFoundNote: () => null,
+    setTimeout,
+    clearTimeout
+  });
+  const handle = vm.runInContext(`${source}\nhandleAsyncMessage`, context);
+  const send = (request) => new Promise((resolve) => { handle(request, resolve); });
+  return { FSB, send };
+}
+
+const clickMessage = (extra) => ({ action: 'executeAction', tool: 'click', params: { selector: '#go' }, ...extra });
+
+test('the content script opens a window only for an MCP action that brought one', async () => {
+  let seen;
+  const { FSB, send } = contentHandler(async () => { seen = FSB._mcpSettleWindow; return { success: true }; });
+  await send(clickMessage({ source: 'mcp-manual', settleWindow: { minMs: 450 } }));
+  assert.equal(seen.minMs, 450);
+  assert.equal(FSB._mcpSettleWindow, null, 'closed once the action answered');
+  for (const extra of [{ source: 'mcp-manual' }, { settleWindow: { minMs: 450 } }, { source: 'mcp-manual', settleWindow: {} }]) {
+    await send(clickMessage(extra));
+    assert.ok(!seen, JSON.stringify(extra));
+  }
+});
+
+test("the answer says _fsbSettled only when the action's wait used the window", async () => {
+  let consume = true;
+  const { FSB, send } = contentHandler(async () => {
+    if (consume) FSB._mcpSettleWindow.consumed = true;
+    return { success: true, clicked: '#go' };
+  });
+  const used = await send(clickMessage({ source: 'mcp-manual', settleWindow: { minMs: 450 } }));
+  assert.equal(used._fsbSettled, true);
+  assert.equal(used.clicked, '#go');
+  consume = false;
+  const unused = await send(clickMessage({ source: 'mcp-manual', settleWindow: { minMs: 450 } }));
+  assert.equal('_fsbSettled' in unused, false);
+});
+
+test('an action that arrives while another holds the window runs without one', async () => {
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const windows = [];
+  const { FSB, send } = contentHandler(async (params) => {
+    windows.push(FSB._mcpSettleWindow);
+    if (params.first) await held;
+    return { success: true };
+  });
+  const first = send({ ...clickMessage({ source: 'mcp-manual', settleWindow: { minMs: 450 } }), params: { selector: '#go', first: true } });
+  await flush();
+  const second = await send(clickMessage({ source: 'mcp-manual', settleWindow: { minMs: 450 } }));
+  assert.equal(windows[1], windows[0], 'the second action found the first window, not one of its own');
+  assert.equal('_fsbSettled' in second, false);
+  release();
+  await first;
+  assert.equal(FSB._mcpSettleWindow, null);
+});
+
+// ---- stage timer --------------------------------------------------------------------
 
 test('the stage timer keeps names and milliseconds only, for the last 200 entries', () => {
   loadDispatcher();
@@ -218,21 +513,13 @@ test('the stage timer keeps names and milliseconds only, for the last 200 entrie
 });
 
 test('a change-reported action records its stages', async () => {
-  const dispatcher = loadDispatcher();
-  dispatcher._setChangeReportsEnabledForTest(true);
-  global.chrome.scripting.executeScript = async (options) => {
-    if (options.func.name === '_fsbHarvestStartInPage') return [{ result: { ok: true, beforeState: { url: 'https://example.com/' } } }];
-    if (options.func.name === '_fsbHarvestStopInPage') return [{ result: { ok: true, mutations: [], afterState: { url: 'https://example.com/' }, settle_ms: 1 } }];
-    return [{ result: true }];
-  };
-  globalThis.fsbMcpStageTimings.clear();
-  const response = await dispatcher.wrapWithChangeReport({
-    toolName: 'click', tabId: 4, params: { selector: '#go' }, execute: async () => ({ success: true })
-  });
+  // wrapClick loads the dispatcher afresh, with an empty timer.
+  const { response } = await wrapClick({ answer: { success: true, _fsbSettled: true } });
   assert.ok(response.change_report);
   const [entry] = globalThis.fsbMcpStageTimings.recent(1);
   assert.equal(entry.kind, 'action');
   assert.equal(entry.name, 'click');
+  assert.equal(entry.settled, true);
   for (const stage of ['tabUrl', 'harvestStart', 'execute', 'settle', 'stop', 'report', 'total']) {
     assert.equal(typeof entry.stages[stage], 'number', stage);
   }

@@ -1289,15 +1289,39 @@ function detectActionOutcome(preState, postState, actionResult = {}) {
  * @param {number} options.maxWait - Maximum wait time in ms (default: 5000)
  * @param {number} options.stableTime - DOM must be stable for this long in ms (default: 500)
  * @param {number} options.networkQuietTime - No network activity for this long in ms (default: 300)
+ * @param {string} [options.settle] - 'action' or 'confirmed' on the last wait
+ *   after an MCP action (see below); ignored when no settle window is open
  * @returns {Promise<Object>} Stability info { stable, timedOut, domStableFor, networkQuietFor, pendingRequests, waitTime }
  */
 async function waitForPageStability(options = {}) {
-  const {
+  let {
     maxWait = 5000,
     stableTime = 500,
     networkQuietTime = 300,
     uiReadySelector = null  // CSS selector -- if this element is enabled/visible, proceed even with pending network
   } = options;
+
+  // An MCP action's change report waits for the page to settle after the
+  // action. When the service worker sent the action a settle window
+  // (content/messaging.js keeps it on FSB._mcpSettleWindow), the action's
+  // last wait, tagged with `settle`, stands for that wait, and the report is
+  // taken as soon as the action answers (ws/mcp-tool-dispatcher.js
+  // wrapWithChangeReport). 'action' lasts at least the window, so a change
+  // that lands that long after the action is still seen. 'confirmed', for a
+  // control whose new state already holds, needs only 100 ms of quiet.
+  // Neither waits on the network clock: this script's world never sees the
+  // page's own requests, so that clock only adds a fixed floor.
+  let minWait = 0;
+  const settleWindow = options.settle && typeof FSB !== 'undefined' && FSB ? FSB._mcpSettleWindow : null;
+  if (settleWindow && typeof settleWindow === 'object') {
+    settleWindow.consumed = true;
+    networkQuietTime = 0;
+    if (options.settle === 'confirmed') {
+      stableTime = Math.min(stableTime, 100);
+    } else {
+      minWait = Math.min(Math.max(0, Number(settleWindow.minMs) || 0), maxWait);
+    }
+  }
 
   const startTime = Date.now();
   let lastDOMChange = Date.now();
@@ -1385,11 +1409,12 @@ async function waitForPageStability(options = {}) {
         // Check if both DOM and network are stable
         const isDOMStable = domStableFor >= stableTime;
         const isNetworkQuiet = networkQuietFor >= networkQuietTime && pendingRequestCount === 0;
-        const isStable = isDOMStable && isNetworkQuiet;
+        const windowOpen = totalTime < minWait;
+        const isStable = isDOMStable && isNetworkQuiet && !windowOpen;
         const hasTimedOut = totalTime >= maxWait;
 
         // UI-ready override: if the target element is interactable, proceed even if network isn't quiet
-        if (uiReadySelector && isDOMStable && !isStable) {
+        if (uiReadySelector && isDOMStable && !isStable && !windowOpen) {
           try {
             const readyEl = document.querySelector(uiReadySelector);
             if (readyEl) {
@@ -2406,14 +2431,14 @@ const tools = {
   // Scroll to top of page
   scrollToTop: async () => {
     window.scrollTo(0, 0);
-    await waitForStability('scroll');
+    await waitForStability('scroll', { settle: 'action' });
     return { success: true, scrollY: 0, atTop: true };
   },
 
   // Scroll to bottom of page
   scrollToBottom: async () => {
     window.scrollTo(0, document.body.scrollHeight);
-    await waitForStability('scroll');
+    await waitForStability('scroll', { settle: 'action' });
     return { success: true, scrollY: window.scrollY, atBottom: true };
   },
 
@@ -2428,7 +2453,7 @@ const tools = {
       behavior: typeof FSB.scrollBehavior === 'function' ? FSB.scrollBehavior() : 'smooth',
       block: position === 'center' ? 'center' : 'start'
     });
-    await waitForStability('scroll');
+    await waitForStability('scroll', { settle: 'action' });
     const rect = element.getBoundingClientRect();
     const inViewport = rect.top >= 0 && rect.bottom <= window.innerHeight;
     return { success: true, scrollY: window.scrollY, elementInViewport: inViewport };
@@ -2581,7 +2606,7 @@ const tools = {
             }
             clickDispatched = true;
             element.click();
-            await waitForPageStability({ maxWait: 1000, stableTime: 200 });
+            await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: 'action' });
             return {
               success: true,
               clicked: params.selector,
@@ -2703,7 +2728,7 @@ const tools = {
       element.dispatchEvent(new MouseEvent('click', mouseEventInit));
 
       // VERIFY-04: Wait for page stability (REPLACE fixed 300ms with dynamic stability detection)
-      await waitForPageStability({ maxWait: 1000, stableTime: 200 });
+      await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: 'action' });
 
       // VERIFY-04: Capture post-state and verify using SHARED utilities
       const postState = captureActionState(element, 'click');
@@ -3614,7 +3639,7 @@ const tools = {
       }
 
       // Wait for page stability before capturing post-state
-      await waitForPageStability({ maxWait: 1000, stableTime: 200 });
+      await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: 'action' });
 
       // Capture post-state for verification
       const postState = captureActionState(element, 'type');
@@ -3898,7 +3923,7 @@ const tools = {
         try {
           element.focus();
           enter = await sendEnterKey(element);
-          if (!enter.unknown) await waitForPageStability({ maxWait: 2000, stableTime: 300 });
+          if (!enter.unknown) await waitForPageStability({ maxWait: 2000, stableTime: 300, settle: 'action' });
         } finally {
           document.removeEventListener('submit', noteSubmit, true);
         }
@@ -5043,7 +5068,7 @@ const tools = {
         else if (params.text !== undefined) { const option = Array.from(element.options).find(opt => opt.text === params.text); if (option) { option.selected = true; } }
 
         element.dispatchEvent(new Event('change', { bubbles: true }));
-        await waitForPageStability({ maxWait: 1000, stableTime: 200 });
+        await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: 'action' });
 
         const postState = captureActionState(element, 'selectOption');
         const verification = verifyActionEffect(preState, postState, 'selectOption');
@@ -5100,7 +5125,7 @@ const tools = {
         const preState = captureActionState(element, 'toggleCheckbox');
         if (params.checked !== undefined) { element.checked = params.checked; } else { element.checked = !element.checked; }
         element.dispatchEvent(new Event('change', { bubbles: true }));
-        await waitForPageStability({ maxWait: 1000, stableTime: 200 });
+        await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: 'action' });
 
         const postState = captureActionState(element, 'toggleCheckbox');
         const verification = verifyActionEffect(preState, postState, 'toggleCheckbox');
@@ -5730,7 +5755,7 @@ const tools = {
       }));
 
       // Wait for the dropzone to process the file
-      await waitForStability('dropfile');
+      await waitForStability('dropfile', { settle: 'action' });
 
       // Check for success indicators: file name appearing in DOM, progress bar, upload status
       const dropzoneText = element.textContent || element.innerText || '';

@@ -1096,6 +1096,16 @@
         case 'executeAction':
           const { tool, params, visualContext, source } = request;
           const isManualMCP = source === 'mcp-manual';
+          // The service worker can hand an MCP action the wait its change
+          // report would add after it (ws/mcp-tool-dispatcher.js
+          // wrapWithChangeReport). The action's last wait then stands for
+          // that one (actions.js waitForPageStability, option settle), and
+          // the answer says so with _fsbSettled. One window at a time: an
+          // action that arrives while another holds one runs without.
+          const settleWindow = isManualMCP && request.settleWindow && !FSB._mcpSettleWindow
+            && Number.isFinite(request.settleWindow.minMs)
+            ? { minMs: Math.min(Math.max(0, request.settleWindow.minMs), 2000), consumed: false }
+            : null;
           const SENSITIVE_TOOLS = new Set([
             'fillCredentialFields',
             'fillPaymentFields',
@@ -1217,9 +1227,11 @@
               // The status pill stays open while the action runs and folds a
               // little after it ends.
               try { FSB.progressOverlay.noteAction(true); } catch (e) { /* non-blocking */ }
+              if (settleWindow) FSB._mcpSettleWindow = settleWindow;
               try {
                 result = await executeContentAction(tool, params);
               } finally {
+                if (settleWindow && FSB._mcpSettleWindow === settleWindow) FSB._mcpSettleWindow = null;
                 try { FSB.progressOverlay.noteAction(false); } catch (e) { /* non-blocking */ }
               }
               logger.logTiming(FSB.sessionId, 'ACTION', tool, Date.now() - execStart, { success: result?.success });
@@ -1251,6 +1263,7 @@
                   ...result,
                   ...hiddenTabCode(result),
                   ...frameNotFoundNote(result),
+                  ...(settleWindow && settleWindow.consumed ? { _fsbSettled: true } : {}),
                   tool: tool,
                   executionTime: Date.now() - startTime
                 });

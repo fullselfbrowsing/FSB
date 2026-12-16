@@ -2676,6 +2676,10 @@ class MCPBridgeClient {
     // The wrapper short-circuits to executeFn() when either gate is off, so
     // adding this wrap is zero-overhead for read tools / opt-out tools / when
     // fsbChangeReportsEnabled is false.
+    // Once its harvest runs, the wrapper puts a settle window here, and a
+    // content-script action carries it: the action's own last wait then
+    // stands for the report's (content/messaging.js).
+    const settle = { window: null };
     const routeAction = async () => {
       if (toolDef && toolDef._route === 'background') {
         return this._handleExecuteBackground(tab, payload, toolDef, routeParams);
@@ -2698,6 +2702,7 @@ class MCPBridgeClient {
         tool: payload.tool,
         params,
         source: 'mcp-manual',
+        ...(settle.window ? { settleWindow: settle.window } : {}),
       };
       const send = () => this._sendToContentScript(tabId, message);
       // An action that navigates closes its connection before it can answer;
@@ -2766,7 +2771,8 @@ class MCPBridgeClient {
         toolName: payload.tool,
         tabId,
         params,
-        execute: executeFn
+        execute: executeFn,
+        settle
       });
     } else {
       actionResult = await executeFn();

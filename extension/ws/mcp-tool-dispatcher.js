@@ -4752,6 +4752,10 @@ if (typeof globalThis !== 'undefined') {
 
 const _CHANGE_REPORT_SAFETY_NET_MS = 500;
 const _PAGE_INJECTION_TIMEOUT_MS = 750;
+// A content-script action handed this settle window waits at least this long
+// after it acts (content/actions.js waitForPageStability, option settle), so
+// a change that lands that long after the action is in its report.
+const _CHANGE_REPORT_SETTLE_WINDOW_MS = 450;
 let _changeReportSeq = 0;
 
 // Page-context harvest start: captures beforeState and starts a scoped
@@ -4880,7 +4884,11 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
 
 // Page-context harvest stop: serializes mutation records, captures afterState,
 // disconnects the observer, returns plain-data shape buildChangeReport accepts.
-function _fsbHarvestStopInPage(token) {
+// With `settle` ({ quietMs, capMs, deadline }) the page first gets time to go
+// quiet: no mutation under its body for quietMs, capMs at most, and never past
+// `deadline` (a Date.now() time the service worker set). settle_partial marks
+// a wait the deadline cut short. Without `settle` it answers at once.
+function _fsbHarvestStopInPage(token, settle) {
   try {
     function getClassName(el) {
       if (!el) return '';
@@ -4989,66 +4997,84 @@ function _fsbHarvestStopInPage(token) {
         get className() { return this._className; }
       };
     }
-    const handles = window.__fsbChangeReportHandles || {};
-    const handle = handles[token];
-    if (!handle) return { ok: true, mutations: [], afterState: captureState(), settle_ms: 0 };
-    delete handles[token];
-    clearTimeout(handle.expiry);
-    if (handle.observer && typeof handle.observer.disconnect === 'function') {
-      try { handle.observer.disconnect(); } catch (_) { /* idempotent */ }
+    function stopNow() {
+      const handles = window.__fsbChangeReportHandles || {};
+      const handle = handles[token];
+      if (!handle) return { ok: true, mutations: [], afterState: captureState(), settle_ms: 0 };
+      delete handles[token];
+      clearTimeout(handle.expiry);
+      if (handle.observer && typeof handle.observer.disconnect === 'function') {
+        try { handle.observer.disconnect(); } catch (_) { /* idempotent */ }
+      }
+      const settle_ms = Date.now() - (handle.startedAt || Date.now());
+      const serialized = [];
+      for (let i = 0; i < handle.mutations.length; i++) {
+        const rec = handle.mutations[i];
+        const added = [];
+        if (rec.addedNodes) for (let j = 0; j < rec.addedNodes.length; j++) added.push(serializeNode(rec.addedNodes[j]));
+        const removed = [];
+        if (rec.removedNodes) for (let j = 0; j < rec.removedNodes.length; j++) removed.push(serializeNode(rec.removedNodes[j]));
+        // Pages mirror what is typed into attributes (React keeps a
+        // controlled input's value attribute in step), so on a secret field
+        // only structural attributes keep their earlier value.
+        const keepsOldValue = rec.type !== 'attributes' || !isSecretInput(rec.target)
+          || /^(id|class|type|name|disabled|readonly|required|role|aria-[a-z-]+)$/.test(rec.attributeName || '');
+        serialized.push({
+          type: rec.type,
+          attributeName: rec.attributeName || null,
+          oldValue: rec.oldValue == null ? null : (keepsOldValue || rec.oldValue === '' ? String(rec.oldValue) : '[hidden]'),
+          target: serializeNode(rec.target),
+          addedNodes: added,
+          removedNodes: removed
+        });
+      }
+      const afterState = captureState();
+      return { ok: true, mutations: serialized, afterState, settle_ms, mutation_count: handle.mutationCount };
     }
-    const settle_ms = Date.now() - (handle.startedAt || Date.now());
-    const serialized = [];
-    for (let i = 0; i < handle.mutations.length; i++) {
-      const rec = handle.mutations[i];
-      const added = [];
-      if (rec.addedNodes) for (let j = 0; j < rec.addedNodes.length; j++) added.push(serializeNode(rec.addedNodes[j]));
-      const removed = [];
-      if (rec.removedNodes) for (let j = 0; j < rec.removedNodes.length; j++) removed.push(serializeNode(rec.removedNodes[j]));
-      // Pages mirror what is typed into attributes (React keeps a
-      // controlled input's value attribute in step), so on a secret field
-      // only structural attributes keep their earlier value.
-      const keepsOldValue = rec.type !== 'attributes' || !isSecretInput(rec.target)
-        || /^(id|class|type|name|disabled|readonly|required|role|aria-[a-z-]+)$/.test(rec.attributeName || '');
-      serialized.push({
-        type: rec.type,
-        attributeName: rec.attributeName || null,
-        oldValue: rec.oldValue == null ? null : (keepsOldValue || rec.oldValue === '' ? String(rec.oldValue) : '[hidden]'),
-        target: serializeNode(rec.target),
-        addedNodes: added,
-        removedNodes: removed
-      });
-    }
-    const afterState = captureState();
-    return { ok: true, mutations: serialized, afterState, settle_ms, mutation_count: handle.mutationCount };
+    if (!settle || typeof settle !== 'object') return stopNow();
+    const finish = (cut) => {
+      let result;
+      try { result = stopNow(); } catch (e) { result = { ok: false, error: String(e && e.message || e) }; }
+      if (cut) result.settle_partial = true;
+      return result;
+    };
+    const deadline = typeof settle.deadline === 'number' ? settle.deadline : Infinity;
+    const capAt = Date.now() + (settle.capMs || 0);
+    // The service worker has stopped waiting: stop at once.
+    if (Date.now() >= deadline) return finish(true);
+    const target = document.body || document.documentElement;
+    if (!target || typeof MutationObserver === 'undefined') return finish(false);
+    return new Promise((resolve) => {
+      let lastTick = Date.now();
+      let ended = false;
+      let observer = null;
+      let interval = null;
+      let timer = null;
+      const end = (cut) => {
+        if (ended) return;
+        ended = true;
+        try { if (observer) observer.disconnect(); } catch (_) { /* idempotent */ }
+        clearInterval(interval);
+        clearTimeout(timer);
+        resolve(finish(cut));
+      };
+      try {
+        observer = new MutationObserver(() => { lastTick = Date.now(); });
+        observer.observe(target, { subtree: true, childList: true, attributes: true });
+      } catch (_) { end(false); return; }
+      interval = setInterval(() => { if (Date.now() - lastTick > (settle.quietMs || 0)) end(false); }, 50);
+      timer = setTimeout(() => end(deadline < capAt), Math.max(0, Math.min(capAt, deadline) - Date.now()));
+    });
   } catch (e) {
     return { ok: false, error: String(e && e.message || e) };
   }
 }
 
-// Wait for DOM-stable in the page (no mutations for 300ms). Best-effort; the
-// safety net in the SW caller caps total wait at 500ms.
-function _fsbWaitStableInPage() {
-  try {
-    return new Promise((resolve) => {
-      let lastTick = Date.now();
-      const target = document.body || document.documentElement;
-      if (!target || typeof MutationObserver === 'undefined') return resolve(true);
-      const obs = new MutationObserver(() => { lastTick = Date.now(); });
-      obs.observe(target, { subtree: true, childList: true, attributes: true });
-      const interval = setInterval(() => {
-        if (Date.now() - lastTick > 300) {
-          obs.disconnect();
-          clearInterval(interval);
-          resolve(true);
-        }
-      }, 50);
-      // Hard cap at 450ms (under 500ms safety net) so SW-side race resolves
-      // cleanly without leaking the interval.
-      setTimeout(() => { try { obs.disconnect(); clearInterval(interval); resolve(true); } catch (_) {} }, 450);
-    });
-  } catch (_) { return Promise.resolve(true); }
-}
+// Wait for DOM-stable before the stop when the action's own last wait did not
+// stand for it: no mutation under the body for 300 ms, 450 ms at most, the
+// wait every change report had before content-script actions could carry a
+// settle window. The service worker's 500 ms safety net bounds it as well.
+const _CHANGE_REPORT_SETTLE = Object.freeze({ quietMs: 300, capMs: 450 });
 
 // Resolve the buildChangeReport / applyChangeReportSizeCap exports. In SW
 // context they live on globalThis (importScripts'd). In Node tests they
@@ -5087,7 +5113,7 @@ function _resolveTargetSelector(params) {
 // The harvest runs in the content scripts' isolated world, where it can ask
 // their check of which fields read as hidden (isSecretInput in the harvest
 // functions above); page scripts cannot reach its handles there either. A MutationObserver there sees every change to the page's DOM.
-async function _injectFn(tabId, func, args) {
+async function _injectFn(tabId, func, args, timeoutMs) {
   if (typeof chrome === 'undefined' || !chrome.scripting || typeof chrome.scripting.executeScript !== 'function') {
     return null;
   }
@@ -5098,9 +5124,10 @@ async function _injectFn(tabId, func, args) {
       func,
       args: args || []
     });
+    const limit = Number.isFinite(timeoutMs) ? timeoutMs : _PAGE_INJECTION_TIMEOUT_MS;
     const results = await Promise.race([
       injection,
-      new Promise((_, reject) => setTimeout(() => reject(new Error('Page injection timed out')), _PAGE_INJECTION_TIMEOUT_MS))
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Page injection timed out')), limit))
     ]);
     return results && results[0] ? results[0].result : null;
   } catch (_) {
@@ -5148,6 +5175,9 @@ function _originOf(url) {
  * @param {number|null} ctx.tabId
  * @param {Object} ctx.params
  * @param {Function} ctx.execute - async () => response  (the actual tool dispatch)
+ * @param {Object} [ctx.settle] - { window }: once the harvest runs, the window
+ *   a content-script action may carry; its answer then says _fsbSettled when
+ *   its own last wait stood for the report's
  * @returns {Promise<Object>} response, possibly with .change_report attached
  */
 async function wrapWithChangeReport(ctx) {
@@ -5191,6 +5221,9 @@ async function wrapWithChangeReport(ctx) {
   // A start that timed out can still run once the page is idle. Queue its
   // stop behind it so that observer is torn down as soon as it exists.
   if (!startedHarvest) _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken]);
+  // A content-script action carries this window (ws/mcp-bridge-client.js).
+  const settleRef = ctx && ctx.settle && typeof ctx.settle === 'object' ? ctx.settle : null;
+  if (startedHarvest && settleRef) settleRef.window = { minMs: _CHANGE_REPORT_SETTLE_WINDOW_MS };
   clock.lap('harvestStart');
 
   let response;
@@ -5201,6 +5234,10 @@ async function wrapWithChangeReport(ctx) {
     response = { success: false, error: err && err.message ? err.message : String(err) };
   }
   clock.lap('execute');
+  // The action's own last wait stood for the settle below. The mark is
+  // internal and never leaves this wrapper.
+  const settled = !!(response && typeof response === 'object' && response._fsbSettled === true);
+  if (settled) delete response._fsbSettled;
 
   // The action opened a dialog: report it and leave the page alone. A started
   // harvest stops once the dialog is answered.
@@ -5217,28 +5254,36 @@ async function wrapWithChangeReport(ctx) {
     return response;
   }
 
-  // Race waitStable vs 500ms safety net. partial:true on safety hit.
+  // The page settles before the stop: in the action's own last wait when it
+  // stood for this one, else in the page as the stop's first step (one
+  // injection), cut off by the 500 ms safety net. partial:true when the page
+  // was too slow to settle and stop within it.
   let partial = false;
-  try {
-    const stableP = _injectFn(tabId, _fsbWaitStableInPage, []);
-    const safetyP = new Promise((resolve) => setTimeout(() => resolve('safety'), _CHANGE_REPORT_SAFETY_NET_MS));
-    const winner = await Promise.race([stableP, safetyP]);
-    partial = (winner === 'safety');
-  } catch (_) { partial = true; }
-  clock.lap('settle');
-
   let reportCrossOrigin = false;
   try {
+    const settleFrom = Date.now();
+    let stop = null;
+    if (!settled) {
+      stop = await _injectFn(tabId, _fsbHarvestStopInPage,
+        [harvestToken, { ..._CHANGE_REPORT_SETTLE, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }],
+        _CHANGE_REPORT_SAFETY_NET_MS + _PAGE_INJECTION_TIMEOUT_MS);
+    }
+    const settledIn = Date.now() - settleFrom;
+    clock.lap('settle');
+
     const afterUrl = await _safeGetTabUrl(tabId);
     const beforeOrigin = _originOf(beforeUrl);
     const afterOrigin = _originOf(afterUrl);
     const crossOrigin = !!(beforeOrigin && afterOrigin && beforeOrigin !== afterOrigin);
     reportCrossOrigin = crossOrigin;
 
-    let stop = null;
-    if (!crossOrigin) {
+    // The stop itself, after the action's own wait, or after a settle whose
+    // injection failed at once (a document being replaced), as it once
+    // followed the separate wait. Never on the far side of an origin change.
+    if (!crossOrigin && !stop && (settled || settledIn < _CHANGE_REPORT_SAFETY_NET_MS)) {
       stop = await _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken]);
     }
+    partial = stop ? stop.settle_partial === true : Date.now() - settleFrom >= _CHANGE_REPORT_SAFETY_NET_MS;
     clock.lap('stop');
 
     const builders = _resolveChangeReportBuilders();
@@ -5287,7 +5332,7 @@ async function wrapWithChangeReport(ctx) {
     } catch (_) { /* logging never throws */ }
   }
 
-  finishTiming({ partial, crossOrigin: reportCrossOrigin });
+  finishTiming({ partial, crossOrigin: reportCrossOrigin, settled });
   return response;
 }
 
