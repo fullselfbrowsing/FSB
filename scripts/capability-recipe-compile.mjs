@@ -100,6 +100,21 @@ const dashboardFixtures = new Map([
     document: { bootstrap: { atok: 'fixture-cloudflare-atok' } },
     headers: { Accept: 'application/json', 'x-atok': 'fixture-cloudflare-atok' }
   }],
+  ['ynab', {
+    origin: 'https://app.ynab.com',
+    page: '/01234567-89ab-cdef-0123-456789abcdef/budget',
+    endpoint: '/api/v2/user',
+    accept: 'text/html,application/xhtml+xml,application/json',
+    html: '<meta name="session-token" content="fixture-ynab-session"><script>YNAB_APP_VERSION = "1.2.3"</script>',
+    headers: {
+      Accept: 'application/json, text/javascript, */*; q=0.01',
+      'X-Session-Token': 'fixture-ynab-session',
+      'X-YNAB-Device-Id': '00000000-0000-4000-8000-000000000001',
+      'X-YNAB-Device-OS': 'web',
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-YNAB-Device-App-Version': '1.2.3'
+    }
+  }],
   ['tumblr', {
     origin: 'https://www.tumblr.com',
     page: '/dashboard',
@@ -211,7 +226,8 @@ async function probeRequest(handler, args, origin, sessionContext, { contextUrl,
       requests.push(spec);
       if (dashboard && requests.length === 1) {
         const attributes = dashboard.scriptId ? ' id="' + dashboard.scriptId + '"' : '';
-        return { success: true, status: 200, text: '<script' + attributes + '>' + JSON.stringify(dashboard.document) + '</script>' };
+        const text = dashboard.html || '<script' + attributes + '>' + JSON.stringify(dashboard.document) + '</script>';
+        return { success: true, status: 200, text };
       }
       if (atlasContextFixtures.has(sessionContext) && requests.length === 1) {
         return { success: true, status: 200, text: atlasContextFixture };
@@ -242,6 +258,7 @@ async function probeRequest(handler, args, origin, sessionContext, { contextUrl,
         || bootstrap.method !== 'GET' || bootstrap.authStrategy !== 'same-origin-cookie' || bootstrap.body != null
         || bootstrap.followRedirects || bootstrap.csrfSource || bootstrap.authSource || bootstrap._authNeed
         || !isDeepStrictEqual(bootstrap.headers, { Accept: dashboard.accept })
+        || (dashboard.endpoint && api?.url !== origin + dashboard.endpoint)
         || !isDeepStrictEqual(api.headers, dashboard.headers)) {
       reject('dashboard-request-parity');
     }
@@ -338,7 +355,8 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       reject('unsupported-lucid-contract');
     }
     const dashboard = dashboardFixtures.get(dashboardRead);
-    if (dashboardRead && (sessionContext || !dashboard || dashboard.origin !== origin || !slug.startsWith(dashboardRead + '.'))) {
+    if (dashboardRead && (sessionContext || !dashboard || dashboard.origin !== origin || !slug.startsWith(dashboardRead + '.')
+        || (dashboardRead === 'ynab' && slug !== 'ynab.get_current_user'))) {
       reject('unsupported-dashboard-read');
     }
     const storage = storageRead && Object.hasOwn(storageReadTransports, storageRead) && storageReadTransports[storageRead];

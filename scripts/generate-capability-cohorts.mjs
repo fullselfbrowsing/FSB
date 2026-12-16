@@ -1269,6 +1269,21 @@ export function todoistCohortCases() {
   });
 }
 
+export function ynabCohortCase() {
+  const slug = 'ynab.get_current_user';
+  const handler = require('../catalog/handlers/ynab.js')[slug];
+  return {
+    slug, handler,
+    options: {
+      dashboardRead: 'ynab',
+      responseShape: isObject,
+      extract: '{user: ' + fieldMap({ id: textField, first_name: textField, email: textField }) + '}'
+    },
+    payloads: [{ id: 'fixture-user', first_name: 'Fixture', email: 'fixture@example.test', internal: 'unreturned' },
+      { id: 'fixture-user' }, {}]
+  };
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1280,7 +1295,8 @@ async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
   const requests = [
     ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
-    ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases()
+    ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases(),
+    ynabCohortCase()
   ];
   const graphql = [
     ...coinbaseCohortCases(), ...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases()

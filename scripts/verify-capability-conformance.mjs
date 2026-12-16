@@ -79,10 +79,14 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       failures.push(slug + ': read differs from the reviewed decoder');
     }
     const tumblrRead = recipe.dashboardRead === 'tumblr';
+    const ynabRead = recipe.dashboardRead === 'ynab';
     const dashboardEvidence = tumblrRead
       ? reviewedException && recipe.origin === 'https://www.tumblr.com' && recipe.endpoint.startsWith('/api/v2/')
+      : ynabRead ? reviewedException && recipe.origin === 'https://app.ynab.com' && slug === 'ynab.get_current_user'
+        && recipe.endpoint === '/api/v2/user' && Object.keys(recipe.request?.query || {}).length === 0
       : pinnedSpec;
-    const dashboardAccept = tumblrRead ? 'application/json;format=camelcase' : 'application/json';
+    const dashboardAccept = ynabRead ? 'application/json, text/javascript, */*; q=0.01'
+      : tumblrRead ? 'application/json;format=camelcase' : 'application/json';
     if (recipe.dashboardRead !== contract.dashboardRead || (recipe.dashboardRead
       && (!dashboardEvidence || !slug.startsWith(recipe.dashboardRead + '.') || recipe.method !== 'GET'
         || recipe.authStrategy !== 'same-origin-cookie' || !recipe.responseShape

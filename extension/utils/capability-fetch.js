@@ -136,6 +136,7 @@
       var linearWebRead = spec && spec.schemaVersion === 3 && spec.linearWebRead === true;
       var dashboardRead = spec && spec.dashboardRead;
       var pinterestRead = spec && spec.pinterestRead === true;
+      var ynabRead = dashboardRead === 'ynab';
 
       async function readBody(response, maxBytes) {
         var text = '';
@@ -183,6 +184,7 @@
       }
 
       function dashboardQuery(path) {
+        if (ynabRead) { return path === '/api/v2/user' ? [] : null; }
         if (dashboardRead === 'tumblr') {
           var userQueries = {
             '/api/v2/user/info': [],
@@ -257,13 +259,15 @@
       async function dashboardHeaders(headers, requestUrl) {
         var stripe = dashboardRead === 'stripe';
         var tumblr = dashboardRead === 'tumblr';
-        var origin = tumblr ? 'https://www.tumblr.com' : stripe ? 'https://dashboard.stripe.com' : 'https://dash.cloudflare.com';
-        var accept = tumblr ? 'application/json;format=camelcase' : 'application/json';
+        var origin = ynabRead ? 'https://app.ynab.com'
+          : tumblr ? 'https://www.tumblr.com' : stripe ? 'https://dashboard.stripe.com' : 'https://dash.cloudflare.com';
+        var accept = ynabRead ? 'application/json, text/javascript, */*; q=0.01'
+          : tumblr ? 'application/json;format=camelcase' : 'application/json';
         var page = dashboardUrl(location.href);
         var target = new URL(requestUrl);
         var account = stripe && /^\/(acct_[A-Za-z0-9]+)(?:\/|$)/.exec(page.pathname);
         var query = dashboardQuery(target.pathname);
-        if ((!stripe && !tumblr && dashboardRead !== 'cloudflare') || spec.schemaVersion !== 3 || spec.method !== 'GET'
+        if ((!stripe && !tumblr && !ynabRead && dashboardRead !== 'cloudflare') || spec.schemaVersion !== 3 || spec.method !== 'GET'
             || spec.origin !== origin || page.origin !== origin || target.origin !== origin
             || page.href !== dashboardUrl(spec.dashboardPageUrl).href || target.username || target.password || target.hash
             || spec.authStrategy !== 'same-origin-cookie' || (spec.credentials && spec.credentials !== 'include')
@@ -271,20 +275,23 @@
             || Object.keys(headers).length !== 1 || headers.Accept !== accept
             || !query || Array.from(target.searchParams.keys()).some(function (name) {
               return !query.includes(name) || target.searchParams.getAll(name).length !== 1;
-            }) || (stripe ? !account : /^\/api(?:\/|$)/.test(page.pathname))) {
+            }) || (stripe ? !account : /^\/api(?:\/|$)/.test(page.pathname))
+            || (ynabRead && (!Number.isSafeInteger(spec.dashboardTabId) || spec.dashboardTabId < 0 || page.search
+              || !/^\/(?:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}(?:\/[a-z0-9_-]+)*\/?)?$/i.test(page.pathname)))) {
           return { failure: { error: 'dashboard-context-mismatch', failureKind: 'origin' } };
         }
 
         var bootstrap = await fetch(page.href, {
           method: 'GET', mode: 'same-origin', credentials: 'include', redirect: 'manual',
-          headers: { Accept: stripe || tumblr ? 'text/html,application/json' : 'text/html' }, signal: controller.signal
+          headers: { Accept: ynabRead ? 'text/html,application/xhtml+xml,application/json'
+            : stripe || tumblr ? 'text/html,application/json' : 'text/html' }, signal: controller.signal
         });
         var redirected = isRedirect(bootstrap);
         if (redirected || !bootstrap.ok || bootstrap.url !== page.href) {
           if (bootstrap.body) { bootstrap.body.cancel().catch(function () {}); }
           var retryAfter = bootstrap.headers && bootstrap.headers.get('retry-after');
           var failure = { status: bootstrap.status, redirected: redirected || bootstrap.url !== page.href, json: null, text: null };
-          if (retryAfter && retryAfter.length <= 128 && (!tumblr || /^\d{1,8}$/.test(retryAfter))) {
+          if (!ynabRead && retryAfter && retryAfter.length <= 128 && (!tumblr || /^\d{1,8}$/.test(retryAfter))) {
             failure.headers = { 'retry-after': retryAfter };
           }
           return { failure: failure };
@@ -301,6 +308,25 @@
         var text = pageBody.text;
         var validCarrier = /^[!-~]{1,4096}$/;
         var authFailure = { failure: { error: 'dashboard-session-unavailable', failureKind: 'auth' } };
+        if (ynabRead) {
+          var tags = text.match(/<meta\b[^>]*>/gi) || [];
+          var sessionTag = tags.find(function (tag) {
+            var name = /\sname\s*=\s*(["'])([^"']+)\1/i.exec(tag);
+            return name && name[2] === 'session-token';
+          });
+          var tokenMatch = /\scontent\s*=\s*(["'])([^"']+)\1/i.exec(sessionTag || '');
+          var sessionToken = tokenMatch && tokenMatch[2];
+          var appVersion = firstDashboardValue(text, [/YNAB_APP_VERSION["']?\s*[:=]\s*["']([^"']+)["']/]);
+          if (!sessionToken || !validCarrier.test(sessionToken) || (appVersion && !validCarrier.test(appVersion))) {
+            return authFailure;
+          }
+          headers['X-Session-Token'] = sessionToken;
+          headers['X-YNAB-Device-Id'] = '00000000-0000-4000-8000-' + String(spec.dashboardTabId).slice(-12).padStart(12, '0');
+          headers['X-YNAB-Device-OS'] = 'web';
+          headers['X-Requested-With'] = 'XMLHttpRequest';
+          if (appVersion) { headers['X-YNAB-Device-App-Version'] = appVersion; }
+          return { carriers: [sessionToken] };
+        }
         if (tumblr) {
           var stateText = firstDashboardValue(text, [
             /<script\b[^>]*\sid\s*=\s*["']___INITIAL_STATE___["'][^>]*>([\s\S]*?)<\/script>/i
@@ -701,12 +727,15 @@
           init.body = (typeof spec.body === 'string') ? spec.body : JSON.stringify(spec.body);
         }
 
+        if (ynabRead && dashboardUrl(location.href).href !== dashboardUrl(spec.dashboardPageUrl).href) {
+          return { error: 'dashboard-context-changed', failureKind: 'origin' };
+        }
         var resp = await fetch(requestUrl, init);
 
         // Defensive body read (Pitfall 5): read status + url FIRST so the
         // 200-vs-302 signal is never lost to a parse throw on an HTML body.
         var status = resp.status;
-        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead;
+        var pinnedResponse = dashboardRead === 'tumblr' || ynabRead || pinterestRead;
         var finalUrl = pinnedResponse ? new URL(requestUrl).href : dashboardRead ? requestUrl : resp.url;
         // IN-01: in the default redirect:'manual' mode (init above) a 3xx is surfaced
         // as an opaqueredirect (resp.type === 'opaqueredirect', status 0), so the
@@ -748,6 +777,9 @@
         } else if (resp.body) {
           resp.body.cancel().catch(function () {});
         }
+        if (ynabRead && dashboardUrl(location.href).href !== dashboardUrl(spec.dashboardPageUrl).href) {
+          return { error: 'dashboard-context-changed', failureKind: 'origin' };
+        }
         var text = payload.text;
         var bodyLimitExceeded = payload.exceeded;
         var protectedAuth = dashboardAuth || (pinterestRead && token ? { carriers: [token] } : null);
@@ -775,6 +807,17 @@
           truncated = true;
         }
 
+        if (ynabRead && parsed) {
+          // Do not send unprojected profile fields or vendor error payloads out of the tab.
+          var profileFields = ['id', 'first_name', 'email'];
+          if (!resp.ok || !json || Array.isArray(json) || typeof json !== 'object'
+              || json.error || Array.isArray(json.errors) || json.success === false || profileFields.some(function (key) { return json[key] != null && typeof json[key] !== 'string'; })) {
+            json = null;
+          } else {
+            json = { id: json.id, first_name: json.first_name, email: json.email };
+          }
+        }
+
         // Return ONLY non-secret response data. No cookies, no auth material.
         var result = {
           ok: resp.ok,
@@ -789,7 +832,8 @@
         if (resp.headers && typeof resp.headers.get === 'function') {
           var link = dashboardRead || pinterestRead || linearWebRead || storageRead ? null : resp.headers.get('link');
           var retryAfter = resp.headers.get('retry-after');
-          if (retryAfter && containsDashboardCarrier(retryAfter, protectedAuth)) { retryAfter = null; }
+          if (retryAfter && (containsDashboardCarrier(retryAfter, protectedAuth)
+              || (ynabRead && !/^\d{1,8}$/.test(retryAfter)))) { retryAfter = null; }
           if ((link && link.length <= 8192) || (retryAfter && retryAfter.length <= 128)) {
             result.headers = {};
             if (link && link.length <= 8192) { result.headers.link = link; }
@@ -6305,6 +6349,7 @@
     var fetchSpec = spec;
     if (spec.dashboardRead) {
       fetchSpec = Object.assign({}, spec, { dashboardPageUrl: tab.url });
+      if (spec.dashboardRead === 'ynab') { fetchSpec.dashboardTabId = tabId; }
     }
     if (spec.hackernewsHtml || spec.reviewedDecoder || spec.pinterestDecoder || spec.linearDecode) {
       fetchSpec = Object.assign({}, fetchSpec);

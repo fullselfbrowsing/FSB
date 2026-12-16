@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "ynab.get_current_user",
+  "origin": "https://app.ynab.com",
+  "endpoint": "/api/v2/user",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json, text/javascript, */*; q=0.01"
+    }
+  },
+  "extract": "{user: {id: to_string(not_null(id, '')), first_name: to_string(not_null(first_name, '')), email: to_string(not_null(email, ''))}}",
+  "dashboardRead": "ynab",
+  "responseShape": "type(@) == 'object'"
+}

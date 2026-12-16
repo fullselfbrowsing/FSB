@@ -434,12 +434,15 @@
         var dashboard = {
           stripe: ['https://dashboard.stripe.com', '/v1/', 'application/json'],
           cloudflare: ['https://dash.cloudflare.com', '/api/v4/', 'application/json'],
-          tumblr: ['https://www.tumblr.com', '/api/v2/', 'application/json;format=camelcase']
+          tumblr: ['https://www.tumblr.com', '/api/v2/', 'application/json;format=camelcase'],
+          ynab: ['https://app.ynab.com', '/api/v2/user', 'application/json, text/javascript, */*; q=0.01']
         }[recipe.dashboardRead];
         var dashboardOrigin = dashboard[0];
         if (recipe.origin !== dashboardOrigin || opts.tabOrigin !== dashboardOrigin || recipe.tenantFamily
             || !recipe.id.startsWith(recipe.dashboardRead + '.') || !recipe.endpoint.startsWith(dashboard[1])
             || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie' || !recipe.responseShape
+            || (recipe.dashboardRead === 'ynab' && (recipe.id !== 'ynab.get_current_user'
+              || recipe.endpoint !== dashboard[1] || Object.keys(properties).length || Object.keys(request.query || {}).length))
             || recipe.sessionContext || recipe.pageRead || recipe.responseDecoder
             || Object.keys(request).some(function (key) { return key !== 'header' && key !== 'query'; })
             || Object.keys(request.header || {}).length !== 1 || request.header.Accept !== dashboard[2]) {

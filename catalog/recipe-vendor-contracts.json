@@ -329,6 +329,11 @@
       "sha256": "7423572f69edfd40710bd7037a149443cd894e144c9d80b7791be9399238000e",
       "reviewedSnapshot": "fetched 2026-12-16",
       "note": "The public spec documents paths, queries and envelopes on api.todoist.com. The same-origin app.todoist.com browser transport and selected-session bearer match pinned OpenTabs 4b17021637d2 and the existing handler. Browser alias behavior remains unverified."
+    },
+    "ynab-dashboard": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/ynab.js",
+      "note": "OpenTabs commit 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/ynab/src/ynab-api.ts and src/tools/get-current-user.ts, pins the signed-in GET /api/v2/user and its session-token and device headers. Handler replay pins the document bootstrap and the id, first_name and email projection. The recipe scopes the bootstrap to the selected query-free root or plan dashboard and checks that the tab stays on that document through the request. https://api.ynab.com/#access-token-usage documents the separate public bearer API. The catalog POSTs remain pending."
     }
   },
   "contracts": {
@@ -9513,6 +9518,14 @@
         "action": "query",
         "list": "search"
       }
+    },
+    "ynab.get_current_user": {
+      "origin": "https://app.ynab.com",
+      "method": "GET",
+      "endpoint": "/api/v2/user",
+      "source": "ynab-dashboard",
+      "queryKeys": [],
+      "dashboardRead": "ynab"
     },
     "zendesk.get_current_user": {
       "origin": "https://zendesk.com",

@@ -1024,6 +1024,13 @@
         "todoist.list_shared_labels",
         "todoist.list_tasks"
       ]
+    },
+    {
+      "id": "ynab-read",
+      "enabled": true,
+      "operations": [
+        "ynab.get_current_user"
+      ]
     }
   ]
 }

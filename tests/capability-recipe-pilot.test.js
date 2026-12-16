@@ -39,6 +39,10 @@ const dashboardFixtures = {
     path: '/0123456789abcdef0123456789abcdef/example.test',
     document: { bootstrap: { atok: 'fixture-cloudflare-atok' } }
   },
+  ynab: {
+    path: '/01234567-89ab-cdef-0123-456789abcdef/budget',
+    html: '<meta content="fixture-ynab-session" name="session-token"><script>YNAB_APP_VERSION = "1.2.3"</script>'
+  },
   tumblr: {
     path: '/dashboard',
     scriptId: '___INITIAL_STATE___',
@@ -58,6 +62,7 @@ const linearStorage = {
 };
 
 function dashboardFixtureHtml(dashboard) {
+  if (dashboard.html) return dashboard.html;
   const attributes = dashboard.scriptId ? ' id="' + dashboard.scriptId + '"' : '';
   return '<script' + attributes + '>' + JSON.stringify(dashboard.document) + '</script>';
 }
@@ -2229,6 +2234,151 @@ test('Todoist storage transport stays on the selected browser origin and require
   } finally {
     if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
     else delete globalThis.localStorage;
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
+test('YNAB current-user read matches the legacy requests and projection through the packaged router', async () => {
+  const { compileReadCandidate } = await compiler;
+  const { ynabCohortCase } = await cohortGuide;
+  const { slug, handler, options, payloads } = ynabCohortCase();
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const prior = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex,
+    FsbConsentPolicyStore: globalThis.FsbConsentPolicyStore,
+    FsbCapabilityFetch: globalThis.FsbCapabilityFetch
+  };
+  const origin = handler.origin;
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const migration = structuredClone(bundle.migration);
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(slug, origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(entry.legacyHandler.handler, handler);
+    assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe);
+    for (const payload of payloads) {
+      const { migrated, request } = await replayPair(entry.recipe, handler, {}, payload, origin, { invoke });
+      assert.equal(request.headers['x-session-token'], 'fixture-ynab-session');
+      assert.equal(request.headers['x-ynab-device-id'], '00000000-0000-4000-8000-000000000007');
+      assert.equal(request.headers['x-ynab-device-app-version'], '1.2.3');
+      assert.deepEqual(migrated.data.user, {
+        id: payload.id ?? '', first_name: payload.first_name ?? '', email: payload.email ?? ''
+      });
+      assert.doesNotMatch(JSON.stringify(migrated), /fixture-ynab-session|unreturned/);
+    }
+    const { request } = await replayPair(entry.recipe, handler, {}, payloads[0], origin, {
+      bootstrapBody: '<meta name="session-token" content="fixture-ynab-session">', invoke
+    });
+    assert.equal(request.headers['x-ynab-device-app-version'], undefined);
+    for (const payload of [{ error: { detail: 'unreturned' } }, { errors: [] }, { success: false }]) {
+      const { legacy, migrated } = await replayPair(entry.recipe, handler, {}, payload);
+      assert.equal(legacy.success, false);
+      assert.equal(migrated.success, false);
+      assert.equal(migrated.data, undefined);
+    }
+    const httpErrors = [[401, 'RECIPE_LOGGED_OUT'], [403, 'RECIPE_FORBIDDEN'],
+      [429, 'RECIPE_RATE_LIMITED'], [500, 'RECIPE_HTTP_5XX']];
+    for (const [status, code] of httpErrors) {
+      const { legacy, migrated } = await replayPair(entry.recipe, handler, {}, payloads[0], origin, { status, invoke });
+      assert.equal(legacy.success, false);
+      assert.equal(migrated.success, false);
+      assert.equal(migrated.code, code);
+      assert.equal(migrated.status, status);
+      assert.equal(migrated.data, undefined);
+    }
+
+    let networkCalls = 0;
+    globalThis.FsbCapabilityFetch = { executeBoundSpec: async () => { networkCalls++; } };
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}),
+      getConsentForOrigin: () => ({ mode: 'off' })
+    };
+    const denied = await invoke(slug, {}, { origin, tabId: 7 });
+    assert.equal(denied.code, 'RECIPE_CONSENT_REQUIRED');
+    assert.equal(networkCalls, 0);
+
+    migration.cohorts.find(cohort => cohort.id === 'ynab-read').enabled = false;
+    const restored = catalog.resolve(slug, origin);
+    assert.equal(restored.tier, 'T1a');
+    assert.equal(restored.handler, handler);
+  } finally {
+    for (const [name, value] of Object.entries(prior)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
+test('YNAB keeps the session carrier in the selected tab and rejects altered scope', async () => {
+  await compiler;
+  const recipe = require('../catalog/recipes/cohorts/ynab.get_current_user.json');
+  const { spec } = interpretRecipe(recipe, {}, { trustedProvenance: 'bundled', tabOrigin: recipe.origin });
+  const dashboard = dashboardFixtures.ynab;
+  const page = recipe.origin + dashboard.path;
+  const original = { location: globalThis.location, fetch: globalThis.fetch };
+  const cases = [
+    { url: 'https://api.ynab.com/v1/user', calls: 0, failure: 'origin' },
+    { url: recipe.origin + '/api/v1/catalog', method: 'POST', calls: 0, failure: 'origin' },
+    { url: spec.url + '?user=other', calls: 0, failure: 'origin' },
+    { activePage: recipe.origin + '/api/v2/user', calls: 0, failure: 'origin' },
+    { activePage: page + '?select=other', calls: 0, failure: 'origin' },
+    { pinnedPage: recipe.origin + '/different-tab', calls: 0, failure: 'origin' },
+    { bootstrap: '<meta name="session-token" data-content="fixture-ynab-session">', calls: 1, failure: 'auth' },
+    { bootstrap: '<meta name="session-token" content="broken token">', calls: 1, failure: 'auth' },
+    { navigateAt: 1, calls: 1, failure: 'origin' },
+    { navigateAt: 2, calls: 2, failure: 'origin' },
+    { navigateOnRead: true, calls: 2, failure: 'origin' },
+    { redirectAt: 1, calls: 1, redirected: true },
+    { redirectAt: 2, calls: 2, redirected: true },
+    { payload: '{"id":"\\u0066ixture-ynab-session"}', calls: 2, failure: 'network' }
+  ];
+  try {
+    for (const row of cases) {
+      const activePage = row.activePage || page;
+      globalThis.location = { origin: recipe.origin, href: activePage };
+      let calls = 0;
+      globalThis.fetch = async (url, init) => {
+        calls++;
+        assert.equal(url, calls === 1 ? page : spec.url);
+        assert.equal(init.method, 'GET');
+        assert.equal(init.mode, 'same-origin');
+        assert.equal(init.credentials, 'include');
+        assert.equal(init.redirect, 'manual');
+        const otherPlan = recipe.origin + '/abcdef01-2345-6789-abcd-ef0123456789/budget';
+        if (calls === row.navigateAt) globalThis.location.href = otherPlan;
+        if (calls === 2 && row.navigateOnRead) {
+          return {
+            status: 200, ok: true, url,
+            text: async () => {
+              globalThis.location.href = otherPlan;
+              return '{"id":"fixture-user"}';
+            }
+          };
+        }
+        const status = calls === row.redirectAt ? 302 : 200;
+        const body = calls === 1 ? row.bootstrap ?? dashboard.html : row.payload || '{}';
+        const response = new Response(body, { status, headers: {
+          Location: 'https://elsewhere.example/', 'Retry-After': 'fixture-ynab-session'
+        } });
+        Object.defineProperty(response, 'url', { value: url });
+        return response;
+      };
+      const outcome = await capabilityFetchInPage({
+        ...spec, dashboardPageUrl: row.pinnedPage || activePage, dashboardTabId: 7,
+        url: row.url || spec.url, method: row.method || spec.method
+      });
+      assert.equal(calls, row.calls);
+      assert.equal(outcome.failureKind, row.failure);
+      if (row.redirected) assert.equal(outcome.redirected, true);
+      assert.doesNotMatch(JSON.stringify(outcome), /fixture-ynab-session|elsewhere\.example/);
+    }
+  } finally {
     for (const [name, value] of Object.entries(original)) {
       if (value === undefined) delete globalThis[name];
       else globalThis[name] = value;
