@@ -1,0 +1,301 @@
+package com.fullselfbrowsing.phone.vault
+
+import app.keemobile.kotpass.cryptography.EncryptedValue
+import app.keemobile.kotpass.cryptography.format.BaseCiphers
+import app.keemobile.kotpass.database.Credentials
+import app.keemobile.kotpass.database.KeePassDatabase
+import app.keemobile.kotpass.database.header.DatabaseHeader
+import app.keemobile.kotpass.database.header.KdfParameters
+import app.keemobile.kotpass.database.modifiers.binaries
+import app.keemobile.kotpass.database.modifiers.modifyCredentials
+import app.keemobile.kotpass.database.modifiers.modifyEntry
+import app.keemobile.kotpass.database.modifiers.modifyParentGroup
+import app.keemobile.kotpass.models.CustomDataValue
+import app.keemobile.kotpass.models.Entry
+import app.keemobile.kotpass.models.EntryValue
+import app.keemobile.kotpass.models.FormatVersion
+import app.keemobile.kotpass.models.Group
+import okio.ByteString.Companion.toByteString
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.security.SecureRandom
+import java.util.UUID
+
+/** The vault file: FSB's own-file format, the key handling, the atomic save, and what a round trip keeps. */
+class VaultFileTest {
+    @get:Rule val temp = TemporaryFolder()
+
+    private val random = SecureRandom()
+
+    @Test fun theOwnFileIsKdbx40AesAesKdfAtOneRoundAndGzip() {
+        val key = newKey()
+        val bytes = VaultFile.encode(VaultFile.create(key))
+        val info = (KdbxHeaderCheck.check(bytes, own = true) as KdbxHeaderCheck.Verdict.Ok).info
+        assertEquals("4.0", info.version)
+        assertEquals("aes", info.cipher)
+        assertEquals(KdfInfo(name = "aes", rounds = 1), info.kdf)
+
+        val opened = VaultFile.open(bytes, key)
+        val header = opened.header as DatabaseHeader.Ver4x
+        assertEquals(FormatVersion(4, 0), header.version)
+        assertEquals(BaseCiphers.Aes.uuid, header.cipherId)
+        assertEquals(DatabaseHeader.Compression.GZip, header.compression)
+        assertEquals(1UL, (header.kdfParameters as KdfParameters.Aes).rounds)
+        assertEquals("FSB vault", opened.content.meta.name)
+        assertEquals("FSB for Android", opened.content.meta.generator)
+    }
+
+    @Test fun itReopensWithItsKeyAndNotWithAnother() {
+        val key = newKey()
+        val bytes = VaultFile.encode(VaultFile.create(key))
+        VaultFile.open(bytes, key)
+        assertUnreadable("bad_key") { VaultFile.open(bytes, newKey()) }
+        assertUnreadable("bad_key") { VaultFile.open(bytes, ByteArray(16)) }
+        assertUnreadable("not_kdbx") { VaultFile.open(ByteArray(64), key) }
+        // A byte inside the one data block; kotpass does not check the final, empty block.
+        val at = bytes.size - 36 - 40
+        val damaged = bytes.copyOf().also { it[at] = (it[at].toInt() xor 0x55).toByte() }
+        assertUnreadable("corrupt") { VaultFile.open(damaged, key) }
+    }
+
+    @Test fun theCallersKeyIsUnchangedAndAnOpenedVaultStillSavesUnderIt() {
+        val key = newKey()
+        val original = key.copyOf()
+        val dir = temp.newFolder()
+        VaultFile.save(VaultFile.create(key), dir)
+        assertArrayEquals("create", original, key)
+
+        val opened = VaultFile.open(File(dir, VaultFile.NAME).readBytes(), key)
+        assertArrayEquals("open", original, key)
+        // kotpass keeps the array it is handed; a zeroed copy would save a file nothing opens.
+        val added = VaultModel.createLogin(opened, LoginInput(username = "alice", password = "pw", app = "com.example.app"))
+        VaultFile.save(added.db, dir)
+        val again = VaultFile.open(File(dir, VaultFile.NAME).readBytes(), key)
+        assertEquals(listOf(added.id), VaultFile.views(again).map { it.id })
+        assertArrayEquals("second open", original, key)
+    }
+
+    @Test fun aSaveReplacesTheFileThroughItsTempFileAndReturnsTheDigestOfTheBytesOnDisk() {
+        val key = newKey()
+        val dir = temp.newFolder()
+        val first = VaultFile.save(VaultFile.create(key), dir)
+        val file = File(dir, VaultFile.NAME)
+        assertEquals(VaultFile.digest(file.readBytes()), first)
+        assertFalse(File(dir, VaultFile.TEMP_NAME).exists())
+        assertTrue(first.matches(Regex("[0-9a-f]{64}")))
+
+        val db = VaultFile.open(file.readBytes(), key)
+        val second = VaultFile.save(VaultModel.createLogin(db, LoginInput(username = "bob", app = "com.example.app")).db, dir)
+        assertNotEquals(first, second)
+        assertEquals(VaultFile.digest(file.readBytes()), second)
+        assertFalse(File(dir, VaultFile.TEMP_NAME).exists())
+        assertEquals(1, VaultFile.views(VaultFile.open(file.readBytes(), key)).size)
+        assertEquals(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            VaultFile.digest(ByteArray(0)),
+        )
+    }
+
+    @Test fun aFailedSaveLeavesNoTempFileAndTheOldFileAsItWas() {
+        val missing = File(temp.root, "missing")
+        try {
+            VaultFile.save(VaultFile.create(newKey()), missing)
+            fail("saved into a folder that does not exist")
+        } catch (expected: java.io.IOException) {
+            assertFalse(File(missing, VaultFile.TEMP_NAME).exists())
+        }
+        val dir = temp.newFolder()
+        val key = newKey()
+        VaultFile.save(VaultFile.create(key), dir)
+        val before = File(dir, VaultFile.NAME).readBytes()
+        // A directory where the file goes makes the rename fail.
+        val blocked = temp.newFolder()
+        File(blocked, VaultFile.NAME).mkdirs()
+        File(File(blocked, VaultFile.NAME), "keep").writeText("x")
+        try {
+            VaultFile.save(VaultFile.create(key), blocked)
+            fail("renamed over a directory")
+        } catch (expected: java.io.IOException) {
+            assertFalse(File(blocked, VaultFile.TEMP_NAME).exists())
+        }
+        assertArrayEquals(before, File(dir, VaultFile.NAME).readBytes())
+    }
+
+    @Test fun aKeePassXcRoundTripKeepsWhatFsbReads() {
+        val bytes = resource("/kdbx/keepassxc/keepassxc-password.kdbx")
+        val original = VaultFile.decode(bytes, Credentials.from(EncryptedValue.fromString("fsb-fixture-password")), own = false)
+        val example = UUID.fromString("3cb3e326-295c-5f89-b4f3-849fe668f3da")
+        val edited = original.modifyEntry(example) { VaultModel.writeLogin(this, LoginInput(username = "alice-edited")) }
+        val newKey = newKey()
+        val saved = VaultFile.encode(edited.modifyCredentials { Credentials.from(newKey.copyOf()) })
+        val reopened = VaultFile.decode(saved, Credentials.from(newKey.copyOf()), own = false)
+
+        assertEquals(snapshot(edited), snapshot(reopened))
+        val before = snapshot(original)
+        val after = snapshot(reopened)
+        assertEquals(before.keys, after.keys)
+        for ((id, entry) in before) {
+            if (id == example.toString()) {
+                assertEquals(entry.copy(fields = entry.fields + ("UserName" to "alice-edited")), after.getValue(id))
+            } else {
+                assertEquals(id, entry, after.getValue(id))
+            }
+        }
+
+        val exampleEntry = entries(reopened).single { it.uuid == example }
+        assertTrue(exampleEntry.fields.getValue("otp").content.startsWith("otpauth://totp/Example"))
+        assertTrue(exampleEntry.fields.getValue("Security question") is EntryValue.Encrypted)
+        assertEquals("canary-security-answer", exampleEntry.fields.getValue("Security question").content)
+        assertEquals("https://accounts.example.com", exampleEntry.fields.getValue("KP2A_URL").content)
+        assertEquals(
+            listOf("canary-password-example-old", "canary-password-example"),
+            exampleEntry.history.map { it.fields.getValue("Password").content },
+        )
+        assertEquals(listOf("mail", "web"), exampleEntry.tags.sorted())
+        assertEquals("#FF0000", exampleEntry.foregroundColor)
+        assertEquals(
+            "{\"Allow\":[\"https://example.com\"],\"Deny\":[],\"Realm\":\"\"}",
+            exampleEntry.customData.getValue("KeePassXC-Browser Settings").value,
+        )
+        assertEquals(listOf("note.txt"), exampleEntry.binaries.map { it.name })
+        val attachment = reopened.binaries.getValue(exampleEntry.binaries.single().hash)
+        assertEquals("attachment for the fixture\n", attachment.getContent().toString(Charsets.UTF_8))
+        val legacy = entries(reopened).single { it.fields.title?.content == "Legacy TOTP" }
+        assertEquals("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", legacy.fields.getValue("TOTP Seed").content)
+        assertEquals("30;8", legacy.fields.getValue("TOTP Settings").content)
+        val wifi = entries(reopened).single { it.fields.title?.content == "Wi-Fi" }
+        assertEquals("canary-notes-wifi\ttab line separator\u0085next line", wifi.fields.getValue("Notes").content)
+        assertEquals(1, reopened.content.deletedObjects.size)
+        assertTrue("KPXC_BROWSER_fixture-browser" in reopened.content.meta.customData)
+        assertEquals(original.content.meta.recycleBinUuid, reopened.content.meta.recycleBinUuid)
+    }
+
+    /**
+     * The D-13 check's input: a vault the phone's code wrote, re-keyed as FSB's password export (Argon2d, 64 MiB,
+     * 2 iterations, 2 lanes, version 0x13), for FSB's own engine to open with read-export.cjs.
+     */
+    @Test fun writesAPasswordExportForFsbsEngine() {
+        val key = newKey()
+        var db = VaultFile.create(key)
+        db = VaultModel.createLogin(
+            db,
+            LoginInput(title = "Phone login", username = "phone-user@example.com", password = "phone-password",
+                notes = "written by the phone", app = "com.example.app"),
+        ).db
+        db = VaultModel.createCard(
+            db,
+            CardInput(cardNumber = "4242 4242 4242 4242", cardholderName = "Ivy Phone", expiryMonth = "4",
+                expiryYear = "2031", cvv = "987", billingName = "Ivy Phone", app = "com.example.shop"),
+        ).db
+        val work = Group(uuid = UUID.randomUUID(), name = "Work")
+        db = db.modifyParentGroup { copy(groups = groups + work) }
+        val hidden = VaultModel.createLogin(
+            db,
+            LoginInput(title = "Hidden login", username = "hidden-user", password = "hidden-password", app = "com.example.work"),
+            group = work.uuid,
+        )
+        db = hidden.db.modifyEntry(UUID.fromString(hidden.id)) {
+            copy(customData = customData + (VaultModel.HIDE_ENTRY_KEY to CustomDataValue("true")))
+        }
+
+        // As the phone keeps it: saved, then opened with its key.
+        val dir = temp.newFolder()
+        VaultFile.save(db, dir)
+        val own = VaultFile.open(File(dir, VaultFile.NAME).readBytes(), key) as KeePassDatabase.Ver4x
+        val salt = ByteArray(32).also(random::nextBytes)
+        val export = own.copy(
+            credentials = Credentials.from(EncryptedValue.fromString(EXPORT_PASSWORD)),
+            header = own.header.copy(
+                kdfParameters = KdfParameters.Argon2(
+                    variant = KdfParameters.Argon2.Variant.Argon2d,
+                    salt = salt.toByteString(),
+                    parallelism = 2U,
+                    memory = 64UL * 1024UL * 1024UL,
+                    iterations = 2UL,
+                    version = 0x13U,
+                    secretKey = null,
+                    associatedData = null,
+                ),
+            ),
+        )
+        val bytes = VaultFile.encode(export)
+
+        val info = (KdbxHeaderCheck.check(bytes, own = false) as KdbxHeaderCheck.Verdict.Ok).info
+        assertEquals(KdfInfo("argon2d", memoryBytes = 64L * 1024 * 1024, iterations = 2, parallelism = 2, argon2Version = 0x13), info.kdf)
+        val check = VaultFile.decode(bytes, Credentials.from(EncryptedValue.fromString(EXPORT_PASSWORD)), own = false)
+        val views = VaultFile.views(check)
+        assertEquals(listOf("Phone login", "Visa 4242", "Hidden login"), views.map { it.fields.getValue("Title") })
+        assertEquals(listOf(true, true, false), views.map(VaultModel::isAgentVisible))
+        assertEquals("Work", views.last().group)
+
+        val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
+        val out = File(root, "android/app/build/vault-check/phone-export.kdbx")
+        out.parentFile.mkdirs()
+        out.writeBytes(bytes)
+    }
+
+    // ---- Helpers ------------------------------------------------------------
+
+    private data class Snapshot(
+        val fields: Map<String, String>,
+        val protectedFields: Set<String>,
+        val customData: Map<String, String>,
+        val tags: List<String>,
+        val history: List<Map<String, String>>,
+        val binaries: List<String>,
+        val group: String,
+        val expires: Boolean?,
+    )
+
+    private fun snapshot(db: KeePassDatabase): Map<String, Snapshot> {
+        val views = VaultFile.views(db).associateBy { it.id }
+        return entries(db).associate { entry ->
+            entry.uuid.toString() to Snapshot(
+                fields = VaultModel.textOf(entry.fields),
+                protectedFields = entry.fields.filterValues { it is EntryValue.Encrypted }.keys,
+                customData = entry.customData.mapValues { it.value.value },
+                tags = entry.tags,
+                history = entry.history.map { VaultModel.textOf(it.fields) },
+                binaries = entry.binaries.map { it.name + ":" + db.binaries.getValue(it.hash).getContent().toByteString().hex() },
+                group = views.getValue(entry.uuid.toString()).group,
+                expires = entry.times?.expires,
+            )
+        }
+    }
+
+    private fun entries(db: KeePassDatabase): List<Entry> {
+        val out = ArrayList<Entry>()
+        val stack = ArrayDeque(listOf(db.content.group))
+        while (stack.isNotEmpty()) {
+            val group = stack.removeLast()
+            out += group.entries
+            stack.addAll(group.groups)
+        }
+        return out
+    }
+
+    private fun newKey(): ByteArray = ByteArray(VaultFile.KEY_BYTES).also(random::nextBytes)
+
+    private fun resource(path: String): ByteArray = javaClass.getResourceAsStream(path)!!.use { it.readBytes() }
+
+    private fun assertUnreadable(reason: String, block: () -> Unit) {
+        try {
+            block()
+            fail("expected VaultUnreadable($reason)")
+        } catch (refused: VaultUnreadable) {
+            assertEquals(reason, refused.reason)
+        }
+    }
+
+    private companion object {
+        const val EXPORT_PASSWORD = "phone fixture passphrase"
+    }
+}
