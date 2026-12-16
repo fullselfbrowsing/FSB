@@ -3410,10 +3410,144 @@ function buildInFlightSessionSnapshot(sessionId, session) {
   };
 }
 
+// MCP sessions are kept in the lattice journal (IndexedDB); fsbSessionIndex
+// holds only their index rows, so automationLogger.loadSession never finds
+// them. Their detail is built from the journal's own call events, in the
+// legacy session shape so sanitizeSessionDetail applies unchanged: only each
+// call's tool, time, success, selector, domain and error pass, never its
+// recorded request or result.
+const MCP_JOURNAL_DETAIL_PAGE_SIZE = 500;
+const MCP_JOURNAL_DETAIL_MAX_PAGES = 40;
+const MCP_JOURNAL_DETAIL_CALLS_KEPT = 100;
+
+function mcpJournalCallToAction(event) {
+  const metadata = (event && event.metadata && typeof event.metadata === 'object') ? event.metadata : {};
+  const request = metadata.request && typeof metadata.request === 'object' ? metadata.request.inline : null;
+  const result = metadata.result && typeof metadata.result === 'object' ? metadata.result.inline : null;
+  const params = {};
+  if (request && typeof request === 'object') {
+    if (typeof request.selector === 'string') params.selector = request.selector;
+    if (typeof request.url === 'string') params.url = request.url;
+  }
+  return {
+    tool: metadata.tool || null,
+    timestamp: event && event.timestamp ? event.timestamp : null,
+    iteration: event && Number.isFinite(event.sequence) ? event.sequence : null,
+    params,
+    result: {
+      success: metadata.success !== false,
+      ...(result && typeof result === 'object' && typeof result.error === 'string' ? { error: result.error } : {})
+    }
+  };
+}
+
+async function readMcpJournalSession(sessionId, format) {
+  const journal = (typeof globalThis !== 'undefined') ? globalThis.FsbMcpLatticeJournal : null;
+  if (!journal || typeof journal.hasSession !== 'function' || typeof journal.getSessionDetail !== 'function') {
+    return null;
+  }
+  let known = false;
+  try {
+    known = await journal.hasSession(sessionId);
+  } catch (_error) {
+    return null; // an unreadable journal leaves the other stores to answer
+  }
+  if (!known) return null;
+  try {
+    if (format === 'text' && typeof journal.exportHumanReadable === 'function') {
+      return { success: true, format: 'text', text: await journal.exportHumanReadable(sessionId) };
+    }
+    let page = await journal.getSessionDetail({ sessionId, limit: MCP_JOURNAL_DETAIL_PAGE_SIZE });
+    if (!page || !page.session) return null;
+    const summary = page.session;
+    const calls = [];
+    let callCount = 0;
+    let pages = 1;
+    let truncated = false;
+    while (page) {
+      for (const event of (Array.isArray(page.events) ? page.events : [])) {
+        if (!event || event.kind !== 'tool.call') continue;
+        callCount++;
+        calls.push(event);
+        if (calls.length > MCP_JOURNAL_DETAIL_CALLS_KEPT) calls.shift();
+      }
+      if (!page.hasMore || !Number.isFinite(page.nextSequence)) break;
+      if (pages >= MCP_JOURNAL_DETAIL_MAX_PAGES) {
+        truncated = true;
+        break;
+      }
+      page = await journal.getSessionDetail({
+        sessionId,
+        afterSequence: page.nextSequence,
+        limit: MCP_JOURNAL_DETAIL_PAGE_SIZE
+      });
+      pages++;
+    }
+    let replay = null;
+    if (typeof journal.getReplayMetadata === 'function') {
+      try { replay = await journal.getReplayMetadata(sessionId); } catch (_error) { replay = null; }
+    }
+    const session = {
+      ...summary,
+      sessionId,
+      final: summary.status !== 'running',
+      callCount,
+      ...(truncated ? { truncated: true } : {}),
+      logs: [],
+      actionHistory: calls.map(mcpJournalCallToAction),
+      ...(replay && typeof replay === 'object' ? { replay } : {})
+    };
+    return { success: true, session: sanitizeSessionDetail(session) };
+  } catch (error) {
+    return createMcpRouteError('get_session_detail', 'observability', MCP_ROUTE_RECOVERY_HINT, {
+      error: `Session journal could not be read: ${error && error.message ? error.message : String(error)}`
+    });
+  }
+}
+
+// A row the journal could not back with events (a recording gap) exists only
+// in fsbSessionIndex. list_sessions shows it, so its summary is what detail has.
+async function readIndexOnlySession(sessionId, format) {
+  if (typeof automationLogger === 'undefined' || typeof automationLogger?.listSessions !== 'function') return null;
+  let rows;
+  try {
+    rows = await automationLogger.listSessions();
+  } catch (_error) {
+    return null;
+  }
+  const row = Array.isArray(rows) ? rows.find(entry => entry && entry.id === sessionId) : null;
+  if (!row) return null;
+  const note = 'Only this session\'s summary was kept; its calls were not recorded.';
+  if (format === 'text') {
+    const lines = [
+      `Session ID: ${sessionId}`,
+      `Task: ${row.task || 'MCP agent session'}`,
+      `Status: ${row.status || 'unknown'}`,
+      `Recording: ${row.recordingState || 'unknown'}`
+    ];
+    if (row.degradedReason) lines.push(`Degraded: ${row.degradedReason}`);
+    lines.push(note);
+    return { success: true, format: 'text', text: lines.join('\n') };
+  }
+  return {
+    success: true,
+    session: {
+      ...sanitizeSessionMetadata(row),
+      sessionId,
+      final: row.status !== 'running',
+      logs: [],
+      actionHistory: [],
+      note
+    }
+  };
+}
+
 async function handleGetSessionMessageRoute({ payload }) {
   if (!payload.sessionId) {
     return createMcpInvalidParamsError('get_session_detail', 'get_session_detail requires sessionId', { routeFamily: 'observability' });
   }
+  const journalSession = await readMcpJournalSession(payload.sessionId, payload.format);
+  if (journalSession) return journalSession;
   if (typeof automationLogger === 'undefined' || typeof automationLogger?.loadSession !== 'function') {
     return createMcpRouteError('get_session_detail', 'observability', MCP_ROUTE_RECOVERY_HINT, { error: 'Automation logger session loader unavailable' });
   }
@@ -3471,6 +3605,9 @@ async function handleGetSessionMessageRoute({ payload }) {
     }
     return { success: true, session: { ...outcome, sessionId: outcome.id, final: true } };
   }
+
+  const indexOnly = await readIndexOnlySession(payload.sessionId, payload.format);
+  if (indexOnly) return indexOnly;
 
   return {
     success: false,
