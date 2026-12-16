@@ -5,9 +5,9 @@ milestone_name: Whole architecture
 current_phase: 10
 current_phase_name: One server
 status: verifying
-stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r; pairing scanner fixed for the Wi-Fi QR by quick task 261215-vs5 and paired on the owner's phone; overlay made to follow the extension's visual session by quick task 261215-wu5 and checked on the owner's phone; screenshots allowed on every app screen but the vault by quick task 261216-0bo, not yet checked on a phone; overlay motion copied 1:1 from the extension and the pill made draggable by quick task 261216-10h, not yet checked on a phone
-last_updated: "2026-12-16T09:10:00.000Z"
-last_activity: 2026-12-16 -- Quick task 261216-2pi gave every phone refusal code a reason and a next step
+stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r; pairing scanner fixed for the Wi-Fi QR by quick task 261215-vs5 and paired on the owner's phone; overlay made to follow the extension's visual session by quick task 261215-wu5 and checked on the owner's phone; screenshots allowed on every app screen but the vault by quick task 261216-0bo, not yet checked on a phone; overlay motion copied 1:1 from the extension and the pill made draggable by quick task 261216-10h, spun on the owner's phone, then its edge bead dropped and two spin fixes made, not yet on the phone
+last_updated: "2026-12-16T09:15:00.000Z"
+last_activity: 2026-12-16 -- Quick task 261216-10h dropped the edge bead to match Chrome, and fixed the spawn pop and the sweep's fill that the spin showed
 progress:
   total_phases: 10
   completed_phases: 9
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 Phase: 10 (One server) — VERIFYING
 Plan: 7 of 7
 Status: Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves. Phase 9 and Phase 10 were built at the same time in two workspaces and merged by quick task 261212-li5. The milestone stays open on the audit gaps.
-Last activity: 2026-12-16 - Completed quick task 261216-2pi: every phone refusal code carries a reason and a next step, and a refusal that stops the agent is written before the stop; device check pending
+Last activity: 2026-12-16 - Quick task 261216-10h, round 3: the phone's edge glow is Chrome's ambient glow alone, with no bead; the spin on the owner's phone showed a hidden spawn pop and a dim sweep fill, both fixed; device check of round 3 pending
 Progress: [█████████░] 90%
 
 **Current Phase:** 10
@@ -172,7 +172,7 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 | 261216-0bo | Allow regular screenshots inside the phone app, except the vault | 2026-12-16 | 9d6e103, 841aca5 | [261216-0bo-allow-regular-screenshots-inside-the-pho](./quick/261216-0bo-allow-regular-screenshots-inside-the-pho/) |
 | 261216-0kd | Make a phone on this Mac reachable from every agent: the phone listeners belong to the hub | 2026-12-16 | 9c9191b, 28a8391 | [261216-0kd-make-a-phone-on-this-mac-reachable-from-](./quick/261216-0kd-make-a-phone-on-this-mac-reachable-from-/) |
 | 261216-27v | Write a README drafted like FSB's main README | 2026-12-16 | 3fe49bb | [261216-27v-write-a-readme-in-the-style-of-fsb-s-mai](./quick/261216-27v-write-a-readme-in-the-style-of-fsb-s-mai/) |
-| 261216-10h | Match the phone overlay's motion 1:1 with the extension, and let the pill be dragged between the top and the bottom | 2026-12-16 | bdbdea3, 79afdbe, b2e65ac, 1917b4b | [261216-10h-match-the-phone-overlay-s-motion-1-1-wit](./quick/261216-10h-match-the-phone-overlay-s-motion-1-1-wit/) |
+| 261216-10h | Match the phone overlay's motion 1:1 with the extension, and let the pill be dragged between the top and the bottom; then Chrome's edge glow alone, and the spin's spawn-pop and sweep fixes | 2026-12-16 | bdbdea3, 79afdbe, b2e65ac, 1917b4b, 59e1e69, 29c4be4, 4d2d7a5, 70565b1, 5f20954, cd4c5c8 | [261216-10h-match-the-phone-overlay-s-motion-1-1-wit](./quick/261216-10h-match-the-phone-overlay-s-motion-1-1-wit/) |
 | 261216-0id | Make the phone snapshot match FSB's grammar: only lines that matter, state flags, unique refs, a stale-ref sentence, and a scroll header that reads the list | 2026-12-16 | 4bec18f, fd9bf6b, 62b9d83, 881db77, 8cdc7be, a30d613 | [261216-0id-make-the-phone-snapshot-match-fsb-s-snap](./quick/261216-0id-make-the-phone-snapshot-match-fsb-s-snap/) |
 | 261216-0s3 | Make phone actions do what they say and report what changed: the list in front scrolls, gestures are awaited, the settle wait catches late changes, and the change report is real | 2026-12-16 | b14ba35, 8579260, 14f440f, de98489, 706029c | [261216-0s3-make-phone-actions-do-what-they-say-and-](./quick/261216-0s3-make-phone-actions-do-what-they-say-and-/) |
 | 261216-11l | Make the phone's listings honest and useful: recent apps, one app block, settings pages that rank, an empty vault list, sessions per run with a drop grace, and memory that fills | 2026-12-16 | d0dd389, a8f29b9, 7561aa3, a5b8a26 | [261216-11l-make-the-phone-listings-honest-and-usefu](./quick/261216-11l-make-the-phone-listings-honest-and-usefu/) |
