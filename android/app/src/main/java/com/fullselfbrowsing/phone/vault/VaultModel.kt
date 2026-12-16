@@ -577,13 +577,17 @@ internal object VaultModel {
     /** FSB cardDetails' number: a layout-marked card gives its digits even when the Luhn check fails. */
     fun cardNumber(view: EntryView): String = cardNumberOf(view.fields, marked = true)
 
-    /** A card value as it is filled, "" when the card has none. The expiry is MM/YY. */
+    /**
+     * A card value as it is filled, "" when the card has none. The expiry is MM/YY. A holder that FSB's agent guard
+     * refuses, because it could hold a card number, is never typed: it reads as empty, so the index leaves it out
+     * of the card's fields and a fill that names it is refused as vault_field_empty.
+     */
     fun cardValue(view: EntryView, field: CardField): String {
         val fields = view.fields
         return when (field) {
             CardField.Expiry -> expiryOf(view)?.let { pad2(it.month) + "/" + pad2(it.year % 100) }.orEmpty()
             CardField.Cvv -> firstText(fields, CardAliases.CVV)
-            CardField.Holder -> firstText(fields, CardAliases.HOLDER)
+            CardField.Holder -> firstText(fields, CardAliases.HOLDER).takeUnless { holdsCardNumber(it, cardNumber(view)) }.orEmpty()
             CardField.BillingName -> firstText(fields, CardAliases.BILLING_NAME)
             CardField.BillingLine1 -> firstText(fields, CardAliases.BILLING_LINE1)
             CardField.BillingLine2 -> firstText(fields, CardAliases.BILLING_LINE2)

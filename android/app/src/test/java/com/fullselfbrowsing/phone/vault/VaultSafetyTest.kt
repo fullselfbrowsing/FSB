@@ -346,6 +346,30 @@ class VaultSafetyTest {
     }
 
     @Test
+    fun aHolderThatCouldHoldTheNumberIsNeverTyped() {
+        // FSB's agent guard: a long run of digits however it is split, or eight digits of the card's own number.
+        for (holder in listOf("Ivy 4111111111111111", "Ivy 4111 1111 1111 1111", "Ivy 11111111")) {
+            val card = cardView(extra = mapOf("CardHolderName" to holder, "CVV" to "737"))
+            // After the open: the holder reads as empty, so the fill is refused with its name.
+            assertEquals(holder, FillCheck.Empty(listOf("holder")), cardCheck(card, setOf(CardField.Holder, CardField.Cvv)))
+            assertEquals("", VaultModel.cardValue(card, CardField.Holder))
+            // Before the fingerprint: the index does not mark it present, and the controller refuses a field
+            // the index lacks (anEmptyNamedFieldIsRefusedBeforeTheSheetAndTheFingerprint).
+            val entry = VaultIndex.build(listOf(card), "d").entries.single()
+            assertFalse(holder, "holder" in entry.has)
+            assertTrue("cvv" in entry.has)
+            assertEquals("", entry.holder)
+            // A fill that does not name the holder still types the rest.
+            val ready = cardCheck(card, setOf(CardField.Cvv)) as FillCheck.Ready
+            assertEquals(mapOf(CardField.Cvv to "737"), ready.values.extras)
+        }
+        // A holder name with a few digits of its own is typed.
+        val plain = cardView(extra = mapOf("CardHolderName" to "Ivy Fixture 2nd"))
+        assertEquals("Ivy Fixture 2nd", ((cardCheck(plain, setOf(CardField.Holder)) as FillCheck.Ready).values.extras[CardField.Holder]))
+        assertTrue("holder" in VaultIndex.build(listOf(plain), "d").entries.single().has)
+    }
+
+    @Test
     fun eachCardFieldIsCheckedAsItsOwnKindAndTheSheetNamesIt() {
         assertEquals(VaultField.CardExpiry, fieldKind(CardField.Expiry))
         assertEquals(VaultField.CardCvv, fieldKind(CardField.Cvv))

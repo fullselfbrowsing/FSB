@@ -119,8 +119,9 @@ class VaultIndexTest {
         assertEquals("Visa 4242", visa.title)
         assertEquals("", visa.holder)
         assertEquals("04/2031", visa.expiry)
-        // The holder is on the card, so a fill may type it; the index only does not show it.
-        assertEquals(setOf("expiry", "cvv", "holder"), visa.has)
+        // A holder that holds the number is never typed either: the index does not mark it present, so a fill
+        // that names it is refused before the fingerprint.
+        assertEquals(setOf("expiry", "cvv"), visa.has)
         assertFalse(index.toJson().contains("42424242"))
         val legacy = index.entries.last()
         assertEquals("Mastercard 4444", legacy.title)
