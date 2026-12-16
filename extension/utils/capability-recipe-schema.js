@@ -199,7 +199,7 @@
       },
       method: { enum: ['GET', 'POST'] },
       authStrategy: { enum: ['none', 'same-origin-cookie'] },
-      dashboardRead: { enum: ['stripe', 'cloudflare'] },
+      dashboardRead: { enum: ['stripe', 'cloudflare', 'tumblr'] },
       sessionContext: { enum: [
         'amplitude-organization', 'posthog-project', 'posthog-organization', 'posthog-account-organization', 'mongodb-project', 'mongodb-organization',
         'lucid-account', 'lucid-user'

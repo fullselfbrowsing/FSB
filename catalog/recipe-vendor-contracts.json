@@ -301,9 +301,36 @@
         "sha256": "4dc7750383f906a7b772af021101c6a43b8976204b2c508361388f83441e0694"
       },
       "documentation": "https://linear.app/developers/graphql"
+    },
+    "tumblr-dashboard": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/tumblr.js",
+      "note": "The browser route, fixed headers and response envelope are pinned by vendor/opentabs-snapshot/plugins/tumblr at 4b17021637d2cac12b8d84d21c40e765aa7b85e9 and legacy replay. The official Tumblr API reference at https://raw.githubusercontent.com/tumblr/docs/master/api.md describes the separate api.tumblr.com v2 contract."
     }
   },
   "contracts": {
+    "airbnb.get_listing_from_page": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "airbnb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "airbnb",
+        "action": "get_listing_from_page"
+      }
+    },
+    "airbnb.get_search_results": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "airbnb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "airbnb",
+        "action": "get_search_results"
+      }
+    },
     "amplitude.get_color_palettes": {
       "origin": "https://app.amplitude.com",
       "method": "POST",
@@ -642,28 +669,6 @@
           "spaceIds": [],
           "owners": "{{owners}}"
         }
-      }
-    },
-    "airbnb.get_listing_from_page": {
-      "origin": "https://www.airbnb.com",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "airbnb-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "airbnb",
-        "action": "get_listing_from_page"
-      }
-    },
-    "airbnb.get_search_results": {
-      "origin": "https://www.airbnb.com",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "airbnb-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "airbnb",
-        "action": "get_search_results"
       }
     },
     "asana.get_current_user": {
@@ -7850,6 +7855,298 @@
         "search[name]"
       ],
       "contentType": "application/vnd.api+json"
+    },
+    "tumblr.get_blocks": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/blog/{{blog_name}}/blocks",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "limit",
+        "offset"
+      ],
+      "requiredQuery": [
+        "limit"
+      ],
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_blog_followers": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/blog/{{blog_name}}/followers",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "limit",
+        "offset"
+      ],
+      "requiredQuery": [
+        "limit"
+      ],
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_blog_following": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/blog/{{blog_name}}/following",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "limit",
+        "offset"
+      ],
+      "requiredQuery": [
+        "limit"
+      ],
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_blog_info": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/blog/{{blog_name}}/info",
+      "source": "tumblr-dashboard",
+      "queryKeys": [],
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_blog_likes": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/blog/{{blog_name}}/likes",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "npf",
+        "limit",
+        "offset"
+      ],
+      "requiredQuery": [
+        "npf",
+        "limit"
+      ],
+      "fixedQuery": {
+        "npf": "true"
+      },
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_blog_notifications": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/blog/{{blog_name}}/notifications",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "before"
+      ],
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_blog_posts": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/blog/{{blog_name}}/posts",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "npf",
+        "limit",
+        "offset",
+        "type",
+        "tag"
+      ],
+      "requiredQuery": [
+        "npf"
+      ],
+      "fixedQuery": {
+        "npf": "true"
+      },
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_current_user": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/user/info",
+      "source": "tumblr-dashboard",
+      "queryKeys": [],
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_dashboard": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/user/dashboard",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "npf",
+        "limit",
+        "offset",
+        "type",
+        "since_id"
+      ],
+      "requiredQuery": [
+        "npf"
+      ],
+      "fixedQuery": {
+        "npf": "true"
+      },
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_draft_posts": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/blog/{{blog_name}}/posts/draft",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "npf",
+        "before_id"
+      ],
+      "requiredQuery": [
+        "npf"
+      ],
+      "fixedQuery": {
+        "npf": "true"
+      },
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_filtered_tags": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/user/filtered_tags",
+      "source": "tumblr-dashboard",
+      "queryKeys": [],
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_post": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/blog/{{blog_name}}/posts/{{post_id}}",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "npf"
+      ],
+      "requiredQuery": [
+        "npf"
+      ],
+      "fixedQuery": {
+        "npf": "true"
+      },
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_post_notes": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/blog/{{blog_name}}/notes",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "id",
+        "mode"
+      ],
+      "requiredQuery": [
+        "id",
+        "mode"
+      ],
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_queued_posts": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/blog/{{blog_name}}/posts/queue",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "limit",
+        "offset",
+        "npf"
+      ],
+      "requiredQuery": [
+        "npf"
+      ],
+      "fixedQuery": {
+        "npf": "true"
+      },
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_recommended_blogs": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/recommended/blogs",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "limit"
+      ],
+      "requiredQuery": [
+        "limit"
+      ],
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_submissions": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/blog/{{blog_name}}/posts/submission",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "offset",
+        "npf"
+      ],
+      "requiredQuery": [
+        "npf"
+      ],
+      "fixedQuery": {
+        "npf": "true"
+      },
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_user_following": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/user/following",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "limit",
+        "offset"
+      ],
+      "requiredQuery": [
+        "limit"
+      ],
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_user_likes": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/user/likes",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "npf",
+        "limit",
+        "offset"
+      ],
+      "requiredQuery": [
+        "npf",
+        "limit"
+      ],
+      "fixedQuery": {
+        "npf": "true"
+      },
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.get_user_limits": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/user/limits",
+      "source": "tumblr-dashboard",
+      "queryKeys": [],
+      "dashboardRead": "tumblr"
+    },
+    "tumblr.search_tagged": {
+      "origin": "https://www.tumblr.com",
+      "method": "GET",
+      "endpoint": "/api/v2/tagged",
+      "source": "tumblr-dashboard",
+      "queryKeys": [
+        "tag",
+        "limit",
+        "before",
+        "npf"
+      ],
+      "requiredQuery": [
+        "tag",
+        "npf"
+      ],
+      "fixedQuery": {
+        "npf": "true"
+      },
+      "dashboardRead": "tumblr"
     },
     "twitch.get_channel_emotes": {
       "origin": "https://www.twitch.tv",

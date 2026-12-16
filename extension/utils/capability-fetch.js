@@ -183,6 +183,39 @@
       }
 
       function dashboardQuery(path) {
+        if (dashboardRead === 'tumblr') {
+          var userQueries = {
+            '/api/v2/user/info': [],
+            '/api/v2/user/dashboard': ['npf', 'limit', 'offset', 'type', 'since_id'],
+            '/api/v2/user/filtered_tags': [],
+            '/api/v2/user/following': ['limit', 'offset'],
+            '/api/v2/user/likes': ['npf', 'limit', 'offset'],
+            '/api/v2/user/limits': [],
+            '/api/v2/recommended/blogs': ['limit'],
+            '/api/v2/tagged': ['tag', 'limit', 'before', 'npf']
+          };
+          if (Object.hasOwn(userQueries, path)) { return userQueries[path]; }
+
+          var blog = /^\/api\/v2\/blog\/([^/]+)\/(blocks|followers|following|info|likes|notifications|notes|posts)(?:\/([^/]+))?$/.exec(path);
+          if (!blog || (blog[3] && blog[2] !== 'posts')) { return null; }
+          var validSegment = function (value) {
+            var decoded = decodeURIComponent(value);
+            return !/%(?:25|2e|2f|5c)/i.test(decoded)
+              && !decoded.split(/[\/\\]/).some(function (part) { return part === '.' || part === '..'; });
+          };
+          if (!validSegment(blog[1]) || (blog[3] && !validSegment(blog[3]))) { return null; }
+          if (blog[3]) {
+            if (blog[3] === 'draft') { return ['npf', 'before_id']; }
+            if (blog[3] === 'queue') { return ['limit', 'offset', 'npf']; }
+            if (blog[3] === 'submission') { return ['offset', 'npf']; }
+            return ['npf'];
+          }
+          return {
+            blocks: ['limit', 'offset'], followers: ['limit', 'offset'], following: ['limit', 'offset'],
+            info: [], likes: ['npf', 'limit', 'offset'], notifications: ['before'], notes: ['id', 'mode'],
+            posts: ['npf', 'limit', 'offset', 'type', 'tag']
+          }[blog[2]];
+        }
         if (dashboardRead === 'cloudflare') {
           if (path === '/api/v4/user') { return []; }
           if (path === '/api/v4/zones') { return ['name', 'status', 'page', 'per_page']; }
@@ -223,17 +256,19 @@
 
       async function dashboardHeaders(headers, requestUrl) {
         var stripe = dashboardRead === 'stripe';
-        var origin = stripe ? 'https://dashboard.stripe.com' : 'https://dash.cloudflare.com';
+        var tumblr = dashboardRead === 'tumblr';
+        var origin = tumblr ? 'https://www.tumblr.com' : stripe ? 'https://dashboard.stripe.com' : 'https://dash.cloudflare.com';
+        var accept = tumblr ? 'application/json;format=camelcase' : 'application/json';
         var page = dashboardUrl(location.href);
         var target = new URL(requestUrl);
         var account = stripe && /^\/(acct_[A-Za-z0-9]+)(?:\/|$)/.exec(page.pathname);
         var query = dashboardQuery(target.pathname);
-        if ((!stripe && dashboardRead !== 'cloudflare') || spec.schemaVersion !== 3 || spec.method !== 'GET'
+        if ((!stripe && !tumblr && dashboardRead !== 'cloudflare') || spec.schemaVersion !== 3 || spec.method !== 'GET'
             || spec.origin !== origin || page.origin !== origin || target.origin !== origin
             || page.href !== dashboardUrl(spec.dashboardPageUrl).href || target.username || target.password || target.hash
             || spec.authStrategy !== 'same-origin-cookie' || (spec.credentials && spec.credentials !== 'include')
             || spec.body != null || spec.followRedirects || spec.csrfSource || spec.authSource || spec._authNeed
-            || Object.keys(headers).length !== 1 || headers.Accept !== 'application/json'
+            || Object.keys(headers).length !== 1 || headers.Accept !== accept
             || !query || Array.from(target.searchParams.keys()).some(function (name) {
               return !query.includes(name) || target.searchParams.getAll(name).length !== 1;
             }) || (stripe ? !account : /^\/api(?:\/|$)/.test(page.pathname))) {
@@ -242,14 +277,16 @@
 
         var bootstrap = await fetch(page.href, {
           method: 'GET', mode: 'same-origin', credentials: 'include', redirect: 'manual',
-          headers: { Accept: stripe ? 'text/html,application/json' : 'text/html' }, signal: controller.signal
+          headers: { Accept: stripe || tumblr ? 'text/html,application/json' : 'text/html' }, signal: controller.signal
         });
         var redirected = isRedirect(bootstrap);
         if (redirected || !bootstrap.ok || bootstrap.url !== page.href) {
           if (bootstrap.body) { bootstrap.body.cancel().catch(function () {}); }
           var retryAfter = bootstrap.headers && bootstrap.headers.get('retry-after');
           var failure = { status: bootstrap.status, redirected: redirected || bootstrap.url !== page.href, json: null, text: null };
-          if (retryAfter && retryAfter.length <= 128) { failure.headers = { 'retry-after': retryAfter }; }
+          if (retryAfter && retryAfter.length <= 128 && (!tumblr || /^\d{1,8}$/.test(retryAfter))) {
+            failure.headers = { 'retry-after': retryAfter };
+          }
           return { failure: failure };
         }
         var pageBody = await readBody(bootstrap, 4 * 1024 * 1024);
@@ -264,6 +301,19 @@
         var text = pageBody.text;
         var validCarrier = /^[!-~]{1,4096}$/;
         var authFailure = { failure: { error: 'dashboard-session-unavailable', failureKind: 'auth' } };
+        if (tumblr) {
+          var stateText = firstDashboardValue(text, [
+            /<script\b[^>]*\sid\s*=\s*["']___INITIAL_STATE___["'][^>]*>([\s\S]*?)<\/script>/i
+          ]);
+          var state;
+          try { state = JSON.parse(stateText); } catch (ignored) { return authFailure; }
+          var apiToken = state && (state.apiFetchStore?.API_TOKEN ?? state.API_TOKEN);
+          if (typeof apiToken !== 'string' || !validCarrier.test(apiToken)) { return authFailure; }
+          headers.Authorization = 'Bearer ' + apiToken;
+          headers['X-Version'] = 'redpop/3/0//redpop/';
+          var csrfToken = state.csrfToken;
+          return { carriers: typeof csrfToken === 'string' && csrfToken ? [apiToken, csrfToken] : [apiToken] };
+        }
         if (!stripe) {
           var atok = firstDashboardValue(text, [
             /"atok"\s*:\s*"([^"]+)"/, /\batok\b\s*:\s*"([^"]+)"/, /bootstrap\.atok\s*=\s*"([^"]+)"/
@@ -600,6 +650,10 @@
         // belt-and-suspenders guard so any response that still carries a live 3xx
         // status is reported as redirected too.
         var redirected = dashboardRead || pinterestRead ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
+        if (dashboardRead === 'tumblr' && (redirected || resp.url !== requestUrl)) {
+          if (resp.body) { resp.body.cancel().catch(function () {}); }
+          return { status: status, redirected: true, json: null, text: null };
+        }
         // A followed response must also have a valid final URL on the tab origin.
         if (followRedirects) {
           var landedOrigin = null;

@@ -19491,6 +19491,835 @@
     },
     {
       "schemaVersion": 3,
+      "id": "tumblr.get_blocks",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/blog/{{blog_name}}/blocks",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "blog_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blog name or URL"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Number of items to return",
+            "default": 20
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination"
+          }
+        },
+        "required": [
+          "blog_name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(blockedTumblelogs) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_blog_followers",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/blog/{{blog_name}}/followers",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "blog_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blog name or URL"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Number of items to return",
+            "default": 20
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination"
+          }
+        },
+        "required": [
+          "blog_name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(users) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_blog_following",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/blog/{{blog_name}}/following",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "blog_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blog name or URL"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Number of items to return",
+            "default": 20
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination"
+          }
+        },
+        "required": [
+          "blog_name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(blogs) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_blog_info",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/blog/{{blog_name}}/info",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "blog_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blog name or URL"
+          }
+        },
+        "required": [
+          "blog_name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(blog) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_blog_likes",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/blog/{{blog_name}}/likes",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "blog_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blog name or URL"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Number of items to return",
+            "default": 20
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination"
+          }
+        },
+        "required": [
+          "blog_name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "npf": "true",
+          "limit": "{{limit}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(likedPosts) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_blog_notifications",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/blog/{{blog_name}}/notifications",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "blog_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blog name or URL"
+          },
+          "before": {
+            "type": "number",
+            "description": "Unix timestamp pagination cursor"
+          }
+        },
+        "required": [
+          "blog_name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "before": "{{before?}}"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(notifications) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_blog_posts",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/blog/{{blog_name}}/posts",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "blog_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blog name or URL"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Number of items to return"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "photo",
+              "quote",
+              "link",
+              "chat",
+              "audio",
+              "video"
+            ]
+          },
+          "tag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "blog_name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "npf": "true",
+          "limit": "{{limit?}}",
+          "offset": "{{offset?}}",
+          "type": "{{type?}}",
+          "tag": "{{tag?}}"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "emptyAsMissing": [
+        "tag"
+      ],
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(posts) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_current_user",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/user/info",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(user) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_dashboard",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/user/dashboard",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Number of items to return"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "photo",
+              "quote",
+              "link",
+              "chat",
+              "audio",
+              "video",
+              "answer"
+            ]
+          },
+          "since_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "npf": "true",
+          "limit": "{{limit?}}",
+          "offset": "{{offset?}}",
+          "type": "{{type?}}",
+          "since_id": "{{since_id?}}"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "emptyAsMissing": [
+        "since_id"
+      ],
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(posts) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_draft_posts",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/blog/{{blog_name}}/posts/draft",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "blog_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blog name or URL"
+          },
+          "before_id": {
+            "type": "string",
+            "description": "Post ID cursor"
+          }
+        },
+        "required": [
+          "blog_name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "npf": "true",
+          "before_id": "{{before_id?}}"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "emptyAsMissing": [
+        "before_id"
+      ],
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(posts) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_filtered_tags",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/user/filtered_tags",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(filteredTags) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_post_notes",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/blog/{{blog_name}}/notes",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "blog_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blog name or URL"
+          },
+          "post_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Post ID"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "all",
+              "likes",
+              "conversation",
+              "reblog_with_tags",
+              "reblogs_with_tags"
+            ],
+            "default": "all"
+          }
+        },
+        "required": [
+          "blog_name",
+          "post_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "id": "{{post_id}}",
+          "mode": "{{mode}}"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(notes) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_post",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/blog/{{blog_name}}/posts/{{post_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "blog_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blog name or URL"
+          },
+          "post_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Post ID"
+          }
+        },
+        "required": [
+          "blog_name",
+          "post_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "npf": "true"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && (type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_queued_posts",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/blog/{{blog_name}}/posts/queue",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "blog_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blog name or URL"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Number of items to return"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination"
+          }
+        },
+        "required": [
+          "blog_name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "offset": "{{offset?}}",
+          "npf": "true"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(posts) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_recommended_blogs",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/recommended/blogs",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Number of items to return",
+            "default": 8
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(blogs) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_submissions",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/blog/{{blog_name}}/posts/submission",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "blog_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blog name or URL"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination"
+          }
+        },
+        "required": [
+          "blog_name"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "offset": "{{offset?}}",
+          "npf": "true"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(posts) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_user_following",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/user/following",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Number of items to return",
+            "default": 20
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(blogs) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_user_likes",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/user/likes",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Number of items to return",
+            "default": 20
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "npf": "true",
+          "limit": "{{limit}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(liked_posts) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.get_user_limits",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/user/limits",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && (type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tumblr.search_tagged",
+      "origin": "https://www.tumblr.com",
+      "endpoint": "/api/v2/tagged",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Tag to search without # prefix"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Number of items to return"
+          },
+          "before": {
+            "type": "number",
+            "description": "Unix timestamp pagination cursor"
+          }
+        },
+        "required": [
+          "tag"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "tag": "{{tag}}",
+          "limit": "{{limit?}}",
+          "before": "{{before?}}",
+          "npf": "true"
+        },
+        "header": {
+          "Accept": "application/json;format=camelcase"
+        }
+      },
+      "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+      "dashboardRead": "tumblr",
+      "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
       "id": "twitch.get_channel_emotes",
       "origin": "https://www.twitch.tv",
       "endpoint": "/",
@@ -126962,6 +127791,32 @@
           "linear.list_users",
           "linear.list_workflow_states",
           "linear.search_issues"
+        ]
+      },
+      {
+        "id": "tumblr-reads",
+        "enabled": true,
+        "operations": [
+          "tumblr.get_blocks",
+          "tumblr.get_blog_followers",
+          "tumblr.get_blog_following",
+          "tumblr.get_blog_info",
+          "tumblr.get_blog_likes",
+          "tumblr.get_blog_notifications",
+          "tumblr.get_blog_posts",
+          "tumblr.get_current_user",
+          "tumblr.get_dashboard",
+          "tumblr.get_draft_posts",
+          "tumblr.get_filtered_tags",
+          "tumblr.get_post",
+          "tumblr.get_post_notes",
+          "tumblr.get_queued_posts",
+          "tumblr.get_recommended_blogs",
+          "tumblr.get_submissions",
+          "tumblr.get_user_following",
+          "tumblr.get_user_likes",
+          "tumblr.get_user_limits",
+          "tumblr.search_tagged"
         ]
       }
     ]

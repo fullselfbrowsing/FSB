@@ -935,6 +935,32 @@
         "linear.list_workflow_states",
         "linear.search_issues"
       ]
+    },
+    {
+      "id": "tumblr-reads",
+      "enabled": true,
+      "operations": [
+        "tumblr.get_blocks",
+        "tumblr.get_blog_followers",
+        "tumblr.get_blog_following",
+        "tumblr.get_blog_info",
+        "tumblr.get_blog_likes",
+        "tumblr.get_blog_notifications",
+        "tumblr.get_blog_posts",
+        "tumblr.get_current_user",
+        "tumblr.get_dashboard",
+        "tumblr.get_draft_posts",
+        "tumblr.get_filtered_tags",
+        "tumblr.get_post",
+        "tumblr.get_post_notes",
+        "tumblr.get_queued_posts",
+        "tumblr.get_recommended_blogs",
+        "tumblr.get_submissions",
+        "tumblr.get_user_following",
+        "tumblr.get_user_likes",
+        "tumblr.get_user_limits",
+        "tumblr.search_tagged"
+      ]
     }
   ]
 }

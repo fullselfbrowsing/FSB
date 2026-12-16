@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 3,
+  "id": "tumblr.search_tagged",
+  "origin": "https://www.tumblr.com",
+  "endpoint": "/api/v2/tagged",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "tag": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Tag to search without # prefix"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20,
+        "description": "Number of items to return"
+      },
+      "before": {
+        "type": "number",
+        "description": "Unix timestamp pagination cursor"
+      }
+    },
+    "required": [
+      "tag"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "tag": "{{tag}}",
+      "limit": "{{limit?}}",
+      "before": "{{before?}}",
+      "npf": "true"
+    },
+    "header": {
+      "Accept": "application/json;format=camelcase"
+    }
+  },
+  "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+  "dashboardRead": "tumblr",
+  "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'array')"
+}

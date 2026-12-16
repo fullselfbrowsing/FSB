@@ -38,6 +38,11 @@ const dashboardFixtures = {
   cloudflare: {
     path: '/0123456789abcdef0123456789abcdef/example.test',
     document: { bootstrap: { atok: 'fixture-cloudflare-atok' } }
+  },
+  tumblr: {
+    path: '/dashboard',
+    scriptId: '___INITIAL_STATE___',
+    document: { apiFetchStore: { API_TOKEN: 'fixture-tumblr-token' }, csrfToken: 'fixture-tumblr-csrf' }
   }
 };
 const linearOrigin = 'https://linear.app';
@@ -51,6 +56,11 @@ const linearStorage = {
   }),
   clientId: 'fixture-client'
 };
+
+function dashboardFixtureHtml(dashboard) {
+  const attributes = dashboard.scriptId ? ' id="' + dashboard.scriptId + '"' : '';
+  return '<script' + attributes + '>' + JSON.stringify(dashboard.document) + '</script>';
+}
 
 async function replayPair(recipe, handler, args, payload, origin = recipe.origin, http = {}) {
   const tabId = 7;
@@ -78,7 +88,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
         headers: { 'Content-Type': 'application/json' }
       })
       : (recipe.sessionContext || dashboard) && url === bootstrapUrl
-      ? new Response(http.bootstrapBody ?? (dashboard ? '<script>' + JSON.stringify(dashboard.document) + '</script>' : posthogContextHtml), {
+      ? new Response(http.bootstrapBody ?? (dashboard ? dashboardFixtureHtml(dashboard) : posthogContextHtml), {
         status: http.bootstrapStatus, headers: { 'Content-Type': 'text/html', ...http.bootstrapHeaders }
       })
       : new Response(http.body ?? JSON.stringify(payload), {
@@ -692,6 +702,119 @@ test('Amplitude recipes send the same named queries within the current organizat
   } finally {
     if (before === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = before;
+  }
+});
+
+test('Tumblr reads match legacy browser requests and response guards through the packaged router', async () => {
+  const { compileReadCandidate, sampleReadArguments } = await compiler;
+  const { tumblrDashboardCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    for (const { slug, handler, options, payloads, invalidPayloads } of tumblrDashboardCohortCases()) {
+      const entry = catalog.resolve(slug, handler.origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.ok(entry.legacyHandler, slug);
+      assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe);
+      const samples = sampleReadArguments(handler.params, options);
+      for (const args of samples) {
+        for (const payload of payloads) {
+          const { migrated, request } = await replayPair(entry.recipe, handler, args, payload, handler.origin, { invoke });
+          assert.equal(request.headers['x-version'], 'redpop/3/0//redpop/');
+          assert.equal(request.headers.authorization, 'Bearer fixture-tumblr-token');
+          assert.equal(request.headers['x-csrf'], undefined);
+          assert.equal(migrated.tier, 'T1b');
+          assert.equal(migrated.text, undefined);
+          assert.doesNotMatch(JSON.stringify(migrated), /fixture-tumblr-(?:token|csrf)/);
+        }
+      }
+      for (const payload of invalidPayloads) {
+        const { migrated } = await replayPair(entry.recipe, handler, samples[0], payload);
+        assert.equal(migrated.responseShapeMismatch, true, slug);
+        assert.equal(migrated.data, undefined, slug);
+      }
+    }
+    const origin = 'https://www.tumblr.com';
+    const entry = catalog.resolve('tumblr.search_tagged', origin);
+    const first = await replayPair(entry.recipe, entry.legacyHandler.handler, { tag: 'bird & tree', limit: 1 },
+      { response: [{ id: 'fixture_first', timestamp: 1700000001.5 }] }, origin, { invoke });
+    const second = await replayPair(entry.recipe, entry.legacyHandler.handler,
+      { tag: 'bird & tree', limit: 1, before: first.migrated.data[0].timestamp },
+      { response: [{ id: 'fixture_second', timestamp: 1700000000 }] }, origin, { invoke });
+    assert.equal(new URL(second.request.url).searchParams.get('before'), '1700000001.5');
+    assert.equal(second.migrated.data[0].id, 'fixture_second');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Tumblr pins both GETs to the active origin and suppresses redirects and reflected browser state', async () => {
+  await compiler;
+  const recipe = require('../catalog/recipes/cohorts/tumblr.get_blog_posts.json');
+  const { spec } = interpretRecipe(recipe, { blog_name: 'fixture' }, { trustedProvenance: 'bundled', tabOrigin: recipe.origin });
+  const dashboard = dashboardFixtures.tumblr;
+  const page = recipe.origin + dashboard.path;
+  const original = { location: globalThis.location, fetch: globalThis.fetch };
+  const cases = [
+    { url: 'https://api.tumblr.com/v2/blog/fixture/posts', failure: 'origin', calls: 0 },
+    { url: recipe.origin + '/api/v2/user/follow', failure: 'origin', calls: 0 },
+    { url: recipe.origin + '/api/v2/blog/a%2F..%2Ffixture/posts', failure: 'origin', calls: 0 },
+    { url: recipe.origin + '/api/v2/blog/a%252F..%252Ffixture/posts', failure: 'origin', calls: 0 },
+    { url: spec.url + '&limit=3&limit=4', failure: 'origin', calls: 0 },
+    { url: spec.url + '&reblog_key=fixture', failure: 'origin', calls: 0 },
+    { method: 'POST', failure: 'origin', calls: 0 },
+    { pathname: '/api/v2/user/info', failure: 'origin', calls: 0 },
+    { statusAt: 1, status: 302, code: 'RECIPE_LOGGED_OUT', calls: 1 },
+    { statusAt: 2, status: 302, code: 'RECIPE_LOGGED_OUT', calls: 2 },
+    { moved: true, failure: 'origin', calls: 1 },
+    { noState: true, failure: 'auth', calls: 1 },
+    { reflect: '{"response":{"posts":[{"body":"fixture-tumblr-token"}]}}', failure: 'network', calls: 2 },
+    { reflect: '{"response":{"posts":[{"body":"\\u0066ixture-tumblr-csrf"}]}}', failure: 'network', calls: 2 }
+  ];
+  try {
+    for (const row of cases) {
+      const activePage = row.pathname ? recipe.origin + row.pathname : page;
+      globalThis.location = { origin: recipe.origin, href: activePage };
+      let calls = 0;
+      globalThis.fetch = async (url, init) => {
+        calls++;
+        assert.equal(new URL(url).origin, recipe.origin);
+        assert.equal(init.method, 'GET');
+        assert.equal(init.mode, 'same-origin');
+        assert.equal(init.credentials, 'include');
+        assert.equal(init.redirect, 'manual');
+        if (calls === 1) {
+          assert.equal(url, page);
+          assert.deepEqual(init.headers, { Accept: 'text/html,application/json' });
+          if (row.moved) globalThis.location.href = recipe.origin + '/following';
+        }
+        const status = calls === row.statusAt ? row.status : 200;
+        const body = calls === 1 && !row.noState ? dashboardFixtureHtml(dashboard) : row.reflect || '{}';
+        const response = new Response(body, { status, headers: {
+          Location: 'https://elsewhere.example/',
+          'Retry-After': 'fixture-tumblr-token',
+          'X-Csrf': 'fixture-tumblr-csrf'
+        } });
+        Object.defineProperty(response, 'url', { value: url });
+        return response;
+      };
+      const outcome = await capabilityFetchInPage({
+        ...spec, dashboardPageUrl: activePage, url: row.url || spec.url, method: row.method || spec.method
+      });
+      assert.equal(calls, row.calls);
+      assert.equal(outcome.failureKind, row.failure);
+      if (row.code) assert.equal(classifyRecipeBroken({ ...outcome, success: false }, recipe).code, row.code);
+      assert.doesNotMatch(JSON.stringify(outcome), /fixture-tumblr-|___INITIAL_STATE___|elsewhere\.example/);
+    }
+  } finally {
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
   }
 });
 

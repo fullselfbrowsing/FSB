@@ -1029,6 +1029,56 @@ export function amplitudeCohortCases() {
   });
 }
 
+export function tumblrDashboardCohortCases() {
+  const handlers = require('../catalog/handlers/tumblr.js');
+  const shapes = {
+    get_blocks: 'blockedTumblelogs',
+    get_blog_followers: 'users',
+    get_blog_following: 'blogs',
+    get_blog_info: 'blog',
+    get_blog_likes: 'likedPosts',
+    get_blog_notifications: 'notifications',
+    get_blog_posts: 'posts',
+    get_current_user: 'user',
+    get_dashboard: 'posts',
+    get_draft_posts: 'posts',
+    get_filtered_tags: 'filteredTags',
+    get_post: null,
+    get_post_notes: 'notes',
+    get_queued_posts: 'posts',
+    get_recommended_blogs: 'blogs',
+    get_submissions: 'posts',
+    get_user_following: 'blogs',
+    get_user_likes: 'liked_posts',
+    get_user_limits: null,
+    search_tagged: null
+  };
+  const success = "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array'"
+    + " && !(type(meta.status) == 'number' && meta.status >= `400`)))";
+  const extract = "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)";
+  return Object.entries(shapes).map(([action, field]) => {
+    const slug = 'tumblr.' + action;
+    const handler = handlers[slug];
+    const objectField = field === 'blog' || field === 'user';
+    const directArray = action === 'search_tagged';
+    const shape = field ? "type(@) == 'object' && type(" + field + ") == '" + (objectField ? 'object' : 'array') + "'"
+      : directArray ? "type(@) == 'array'" : "type(@) == 'object' && " + success;
+    const emptyAsMissing = Object.entries(handler.params.properties).filter(([name, property]) =>
+      property.type === 'string' && !property.enum && !(handler.params.required || []).includes(name)).map(([name]) => name);
+    const record = { id: 'fixture_123' };
+    const fixture = field ? { [field]: objectField ? record : [record] } : directArray ? [record] : record;
+    const empty = field ? { [field]: objectField ? {} : [] } : directArray ? [] : {};
+    return {
+      slug, handler, payloads: [{ meta: { status: 200 }, response: fixture }, empty],
+      invalidPayloads: [{ response: fixture, meta: { status: 403 } }, { response: null }, { response: 'wrong shape' }],
+      options: {
+        dashboardRead: 'tumblr', extract, responseShape: success + ' && (' + extract + ' | ' + shape + ')',
+        ...(emptyAsMissing.length ? { emptyAsMissing } : {})
+      }
+    };
+  });
+}
+
 export function pageReadCohortCases() {
   const apps = {
     airbnb: ['get_listing_from_page', 'get_search_results'],
@@ -1147,7 +1197,7 @@ async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
   const requests = [
     ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
-    ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases()
+    ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases()
   ];
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases()];
   const orchestra = starbucksOrchestraCohortCases();

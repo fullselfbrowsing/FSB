@@ -69,6 +69,18 @@ const dashboardFixtures = new Map([
     accept: 'text/html',
     document: { bootstrap: { atok: 'fixture-cloudflare-atok' } },
     headers: { Accept: 'application/json', 'x-atok': 'fixture-cloudflare-atok' }
+  }],
+  ['tumblr', {
+    origin: 'https://www.tumblr.com',
+    page: '/dashboard',
+    accept: 'text/html,application/json',
+    scriptId: '___INITIAL_STATE___',
+    document: { apiFetchStore: { API_TOKEN: 'fixture-tumblr-token' }, csrfToken: 'fixture-tumblr-csrf' },
+    headers: {
+      Accept: 'application/json;format=camelcase',
+      Authorization: 'Bearer fixture-tumblr-token',
+      'X-Version': 'redpop/3/0//redpop/'
+    }
   }]
 ]);
 const lucidContextAccept = 'text/html,application/json,text/plain,*/*';
@@ -161,7 +173,8 @@ async function probeRequest(handler, args, origin, sessionContext, { contextUrl,
     executeBoundSpec: async spec => {
       requests.push(spec);
       if (dashboard && requests.length === 1) {
-        return { success: true, status: 200, text: '<script>' + JSON.stringify(dashboard.document) + '</script>' };
+        const attributes = dashboard.scriptId ? ' id="' + dashboard.scriptId + '"' : '';
+        return { success: true, status: 200, text: '<script' + attributes + '>' + JSON.stringify(dashboard.document) + '</script>' };
       }
       if (atlasContextFixtures.has(sessionContext) && requests.length === 1) {
         return { success: true, status: 200, text: atlasContextFixture };
@@ -195,7 +208,7 @@ async function probeRequest(handler, args, origin, sessionContext, { contextUrl,
         || !isDeepStrictEqual(api.headers, dashboard.headers)) {
       reject('dashboard-request-parity');
     }
-    return { ...api, headers: { Accept: 'application/json' } };
+    return { ...api, headers: { Accept: dashboard.headers.Accept } };
   }
   if (sessionContext && sessionContext !== 'posthog-account-organization') {
     const [bootstrap, api] = requests;

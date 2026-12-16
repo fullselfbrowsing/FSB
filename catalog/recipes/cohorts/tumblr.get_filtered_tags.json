@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "tumblr.get_filtered_tags",
+  "origin": "https://www.tumblr.com",
+  "endpoint": "/api/v2/user/filtered_tags",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json;format=camelcase"
+    }
+  },
+  "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
+  "dashboardRead": "tumblr",
+  "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'object' && type(filteredTags) == 'array')"
+}
