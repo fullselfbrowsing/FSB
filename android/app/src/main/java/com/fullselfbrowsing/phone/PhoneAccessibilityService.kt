@@ -309,6 +309,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             targetLookup = { ref -> liveTree.highlight(ref)?.let { (bounds, editable) -> OverlayBadge.Target(bounds, editable) } },
             urlHandlers = { UrlHandlers.of(packageManager, it) },
             windowPackageAt = { x, y -> ShownWindows.at(shownWindows(), x, y)?.pkg },
+            installed = { pkg -> runCatching { packageManager.getPackageInfo(pkg, 0) }.isSuccess },
         )
     }
 

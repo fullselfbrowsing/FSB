@@ -5,6 +5,7 @@ import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.project.UiNode
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AppAccessStore
+import com.fullselfbrowsing.phone.safety.AuditLog
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import org.junit.After
@@ -24,6 +25,7 @@ class AppAccessActionsTest {
     private val asked = mutableListOf<String>()
     private var front: String? = "com.example.mail"
     private var handlers: List<String> = emptyList()
+    private val missing = mutableSetOf<String>()
     private val sink = AccessSink()
     private val refs = RefTable()
     private val supervisor = SafetySupervisor()
@@ -54,6 +56,7 @@ class AppAccessActionsTest {
                 else -> null
             }
         },
+        installed = { it !in missing },
     )
 
     @Before
@@ -67,6 +70,7 @@ class AppAccessActionsTest {
     @After
     fun reset() {
         AppAccess.use(null)
+        AuditLog.use(null)
     }
 
     @Test
@@ -109,6 +113,28 @@ class AppAccessActionsTest {
         assertTrue(opened.errorCode, opened.success)
         assertEquals("com.example.mail", sink.launchedPackage)
         assertFalse(supervisor.selfDisabled)
+    }
+
+    @Test
+    fun aPackageThatIsNotInstalledIsNotReadyAndLeavesNoRequestOrRow() {
+        // Review WR-02: made-up package names neither queue requests nor fill the audit ring.
+        val log = AuditLog(java.nio.file.Files.createTempDirectory("fsb-audit").toFile(), { it.run() }) { now }
+        AuditLog.use(log)
+        store.setDefault(AppAccess.Mode.Ask)
+        repeat(3) { index ->
+            val made = "com.example.madeup$index"
+            missing += made
+            now += AuditLog.REPEAT_MS
+            assertEquals("not-ready", run("open_tab", """{"url":"app://$made"}""").errorCode)
+        }
+        assertTrue(store.pending().isEmpty())
+        assertTrue(asked.isEmpty())
+        assertTrue(log.entries().isEmpty())
+        assertEquals(0, sink.launches)
+        // An installed app at Ask is still refused, queued and written.
+        assertEquals("app_ask", run("open_tab", """{"url":"app://com.example.ask"}""").errorCode)
+        assertEquals(listOf("com.example.ask"), asked)
+        assertEquals(listOf("com.example.ask"), log.entries().map { it.pkg })
     }
 
     @Test

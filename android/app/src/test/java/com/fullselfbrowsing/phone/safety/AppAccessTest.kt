@@ -226,6 +226,25 @@ class AppAccessTest {
     }
 
     @Test
+    fun aRequestPushedOutByTheCapTakesItsNotificationWithIt() {
+        // Review WR-02: an evicted request's notification would otherwise stay posted for good.
+        val cleared = mutableListOf<String>()
+        store.onCleared = { cleared += it }
+        store.setDefault(AppAccess.Mode.Ask)
+        cleared.clear()
+        repeat(AppAccess.PENDING_CAP) { index ->
+            now += 1
+            assertTrue(store.noteAsk("com.example.app$index"))
+        }
+        assertTrue(cleared.isEmpty())
+        now += 1
+        assertTrue(store.noteAsk("com.example.late"))
+        assertEquals(listOf("com.example.app0"), cleared)
+        assertEquals(AppAccess.PENDING_CAP, store.pending().size)
+        assertFalse(store.pending().any { it.pkg == "com.example.app0" })
+    }
+
+    @Test
     fun movingAnAppAwayFromAskClearsItsRequest() {
         val cleared = mutableListOf<String>()
         store.onCleared = { cleared += it }

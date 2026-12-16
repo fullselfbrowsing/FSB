@@ -43,6 +43,11 @@ class ActionExecutor(
      * tools are checked against it, not only against the app in front (review CR-01 of quick task 261216-600).
      */
     private val windowPackageAt: (Int, Int) -> String? = { _, _ -> null },
+    /**
+     * Whether a package the agent names in an app:// address is installed. One that is not is refused as not-ready
+     * before any request is queued or audit row written, so made-up names flood neither (review WR-02).
+     */
+    private val installed: (String) -> Boolean = { true },
 ) {
     val logSink = StringBuilder()
     private var watch = StuckWatch()
@@ -306,6 +311,7 @@ class ActionExecutor(
         val packageName = if (http) null else url.removePrefix("app://").substringBefore("/").ifBlank { null }
         val effect = EffectClassifier.classify(url, tool)
         if (packageName != null) {
+            if (!installed(packageName)) return ActionResult(success = false, errorCode = "not-ready", tool = tool)
             AppAccess.answerTarget(packageName)?.let { code ->
                 AppAccess.noteRefusal(packageName, tool, code, effect.name.lowercase())
                 return ActionResult(success = false, errorCode = code, tool = tool)

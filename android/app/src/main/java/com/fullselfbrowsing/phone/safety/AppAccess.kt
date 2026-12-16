@@ -324,6 +324,8 @@ class AppAccessStore(
      */
     fun noteAsk(pkg: String): Boolean {
         if (!valid(pkg)) return false
+        // A request the cap of fifty pushes out, or one that expired, takes its notification with it (review WR-02).
+        var gone: Set<String> = emptySet()
         val added = synchronized(this) {
             if (answerTarget(pkg) != AppAccess.APP_ASK) return false
             val now = clock()
@@ -336,13 +338,15 @@ class AppAccessStore(
             val existing = live.firstOrNull { it.pkg == pkg }
             if (existing != null) {
                 if (now - existing.at >= AppAccess.ASK_REFRESH_MS) {
-                    save(live.map { if (it.pkg == pkg) AppAccess.Request(pkg, now) else it }.sortedByDescending { it.at })
+                    gone = save(live.map { if (it.pkg == pkg) AppAccess.Request(pkg, now) else it }.sortedByDescending { it.at })
                 }
-                return false
+                false
+            } else {
+                gone = save((listOf(AppAccess.Request(pkg, now)) + live).take(AppAccess.PENDING_CAP))
+                true
             }
-            save((listOf(AppAccess.Request(pkg, now)) + live).take(AppAccess.PENDING_CAP))
-            true
         }
+        clear(gone)
         if (added) onAsked(pkg)
         return added
     }
