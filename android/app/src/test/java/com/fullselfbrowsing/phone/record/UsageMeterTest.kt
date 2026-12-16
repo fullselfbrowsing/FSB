@@ -244,6 +244,71 @@ class UsageMeterTest {
     }
 
     @Test
+    fun aRequestBeforeMidnightAndItsResultAfterCountOnTheDayEachHappened() {
+        // Review IN-06: the request's text on the day it came, its result and the request on the day it went.
+        val store = MapStore()
+        val usage = meter(store)
+        val next = day0.plusDays(1)
+        now = day0.atTime(23, 59, 30).toInstant(ZoneOffset.UTC).toEpochMilli()
+        usage.inbound("r1", "mcp:read-page", 40, "Claude")
+        now = next.atTime(0, 0, 30).toInstant(ZoneOffset.UTC).toEpochMilli()
+        usage.resultSent("r1", true, "x".repeat(80), null)
+
+        val before = bucket(store, day0, "claude-opus-4-7")
+        assertEquals(10L, before.getLong("textOut"))
+        assertEquals(0L, before.getLong("textIn"))
+        assertEquals(0L, before.getLong("requests"))
+        // The result is priced at the model its request was, past midnight too.
+        val after = bucket(store, next, "claude-opus-4-7")
+        assertEquals(0L, after.getLong("textOut"))
+        assertEquals(20L, after.getLong("textIn"))
+        assertEquals(1L, after.getLong("requests"))
+        assertEquals(1L, after.getLong("ok"))
+        assertEquals(setOf("d/$day0/claude-opus-4-7", "d/$next/claude-opus-4-7"), store.map.keys)
+
+        val today = usage.totals(UsageRange.Today)
+        assertEquals(0L, today.textOut)
+        assertEquals(20L, today.textIn)
+        assertEquals(1L, today.requests)
+        val week = usage.totals(UsageRange.Week)
+        assertEquals(10L, week.textOut)
+        assertEquals(20L, week.textIn)
+        assertEquals(1L, week.requests)
+        assertEquals(setOf("claude-opus-4-7"), week.models)
+        assertEquals((20 * 5.0 + 10 * 25.0) / 1e6, week.costUsd, 1e-12)
+    }
+
+    @Test
+    fun daysAreLocalToTheZoneInForceWhenEachCallIsCounted() {
+        // Review IN-06: a zone change moves "today", and no bucket is lost to it.
+        var zone: ZoneId = ZoneOffset.UTC
+        val store = MapStore()
+        val usage = UsageMeter(store, pricing, { now }, { zone })
+        val next = day0.plusDays(1)
+        // 23:00 UTC on day0: still day0 in UTC, already the next day at UTC+14.
+        now = day0.atTime(23, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+        usage.inbound("r1", "mcp:read-page", 4, "Claude")
+        assertTrue(store.map.containsKey("d/$day0/claude-opus-4-7"))
+        zone = ZoneOffset.ofHours(14)
+        usage.inbound("r2", "mcp:read-page", 8, "Claude")
+        assertTrue(store.map.containsKey("d/$next/claude-opus-4-7"))
+        assertEquals(2L, usage.totals(UsageRange.Today).textOut)
+        assertEquals(3L, usage.totals(UsageRange.Week).textOut)
+
+        // Back west, at UTC-12 the same instant is 11:00 on day0. The next day's bucket lies ahead: it is left out of
+        // every range until its day comes, and it is not pruned.
+        zone = ZoneOffset.ofHours(-12)
+        assertEquals(1L, usage.totals(UsageRange.Today).textOut)
+        assertEquals(1L, usage.totals(UsageRange.Month).textOut)
+        usage.inbound("r3", "mcp:read-page", 4, "Claude")
+        assertEquals(2L, usage.totals(UsageRange.Today).textOut)
+        assertEquals(setOf("d/$day0/claude-opus-4-7", "d/$next/claude-opus-4-7"), store.map.keys)
+        now = noon(next)
+        assertEquals(2L, usage.totals(UsageRange.Today).textOut)
+        assertEquals(4L, usage.totals(UsageRange.Week).textOut)
+    }
+
+    @Test
     fun rangesCoverOneSevenAndThirtyLocalDays() {
         val usage = meter()
         val today = day0.plusDays(40)
