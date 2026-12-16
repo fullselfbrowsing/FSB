@@ -67,6 +67,21 @@ class PerceptionTest {
     }
 
     @Test
+    fun theAgentsScreenshotHidesTheOverlayUnlessAskedToKeepIt() {
+        // Review WR-15 of quick task 261216-0s3: the flag reaches the capture, as the extension reads it.
+        val perception = perception()
+        val asked = ArrayList<Boolean>()
+        perception.captureSink = { overlays ->
+            asked.add(overlays)
+            "jpeg"
+        }
+        perception.handle(frame("mcp:capture-screenshot", "capture_screenshot", "{}"))
+        perception.handle(frame("mcp:capture-screenshot", "capture_screenshot", """{"include_fsb_overlays":true}"""))
+        perception.handle(frame("mcp:capture-screenshot", "capture_screenshot", """{"include_fsb_overlays":false}"""))
+        assertEquals(listOf(false, true, false), asked)
+    }
+
+    @Test
     fun intervalErrorRetriesOnce() {
         val perception = perception()
         perception.intervalError = true

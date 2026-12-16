@@ -47,6 +47,25 @@ class SettledWaitTest {
     }
 
     @Test
+    fun aFailedReadAfterAChangeKeepsTheChange() {
+        // Review WR-06: "B" then a failed read used to answer with the screen from before the action.
+        val clock = InstantSettle()
+        val wait = SettledWait({ if (clock.now() < 300) "B" else "" }, clock)
+        assertEquals("B", wait.await("A"))
+        val late = InstantSettle()
+        val flicker = SettledWait({ if (late.now() in 200L until 400L) "" else "C" }, late)
+        assertEquals("C", flicker.await("A"))
+    }
+
+    @Test
+    fun theRealClockNeverRunsBackwards() {
+        val clock = RealSettle()
+        val first = clock.now()
+        clock.sleep(2)
+        assertTrue(clock.now() >= first)
+    }
+
+    @Test
     fun windowsFollowTheTool() {
         assertEquals(SettledWait.NAVIGATION_FIRST_CHANGE_MS, SettledWait.firstChangeFor("open_tab", null))
         assertEquals(SettledWait.NAVIGATION_FIRST_CHANGE_MS, SettledWait.firstChangeFor("go_back", null))

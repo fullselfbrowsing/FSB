@@ -6,48 +6,87 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class ScrollPathsTest {
+    // A 1080 x 2340 screen without its gesture edges: 56 px at the top and bottom, 32 px at the sides.
+    private val safe = Area(32, 56, 1048, 2284)
+    private val slop = 24
+    private val minTravel = 2 * slop
+
     @Test
     fun aPositiveDeltaYScrollsDownLikeAWheel() {
         // Scrolling down shows what is below, so the finger moves up the screen.
-        val down = ScrollPaths.wheel(540, 1500, 0, 700, 0, 0, 1080, 2340)!!
+        val down = ScrollPaths.wheel(540, 1500, 0, 700, safe, minTravel)!!
         assertEquals(DragPath(540, 1500, 540, 800), down)
-        val up = ScrollPaths.wheel(540, 800, 0, -700, 0, 0, 1080, 2340)!!
+        val up = ScrollPaths.wheel(540, 800, 0, -700, safe, minTravel)!!
         assertEquals(DragPath(540, 800, 540, 1500), up)
-        val right = ScrollPaths.wheel(900, 1000, 400, 0, 0, 0, 1080, 2340)!!
+        val right = ScrollPaths.wheel(900, 1000, 400, 0, safe, minTravel)!!
         assertTrue(right.toX < right.fromX)
     }
 
     @Test
-    fun bothEndsStayOnTheScreen() {
-        val path = ScrollPaths.wheel(-50, 3000, 0, 5000, 0, 0, 1080, 2340)!!
-        assertEquals(0, path.fromX)
-        assertEquals(2339, path.fromY)
-        assertEquals(0, path.toY)
-        assertEquals(DragPath(540, 2339, 540, 0), ScrollPaths.wheel(540, 2339, 0, Int.MAX_VALUE, 0, 0, 1080, 2340))
+    fun bothEndsStayOffTheSystemGestureEdges() {
+        // Review WR-04: a path from the bottom edge to the top edge is Home or Recents, not a scroll.
+        val path = ScrollPaths.wheel(-50, 3000, 0, 5000, safe, minTravel)!!
+        assertEquals(safe.left, path.fromX)
+        assertEquals(safe.bottom - 1, path.fromY)
+        assertEquals(safe.top, path.toY)
+        val far = ScrollPaths.wheel(540, 2339, 0, Int.MAX_VALUE, safe, minTravel)!!
+        assertTrue(far.fromY < 2340 - 50 && far.toY >= 56)
     }
 
     @Test
-    fun noMovementIsNeverSentAsATap() {
-        assertNull(ScrollPaths.wheel(540, 1000, 0, 0, 0, 0, 1080, 2340))
-        // Already at the top edge and asked to go further up the screen.
-        assertNull(ScrollPaths.wheel(540, 0, 0, 300, 0, 0, 1080, 2340))
-        assertNull(ScrollPaths.swipe(540, 10, 0, true, 0))
+    fun aPathShorterThanTheSlopIsNeverSentBecauseItWouldBeATap() {
+        // Review CR-02: a 5 px drag lifts as a click on whatever is under it.
+        assertNull(ScrollPaths.wheel(540, 1000, 0, 0, safe, minTravel))
+        assertNull(ScrollPaths.wheel(540, 1000, 0, 5, safe, minTravel))
+        assertNull(ScrollPaths.wheel(540, 1000, 0, minTravel - 1, safe, minTravel))
+        // Already at the top of the safe area and asked to go further up the screen: clamping leaves 3 px.
+        assertNull(ScrollPaths.wheel(540, 59, 0, 300, safe, minTravel))
+        val just = ScrollPaths.wheel(540, 1000, 0, minTravel, safe, minTravel)!!
+        assertEquals(minTravel, just.fromY - just.toY)
+        // An area too short for one swipe longer than the slop sends nothing.
+        assertTrue(ScrollPaths.swipes(Area(0, 1000, 1080, 1040), true, 0, minTravel).paths.isEmpty())
     }
 
     @Test
-    fun aSwipeMovesTheFingerAgainstTheScroll() {
-        val forward = ScrollPaths.swipe(540, 1200, 2000, forward = true, amount = 0)!!
-        assertEquals(1200 + 600, forward.fromY)
-        assertEquals(1200 - 600, forward.toY)
-        val back = ScrollPaths.swipe(540, 1200, 2000, forward = false, amount = 0)!!
+    fun aSwipeMovesTheFingerAgainstTheScrollAndAddsTheSlop() {
+        val area = Area(0, 200, 1080, 2200)
+        val forward = ScrollPaths.swipes(area, forward = true, amount = 0, minTravel = minTravel)
+        assertEquals(1, forward.paths.size)
+        // One page is three fifths of the list; the finger travels the slop further before the list moves.
+        assertEquals(1200 + slop, forward.paths[0].fromY - forward.paths[0].toY)
+        assertEquals(1200, forward.moved)
+        val back = ScrollPaths.swipes(area, forward = false, amount = 0, minTravel = minTravel).paths.single()
         assertTrue(back.toY > back.fromY)
-        val measured = ScrollPaths.swipe(540, 1200, 2000, forward = true, amount = 400)!!
-        assertEquals(400, measured.fromY - measured.toY)
-        // A distance longer than the list is cut to nine tenths of it.
-        val capped = ScrollPaths.swipe(540, 1200, 2000, forward = true, amount = 9000)!!
-        assertEquals(1800, capped.fromY - capped.toY)
+        val measured = ScrollPaths.swipes(area, forward = true, amount = 400, minTravel = minTravel)
+        assertEquals(400 + slop, measured.paths.single().let { it.fromY - it.toY })
+        assertEquals(400, measured.moved)
+        // A tiny amount is one short swipe, never a tap.
+        val tiny = ScrollPaths.swipes(area, forward = true, amount = 10, minTravel = minTravel).paths.single()
+        assertTrue(tiny.travels(minTravel))
+    }
+
+    @Test
+    fun aLongAmountIsSplitIntoSwipesAndSaysHowFarItWent() {
+        // Review WR-03: one swipe covers at most nine tenths of the list, so 5000 px takes several.
+        val area = Area(0, 200, 1080, 2200)
+        val plan = ScrollPaths.swipes(area, forward = true, amount = 5000, minTravel = minTravel)
+        assertTrue(plan.paths.size > 1)
+        assertTrue(plan.paths.all { abs(it.fromY - it.toY) <= 1800 })
+        assertTrue(plan.paths.all { it.fromY in area.top until area.bottom && it.toY in area.top..area.bottom })
+        assertTrue(plan.moved >= 5000)
+        // The swipe cap stops a very long amount, and the plan says how far that is.
+        val capped = ScrollPaths.swipes(Area(0, 1000, 1080, 1200), forward = true, amount = 10_000, minTravel = minTravel)
+        assertEquals(ScrollPaths.MAX_SWIPES, capped.paths.size)
+        assertTrue(capped.moved < 10_000)
+    }
+
+    @Test
+    fun anAreaIsCutToTheSafeArea() {
+        assertEquals(Area(32, 56, 1048, 1000), Area(0, 0, 1080, 1000).inside(safe))
+        assertNull(Area(0, 0, 1080, 40).inside(safe))
     }
 
     @Test

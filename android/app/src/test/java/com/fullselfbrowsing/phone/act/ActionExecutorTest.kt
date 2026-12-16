@@ -33,7 +33,9 @@ class ActionExecutorTest {
             assertTrue(harness.sink.total() > before)
         }
         val hold = harness.executor.execute(frame("cdpClickAndHold", """{"x":10,"y":20,"holdMs":40}"""))
-        assertEquals(1, harness.sink.longClicks)
+        // Review WR-12: the hold presses the point asked for, never the focused field, for at least a long press.
+        assertEquals(0, harness.sink.longClicks)
+        assertEquals(Triple(10, 20, 600L), harness.sink.strokes.last())
         assertTrue(hold.success)
         val inserted = harness.executor.execute(frame("cdpInsertText", """{"text":"hi"}"""))
         assertTrue(inserted.success)
@@ -228,7 +230,18 @@ class RecordingSink : GestureSink {
     var keyTaps = 0
     var setTextCalls = 0
     var setTextOk = true
+    var doubleTaps = 0
     var onClick: () -> Unit = {}
+    val strokes = ArrayList<Triple<Int, Int, Long>>()
+    var edgeOk = false
+    var unconfirmedOk = false
+    var noteText: String? = null
+
+    override fun doubleTap() { doubleTaps += 1 }
+    override fun stroke(x: Int, y: Int, durationMs: Long) { strokes.add(Triple(x, y, durationMs)) }
+    override fun atEdge(): Boolean = edgeOk
+    override fun unconfirmed(): Boolean = unconfirmedOk
+    override fun note(): String? = noteText
 
     override fun click() {
         clicks += 1
@@ -266,6 +279,6 @@ class RecordingSink : GestureSink {
 
     fun total(): Int {
         return clicks + longClicks + tapCentres + setTextCalls + imeCommits +
-            editorActions + enterKeys + focuses + selections + scrolls + globalBacks
+            editorActions + enterKeys + focuses + selections + scrolls + globalBacks + doubleTaps + strokes.size
     }
 }
