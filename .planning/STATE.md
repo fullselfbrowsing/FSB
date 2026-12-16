@@ -7,7 +7,7 @@ current_phase_name: One server
 status: verifying
 stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r; pairing scanner fixed for the Wi-Fi QR by quick task 261215-vs5 and paired on the owner's phone; overlay made to follow the extension's visual session by quick task 261215-wu5 and checked on the owner's phone; screenshots allowed on every app screen but the vault by quick task 261216-0bo, not yet checked on a phone; overlay motion copied 1:1 from the extension and the pill made draggable by quick task 261216-10h, spun twice on the owner's phone, its edge bead dropped, and the spawn pop and glow fade-in made to start on their first frame on screen, that last fix installed but not yet seen on the phone
 last_updated: "2026-12-16T10:03:16.000Z"
-last_activity: 2026-12-16 -- Quick task 261216-600 let the owner set each app to Auto, Ask or Off, with an Ask queue and an audit log
+last_activity: 2026-12-16 -- Quick task 261216-9nc opened the app on the control panel, counted tokens and cost, and named the stop a Kill Switch
 progress:
   total_phases: 10
   completed_phases: 9
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 Phase: 10 (One server) — VERIFYING
 Plan: 7 of 7
 Status: Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves. Phase 9 and Phase 10 were built at the same time in two workspaces and merged by quick task 261212-li5. The milestone stays open on the audit gaps.
-Last activity: 2026-12-16 - Completed quick task 261216-600: each app is Auto, Ask or Off, Ask queues like FSB, and an audit log records the agent's access; verification human_needed, device check pending
+Last activity: 2026-12-16 - Completed quick task 261216-9nc: the app opens on the control panel, the Overview card shows tokens, cost and binding expiry, the stop is a red Kill Switch and the notification a red Kill; verification human_needed, device check pending
 Progress: [█████████░] 90%
 
 **Current Phase:** 10
@@ -180,6 +180,7 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 | 261216-302 | Play the showcase brand fold, "Full Self-Browsing" folding into the FSB mark, as a 2.5 s launch splash; one launch screen-recorded on the S24 Ultra | 2026-12-16 | 1bb9dab, aab98da, 111d09a, 8431d0c, 017f5bf, fa5162e, c675726 | [261216-302-play-the-showcase-brand-fold-as-a-2-5-s-](./quick/261216-302-play-the-showcase-brand-fold-as-a-2-5-s-/) |
 | 261216-4ct | Make the phone vault a KeePass file in FSB's format, with one fingerprint per use: kotpass, FSB's model, one wrapped vault key, a plaintext agent index, FSB's list keys, a card fields map, and a move from the old entries; device check pending | 2026-12-16 | 468d802..83f0c90 | [261216-4ct-make-the-phone-vault-a-keepass-file-in-f](./quick/261216-4ct-make-the-phone-vault-a-keepass-file-in-f/) |
 | 261216-600 | Let the owner set each app to Auto, Ask or Off, queue Ask like FSB with a Grant the agent cannot tap, and keep a redacted audit log with export; device check pending | 2026-12-16 | 95320a9..4438007 | [261216-600-let-the-owner-set-each-app-to-auto-ask-o](./quick/261216-600-let-the-owner-set-each-app-to-auto-ask-o/) |
+| 261216-9nc | Open straight on the control panel, show tokens, cost, requests, success rate and binding expiry on Overview, rename the stop a red Kill Switch, make the notification red with Kill and re-post it after a swipe, and centre the version; device check pending | 2026-12-16 | 8c7105e..d4f9789 | [261216-9nc-open-straight-on-the-control-panel-show-](./quick/261216-9nc-open-straight-on-the-control-panel-show-/) |
 
 ## Deferred Items
 
