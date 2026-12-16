@@ -112,6 +112,33 @@ class AppAccessActionsTest {
     }
 
     @Test
+    fun aRunOfBackOutOfAnOffOrAskAppIsNeverStuck() {
+        // Review WR-01: the screen of an app that is not Auto reads the same each time, and an app's own back stack
+        // can be deep.
+        for (app in listOf("com.example.off", "com.example.ask")) {
+            front = app
+            repeat(6) { assertTrue(app, run("back", "{}").success) }
+        }
+        assertEquals(12, sink.backs)
+        assertTrue(asked.isEmpty())
+        // In an Auto app the stuck watch still counts a repeated Back on an unchanged screen.
+        front = "com.example.mail"
+        assertTrue(run("back", "{}").success)
+        assertTrue(run("back", "{}").success)
+        assertEquals("stuck", run("back", "{}").errorCode)
+    }
+
+    @Test
+    fun onlyTheAgentsOwnSnapshotNotesARefusal() {
+        val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
+        val service = java.io.File(root, "android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt").readText()
+        assertTrue(service.contains("client.snapshotProvider = { projectSnapshot() }"))
+        assertTrue(service.contains("return projectSnapshot(note = false).payload[\"snapshot\"]?.toString() ?: \"\""))
+        assertTrue(service.contains("tree = { snapshotText() }"))
+        assertTrue(service.contains("if (note) AppAccess.noteRefusal(info.packageName, \"get_page_snapshot\", code, \"read\")"))
+    }
+
+    @Test
     fun aWebAddressIsCheckedAgainstTheAppsThatWouldOpenIt() {
         handlers = listOf("com.example.ask")
         assertEquals("app_ask", run("open_tab", """{"url":"https://example.com/a"}""").errorCode)

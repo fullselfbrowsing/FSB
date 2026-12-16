@@ -117,7 +117,10 @@ class ActionExecutor(
             watch = StuckWatch()
             lastTool = watchKey
         }
-        val stuck = watch.note(tree())
+        // Leaving an app that is not Auto: its screen reads as nothing each time, which is not the same screen
+        // again, so a run of Back out of its back stack is never stuck (review WR-01).
+        val leaving = tool in AppAccess.LEAVE_TOOLS && ref.isNullOrBlank() && env.packageName?.let(AppAccess::answer) != null
+        val stuck = if (leaving) null else watch.note(tree())
         if (stuck == "force-stop" || stuck == "stuck") {
             return ActionResult(success = false, errorCode = stuck, tool = tool)
         }

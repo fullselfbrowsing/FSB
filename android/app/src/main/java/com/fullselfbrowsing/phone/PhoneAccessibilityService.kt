@@ -645,10 +645,14 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun projectSnapshot(): HandleResult {
+    /**
+     * The snapshot of the screen. Only the agent's own call, [note] true, queues an Ask or writes an audit row for an
+     * app in front that is not Auto. The executor's reads around an action pass false (review WR-01).
+     */
+    private fun projectSnapshot(note: Boolean = true): HandleResult {
         val info = settledForeground()
         AppAccess.answer(info.packageName)?.let { code ->
-            AppAccess.noteRefusal(info.packageName, "get_page_snapshot", code, "read")
+            if (note) AppAccess.noteRefusal(info.packageName, "get_page_snapshot", code, "read")
             return HandleResult(false, code)
         }
         val nodes = readWindows()
@@ -678,7 +682,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun snapshotText(): String {
-        return projectSnapshot().payload["snapshot"]?.toString() ?: ""
+        return projectSnapshot(note = false).payload["snapshot"]?.toString() ?: ""
     }
 
     private fun currentFixture(): Fixture {
