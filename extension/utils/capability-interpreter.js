@@ -401,6 +401,97 @@
     return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, spec, recipe) };
   }
 
+  function storefrontReadHandler(id, origin) {
+    if (typeof id !== 'string') { return null; }
+    var candidates = origin === 'https://www.ebay.com' && id.startsWith('ebay.') ? global.FsbHandlerEbay
+      : origin === 'https://www.fiverr.com' && id.startsWith('fiverr.') ? global.FsbHandlerFiverr
+      : origin === 'https://www.instacart.com' && id.startsWith('instacart.') ? global.FsbHandlerInstacart
+      : origin === 'https://www.amazon.com' && id === 'amazon.get_product' ? global.FsbHandlerAmazon
+      : origin === 'https://www.walmart.com' && id === 'walmart.search_products' ? global.FsbHandlerWalmart : null;
+    var handler = candidates && owns(candidates, id) && candidates[id];
+    return handler && handler.sideEffectClass === 'read' && handler.origin === origin
+      ? handler : null;
+  }
+
+  function matchStorefrontFields(left, right) {
+    return left && right && Object.keys(left).length === Object.keys(right).length
+      && Object.keys(right).every(function (name) { return owns(left, name) && left[name] === right[name]; });
+  }
+
+  function storefrontBoundRequest(contract, origin, args) {
+    var spec = contract.bind(args);
+    if (!spec) { return null; }
+    var url = new URL(spec.url);
+    var endpoint = contract.endpoint;
+    var slot = /^(.*\/)\{\{([a-zA-Z_][a-zA-Z_0-9]*)\}\}$/.exec(endpoint);
+    if (slot) {
+      // Only reviewed path prefixes may accept a caller-controlled segment.
+      var segment = url.pathname.slice(slot[1].length);
+      var ebaySeller = origin === 'https://www.ebay.com' && slot[1] === '/usr/' && slot[2] === 'seller_id'
+        && /^[a-zA-Z0-9._-]{1,128}$/.test(segment) && segment !== '.' && segment !== '..';
+      var amazonProduct = origin === 'https://www.amazon.com' && slot[1] === '/dp/' && slot[2] === 'product_id'
+        && /^[A-Z0-9]{8,16}$/.test(segment);
+      if (!url.pathname.startsWith(slot[1]) || (!ebaySeller && !amazonProduct)) { return null; }
+    } else if (url.pathname !== endpoint) {
+      return null;
+    }
+    if (origin === 'https://www.instacart.com' && (url.pathname !== '/graphql'
+        || url.searchParams.get('operationName') !== contract.query.operationName
+        || url.searchParams.get('extensions') !== contract.query.extensions
+        || !url.searchParams.has('variables'))) { return null; }
+    if (spec.url.length > 16384 || url.origin !== origin || url.username || url.password || url.hash
+        || spec.origin !== origin || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie'
+        || spec.body != null || spec.followRedirects || spec.authSource || spec._authNeed || spec.csrfSource
+        || Object.keys(spec.query || {}).length || !matchStorefrontFields(spec.headers, contract.headers)
+        || Array.from(url.searchParams.keys()).some(function (key) {
+          return !owns(contract.query, key) || url.searchParams.getAll(key).length !== 1;
+        })) { return null; }
+    return spec;
+  }
+
+  function bindStorefrontGet(recipe, args, authMod, opts, request) {
+    var handler = storefrontReadHandler(recipe.id, recipe.origin);
+    var contract = handler && handler.storefrontRead;
+    if (!contract || opts.tabOrigin !== recipe.origin || recipe.tenantFamily || recipe.sessionContext
+        || recipe.dashboardRead || recipe.method !== 'GET'
+        || JSON.stringify(recipe.emptyAsMissing) !== JSON.stringify(contract.emptyAsMissing)
+        || recipe.authStrategy !== 'same-origin-cookie' || recipe.endpoint !== contract.endpoint
+        || JSON.stringify(recipe.params) !== JSON.stringify(handler.params) || recipe.maxBytes !== contract.maxBytes || recipe.timeoutMs !== undefined
+        || Object.keys(request).length !== 2 || !matchStorefrontFields(request.header, contract.headers)
+        || !matchStorefrontFields(request.query, contract.query)) {
+      throw new Error('invalid-storefront-read-contract');
+    }
+    var bound = storefrontBoundRequest(contract, recipe.origin, args);
+    if (!bound) { throw new Error('invalid-storefront-read-arguments'); }
+    var spec = {
+      schemaVersion: 3, url: bound.url, origin: recipe.origin, method: 'GET',
+      authStrategy: recipe.authStrategy, headers: bound.headers, body: null,
+      maxBytes: contract.maxBytes,
+      reviewedDecoder: { kind: 'storefront-get', id: recipe.id, args: args }
+    };
+    return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, spec, recipe) };
+  }
+
+  function validateStorefrontGetSpec(spec) {
+    var decoder = spec.reviewedDecoder;
+    var handler = storefrontReadHandler(decoder.id, spec.origin);
+    var contract = handler && handler.storefrontRead;
+    try {
+      var bound = contract && storefrontBoundRequest(contract, spec.origin, decoder.args);
+      if (bound && spec.schemaVersion === 3 && spec.method === 'GET' && spec.url === bound.url
+          && spec.authStrategy === bound.authStrategy && spec.credentials === 'include'
+          && spec.maxBytes === contract.maxBytes && spec.body == null && !spec.followRedirects
+          && Object.keys(spec).every(function (name) {
+            return ['schemaVersion', 'url', 'origin', 'method', 'authStrategy', 'headers', 'body', 'maxBytes',
+              'reviewedDecoder', 'credentials'].includes(name);
+          })
+          && matchStorefrontFields(spec.headers, bound.headers)) { return contract; }
+    } catch (_err) {
+      return null;
+    }
+    return null;
+  }
+
   function bindV3Request(recipe, args, authMod, opts) {
     var origin = recipe.origin;
     if (recipe.tenantFamily === 'atlassian.net') {
@@ -430,6 +521,28 @@
         return bindPinterestResource(recipe, args, authMod, opts, bindings, request);
       }
       if (request.pinterestResource) { throw new Error('missing-pinterest-response-decoder'); }
+      if (recipe.responseDecoder === 'storefront-get') {
+        return bindStorefrontGet(recipe, args, authMod, opts, request);
+      }
+      if (owns(request.header || {}, 'x-client-identifier')) { throw new Error('unreviewed-instacart-client-header'); }
+      if (recipe.responseDecoder === 'dominos-graphql') {
+        var dominosHandlers = global.FsbHandlerDominos;
+        var dominos = dominosHandlers && owns(dominosHandlers, recipe.id) && dominosHandlers[recipe.id];
+        var contract = dominos && dominos.queryContract;
+        if (!contract || !contract.matches(recipe) || opts.tabOrigin !== recipe.origin) {
+          throw new Error('invalid-dominos-read-contract');
+        }
+        var dominosSpec = contract.bind(args);
+        if (new TextEncoder().encode(dominosSpec.body).length > V3_MAX_REQUEST_BYTES) {
+          throw new Error('request-data-size');
+        }
+        var bound = {
+          schemaVersion: 3, url: dominosSpec.url, origin: dominosSpec.origin, method: dominosSpec.method,
+          authStrategy: dominosSpec.authStrategy, headers: dominosSpec.headers, body: dominosSpec.body,
+          reviewedDecoder: { kind: 'dominos-graphql', id: recipe.id, args: args }
+        };
+        return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, bound, recipe) };
+      }
       if (recipe.dashboardRead) {
         var dashboard = {
           stripe: ['https://dashboard.stripe.com', '/v1/', 'application/json'],
@@ -1164,6 +1277,7 @@
   var exportsObj = {
     interpretRecipe: interpretRecipe,
     templateEndpoint: templateEndpoint,
+    validateStorefrontGetSpec: validateStorefrontGetSpec,
     getFSBJmespath: getFSBJmespath
   };
 

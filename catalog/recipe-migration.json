@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "cohorts": [
     {
+      "id": "amazon-product-read",
+      "enabled": true,
+      "operations": [
+        "amazon.get_product"
+      ]
+    },
+    {
       "id": "amplitude-reads",
       "enabled": true,
       "operations": [
@@ -19,6 +26,17 @@
         "amplitude.list_spaces",
         "amplitude.list_users",
         "amplitude.search_content"
+      ]
+    },
+    {
+      "id": "instacart-reads",
+      "enabled": true,
+      "operations": [
+        "instacart.get_cart",
+        "instacart.get_current_user",
+        "instacart.list_active_carts",
+        "instacart.list_addresses",
+        "instacart.list_orders"
       ]
     },
     {
@@ -1001,6 +1019,13 @@
       ]
     },
     {
+      "id": "craigslist-reads",
+      "enabled": true,
+      "operations": [
+        "craigslist.get_saved_search_counts"
+      ]
+    },
+    {
       "id": "todoist-reads",
       "enabled": true,
       "operations": [
@@ -1016,6 +1041,43 @@
         "todoist.list_sections",
         "todoist.list_shared_labels",
         "todoist.list_tasks"
+      ]
+    },
+    {
+      "id": "fiverr-reads",
+      "enabled": true,
+      "operations": [
+        "fiverr.list_conversations",
+        "fiverr.search_gigs"
+      ]
+    },
+    {
+      "id": "ebay-reads",
+      "enabled": true,
+      "operations": [
+        "ebay.get_deals",
+        "ebay.get_seller_profile",
+        "ebay.get_watchlist",
+        "ebay.search_items",
+        "ebay.search_suggestions"
+      ]
+    },
+    {
+      "id": "walmart-reads",
+      "enabled": true,
+      "operations": [
+        "walmart.search_products"
+      ]
+    },
+    {
+      "id": "dominos-reads",
+      "enabled": true,
+      "operations": [
+        "dominos.find_stores_by_address",
+        "dominos.get_category_products",
+        "dominos.get_menu_categories",
+        "dominos.get_product",
+        "dominos.search_address"
       ]
     }
   ]

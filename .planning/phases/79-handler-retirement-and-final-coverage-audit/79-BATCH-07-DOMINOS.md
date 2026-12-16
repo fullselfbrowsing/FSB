@@ -1,0 +1,7 @@
+# Domino’s read contracts
+
+The five offline migrations use the same fixed GraphQL documents and variable bindings as the shipped handlers. The request is a single POST to `https://www.dominos.com/api/web-bff/graphql` with the operation name in the `x-dpz-api` header. The documents cover address suggestions, stores by place ID, menu categories, category products, and a product detail. The vendor client specifies browser cookies and a same-origin endpoint. The recipe uses the selected browser tab and keeps the legacy response projections. These operations have no pagination fields.
+
+The source pin is OpenTabs commit `4b17021637d2cac12b8d84d21c40e765aa7b85e9` at `vendor/opentabs-snapshot/plugins/dominos/src/`. Review covers `dominos-api.ts`, `tools/schemas.ts`, and the five matching tool documents. The public site describes location search and local menus. [Domino’s store finder](https://www.dominos.com/en/about-pizza/pizza-near-me/)
+
+`dominos.get_deal` remains pending. The vendored `tools/get-deal.ts` declares the `Deal` query with caller-provided store and cart IDs. `tools/add-deal-to-cart.ts` resolves the active browser cart before applying the deal. The available source does not establish that the `Deal` resolver leaves that cart unchanged or that the supplied ID belongs to the selected tab. The public coupon instructions describe the site’s cart flow. [Domino’s coupon FAQ](https://www.dominos.com/en/pages/content/customer-service/faq)

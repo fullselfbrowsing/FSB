@@ -1,10 +1,22 @@
 {
   "schemaVersion": 1,
   "sources": {
+    "amazon-product-page": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/amazon.js",
+      "url": "https://affiliate-program.amazon.com/creatorsapi/docs/en-us/api-reference/operations/search-items",
+      "reviewedSnapshot": "2026-12-16",
+      "note": "The example detailPageURL proves the first-party /dp/{ASIN} product route. The Seller Central listing reference at https://sellercentral.amazon.com/help/hub/reference/external/201911450 documents the detail fields. The shipped handler pins the exact browser GET, JSON-LD and HTML projections. The OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9 product metadata describes a different /v1/products/:id route and uses an inert helper."
+    },
     "amplitude-web": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/amplitude.js",
       "note": "The reviewed browser route, operation selector, organization header, and GraphQL documents are replayed against synthetic fixtures. OpenTabs source is pinned at 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/amplitude/src/amplitude-api.ts and src/tools/. Amplitude’s public API directory at https://amplitude.com/docs/apis documents the public API hosts."
+    },
+    "instacart-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/instacart.js",
+      "note": "OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/instacart/src/instacart-api.ts and tools/get-cart.ts, tools/get-current-user.ts, tools/list-active-carts.ts, tools/list-addresses.ts, tools/list-orders.ts, tools/schemas.ts. The fixed browser fallback hashes use the persisted-query GET path with first-party session cookies. CartData and PersonalActiveCarts fetch cart data; UpdateCartItemsMutation and DeleteCart are distinct POST operations. Do not substitute the partner OAuth API at https://docs.instacart.com/connect/api/."
     },
     "asana": {
       "kind": "openapi",
@@ -30,6 +42,16 @@
       "sha256": "e2df0bc9219e10fbb05e32bc0b88be9f67f10c0147b727396281fd47201e4cac",
       "reviewedSnapshot": "fetched 2026-12-01",
       "note": "The public spec documents the shared API path and query contract. The authenticated dashboard uses its own first-party host and prefix, whose browser behavior remains unverified."
+    },
+    "ebay-storefront": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/ebay.js",
+      "note": "Pin OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/ebay/src/ebay-api.ts and src/tools/{get-deals,get-seller-profile,get-watchlist,search-items,search-suggestions}.ts. The exact requests and projections follow the previously shipped FSB handler at dac6fe0b7. Catalog search preserves the FSB sort and default category bindings. The watchlist request reads an account page and projects only item IDs and their listing URLs. The autocomplete response is metadata only. Its returned module URL is never fetched or executed."
+    },
+    "walmart-storefront": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/walmart.js",
+      "note": "Pin OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9 at vendor/opentabs-snapshot/plugins/walmart/src/walmart-api.ts (fetchPageData) and src/tools/{search-products,schemas}.ts. The selected first-party storefront reads /search with q, page, and sort. The HTML __NEXT_DATA__ document contains pageProps.initialData.searchResult with item stacks and pagination. Keep the shipped projection and first-party browser cookies."
     },
     "wikipedia": {
       "kind": "reviewed-handler",
@@ -263,6 +285,11 @@
       "path": "catalog/handlers/redfin.js",
       "note": "The same-origin Stingray GET routes, query selectors, and anti-XSSI envelope are pinned to the vendored OpenTabs Redfin tool sources at 4b17021637d2cac12b8d84d21c40e765aa7b85e9 and exercised with synthetic data."
     },
+    "fiverr-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/fiverr.js",
+      "note": "OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/fiverr/src/fiverr-api.ts and tools/list-conversations.ts, tools/search-gigs.ts, and tools/schemas.ts pin the selected-session inbox GET, storefront HTML query, and response projections. The public OAuth inbox API uses a different host, path, and response envelope: https://www.fiverr.com/docs/inbox/list-conversations."
+    },
     "starbucks-storefront": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/starbucks.js",
@@ -322,15 +349,154 @@
       "path": "catalog/handlers/hack2hire.js",
       "note": "Pinned OpenTabs 4b17021637d2 Hack2Hire API and tools document these browser GET requests from www.hack2hire.com to the first-party API with its existing bearer and user-ID headers, no cookies, and an envelope containing data. Browser validation is deferred."
     },
+    "craigslist-accounts": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/craigslist.js",
+      "note": "OpenTabs commit 4b17021637d2cac12b8d84d21c40e765aa7b85e9 pins the exact accounts host, GET /savesearch/counts and the count response in vendor/opentabs-snapshot/plugins/craigslist/src/craigslist-api.ts and src/tools/get-saved-search-counts.ts and schemas.ts. The shipped handler binds this request to the Craigslist account tab. Craigslist documents the signed-in account feature at https://www.craigslist.org/about/help/account/features/searches/."
+    },
     "todoist": {
       "kind": "openapi",
       "url": "https://developer.todoist.com/openapi.json",
       "sha256": "7423572f69edfd40710bd7037a149443cd894e144c9d80b7791be9399238000e",
       "reviewedSnapshot": "fetched 2026-12-16",
       "note": "The public spec documents paths, queries and envelopes on api.todoist.com. The same-origin app.todoist.com browser transport and selected-session bearer match pinned OpenTabs 4b17021637d2 and the existing handler. Browser alias behavior remains unverified."
+    },
+    "dominos-web-bff": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/dominos.js",
+      "note": "OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/dominos/src/dominos-api.ts and src/tools/{find-stores-by-address,get-category-products,get-menu-categories,get-product,search-address,schemas}.ts pin the selected-page cookie transport, named POST operations with matching x-dpz-api, variables, and result fields. These five documents read address suggestions, nearby stores, menu categories, category products, or menu product details. They accept no cart IDs, coupon codes, or payment data. Domino’s public store finder is documented at https://www.dominos.com/en/about-pizza/pizza-near-me/."
     }
   },
   "contracts": {
+    "amazon.get_product": {
+      "source": "amazon-product-page",
+      "origin": "https://www.amazon.com",
+      "method": "GET",
+      "endpoint": "/dp/{{product_id}}",
+      "queryKeys": [],
+      "authStrategy": "same-origin-cookie",
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 4194304
+    },
+    "instacart.get_cart": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "CartData",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"febb10bfcc2ba31eec79ad3f2bd7ef1e1a7d2d893b4f212ff438188bb5c1d359\"}}"
+      }
+    },
+    "instacart.get_current_user": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "CurrentUser",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"4dadd77c2be35e01a3e199e04f3ece27c9beedadb6495b87c7c814c5c176e05c\"}}"
+      }
+    },
+    "instacart.list_active_carts": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "PersonalActiveCarts",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"eac9d17bd45b099fbbdabca2e111acaf2a4fa486f2ce5bc4e8acbab2f31fd8c0\"}}"
+      }
+    },
+    "instacart.list_addresses": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "UserAddresses",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"22e6dfa5cb0c9e731bfb696f34f573c1c2e31b8191e96c2b14329c33400a0ddc\"}}"
+      }
+    },
+    "instacart.list_orders": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "OrderDeliveriesConnection",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"3a607c6dd2f24ed259549a32fb83378178ad88625db1a25b8377e7ab14fdfcd1\"}}"
+      },
+      "emptyAsMissing": [
+        "after"
+      ]
+    },
     "airbnb.get_listing_from_page": {
       "origin": "https://www.airbnb.com",
       "method": "GET",
@@ -2851,6 +3017,69 @@
         "tags_query"
       ]
     },
+    "ebay.get_deals": {
+      "origin": "https://www.ebay.com",
+      "method": "GET",
+      "endpoint": "/deals",
+      "source": "ebay-storefront",
+      "queryKeys": [],
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 2097152
+    },
+    "ebay.get_seller_profile": {
+      "origin": "https://www.ebay.com",
+      "method": "GET",
+      "endpoint": "/usr/{{seller_id}}",
+      "source": "ebay-storefront",
+      "queryKeys": [],
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 2097152
+    },
+    "ebay.get_watchlist": {
+      "origin": "https://www.ebay.com",
+      "method": "GET",
+      "endpoint": "/mye/myebay/Watchlist",
+      "source": "ebay-storefront",
+      "queryKeys": [],
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 2097152
+    },
+    "ebay.search_items": {
+      "origin": "https://www.ebay.com",
+      "method": "GET",
+      "endpoint": "/sch/i.html",
+      "source": "ebay-storefront",
+      "queryKeys": [
+        "_nkw",
+        "_sacat",
+        "_sop",
+        "_pgn",
+        "_udlo",
+        "_udhi",
+        "LH_ItemCondition"
+      ],
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 2097152,
+      "emptyAsMissing": [
+        "category"
+      ]
+    },
+    "ebay.search_suggestions": {
+      "origin": "https://www.ebay.com",
+      "method": "GET",
+      "endpoint": "/sch/ajax/autocomplete",
+      "source": "ebay-storefront",
+      "queryKeys": [
+        "kwd"
+      ],
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "maxBytes": 262144
+    },
     "facebook.search_marketplace": {
       "origin": "https://www.facebook.com",
       "method": "GET",
@@ -2896,6 +3125,31 @@
       "endpoint": "/api/teams/{{team_id}}/projects",
       "source": "figma-web",
       "queryKeys": []
+    },
+    "fiverr.list_conversations": {
+      "origin": "https://www.fiverr.com",
+      "method": "GET",
+      "endpoint": "/inbox/contacts",
+      "source": "fiverr-web",
+      "queryKeys": [],
+      "accept": "application/json",
+      "responseDecoder": "storefront-get"
+    },
+    "fiverr.search_gigs": {
+      "origin": "https://www.fiverr.com",
+      "method": "GET",
+      "endpoint": "/search/gigs",
+      "source": "fiverr-web",
+      "queryKeys": [
+        "query",
+        "page"
+      ],
+      "requiredQuery": [
+        "query",
+        "page"
+      ],
+      "accept": "text/html",
+      "responseDecoder": "storefront-get"
     },
     "gcal.get_calendar": {
       "origin": "https://calendar.google.com",
@@ -8153,6 +8407,13 @@
       ],
       "contentType": "application/vnd.api+json"
     },
+    "craigslist.get_saved_search_counts": {
+      "origin": "https://accounts.craigslist.org",
+      "method": "GET",
+      "endpoint": "/savesearch/counts",
+      "source": "craigslist-accounts",
+      "queryKeys": []
+    },
     "todoist.get_comment": {
       "origin": "https://app.todoist.com",
       "method": "GET",
@@ -9002,6 +9263,20 @@
         "action": "list_messages"
       }
     },
+    "walmart.search_products": {
+      "origin": "https://www.walmart.com",
+      "method": "GET",
+      "endpoint": "/search",
+      "source": "walmart-storefront",
+      "queryKeys": [
+        "q",
+        "page",
+        "sort"
+      ],
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 4194304
+    },
     "wikipedia.compare_revisions": {
       "origin": "https://en.wikipedia.org",
       "method": "GET",
@@ -9561,6 +9836,92 @@
         "per_page": "The shared offset pagination contract applies to this route. https://developer.zendesk.com/api-reference/introduction/pagination/"
       },
       "tenantFamily": "zendesk.com"
+    },
+    "dominos.find_stores_by_address": {
+      "origin": "https://www.dominos.com",
+      "method": "POST",
+      "endpoint": "/api/web-bff/graphql",
+      "source": "dominos-web-bff",
+      "queryKeys": [],
+      "responseDecoder": "dominos-graphql",
+      "contentType": "application/json",
+      "graphql": {
+        "operationName": "StoresByPlaceId",
+        "query": "query StoresByPlaceId($placeId: String, $serviceMethod: ServiceMethod) { storesByPlaceId(placeId: $placeId, serviceMethod: $serviceMethod) { customerLocation { streetAddress zipCode city state } stores { id storeName etaMinutes latitude longitude estimatedWaitMinutes address postalCode region street city distance isOpen openLabel allowCarsideDelivery allowDeliveryOrders phone } } }",
+        "variables": {
+          "placeId": "{{place_id}}",
+          "serviceMethod": "{{service_method?}}"
+        }
+      }
+    },
+    "dominos.get_category_products": {
+      "origin": "https://www.dominos.com",
+      "method": "POST",
+      "endpoint": "/api/web-bff/graphql",
+      "source": "dominos-web-bff",
+      "queryKeys": [],
+      "responseDecoder": "dominos-graphql",
+      "contentType": "application/json",
+      "graphql": {
+        "operationName": "Products",
+        "query": "query Products($categoryId: String!, $storeId: String) { category(categoryId: $categoryId, storeId: $storeId) { name products { description productType code price size id image isPopular name maxQuantity isBuildYourOwn } } }",
+        "variables": {
+          "categoryId": "{{category_id}}",
+          "storeId": "{{store_id?}}"
+        }
+      }
+    },
+    "dominos.get_menu_categories": {
+      "origin": "https://www.dominos.com",
+      "method": "POST",
+      "endpoint": "/api/web-bff/graphql",
+      "source": "dominos-web-bff",
+      "queryKeys": [],
+      "responseDecoder": "dominos-graphql",
+      "contentType": "application/json",
+      "graphql": {
+        "operationName": "CategoryV2",
+        "query": "query CategoryV2($storeId: String) { categoriesV2(storeId: $storeId) { id image isNew name } }",
+        "variables": {
+          "storeId": "{{store_id?}}"
+        }
+      }
+    },
+    "dominos.get_product": {
+      "origin": "https://www.dominos.com",
+      "method": "POST",
+      "endpoint": "/api/web-bff/graphql",
+      "source": "dominos-web-bff",
+      "queryKeys": [],
+      "responseDecoder": "dominos-graphql",
+      "contentType": "application/json",
+      "graphql": {
+        "operationName": "Product",
+        "query": "query Product($input: ProductBuilderInput!) { product(input: $input) { description name productType minQuantity maxQuantity selectedSize sizeLabel } }",
+        "variables": {
+          "input": {
+            "productCode": "{{product_code}}",
+            "storeId": "{{store_id}}"
+          }
+        }
+      }
+    },
+    "dominos.search_address": {
+      "origin": "https://www.dominos.com",
+      "method": "POST",
+      "endpoint": "/api/web-bff/graphql",
+      "source": "dominos-web-bff",
+      "queryKeys": [],
+      "responseDecoder": "dominos-graphql",
+      "contentType": "application/json",
+      "graphql": {
+        "operationName": "PlaceIdByAddress",
+        "query": "query PlaceIdByAddress($address: String!, $serviceMethod: ServiceMethod!) { getPlaceIdByAddress(address: $address, serviceMethod: $serviceMethod) { suggestions { placeId mainText secondaryText } } }",
+        "variables": {
+          "address": "{{address}}",
+          "serviceMethod": "{{service_method}}"
+        }
+      }
     }
   }
 }

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 3,
+  "id": "dominos.search_address",
+  "origin": "https://www.dominos.com",
+  "endpoint": "/api/web-bff/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "address": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Address text to autocomplete"
+      },
+      "service_method": {
+        "type": "string",
+        "enum": [
+          "DELIVERY",
+          "CARRYOUT"
+        ],
+        "description": "Service method: DELIVERY or CARRYOUT"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "address",
+      "service_method"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "PlaceIdByAddress",
+      "query": "query PlaceIdByAddress($address: String!, $serviceMethod: ServiceMethod!) { getPlaceIdByAddress(address: $address, serviceMethod: $serviceMethod) { suggestions { placeId mainText secondaryText } } }",
+      "variables": {
+        "address": "{{address}}",
+        "serviceMethod": "{{service_method}}"
+      }
+    }
+  },
+  "responseDecoder": "dominos-graphql"
+}

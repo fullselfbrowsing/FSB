@@ -136,6 +136,8 @@
       var linearWebRead = spec && spec.schemaVersion === 3 && spec.linearWebRead === true;
       var dashboardRead = spec && spec.dashboardRead;
       var pinterestRead = spec && spec.pinterestRead === true;
+      var storefrontGet = spec && spec.schemaVersion === 3 && spec.storefrontGet === true;
+      var dominosRead = spec && spec.schemaVersion === 3 && spec.dominosRead === true;
 
       async function readBody(response, maxBytes) {
         var text = '';
@@ -706,7 +708,7 @@
         // Defensive body read (Pitfall 5): read status + url FIRST so the
         // 200-vs-302 signal is never lost to a parse throw on an HTML body.
         var status = resp.status;
-        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead;
+        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead || storefrontGet || dominosRead;
         var finalUrl = pinnedResponse ? new URL(requestUrl).href : dashboardRead ? requestUrl : resp.url;
         // IN-01: in the default redirect:'manual' mode (init above) a 3xx is surfaced
         // as an opaqueredirect (resp.type === 'opaqueredirect', status 0), so the
@@ -714,7 +716,7 @@
         // numeric (status >= 300 && status < 400) range is kept as a
         // belt-and-suspenders guard so any response that still carries a live 3xx
         // status is reported as redirected too.
-        var redirected = dashboardRead || pinterestRead || storageRead ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
+        var redirected = dashboardRead || storageRead || pinnedResponse ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
         if (storageRead && !redirected && finalUrl !== storageUrl.href) {
           if (resp.body) { resp.body.cancel().catch(function () {}); }
           return { error: 'request-origin-mismatch', failureKind: 'origin' };
@@ -743,7 +745,7 @@
           ? Math.min(PARSE_LIMIT, Math.max(1024, spec.maxBytes))
           : PARSE_LIMIT;
         var payload = { text: '', exceeded: false };
-        if (!storageRead || (!redirected && resp.ok)) {
+        if (!(storageRead || dominosRead) || (!redirected && resp.ok)) {
           payload = await readBody(resp, maxBytes);
         } else if (resp.body) {
           resp.body.cancel().catch(function () {});
@@ -770,7 +772,7 @@
           return { error: rejectedResponse, failureKind: 'network' };
         }
         var truncated = bodyLimitExceeded;
-        if (!parsed && text && text.length > CAP) {
+        if (!storefrontGet && !parsed && text && text.length > CAP) {
           text = text.slice(0, CAP);
           truncated = true;
         }
@@ -782,12 +784,12 @@
           finalUrl: finalUrl,
           redirected: redirected,
           json: json,
-          text: json || dashboardRead || pinterestRead || linearWebRead ? null : text,
+          text: json || dashboardRead || pinterestRead || linearWebRead || dominosRead ? null : text,
           truncated: truncated
         };
         if (bodyLimitExceeded) { result.bodyLimitExceeded = true; }
         if (resp.headers && typeof resp.headers.get === 'function') {
-          var link = dashboardRead || pinterestRead || linearWebRead || storageRead ? null : resp.headers.get('link');
+          var link = dashboardRead || pinterestRead || linearWebRead || storageRead || dominosRead ? null : resp.headers.get('link');
           var retryAfter = resp.headers.get('retry-after');
           if (retryAfter && containsDashboardCarrier(retryAfter, protectedAuth)) { retryAfter = null; }
           if ((link && link.length <= 8192) || (retryAfter && retryAfter.length <= 128)) {
@@ -809,8 +811,8 @@
         if (controller && controller.signal.aborted) {
           return { error: 'request-timeout', failureKind: 'timeout' };
         }
-        var errorMessage = dashboardRead ? 'dashboard-request-failed' : pinterestRead ? 'pinterest-request-failed'
-          : linearWebRead ? 'linear-request-failed' : storageRead ? 'request-failed'
+        var errorMessage = storefrontGet ? 'storefront-request-failed' : dashboardRead ? 'dashboard-request-failed' : pinterestRead ? 'pinterest-request-failed'
+          : linearWebRead ? 'linear-request-failed' : storageRead || dominosRead ? 'request-failed'
           : ((err && err.message) ? err.message : String(err));
         return { error: errorMessage, failureKind: 'network' };
       } finally {
@@ -6274,6 +6276,25 @@
       return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-mongodb-profile-request' });
     }
 
+    var storefrontGet = spec.reviewedDecoder && spec.reviewedDecoder.kind === 'storefront-get';
+    var storefrontContract = storefrontGet && global.FsbCapabilityInterpreter
+      && global.FsbCapabilityInterpreter.validateStorefrontGetSpec(spec);
+    if (storefrontGet && !storefrontContract) {
+      return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-storefront-read-request' });
+    }
+
+    var dominosRead = spec.reviewedDecoder && spec.reviewedDecoder.kind === 'dominos-graphql';
+    var dominosContract = null;
+    if (dominosRead) {
+      var dominosHandlers = global.FsbHandlerDominos;
+      var dominosId = spec.reviewedDecoder.id;
+      var dominos = dominosHandlers && Object.prototype.hasOwnProperty.call(dominosHandlers, dominosId) && dominosHandlers[dominosId];
+      dominosContract = dominos && dominos.queryContract;
+      if (!dominosContract || !dominosContract.matchesBound(spec)) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-dominos-read-request' });
+      }
+    }
+
     var starbucksDocument = spec.reviewedDecoder && spec.reviewedDecoder.kind === 'starbucks-html';
     var starbucksWallet = starbucksDocument && spec.reviewedDecoder.id === 'starbucks.get_payment_methods';
     if (starbucksDocument && (spec.schemaVersion !== 3 || spec.origin !== 'https://www.starbucks.com'
@@ -6317,6 +6338,8 @@
       fetchSpec = Object.assign({}, spec, { url: profileUrl });
       delete fetchSpec.mongodbProfile;
     }
+    if (storefrontGet) { fetchSpec.storefrontGet = true; }
+    if (dominosRead) { fetchSpec.dominosRead = true; }
     if (starbucksDocument) { fetchSpec.url = tabOrigin + tabUrl.pathname; }
     try {
       results = await c.scripting.executeScript({
@@ -6403,6 +6426,30 @@
       var profile = atlasContext && atlasContext.currentUser({ data: r.json, text: r.text });
       return profile ? { success: true, data: profile }
         : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'mongodb-user-context-unavailable', fellBackToDom: true });
+    }
+
+    if (storefrontContract) {
+      if (r.redirected || r.status < 200 || r.status >= 300 || r.truncated || r.finalUrl !== new URL(spec.url).href) {
+        return contextReadFailure(r);
+      }
+      try {
+        return storefrontContract.decode({ success: true, status: r.status, data: r.json, text: r.text },
+          spec.reviewedDecoder.args);
+      } catch (_err) {
+        return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-storefront-response' });
+      }
+    }
+
+    if (dominosContract) {
+      if (r.redirected || r.status < 200 || r.status >= 300 || r.truncated || r.bodyLimitExceeded
+          || r.finalUrl !== spec.url) {
+        return contextReadFailure(r);
+      }
+      try {
+        return dominosContract.decode({ success: true, status: r.status, data: r.json });
+      } catch (_err) {
+        return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-dominos-response' });
+      }
     }
 
     if (spec.schemaVersion === 3 && spec.reviewedDecoder) {

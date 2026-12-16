@@ -1333,6 +1333,102 @@ test('Hacker News recipes parse the same documents and preserve page and usernam
   }
 });
 
+test('Fiverr reads retain the selected session, inbox projection and storefront pagination', async () => {
+  const { compileStorefrontReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  require('../extension/catalog/handlers/fiverr.js');
+  const origin = 'https://www.fiverr.com';
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    catalog.seedHeadHandlers();
+    const bundle = require('../extension/catalog/recipe-index.generated.js');
+    globalThis.FsbRecipeIndex = bundle;
+    const inbox = catalog.resolve('fiverr.list_conversations', origin);
+    const search = catalog.resolve('fiverr.search_gigs', origin);
+    for (const entry of [inbox, search]) {
+      const { recipe, legacyHandler } = entry;
+      assert.equal(entry.tier, 'T1b');
+      assert.ok(legacyHandler);
+      assert.deepEqual((await compileStorefrontReadCandidate(recipe.id, legacyHandler.handler)).recipe, recipe);
+      const consent = await FsbConsentGate.evaluate({ slug: recipe.id, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read');
+      assert.equal(consent.method, 'GET');
+      const args = entry === search ? { query: 'fixture' } : {};
+      const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+      assert.equal(interpretRecipe(recipe, args, opts).success, true);
+      for (const tabOrigin of ['https://fiverr.com', 'https://www.fiverr.com.example.test']) {
+        assert.equal(interpretRecipe(recipe, args, { ...opts, tabOrigin }).success, false);
+      }
+      assert.equal(interpretRecipe(recipe, args, { ...opts, trustedProvenance: 'learned' }).success, false);
+      assert.equal(interpretRecipe({ ...recipe, endpoint: '/inbox/conversations/messages' }, args, opts).success, false);
+      const denied = await replayPair(recipe, legacyHandler.handler, args, { message: 'denied fixture' }, origin, {
+        invoke, status: 403
+      });
+      assert.equal(denied.migrated.success, false);
+      assert.equal(denied.migrated.data, undefined);
+      assert.equal(denied.migrated.text, undefined);
+    }
+
+    const inboxPayload = [{
+      username: 'fixture-contact', conversationId: 'fixture-thread', unreadCount: 2, starred: true,
+      internal: 'fixture-unused'
+    }];
+    const contact = await replayPair(inbox.recipe, inbox.legacyHandler.handler, {}, inboxPayload, origin, { invoke });
+    assert.equal(contact.request.url, origin + '/inbox/contacts');
+    assert.equal(contact.request.redirect, 'manual');
+    assert.deepEqual(contact.request.headers, { accept: 'application/json', 'x-requested-with': 'XMLHttpRequest' });
+    assert.deepEqual(contact.migrated.data, { conversations: [{
+      username: 'fixture-contact', display_name: 'fixture-contact', user_id: 0, conversation_id: 'fixture-thread',
+      unread_count: 2, excerpt: '', recent_message_date: '', online: false, archived: false, starred: true
+    }] });
+    const empty = await replayPair(inbox.recipe, inbox.legacyHandler.handler, {}, [], origin, { invoke });
+    assert.deepEqual(empty.migrated.data, { conversations: [] });
+    const badInbox = await replayPair(inbox.recipe, inbox.legacyHandler.handler, {}, { error: 'fixture' }, origin, { invoke });
+    assert.equal(badInbox.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+
+    for (const page of [1, 2]) {
+      const query = 'logo & print';
+      const args = page === 1 ? { query: '  ' + query + '  ' } : { query, page };
+      const props = {
+        listings: [{ gigs: [{ gigId: page, title: 'Fixture ' + page, gig_url: '/fixture/gig' }] }],
+        rawListingData: { num_found: 2, has_more: page === 1 },
+        internal: 'fixture-unused'
+      };
+      const html = '<script id="perseus-initial-props" type="application/json">' + JSON.stringify(props) + '</script>';
+      const result = await replayPair(search.recipe, search.legacyHandler.handler, args, null, origin, {
+        invoke, body: html, headers: { 'Content-Type': 'text/html' }
+      });
+      assert.equal(result.request.url, origin + '/search/gigs?query=logo%20%26%20print&page=' + page);
+      assert.equal(result.migrated.data.page, page);
+      assert.equal(result.migrated.data.has_more, page === 1);
+      assert.equal(result.migrated.data.gigs[0].gig_id, page);
+      assert.equal(result.migrated.data.gigs[0].currency, 'USD');
+      assert.equal(result.migrated.text, undefined);
+    }
+
+    const invalidHtml = await replayPair(search.recipe, search.legacyHandler.handler, { query: 'fixture' }, null, origin, {
+      invoke, body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' }
+    });
+    assert.equal(invalidHtml.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    assert.equal(interpretRecipe(search.recipe, { query: '  ' }, {
+      trustedProvenance: 'bundled', tabOrigin: origin
+    }).success, false);
+
+    const migration = structuredClone(bundle.migration);
+    migration.cohorts.find(cohort => cohort.id === 'fiverr-reads').enabled = false;
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    for (const { recipe, legacyHandler } of [inbox, search]) {
+      const rolledBack = catalog.resolve(recipe.id, origin);
+      assert.equal(rolledBack.tier, 'T1a');
+      assert.equal(rolledBack.handler, legacyHandler.handler);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
 test('Zendesk recipes bind to the selected tenant origin and reject unrelated tab origins', async () => {
   await compiler;
   const recipe = require('../catalog/recipes/cohorts/zendesk.get_ticket.json');
@@ -2005,6 +2101,124 @@ test('Snowflake page reads project session data and replay fixed entity reads on
   }
 });
 
+test('Amazon product detail replays the legacy GET and projection through the packaged router', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const saved = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex,
+    FsbConsentPolicyStore: globalThis.FsbConsentPolicyStore,
+    chrome: globalThis.chrome
+  };
+  const slug = 'amazon.get_product';
+  const origin = 'https://www.amazon.com';
+  const args = { product_id: '  b0fixture1  ' };
+  const productHtml = '<script type="application/ld+json">' + JSON.stringify({
+    '@type': 'Product',
+    name: 'Fixture headphones',
+    offers: { price: 39.99, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
+    description: 'Fixture description',
+    aggregateRating: { ratingValue: 4.2, reviewCount: 17 },
+    image: 'https://images.example.test/fixture.jpg',
+    extra: 'unreturned field'
+  }) + '</script>';
+  const plainHtml = '<span id="productTitle">Fixture headphones</span>'
+    + '<div id="feature-bullets"><li><span>Fixture feature</span></li></div>'
+    + '<div id="availability"><span>In Stock</span></div>'
+    + '<span class="a-price"><span class="a-offscreen">$39.99</span></span>'
+    + '<img id="landingImage" src="https://images.example.test/fixture.jpg">';
+  const html = body => ({ body, headers: { 'Content-Type': 'text/html' }, invoke });
+
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    require('../extension/catalog/handlers/amazon.js');
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(slug, origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(entry.legacyHandler.tier, 'T1a');
+    const { recipe, legacyHandler: { handler } } = entry;
+    const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+    assert.equal(consent.method, 'GET');
+    assert.equal(consent.sideEffectClass, 'read');
+
+    const run = (body, http = {}) => replayPair(recipe, handler, args, null, origin, { ...html(body), ...http });
+    const { request, migrated } = await run(productHtml);
+    const url = origin + '/dp/B0FIXTURE1';
+    assert.equal(request.url, url);
+    assert.equal(request.redirect, 'manual');
+    assert.deepEqual(request.headers, { accept: 'text/html' });
+    assert.equal(request.method, 'GET');
+    assert.equal(request.body, undefined);
+    assert.equal(migrated.tier, 'T1b');
+    assert.deepEqual(migrated.data, { product: {
+      product_id: 'B0FIXTURE1', asin: 'B0FIXTURE1', title: 'Fixture headphones', price: 'USD 39.99',
+      availability: 'InStock', description: 'Fixture description', rating: 4.2, review_count: 17,
+      image_url: 'https://images.example.test/fixture.jpg', url
+    } });
+    assert.equal(migrated.text, undefined);
+    const plain = (await run(plainHtml)).migrated.data.product;
+    assert.equal(plain.availability, 'In Stock');
+    assert.deepEqual(plain.bullet_descriptions, ['Fixture feature']);
+    for (const [body, reason] of [
+      ['<div>Robot Check</div>', 'amazon-robot-check'],
+      ['<main id="signin-container">Sign in to view</main>', 'amazon-auth-required'],
+      ['<article>Unknown document</article>', 'amazon-product-shape-mismatch']
+    ]) {
+      const failed = (await run(body)).migrated;
+      assert.equal(failed.reason, reason);
+      assert.equal(failed.data, undefined);
+    }
+    const forbidden = (await run(productHtml, { status: 403 })).migrated;
+    assert.equal(forbidden.success, false);
+    assert.equal(forbidden.data, undefined);
+
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    for (const product_id of ['', ' ', '../cart', 'B0FIX%2F01', 'B0FIX/0001', 'https://www.amazon.com/dp/B0FIXTURE1']) {
+      assert.equal(interpretRecipe(recipe, { product_id }, opts).success, false, product_id);
+    }
+    assert.equal(interpretRecipe(recipe, args, { ...opts, tabOrigin: 'https://sellercentral.amazon.com' }).success, false);
+    assert.equal(interpretRecipe({ ...recipe, endpoint: '/gp/cart/view.html' }, args, opts).success, false);
+    assert.equal(interpretRecipe({ ...recipe, id: 'amazon.list_orders' }, args, opts).success, false);
+
+    const ctx = { origin, tabId: 7 };
+    globalThis.FsbConsentPolicyStore = { readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode: 'off' }) };
+    globalThis.chrome = { scripting: { executeScript: async () => assert.fail('denied product read injected') } };
+    const denied = await invoke(slug, args, ctx);
+    assert.equal(denied.code, 'RECIPE_CONSENT_REQUIRED');
+    if (saved.FsbConsentPolicyStore === undefined) delete globalThis.FsbConsentPolicyStore;
+    else globalThis.FsbConsentPolicyStore = saved.FsbConsentPolicyStore;
+
+    const bound = interpretRecipe(recipe, args, opts);
+    assert.equal(bound.success, true);
+    globalThis.chrome.tabs = { get: async id => ({ id, url: 'https://www.amazon.co.uk/' }) };
+    assert.equal((await executeBoundSpec(bound.spec, ctx.tabId)).code, 'RECIPE_ORIGIN_MISMATCH');
+    globalThis.chrome.tabs = { get: async id => ({ id, url: origin + '/' }) };
+    assert.equal((await executeBoundSpec({ ...bound.spec, url: origin + '/gp/cart/view.html' }, ctx.tabId)).code,
+      'RECIPE_SCHEMA_INVALID');
+
+    migration.cohorts.find(cohort => cohort.id === 'amazon-product-read').enabled = false;
+    assert.equal(catalog.resolve(slug, origin).tier, 'T1a');
+    globalThis.chrome.scripting.executeScript = async ({ target, world, args: [spec] }) => {
+      assert.equal(target.tabId, ctx.tabId);
+      assert.equal(world, 'MAIN');
+      assert.equal(spec.url, url);
+      return [{ result: { status: 200, finalUrl: url, text: productHtml } }];
+    };
+    const rolledBack = await invoke(slug, args, ctx);
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.deepEqual(rolledBack.data, migrated.data);
+    assert.equal(catalog.resolve('amazon.list_orders', origin).tier, 'T1a');
+    assert.equal(catalog.resolve('amazon.search_products', origin).tier, 'T1a');
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
 test('packaged Todoist reads preserve browser requests and mapped task data through the router', async () => {
   const { todoistCohortCases } = await cohortGuide;
   const { sampleReadArguments } = await compiler;
@@ -2060,6 +2274,123 @@ test('packaged Todoist reads preserve browser requests and mapped task data thro
   } finally {
     if (previous === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Walmart search replays both pages on the selected storefront and retains rollback', async () => {
+  const { compileStorefrontReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const index = require('../extension/catalog/recipe-index.generated.js');
+  const slug = 'walmart.search_products';
+  const handler = require('../extension/catalog/handlers/walmart.js')[slug];
+  const origin = 'https://www.walmart.com';
+  const tabId = 7;
+  const tabPath = '/store/1234-fixture';
+  const query = { query: '  café & tea  ' };
+  const fixture = (id, name) => '<script id="__NEXT_DATA__" type="application/json">' + JSON.stringify({
+    props: { pageProps: { initialData: { searchResult: {
+      count: 2,
+      paginationV2: { maxPage: 2 },
+      itemStacks: [{ items: [{ usItemId: id, name, priceInfo: { currentPrice: { price: 4.5, priceString: '$4.50' } },
+        availabilityStatusV2: { value: 'IN_STOCK' }, snapEligible: true, unrelated: 'fixture-unreturned' },
+      { name: 'Non-product card' }] }]
+    } } } }
+  }) + '</script>';
+  const firstPage = fixture('123456', 'Fixture tea');
+  const secondPage = fixture('789012', 'Fixture coffee');
+  const previous = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex,
+    FsbServiceDenylist: globalThis.FsbServiceDenylist,
+    FsbCapabilityFetch: globalThis.FsbCapabilityFetch,
+    chrome: globalThis.chrome
+  };
+  try {
+    globalThis.FsbRecipeIndex = index;
+    catalog.seedHeadHandlers();
+    const { tier, recipe, legacyHandler } = catalog.resolve(slug, origin);
+    assert.equal(tier, 'T1b');
+    assert.equal(legacyHandler.handler, handler);
+    assert.deepEqual((await compileStorefrontReadCandidate(slug, legacyHandler.handler)).recipe, recipe);
+    const consent = await FsbConsentGate.evaluate({ slug, origin, entry: catalog.resolve(slug, origin) });
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal(consent.method, 'GET');
+
+    const first = await replayPair(recipe, legacyHandler.handler, query, null, origin,
+      { invoke, tabPath, body: firstPage, headers: { 'Content-Type': 'text/html' } });
+    assert.deepEqual(first.request, {
+      url: origin + '/search?q=caf%C3%A9%20%26%20tea&page=1&sort=best_match',
+      method: 'GET', headers: { accept: 'text/html' }, credentials: 'include',
+      body: undefined, redirect: 'manual', mode: 'same-origin'
+    });
+    assert.equal(first.migrated.tier, 'T1b');
+    assert.deepEqual(first.migrated.data, {
+      items: [{
+        us_item_id: '123456', name: 'Fixture tea', brand: '', price: '$4.50', price_value: 4.5, was_price: '',
+        average_rating: 0, num_reviews: 0, image_url: '', url: '/ip/item/123456', availability: 'IN_STOCK',
+        fulfillment_badge: '', seller_name: '', snap_eligible: true
+      }],
+      total_results: 2, max_page: 2, current_page: 1
+    });
+    assert.equal(first.migrated.text, undefined);
+
+    const nextArgs = { ...query, page: first.migrated.data.current_page + 1 };
+    const next = await replayPair(recipe, legacyHandler.handler, nextArgs, null, origin,
+      { invoke, tabPath, body: secondPage, headers: { 'Content-Type': 'text/html' } });
+    assert.equal(next.request.url, origin + '/search?q=caf%C3%A9%20%26%20tea&page=2&sort=best_match');
+    assert.equal(next.migrated.data.current_page, 2);
+    assert.equal(next.migrated.data.items[0].us_item_id, '789012');
+
+    for (const [body, status] of [['<html>No search data</html>', 200], [firstPage, 403], [firstPage, 302]]) {
+      const { migrated } = await replayPair(recipe, legacyHandler.handler, query, null, origin,
+        { invoke, tabPath, body, status, headers: { 'Content-Type': 'text/html' } });
+      assert.equal(migrated.success, false);
+      assert.equal(migrated.data, undefined);
+      assert.doesNotMatch(JSON.stringify(migrated), /fixture-unreturned/);
+    }
+
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    const bound = interpretRecipe(recipe, query, opts);
+    assert.equal(bound.success, true);
+    assert.equal(interpretRecipe(recipe, { ...nextArgs, sort: 'price_low' }, opts).spec.url,
+      origin + '/search?q=caf%C3%A9%20%26%20tea&page=2&sort=price_asc');
+    assert.equal(interpretRecipe(recipe, { query: '  ' }, opts).success, false);
+    assert.equal(interpretRecipe({ ...recipe, endpoint: '/cart' }, query, opts).success, false);
+    assert.equal(interpretRecipe(recipe, { ...query, store_id: '1234' }, opts).success, false);
+    assert.equal(interpretRecipe(recipe, query, { ...opts, tabOrigin: 'https://www.walmart.ca' }).success, false);
+    let activeUrl = 'https://www.walmart.ca/';
+    globalThis.chrome = {
+      tabs: { get: async () => ({ url: activeUrl }) },
+      scripting: { executeScript: async () => assert.fail('Denied Walmart request must not inject a script') }
+    };
+    assert.equal((await executeBoundSpec(bound.spec, tabId)).code, 'RECIPE_ORIGIN_MISMATCH');
+    activeUrl = origin + tabPath;
+    assert.equal((await executeBoundSpec({ ...bound.spec, url: origin + '/cart' }, tabId)).code, 'RECIPE_SCHEMA_INVALID');
+
+    globalThis.FsbServiceDenylist = { isDenied: value => ({ denied: value === origin, reason: 'fixture denied' }) };
+    assert.equal((await invoke(slug, query, { origin, tabId })).code, 'RECIPE_CONSENT_BLOCKED');
+    if (previous.FsbServiceDenylist === undefined) delete globalThis.FsbServiceDenylist;
+    else globalThis.FsbServiceDenylist = previous.FsbServiceDenylist;
+
+    globalThis.FsbRecipeIndex = { ...index, migration: { ...index.migration, cohorts: index.migration.cohorts.map(cohort =>
+      cohort.id === 'walmart-reads' ? { ...cohort, enabled: false } : cohort) } };
+    assert.equal(catalog.resolve(slug, origin).handler, legacyHandler.handler);
+    globalThis.FsbCapabilityFetch = {
+      executeBoundSpec: async (spec, selectedTab) => {
+        assert.equal(selectedTab, tabId);
+        assert.equal(spec.url, first.request.url);
+        assert.equal(spec.authStrategy, 'same-origin-cookie');
+        return { success: true, status: 200, text: firstPage };
+      }
+    };
+    const rollback = await invoke(slug, query, { origin, tabId });
+    assert.equal(rollback.tier, 'T1a');
+    assert.deepEqual(rollback.data, first.migrated.data);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
   }
 });
 
@@ -2235,5 +2566,554 @@ test('Facebook Marketplace replays the pinned Relay listing document', async () 
     else globalThis.FsbConsentGate = originalGate;
     if (originalChrome === undefined) delete globalThis.chrome;
     else globalThis.chrome = originalChrome;
+  }
+});
+
+test('Craigslist saved-search counts replay only on the selected account origin', async () => {
+  const { craigslistReadCohortCase } = await cohortGuide;
+  const { slug, handler } = craigslistReadCohortCase();
+  const origin = handler.origin;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const prior = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex, FsbServiceDenylist: globalThis.FsbServiceDenylist,
+    FsbCapabilityFetch: globalThis.FsbCapabilityFetch, chrome: globalThis.chrome
+  };
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(slug, origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(entry.legacyHandler.handler.sideEffectClass, 'read');
+    const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal(consent.method, 'GET');
+
+    for (const [payload, searches] of [
+      [[{ id: 7, count: 3, unused: 'fixture-unreturned' }, { id: '12' }, {}, null],
+        [{ id: 7, count: 3 }, { id: 12, count: 0 }, { id: 0, count: 0 }, { id: 0, count: 0 }]],
+      [[], []]
+    ]) {
+      const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, {},
+        payload, origin, { invoke, tabPath: '/login/home?show_tab=searches' });
+      assert.deepEqual(request, {
+        url: origin + '/savesearch/counts', method: 'GET', headers: { accept: 'application/json' },
+        credentials: 'include', body: undefined, redirect: 'manual', mode: 'same-origin'
+      });
+      assert.equal(migrated.tier, 'T1b');
+      assert.deepEqual(migrated.data, { searches });
+      assert.equal(migrated.text, undefined);
+    }
+
+    const forbidden = await replayPair(entry.recipe, entry.legacyHandler.handler, {},
+      { error: 'fixture-unreturned' }, origin, { invoke, status: 403 });
+    assert.equal(forbidden.migrated.success, false);
+    assert.equal(forbidden.migrated.data, undefined);
+    assert.doesNotMatch(JSON.stringify(forbidden.migrated), /fixture-unreturned/);
+
+    const redirect = await replayPair(entry.recipe, entry.legacyHandler.handler, {},
+      { error: 'fixture-unreturned' }, origin, { invoke, status: 302,
+        headers: { Location: 'https://www.craigslist.org/' } });
+    assert.equal(redirect.migrated.success, false);
+    assert.equal(redirect.migrated.data, undefined);
+    assert.doesNotMatch(JSON.stringify(redirect.migrated), /fixture-unreturned/);
+
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    const bound = interpretRecipe(entry.recipe, {}, opts);
+    assert.equal(bound.success, true);
+    assert.equal(interpretRecipe(entry.recipe, { account: 'other' }, opts).success, false);
+    for (const tabOrigin of ['https://www.craigslist.org', 'https://wapi.craigslist.org',
+      'https://capi.craigslist.org', 'https://accounts.craigslist.org.example.test']) {
+      globalThis.chrome = {
+        tabs: { get: async () => ({ url: tabOrigin + '/' }) },
+        scripting: { executeScript: async () => assert.fail('Navigated tab must be rejected before injection') }
+      };
+      assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH', tabOrigin);
+    }
+
+    globalThis.FsbServiceDenylist = {
+      isDenied: value => ({ denied: value === origin, reason: 'fixture blocked account' })
+    };
+    globalThis.FsbCapabilityFetch = {
+      executeBoundSpec: async () => assert.fail('Consent denial must be checked before the request')
+    };
+    assert.equal((await invoke(slug, {}, { origin, tabId: 7 })).code, 'RECIPE_CONSENT_BLOCKED');
+    delete globalThis.FsbServiceDenylist;
+
+    migration.cohorts.find(cohort => cohort.id === 'craigslist-reads').enabled = false;
+    assert.equal(catalog.resolve(slug, origin).handler, entry.legacyHandler.handler);
+    globalThis.FsbCapabilityFetch = {
+      executeBoundSpec: async (spec, tabId) => {
+        assert.equal(tabId, 7);
+        assert.equal(spec.origin, origin);
+        assert.equal(spec.url, origin + '/savesearch/counts');
+        return { success: true, status: 200, data: [{ id: 7, count: 3 }] };
+      }
+    };
+    const rolledBack = await invoke(slug, {}, { origin, tabId: 7 });
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.deepEqual(rolledBack.data, { searches: [{ id: 7, count: 3 }] });
+  } finally {
+    for (const [key, value] of Object.entries(prior)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
+test('eBay storefront reads replay first-party requests and projected results through the packaged router', async () => {
+  const { compileStorefrontReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const handlers = require('../extension/catalog/handlers/ebay.js');
+  const origin = 'https://www.ebay.com';
+  const index = require('../extension/catalog/recipe-index.generated.js');
+  const firstSearch = '<h1>2 results</h1><li class="s-card"><a href="/itm/10000001"><span role="heading">First watch</span></a></li>';
+  const nextSearch = '<h1>2 results</h1><li class="s-card"><a href="/itm/10000002"><span role="heading">Second watch</span></a></li>';
+  const watchlistUrl = origin + '/itm/10000001';
+  const suggestions = { url: 'https://static.example.test/autocomplete.js', activeFactors: { mode: 'fixture' }, unrelated: 'ignore' };
+  const cases = [
+    ['get_deals', {}, '/deals', '<article class="deal-card"><a href="/itm/10000002"><span role="heading">Fixture deal</span></a></article>', {
+      deals: [{ title: 'Fixture deal', url: origin + '/itm/10000002', price: '', original_price: '', discount: '', image: '' }]
+    }],
+    ['get_seller_profile', { seller_id: '  sample.seller  ' }, '/usr/sample.seller',
+      '<div class="str-seller-card__store-stats-content">99.5% positive feedback 12K items sold</div>', {
+        seller_id: 'sample.seller', items_sold: '12K', positive_feedback_pct: '99.5%', followers: '', store_name: '',
+        url: origin + '/usr/sample.seller'
+      }],
+    ['get_watchlist', {}, '/mye/myebay/Watchlist',
+      '<h1>Watchlist</h1><a href="/itm/10000001?extra=1">Watch</a><a href="/itm/10000001?extra=2">Watch</a>', {
+        items: [{ item_id: '10000001', url: watchlistUrl, title: '', price: '', image: '', time_left: '' }]
+      }],
+    ['get_watchlist', {}, '/mye/myebay/Watchlist', '<h1>Watchlist</h1>', { items: [] }],
+    ['search_items', { query: '  watch & café  ', category: '' }, '/sch/i.html?_nkw=watch%20%26%20caf%C3%A9&_sacat=0', firstSearch, {
+      total_results: 2, items: [{
+        item_id: '10000001', title: 'First watch', url: watchlistUrl, price: '', image: '', condition: '', shipping: '', bids: ''
+      }]
+    }],
+    ['search_items', { query: 'watch & café', category: '12', page: 2, sort: 'price_asc', condition: 'refurbished', min_price: 0, max_price: 50 },
+      '/sch/i.html?_nkw=watch%20%26%20caf%C3%A9&_sacat=12&_sop=15&_pgn=2&_udlo=0&_udhi=50&LH_ItemCondition=2000%7C2500', nextSearch, {
+        total_results: 2, items: [{
+          item_id: '10000002', title: 'Second watch', url: origin + '/itm/10000002', price: '', image: '', condition: '', shipping: '', bids: ''
+        }]
+      }],
+    ['search_suggestions', { query: '  &watch  ' }, '/sch/ajax/autocomplete?kwd=%26watch', suggestions, {
+      url: suggestions.url, active_factors: { mode: 'fixture' }
+    }],
+    ['search_suggestions', { query: 'watch' }, '/sch/ajax/autocomplete?kwd=watch', {}, { url: '', active_factors: {} }]
+  ];
+  const prior = globalThis.FsbRecipeIndex;
+  try {
+    globalThis.FsbRecipeIndex = index;
+    catalog.seedHeadHandlers();
+    for (const [action, args, path, fixture, expected] of cases) {
+      const slug = 'ebay.' + action;
+      const { recipe, tier, legacyHandler } = catalog.resolve(slug, origin);
+      assert.equal(tier, 'T1b', slug);
+      assert.equal(legacyHandler.handler, handlers[slug], slug);
+      assert.deepEqual((await compileStorefrontReadCandidate(slug, legacyHandler.handler)).recipe, recipe, slug);
+      const documentOptions = typeof fixture === 'string' ? { body: fixture, headers: { 'Content-Type': 'text/html' } } : {};
+      const { migrated, request } = await replayPair(recipe, legacyHandler.handler, args, fixture, origin, { invoke, ...documentOptions });
+      assert.equal(migrated.tier, 'T1b', slug);
+      assert.deepEqual(migrated.data, expected, slug);
+      assert.equal(migrated.text, undefined, slug);
+      assert.equal(migrated.headers, undefined, slug);
+      assert.equal(request.url, origin + path, slug);
+      assert.equal(request.redirect, 'manual', slug);
+    }
+    assert.equal(catalog.resolve('ebay.get_current_user', origin).tier, 'T1a');
+    const watchlist = catalog.resolve('ebay.get_watchlist', origin);
+    const malformed = await replayPair(watchlist.recipe, watchlist.legacyHandler.handler, {}, null, origin,
+      { invoke, body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' } });
+    assert.equal(malformed.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    const suggest = catalog.resolve('ebay.search_suggestions', origin);
+    const error = await replayPair(suggest.recipe, suggest.legacyHandler.handler, { query: 'watch' },
+      { ...suggestions, error: 'Fixture failure' }, origin, { invoke });
+    assert.equal(error.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    assert.equal(error.migrated.data, undefined);
+    const rejected = await replayPair(suggest.recipe, suggest.legacyHandler.handler, { query: 'watch' }, suggestions, origin,
+      { invoke, status: 403 });
+    assert.equal(rejected.migrated.success, false);
+    assert.equal(rejected.migrated.status, 403);
+    assert.equal(rejected.migrated.data, undefined);
+    const limited = await replayPair(suggest.recipe, suggest.legacyHandler.handler, { query: 'watch' }, null, origin,
+      { body: 'x'.repeat(suggest.recipe.maxBytes + 1) });
+    assert.equal(classifyRecipeBroken(limited.migrated, suggest.recipe).code, 'RECIPE_RESPONSE_TOO_LARGE');
+
+    const redirect = await replayPair(suggest.recipe, suggest.legacyHandler.handler, { query: 'watch' }, suggestions, origin,
+      { status: 302, headers: { Location: 'https://sign-in.example.test/' } });
+    assert.equal(redirect.migrated.redirected, true);
+    assert.equal(redirect.migrated.data, undefined);
+  } finally {
+    if (prior === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = prior;
+  }
+});
+
+test('eBay storefront recipes reject unreviewed routes, forged transports and denied scope before execution', async () => {
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const handlers = require('../extension/catalog/handlers/ebay.js');
+  const index = require('../extension/catalog/recipe-index.generated.js');
+  const origin = 'https://www.ebay.com';
+  const url = origin + '/';
+  const tabId = 7;
+  const ctx = { origin, tabId, url };
+  const previous = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex, FsbConsentGate: globalThis.FsbConsentGate,
+    chrome: globalThis.chrome, location: globalThis.location, fetch: globalThis.fetch
+  };
+  try {
+    globalThis.FsbRecipeIndex = index;
+    catalog.seedHeadHandlers();
+    const seller = catalog.resolve('ebay.get_seller_profile', origin).recipe;
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    const args = { seller_id: 'fixture-seller' };
+    const spec = interpretRecipe(seller, args, opts).spec;
+    assert.equal(interpretRecipe({ ...seller, endpoint: '/usr/{{seller_id}}/logout' }, args, opts).success, false);
+    assert.equal(interpretRecipe({ ...seller, params: { ...seller.params, required: [] } }, args, opts).success, false);
+    assert.equal(interpretRecipe(seller, { ...args, url: '/logout' }, opts).success, false);
+    for (const seller_id of [' . ', '..', '../logout', '/logout', 'shop%2Fescape']) {
+      assert.equal(interpretRecipe(seller, { seller_id }, opts).success, false);
+    }
+    assert.equal(interpretRecipe(seller, args, { ...opts, tabOrigin: 'https://www.ebay.co.uk' }).success, false);
+    assert.equal(interpretRecipe({ ...seller, id: 'ebay.watch_item' }, args, opts).success, false);
+
+    let tabUrl = 'https://www.ebay.co.uk/';
+    globalThis.chrome = {
+      tabs: { get: async () => ({ url: tabUrl }) },
+      scripting: { executeScript: async () => assert.fail('Denied storefront request injected a script') }
+    };
+    assert.equal((await executeBoundSpec(spec, tabId)).code, 'RECIPE_ORIGIN_MISMATCH');
+    tabUrl = url;
+    for (const forged of [{ dashboardRead: 'stripe' }, { url: origin + '/logout' }, { followRedirects: true }]) {
+      assert.equal((await executeBoundSpec({ ...spec, ...forged }, tabId)).code, 'RECIPE_SCHEMA_INVALID');
+    }
+    const gateError = { success: false, code: 'RECIPE_CONSENT_BLOCKED' };
+    globalThis.FsbConsentGate = { evaluate: async request => {
+      assert.equal(request.origin, origin);
+      assert.equal(request.method, 'GET');
+      assert.equal(request.entry.tier, 'T1b');
+      return { decision: 'blocked', error: gateError };
+    } };
+    assert.deepEqual(await invoke(seller.id, args, ctx), gateError);
+
+    globalThis.FsbConsentGate = previous.FsbConsentGate;
+    globalThis.FsbRecipeIndex = { ...index, migration: { ...index.migration, cohorts: index.migration.cohorts.map(cohort =>
+      cohort.id === 'ebay-reads' ? { ...cohort, enabled: false } : cohort) } };
+    for (const slug of Object.keys(handlers).filter(slug => handlers[slug].storefrontRead)) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1a', slug);
+      assert.equal(entry.handler, handlers[slug], slug);
+    }
+    globalThis.location = { origin, href: url };
+    globalThis.chrome.scripting.executeScript = async ({ target, world, func, args: scriptArgs }) => {
+      assert.equal(target.tabId, tabId);
+      assert.equal(world, 'MAIN');
+      return [{ result: await func(...scriptArgs) }];
+    };
+    globalThis.fetch = async (requestUrl, init) => {
+      assert.equal(requestUrl, origin + '/usr/fixture-seller');
+      assert.equal(init.method, 'GET');
+      assert.equal(init.credentials, 'include');
+      const response = new Response('<div class="str-seller-card__store-name">Fixture seller</div>');
+      Object.defineProperty(response, 'url', { value: requestUrl });
+      return response;
+    };
+    const rollback = await invoke(seller.id, args, ctx);
+    assert.equal(rollback.tier, 'T1a');
+    assert.equal(rollback.data.store_name, 'Fixture seller');
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
+test('Instacart recipes preserve the pinned account and cart reads on the selected tab', async () => {
+  const { compileStorefrontReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const { readFileSync } = require('node:fs');
+  const { join } = require('node:path');
+  require('../extension/catalog/handlers/instacart.js');
+  const vendoredApi = readFileSync(join(__dirname,
+    '../vendor/opentabs-snapshot/plugins/instacart/src/instacart-api.ts'), 'utf8');
+  const pinnedHashes = new Map(Array.from(vendoredApi.matchAll(/  (\w+): '([a-f0-9]{64})',/g), match => match.slice(1)));
+  const origin = 'https://www.instacart.com';
+  const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = { index: globalThis.FsbRecipeIndex, chrome: globalThis.chrome, store: globalThis.FsbConsentPolicyStore };
+  const cursor = 'fixture +/=& page 2';
+  const order = { id: 'fixture-order', status: 'delivered', retailer: { name: 'Fixture Store' },
+    viewSection: { totalString: '$13.50', itemCountString: '2 items' } };
+  const cart = { id: 'fixture/cart&2', itemCount: '2', retailer: { id: 'fixture-retailer', name: 'Fixture Store' } };
+  const orderPayload = { orderDeliveriesConnection: { nodes: [order], pageInfo: { hasNextPage: true, endCursor: cursor } } };
+  const fixtures = [
+    { action: 'get_current_user', operation: 'CurrentUser', args: {}, variables: {}, field: 'user',
+      data: { currentUser: { id: 'fixture-user', firstName: 'Fixture', internal: 'unreturned' } },
+      expected: { id: 'fixture-user', email: '', first_name: 'Fixture', last_name: '', full_name: '',
+        guest: false, orders_count: 0, avatar_url: '', customer_since: '' } },
+    { action: 'list_addresses', operation: 'UserAddresses', args: {}, variables: {}, field: 'addresses',
+      data: { userAddresses: [{ id: 'fixture-address', viewSection: { lineOneString: 'Fixture Street' } }] },
+      expected: [{ id: 'fixture-address', street_address: 'Fixture Street', apartment_number: '',
+        city_state: '', postal_code: '', latitude: 0, longitude: 0, instructions: '' }] },
+    { action: 'list_active_carts', operation: 'PersonalActiveCarts', args: {}, variables: {}, field: 'carts',
+      data: { userCarts: { carts: [cart] } }, expected: [{ id: cart.id, item_count: 2,
+        retailer_name: 'Fixture Store', retailer_id: 'fixture-retailer', shop_id: '' }] },
+    { action: 'get_cart', operation: 'CartData', args: { cart_id: cart.id }, variables: { id: cart.id }, field: 'cart',
+      data: { userCart: { ...cart, cartItemCollection: { cartItems: [{ id: 'fixture-item', quantity: '2',
+        basketProduct: { name: 'Fixture Product', v4ItemId: 'fixture-product' } }] } } },
+      expected: { id: cart.id, item_count: 2, retailer_name: 'Fixture Store', retailer_id: 'fixture-retailer',
+        shop_id: '', cart_type: '', updated_at: '', items: [{ id: 'fixture-item', item_id: 'fixture-product',
+          product_id: '', name: 'Fixture Product', quantity: 2, quantity_type: 'each', image_url: '' }] } },
+    { action: 'list_orders', operation: 'OrderDeliveriesConnection', args: {}, variables: { first: 10, after: null },
+      field: 'orders', data: orderPayload, expected: [{ id: 'fixture-order', status: 'delivered',
+        retailer_name: 'Fixture Store', created_at: '', total: '$13.50', item_count: 2 }] }
+  ];
+  try {
+    globalThis.FsbRecipeIndex = bundle;
+    catalog.seedHeadHandlers();
+    for (const fixture of fixtures) {
+      const slug = 'instacart.' + fixture.action;
+      const entry = catalog.resolve(slug, origin);
+      const { recipe, legacyHandler } = entry;
+      assert.equal(entry.tier, 'T1b');
+      assert.ok(legacyHandler);
+      assert.deepEqual((await compileStorefrontReadCandidate(slug, legacyHandler.handler)).recipe, recipe);
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read');
+      assert.equal(consent.method, 'GET');
+
+      const result = await replayPair(recipe, legacyHandler.handler, fixture.args, { data: fixture.data }, origin, { invoke });
+      const url = new URL(result.request.url);
+      assert.equal(url.pathname, '/graphql');
+      assert.deepEqual([...url.searchParams.keys()], ['operationName', 'variables', 'extensions']);
+      assert.equal(url.searchParams.get('operationName'), fixture.operation);
+      assert.deepEqual(JSON.parse(url.searchParams.get('variables')), fixture.variables);
+      assert.deepEqual(JSON.parse(url.searchParams.get('extensions')), {
+        persistedQuery: { version: 1, sha256Hash: pinnedHashes.get(fixture.operation) }
+      });
+      assert.equal(result.request.method, 'GET');
+      assert.equal(result.request.body, undefined);
+      assert.equal(result.request.redirect, 'manual');
+      assert.deepEqual(result.request.headers, {
+        accept: 'application/json', 'content-type': 'application/json', 'x-client-identifier': 'web'
+      });
+      assert.deepEqual(result.migrated.data[fixture.field], fixture.expected);
+      assert.equal(result.migrated.text, undefined);
+
+      for (const response of [200, 302, 403]) {
+        const failure = await replayPair(recipe, legacyHandler.handler, fixture.args, {
+          errors: [{ message: 'fixture denied' }]
+        }, origin, { invoke, status: response });
+        assert.equal(failure.migrated.success, false);
+        assert.equal(failure.migrated.data, undefined);
+        assert.equal(failure.migrated.text, undefined);
+      }
+      assert.equal(interpretRecipe(recipe, fixture.args, { ...opts, tabOrigin: 'https://instacart.com' }).success, false);
+      assert.equal(interpretRecipe(recipe, fixture.args, { ...opts, trustedProvenance: 'learned' }).success, false);
+    }
+
+    const { recipe, legacyHandler } = catalog.resolve('instacart.list_orders', origin);
+    const first = await replayPair(recipe, legacyHandler.handler, { after: '' }, { data: orderPayload }, origin, { invoke });
+    assert.deepEqual(JSON.parse(new URL(first.request.url).searchParams.get('variables')), { first: 10, after: null });
+    assert.equal(first.migrated.data.has_next_page, true);
+    const args = { first: 3, after: first.migrated.data.end_cursor };
+    const secondPage = { orderDeliveriesConnection: { nodes: [], pageInfo: { hasNextPage: false } } };
+    const second = await replayPair(recipe, legacyHandler.handler, args, { data: secondPage }, origin, { invoke });
+    assert.deepEqual(JSON.parse(new URL(second.request.url).searchParams.get('variables')), { first: 3, after: cursor });
+    assert.deepEqual(second.migrated.data, { orders: [], has_next_page: false, end_cursor: '' });
+
+    const selectedUrl = origin + '/store';
+    globalThis.chrome = {
+      tabs: { get: async () => ({ url: selectedUrl }) },
+      scripting: { executeScript: async () => assert.fail('Invalid binding must not inject') }
+    };
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}),
+      getConsentForOrigin: () => ({ mode: 'off', mutating: false })
+    };
+    assert.equal((await invoke(recipe.id, args, { tabId: 7, origin, url: selectedUrl })).code, 'RECIPE_CONSENT_REQUIRED');
+    const bound = interpretRecipe(recipe, args, opts).spec;
+    const mutated = structuredClone(recipe);
+    mutated.request.query.operationName = 'UpdateCartItemsMutation';
+    assert.equal(interpretRecipe(mutated, args, opts).success, false);
+    const forgedHash = new URL(bound.url);
+    forgedHash.searchParams.set('extensions', 'wrong fixture hash');
+    assert.equal((await executeBoundSpec({ ...bound, url: forgedHash.href }, 7)).code, 'RECIPE_SCHEMA_INVALID');
+    globalThis.chrome.tabs.get = async () => ({ url: 'https://other.example/store' });
+    assert.equal((await executeBoundSpec(bound, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+    for (const action of ['get_order', 'delete_cart', 'update_cart_items', 'navigate_to_checkout']) {
+      assert.equal(catalog.resolve('instacart.' + action, origin)?.recipe, undefined);
+    }
+
+    const migration = structuredClone(bundle.migration);
+    migration.cohorts.find(cohort => cohort.id === 'instacart-reads').enabled = false;
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    for (const fixture of fixtures) {
+      const rollback = catalog.resolve('instacart.' + fixture.action, origin);
+      assert.equal(rollback.tier, 'T1a');
+      assert.equal(typeof rollback.handler.handle, 'function');
+    }
+  } finally {
+    for (const [name, before] of [
+      ['FsbRecipeIndex', previous.index], ['chrome', previous.chrome], ['FsbConsentPolicyStore', previous.store]
+    ]) {
+      if (before === undefined) delete globalThis[name];
+      else globalThis[name] = before;
+    }
+  }
+});
+
+test('Domino’s reviewed GraphQL reads preserve fixed request and legacy projection parity', async () => {
+  const { readFileSync } = require('node:fs');
+  const { join } = require('node:path');
+  const { dominosGraphqlReadCohortCases } = await cohortGuide;
+  require('../extension/catalog/handlers/dominos.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const fixture = {
+    search_address: [
+      { address: '99 Example & Oak / Blvd', service_method: 'CARRYOUT' },
+      { address: '99 Example & Oak / Blvd', serviceMethod: 'CARRYOUT' },
+      { getPlaceIdByAddress: { suggestions: [{ placeId: 'example-place', mainText: 'Example Boulevard', ignored: true }] } }
+    ],
+    find_stores_by_address: [
+      { place_id: 'example-place' },
+      { placeId: 'example-place' },
+      { storesByPlaceId: { customerLocation: { city: 'Example City' }, stores: [{ id: 123, isOpen: true, latitude: '3.5', postalCode: '01234' }] } }
+    ],
+    get_menu_categories: [
+      {},
+      {},
+      { categoriesV2: [{ id: 123, name: 'Fixture category', isNew: true }, null] }
+    ],
+    get_category_products: [
+      { category_id: 'Fixture category', store_id: '123' },
+      { categoryId: 'Fixture category', storeId: '123' },
+      { category: { name: 'Fixture category', products: [{ id: 1, price: '2.99', name: 'Fixture product', isPopular: true }] } }
+    ],
+    get_product: [
+      { product_code: 'fixture-product', store_id: '123' },
+      { input: { productCode: 'fixture-product', storeId: '123' } },
+      { product: { name: 'Fixture product', minQuantity: 1, maxQuantity: '5', ignored: true } }
+    ]
+  };
+  const previousIndex = globalThis.FsbRecipeIndex;
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const { slug, handler } of dominosGraphqlReadCohortCases()) {
+      const name = slug.split('.')[1];
+      const [args, variables, data] = fixture[name];
+      const origin = handler.origin;
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.tier, 'T1a', slug);
+      const { operationName, query } = entry.recipe.request.graphql;
+      const source = join(__dirname, '..', 'vendor/opentabs-snapshot/plugins/dominos/src/tools', name.replaceAll('_', '-') + '.ts');
+      const vendorQuery = /`(query [^`]+)`/.exec(readFileSync(source, 'utf8'))[1];
+      assert.equal(query, vendorQuery.replace(/\s+/g, ' ').trim());
+      assert.deepEqual(await FsbConsentGate.evaluate({ slug, origin, entry }), {
+        decision: 'allow', method: 'POST', sideEffectClass: 'read'
+      });
+      const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, args,
+        { data, unrelated: 'unreturned' }, origin, { invoke });
+      assert.equal(request.url, origin + '/api/web-bff/graphql');
+      assert.equal(request.headers['x-dpz-api'], operationName);
+      assert.equal(request.redirect, 'manual');
+      assert.deepEqual(JSON.parse(request.body), { operationName, variables, query });
+      assert.equal(migrated.tier, 'T1b');
+      assert.equal(migrated.text, undefined);
+      assert.equal(JSON.stringify(migrated).includes('unreturned'), false);
+      if (name === 'get_category_products') {
+        const defaults = await replayPair(entry.recipe, entry.legacyHandler.handler, { category_id: 'Fixture category' }, { data });
+        assert.deepEqual(JSON.parse(defaults.request.body).variables, { categoryId: 'Fixture category' });
+      }
+      for (const [payload, http] of [
+        [{ data }, { status: 403 }],
+        [{ data }, { status: 302 }],
+        [{ data, errors: [{ message: 'fixture restricted' }] }, {}],
+        [{ data: { ...data, success: false, unrelated: 'unreturned' } }, {}]
+      ]) {
+        const failed = await replayPair(entry.recipe, entry.legacyHandler.handler, args, payload, origin, http);
+        assert.equal(failed.migrated.success, false);
+        assert.equal(failed.migrated.data, undefined);
+        assert.equal(failed.migrated.text, undefined);
+      }
+    }
+    assert.equal(catalog.resolve('dominos.get_deal', 'https://www.dominos.com').tier, 'T1a');
+    const cohort = migration.cohorts.find(value => value.id === 'dominos-reads');
+    cohort.enabled = false;
+    assert.ok(cohort.operations.every(slug => catalog.resolve(slug, 'https://www.dominos.com').tier === 'T1a'));
+  } finally {
+    if (previousIndex === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previousIndex;
+  }
+});
+
+test('Domino’s reviewed GraphQL reads reject forged requests and denied browser scope', async () => {
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const recipe = require('../catalog/recipes/cohorts/dominos.get_product.json');
+  const origin = recipe.origin;
+  const args = { product_code: 'fixture-product', store_id: '123' };
+  const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const bound = interpretRecipe(recipe, args, opts);
+  assert.equal(bound.success, true);
+  const changedRecipes = [
+    { ...recipe, endpoint: '/checkout' },
+    { ...recipe, request: { ...recipe.request, csrf: 'leetcode-cookie' } },
+    { ...recipe, request: { ...recipe.request, graphql: { ...recipe.request.graphql, operationName: 'Deal' } } },
+    { ...recipe, request: { ...recipe.request, graphql: { ...recipe.request.graphql, variables: {
+      input: { productCode: '{{product_code}}', storeId: 'foreign-store' }
+    } } } },
+    { ...recipe, request: { ...recipe.request, graphql: { ...recipe.request.graphql,
+      query: recipe.request.graphql.query + '\nmutation Write { createCart { id } }'
+    } } }
+  ];
+  for (const candidate of changedRecipes) {
+    assert.equal(catalog.isReviewedPostRead(candidate), false);
+    assert.equal(interpretRecipe(candidate, args, opts).success, false);
+  }
+  assert.equal(interpretRecipe(recipe, { ...args, query: 'mutation Write { createCart { id } }' }, opts).success, false);
+  assert.equal(interpretRecipe(recipe, args, { ...opts, tabOrigin: 'https://dominos.com' }).success, false);
+  const original = {
+    chrome: globalThis.chrome, FsbServiceDenylist: globalThis.FsbServiceDenylist, FsbRecipeIndex: globalThis.FsbRecipeIndex
+  };
+  let tabsUrl = origin + '/current-tab';
+  let injections = 0;
+  globalThis.chrome = {
+    tabs: { get: async id => ({ id, url: tabsUrl }) },
+    scripting: { executeScript: async () => { injections++; return []; } }
+  };
+  try {
+    for (const forged of [
+      { ...bound.spec, body: JSON.stringify({ operationName: 'Deal', variables: {}, query: 'query Deal { deal }' }) },
+      { ...bound.spec, followRedirects: true },
+      { ...bound.spec, publicAppView: true },
+      { ...bound.spec, headers: { ...bound.spec.headers, 'x-dpz-api': 'CreateCart' } },
+      { ...bound.spec, url: origin + '/checkout' }
+    ]) {
+      assert.equal((await executeBoundSpec(forged, 7)).code, 'RECIPE_SCHEMA_INVALID');
+    }
+    tabsUrl = 'https://fixture.example/current-tab';
+    assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    globalThis.FsbServiceDenylist = { isDenied: () => ({ denied: true, reason: 'fixture deny' }) };
+    const denied = await invoke(recipe.id, args, { origin, tabId: 7, url: origin + '/current-tab' });
+    assert.equal(denied.code, 'RECIPE_CONSENT_BLOCKED');
+    assert.equal(injections, 0);
+  } finally {
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
   }
 });

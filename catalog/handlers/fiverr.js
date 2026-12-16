@@ -428,6 +428,70 @@
     };
   }
 
+  var searchGigsSlug = 'fiverr.search_gigs';
+  var searchGigsRead = {
+    endpoint: '/search/gigs',
+    headers: { Accept: 'text/html' },
+    query: { query: '{{query}}', page: '{{page}}' },
+    bind(args) {
+      var query = str(args.query).trim();
+      if (!query) { return null; }
+      return htmlSpec(searchGigsRead.endpoint, [
+        ['query', query],
+        ['page', boundedInt(args.page, 1, 1, INT_LIMIT)]
+      ]);
+    },
+    decode(result, args) {
+      var got = resultText(result, searchGigsSlug);
+      if (got.error) { return got.error; }
+      var props = extractPerseusProps(got.text, searchGigsSlug);
+      if (props.error) { return props.error; }
+      var gigs = props.data && props.data.listings && props.data.listings[0] && props.data.listings[0].gigs;
+      if (!Array.isArray(gigs)) { return fallback(searchGigsSlug, 'fiverr-search-gigs-shape-mismatch'); }
+      var currency = props.data && props.data.currency && props.data.currency.name || 'USD';
+      return {
+        success: true,
+        data: {
+          gigs: gigs.map(function(g) { return mapGigSummary(g, currency); }).filter(Boolean),
+          total_found: num(props.data && props.data.rawListingData && props.data.rawListingData.num_found) || gigs.length,
+          has_more: bool(props.data && props.data.rawListingData && props.data.rawListingData.has_more),
+          page: boundedInt(args.page, 1, 1, INT_LIMIT)
+        }
+      };
+    }
+  };
+
+  var listConversationsSlug = 'fiverr.list_conversations';
+  var listConversationsRead = {
+    endpoint: '/inbox/contacts',
+    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+    query: {},
+    bind() {
+      return jsonSpec(listConversationsRead.endpoint);
+    },
+    decode(result) {
+      var got = resultJson(result, listConversationsSlug);
+      if (got.error) { return got.error; }
+      if (!Array.isArray(got.data)) {
+        return fallback(listConversationsSlug, 'fiverr-conversations-shape-mismatch');
+      }
+      return { success: true, data: { conversations: got.data.map(mapConversationSummary) } };
+    }
+  };
+
+  function makeStorefrontHandler(slug, params, read, invalidReason) {
+    var handler = makeHandler(slug, params, 'read', async function (args, ctx) {
+      var spec = read.bind(args);
+      if (!spec) { return fallback(slug, invalidReason); }
+      if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
+        return fallback(slug, 'fiverr-execute-bound-spec-unavailable');
+      }
+      return read.decode(await ctx.executeBoundSpec(spec, ctx.tabId), args);
+    });
+    handler.storefrontRead = read;
+    return handler;
+  }
+
   function makeHandler(slug, params, sideEffectClass, handle) {
     return {
       tier: 'T1a',
@@ -473,35 +537,7 @@
         };
       }
     ),
-    'fiverr.search_gigs': makeHandler(
-      'fiverr.search_gigs',
-      SEARCH_PARAMS,
-      'read',
-      async function (args, ctx) {
-        var query = str(args.query).trim();
-        if (!query) { return fallback('fiverr.search_gigs', 'fiverr-invalid-query'); }
-        var page = boundedInt(args.page, 1, 1, INT_LIMIT);
-        var got = await executeHtml('fiverr.search_gigs', htmlSpec('/search/gigs', [
-          ['query', query],
-          ['page', page]
-        ]), ctx);
-        if (got.error) { return got.error; }
-        var props = extractPerseusProps(got.text, 'fiverr.search_gigs');
-        if (props.error) { return props.error; }
-        var gigs = props.data && props.data.listings && props.data.listings[0] && props.data.listings[0].gigs;
-        if (!Array.isArray(gigs)) { return fallback('fiverr.search_gigs', 'fiverr-search-gigs-shape-mismatch'); }
-        var currency = props.data && props.data.currency && props.data.currency.name || 'USD';
-        return {
-          success: true,
-          data: {
-            gigs: gigs.map(function(g) { return mapGigSummary(g, currency); }).filter(Boolean),
-            total_found: num(props.data && props.data.rawListingData && props.data.rawListingData.num_found) || gigs.length,
-            has_more: bool(props.data && props.data.rawListingData && props.data.rawListingData.has_more),
-            page: page
-          }
-        };
-      }
-    ),
+    'fiverr.search_gigs': makeStorefrontHandler(searchGigsSlug, SEARCH_PARAMS, searchGigsRead, 'fiverr-invalid-query'),
     'fiverr.get_gig_details': makeHandler(
       'fiverr.get_gig_details',
       GIG_PARAMS,
@@ -536,20 +572,7 @@
         return { success: true, data: { seller: mapSellerProfile(props.data) } };
       }
     ),
-    'fiverr.list_conversations': makeHandler(
-      'fiverr.list_conversations',
-      EMPTY_PARAMS,
-      'read',
-      async function (_args, ctx) {
-        var got = await executeJson('fiverr.list_conversations', jsonSpec('/inbox/contacts'), ctx);
-        if (got.error) { return got.error; }
-        if (!Array.isArray(got.data)) { return fallback('fiverr.list_conversations', 'fiverr-conversations-shape-mismatch'); }
-        return {
-          success: true,
-          data: { conversations: got.data.map(mapConversationSummary) }
-        };
-      }
-    ),
+    'fiverr.list_conversations': makeStorefrontHandler(listConversationsSlug, EMPTY_PARAMS, listConversationsRead),
     'fiverr.get_conversation': makeHandler(
       'fiverr.get_conversation',
       USERNAME_PARAMS,

@@ -262,6 +262,7 @@
               'Content-Type': { enum: ['application/json', 'application/json; charset=utf-8', 'application/vnd.api+json'] },
               'newrelic-requesting-services': { const: 'platform|nr1-ui' },
               'x-spiferack': { const: '1' },
+              'x-client-identifier': { const: 'web' },
               'X-Requested-With': headerValue
             }
           },
@@ -299,7 +300,7 @@
       },
       extract: projection,
       responseDecoder: { enum: [
-        'facebook-marketplace-html', 'hackernews-html', 'lucid-role', 'mongodb-current-user', 'pinterest-resource', 'redfin-stingray', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra'
+        'dominos-graphql', 'facebook-marketplace-html', 'hackernews-html', 'lucid-role', 'mongodb-current-user', 'pinterest-resource', 'redfin-stingray', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra', 'storefront-get'
       ] },
       responseShape: projection,
       expectedShape: projection,

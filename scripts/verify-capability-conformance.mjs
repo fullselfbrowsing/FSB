@@ -58,7 +58,27 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const lucidRead = reviewedException && slug.startsWith('lucid.') && recipe.origin === 'https://lucid.app'
       && recipe.method === 'GET' && recipe.authStrategy === 'same-origin-cookie'
       && ['users.lucid.app', 'documents.lucid.app', 'userdocslist.lucid.app'].includes(lucidHost);
-    const decoderAccept = atlasProfile ? 'text/html,application/xhtml+xml'
+    const instacartRead = slug.startsWith('instacart.') && recipe.origin === 'https://www.instacart.com'
+      && evidence.path === 'catalog/handlers/instacart.js' && recipe.endpoint === '/graphql'
+      && isDeepStrictEqual(recipe.request?.header, {
+        Accept: 'application/json', 'Content-Type': 'application/json', 'x-client-identifier': 'web'
+      })
+      && recipe.request?.query?.variables === '{{variables}}'
+      && /^[A-Za-z_][A-Za-z0-9_]*$/.test(contract.fixedQuery?.operationName || '')
+      && /^\{"persistedQuery":\{"version":1,"sha256Hash":"[a-f0-9]{64}"\}\}$/.test(contract.fixedQuery?.extensions || '');
+    const storefrontRead = reviewedException && recipe.responseDecoder === 'storefront-get'
+      && ((slug.startsWith('ebay.') && recipe.origin === 'https://www.ebay.com' && evidence.path === 'catalog/handlers/ebay.js')
+        || (slug.startsWith('fiverr.') && recipe.origin === 'https://www.fiverr.com' && evidence.path === 'catalog/handlers/fiverr.js')
+        || instacartRead
+        || (slug === 'amazon.get_product' && recipe.origin === 'https://www.amazon.com'
+          && recipe.endpoint === '/dp/{{product_id}}' && evidence.path === 'catalog/handlers/amazon.js')
+        || (slug === 'walmart.search_products' && recipe.origin === 'https://www.walmart.com'
+          && recipe.endpoint === '/search' && evidence.path === 'catalog/handlers/walmart.js'))
+      && recipe.authStrategy === 'same-origin-cookie'
+      && ['text/html', 'application/json'].includes(contract.accept)
+      && recipe.maxBytes === contract.maxBytes
+      && isDeepStrictEqual(recipe.emptyAsMissing, contract.emptyAsMissing);
+    const decoderAccept = storefrontRead ? contract.accept : atlasProfile ? 'text/html,application/xhtml+xml'
       : recipe.responseDecoder === 'lucid-role' && lucidRead && slug === 'lucid.get_document_role'
         ? 'text/html,application/json,text/plain,*/*'
       : ['facebook-marketplace-html', 'hackernews-html'].includes(recipe.responseDecoder) ? 'text/html'
@@ -67,8 +87,15 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'
       && recipe.method === 'POST' && recipe.endpoint === '/apiproxy/v1/orchestra/' + contract.orchestra?.operationId;
     const pinterestRead = recipe.responseDecoder === 'pinterest-resource';
+    const dominosRead = reviewedException && recipe.responseDecoder === 'dominos-graphql'
+      && evidence.path === 'catalog/handlers/dominos.js' && slug.startsWith('dominos.')
+      && recipe.origin === 'https://www.dominos.com' && recipe.endpoint === '/api/web-bff/graphql'
+      && recipe.method === 'POST' && recipe.authStrategy === 'same-origin-cookie'
+      && Object.keys(recipe.request || {}).length === 2
+      && isDeepStrictEqual(recipe.request?.header, { Accept: 'application/json', 'Content-Type': 'application/json' });
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
-      && (!reviewedException || (recipe.method !== 'GET' && !orchestraRead)
+      && (!reviewedException || (recipe.responseDecoder === 'storefront-get' && !storefrontRead)
+        || (recipe.method !== 'GET' && !orchestraRead && !dominosRead)
         || (pinterestRead
           ? recipe.origin !== 'https://www.pinterest.com' || !recipe.request?.pinterestResource
           : recipe.request?.header?.Accept !== decoderAccept)))) {
@@ -113,7 +140,8 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         || !recipe.id.startsWith(storageRead + '.') || request.header?.Accept !== 'application/json'))) {
       failures.push(slug + ': storage read differs from the reviewed transport');
     }
-    if (request.header?.['x-spiferack'] !== contract.spiferack
+    if ((Object.hasOwn(request.header || {}, 'x-client-identifier') && (!instacartRead || !storefrontRead))
+      || request.header?.['x-spiferack'] !== contract.spiferack
       || request.npmPackageName !== contract.npmPackageName
       || request.redditPath !== contract.redditPath
       || request.circleciProjectSlug !== contract.circleciProjectSlug

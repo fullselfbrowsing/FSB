@@ -15,6 +15,11 @@
   var INSTACART_SERVICE = 'instacart.com';
   var GQL_URL = INSTACART_ORIGIN + '/graphql';
   var INT_LIMIT = 9007199254740991;
+  var GRAPH_HEADERS = Object.freeze({
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+    'x-client-identifier': 'web'
+  });
 
   var HASHES = {
     CurrentUser: '4dadd77c2be35e01a3e199e04f3ece27c9beedadb6495b87c7c814c5c176e05c',
@@ -25,6 +30,12 @@
     OrderDelivery: '3ed4c3e0648822a69f64512ff389c068053f32310edb0f790479a83d6c00b663'
   };
 
+  // OrderDelivery stays on the legacy path. The vendored call sends id,
+  // while the shipped handler sends order_delivery_id for the same hash.
+  var REVIEWED_READS = Object.freeze([
+    'CurrentUser', 'UserAddresses', 'PersonalActiveCarts', 'CartData', 'OrderDeliveriesConnection'
+  ]);
+
   var EMPTY_PARAMS = schema({});
   var CART_ID_PARAMS = schema({
     cart_id: { type: 'string', minLength: 1, description: 'Cart ID' }
@@ -33,7 +44,7 @@
     order_id: { type: 'string', minLength: 1, description: 'Order delivery ID' }
   }, ['order_id']);
   var LIST_ORDERS_PARAMS = schema({
-    first: integerSchema('Number of orders to return', 1, 50),
+    first: Object.assign(integerSchema('Number of orders to return', 1, 50), { default: 10 }),
     after: { type: 'string', description: 'Pagination cursor from a previous response' }
   });
 
@@ -117,22 +128,21 @@
     return parts.length ? '?' + parts.join('&') : '';
   }
 
+  function persistedExtensions(operationName) {
+    return JSON.stringify({
+      persistedQuery: { version: 1, sha256Hash: HASHES[operationName] }
+    });
+  }
+
   function gqlSpec(operationName, variables) {
-    var hash = HASHES[operationName];
     return {
       url: GQL_URL + buildQuery([
         ['operationName', operationName],
         ['variables', JSON.stringify(variables || {})],
-        ['extensions', JSON.stringify({
-          persistedQuery: { version: 1, sha256Hash: hash }
-        })]
+        ['extensions', persistedExtensions(operationName)]
       ]),
       method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'x-client-identifier': 'web'
-      },
+      headers: GRAPH_HEADERS,
       body: null,
       query: {},
       authStrategy: 'same-origin-cookie',
@@ -263,30 +273,42 @@
     };
   }
 
-  async function callGraph(slug, operationName, variables, ctx, mapper) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'instacart-execute-bound-spec-unavailable');
-    }
-    var res = await ctx.executeBoundSpec(gqlSpec(operationName, variables || {}), ctx.tabId);
-    var data = graphqlData(res, slug);
-    if (!data || data.success === false) { return data; }
-    var mapped = mapper(data);
-    if (!mapped) { return fallback(slug, 'instacart-graphql-shape-mismatch'); }
-    return { success: true, data: mapped };
-  }
-
   function readHandler(slug, params, operationName, variablesForArgs, mapper) {
-    return {
+    var contract = {
+      endpoint: '/graphql',
+      headers: GRAPH_HEADERS,
+      query: {
+        operationName: operationName,
+        variables: '{{variables}}',
+        extensions: persistedExtensions(operationName)
+      },
+      bind(args) {
+        var variables = typeof variablesForArgs === 'function' ? variablesForArgs(args) : variablesForArgs;
+        return gqlSpec(operationName, variables);
+      },
+      decode(result) {
+        var data = graphqlData(result, slug);
+        if (!data || data.success === false) { return data; }
+        var mapped = mapper(data);
+        if (!mapped) { return fallback(slug, 'instacart-graphql-shape-mismatch'); }
+        return { success: true, data: mapped };
+      }
+    };
+    var handler = {
       tier: 'T1a',
       origin: INSTACART_ORIGIN,
       sideEffectClass: 'read',
       params: params || EMPTY_PARAMS,
       async handle(args, ctx) {
-        var a = args || {};
-        var variables = typeof variablesForArgs === 'function' ? variablesForArgs(a) : variablesForArgs;
-        return callGraph(slug, operationName, variables || {}, ctx, mapper);
+        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
+          return fallback(slug, 'instacart-execute-bound-spec-unavailable');
+        }
+        return contract.decode(await ctx.executeBoundSpec(contract.bind(args || {}), ctx.tabId));
       }
     };
+    if (operationName === 'OrderDeliveriesConnection') { contract.emptyAsMissing = ['after']; }
+    if (REVIEWED_READS.includes(operationName)) { handler.storefrontRead = contract; }
+    return handler;
   }
 
   var handlers = {
