@@ -270,6 +270,13 @@ class VaultSafetyTest {
         assertEquals(listOf("VaultFile.kt"), callers)
         assertEquals(1, Regex("KeePassDatabase\\.decode\\(").findAll(source).count())
         assertTrue(source.contains("ByteArrayInputStream(bytes).use { KeePassDatabase.decode(it, credentials) }"))
+        // That decoder cannot be called around the check: it is private to VaultFile, and nothing else names it.
+        val decoders = VaultFile::class.java.declaredMethods.filter { it.name == "kotpassDecode" || it.name.startsWith("kotpassDecode$") }
+        assertEquals(1, decoders.size)
+        assertTrue(java.lang.reflect.Modifier.isPrivate(decoders.single().modifiers))
+        val named = main.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != "VaultFile.kt" }
+            .filter { it.readText().contains("kotpassDecode") }.map { it.name }.toList()
+        assertEquals(emptyList<String>(), named)
     }
 
     // ---- A card's other fields ---------------------------------------------

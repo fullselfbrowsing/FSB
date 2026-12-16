@@ -123,7 +123,8 @@ internal object VaultFile {
         }
     }
 
-    fun kotpassDecode(bytes: ByteArray, credentials: Credentials): KeePassDatabase =
+    /** kotpass's decode, which runs the KDF. Private: every caller goes through decode, after the header check. */
+    private fun kotpassDecode(bytes: ByteArray, credentials: Credentials): KeePassDatabase =
         ByteArrayInputStream(bytes).use { KeePassDatabase.decode(it, credentials) }
 
     /** The bytes of db as a file. kotpass makes a new master seed, IV, KDF seed and inner stream key each time. */
