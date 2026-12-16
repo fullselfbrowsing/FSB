@@ -90,8 +90,11 @@ class SettingsCopyTest {
         assertEquals(listOf("128 MB", "256 MB", "512 MB"), PhoneSettings.STORAGE_CHOICES.map(SettingsCopy::storageLabel))
         assertEquals("10 s", SettingsCopy.approvalLabel(10))
         assertEquals(listOf("10 s", "15 s", "20 s"), PhoneSettings.APPROVAL_CHOICES.map(SettingsCopy::approvalLabel))
-        assertEquals("Standard (720 px)", SettingsCopy.screenshotLabel(720))
-        assertEquals("Sharper (1080 px)", SettingsCopy.screenshotLabel(1080))
+        // Review B-IN-08: short chips, so both fit one row on a 360 dp phone at a larger font; the hint has the sizes.
+        assertEquals("Standard", SettingsCopy.screenshotLabel(720))
+        assertEquals("Sharper", SettingsCopy.screenshotLabel(1080))
+        assertEquals(listOf(720, 1080), PhoneSettings.SCREENSHOT_CHOICES)
+        assertTrue(SettingsCopy.SCREENSHOT_HINT.startsWith("Standard is up to 720 px on the short edge, Sharper up to 1080 px."))
         // Each label maps back to one choice, so Choice's string selection is unambiguous.
         for (choices in listOf(PhoneSettings.RETENTION_CHOICES, PhoneSettings.STORAGE_CHOICES,
             PhoneSettings.APPROVAL_CHOICES, PhoneSettings.SCREENSHOT_CHOICES)) {

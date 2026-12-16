@@ -125,7 +125,8 @@ internal object SettingsCopy {
     const val APPROVAL_HINT =
         "An action you do not approve in time is refused. Card payments and capabilities keep their own limits."
     const val SCREENSHOT = "Screenshot detail"
-    const val SCREENSHOT_HINT = "Sharper costs about twice the tokens on models that read high-resolution images."
+    const val SCREENSHOT_HINT = "Standard is up to 720 px on the short edge, Sharper up to 1080 px. Sharper costs " +
+        "about twice the tokens on models that read high-resolution images."
     const val PRICE_AS = "Price as"
     const val EACH_AGENT_DEFAULT = "Each agent’s default model"
     const val PRICE_AS_HINT = "Applies to calls from now on."
@@ -180,7 +181,9 @@ internal object SettingsCopy {
 
     fun approvalLabel(seconds: Int): String = "$seconds s"
 
-    /** Standard is the smallest short edge offered, 720 px; anything larger is Sharper. */
-    fun screenshotLabel(px: Int): String =
-        if (px > PhoneSettings.SCREENSHOT_CHOICES.first()) "Sharper ($px px)" else "Standard ($px px)"
+    /**
+     * Standard is the smallest short edge offered, 720 px; anything larger is Sharper. The sizes are in
+     * [SCREENSHOT_HINT], so the two chips fit one row on a 360 dp phone at a larger font (review B-IN-08).
+     */
+    fun screenshotLabel(px: Int): String = if (px > PhoneSettings.SCREENSHOT_CHOICES.first()) "Sharper" else "Standard"
 }
