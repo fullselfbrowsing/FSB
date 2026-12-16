@@ -163,7 +163,7 @@ Not checked:
 - kotpass on ART: its XML parser and the crypto providers it reaches (AES, HMAC-SHA256, GZip) on Android 11 to 17, rather than the JVM.
 - One fingerprint per fill, add, remove and move write, and no second prompt from the Keystore after the first.
 - A move of real legacy entries from a phone that ran an earlier build: one prompt per entry, one more for the write, the old entries gone only after it, and a cancel at any prompt deleting nothing. Whether a new prompt shows cleanly right after the last one closes was not checked.
-- `KeyPermanentlyInvalidatedException` after a new fingerprint enrollment: a fill should answer `vault_key_invalidated`, the settings screen should say the vault is locked, and the file should stay as it was.
+- `KeyPermanentlyInvalidatedException` after a new fingerprint enrollment: a fill should answer `vault_key_invalidated`, the settings screen should offer "Start a new vault" behind a confirm dialog, and the file should stay as it was until the owner confirms. On a phone with no vault file and no wrapped key, the first save should replace the Keystore key and save with one fingerprint, and the earlier vault's entries should show as unable to be moved.
 - The time a fill takes to open the file, from the fingerprint to the first typed character. A JVM opens a small own file in tens of milliseconds.
 
 The check to make by hand, after installing a debug APK built from this source:
@@ -173,5 +173,6 @@ The check to make by hand, after installing a debug APK built from this source:
 3. Add a login and a card, and remove one. Each takes one fingerprint.
 4. With an agent paired and the login's app in front, call `list_credentials`, then `fill_credential`. The fill takes one fingerprint and types the password.
 5. Enroll a new fingerprint in the phone's settings, then call `fill_credential` again. It refuses with `vault_key_invalidated`, and the file is still in the app's files.
+6. Open the phone vault. It says a new fingerprint enrollment locked the vault and offers "Start a new vault". Cancel the dialog: nothing changes. Confirm it: the list empties, and adding a login takes one fingerprint and works.
 
-`VaultSequenceTest` checks the order of an operation, the one cipher use, the first-write key race and the orphan rules. `VaultMigrationTest` checks the move, and `VaultSafetyTest` the list keys, the switches and the fill check.
+`VaultSequenceTest` checks the order of an operation, the one cipher use, the first-write key race and the orphan rules. `VaultRecoveryTest` checks when the key is replaced and when a new vault is offered, and the reset's order. `VaultMigrationTest` checks the move, and `VaultSafetyTest` the list keys, the switches and the fill check.

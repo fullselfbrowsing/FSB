@@ -156,12 +156,14 @@ class VaultIndexTest {
 
     @Test fun reservedPrefKeysCanNeverLookLikeALegacyEntry() {
         val legacyKey = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-        for (key in listOf(VaultIndex.KEY, VaultIndex.INDEX, VaultIndex.DENIED, VaultIndex.AGENT_LOGINS, VaultIndex.AGENT_CARDS)) {
+        val reserved = listOf(VaultIndex.KEY, VaultIndex.INDEX, VaultIndex.DENIED, VaultIndex.AGENT_LOGINS, VaultIndex.AGENT_CARDS,
+            VaultIndex.LEGACY_LOST)
+        for (key in reserved) {
             assertTrue(key, key.contains('.'))
             assertFalse(key, key.contains('-'))
             assertFalse(key, legacyKey.matches(key))
         }
-        assertEquals(5, setOf(VaultIndex.KEY, VaultIndex.INDEX, VaultIndex.DENIED, VaultIndex.AGENT_LOGINS, VaultIndex.AGENT_CARDS).size)
+        assertEquals(6, reserved.toSet().size)
     }
 
     // ---- Helpers ------------------------------------------------------------

@@ -284,8 +284,8 @@ object ResultWords {
             "Ask the owner to check the vault in the FSB app on the phone. Do not retry the fill.",
         ),
         "vault_key_invalidated" to Words(
-            "A new fingerprint enrollment locked the phone's vault file: the phone can no longer unlock its key, so nothing was filled.",
-            "Tell the user. The owner can restore the vault from a .kdbx export in the FSB app on the phone. Do not retry the fill.",
+            "A new fingerprint enrollment locked the vault on this phone, and the phone can no longer unlock it, so nothing was filled.",
+            "Tell the user. The owner can start a new vault in the FSB app on the phone, which deletes its saved entries. Do not retry the fill.",
         ),
         "vault_field_empty" to Words(
             "The saved login or card has no value for a field the agent asked to fill, so nothing was filled. The empty fields are listed in unfilled.",

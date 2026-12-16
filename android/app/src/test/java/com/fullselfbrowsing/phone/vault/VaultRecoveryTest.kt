@@ -1,0 +1,160 @@
+package com.fullselfbrowsing.phone.vault
+
+import com.fullselfbrowsing.phone.act.ResultWords
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.File
+
+/**
+ * A Keystore key that a new fingerprint enrollment invalidated: before the first write the key is replaced and
+ * saving works again; with a vault file or a wrapped key, only the owner starts a new vault, which deletes it.
+ */
+class VaultRecoveryTest {
+    private class Invalidated : Exception("key permanently invalidated")
+
+    @Test fun theStepFollowsWhatThePhoneStillHolds() {
+        for (hasKey in listOf(true, false)) for (hasFile in listOf(true, false)) {
+            assertEquals(VaultRecovery.Step.None, VaultRecovery.step(invalidated = false, hasKey = hasKey, hasFile = hasFile))
+        }
+        // Nothing left to lose: the key is replaced and the owner saves as usual.
+        assertEquals(VaultRecovery.Step.ReplaceKey, VaultRecovery.step(invalidated = true, hasKey = false, hasFile = false))
+        // A file or a wrapped key under the dead key: only the owner may delete it.
+        assertEquals(VaultRecovery.Step.OfferNewVault, VaultRecovery.step(invalidated = true, hasKey = true, hasFile = true))
+        assertEquals(VaultRecovery.Step.OfferNewVault, VaultRecovery.step(invalidated = true, hasKey = true, hasFile = false))
+        assertEquals(VaultRecovery.Step.OfferNewVault, VaultRecovery.step(invalidated = true, hasKey = false, hasFile = true))
+    }
+
+    @Test fun aFirstWriteReplacesAnInvalidatedKeyOnceAndThenWraps() {
+        var replaced = 0
+        var makes = 0
+        val cipher = VaultRecovery.firstWriteCipher(
+            make = { makes++; if (replaced == 0) throw Invalidated() else "fresh cipher" },
+            invalidated = { it is Invalidated },
+            replaceKey = { replaced++ },
+        )
+        assertEquals("fresh cipher", cipher)
+        assertEquals(1, replaced)
+        assertEquals(2, makes)
+
+        // A key that works is never replaced.
+        replaced = 0
+        assertEquals("cipher", VaultRecovery.firstWriteCipher({ "cipher" }, { it is Invalidated }) { replaced++ })
+        assertEquals(0, replaced)
+
+        // Any other failure reaches the caller with the key untouched.
+        try {
+            VaultRecovery.firstWriteCipher<String>({ throw IllegalStateException("no biometric") }, { it is Invalidated }) { replaced++ }
+            fail("an unrelated failure replaced the key")
+        } catch (expected: IllegalStateException) {
+            assertEquals(0, replaced)
+        }
+
+        // A fresh key that still fails is not replaced again.
+        try {
+            VaultRecovery.firstWriteCipher<String>({ throw Invalidated() }, { it is Invalidated }) { replaced++ }
+            fail("the second failure was swallowed")
+        } catch (expected: Invalidated) {
+            assertEquals(1, replaced)
+        }
+    }
+
+    private class FakeReset(
+        var invalidated: Boolean = true,
+        var key: Boolean = true,
+        var file: Boolean = true,
+        val fileDeletes: Boolean = true,
+    ) : VaultRecovery.ResetPorts {
+        val calls = mutableListOf<String>()
+        override fun keyInvalidated(): Boolean = invalidated
+        override fun hasKey(): Boolean = key
+        override fun hasFile(): Boolean = file
+
+        override fun deleteFile(): Boolean {
+            calls += "deleteFile"
+            if (fileDeletes) file = false
+            return fileDeletes
+        }
+
+        override fun clearState(): Boolean {
+            calls += "clearState"
+            key = false
+            return true
+        }
+
+        override fun replaceKey() {
+            calls += "replaceKey"
+            invalidated = false
+        }
+    }
+
+    @Test fun aNewVaultDeletesTheFileThenTheStateThenReplacesTheKey() {
+        val reset = FakeReset()
+        assertTrue(VaultRecovery.startNew(reset))
+        assertEquals(listOf("deleteFile", "clearState", "replaceKey"), reset.calls)
+        assertEquals(VaultRecovery.Step.None, VaultRecovery.step(reset.invalidated, reset.key, reset.file))
+
+        // A wrapped key whose file never got written is offered and reset the same way.
+        val keyOnly = FakeReset(file = false)
+        assertTrue(VaultRecovery.startNew(keyOnly))
+        assertEquals(listOf("deleteFile", "clearState", "replaceKey"), keyOnly.calls)
+    }
+
+    @Test fun aVaultTheKeyStillOpensIsNeverDeleted() {
+        val working = FakeReset(invalidated = false)
+        assertFalse(VaultRecovery.startNew(working))
+        assertEquals(emptyList<String>(), working.calls)
+        // With nothing to delete, the next save replaces the key; this is not the owner's reset.
+        val empty = FakeReset(key = false, file = false)
+        assertFalse(VaultRecovery.startNew(empty))
+        assertEquals(emptyList<String>(), empty.calls)
+    }
+
+    @Test fun aFileThatWillNotGoStopsTheResetWithTheKeyAndStateKept() {
+        val stuck = FakeReset(fileDeletes = false)
+        assertFalse(VaultRecovery.startNew(stuck))
+        assertEquals(listOf("deleteFile"), stuck.calls)
+        assertTrue(stuck.key)
+        // The screen still offers it.
+        assertEquals(VaultRecovery.Step.OfferNewVault, VaultRecovery.step(stuck.invalidated, stuck.key, stuck.file))
+    }
+
+    @Test fun theWordsPointToANewVaultAndNeverToAnExport() {
+        val words = ResultWords.wordsFor("vault_key_invalidated")
+        val text = words.why + " " + words.next
+        assertTrue(text, text.contains("A new fingerprint enrollment locked the vault on this phone"))
+        assertTrue(text, text.contains("start a new vault in the FSB app on the phone"))
+        val screen = source("shell/VaultActivity.kt")
+        for (said in listOf(text, screen)) {
+            assertFalse(said.contains("export"))
+            assertFalse(said.contains(".kdbx"))
+            assertFalse(said.contains("restore"))
+        }
+        // The screen offers the new vault only behind a confirm dialog that says the entries are deleted.
+        val dialog = screen.substringAfter("AlertDialog(").substringBefore("dismissButton")
+        assertTrue(dialog.contains("will be deleted"))
+        assertTrue(dialog.contains("VaultStore.startNewVault("))
+        assertEquals(1, Regex("VaultStore\\.startNewVault\\(").findAll(screen).count())
+    }
+
+    @Test fun theStoreWiresTheRecoveryToTheKeystore() {
+        val store = source("vault/VaultStore.kt")
+        // The first write's cipher replaces an invalidated key, and only for KeyPermanentlyInvalidatedException.
+        assertTrue(Regex("VaultRecovery\\.firstWriteCipher\\(VaultKeyWrap::wrapOperation, \\{ it is KeyPermanentlyInvalidatedException \\}\\)")
+            .containsMatchIn(store))
+        // The reset runs on the vault thread, and replacing the key marks the earlier entries lost first.
+        val reset = store.substringAfter("fun startNewVault(").substringBefore("\n    }\n")
+        assertTrue(reset.contains("executor.execute"))
+        assertTrue(reset.contains("VaultRecovery.startNew("))
+        val replace = store.substringAfter("private fun replaceKey(context: Context) {").substringBefore("\n    }\n")
+        assertTrue(replace.indexOf("markLegacyLost(context)") in 0 until replace.indexOf("VaultKeyWrap.replaceKey()"))
+        // The new key has the earlier key's spec: replaceKey makes it with key(create = true).
+        val wrap = source("vault/VaultKeyWrap.kt").substringAfter("fun replaceKey() {").substringBefore("\n    }\n")
+        assertTrue(wrap.indexOf("deleteEntry(KEY_ALIAS)") in 0 until wrap.indexOf("key(create = true)"))
+    }
+
+    private fun source(name: String): String =
+        File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/$name").readText()
+}

@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.vault
 
 import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import org.json.JSONObject
 import java.security.KeyStore
@@ -28,8 +29,7 @@ internal object VaultKeyWrap {
     const val WRAP_AAD = "fsb.phone.vault.key\nv1"
 
     internal fun key(create: Boolean): SecretKey {
-        val keystore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (keystore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        (keystore().getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
         check(create)
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
             init(
@@ -48,6 +48,33 @@ internal object VaultKeyWrap {
     /** The ENCRYPT cipher for a first write, which wraps a new vault key. */
     fun wrapOperation(): Cipher =
         Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key(create = true)) }
+
+    /**
+     * Whether a new enrollment invalidated the Keystore key: a cipher no longer initializes with it. Asks for no
+     * fingerprint. False when there is no key.
+     */
+    fun invalidated(): Boolean {
+        val key = keystore().getKey(KEY_ALIAS, null) as? SecretKey ?: return false
+        return try {
+            Cipher.getInstance(TRANSFORMATION).init(Cipher.ENCRYPT_MODE, key)
+            false
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Deletes the Keystore key and makes a new one with the same spec. Only for a key a new enrollment invalidated:
+     * nothing the old key protected can be read again, with it or without it.
+     */
+    fun replaceKey() {
+        keystore().deleteEntry(KEY_ALIAS)
+        key(create = true)
+    }
+
+    private fun keystore(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
     /** The DECRYPT cipher for the stored wrapped key, with its IV. */
     fun unwrapOperation(prefs: SharedPreferences): Cipher {

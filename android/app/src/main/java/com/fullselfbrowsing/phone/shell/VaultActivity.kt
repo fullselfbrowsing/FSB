@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -46,6 +47,7 @@ import com.fullselfbrowsing.phone.vault.VaultKind
 import com.fullselfbrowsing.phone.vault.VaultMigration
 import com.fullselfbrowsing.phone.vault.VaultModel
 import com.fullselfbrowsing.phone.vault.VaultOps
+import com.fullselfbrowsing.phone.vault.VaultRecovery
 import com.fullselfbrowsing.phone.vault.VaultStore
 import com.fullselfbrowsing.phone.vault.authenticateVault
 import java.util.concurrent.atomic.AtomicInteger
@@ -118,10 +120,15 @@ class VaultActivity : ComponentActivity() {
         var entries by remember { mutableStateOf(VaultStore.index(this@VaultActivity).entries) }
         var legacy by remember { mutableStateOf(PhoneVault(this@VaultActivity).entries().size) }
         var deleteEntryId by remember { mutableStateOf<String?>(null) }
+        var recovery by remember { mutableStateOf(VaultStore.recoveryStep(this@VaultActivity)) }
+        var legacyLost by remember { mutableStateOf(VaultStore.legacyLost(this@VaultActivity)) }
+        var confirmNewVault by remember { mutableStateOf(false) }
 
         fun reload() {
             entries = VaultStore.index(this@VaultActivity).entries
             legacy = PhoneVault(this@VaultActivity).entries().size
+            recovery = VaultStore.recoveryStep(this@VaultActivity)
+            legacyLost = VaultStore.legacyLost(this@VaultActivity)
         }
 
         Page {
@@ -132,9 +139,46 @@ class VaultActivity : ComponentActivity() {
                     "number or security code.",
                 color = colors.onSurfaceVariant,
             )
+            if (recovery == VaultRecovery.Step.OfferNewVault) {
+                Panel {
+                    Text("A new fingerprint enrollment locked the vault on this phone. Its saved entries cannot be opened here.")
+                    Text(
+                        "Start a new vault to save entries again. The saved entries in the locked vault are deleted.",
+                        color = colors.onSurfaceVariant,
+                    )
+                    Primary("Start a new vault", enabled = !authenticating) { confirmNewVault = true }
+                }
+            }
+            if (confirmNewVault) {
+                AlertDialog(
+                    onDismissRequest = { confirmNewVault = false },
+                    title = { Text("Start a new vault?") },
+                    text = { Text("The saved entries in the locked vault will be deleted from this phone. This cannot be undone.") },
+                    confirmButton = {
+                        TextButton({
+                            confirmNewVault = false
+                            authenticating = true
+                            status = ""
+                            VaultStore.startNewVault(this@VaultActivity) { started ->
+                                authenticating = false
+                                status = if (started) "A new, empty vault is ready." else "The new vault could not be started. Try again."
+                                reload()
+                            }
+                        }) { Text("Delete and start new") }
+                    },
+                    dismissButton = { TextButton({ confirmNewVault = false }) { Text("Cancel") } },
+                )
+            }
             if (legacy > 0 || moveStatus.isNotEmpty()) {
                 Panel {
-                    if (legacy > 0) {
+                    if (legacy > 0 && legacyLost) {
+                        Text("$legacy saved ${entriesWord(legacy)} from the earlier vault cannot be moved")
+                        Text(
+                            "A new fingerprint enrollment locked them on this phone, so they cannot be read. They stay " +
+                                "where they were.",
+                            color = colors.onSurfaceVariant,
+                        )
+                    } else if (legacy > 0) {
                         Text("Move $legacy ${entriesWord(legacy)} to the new vault")
                         Text(
                             "Each saved entry asks for your fingerprint once to read it, then once more to save them " +
@@ -332,8 +376,10 @@ class VaultActivity : ComponentActivity() {
             val cipher = try {
                 legacy.decryptOperation(entry)
             } catch (_: KeyPermanentlyInvalidatedException) {
+                // Every earlier entry was under this one key, so none of them can be read again. They stay.
                 records.clear()
-                return done(invalidated("moved"))
+                VaultStore.markLegacyLost(this)
+                return done("A new fingerprint enrollment locked the earlier vault's entries on this phone, so they cannot be moved. They stay where they were.")
             } catch (_: Exception) {
                 // This entry cannot be read; it stays where it is and the rest move.
                 return next(index + 1)
@@ -379,7 +425,7 @@ class VaultActivity : ComponentActivity() {
     private fun entriesWord(count: Int): String = if (count == 1) "entry" else "entries"
 
     private fun invalidated(verb: String): String =
-        "A new fingerprint enrollment locked the vault, so nothing was $verb. You can restore it from a .kdbx export."
+        "A new fingerprint enrollment locked the vault on this phone, so nothing was $verb. You can start a new vault on this screen."
 
     private fun stopped(failure: VaultFailure, verb: String): String = when (failure) {
         VaultFailure.KeyRace -> "The vault changed while this was saving, so nothing was $verb. Try again."

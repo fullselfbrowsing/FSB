@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.modifiers.removeEntry
 import app.keemobile.kotpass.models.Entry
@@ -66,8 +67,10 @@ internal object VaultStore {
 
     /**
      * The cipher for one operation. A wrapped key gives its DECRYPT cipher. A write with no key and no file gives
-     * the ENCRYPT cipher that wraps a new key. A fill with no key, or a file with no key, is refused.
-     * KeyPermanentlyInvalidatedException reaches the caller.
+     * the ENCRYPT cipher that wraps a new key; when a new enrollment invalidated the Keystore key, that key is
+     * replaced first, since nothing it protected is left to lose (VaultRecovery.Step.ReplaceKey). A fill with no
+     * key, or a file with no key, is refused. An invalidated key with a wrapped key stored reaches the caller as
+     * KeyPermanentlyInvalidatedException: only the owner may start a new vault over it.
      */
     fun operationCipher(context: Context, write: Boolean): KeyStep {
         val prefs = prefs(context)
@@ -78,8 +81,78 @@ internal object VaultStore {
         )
         return when (choice) {
             VaultSequence.KeyChoice.Unwrap -> KeyStep.Ready(VaultKeyWrap.unwrapOperation(prefs), wrapping = false)
-            VaultSequence.KeyChoice.Wrap -> KeyStep.Ready(VaultKeyWrap.wrapOperation(), wrapping = true)
+            VaultSequence.KeyChoice.Wrap -> KeyStep.Ready(
+                VaultRecovery.firstWriteCipher(VaultKeyWrap::wrapOperation, { it is KeyPermanentlyInvalidatedException }) {
+                    replaceKey(context)
+                },
+                wrapping = true,
+            )
             VaultSequence.KeyChoice.Refused -> KeyStep.Refused
+        }
+    }
+
+    /** What a new enrollment leaves the settings screen to do (VaultRecovery.step). Asks for no fingerprint. */
+    fun recoveryStep(context: Context): VaultRecovery.Step = VaultRecovery.step(
+        VaultKeyWrap.invalidated(),
+        prefs(context).contains(VaultIndex.KEY),
+        File(context.filesDir, VaultFile.NAME).exists(),
+    )
+
+    /** Whether the earlier vault's entries are unreadable for good: the Keystore key they were under is gone. */
+    fun legacyLost(context: Context): Boolean =
+        runCatching { prefs(context).getBoolean(VaultIndex.LEGACY_LOST, false) }.getOrDefault(false)
+
+    /**
+     * Records that the earlier vault's entries can never be decrypted, when there are any: a new enrollment
+     * invalidated the Keystore key that encrypted them. They stay where they are, and the move no longer asks for
+     * them.
+     */
+    fun markLegacyLost(context: Context) {
+        if (PhoneVault(context).entries().isEmpty()) return
+        prefs(context).edit().putBoolean(VaultIndex.LEGACY_LOST, true).commit()
+    }
+
+    private fun replaceKey(context: Context) {
+        markLegacyLost(context)
+        VaultKeyWrap.replaceKey()
+    }
+
+    /**
+     * Starts a new, empty vault over one a new enrollment locked, after the owner confirmed that its entries are
+     * deleted (VaultRecovery.startNew). On the vault thread, so no operation overlaps it; done runs on main.
+     */
+    fun startNewVault(context: Context, done: (Boolean) -> Unit) {
+        val app = context.applicationContext
+        executor.execute {
+            val started = try {
+                VaultRecovery.startNew(resetPorts(app))
+            } catch (_: Exception) {
+                false
+            }
+            main.post { done(started) }
+        }
+    }
+
+    private fun resetPorts(context: Context): VaultRecovery.ResetPorts {
+        val prefs = prefs(context)
+        val dir = context.filesDir
+        return object : VaultRecovery.ResetPorts {
+            override fun keyInvalidated(): Boolean = VaultKeyWrap.invalidated()
+            override fun hasKey(): Boolean = prefs.contains(VaultIndex.KEY)
+            override fun hasFile(): Boolean = File(dir, VaultFile.NAME).exists()
+
+            override fun deleteFile(): Boolean =
+                listOf(VaultFile.NAME, VaultFile.TEMP_NAME).map { File(dir, it) }.all { !it.exists() || it.delete() }
+
+            override fun clearState(): Boolean = prefs.edit()
+                .remove(VaultIndex.KEY)
+                .remove(VaultIndex.INDEX)
+                .remove(VaultIndex.DENIED)
+                .remove(VaultIndex.AGENT_LOGINS)
+                .remove(VaultIndex.AGENT_CARDS)
+                .commit()
+
+            override fun replaceKey() = this@VaultStore.replaceKey(context)
         }
     }
 

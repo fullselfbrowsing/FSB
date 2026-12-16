@@ -102,6 +102,8 @@ internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>
         const val DENIED = "vault.denied"
         const val AGENT_LOGINS = "vault.agent.logins"
         const val AGENT_CARDS = "vault.agent.cards"
+        /** Set when the earlier vault's entries can never be decrypted: a new enrollment invalidated their key. */
+        const val LEGACY_LOST = "vault.legacy.lost"
         private const val VERSION = 1
 
         val EMPTY = VaultIndex("", emptyList())
