@@ -453,8 +453,7 @@ private fun GroupSelect(groups: List<IndexGroup>, selected: String?, newEntry: B
     val root = groups.first().id
     val offerSave = newEntry && listed.none { it.save }
     var open by remember { mutableStateOf(false) }
-    val current = listed.firstOrNull { it.id == selected }?.let { groupName(it, it.id == root) }
-        ?: if (selected == null && offerSave) VaultModel.SAVE_GROUP_NAME else VaultCopy.TOP_LEVEL
+    val current = groupSelectLabel(listed, root, selected, offerSave)
     Text(VaultCopy.GROUP, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
     Box {
         Secondary(current) { if (enabled) open = true }
@@ -474,6 +473,18 @@ private fun GroupSelect(groups: List<IndexGroup>, selected: String?, newEntry: B
         }
     }
 }
+
+/**
+ * The group select's button: the selected group's name, FSB's save group when a new entry will make it, and "Not in
+ * a group" with nothing selected. A group the index does not list (a stale index) reads "Unnamed group", never "Not
+ * in a group": the entry sits in a group, and saving leaves it there.
+ */
+internal fun groupSelectLabel(listed: List<IndexGroup>, root: String, selected: String?, offerSave: Boolean): String =
+    listed.firstOrNull { it.id == selected }?.let { groupName(it, it.id == root) } ?: when {
+        selected == null && offerSave -> VaultModel.SAVE_GROUP_NAME
+        selected == null -> VaultCopy.TOP_LEVEL
+        else -> VaultCopy.UNNAMED_GROUP
+    }
 
 /** FSB's month select: 01 to 12, "Month" until one is chosen. */
 @Composable
