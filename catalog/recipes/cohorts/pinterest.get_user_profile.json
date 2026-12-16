@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "pinterest.get_user_profile",
+  "origin": "https://www.pinterest.com",
+  "endpoint": "/resource/UserResource/get/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Pinterest username"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "username"
+    ]
+  },
+  "request": {
+    "pinterestResource": {
+      "source": "user",
+      "options": {
+        "username": "{{username}}",
+        "field_set_key": "profile"
+      }
+    }
+  },
+  "responseDecoder": "pinterest-resource"
+}

@@ -338,6 +338,69 @@
     } catch (err) { return false; }
   }
 
+  function bindPinterestResource(recipe, args, authMod, opts, bindings, request) {
+    var origin = 'https://www.pinterest.com';
+    var handlers = global.FsbHandlerPinterest;
+    var handler = handlers && owns(handlers, recipe.id) && handlers[recipe.id];
+    var contract = handler && handler.responseContract;
+    var resource = request.pinterestResource;
+    if (!contract || handler.sideEffectClass !== 'read' || contract.endpoint !== recipe.endpoint
+        || recipe.origin !== origin || opts.tabOrigin !== origin || recipe.tenantFamily || recipe.sessionContext
+        || recipe.dashboardRead || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+        || !resource || Object.keys(request).length !== 1) {
+      throw new Error('invalid-pinterest-resource-request');
+    }
+
+    var sourcePath = '/';
+    switch (resource.source) {
+      case 'board':
+        sourcePath = args.board_url || '/';
+        break;
+      case 'pin':
+        sourcePath = '/pin/' + args.pin_id + '/';
+        break;
+      case 'user':
+        sourcePath = '/' + args.username + '/';
+        break;
+      case 'created':
+        sourcePath = '/' + args.username + '/_created/';
+        break;
+      case 'followers':
+      case 'following':
+        sourcePath = '/' + args.username + '/' + resource.source + '/';
+        break;
+      case 'search-boards':
+      case 'search-pins':
+        sourcePath = '/search/' + resource.source.slice(7) + '/?q=' + encodeURIComponent(args.query);
+        break;
+    }
+    var sourceUrl = new URL(sourcePath, origin);
+    if (sourceUrl.origin !== origin || sourceUrl.username || sourceUrl.password || /[\x00-\x1f\x7f]/.test(sourcePath)) {
+      throw new Error('invalid-pinterest-source');
+    }
+    var options = bindV3Json(resource.options, v3Budget(), bindings, 0);
+    if (resource.bookmark && args.bookmark) { options.bookmarks = [args.bookmark]; }
+    var url = origin + recipe.endpoint + '?source_url=' + encodeURIComponent(sourcePath)
+      + '&data=' + encodeURIComponent(JSON.stringify({ options: options, context: {} }));
+    if (url.length > 16384) { throw new Error('request-url-size'); }
+    var spec = {
+      schemaVersion: 3, url: url, origin: origin, method: 'GET', authStrategy: 'same-origin-cookie',
+      headers: {
+        'Accept': 'application/json, text/javascript, */*, q=0.01',
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-Pinterest-AppState': 'active',
+        'X-Pinterest-PWS-Handler': 'www/index.js',
+        'X-Pinterest-Source-Url': sourcePath,
+        'X-APP-VERSION': ''
+      },
+      body: null,
+      csrfSource: { from: 'cookie', selector: 'csrftoken', header: 'X-CSRFToken' },
+      pinterestRead: true,
+      pinterestDecoder: recipe.id
+    };
+    return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, spec, recipe) };
+  }
+
   function bindV3Request(recipe, args, authMod, opts) {
     var origin = recipe.origin;
     if (recipe.tenantFamily === 'atlassian.net') {
@@ -363,6 +426,10 @@
       var bindings = { properties: properties, args: args, optional: new Set() };
       var request = recipe.request || {};
       var targetOrigin = origin;
+      if (recipe.responseDecoder === 'pinterest-resource') {
+        return bindPinterestResource(recipe, args, authMod, opts, bindings, request);
+      }
+      if (request.pinterestResource) { throw new Error('missing-pinterest-response-decoder'); }
       if (recipe.dashboardRead) {
         var stripeDashboard = recipe.dashboardRead === 'stripe';
         var dashboardOrigin = stripeDashboard ? 'https://dashboard.stripe.com' : 'https://dash.cloudflare.com';

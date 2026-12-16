@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "pinterest.get_board_sections",
+  "origin": "https://www.pinterest.com",
+  "endpoint": "/resource/BoardSectionsResource/get/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "board_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Pinterest board ID"
+      },
+      "board_url": {
+        "type": "string",
+        "description": "Pinterest board URL path"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "board_id"
+    ]
+  },
+  "request": {
+    "pinterestResource": {
+      "source": "board",
+      "options": {
+        "board_id": "{{board_id}}"
+      }
+    }
+  },
+  "responseDecoder": "pinterest-resource",
+  "emptyAsMissing": [
+    "board_url"
+  ]
+}

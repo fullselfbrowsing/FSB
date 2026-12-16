@@ -54,6 +54,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
   if (recipe.request.csrf === 'leetcode-cookie') globalThis.document = { cookie: 'csrftoken=fixture-csrf' };
   if (recipe.request.csrf === 'redfin-cookie') globalThis.document = { cookie: 'RF_AUTH=fixture-csrf' };
   if (recipe.request.csrf === 'retool-cookie') globalThis.document = { cookie: 'xsrfToken=fixture-csrf' };
+  if (recipe.responseDecoder === 'pinterest-resource') globalThis.document = { cookie: 'csrftoken=fixture-pinterest-csrf' };
   globalThis.fetch = async (url, init) => {
     const { method, headers, credentials, body, redirect, mode } = init;
     const normalized = Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]));
@@ -918,6 +919,78 @@ test('Starbucks permits only the three pinned ordering reads through POST consen
   } finally {
     if (before === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = before;
+  }
+});
+
+test('Pinterest binds exact first-party resources and preserves normalized results and bookmarks', async () => {
+  const { compilePinterestReadCandidate, sampleReadArguments } = await compiler;
+  const { pinterestReadCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const origin = 'https://www.pinterest.com';
+  const previous = globalThis.FsbRecipeIndex;
+  const cursor = 'fixture/plus+%==';
+
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    for (const { slug, handler, resource, payload } of pinterestReadCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.ok(entry.legacyHandler, slug);
+      assert.deepEqual((await compilePinterestReadCandidate(slug, handler, resource)).recipe, entry.recipe, slug);
+      const response = { resource_response: { data: payload, bookmark: cursor }, unused: 'fixture-private-field' };
+      for (const args of sampleReadArguments(handler.params, { emptyAsMissing: entry.recipe.emptyAsMissing })) {
+        const { migrated, request } = await replayPair(entry.recipe, handler, args, response, origin, { invoke });
+        assert.equal(migrated.tier, 'T1b', slug);
+        assert.equal(migrated.text, undefined);
+        assert.equal(request.headers['x-csrftoken'], 'fixture-pinterest-csrf');
+        assert.equal(JSON.stringify(migrated).includes('fixture-private-field'), false);
+        if (resource.bookmark) assert.equal(migrated.data.bookmark, cursor);
+      }
+    }
+
+    const entry = catalog.resolve('pinterest.get_home_feed', origin);
+    const next = await replayPair(entry.recipe, entry.legacyHandler.handler, { bookmark: cursor },
+      { resource_response: { data: [], bookmark: '' } }, origin, { invoke });
+    assert.deepEqual(JSON.parse(new URL(next.request.url).searchParams.get('data')).options.bookmarks, [cursor]);
+    const malformed = await replayPair(entry.recipe, entry.legacyHandler.handler, {}, {
+      resource_response: { status: 'failure', data: [{ id: 'not-returned' }] }
+    }, origin, { invoke });
+    assert.equal(malformed.migrated.success, false);
+    assert.equal(malformed.migrated.data, undefined);
+    assert.equal(catalog.resolve('pinterest.get_current_user', origin).tier, 'T1a');
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    assert.equal(interpretRecipe({ ...entry.recipe, endpoint: '/resource/UserHomefeedResource/delete/' }, {}, opts).success, false);
+    assert.equal(interpretRecipe(entry.recipe, {}, { ...opts, tabOrigin: 'https://example.test' }).success, false);
+    const board = catalog.resolve('pinterest.get_board_sections', origin);
+    assert.equal(interpretRecipe(board.recipe, { board_id: 'fixture', board_url: '//example.test/board' }, opts).success, false);
+
+    const bound = interpretRecipe(entry.recipe, {}, opts);
+    assert.equal(bound.success, true);
+    const globals = { fetch: globalThis.fetch, document: globalThis.document, location: globalThis.location };
+    let requests = 0;
+    globalThis.location = { origin };
+    globalThis.document = { cookie: 'csrftoken=fixture-pinterest-csrf' };
+    globalThis.fetch = async () => {
+      requests++;
+      return new Response(JSON.stringify({ resource_response: { data: ['fixture-pinterest-csrf'] } }));
+    };
+    try {
+      assert.equal((await capabilityFetchInPage({ ...bound.spec, method: 'POST' })).failureKind, 'origin');
+      assert.equal(requests, 0);
+      const echoed = await capabilityFetchInPage(bound.spec);
+      assert.equal(echoed.error, 'pinterest-response-rejected');
+      assert.equal(JSON.stringify(echoed).includes('fixture-pinterest-csrf'), false);
+    } finally {
+      for (const [name, value] of Object.entries(globals)) {
+        if (value === undefined) delete globalThis[name];
+        else globalThis[name] = value;
+      }
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
   }
 });
 

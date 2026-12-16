@@ -861,6 +861,25 @@
         "lucid.list_groups",
         "lucid.search_documents"
       ]
+    },
+    {
+      "id": "pinterest-reads",
+      "enabled": true,
+      "operations": [
+        "pinterest.get_board_pins",
+        "pinterest.get_board_sections",
+        "pinterest.get_home_feed",
+        "pinterest.get_notification_counts",
+        "pinterest.get_pin",
+        "pinterest.get_related_pins",
+        "pinterest.get_user_pins",
+        "pinterest.get_user_profile",
+        "pinterest.list_boards",
+        "pinterest.list_followers",
+        "pinterest.list_following",
+        "pinterest.search_boards",
+        "pinterest.search_pins"
+      ]
     }
   ]
 }

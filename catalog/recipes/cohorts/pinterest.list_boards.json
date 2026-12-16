@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 3,
+  "id": "pinterest.list_boards",
+  "origin": "https://www.pinterest.com",
+  "endpoint": "/resource/BoardsResource/get/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Pinterest username"
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Number of results to return",
+        "default": 25
+      },
+      "bookmark": {
+        "type": "string",
+        "description": "Pagination cursor from a previous response"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "username"
+    ]
+  },
+  "request": {
+    "pinterestResource": {
+      "source": "user",
+      "options": {
+        "username": "{{username}}",
+        "page_size": "{{page_size}}",
+        "privacy_filter": "all",
+        "sort": "last_pinned_to",
+        "field_set_key": "profile_grid_item",
+        "include_board_pins": false
+      },
+      "bookmark": true
+    }
+  },
+  "responseDecoder": "pinterest-resource",
+  "emptyAsMissing": [
+    "bookmark"
+  ]
+}

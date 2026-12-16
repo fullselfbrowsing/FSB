@@ -281,6 +281,11 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/starbucks.js",
       "note": "The pinned vendor snapshot under vendor/opentabs-snapshot/plugins/starbucks/src/tools records the fixed read operations for saved products, previous orders, and pickup availability. The three frozen operation and variable templates preserve those requests and the legacy response projections. Starbucks documents scheduled ordering at https://about.starbucks.com/press/2026/making-it-easier-to-plan-your-starbucks-visit/."
+    },
+    "pinterest-dashboard": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/pinterest.js",
+      "note": "Fixed same-origin GET resources and request envelopes from vendor/opentabs-snapshot/plugins/pinterest at 4b17021637d2cac12b8d84d21c40e765aa7b85e9. The published OAuth v5 contract at https://developers.pinterest.com/docs/api/v5/introduction/ has a separate origin and does not describe these browser paths."
     }
   },
   "contracts": {
@@ -5107,6 +5112,220 @@
       "omitEmptyQuery": [
         "q"
       ]
+    },
+    "pinterest.get_board_pins": {
+      "origin": "https://www.pinterest.com",
+      "method": "GET",
+      "endpoint": "/resource/BoardFeedResource/get/",
+      "source": "pinterest-dashboard",
+      "queryKeys": [],
+      "responseDecoder": "pinterest-resource",
+      "pinterestResource": {
+        "source": "board",
+        "options": {
+          "board_id": "{{board_id}}",
+          "board_url": "{{board_url}}",
+          "field_set_key": "react_grid_pin",
+          "page_size": "{{page_size}}"
+        },
+        "bookmark": true
+      }
+    },
+    "pinterest.get_board_sections": {
+      "origin": "https://www.pinterest.com",
+      "method": "GET",
+      "endpoint": "/resource/BoardSectionsResource/get/",
+      "source": "pinterest-dashboard",
+      "queryKeys": [],
+      "responseDecoder": "pinterest-resource",
+      "pinterestResource": {
+        "source": "board",
+        "options": {
+          "board_id": "{{board_id}}"
+        }
+      }
+    },
+    "pinterest.get_home_feed": {
+      "origin": "https://www.pinterest.com",
+      "method": "GET",
+      "endpoint": "/resource/UserHomefeedResource/get/",
+      "source": "pinterest-dashboard",
+      "queryKeys": [],
+      "responseDecoder": "pinterest-resource",
+      "pinterestResource": {
+        "source": "home",
+        "options": {
+          "field_set_key": "hifi",
+          "in_nux": false,
+          "prependPartner": [],
+          "prependUserNews": false
+        },
+        "bookmark": true
+      }
+    },
+    "pinterest.get_notification_counts": {
+      "origin": "https://www.pinterest.com",
+      "method": "GET",
+      "endpoint": "/resource/NewsHubBadgeResource/get/",
+      "source": "pinterest-dashboard",
+      "queryKeys": [],
+      "responseDecoder": "pinterest-resource",
+      "pinterestResource": {
+        "source": "home",
+        "options": {}
+      }
+    },
+    "pinterest.get_pin": {
+      "origin": "https://www.pinterest.com",
+      "method": "GET",
+      "endpoint": "/resource/PinResource/get/",
+      "source": "pinterest-dashboard",
+      "queryKeys": [],
+      "responseDecoder": "pinterest-resource",
+      "pinterestResource": {
+        "source": "pin",
+        "options": {
+          "id": "{{pin_id}}",
+          "field_set_key": "detailed"
+        }
+      }
+    },
+    "pinterest.get_related_pins": {
+      "origin": "https://www.pinterest.com",
+      "method": "GET",
+      "endpoint": "/resource/RelatedPinFeedResource/get/",
+      "source": "pinterest-dashboard",
+      "queryKeys": [],
+      "responseDecoder": "pinterest-resource",
+      "pinterestResource": {
+        "source": "pin",
+        "options": {
+          "pin": "{{pin_id}}",
+          "page_size": "{{page_size}}",
+          "field_set_key": "unauth_react"
+        },
+        "bookmark": true
+      }
+    },
+    "pinterest.get_user_pins": {
+      "origin": "https://www.pinterest.com",
+      "method": "GET",
+      "endpoint": "/resource/UserPinsResource/get/",
+      "source": "pinterest-dashboard",
+      "queryKeys": [],
+      "responseDecoder": "pinterest-resource",
+      "pinterestResource": {
+        "source": "created",
+        "options": {
+          "username": "{{username}}",
+          "field_set_key": "grid_item",
+          "page_size": "{{page_size}}"
+        },
+        "bookmark": true
+      }
+    },
+    "pinterest.get_user_profile": {
+      "origin": "https://www.pinterest.com",
+      "method": "GET",
+      "endpoint": "/resource/UserResource/get/",
+      "source": "pinterest-dashboard",
+      "queryKeys": [],
+      "responseDecoder": "pinterest-resource",
+      "pinterestResource": {
+        "source": "user",
+        "options": {
+          "username": "{{username}}",
+          "field_set_key": "profile"
+        }
+      }
+    },
+    "pinterest.list_boards": {
+      "origin": "https://www.pinterest.com",
+      "method": "GET",
+      "endpoint": "/resource/BoardsResource/get/",
+      "source": "pinterest-dashboard",
+      "queryKeys": [],
+      "responseDecoder": "pinterest-resource",
+      "pinterestResource": {
+        "source": "user",
+        "options": {
+          "username": "{{username}}",
+          "page_size": "{{page_size}}",
+          "privacy_filter": "all",
+          "sort": "last_pinned_to",
+          "field_set_key": "profile_grid_item",
+          "include_board_pins": false
+        },
+        "bookmark": true
+      }
+    },
+    "pinterest.list_followers": {
+      "origin": "https://www.pinterest.com",
+      "method": "GET",
+      "endpoint": "/resource/UserFollowersResource/get/",
+      "source": "pinterest-dashboard",
+      "queryKeys": [],
+      "responseDecoder": "pinterest-resource",
+      "pinterestResource": {
+        "source": "followers",
+        "options": {
+          "username": "{{username}}",
+          "page_size": "{{page_size}}"
+        },
+        "bookmark": true
+      }
+    },
+    "pinterest.list_following": {
+      "origin": "https://www.pinterest.com",
+      "method": "GET",
+      "endpoint": "/resource/UserFollowingResource/get/",
+      "source": "pinterest-dashboard",
+      "queryKeys": [],
+      "responseDecoder": "pinterest-resource",
+      "pinterestResource": {
+        "source": "following",
+        "options": {
+          "username": "{{username}}",
+          "page_size": "{{page_size}}"
+        },
+        "bookmark": true
+      }
+    },
+    "pinterest.search_boards": {
+      "origin": "https://www.pinterest.com",
+      "method": "GET",
+      "endpoint": "/resource/BaseSearchResource/get/",
+      "source": "pinterest-dashboard",
+      "queryKeys": [],
+      "responseDecoder": "pinterest-resource",
+      "pinterestResource": {
+        "source": "search-boards",
+        "options": {
+          "query": "{{query}}",
+          "scope": "boards",
+          "field_set_key": "unauth_react",
+          "page_size": "{{page_size}}"
+        },
+        "bookmark": true
+      }
+    },
+    "pinterest.search_pins": {
+      "origin": "https://www.pinterest.com",
+      "method": "GET",
+      "endpoint": "/resource/BaseSearchResource/get/",
+      "source": "pinterest-dashboard",
+      "queryKeys": [],
+      "responseDecoder": "pinterest-resource",
+      "pinterestResource": {
+        "source": "search-pins",
+        "options": {
+          "query": "{{query}}",
+          "scope": "pins",
+          "field_set_key": "unauth_react",
+          "page_size": "{{page_size}}"
+        },
+        "bookmark": true
+      }
     },
     "posthog.get_action": {
       "origin": "https://us.posthog.com",

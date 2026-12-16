@@ -351,24 +351,23 @@
     return Array.isArray(value) ? value : [];
   }
 
-  function readHandler(slug, params, buildSpec, mapPayload) {
+  function readHandler(slug, params, resource, buildSpec, mapPayload) {
+    function decode(res) {
+      var unwrapped = unwrapResource(res, slug);
+      if (!unwrapped || unwrapped.success === false) { return unwrapped; }
+      return { success: true, status: res.status, data: mapPayload(unwrapped.payload, unwrapped.bookmark) };
+    }
     return {
       tier: 'T1a',
       origin: PINTEREST_ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      responseContract: Object.freeze({ endpoint: '/resource/' + resource + '/get/', decode: decode }),
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'pinterest-execute-bound-spec-unavailable');
         }
-        var res = await ctx.executeBoundSpec(buildSpec(args || {}), ctx.tabId);
-        var unwrapped = unwrapResource(res, slug);
-        if (!unwrapped || unwrapped.success === false) { return unwrapped; }
-        return {
-          success: true,
-          status: res.status,
-          data: mapPayload(unwrapped.payload, unwrapped.bookmark)
-        };
+        return decode(await ctx.executeBoundSpec(buildSpec(args || {}), ctx.tabId));
       }
     };
   }
@@ -405,7 +404,7 @@
         return { success: true, status: res.status, data: { user: mapCurrentUser(unwrapped.user) } };
       }
     },
-    'pinterest.get_board_pins': readHandler('pinterest.get_board_pins', BOARD_PINS_PARAMS, function (args) {
+    'pinterest.get_board_pins': readHandler('pinterest.get_board_pins', BOARD_PINS_PARAMS, 'BoardFeedResource', function (args) {
       return resourceGetSpec('BoardFeedResource', {
         board_id: args.board_id,
         board_url: args.board_url,
@@ -415,12 +414,12 @@
     }, function (payload, bookmark) {
       return { pins: ensureArray(payload).map(mapPin), bookmark: bookmark };
     }),
-    'pinterest.get_board_sections': readHandler('pinterest.get_board_sections', BOARD_SECTIONS_PARAMS, function (args) {
+    'pinterest.get_board_sections': readHandler('pinterest.get_board_sections', BOARD_SECTIONS_PARAMS, 'BoardSectionsResource', function (args) {
       return resourceGetSpec('BoardSectionsResource', { board_id: args.board_id }, args.board_url || '/', null);
     }, function (payload) {
       return { sections: ensureArray(payload).map(mapBoardSection) };
     }),
-    'pinterest.get_home_feed': readHandler('pinterest.get_home_feed', schema({ bookmark: BOOKMARK }, []), function (args) {
+    'pinterest.get_home_feed': readHandler('pinterest.get_home_feed', schema({ bookmark: BOOKMARK }, []), 'UserHomefeedResource', function (args) {
       return resourceGetSpec('UserHomefeedResource', {
         field_set_key: 'hifi',
         in_nux: false,
@@ -430,12 +429,12 @@
     }, function (payload, bookmark) {
       return { pins: ensureArray(payload).map(mapPin), bookmark: bookmark };
     }),
-    'pinterest.get_notification_counts': readHandler('pinterest.get_notification_counts', EMPTY_PARAMS, function () {
+    'pinterest.get_notification_counts': readHandler('pinterest.get_notification_counts', EMPTY_PARAMS, 'NewsHubBadgeResource', function () {
       return resourceGetSpec('NewsHubBadgeResource', {}, '/', null);
     }, function (payload) {
       return { counts: isObject(payload) ? payload : {} };
     }),
-    'pinterest.get_pin': readHandler('pinterest.get_pin', PIN_PARAMS, function (args) {
+    'pinterest.get_pin': readHandler('pinterest.get_pin', PIN_PARAMS, 'PinResource', function (args) {
       return resourceGetSpec('PinResource', {
         id: args.pin_id,
         field_set_key: 'detailed'
@@ -443,7 +442,7 @@
     }, function (payload) {
       return { pin: mapPin(payload) };
     }),
-    'pinterest.get_related_pins': readHandler('pinterest.get_related_pins', PIN_PAGE_PARAMS, function (args) {
+    'pinterest.get_related_pins': readHandler('pinterest.get_related_pins', PIN_PAGE_PARAMS, 'RelatedPinFeedResource', function (args) {
       return resourceGetSpec('RelatedPinFeedResource', {
         pin: args.pin_id,
         page_size: pageSize(args),
@@ -452,7 +451,7 @@
     }, function (payload, bookmark) {
       return { pins: ensureArray(payload).map(mapPin), bookmark: bookmark };
     }),
-    'pinterest.get_user_pins': readHandler('pinterest.get_user_pins', USER_PAGE_PARAMS, function (args) {
+    'pinterest.get_user_pins': readHandler('pinterest.get_user_pins', USER_PAGE_PARAMS, 'UserPinsResource', function (args) {
       return resourceGetSpec('UserPinsResource', {
         username: args.username,
         field_set_key: 'grid_item',
@@ -461,7 +460,7 @@
     }, function (payload, bookmark) {
       return { pins: ensureArray(payload).map(mapPin), bookmark: bookmark };
     }),
-    'pinterest.get_user_profile': readHandler('pinterest.get_user_profile', USERNAME_PARAMS, function (args) {
+    'pinterest.get_user_profile': readHandler('pinterest.get_user_profile', USERNAME_PARAMS, 'UserResource', function (args) {
       return resourceGetSpec('UserResource', {
         username: args.username,
         field_set_key: 'profile'
@@ -469,7 +468,7 @@
     }, function (payload) {
       return { user: mapUser(payload) };
     }),
-    'pinterest.list_boards': readHandler('pinterest.list_boards', USER_PAGE_PARAMS, function (args) {
+    'pinterest.list_boards': readHandler('pinterest.list_boards', USER_PAGE_PARAMS, 'BoardsResource', function (args) {
       return resourceGetSpec('BoardsResource', {
         username: args.username,
         page_size: pageSize(args),
@@ -481,7 +480,7 @@
     }, function (payload, bookmark) {
       return { boards: ensureArray(payload).map(mapBoard), bookmark: bookmark };
     }),
-    'pinterest.list_followers': readHandler('pinterest.list_followers', USER_PAGE_PARAMS, function (args) {
+    'pinterest.list_followers': readHandler('pinterest.list_followers', USER_PAGE_PARAMS, 'UserFollowersResource', function (args) {
       return resourceGetSpec('UserFollowersResource', {
         username: args.username,
         page_size: pageSize(args)
@@ -489,7 +488,7 @@
     }, function (payload, bookmark) {
       return { users: ensureArray(payload).map(mapUser), bookmark: bookmark };
     }),
-    'pinterest.list_following': readHandler('pinterest.list_following', USER_PAGE_PARAMS, function (args) {
+    'pinterest.list_following': readHandler('pinterest.list_following', USER_PAGE_PARAMS, 'UserFollowingResource', function (args) {
       return resourceGetSpec('UserFollowingResource', {
         username: args.username,
         page_size: pageSize(args)
@@ -497,7 +496,7 @@
     }, function (payload, bookmark) {
       return { users: ensureArray(payload).map(mapUser), bookmark: bookmark };
     }),
-    'pinterest.search_boards': readHandler('pinterest.search_boards', SEARCH_PARAMS, function (args) {
+    'pinterest.search_boards': readHandler('pinterest.search_boards', SEARCH_PARAMS, 'BaseSearchResource', function (args) {
       return resourceGetSpec('BaseSearchResource', {
         query: args.query,
         scope: 'boards',
@@ -507,7 +506,7 @@
     }, function (payload, bookmark) {
       return { boards: ensureArray(payload && payload.results).map(mapBoard), bookmark: bookmark };
     }),
-    'pinterest.search_pins': readHandler('pinterest.search_pins', SEARCH_PARAMS, function (args) {
+    'pinterest.search_pins': readHandler('pinterest.search_pins', SEARCH_PARAMS, 'BaseSearchResource', function (args) {
       return resourceGetSpec('BaseSearchResource', {
         query: args.query,
         scope: 'pins',

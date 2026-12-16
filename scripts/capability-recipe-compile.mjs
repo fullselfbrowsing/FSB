@@ -555,6 +555,38 @@ export async function compileStarbucksOrchestraCandidate(slug, handler) {
   }
 }
 
+export async function compilePinterestReadCandidate(slug, handler, resource) {
+  try {
+    const origin = 'https://www.pinterest.com';
+    const contract = handler.responseContract;
+    if (handler.sideEffectClass !== 'read' || handler.origin !== origin || !contract || !slug.startsWith('pinterest.')) {
+      reject('unsupported-pinterest-resource');
+    }
+    const params = structuredClone(handler.params);
+    if (params.properties.page_size) params.properties.page_size.default = 25;
+    const emptyAsMissing = ['bookmark', 'board_url'].filter(name =>
+      params.properties[name] && !(params.required || []).includes(name));
+    const recipe = {
+      schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET', authStrategy: 'same-origin-cookie',
+      params, request: { pinterestResource: resource }, responseDecoder: 'pinterest-resource',
+      ...(emptyAsMissing.length ? { emptyAsMissing } : {})
+    };
+    for (const args of sampleReadArguments(handler.params, { emptyAsMissing })) {
+      const old = await probeRequest(handler, args, origin);
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      if (!bound.success || old.url !== bound.spec.url || old.method !== 'GET' || old.origin !== origin
+          || old.authStrategy !== recipe.authStrategy || old.body != null || old.followRedirects || old.authSource || old._authNeed
+          || Object.keys(old.query || {}).length || !isDeepStrictEqual(old.headers, bound.spec.headers)
+          || !isDeepStrictEqual(old.csrfSource, bound.spec.csrfSource)) {
+        reject('pinterest-resource-request-parity');
+      }
+    }
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
+}
+
 export function sampleHtmlReadArguments(params) {
   const samples = sampleReadArguments(params);
   if (params.properties.username) samples.push({ username: '  fixture &é  ' });

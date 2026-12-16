@@ -66,9 +66,12 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const orchestraRead = reviewedException && recipe.responseDecoder === 'starbucks-orchestra'
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'
       && recipe.method === 'POST' && recipe.endpoint === '/apiproxy/v1/orchestra/' + contract.orchestra?.operationId;
+    const pinterestRead = recipe.responseDecoder === 'pinterest-resource';
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
       && (!reviewedException || (recipe.method !== 'GET' && !orchestraRead)
-        || recipe.request?.header?.Accept !== decoderAccept))) {
+        || (pinterestRead
+          ? recipe.origin !== 'https://www.pinterest.com' || !recipe.request?.pinterestResource
+          : recipe.request?.header?.Accept !== decoderAccept)))) {
       failures.push(slug + ': read differs from the reviewed decoder');
     }
     if (recipe.dashboardRead !== contract.dashboardRead || (recipe.dashboardRead
@@ -94,6 +97,7 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       || request.circleciProjectSlug !== contract.circleciProjectSlug
       || request.publicAppView !== contract.publicAppView
       || request.lucidHost !== contract.lucidHost || (request.lucidHost && !lucidRead)
+      || !isDeepStrictEqual(request.pinterestResource, contract.pinterestResource)
       || !isDeepStrictEqual(request.repeatQuery, contract.repeatQuery)
       || !isDeepStrictEqual(request.omitEmptyQuery, contract.omitEmptyQuery)
       || request.csrf !== contract.csrf

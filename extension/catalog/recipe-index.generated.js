@@ -12251,6 +12251,556 @@
     },
     {
       "schemaVersion": 3,
+      "id": "pinterest.get_board_pins",
+      "origin": "https://www.pinterest.com",
+      "endpoint": "/resource/BoardFeedResource/get/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pinterest board ID"
+          },
+          "board_url": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pinterest board URL path"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Number of results to return",
+            "default": 25
+          },
+          "bookmark": {
+            "type": "string",
+            "description": "Pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "board_id",
+          "board_url"
+        ]
+      },
+      "request": {
+        "pinterestResource": {
+          "source": "board",
+          "options": {
+            "board_id": "{{board_id}}",
+            "board_url": "{{board_url}}",
+            "field_set_key": "react_grid_pin",
+            "page_size": "{{page_size}}"
+          },
+          "bookmark": true
+        }
+      },
+      "responseDecoder": "pinterest-resource",
+      "emptyAsMissing": [
+        "bookmark"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pinterest.get_board_sections",
+      "origin": "https://www.pinterest.com",
+      "endpoint": "/resource/BoardSectionsResource/get/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pinterest board ID"
+          },
+          "board_url": {
+            "type": "string",
+            "description": "Pinterest board URL path"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "board_id"
+        ]
+      },
+      "request": {
+        "pinterestResource": {
+          "source": "board",
+          "options": {
+            "board_id": "{{board_id}}"
+          }
+        }
+      },
+      "responseDecoder": "pinterest-resource",
+      "emptyAsMissing": [
+        "board_url"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pinterest.get_home_feed",
+      "origin": "https://www.pinterest.com",
+      "endpoint": "/resource/UserHomefeedResource/get/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "bookmark": {
+            "type": "string",
+            "description": "Pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "pinterestResource": {
+          "source": "home",
+          "options": {
+            "field_set_key": "hifi",
+            "in_nux": false,
+            "prependPartner": [],
+            "prependUserNews": false
+          },
+          "bookmark": true
+        }
+      },
+      "responseDecoder": "pinterest-resource",
+      "emptyAsMissing": [
+        "bookmark"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pinterest.get_notification_counts",
+      "origin": "https://www.pinterest.com",
+      "endpoint": "/resource/NewsHubBadgeResource/get/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "pinterestResource": {
+          "source": "home",
+          "options": {}
+        }
+      },
+      "responseDecoder": "pinterest-resource"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pinterest.get_pin",
+      "origin": "https://www.pinterest.com",
+      "endpoint": "/resource/PinResource/get/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "pin_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pinterest pin ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "pin_id"
+        ]
+      },
+      "request": {
+        "pinterestResource": {
+          "source": "pin",
+          "options": {
+            "id": "{{pin_id}}",
+            "field_set_key": "detailed"
+          }
+        }
+      },
+      "responseDecoder": "pinterest-resource"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pinterest.get_related_pins",
+      "origin": "https://www.pinterest.com",
+      "endpoint": "/resource/RelatedPinFeedResource/get/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "pin_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pinterest pin ID"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Number of results to return",
+            "default": 25
+          },
+          "bookmark": {
+            "type": "string",
+            "description": "Pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "pin_id"
+        ]
+      },
+      "request": {
+        "pinterestResource": {
+          "source": "pin",
+          "options": {
+            "pin": "{{pin_id}}",
+            "page_size": "{{page_size}}",
+            "field_set_key": "unauth_react"
+          },
+          "bookmark": true
+        }
+      },
+      "responseDecoder": "pinterest-resource",
+      "emptyAsMissing": [
+        "bookmark"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pinterest.get_user_pins",
+      "origin": "https://www.pinterest.com",
+      "endpoint": "/resource/UserPinsResource/get/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pinterest username"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Number of results to return",
+            "default": 25
+          },
+          "bookmark": {
+            "type": "string",
+            "description": "Pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "username"
+        ]
+      },
+      "request": {
+        "pinterestResource": {
+          "source": "created",
+          "options": {
+            "username": "{{username}}",
+            "field_set_key": "grid_item",
+            "page_size": "{{page_size}}"
+          },
+          "bookmark": true
+        }
+      },
+      "responseDecoder": "pinterest-resource",
+      "emptyAsMissing": [
+        "bookmark"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pinterest.get_user_profile",
+      "origin": "https://www.pinterest.com",
+      "endpoint": "/resource/UserResource/get/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pinterest username"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "username"
+        ]
+      },
+      "request": {
+        "pinterestResource": {
+          "source": "user",
+          "options": {
+            "username": "{{username}}",
+            "field_set_key": "profile"
+          }
+        }
+      },
+      "responseDecoder": "pinterest-resource"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pinterest.list_boards",
+      "origin": "https://www.pinterest.com",
+      "endpoint": "/resource/BoardsResource/get/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pinterest username"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Number of results to return",
+            "default": 25
+          },
+          "bookmark": {
+            "type": "string",
+            "description": "Pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "username"
+        ]
+      },
+      "request": {
+        "pinterestResource": {
+          "source": "user",
+          "options": {
+            "username": "{{username}}",
+            "page_size": "{{page_size}}",
+            "privacy_filter": "all",
+            "sort": "last_pinned_to",
+            "field_set_key": "profile_grid_item",
+            "include_board_pins": false
+          },
+          "bookmark": true
+        }
+      },
+      "responseDecoder": "pinterest-resource",
+      "emptyAsMissing": [
+        "bookmark"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pinterest.list_followers",
+      "origin": "https://www.pinterest.com",
+      "endpoint": "/resource/UserFollowersResource/get/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pinterest username"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Number of results to return",
+            "default": 25
+          },
+          "bookmark": {
+            "type": "string",
+            "description": "Pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "username"
+        ]
+      },
+      "request": {
+        "pinterestResource": {
+          "source": "followers",
+          "options": {
+            "username": "{{username}}",
+            "page_size": "{{page_size}}"
+          },
+          "bookmark": true
+        }
+      },
+      "responseDecoder": "pinterest-resource",
+      "emptyAsMissing": [
+        "bookmark"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pinterest.list_following",
+      "origin": "https://www.pinterest.com",
+      "endpoint": "/resource/UserFollowingResource/get/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pinterest username"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Number of results to return",
+            "default": 25
+          },
+          "bookmark": {
+            "type": "string",
+            "description": "Pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "username"
+        ]
+      },
+      "request": {
+        "pinterestResource": {
+          "source": "following",
+          "options": {
+            "username": "{{username}}",
+            "page_size": "{{page_size}}"
+          },
+          "bookmark": true
+        }
+      },
+      "responseDecoder": "pinterest-resource",
+      "emptyAsMissing": [
+        "bookmark"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pinterest.search_boards",
+      "origin": "https://www.pinterest.com",
+      "endpoint": "/resource/BaseSearchResource/get/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query text"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Number of results to return",
+            "default": 25
+          },
+          "bookmark": {
+            "type": "string",
+            "description": "Pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "pinterestResource": {
+          "source": "search-boards",
+          "options": {
+            "query": "{{query}}",
+            "scope": "boards",
+            "field_set_key": "unauth_react",
+            "page_size": "{{page_size}}"
+          },
+          "bookmark": true
+        }
+      },
+      "responseDecoder": "pinterest-resource",
+      "emptyAsMissing": [
+        "bookmark"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pinterest.search_pins",
+      "origin": "https://www.pinterest.com",
+      "endpoint": "/resource/BaseSearchResource/get/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query text"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Number of results to return",
+            "default": 25
+          },
+          "bookmark": {
+            "type": "string",
+            "description": "Pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "pinterestResource": {
+          "source": "search-pins",
+          "options": {
+            "query": "{{query}}",
+            "scope": "pins",
+            "field_set_key": "unauth_react",
+            "page_size": "{{page_size}}"
+          },
+          "bookmark": true
+        }
+      },
+      "responseDecoder": "pinterest-resource",
+      "emptyAsMissing": [
+        "bookmark"
+      ]
+    },
+    {
+      "schemaVersion": 3,
       "id": "posthog.get_action",
       "origin": "https://us.posthog.com",
       "endpoint": "/api/projects/{{context_id}}/actions/{{action_id}}/",
@@ -124738,6 +125288,25 @@
           "lucid.list_folder_entries",
           "lucid.list_groups",
           "lucid.search_documents"
+        ]
+      },
+      {
+        "id": "pinterest-reads",
+        "enabled": true,
+        "operations": [
+          "pinterest.get_board_pins",
+          "pinterest.get_board_sections",
+          "pinterest.get_home_feed",
+          "pinterest.get_notification_counts",
+          "pinterest.get_pin",
+          "pinterest.get_related_pins",
+          "pinterest.get_user_pins",
+          "pinterest.get_user_profile",
+          "pinterest.list_boards",
+          "pinterest.list_followers",
+          "pinterest.list_following",
+          "pinterest.search_boards",
+          "pinterest.search_pins"
         ]
       }
     ]

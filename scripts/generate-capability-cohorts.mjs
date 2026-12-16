@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import {
-  compileGraphqlReadCandidate, compileHtmlReadCandidate, compilePageReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate
+  compileGraphqlReadCandidate, compileHtmlReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate
 } from './capability-recipe-compile.mjs';
 
 const require = createRequire(import.meta.url);
@@ -827,6 +827,38 @@ export function starbucksOrchestraCohortCases() {
   ].map(([action, ...payloads]) => ({ slug: 'starbucks.' + action, handler: handlers['starbucks.' + action], payloads }));
 }
 
+export function pinterestReadCohortCases() {
+  const handlers = require('../catalog/handlers/pinterest.js');
+  const page = { page_size: '{{page_size}}' };
+  const user = { username: '{{username}}' };
+  const pin = { id: 'fixture-pin', title: 'Fixture', images: { orig: { url: 'https://image.example.test/pin.jpg' } } };
+  const profile = { id: 'fixture-user', first_name: 'Fixture', last_name: 'User' };
+  const board = { id: 'fixture-board', name: 'Fixture board', owner: { username: 'fixture' } };
+  const cases = {
+    get_board_pins: ['board', { board_id: '{{board_id}}', board_url: '{{board_url}}', field_set_key: 'react_grid_pin', ...page }, [pin]],
+    get_board_sections: ['board', { board_id: '{{board_id}}' }, [{ id: 'fixture-section', title: 'Ideas', pin_count: 2 }]],
+    get_home_feed: ['home', { field_set_key: 'hifi', in_nux: false, prependPartner: [], prependUserNews: false }, [pin]],
+    get_notification_counts: ['home', {}, { news: 2 }],
+    get_pin: ['pin', { id: '{{pin_id}}', field_set_key: 'detailed' }, pin],
+    get_related_pins: ['pin', { pin: '{{pin_id}}', ...page, field_set_key: 'unauth_react' }, [pin]],
+    get_user_pins: ['created', { ...user, field_set_key: 'grid_item', ...page }, [pin]],
+    get_user_profile: ['user', { ...user, field_set_key: 'profile' }, profile],
+    list_boards: ['user', {
+      ...user, ...page, privacy_filter: 'all', sort: 'last_pinned_to', field_set_key: 'profile_grid_item', include_board_pins: false
+    }, [board]],
+    list_followers: ['followers', { ...user, ...page }, [profile]],
+    list_following: ['following', { ...user, ...page }, [profile]],
+    search_boards: ['search-boards', { query: '{{query}}', scope: 'boards', field_set_key: 'unauth_react', ...page }, { results: [board] }],
+    search_pins: ['search-pins', { query: '{{query}}', scope: 'pins', field_set_key: 'unauth_react', ...page }, { results: [pin] }]
+  };
+  return Object.entries(cases).map(([action, [source, options, payload]]) => {
+    const slug = 'pinterest.' + action;
+    const handler = handlers[slug];
+    const bookmark = handler.params.properties.bookmark ? { bookmark: true } : {};
+    return { slug, handler, resource: { source, options, ...bookmark }, payload };
+  });
+}
+
 export function htmlReadCohortCases() {
   return Object.entries(require('../catalog/handlers/hackernews.js')).map(([slug, handler]) => ({ slug, handler }));
 }
@@ -1067,6 +1099,7 @@ async function main(write) {
   const orchestra = starbucksOrchestraCohortCases();
   const atlasProfile = 'mongodb.get_current_user';
   const htmlReads = [...htmlReadCohortCases(), { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] }];
+  const pinterestReads = pinterestReadCohortCases();
   const pageReads = pageReadCohortCases();
   for (const item of requests) {
     const { slug, status, recipe, reason } = await compileReadCandidate(item.slug, item.handler, item.options);
@@ -1083,6 +1116,11 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
+  for (const item of pinterestReads) {
+    const { slug, status, recipe, reason } = await compilePinterestReadCandidate(item.slug, item.handler, item.resource);
+    if (status !== 'candidate') throw new Error(slug + ': ' + reason);
+    writeOrCheck(slug, recipe, write);
+  }
   for (const item of htmlReads) {
     const { slug, status, recipe, reason } = await compileHtmlReadCandidate(item.slug, item.handler);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
@@ -1093,7 +1131,7 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
-  console.log('Checked ' + (requests.length + graphql.length + orchestra.length + htmlReads.length + pageReads.length) + ' reviewed read recipes.');
+  console.log('Checked ' + (requests.length + graphql.length + orchestra.length + htmlReads.length + pageReads.length + pinterestReads.length) + ' reviewed read recipes.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

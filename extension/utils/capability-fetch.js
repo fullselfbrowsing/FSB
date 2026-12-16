@@ -134,6 +134,7 @@
       var controller;
       var timer;
       var dashboardRead = spec && spec.dashboardRead;
+      var pinterestRead = spec && spec.pinterestRead === true;
 
       async function readBody(response, maxBytes) {
         var text = '';
@@ -345,6 +346,24 @@
           }
         }
 
+        if (pinterestRead) {
+          var pinTarget = new URL(spec.url);
+          if (spec.schemaVersion !== 3 || spec.origin !== 'https://www.pinterest.com' || location.origin !== spec.origin
+              || pinTarget.origin !== spec.origin || pinTarget.username || pinTarget.password || pinTarget.hash
+              || !/^\/resource\/(?:BoardFeed|BoardSections|UserHomefeed|NewsHubBadge|Pin|RelatedPinFeed|UserPins|User|Boards|UserFollowers|UserFollowing|BaseSearch)Resource\/get\/$/.test(pinTarget.pathname)
+              || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie' || (spec.credentials && spec.credentials !== 'include')
+              || spec.body != null || spec.followRedirects || dashboardRead || spec._authNeed || spec.authSource
+              || !spec.csrfSource || spec.csrfSource.from !== 'cookie' || spec.csrfSource.selector !== 'csrftoken'
+              || spec.csrfSource.header !== 'X-CSRFToken' || Object.keys(headers).length !== 6
+              || [...pinTarget.searchParams.keys()].length !== 2 || !pinTarget.searchParams.has('data')
+              || headers['X-Pinterest-Source-Url'] !== pinTarget.searchParams.get('source_url')
+              || headers['X-Pinterest-AppState'] !== 'active' || headers['X-Pinterest-PWS-Handler'] !== 'www/index.js'
+              || headers.Accept !== 'application/json, text/javascript, */*, q=0.01'
+              || headers['X-Requested-With'] !== 'XMLHttpRequest' || headers['X-APP-VERSION'] !== '') {
+            return { error: 'invalid-pinterest-resource-request', failureKind: 'origin' };
+          }
+        }
+
         // FETCH-02 (D-05): live CSRF scrape, in-page, BEFORE the request.
         if (!dashboardRead && spec && spec.csrfSource && spec.csrfSource.header) {
           var token = null;
@@ -543,7 +562,7 @@
         // numeric (status >= 300 && status < 400) range is kept as a
         // belt-and-suspenders guard so any response that still carries a live 3xx
         // status is reported as redirected too.
-        var redirected = dashboardRead ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
+        var redirected = dashboardRead || pinterestRead ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
         // A followed response must also have a valid final URL on the tab origin.
         if (followRedirects) {
           var landedOrigin = null;
@@ -566,8 +585,10 @@
         var payload = await readBody(resp, maxBytes);
         var text = payload.text;
         var bodyLimitExceeded = payload.exceeded;
-        if (containsDashboardCarrier(text, dashboardAuth)) {
-          return { error: 'dashboard-response-rejected', failureKind: 'network' };
+        var protectedAuth = dashboardAuth || (pinterestRead && token ? { carriers: [token] } : null);
+        var rejectedResponse = dashboardRead ? 'dashboard-response-rejected' : 'pinterest-response-rejected';
+        if (containsDashboardCarrier(text, protectedAuth)) {
+          return { error: rejectedResponse, failureKind: 'network' };
         }
 
         var json = null;
@@ -580,8 +601,8 @@
             json = null;
           }
         }
-        if (dashboardAuth && parsed && text.includes('\\') && containsDashboardCarrier(JSON.stringify(json), dashboardAuth)) {
-          return { error: 'dashboard-response-rejected', failureKind: 'network' };
+        if (protectedAuth && parsed && text.includes('\\') && containsDashboardCarrier(JSON.stringify(json), protectedAuth)) {
+          return { error: rejectedResponse, failureKind: 'network' };
         }
         var truncated = bodyLimitExceeded;
         if (!parsed && text && text.length > CAP) {
@@ -596,14 +617,14 @@
           finalUrl: finalUrl,
           redirected: redirected,
           json: json,
-          text: json || dashboardRead ? null : text,
+          text: json || dashboardRead || pinterestRead ? null : text,
           truncated: truncated
         };
         if (bodyLimitExceeded) { result.bodyLimitExceeded = true; }
         if (resp.headers && typeof resp.headers.get === 'function') {
-          var link = dashboardRead ? null : resp.headers.get('link');
+          var link = dashboardRead || pinterestRead ? null : resp.headers.get('link');
           var retryAfter = resp.headers.get('retry-after');
-          if (retryAfter && containsDashboardCarrier(retryAfter, dashboardAuth)) { retryAfter = null; }
+          if (retryAfter && containsDashboardCarrier(retryAfter, protectedAuth)) { retryAfter = null; }
           if ((link && link.length <= 8192) || (retryAfter && retryAfter.length <= 128)) {
             result.headers = {};
             if (link && link.length <= 8192) { result.headers.link = link; }
@@ -615,7 +636,9 @@
         if (controller && controller.signal.aborted) {
           return { error: 'request-timeout', failureKind: 'timeout' };
         }
-        return { error: dashboardRead ? 'dashboard-request-failed' : ((err && err.message) ? err.message : String(err)), failureKind: 'network' };
+        var errorMessage = dashboardRead ? 'dashboard-request-failed' : pinterestRead ? 'pinterest-request-failed'
+          : ((err && err.message) ? err.message : String(err));
+        return { error: errorMessage, failureKind: 'network' };
       } finally {
         clearTimeout(timer);
       }
@@ -6054,10 +6077,11 @@
     if (spec.dashboardRead) {
       fetchSpec = Object.assign({}, spec, { dashboardPageUrl: tab.url });
     }
-    if (spec.hackernewsHtml || spec.reviewedDecoder) {
+    if (spec.hackernewsHtml || spec.reviewedDecoder || spec.pinterestDecoder) {
       fetchSpec = Object.assign({}, spec);
       delete fetchSpec.hackernewsHtml;
       delete fetchSpec.reviewedDecoder;
+      delete fetchSpec.pinterestDecoder;
     }
     if (mongoProfile) {
       fetchSpec = Object.assign({}, spec, { url: profileUrl });
@@ -6161,6 +6185,21 @@
       var role = lucidContext && lucidContext.roleFromResult({ success: true, status: r.status, data: r.json, text: r.text });
       return role ? { success: true, status: r.status, data: role }
         : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'lucid-api-shape-mismatch', fellBackToDom: true });
+    }
+
+    if (spec.schemaVersion === 3 && spec.pinterestRead) {
+      if (r.redirected || r.status >= 400 || r.truncated) {
+        return { success: false, status: r.status, redirected: r.redirected, headers: r.headers,
+          bodyLimitExceeded: r.bodyLimitExceeded === true || r.truncated === true };
+      }
+      var pinterest = global.FsbHandlerPinterest;
+      var pinHandler = pinterest && Object.prototype.hasOwnProperty.call(pinterest, spec.pinterestDecoder)
+        && pinterest[spec.pinterestDecoder];
+      var pinContract = pinHandler && pinHandler.responseContract;
+      if (!pinContract || pinHandler.origin !== spec.origin || spec.method !== 'GET') {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-pinterest-response' });
+      }
+      return pinContract.decode({ success: true, status: r.status, data: r.json });
     }
 
     // ---- 5. Service-worker-side read-only extract (D-07). -------------------

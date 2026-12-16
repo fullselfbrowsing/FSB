@@ -241,6 +241,16 @@
           circleciProjectSlug: { const: true },
           publicAppView: { const: true },
           lucidHost: { enum: ['users.lucid.app', 'documents.lucid.app', 'userdocslist.lucid.app'] },
+          pinterestResource: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['source', 'options'],
+            properties: {
+              source: { enum: ['home', 'board', 'pin', 'user', 'created', 'followers', 'following', 'search-boards', 'search-pins'] },
+              options: payloadObject,
+              bookmark: { const: true }
+            }
+          },
           repeatQuery: { type: 'array', items: { enum: ['actors', 'uris'] }, uniqueItems: true, minItems: 1, maxItems: 2 },
           csrf: { enum: ['leetcode-cookie', 'redfin-cookie', 'retool-cookie'] },
           header: {
@@ -278,7 +288,7 @@
       },
       extract: projection,
       responseDecoder: { enum: [
-        'hackernews-html', 'lucid-role', 'mongodb-current-user', 'redfin-stingray', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra'
+        'hackernews-html', 'lucid-role', 'mongodb-current-user', 'pinterest-resource', 'redfin-stingray', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra'
       ] },
       responseShape: projection,
       expectedShape: projection,

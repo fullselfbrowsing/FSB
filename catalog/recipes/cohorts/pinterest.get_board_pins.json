@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 3,
+  "id": "pinterest.get_board_pins",
+  "origin": "https://www.pinterest.com",
+  "endpoint": "/resource/BoardFeedResource/get/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "board_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Pinterest board ID"
+      },
+      "board_url": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Pinterest board URL path"
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Number of results to return",
+        "default": 25
+      },
+      "bookmark": {
+        "type": "string",
+        "description": "Pagination cursor from a previous response"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "board_id",
+      "board_url"
+    ]
+  },
+  "request": {
+    "pinterestResource": {
+      "source": "board",
+      "options": {
+        "board_id": "{{board_id}}",
+        "board_url": "{{board_url}}",
+        "field_set_key": "react_grid_pin",
+        "page_size": "{{page_size}}"
+      },
+      "bookmark": true
+    }
+  },
+  "responseDecoder": "pinterest-resource",
+  "emptyAsMissing": [
+    "bookmark"
+  ]
+}
