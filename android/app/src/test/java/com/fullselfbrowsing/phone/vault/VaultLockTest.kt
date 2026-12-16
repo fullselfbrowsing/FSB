@@ -671,6 +671,31 @@ class VaultLockTest {
         assertEquals(4_242L, asked)
     }
 
+    @Test fun aTabPromptCountsOnlyWhileOpenAndEndsOnceHoweverItAnswers() {
+        VaultSurface.pickerOpen = { false }
+        assertFalse(VaultSurface.prompting)
+        VaultSurface.enter()
+        val unlock = VaultSurface.promptOpened()
+        assertTrue(VaultSurface.prompting)
+        val show = VaultSurface.promptOpened()
+        // A prompt that answers twice, or is cancelled and then answers, ends only itself.
+        unlock()
+        unlock()
+        assertTrue(VaultSurface.prompting)
+        show()
+        assertFalse(VaultSurface.prompting)
+        // A callback that never comes is ended when the last vault screen leaves, so the next visit starts at none.
+        VaultSurface.promptOpened()
+        VaultSurface.enter()
+        VaultSurface.leave()
+        assertTrue(VaultSurface.prompting)
+        VaultSurface.leave()
+        assertFalse(VaultSurface.prompting)
+        VaultSurface.enter()
+        assertFalse(VaultSurface.prompting)
+        VaultSurface.leave()
+    }
+
     @Test fun aResetDeletesTheFileThenTheStateThenTheLegacyEntries() {
         val calls = mutableListOf<String>()
         fun ports(file: Boolean = true, state: Boolean = true, legacy: Boolean = true) = object : VaultRecovery.WipePorts {

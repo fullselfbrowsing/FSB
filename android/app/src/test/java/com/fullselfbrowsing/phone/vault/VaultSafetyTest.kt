@@ -502,7 +502,7 @@ class VaultSafetyTest {
         // last one closed, whoever opened it, and each callback, like the tab key's, records when its prompt closed.
         assertTrue(operate.contains("onMain { whenGapAllows(promptClosedAt) { prompted("))
         assertTrue(move.contains("onMain { whenGapAllows(promptClosedAt) { promptFor("))
-        val callbacks = Regex("\\{ authenticated ->\\s+promptClosedAt = SystemClock.uptimeMillis\\(\\)").findAll(screen).count()
+        val callbacks = Regex("\\{ authenticated ->\\s+shown\\(\\)\\s+promptClosedAt = SystemClock.uptimeMillis\\(\\)").findAll(screen).count()
         assertEquals(2, callbacks)
         assertEquals(2, screen.split("{ authenticated ->").size - 1)
         // A second operation while one is in flight is refused before it touches busy or the cancel signal.
@@ -528,6 +528,18 @@ class VaultSafetyTest {
         val service = mainSource("PhoneAccessibilityService.kt")
         // The touch on a biometric prompt over a vault screen does not count as the owner taking over.
         assertTrue(service.contains("VaultSurface.visible && app == \"com.android.systemui\""))
+        // The tab's own prompts too, and only systemui while one is open over a visible vault screen.
+        assertTrue(service.contains("val tabPrompt = VaultSurface.prompting && VaultSurface.visible && app == \"com.android.systemui\""))
+        assertTrue(service.contains("if (!vaultApproval && !tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent("))
+        // Every prompt the tab opens is counted while it shows, and ends in its callback and when it fails to open.
+        val ops = mainSource("shell/VaultScreenOps.kt")
+        assertEquals(2, ops.split("authenticateVault(activity").size - 1)
+        assertEquals(2, ops.split("val shown = VaultSurface.promptOpened()").size - 1)
+        assertEquals(2, Regex("\\{ authenticated ->\\s+shown\\(\\)").findAll(ops).count())
+        assertEquals(2, Regex("catch \\(_: Exception\\) \\{\\s+shown\\(\\)").findAll(ops).count())
+        val tabPrompt = mainSource("shell/VaultTab.kt").substringAfter("private suspend fun prompt(").substringBefore("\n\n")
+        assertTrue(tabPrompt.indexOf("val shown = VaultSurface.promptOpened()") in 0 until tabPrompt.indexOf("authenticateVault("))
+        assertEquals(2, tabPrompt.split("shown()").size - 1)
         assertTrue(service.contains("private fun vaultSurfaceProtected(): Boolean = vault.busy || VaultSurface.visible"))
         assertFalse(service.contains("VaultActivity.visible"))
         val visible = service.substringAfter("private fun deviceUiVisible(): Boolean =").substringBefore("\n\n")

@@ -598,9 +598,12 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
             val app = foregroundInfo().packageName
             val vaultApproval = vault.busy && (app == packageName || (VaultSurface.visible && app == "com.android.systemui"))
+            // The Vault tab's own fingerprint prompt (its unlock, the switch, Show, Save, Delete or the move), over the
+            // tab, which already refuses the agent: as narrow as a fill's, systemui only while that prompt is open.
+            val tabPrompt = VaultSurface.prompting && VaultSurface.visible && app == "com.android.systemui"
             val localApproval = app == packageName &&
                 (gateVisible || ReplyGrantActivity.isShowing() || ConsentActivity.showing || PairScanActivity.showing)
-            if (!vaultApproval && !localApproval) PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)
+            if (!vaultApproval && !tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = foregroundInfo().packageName

@@ -597,9 +597,15 @@ private suspend fun tabKeyPrompt(
 private suspend fun prompt(activity: ComponentActivity, title: String, detail: String, cipher: Cipher, negative: String): Cipher? =
     suspendCancellableCoroutine { waiting ->
         val signal = CancellationSignal()
-        waiting.invokeOnCancellation { signal.cancel() }
+        // While it is open, a touch on it is not the owner taking over from the agent (VaultSurface.prompting).
+        val shown = VaultSurface.promptOpened()
+        waiting.invokeOnCancellation {
+            shown()
+            signal.cancel()
+        }
         var answered = false
         val answer = { authenticated: Cipher? ->
+            shown()
             if (!answered) {
                 answered = true
                 if (waiting.isActive) waiting.resume(authenticated)

@@ -101,8 +101,10 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         if (closed || activity.isFinishing || activity.isDestroyed) return finish(null, closedSentence(verb))
         if (step !is KeyStep.Ready) return finish(null, "The vault file on this phone has no key, so nothing was $verb.")
         val signal = CancellationSignal().also { cancel = it }
+        val shown = VaultSurface.promptOpened()
         try {
             authenticateVault(activity, prompt, detail, step.cipher, signal) { authenticated ->
+                shown()
                 promptClosedAt = SystemClock.uptimeMillis()
                 if (cancel === signal) cancel = null
                 if (authenticated == null) return@authenticateVault finish(null, "Not unlocked, so nothing was $verb.")
@@ -116,6 +118,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
                 }
             }
         } catch (_: Exception) {
+            shown()
             cancel = null
             finish(null, "Biometric authorization is unavailable, so nothing was $verb.")
         }
@@ -193,9 +196,11 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
                 return next(index + 1)
             }
             val signal = CancellationSignal().also { cancel = it }
+            val shown = VaultSurface.promptOpened()
             try {
                 authenticateVault(activity, "Move saved entry ${index + 1} of ${entries.size}", "${entry.app}  ${entry.masked}",
                     cipher, signal) { authenticated ->
+                    shown()
                     promptClosedAt = SystemClock.uptimeMillis()
                     if (cancel === signal) cancel = null
                     if (authenticated == null) {
@@ -219,6 +224,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
                     }
                 }
             } catch (_: Exception) {
+                shown()
                 cancel = null
                 records.clear()
                 finish("Biometric authorization is unavailable, so nothing was moved.")
