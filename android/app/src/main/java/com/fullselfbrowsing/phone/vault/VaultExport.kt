@@ -21,6 +21,12 @@ import java.util.Locale
 /** FSB's MIN_EXPORT_PASSWORD_LENGTH (`extension/vault/kdbx-engine.js:132` at 83b9b3ba). */
 internal const val MIN_EXPORT_PASSWORD_LENGTH = 14
 
+/**
+ * FSB's MAX_EXPORT_PASSWORD_LENGTH: a longer export password is refused as a short one is, with the same message and
+ * field, so a pasted megabyte is never hashed or held.
+ */
+internal const val MAX_EXPORT_PASSWORD_LENGTH = 1024
+
 // Crockford base32: no I, L, O or U. 256 is a multiple of 32, so every symbol is equally likely.
 private const val PASSPHRASE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 private const val PASSPHRASE_GROUPS = 6
@@ -165,7 +171,9 @@ internal object VaultExport {
         random: SecureRandom = SecureRandom(),
         now: Instant = Instant.now(),
     ): ExportFile {
-        if (password.length < MIN_EXPORT_PASSWORD_LENGTH) throw VaultInvalid("password")
+        if (password.length < MIN_EXPORT_PASSWORD_LENGTH || password.length > MAX_EXPORT_PASSWORD_LENGTH) {
+            throw VaultInvalid("password")
+        }
         if (iterations !in ExportKdf.MIN_ITERATIONS..ExportKdf.MAX_ITERATIONS) throw VaultInvalid("iterations")
         // The vault's own file is always KDBX 4.0 (KdbxHeaderCheck's own-file rules).
         val db = own as? KeePassDatabase.Ver4x ?: throw VaultUnreadable("version")

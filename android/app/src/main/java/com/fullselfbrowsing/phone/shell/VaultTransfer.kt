@@ -59,6 +59,7 @@ import com.fullselfbrowsing.phone.vault.ImportMode
 import com.fullselfbrowsing.phone.vault.ImportRunner
 import com.fullselfbrowsing.phone.vault.ImportStage
 import com.fullselfbrowsing.phone.vault.KdbxHeaderCheck
+import com.fullselfbrowsing.phone.vault.MAX_EXPORT_PASSWORD_LENGTH
 import com.fullselfbrowsing.phone.vault.MIN_EXPORT_PASSWORD_LENGTH
 import com.fullselfbrowsing.phone.vault.Opened
 import com.fullselfbrowsing.phone.vault.OwnVault
@@ -760,7 +761,8 @@ internal fun ExportPanel(ops: VaultScreenOps, exportPicker: ActivityResultLaunch
         if (busy) return
         val chosen: String
         if (own) {
-            if (password.length < MIN_EXPORT_PASSWORD_LENGTH) {
+            // FSB refuses a password over its maximum with the same message as a short one.
+            if (password.length < MIN_EXPORT_PASSWORD_LENGTH || password.length > MAX_EXPORT_PASSWORD_LENGTH) {
                 error = VaultCopy.passwordTooShort(MIN_EXPORT_PASSWORD_LENGTH)
                 return
             }

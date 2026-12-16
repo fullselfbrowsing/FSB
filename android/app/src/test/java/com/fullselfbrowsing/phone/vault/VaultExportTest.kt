@@ -216,6 +216,10 @@ class VaultExportTest {
         val key = newKey()
         val db = VaultFile.create(key, KeyCopies())
         assertInvalid("password") { VaultExport.write(db, "a".repeat(MIN_EXPORT_PASSWORD_LENGTH - 1), 2, random) }
+        // FSB's maximum: 1024 characters export, 1025 are refused as a short password is.
+        assertEquals(1024, MAX_EXPORT_PASSWORD_LENGTH)
+        assertInvalid("password") { VaultExport.write(db, "a".repeat(MAX_EXPORT_PASSWORD_LENGTH + 1), 2, random) }
+        assertEquals(0, VaultExport.write(db, "a".repeat(MAX_EXPORT_PASSWORD_LENGTH), 2, random).entries)
         assertInvalid("iterations") { VaultExport.write(db, PASSWORD, 1, random) }
         assertInvalid("iterations") { VaultExport.write(db, PASSWORD, 101, random) }
         assertEquals(0, VaultExport.write(db, "a".repeat(MIN_EXPORT_PASSWORD_LENGTH), 2, random).entries)

@@ -522,6 +522,7 @@ class VaultTabSourceTest {
         }
         val submit = panel.substringAfter("fun submit(typed: String) {").substringBefore("\n    }\n")
         val short = submit.indexOf("VaultCopy.passwordTooShort(MIN_EXPORT_PASSWORD_LENGTH)")
+        assertTrue(submit.contains("if (password.length < MIN_EXPORT_PASSWORD_LENGTH || password.length > MAX_EXPORT_PASSWORD_LENGTH) {"))
         val differ = submit.indexOf("VaultCopy.PASSWORDS_DIFFER")
         val saveFirst = submit.indexOf("VaultCopy.EXPORT_SAVE_FIRST")
         val check = submit.indexOf("VaultLock.check(context, chars)")
