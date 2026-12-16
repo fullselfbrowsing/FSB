@@ -256,6 +256,15 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       || (contract.contentType && request.header?.['Content-Type'] !== contract.contentType)) {
       failures.push(slug + ': request header or parameter encoding differs from the reviewed contract');
     }
+    if (request.gitlabUserProfile !== contract.gitlabUserProfile || (request.gitlabUserProfile
+      && (!reviewedException || evidence.path !== 'catalog/handlers/gitlab.js' || slug !== 'gitlab.get_user_profile'
+        || recipe.origin !== 'https://gitlab.com' || recipe.endpoint !== '/api/v4/user' || recipe.method !== 'GET'
+        || recipe.authStrategy !== 'same-origin-cookie' || recipe.tenantFamily || recipe.sessionContext
+        || !isDeepStrictEqual(request.header, { Accept: 'application/json' })
+        || !isDeepStrictEqual(request.query, { username: '{{username?}}' })
+        || !isDeepStrictEqual(recipe.emptyAsMissing, ['username'])))) {
+      failures.push(slug + ': GitLab user profile variants differ from the reviewed read');
+    }
     const confluenceRoute = request.confluenceRoute;
     if (confluenceRoute !== contract.confluenceRoute || (confluenceRoute
       && (!pinnedSpec || !slug.startsWith('confluence.') || recipe.tenantFamily !== 'atlassian.net'

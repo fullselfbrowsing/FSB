@@ -530,6 +530,12 @@ const groups = {
       ]
     },
     get_project: { predicate: object + ' && (contains(keys(@), \'id\') || contains(keys(@), \'iid\'))', payloads: [objectFixture] },
+    get_user_profile: {
+      gitlabUserProfile: true,
+      emptyAsMissing: ['username'],
+      responseShape: "type(@) == 'array' || (type(@) == 'object' && type(message) != 'string' && type(error) != 'string')",
+      payloads: [{ id: 42, username: 'fixture' }, [{ id: 42, username: 'fixture' }], []]
+    },
     list_branches: list,
     list_commits: list,
     list_issues: list,
@@ -860,6 +866,7 @@ export function cohortCases() {
           circleciProjectSlug: contract.circleciProjectSlug,
           circleciPipelineMine: contract.circleciPipelineMine,
           confluenceRoute: contract.confluenceRoute,
+          gitlabUserProfile: contract.gitlabUserProfile,
           publicAppView: app === 'bsky' ? true : undefined,
           repeatQuery: contract.repeatQuery,
           sampleStringArrays: !!contract.repeatQuery,

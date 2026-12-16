@@ -6773,30 +6773,35 @@ test('GitLab recipes and the legacy rollback fail closed on error envelopes, den
   }
 });
 
-test('GitLab reads that switch routes or return plain text stay on the legacy handler', async () => {
+test('GitLab profile recipes preserve both routes and leave raw job logs on the legacy handler', async () => {
   const { compileReadCandidate } = await compiler;
   const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
   const handlers = require('../catalog/handlers/gitlab.js');
   const bundle = require('../extension/catalog/recipe-index.generated.js');
   const previous = globalThis.FsbRecipeIndex;
   try {
     globalThis.FsbRecipeIndex = bundle;
     catalog.seedHeadHandlers();
-    const reasons = { 'gitlab.get_user_profile': 'transformed-path', 'gitlab.get_job_log': 'requires-non-json-response-adapter' };
-    for (const [slug, reason] of Object.entries(reasons)) {
-      assert.equal((await compileReadCandidate(slug, handlers[slug])).reason, reason);
-      assert.equal(bundle.recipes.some(recipe => recipe.id === slug), false);
-      assert.equal(catalog.resolve(slug, gitlabOrigin).tier, 'T1a');
+    const log = 'gitlab.get_job_log';
+    assert.equal((await compileReadCandidate(log, handlers[log])).reason, 'requires-non-json-response-adapter');
+    assert.equal(catalog.resolve(log, gitlabOrigin).tier, 'T1a');
+    const slug = 'gitlab.get_user_profile';
+    const entry = catalog.resolve(slug, gitlabOrigin);
+    assert.equal(entry.tier, 'T1b');
+    assert.ok(entry.legacyHandler);
+    const user = { id: 42, username: 'fixture-user' };
+    for (const [args, path, payload] of [
+      [{ username: 'fixture-user' }, '/api/v4/users?username=fixture-user', [user]],
+      [{}, '/api/v4/user', user],
+      [{ username: '' }, '/api/v4/user', user]
+    ]) {
+      const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, payload, gitlabOrigin, { invoke });
+      assert.equal(request.url, gitlabOrigin + path);
+      assert.deepEqual(migrated.data, payload);
     }
-    const urls = [];
-    for (const args of [{ username: 'fixture-user' }, {}, { username: '' }]) {
-      await handlers['gitlab.get_user_profile'].handle(args, { executeBoundSpec: async spec => {
-        urls.push(spec.url);
-        return { success: true, data: {} };
-      } });
-    }
-    assert.deepEqual(urls, [gitlabOrigin + '/api/v4/users?username=fixture-user', gitlabOrigin + '/api/v4/user',
-      gitlabOrigin + '/api/v4/user']);
+    const altered = { ...entry.recipe, endpoint: '/api/v4/projects' };
+    assert.equal(interpretRecipe(altered, {}, { trustedProvenance: 'bundled', tabOrigin: gitlabOrigin }).success, false);
   } finally {
     if (previous === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = previous;

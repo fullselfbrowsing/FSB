@@ -434,12 +434,33 @@ async function compileConfluenceRoute(slug, handler, options) {
   return { slug, status: 'candidate', recipe };
 }
 
+async function compileGitlabUserProfile(slug, handler, options) {
+  const origin = 'https://gitlab.com';
+  const emptyAsMissing = ['username'];
+  const recipe = {
+    schemaVersion: 3, id: slug, origin, endpoint: '/api/v4/user', method: 'GET',
+    authStrategy: 'same-origin-cookie', params: structuredClone(handler.params),
+    emptyAsMissing, request: {
+      gitlabUserProfile: true, query: { username: '{{username?}}' }, header: { Accept: 'application/json' }
+    },
+    extract: '@', responseShape: options.responseShape
+  };
+  for (const args of sampleReadArguments(recipe.params, { emptyAsMissing })) {
+    const legacy = await capture(handler, args, origin, {});
+    const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+    if (!bound.success || bound.spec.url !== legacy.url.href || bound.spec.authStrategy !== legacy.auth
+        || !isDeepStrictEqual(bound.spec.headers, legacy.headers)) reject('gitlab-profile-request-parity');
+  }
+  return { slug, status: 'candidate', recipe };
+}
+
 export async function compileReadCandidate(slug, handler, options = {}) {
   try {
     if (handler.sideEffectClass !== 'read') reject('operation-is-not-a-read');
     if (handler.executionAvailable === false) reject('handler-unavailable');
     if (options.airtableRead) return await compileAirtableRead(slug, handler);
     if (options.confluenceRoute) return await compileConfluenceRoute(slug, handler, options);
+    if (options.gitlabUserProfile) return await compileGitlabUserProfile(slug, handler, options);
     const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination,
       emptyAsMissing, npmPackageName, circleciProjectSlug, circleciPipelineMine, redditPath, wikipediaRest, omitEmptyQuery, csrf,
       publicAppView, repeatQuery, sessionContext, lucidHost, responseDecoder, dashboardRead, storageRead, requiredEither } = options;

@@ -29,6 +29,11 @@
       "sha256": "b8317409d2e5f7023824f0936b56f2ba8e559f4b56126db014a335e9f6e6346e",
       "reviewedSnapshot": "commit 6289dbf7ddfb, 2026-11-30"
     },
+    "gitlab-users": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/gitlab.js",
+      "note": "GitLab documents GET /user for the signed-in user and GET /users?username= for exact username lookup at https://docs.gitlab.com/api/users/. Both match the existing same-origin handler."
+    },
     "gitlab-v3": {
       "kind": "openapi",
       "url": "https://gitlab.com/gitlab-org/gitlab/-/raw/master/doc/api/openapi/openapi_v3.yaml",
@@ -4650,6 +4655,14 @@
         "statistics",
         "with_custom_attributes"
       ]
+    },
+    "gitlab.get_user_profile": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/user",
+      "source": "gitlab-users",
+      "queryKeys": ["username"],
+      "gitlabUserProfile": true
     },
     "gitlab.list_branches": {
       "origin": "https://gitlab.com",

@@ -111,6 +111,7 @@
         "gitlab.get_merge_request",
         "gitlab.get_merge_request_diff",
         "gitlab.get_project",
+        "gitlab.get_user_profile",
         "gitlab.list_branches",
         "gitlab.list_commits",
         "gitlab.list_issues",

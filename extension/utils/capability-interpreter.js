@@ -1039,6 +1039,17 @@
       }
       var mine = request.circleciPipelineMine && args.mine === true;
       var endpoint = request.confluenceRoute ? confluenceEndpoint(recipe, args, request) : recipe.endpoint;
+      if (request.gitlabUserProfile) {
+        if (recipe.id !== 'gitlab.get_user_profile' || origin !== 'https://gitlab.com'
+            || opts.tabOrigin !== origin || endpoint !== '/api/v4/user' || recipe.method !== 'GET'
+            || recipe.authStrategy !== 'same-origin-cookie' || recipe.tenantFamily || recipe.sessionContext
+            || Object.keys(request).length !== 3 || Object.keys(request.header || {}).length !== 1
+            || request.header.Accept !== 'application/json' || Object.keys(request.query || {}).length !== 1
+            || request.query.username !== '{{username?}}') {
+          throw new Error('invalid-gitlab-user-profile-request');
+        }
+        if (args.username) { endpoint = '/api/v4/users'; }
+      }
       var budget = v3Budget();
       if (pandaOlo && reviewedContract.alternateEndpoint && !args.slug) {
         if (!args.ext_ref) {

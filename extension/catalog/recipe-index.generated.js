@@ -10039,6 +10039,37 @@
     },
     {
       "schemaVersion": 3,
+      "id": "gitlab.get_user_profile",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/user",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "emptyAsMissing": [
+        "username"
+      ],
+      "request": {
+        "gitlabUserProfile": true,
+        "query": {
+          "username": "{{username?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "responseShape": "type(@) == 'array' || (type(@) == 'object' && type(message) != 'string' && type(error) != 'string')"
+    },
+    {
+      "schemaVersion": 3,
       "id": "gitlab.list_branches",
       "origin": "https://gitlab.com",
       "endpoint": "/api/v4/projects/{{project}}/repository/branches",
@@ -133285,6 +133316,7 @@
           "gitlab.get_merge_request",
           "gitlab.get_merge_request_diff",
           "gitlab.get_project",
+          "gitlab.get_user_profile",
           "gitlab.list_branches",
           "gitlab.list_commits",
           "gitlab.list_issues",
