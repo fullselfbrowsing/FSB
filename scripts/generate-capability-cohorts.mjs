@@ -571,6 +571,7 @@ const groups = {
   posthog: {
     get_current_user: { predicate: posthogObject, payloads: [{ id: 20, first_name: 'Fixture' }] }
   },
+  priceline: pricelineReads(),
   reddit: {
     get_me: redditThing('me', redditUser, ['name', 'id'], redditProfileRows),
     get_subreddit: redditThing('subreddit', redditSubreddit, ['display_name'], [
@@ -1263,6 +1264,51 @@ export function todoistCohortCases() {
       options: { storageRead: 'todoist', ...(emptyAsMissing.length ? { emptyAsMissing } : {}) }
     };
   });
+}
+
+// Priceline's site autosuggest routes answer with { searchItems: [...] }. The
+// projection matches the handler: String(value || '') for text, with the first
+// truthy key winning, and a finite Number(value) or 0 for coordinates. JMESPath
+// cannot reproduce JavaScript's conversion of arrays and objects, so a row that
+// holds one in a projected field fails the shape check instead of changing value.
+function pricelineReads() {
+  const coordinates = new Set(['latitude', 'longitude']);
+  const read = (key, fields, rows, extra = {}) => {
+    const keys = [...new Set(Object.values(fields).flat())];
+    const projection = Object.fromEntries(Object.entries(fields).map(([name, sources]) => [name, () => (coordinates.has(name)
+      ? numberField(sources[0])
+      : textField(sources.reduceRight((fallback, source) => defaultValue(source, fallback), "''")))]));
+    return {
+      responseShape: envelope + " && resultCode != `500` && type(searchItems) == 'array'"
+        + " && length(searchItems[?type(@) == 'object' && ("
+        + keys.map(source => 'contains(`["array", "object"]`, type(' + source + '))').join(' || ') + ')]) == `0`',
+      extract: '{' + key + ': ' + mapRows('searchItems', projection) + '}',
+      payloads: [{ resultCode: 200, resultMessage: 'Fixture', searchItems: [...rows, {}, null, 'fixture-row'] }, { searchItems: [] }],
+      ...extra
+    };
+  };
+  const place = {
+    id: ['id'], name: ['itemName', 'name'], type: ['type'], city_name: ['cityName'], state_code: ['stateCode'],
+    country_code: ['countryCode'], country_name: ['countryName'], latitude: ['lat'], longitude: ['lon'],
+    display_line_1: ['displayLine1'], display_line_2: ['displayLine2']
+  };
+  const places = [
+    { id: 4321, itemName: '', name: 'Fixture City', type: 'CITY', cityName: 'Fixture City', stateCode: 'NY', countryCode: 'US',
+      countryName: false, lat: '40.71', lon: -74.01, displayLine1: 'Fixture City, NY', displayLine2: null, unprojected: 'fixture-unreturned' },
+    { id: 'fixture-poi', itemName: 'Fixture Landmark', name: 'Unused', type: 0, lat: true, lon: 'not-a-number', displayLine2: 1e21 }
+  ];
+  return {
+    search_airports: read('airports', {
+      id: ['id'], type: ['subType', 'type'], display_name: ['displayName'], city_name: ['cityName'], state_code: ['stateCode'],
+      country_code: ['countryCode'], latitude: ['lat'], longitude: ['lon'], timezone: ['timeZoneName']
+    }, [
+      { id: 'JFK', subType: 'AIRPORT', type: 'Unused', displayName: 'Fixture City - Fixture Intl (JFK)', cityName: 'Fixture City',
+        stateCode: 'NY', countryCode: 'US', lat: 40.64, lon: '-73.78', timeZoneName: 'America/New_York', unprojected: 'fixture-unreturned' },
+      { id: 'NYC', subType: '', type: 'GDS_CITY', lat: 0, lon: null, timeZoneName: '' }
+    ]),
+    search_locations: read('locations', place, places),
+    search_points_of_interest: read('points_of_interest', place, places, { emptyAsMissing: ['city_id', 'city_name'] })
+  };
 }
 
 function writeOrCheck(slug, recipe, write) {

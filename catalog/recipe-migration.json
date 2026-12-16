@@ -1013,6 +1013,15 @@
         "todoist.list_shared_labels",
         "todoist.list_tasks"
       ]
+    },
+    {
+      "id": "priceline-reads",
+      "enabled": true,
+      "operations": [
+        "priceline.search_airports",
+        "priceline.search_locations",
+        "priceline.search_points_of_interest"
+      ]
     }
   ]
 }

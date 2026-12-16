@@ -334,6 +334,11 @@
       "sha256": "7423572f69edfd40710bd7037a149443cd894e144c9d80b7791be9399238000e",
       "reviewedSnapshot": "fetched 2026-12-16",
       "note": "The public spec documents paths, queries and envelopes on api.todoist.com. The same-origin app.todoist.com browser transport and selected-session bearer match pinned OpenTabs 4b17021637d2 and the existing handler. Browser alias behavior remains unverified."
+    },
+    "priceline-autosuggest": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/priceline.js",
+      "note": "Priceline publishes no API for these site autosuggest routes. The same-origin GET paths, the fixed /0/9/0/0 flight autocomplete suffix, the query names and the searchItems envelope match pinned OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9 (vendor/opentabs-snapshot/plugins/priceline/src/priceline-api.ts and src/tools/) and are replayed against the existing handler with synthetic data. The handler defines the projection, sends both city keys when both are given, and rejects a response without a searchItems array. Browser validation is deferred."
     }
   },
   "contracts": {
@@ -6650,6 +6655,39 @@
         "offset"
       ],
       "sessionContext": "posthog-project"
+    },
+    "priceline.search_airports": {
+      "origin": "https://www.priceline.com",
+      "method": "GET",
+      "endpoint": "/svcs/ac/index/flights/{{keyword}}/0/9/0/0",
+      "source": "priceline-autosuggest",
+      "queryKeys": []
+    },
+    "priceline.search_locations": {
+      "origin": "https://www.priceline.com",
+      "method": "GET",
+      "endpoint": "/pws/v0/index/relax/search/autoSuggest",
+      "source": "priceline-autosuggest",
+      "queryKeys": [
+        "keyword"
+      ],
+      "requiredQuery": [
+        "keyword"
+      ]
+    },
+    "priceline.search_points_of_interest": {
+      "origin": "https://www.priceline.com",
+      "method": "GET",
+      "endpoint": "/pws/v0/index/relax/search/topPOIByCityIdOrCityName",
+      "source": "priceline-autosuggest",
+      "queryKeys": [
+        "numGenAiPOIs",
+        "cityId",
+        "cityName"
+      ],
+      "requiredQuery": [
+        "numGenAiPOIs"
+      ]
     },
     "reddit.get_me": {
       "origin": "https://www.reddit.com",

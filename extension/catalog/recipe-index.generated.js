@@ -15986,6 +15986,113 @@
     },
     {
       "schemaVersion": 3,
+      "id": "priceline.search_airports",
+      "origin": "https://www.priceline.com",
+      "endpoint": "/svcs/ac/index/flights/{{keyword}}/0/9/0/0",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search keyword"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "keyword"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{airports: map(&(not_null(@, `{}`) | {id: to_string(not_null(((id == `0` || id == `false` || id == '' || id == `null`) && [''] || [id]) | [0], '')), type: to_string(not_null(((subType == `0` || subType == `false` || subType == '' || subType == `null`) && [((type == `0` || type == `false` || type == '' || type == `null`) && [''] || [type]) | [0]] || [subType]) | [0], '')), display_name: to_string(not_null(((displayName == `0` || displayName == `false` || displayName == '' || displayName == `null`) && [''] || [displayName]) | [0], '')), city_name: to_string(not_null(((cityName == `0` || cityName == `false` || cityName == '' || cityName == `null`) && [''] || [cityName]) | [0], '')), state_code: to_string(not_null(((stateCode == `0` || stateCode == `false` || stateCode == '' || stateCode == `null`) && [''] || [stateCode]) | [0], '')), country_code: to_string(not_null(((countryCode == `0` || countryCode == `false` || countryCode == '' || countryCode == `null`) && [''] || [countryCode]) | [0], '')), latitude: (lat == `true` && `1` || (to_number(lat) >= `-1.7976931348623157e308` && to_number(lat) <= `1.7976931348623157e308` && to_number(lat)) || `0`), longitude: (lon == `true` && `1` || (to_number(lon) >= `-1.7976931348623157e308` && to_number(lon) <= `1.7976931348623157e308` && to_number(lon)) || `0`), timezone: to_string(not_null(((timeZoneName == `0` || timeZoneName == `false` || timeZoneName == '' || timeZoneName == `null`) && [''] || [timeZoneName]) | [0], ''))}), searchItems)}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && resultCode != `500` && type(searchItems) == 'array' && length(searchItems[?type(@) == 'object' && (contains(`[\"array\", \"object\"]`, type(id)) || contains(`[\"array\", \"object\"]`, type(subType)) || contains(`[\"array\", \"object\"]`, type(type)) || contains(`[\"array\", \"object\"]`, type(displayName)) || contains(`[\"array\", \"object\"]`, type(cityName)) || contains(`[\"array\", \"object\"]`, type(stateCode)) || contains(`[\"array\", \"object\"]`, type(countryCode)) || contains(`[\"array\", \"object\"]`, type(lat)) || contains(`[\"array\", \"object\"]`, type(lon)) || contains(`[\"array\", \"object\"]`, type(timeZoneName)))]) == `0`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "priceline.search_locations",
+      "origin": "https://www.priceline.com",
+      "endpoint": "/pws/v0/index/relax/search/autoSuggest",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search keyword"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "keyword"
+        ]
+      },
+      "request": {
+        "query": {
+          "keyword": "{{keyword}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{locations: map(&(not_null(@, `{}`) | {id: to_string(not_null(((id == `0` || id == `false` || id == '' || id == `null`) && [''] || [id]) | [0], '')), name: to_string(not_null(((itemName == `0` || itemName == `false` || itemName == '' || itemName == `null`) && [((name == `0` || name == `false` || name == '' || name == `null`) && [''] || [name]) | [0]] || [itemName]) | [0], '')), type: to_string(not_null(((type == `0` || type == `false` || type == '' || type == `null`) && [''] || [type]) | [0], '')), city_name: to_string(not_null(((cityName == `0` || cityName == `false` || cityName == '' || cityName == `null`) && [''] || [cityName]) | [0], '')), state_code: to_string(not_null(((stateCode == `0` || stateCode == `false` || stateCode == '' || stateCode == `null`) && [''] || [stateCode]) | [0], '')), country_code: to_string(not_null(((countryCode == `0` || countryCode == `false` || countryCode == '' || countryCode == `null`) && [''] || [countryCode]) | [0], '')), country_name: to_string(not_null(((countryName == `0` || countryName == `false` || countryName == '' || countryName == `null`) && [''] || [countryName]) | [0], '')), latitude: (lat == `true` && `1` || (to_number(lat) >= `-1.7976931348623157e308` && to_number(lat) <= `1.7976931348623157e308` && to_number(lat)) || `0`), longitude: (lon == `true` && `1` || (to_number(lon) >= `-1.7976931348623157e308` && to_number(lon) <= `1.7976931348623157e308` && to_number(lon)) || `0`), display_line_1: to_string(not_null(((displayLine1 == `0` || displayLine1 == `false` || displayLine1 == '' || displayLine1 == `null`) && [''] || [displayLine1]) | [0], '')), display_line_2: to_string(not_null(((displayLine2 == `0` || displayLine2 == `false` || displayLine2 == '' || displayLine2 == `null`) && [''] || [displayLine2]) | [0], ''))}), searchItems)}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && resultCode != `500` && type(searchItems) == 'array' && length(searchItems[?type(@) == 'object' && (contains(`[\"array\", \"object\"]`, type(id)) || contains(`[\"array\", \"object\"]`, type(itemName)) || contains(`[\"array\", \"object\"]`, type(name)) || contains(`[\"array\", \"object\"]`, type(type)) || contains(`[\"array\", \"object\"]`, type(cityName)) || contains(`[\"array\", \"object\"]`, type(stateCode)) || contains(`[\"array\", \"object\"]`, type(countryCode)) || contains(`[\"array\", \"object\"]`, type(countryName)) || contains(`[\"array\", \"object\"]`, type(lat)) || contains(`[\"array\", \"object\"]`, type(lon)) || contains(`[\"array\", \"object\"]`, type(displayLine1)) || contains(`[\"array\", \"object\"]`, type(displayLine2)))]) == `0`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "priceline.search_points_of_interest",
+      "origin": "https://www.priceline.com",
+      "endpoint": "/pws/v0/index/relax/search/topPOIByCityIdOrCityName",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "city_id": {
+            "type": "string",
+            "description": "Priceline city ID to search within"
+          },
+          "city_name": {
+            "type": "string",
+            "description": "City name to search by"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Maximum number of results",
+            "default": 10
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "numGenAiPOIs": "{{limit}}",
+          "cityId": "{{city_id?}}",
+          "cityName": "{{city_name?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{points_of_interest: map(&(not_null(@, `{}`) | {id: to_string(not_null(((id == `0` || id == `false` || id == '' || id == `null`) && [''] || [id]) | [0], '')), name: to_string(not_null(((itemName == `0` || itemName == `false` || itemName == '' || itemName == `null`) && [((name == `0` || name == `false` || name == '' || name == `null`) && [''] || [name]) | [0]] || [itemName]) | [0], '')), type: to_string(not_null(((type == `0` || type == `false` || type == '' || type == `null`) && [''] || [type]) | [0], '')), city_name: to_string(not_null(((cityName == `0` || cityName == `false` || cityName == '' || cityName == `null`) && [''] || [cityName]) | [0], '')), state_code: to_string(not_null(((stateCode == `0` || stateCode == `false` || stateCode == '' || stateCode == `null`) && [''] || [stateCode]) | [0], '')), country_code: to_string(not_null(((countryCode == `0` || countryCode == `false` || countryCode == '' || countryCode == `null`) && [''] || [countryCode]) | [0], '')), country_name: to_string(not_null(((countryName == `0` || countryName == `false` || countryName == '' || countryName == `null`) && [''] || [countryName]) | [0], '')), latitude: (lat == `true` && `1` || (to_number(lat) >= `-1.7976931348623157e308` && to_number(lat) <= `1.7976931348623157e308` && to_number(lat)) || `0`), longitude: (lon == `true` && `1` || (to_number(lon) >= `-1.7976931348623157e308` && to_number(lon) <= `1.7976931348623157e308` && to_number(lon)) || `0`), display_line_1: to_string(not_null(((displayLine1 == `0` || displayLine1 == `false` || displayLine1 == '' || displayLine1 == `null`) && [''] || [displayLine1]) | [0], '')), display_line_2: to_string(not_null(((displayLine2 == `0` || displayLine2 == `false` || displayLine2 == '' || displayLine2 == `null`) && [''] || [displayLine2]) | [0], ''))}), searchItems)}",
+      "emptyAsMissing": [
+        "city_id",
+        "city_name"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && resultCode != `500` && type(searchItems) == 'array' && length(searchItems[?type(@) == 'object' && (contains(`[\"array\", \"object\"]`, type(id)) || contains(`[\"array\", \"object\"]`, type(itemName)) || contains(`[\"array\", \"object\"]`, type(name)) || contains(`[\"array\", \"object\"]`, type(type)) || contains(`[\"array\", \"object\"]`, type(cityName)) || contains(`[\"array\", \"object\"]`, type(stateCode)) || contains(`[\"array\", \"object\"]`, type(countryCode)) || contains(`[\"array\", \"object\"]`, type(countryName)) || contains(`[\"array\", \"object\"]`, type(lat)) || contains(`[\"array\", \"object\"]`, type(lon)) || contains(`[\"array\", \"object\"]`, type(displayLine1)) || contains(`[\"array\", \"object\"]`, type(displayLine2)))]) == `0`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "reddit.get_me",
       "origin": "https://www.reddit.com",
       "endpoint": "/user/me/about.json",
@@ -129013,6 +129120,15 @@
           "todoist.list_sections",
           "todoist.list_shared_labels",
           "todoist.list_tasks"
+        ]
+      },
+      {
+        "id": "priceline-reads",
+        "enabled": true,
+        "operations": [
+          "priceline.search_airports",
+          "priceline.search_locations",
+          "priceline.search_points_of_interest"
         ]
       }
     ]

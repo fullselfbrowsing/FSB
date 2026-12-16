@@ -2264,3 +2264,277 @@ test('packaged Datadog reads keep the legacy requests, results and failures', as
     else globalThis.FsbRecipeIndex = previous;
   }
 });
+
+const pricelineOrigin = 'https://www.priceline.com';
+
+async function pricelineRecipeRun(recipe, args, { tabUrl = pricelineOrigin + '/', body = '{}', status = 200, headers = {} } = {}) {
+  const tab = new URL(tabUrl);
+  const requests = [];
+  const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location };
+  globalThis.location = { origin: tab.origin, href: tab.href };
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url, init });
+    const response = new Response(body, { status, headers: { 'Content-Type': 'application/json', ...headers } });
+    Object.defineProperty(response, 'url', { value: new URL(url).href });
+    return response;
+  };
+  globalThis.chrome = {
+    tabs: { get: async id => ({ id, url: tab.href }) },
+    scripting: { executeScript: async ({ func, args: scriptArgs }) => [{ result: await func(...scriptArgs) }] }
+  };
+  try {
+    const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: tab.origin });
+    return { bound, requests, result: bound.success ? await executeBoundSpec(bound.spec, 7) : bound };
+  } finally {
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+}
+
+async function pricelineLegacyRequest(handler, args) {
+  const specs = [];
+  await handler.handle(args, {
+    origin: pricelineOrigin, tabId: 7,
+    executeBoundSpec: async spec => {
+      specs.push(spec);
+      return { success: true, status: 200, data: { searchItems: [] } };
+    }
+  });
+  assert.equal(specs.length, 1);
+  return specs[0];
+}
+
+test('packaged Priceline autosuggest reads keep handler requests and projections through the router', async () => {
+  const { cohortCases } = await cohortGuide;
+  const { sampleReadArguments } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const cases = cohortCases().filter(({ slug }) => slug.startsWith('priceline.'));
+    assert.deepEqual(cases.map(({ slug }) => slug),
+      ['priceline.search_airports', 'priceline.search_locations', 'priceline.search_points_of_interest']);
+    for (const { slug, handler, options, payloads } of cases) {
+      const entry = catalog.resolve(slug, pricelineOrigin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.handler, handler);
+      for (const args of sampleReadArguments(handler.params, options)) {
+        for (const payload of payloads) {
+          const { request, migrated, legacy } = await replayPair(entry.recipe, handler, args, payload, pricelineOrigin, { invoke });
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(request.method, 'GET');
+          assert.equal(request.mode, 'same-origin');
+          assert.equal(request.credentials, 'include');
+          assert.equal(request.redirect, 'manual');
+          assert.deepEqual(request.headers, { accept: 'application/json' });
+          assert.equal(migrated.text, undefined);
+          assert.equal(JSON.stringify(migrated).includes('fixture-unreturned'), false);
+          assert.deepEqual(Object.keys(migrated.data), Object.keys(legacy.data));
+        }
+      }
+      const consent = await FsbConsentGate.evaluate({ slug, origin: pricelineOrigin, entry });
+      assert.equal(consent.sideEffectClass, 'read');
+      assert.equal(consent.method, 'GET');
+    }
+    const [first, , third] = cases;
+    const located = await replayPair(catalog.resolve(first.slug, pricelineOrigin).recipe, first.handler, { keyword: 'Fixture' },
+      first.payloads[0], pricelineOrigin, { invoke });
+    assert.deepEqual(located.migrated.data.airports.slice(0, 2), [
+      { id: 'JFK', type: 'AIRPORT', display_name: 'Fixture City - Fixture Intl (JFK)', city_name: 'Fixture City',
+        state_code: 'NY', country_code: 'US', latitude: 40.64, longitude: -73.78, timezone: 'America/New_York' },
+      { id: 'NYC', type: 'GDS_CITY', display_name: '', city_name: '', state_code: '', country_code: '',
+        latitude: 0, longitude: 0, timezone: '' }
+    ]);
+    const places = await replayPair(catalog.resolve(third.slug, pricelineOrigin).recipe, third.handler, {},
+      third.payloads[0], pricelineOrigin, { invoke });
+    assert.deepEqual(places.migrated.data.points_of_interest.slice(0, 2), [
+      { id: '4321', name: 'Fixture City', type: 'CITY', city_name: 'Fixture City', state_code: 'NY', country_code: 'US',
+        country_name: '', latitude: 40.71, longitude: -74.01, display_line_1: 'Fixture City, NY', display_line_2: '' },
+      { id: 'fixture-poi', name: 'Fixture Landmark', type: '', city_name: '', state_code: '', country_code: '',
+        country_name: '', latitude: 1, longitude: 0, display_line_1: '', display_line_2: '1e+21' }
+    ]);
+    const empty = await replayPair(catalog.resolve(third.slug, pricelineOrigin).recipe, third.handler, {},
+      { searchItems: [] }, pricelineOrigin, { invoke });
+    assert.deepEqual(empty.migrated.data, { points_of_interest: [] });
+    migration.cohorts.find(cohort => cohort.id === 'priceline-reads').enabled = false;
+    for (const { slug } of cases) assert.equal(catalog.resolve(slug, pricelineOrigin).tier, 'T1a', slug);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Priceline airport keywords stay inside one flight autocomplete path segment', async () => {
+  await compiler;
+  const recipe = require('../catalog/recipes/cohorts/priceline.search_airports.json');
+  const handler = require('../catalog/handlers/priceline.js')[recipe.id];
+  const payload = { searchItems: [{ id: 'SDF', subType: 'AIRPORT' }] };
+  const keywords = ['new york', 'JFK', ' ', 'a/b', 'a/../../pws', '100%', '%2e%2e', 'what?x=1', 'c#d', 'a&b=c', 'São Paulo',
+    '東京', 'x\\y', '...', '.a'];
+  for (const keyword of keywords) {
+    const { request } = await replayPair(recipe, handler, { keyword }, payload);
+    const segments = new URL(request.url).pathname.split('/');
+    assert.equal(request.url, pricelineOrigin + '/svcs/ac/index/flights/' + encodeURIComponent(keyword) + '/0/9/0/0', keyword);
+    assert.equal(new URL(request.url).search, '', keyword);
+    assert.deepEqual(segments.slice(0, 5), ['', 'svcs', 'ac', 'index', 'flights'], keyword);
+    assert.deepEqual(segments.slice(6), ['0', '9', '0', '0'], keyword);
+    assert.equal(decodeURIComponent(segments[5]), keyword);
+  }
+  // A dot segment would move the handler's request to another route, so the
+  // recipe refuses it before any request is made.
+  for (const [keyword, escapedPath] of [['.', '/svcs/ac/index/flights/0/9/0/0'], ['..', '/svcs/ac/index/0/9/0/0']]) {
+    assert.equal(new URL((await pricelineLegacyRequest(handler, { keyword })).url).pathname, escapedPath);
+    const { bound, requests } = await pricelineRecipeRun(recipe, { keyword });
+    assert.equal(bound.code, 'RECIPE_ORIGIN_MISMATCH', keyword);
+    assert.equal(bound.reason, 'request-target', keyword);
+    assert.equal(requests.length, 0);
+  }
+  for (const keyword of ['', 7, null]) {
+    const { bound, requests } = await pricelineRecipeRun(recipe, { keyword });
+    assert.equal(bound.code, 'RECIPE_SCHEMA_INVALID', String(keyword));
+    assert.equal(requests.length, 0);
+  }
+  assert.deepEqual(recipe.params, { ...handler.params, properties: { ...handler.params.properties } });
+});
+
+test('Priceline points of interest keep the handler limit default and send each city key it sends', async () => {
+  await compiler;
+  const recipe = require('../catalog/recipes/cohorts/priceline.search_points_of_interest.json');
+  const handler = require('../catalog/handlers/priceline.js')[recipe.id];
+  const payload = { searchItems: [{ id: 'fixture-poi', itemName: 'Fixture Landmark', type: 'POI' }] };
+  const cases = [
+    [{}, '?numGenAiPOIs=10'],
+    [{ limit: 1 }, '?numGenAiPOIs=1'],
+    [{ limit: 20 }, '?numGenAiPOIs=20'],
+    [{ city_id: '3000016152' }, '?numGenAiPOIs=10&cityId=3000016152'],
+    [{ city_name: 'New York' }, '?numGenAiPOIs=10&cityName=New%20York'],
+    [{ city_id: '3000016152', city_name: 'New York', limit: 3 }, '?numGenAiPOIs=3&cityId=3000016152&cityName=New%20York'],
+    [{ city_id: '', city_name: 'Fixture & Co/é' }, '?numGenAiPOIs=10&cityName=Fixture%20%26%20Co%2F%C3%A9'],
+    [{ city_id: 'fixture-city', city_name: '' }, '?numGenAiPOIs=10&cityId=fixture-city'],
+    [{ city_id: '', city_name: '' }, '?numGenAiPOIs=10'],
+    [{ city_id: ' ' }, '?numGenAiPOIs=10&cityId=%20']
+  ];
+  for (const [args, search] of cases) {
+    const { request, legacy } = await replayPair(recipe, handler, args, payload);
+    assert.equal(request.url, pricelineOrigin + '/pws/v0/index/relax/search/topPOIByCityIdOrCityName' + search, JSON.stringify(args));
+    assert.equal((await pricelineLegacyRequest(handler, args)).url, request.url);
+    assert.equal(legacy.data.points_of_interest[0].name, 'Fixture Landmark');
+  }
+  for (const args of [{ limit: 0 }, { limit: 21 }, { limit: 2.5 }, { limit: '10' }, { limit: null }, { city_id: 7 }, { city: 'x' }]) {
+    const { bound, requests } = await pricelineRecipeRun(recipe, args);
+    assert.equal(bound.code, 'RECIPE_SCHEMA_INVALID', JSON.stringify(args));
+    assert.equal(requests.length, 0);
+  }
+  const locations = require('../catalog/recipes/cohorts/priceline.search_locations.json');
+  const locationHandler = require('../catalog/handlers/priceline.js')[locations.id];
+  for (const keyword of ['New York', 'a&b=c/d?#', '100%', 'Zürich']) {
+    const { request } = await replayPair(locations, locationHandler, { keyword }, payload);
+    assert.equal(request.url, pricelineOrigin + '/pws/v0/index/relax/search/autoSuggest?keyword=' + encodeURIComponent(keyword));
+  }
+});
+
+test('Priceline reads fail closed on vendor errors, denied scope, redirects and other origins', async () => {
+  await compiler;
+  const handlers = require('../catalog/handlers/priceline.js');
+  const row = { id: 'fixture-poi', itemName: 'Fixture Landmark' };
+  for (const slug of ['priceline.search_airports', 'priceline.search_locations', 'priceline.search_points_of_interest']) {
+    const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
+    const handler = handlers[slug];
+    const args = slug === 'priceline.search_points_of_interest' ? { city_name: 'Fixture' } : { keyword: 'Fixture' };
+    const invalid = [
+      { searchItems: [row], resultCode: 500 },
+      { searchItems: [row], message: 'Fixture failure' },
+      { searchItems: [row], error: 'Fixture failure' },
+      { searchItems: [row], errors: [] },
+      { resultCode: 200 },
+      { searchItems: { 0: row } },
+      { searchItems: null },
+      [row],
+      'fixture',
+      null
+    ];
+    for (const payload of invalid) {
+      const { legacy, migrated } = await replayPair(recipe, handler, args, payload);
+      assert.equal(legacy.success, false, slug + ' ' + JSON.stringify(payload));
+      assert.equal(migrated.success, false, slug + ' ' + JSON.stringify(payload));
+      assert.equal(migrated.data, undefined);
+      assert.equal(migrated.text, undefined);
+    }
+    const valid = { searchItems: [row] };
+    for (const http of [{ status: 401 }, { status: 403 }, { status: 404 }, { status: 500 },
+      { status: 302, headers: { Location: 'https://elsewhere.example/login' } },
+      { body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' } }]) {
+      const { legacy, migrated } = await replayPair(recipe, handler, args, valid, pricelineOrigin, http);
+      const verdict = classifyRecipeBroken(migrated, recipe);
+      assert.equal(legacy.success, false, slug + ' ' + JSON.stringify(http));
+      if (http.status === 302) {
+        assert.equal(verdict.code, 'RECIPE_LOGGED_OUT', slug);
+      } else if (http.status) {
+        assert.match(verdict.code, /^RECIPE_/, slug + ' ' + http.status);
+        assert.equal(verdict.status, http.status);
+      } else {
+        assert.equal(verdict.code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug);
+      }
+      assert.equal(migrated.data, undefined);
+      assert.equal(migrated.text, undefined);
+      assert.equal(JSON.stringify(migrated).includes('elsewhere.example'), false);
+    }
+    for (const tabUrl of ['https://priceline.com/', 'https://www.priceline.com.example.test/', 'http://www.priceline.com/',
+      'https://fixture.priceline.com/']) {
+      const { result, requests } = await pricelineRecipeRun(recipe, args, { tabUrl, body: JSON.stringify(valid) });
+      assert.equal(result.code, 'RECIPE_ORIGIN_MISMATCH', slug + ' ' + tabUrl);
+      assert.equal(requests.length, 0);
+    }
+    const { bound } = await pricelineRecipeRun(recipe, args);
+    for (const override of [{ url: bound.spec.url.replace('www.priceline.com', 'fixture.priceline.com') },
+      { origin: 'https://fixture.priceline.com' }]) {
+      const original = { fetch: globalThis.fetch, location: globalThis.location };
+      globalThis.location = { origin: pricelineOrigin, href: pricelineOrigin + '/' };
+      let calls = 0;
+      globalThis.fetch = async () => { calls++; throw new Error('unexpected request'); };
+      try {
+        assert.equal((await capabilityFetchInPage({ ...bound.spec, ...override })).failureKind, 'origin');
+        assert.equal(calls, 0);
+      } finally {
+        for (const [name, value] of Object.entries(original)) {
+          if (value === undefined) delete globalThis[name];
+          else globalThis[name] = value;
+        }
+      }
+    }
+  }
+});
+
+test('Priceline rows holding arrays or objects in projected fields fail closed instead of changing values', async () => {
+  await compiler;
+  const handlers = require('../catalog/handlers/priceline.js');
+  const rows = [{ id: ['JFK'] }, { lat: [40.6] }, { displayLine1: { text: 'Fixture' } }, { name: [] }, { subType: ['AIRPORT'] }];
+  for (const slug of ['priceline.search_airports', 'priceline.search_locations', 'priceline.search_points_of_interest']) {
+    const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
+    const args = slug === 'priceline.search_points_of_interest' ? {} : { keyword: 'Fixture' };
+    for (const row of rows) {
+      const key = Object.keys(row)[0];
+      const read = slug === 'priceline.search_airports'
+        ? ['id', 'subType', 'lat'].includes(key) : ['id', 'name', 'lat', 'displayLine1'].includes(key);
+      const payload = { searchItems: [{ id: 'fixture-row' }, row] };
+      const legacy = await handlers[slug].handle(args, {
+        origin: pricelineOrigin, tabId: 7, executeBoundSpec: async () => ({ success: true, status: 200, data: payload })
+      });
+      assert.equal(legacy.success, true);
+      const { result } = await pricelineRecipeRun(recipe, args, { body: JSON.stringify(payload) });
+      assert.equal(result.success, !read, slug + ' ' + key);
+      if (read) {
+        assert.equal(result.responseShapeMismatch, true);
+        assert.equal(result.data, undefined);
+      } else {
+        assert.deepEqual(result.data, legacy.data);
+      }
+    }
+  }
+});
