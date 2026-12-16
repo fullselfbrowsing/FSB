@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 3,
+  "id": "mongodb.get_current_user",
+  "origin": "https://cloud.mongodb.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "text/html,application/xhtml+xml"
+    }
+  },
+  "responseDecoder": "mongodb-current-user"
+}

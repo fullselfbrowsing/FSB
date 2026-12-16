@@ -364,7 +364,7 @@
       var request = recipe.request || {};
       var targetOrigin = origin;
       var contextId = opts.sessionContextId;
-      if (recipe.sessionContext) {
+      if (recipe.sessionContext && recipe.sessionContext.startsWith('posthog-')) {
         var posthog = global.FsbHandlerPosthog;
         var reviewed = posthog && owns(posthog, recipe.id) && posthog[recipe.id];
         var project = recipe.sessionContext === 'posthog-project';
@@ -379,6 +379,31 @@
         var validId = project ? /^[0-9]{1,20}$/ : /^[A-Za-z0-9_-]{1,128}$/;
         if (contextId !== undefined && (typeof contextId !== 'string' || !validId.test(contextId))) {
           throw new Error('invalid-posthog-context-id');
+        }
+      }
+      if (recipe.sessionContext && recipe.sessionContext.startsWith('mongodb-')) {
+        var atlas = global.FsbHandlerMongodb;
+        var atlasRead = atlas && owns(atlas, recipe.id) && atlas[recipe.id];
+        if (!atlasRead || atlasRead.sessionContext !== recipe.sessionContext || recipe.endpoint !== atlasRead.recipeEndpoint
+            || origin !== 'https://cloud.mongodb.com' || opts.tabOrigin !== origin || recipe.tenantFamily
+            || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie' || recipe.responseDecoder
+            || owns(properties, 'context_id') || !recipe.responseShape || Object.keys(request.query || {}).length
+            || Object.keys(request.header || {}).length !== 1 || request.header.Accept !== 'application/json'
+            || Object.keys(request).some(function(key) { return key !== 'query' && key !== 'header'; })) {
+          throw new Error('invalid-mongodb-context-request');
+        }
+        if (contextId !== undefined && (typeof contextId !== 'string' || !/^[a-f0-9]{24}$/i.test(contextId))) {
+          throw new Error('invalid-mongodb-context-id');
+        }
+      }
+      if (recipe.responseDecoder === 'mongodb-current-user') {
+        if (recipe.id !== 'mongodb.get_current_user' || origin !== 'https://cloud.mongodb.com' || opts.tabOrigin !== origin
+            || recipe.endpoint !== '/' || recipe.tenantFamily || recipe.sessionContext || recipe.method !== 'GET'
+            || recipe.authStrategy !== 'same-origin-cookie' || Object.keys(properties).length
+            || Object.keys(request.header || {}).length !== 1 || request.header.Accept !== 'text/html,application/xhtml+xml'
+            || Object.keys(request.query || {}).length
+            || Object.keys(request).some(function(key) { return key !== 'query' && key !== 'header'; })) {
+          throw new Error('invalid-mongodb-profile-request');
         }
       }
       if (recipe.responseDecoder === 'hackernews-html') {
@@ -520,6 +545,7 @@
         expectedShape: recipe.expectedShape || null
       };
       if (recipe.responseShape !== undefined) { spec.responseShape = recipe.responseShape; }
+      if (recipe.responseDecoder === 'mongodb-current-user') { spec.mongodbProfile = true; }
       if (recipe.responseDecoder === 'hackernews-html') {
         spec.hackernewsHtml = { id: recipe.id, args: args };
       }

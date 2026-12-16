@@ -33,6 +33,17 @@ const posthogContextFixtures = new Map([
   ['posthog-organization', '876cfe32-8a80-4f42-9580-2073cb4443f7'],
   ['posthog-account-organization', '876cfe32-8a80-4f42-9580-2073cb4443f7']
 ]);
+const atlasContextOrigin = 'https://cloud.mongodb.com';
+const atlasContextAccept = 'text/html,application/xhtml+xml';
+const atlasContextFixtures = new Map([
+  ['mongodb-project', '5a0a1e7e0f2912c554080adc'],
+  ['mongodb-organization', '6a0a1e7e0f2912c554080adc']
+]);
+const atlasContextFixture = '<script>var PARAMS = ' + JSON.stringify({
+  currentGroup: { id: atlasContextFixtures.get('mongodb-project') },
+  currentOrganization: { id: atlasContextFixtures.get('mongodb-organization') },
+  appUser: { id: 'fixture-user', firstName: 'Fixture', lastName: 'Atlas' }
+}) + ';</script>';
 class UnsupportedRead extends Error {}
 
 runInThisContext(readFileSync(new URL('extension/lib/cfworker-json-schema.min.js', root), 'utf8'));
@@ -106,6 +117,9 @@ async function probeRequest(handler, args, origin, sessionContext) {
     url: origin + '/',
     executeBoundSpec: async spec => {
       requests.push(spec);
+      if (atlasContextFixtures.has(sessionContext) && requests.length === 1) {
+        return { success: true, status: 200, text: atlasContextFixture };
+      }
       if (sessionContext && sessionContext !== 'posthog-account-organization' && requests.length === 1) {
         const auth = { current_team: { id: Number(posthogContextFixtures.get('posthog-project')) },
           current_project: { organization_id: posthogContextFixtures.get('posthog-organization') } };
@@ -122,11 +136,12 @@ async function probeRequest(handler, args, origin, sessionContext) {
   });
   if (sessionContext && sessionContext !== 'posthog-account-organization') {
     const [bootstrap, api] = requests;
+    const accept = atlasContextFixtures.has(sessionContext) ? atlasContextAccept : 'text/html,application/json';
     if (requests.length !== 2 || bootstrap?.url !== origin + '/' || bootstrap.origin !== origin
         || bootstrap.method !== 'GET' || bootstrap.authStrategy !== 'same-origin-cookie' || bootstrap.body != null
         || bootstrap.followRedirects || bootstrap.csrfSource || bootstrap.authSource || bootstrap._authNeed
-        || !isDeepStrictEqual(bootstrap.headers, { Accept: 'text/html,application/json' })) {
-      reject('posthog-context-request-parity');
+        || !isDeepStrictEqual(bootstrap.headers, { Accept: accept })) {
+      reject('session-context-request-parity');
     }
     return api;
   }
@@ -194,9 +209,11 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (handler.executionAvailable === false) reject('handler-unavailable');
     const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination,
       emptyAsMissing, npmPackageName, circleciProjectSlug, redditPath, omitEmptyQuery, csrf, publicAppView, repeatQuery, sessionContext } = options;
-    const sessionContextId = posthogContextFixtures.get(sessionContext);
+    const atlasContext = atlasContextFixtures.has(sessionContext);
+    const sessionContextId = atlasContext ? atlasContextFixtures.get(sessionContext) : posthogContextFixtures.get(sessionContext);
     if (sessionContext && (handler.sessionContext !== sessionContext || !sessionContextId
-        || origin !== 'https://us.posthog.com' || !slug.startsWith('posthog.'))) {
+        || (atlasContext ? origin !== atlasContextOrigin || !slug.startsWith('mongodb.')
+          : origin !== 'https://us.posthog.com' || !slug.startsWith('posthog.')))) {
       reject('unsupported-session-context');
     }
     const params = structuredClone(handler.params || { type: 'object', properties: {} });
@@ -219,7 +236,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (paths.some(path => path.length !== paths[0].length)) reject('varying-path');
     const endpoint = paths[0].map((part, i) => {
       const values = [part, paths[1][i]];
-      if (sessionContext && i === 3 && [...values, paths[2][i]].every(value => value === sessionContextId)) {
+      if (sessionContext && (atlasContext || i === 3) && [...values, paths[2][i]].every(value => value === sessionContextId)) {
         return '{{context_id}}';
       }
       let name = matchInput(values.map(decodeURIComponent), names, ...args);
@@ -430,23 +447,25 @@ export function sampleHtmlReadArguments(params) {
 
 export async function compileHtmlReadCandidate(slug, handler) {
   try {
-    const contract = handler.htmlContract;
-    if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false || !contract || !slug.startsWith('hackernews.')) {
+    const atlasProfile = slug === 'mongodb.get_current_user' && handler.origin === atlasContextOrigin;
+    const contract = atlasProfile ? { endpoint: '/', query: {} } : handler.htmlContract;
+    if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false || !contract
+        || (!atlasProfile && !slug.startsWith('hackernews.'))) {
       reject('unsupported-document-contract');
     }
     const origin = handler.origin;
     const recipe = {
       schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET', authStrategy: 'same-origin-cookie',
       params: structuredClone(handler.params),
-      request: { query: { ...contract.query }, header: { Accept: 'text/html' } },
-      responseDecoder: 'hackernews-html'
+      request: { query: { ...contract.query }, header: { Accept: atlasProfile ? atlasContextAccept : 'text/html' } },
+      responseDecoder: atlasProfile ? 'mongodb-current-user' : 'hackernews-html'
     };
     for (const args of sampleHtmlReadArguments(recipe.params)) {
       const captured = await probeRequest(handler, args, origin);
       const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
       if (!bound.success || !captured || captured.url !== bound.spec.url || captured.origin !== origin
           || captured.method !== 'GET' || captured.authStrategy !== recipe.authStrategy
-          || captured.body != null || captured.extract != null || captured.followRedirects
+          || captured.body != null || (atlasProfile ? captured.extract !== '@' : captured.extract != null) || captured.followRedirects
           || captured.csrfSource || captured._authNeed || captured.authSource
           || captured.query && Object.keys(captured.query).length
           || !isDeepStrictEqual(captured.headers, bound.spec.headers)) {

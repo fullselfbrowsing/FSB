@@ -199,7 +199,9 @@
       },
       method: { enum: ['GET', 'POST'] },
       authStrategy: { enum: ['none', 'same-origin-cookie'] },
-      sessionContext: { enum: ['posthog-project', 'posthog-organization', 'posthog-account-organization'] },
+      sessionContext: { enum: [
+        'posthog-project', 'posthog-organization', 'posthog-account-organization', 'mongodb-project', 'mongodb-organization'
+      ] },
       pageRead: {
         type: 'object',
         required: ['namespace', 'action'],
@@ -265,7 +267,7 @@
         not: { required: ['body', 'graphql'] }
       },
       extract: projection,
-      responseDecoder: { const: 'hackernews-html' },
+      responseDecoder: { enum: ['hackernews-html', 'mongodb-current-user'] },
       responseShape: projection,
       expectedShape: projection,
       pagination: {

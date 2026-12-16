@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "mongodb.get_cluster",
+  "origin": "https://cloud.mongodb.com",
+  "endpoint": "/nds/clusters/{{context_id}}/{{cluster_name}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "cluster_name": {
+        "type": "string",
+        "description": "Cluster name to retrieve"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "cluster_name"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "sessionContext": "mongodb-project",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array'"
+}

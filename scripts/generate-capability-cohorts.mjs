@@ -818,6 +818,15 @@ export function htmlReadCohortCases() {
   return Object.entries(require('../catalog/handlers/hackernews.js')).map(([slug, handler]) => ({ slug, handler }));
 }
 
+export function mongodbSessionCohortCases() {
+  const handlers = require('../catalog/handlers/mongodb.js');
+  return Object.entries(handlers).filter(([, handler]) => handler.sessionContext).map(([slug, handler]) => ({
+    slug, handler,
+    payloads: handler.responseKind === 'array' ? [arrayFixture, []] : [objectFixture, {}],
+    options: { sessionContext: handler.sessionContext, responseShape: handler.responseKind === 'array' ? array : envelope }
+  }));
+}
+
 export function posthogSessionCohortCases() {
   const handlers = require('../catalog/handlers/posthog.js');
   const reads = {
@@ -876,9 +885,10 @@ function writeOrCheck(slug, recipe, write) {
 
 async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
-  const requests = [...cohortCases(), ...posthogSessionCohortCases()];
+  const requests = [...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases()];
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases()];
-  const htmlReads = htmlReadCohortCases();
+  const atlasProfile = 'mongodb.get_current_user';
+  const htmlReads = [...htmlReadCohortCases(), { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] }];
   const pageReads = pageReadCohortCases();
   for (const item of requests) {
     const { slug, status, recipe, reason } = await compileReadCandidate(item.slug, item.handler, item.options);

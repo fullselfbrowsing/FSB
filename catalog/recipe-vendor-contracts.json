@@ -237,6 +237,11 @@
       "sha256": "23d26f7a85cf69cf11da34aac836c1582c63bf837aeb154d95d58c9ceeb318aa",
       "reviewedSnapshot": "PostHog Cloud OpenAPI snapshot, 2026-12-15",
       "note": "The browser uses its existing same-origin session to select the current project or organization. Vendor routing documents the environment alias and canonical project path at https://github.com/PostHog/posthog/blob/91bf421c3992a75773e7b2a5194978f76b57fa22/posthog/middleware.py."
+    },
+    "mongodb-dashboard": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/mongodb.js",
+      "note": "The browser cookie GETs and current-profile projection match the Atlas dashboard reads in the pinned OpenTabs snapshot at https://github.com/opentabs-dev/opentabs/tree/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/mongodb-atlas. The public Atlas Administration API at https://www.mongodb.com/docs/atlas/api/atlas-admin-api/ uses a different authentication contract."
     }
   },
   "contracts": {
@@ -4319,6 +4324,134 @@
         "namespace": "minimax",
         "action": "get_current_user"
       }
+    },
+    "mongodb.get_billing_plan": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/billing/plan/{{context_id}}",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "sessionContext": "mongodb-organization"
+    },
+    "mongodb.get_cluster": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/nds/clusters/{{context_id}}/{{cluster_name}}",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "sessionContext": "mongodb-project"
+    },
+    "mongodb.get_current_user": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "responseDecoder": "mongodb-current-user"
+    },
+    "mongodb.get_deployment_status": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/automation/deploymentStatus/{{context_id}}",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "sessionContext": "mongodb-project"
+    },
+    "mongodb.get_organization": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/orgs/{{context_id}}",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "sessionContext": "mongodb-organization"
+    },
+    "mongodb.get_project": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/nds/{{context_id}}",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "sessionContext": "mongodb-project"
+    },
+    "mongodb.get_user_security": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/nds/{{context_id}}/userSecurity",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "sessionContext": "mongodb-project"
+    },
+    "mongodb.list_alert_configs": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/activity/alertConfigs/{{context_id}}",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "sessionContext": "mongodb-project"
+    },
+    "mongodb.list_alerts": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/user/shared/alerts/project/{{context_id}}",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "sessionContext": "mongodb-project"
+    },
+    "mongodb.list_clusters": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/nds/clusters/{{context_id}}",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "sessionContext": "mongodb-project"
+    },
+    "mongodb.list_database_users": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/nds/{{context_id}}/users",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "sessionContext": "mongodb-project"
+    },
+    "mongodb.list_ip_access_list": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/nds/{{context_id}}/ipWhitelist",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "sessionContext": "mongodb-project"
+    },
+    "mongodb.list_network_peering": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/nds/{{context_id}}/peers",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "sessionContext": "mongodb-project"
+    },
+    "mongodb.list_organization_members": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/orgs/{{context_id}}/users",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "sessionContext": "mongodb-organization"
+    },
+    "mongodb.list_organization_projects": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/orgs/{{context_id}}/groups",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "sessionContext": "mongodb-organization"
+    },
+    "mongodb.list_organization_teams": {
+      "origin": "https://cloud.mongodb.com",
+      "method": "GET",
+      "endpoint": "/orgs/{{context_id}}/teams",
+      "source": "mongodb-dashboard",
+      "queryKeys": [],
+      "sessionContext": "mongodb-organization"
     },
     "netlify.get_account": {
       "origin": "https://app.netlify.com",

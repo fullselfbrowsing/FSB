@@ -10088,6 +10088,364 @@
     },
     {
       "schemaVersion": 3,
+      "id": "mongodb.get_billing_plan",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/billing/plan/{{context_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "mongodb-organization",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "mongodb.get_cluster",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/nds/clusters/{{context_id}}/{{cluster_name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "cluster_name": {
+            "type": "string",
+            "description": "Cluster name to retrieve"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cluster_name"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "mongodb-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "mongodb.get_current_user",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html,application/xhtml+xml"
+        }
+      },
+      "responseDecoder": "mongodb-current-user"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "mongodb.get_deployment_status",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/automation/deploymentStatus/{{context_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "mongodb-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "mongodb.get_organization",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/orgs/{{context_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "mongodb-organization",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "mongodb.get_project",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/nds/{{context_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "mongodb-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "mongodb.get_user_security",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/nds/{{context_id}}/userSecurity",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "mongodb-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "mongodb.list_alert_configs",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/activity/alertConfigs/{{context_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "mongodb-project",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "mongodb.list_alerts",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/user/shared/alerts/project/{{context_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "mongodb-project",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "mongodb.list_clusters",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/nds/clusters/{{context_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "mongodb-project",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "mongodb.list_database_users",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/nds/{{context_id}}/users",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "mongodb-project",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "mongodb.list_ip_access_list",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/nds/{{context_id}}/ipWhitelist",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "mongodb-project",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "mongodb.list_network_peering",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/nds/{{context_id}}/peers",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "mongodb-project",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "mongodb.list_organization_members",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/orgs/{{context_id}}/users",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "mongodb-organization",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "mongodb.list_organization_projects",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/orgs/{{context_id}}/groups",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "mongodb-organization",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "mongodb.list_organization_teams",
+      "origin": "https://cloud.mongodb.com",
+      "endpoint": "/orgs/{{context_id}}/teams",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "mongodb-organization",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
       "id": "netlify.get_account",
       "origin": "https://app.netlify.com",
       "endpoint": "/access-control/bb-api/api/v1/accounts/{{account_id}}",
@@ -121746,6 +122104,28 @@
           "hackernews.list_new_stories",
           "hackernews.list_show_stories",
           "hackernews.list_top_stories"
+        ]
+      },
+      {
+        "id": "mongodb-dashboard-reads",
+        "enabled": true,
+        "operations": [
+          "mongodb.get_billing_plan",
+          "mongodb.get_cluster",
+          "mongodb.get_current_user",
+          "mongodb.get_deployment_status",
+          "mongodb.get_organization",
+          "mongodb.get_project",
+          "mongodb.get_user_security",
+          "mongodb.list_alert_configs",
+          "mongodb.list_alerts",
+          "mongodb.list_clusters",
+          "mongodb.list_database_users",
+          "mongodb.list_ip_access_list",
+          "mongodb.list_network_peering",
+          "mongodb.list_organization_members",
+          "mongodb.list_organization_projects",
+          "mongodb.list_organization_teams"
         ]
       }
     ]

@@ -5774,6 +5774,17 @@
     }
   }
 
+  function ownedContextDocument(tab, origin) {
+    try {
+      var url = new URL(tab && tab.url);
+      if (url.origin !== origin || url.username || url.password) { return ''; }
+      url.hash = '';
+      return url.href;
+    } catch (_err) {
+      return '';
+    }
+  }
+
   // ===========================================================================
   // executeBoundSpec -- the service-worker wrapper.
   // ===========================================================================
@@ -5820,6 +5831,15 @@
       });
     }
 
+    var mongoProfile = spec.schemaVersion === 3 && spec.mongodbProfile === true;
+    var profileUrl = mongoProfile ? ownedContextDocument(tab, 'https://cloud.mongodb.com') : '';
+    if (mongoProfile && (!profileUrl || spec.method !== 'GET' || spec.followRedirects
+        || spec.authStrategy !== 'same-origin-cookie' || spec.csrfSource || spec.authSource || spec._authNeed
+        || spec.body != null || !spec.headers || Object.keys(spec.headers).length !== 1
+        || spec.headers.Accept !== 'text/html,application/xhtml+xml')) {
+      return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-mongodb-profile-request' });
+    }
+
     // ---- 2. BEFORE_API_REQUEST resume-sidecar write (FETCH-04, D-10). -------
     // The single bounded fetch needs no 30s heartbeat; the cadence collapses to
     // write -> executeScript -> terminal -> delete. Task id is unique in the
@@ -5843,6 +5863,10 @@
     if (spec.hackernewsHtml) {
       fetchSpec = Object.assign({}, spec);
       delete fetchSpec.hackernewsHtml;
+    }
+    if (mongoProfile) {
+      fetchSpec = Object.assign({}, spec, { url: profileUrl });
+      delete fetchSpec.mongodbProfile;
     }
     try {
       results = await c.scripting.executeScript({
@@ -5902,6 +5926,14 @@
       return handler.htmlContract.decode({
         success: true, status: r.status, finalUrl: r.finalUrl, redirected: r.redirected, text: r.text
       }, html.args);
+    }
+
+    if (mongoProfile) {
+      if (r.redirected || r.status >= 400 || r.truncated) { return contextReadFailure(r); }
+      var atlasContext = global.FsbMongodbContext;
+      var profile = atlasContext && atlasContext.currentUser({ data: r.json, text: r.text });
+      return profile ? { success: true, data: profile }
+        : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'mongodb-user-context-unavailable', fellBackToDom: true });
     }
 
     // ---- 5. Service-worker-side read-only extract (D-07). -------------------
@@ -6010,6 +6042,39 @@
       : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'session-context-missing', fellBackToDom: true });
   }
 
+  function contextReadFailure(result) {
+    return {
+      success: false, status: result.status, redirected: result.redirected, headers: result.headers,
+      bodyLimitExceeded: result.bodyLimitExceeded === true || result.truncated === true,
+      failureKind: result.failureKind, code: result.code
+    };
+  }
+
+  async function resolveRecipeContext(kind, tabId) {
+    if (kind === 'posthog-project' || kind === 'posthog-organization' || kind === 'posthog-account-organization') {
+      return resolvePosthogContext(kind, tabId);
+    }
+    var atlas = global.FsbMongodbContext;
+    if (!atlas || (kind !== 'mongodb-project' && kind !== 'mongodb-organization')) {
+      return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-session-context' });
+    }
+    var origin = 'https://cloud.mongodb.com';
+    var tab;
+    try { tab = await _getChrome().tabs.get(tabId); } catch (_err) { tab = null; }
+    var url = ownedContextDocument(tab, origin);
+    if (!url) { return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'session-context-tab' }); }
+    var result = await executeBoundSpec({
+      schemaVersion: 3, url: url, origin: origin, method: 'GET',
+      authStrategy: 'same-origin-cookie', headers: { Accept: 'text/html,application/xhtml+xml' }
+    }, tabId);
+    if (result.success !== true || result.redirected || result.status >= 400 || result.truncated) {
+      return contextReadFailure(result);
+    }
+    var id = atlas.fromResult(result, kind);
+    return typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id) ? { success: true, id: id }
+      : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'session-context-missing', fellBackToDom: true });
+  }
+
   async function executeBoundPageRead(request, tabId) {
     var c = _getChrome();
     var tab = null;
@@ -6111,7 +6176,7 @@
     capabilityFetchInPage: capabilityFetchInPage,
     capabilityPageReadInPage: capabilityPageReadInPage,
     executeBoundSpec: executeBoundSpec,
-    resolvePosthogContext: resolvePosthogContext,
+    resolveRecipeContext: resolveRecipeContext,
     executeBoundPageRead: executeBoundPageRead,
     classifyOnWake: classifyOnWake
   };

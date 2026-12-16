@@ -52,13 +52,19 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         || recipe.method !== 'GET' || recipe.authStrategy !== 'none' || recipe.request))) {
       failures.push(slug + ': page read differs from the reviewed action');
     }
+    const atlasProfile = recipe.responseDecoder === 'mongodb-current-user'
+      && slug === 'mongodb.get_current_user' && recipe.origin === 'https://cloud.mongodb.com'
+      && recipe.request?.header?.Accept === 'text/html,application/xhtml+xml';
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
-      && (!reviewedException || recipe.method !== 'GET' || recipe.request?.header?.Accept !== 'text/html'))) {
+      && (!reviewedException || recipe.method !== 'GET' || (!atlasProfile && recipe.request?.header?.Accept !== 'text/html')))) {
       failures.push(slug + ': document read differs from the reviewed decoder');
     }
+    const atlasContext = /^mongodb-(?:project|organization)$/.test(recipe.sessionContext)
+      && slug.startsWith('mongodb.') && recipe.origin === 'https://cloud.mongodb.com'
+      && reviewedException && recipe.endpoint.split('/').includes('{{context_id}}');
+    const posthogContext = pinnedSpec && recipe.origin === 'https://us.posthog.com' && recipe.endpoint.includes('/{{context_id}}/');
     if (recipe.sessionContext !== contract.sessionContext || (recipe.sessionContext
-      && (!pinnedSpec || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
-        || recipe.origin !== 'https://us.posthog.com' || !recipe.endpoint.includes('/{{context_id}}/')))) {
+      && ((!atlasContext && !posthogContext) || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'))) {
       failures.push(slug + ': session lookup differs from the reviewed contract');
     }
     const request = recipe.request || {};

@@ -667,10 +667,10 @@
 
     var detector = _rotDetector();
     if (interpreted.sessionLookup) {
-      if (typeof primitive.resolvePosthogContext !== 'function') {
+      if (typeof primitive.resolveRecipeContext !== 'function') {
         return _err('RECIPE_DOM_FALLBACK_PENDING', { slug: slug, reason: 'session-context-unavailable', fellBackToDom: true });
       }
-      var context = await primitive.resolvePosthogContext(interpreted.sessionLookup, ctx && ctx.tabId);
+      var context = await primitive.resolveRecipeContext(interpreted.sessionLookup, ctx && ctx.tabId);
       if (context.success !== true) {
         var failure = detector && typeof detector.classifyTransportFailure === 'function' && detector.classifyTransportFailure(context);
         if (failure) { return _reportFailure(slug, failure, tierLabel, ctx, false); }

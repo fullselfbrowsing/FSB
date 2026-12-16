@@ -91,7 +91,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       const newLookup = requests.length === 2 ? requests[1] : requests[2];
       assert.deepEqual(newLookup, { ...requests[0], mode: 'same-origin' });
       assert.equal(newLookup.url, tabUrl);
-      assert.equal(newLookup.headers.accept, 'text/html,application/json');
+      assert.equal(newLookup.headers.accept, http.bootstrapAccept ?? 'text/html,application/json');
       if (requests.length === 2) {
         assert.deepEqual(worlds, ['MAIN', 'ISOLATED']);
         assert.equal(legacy.success, false);
@@ -501,6 +501,70 @@ test('PostHog recipes bind the current session to reviewed GETs and preserve fal
   } finally {
     if (before === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = before;
+  }
+});
+
+test('Atlas recipes use the selected dashboard IDs and return only the profile projection', async () => {
+  const { compileReadCandidate, compileHtmlReadCandidate, sampleReadArguments } = await compiler;
+  const { mongodbSessionCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const origin = 'https://cloud.mongodb.com';
+  const projectId = '7a0a1e7e0f2912c554080adc';
+  const orgId = '8a0a1e7e0f2912c554080adc';
+  const profile = { id: 'fixture-user', first_name: 'Fixture', last_name: 'User', email: 'fixture@example.test' };
+  const bootstrapBody = '<script>var PARAMS = ' + JSON.stringify({
+    currentGroup: { id: projectId }, currentOrganization: { id: orgId },
+    appUser: { id: profile.id, firstName: profile.first_name, last_name: profile.last_name, emailAddress: profile.email },
+    privateField: 'fixture-bootstrap-only'
+  }) + ';</script>';
+  const replayOptions = { invoke, bootstrapBody, bootstrapAccept: 'text/html,application/xhtml+xml' };
+  const prior = globalThis.FsbRecipeIndex;
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    for (const { slug, handler, options, payloads } of mongodbSessionCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.ok(entry.legacyHandler, slug);
+      assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe, slug);
+      const id = options.sessionContext === 'mongodb-project' ? projectId : orgId;
+      for (const args of sampleReadArguments(handler.params, options)) {
+        for (const payload of payloads) {
+          const { migrated, request } = await replayPair(entry.recipe, handler, args, payload, origin, replayOptions);
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.ok(new URL(request.url).pathname.split('/').includes(id), slug);
+          assert.equal(migrated.text, undefined);
+        }
+      }
+    }
+    const current = catalog.resolve('mongodb.get_current_user', origin);
+    assert.equal(current.tier, 'T1b');
+    const compiled = await compileHtmlReadCandidate(current.recipe.id, current.legacyHandler.handler);
+    assert.deepEqual(compiled.recipe, current.recipe);
+    const { migrated } = await replayPair(current.recipe, current.legacyHandler.handler, {}, null, origin,
+      { invoke, body: bootstrapBody, headers: { 'Content-Type': 'text/html' } });
+    assert.deepEqual(migrated, { success: true, data: { user: profile }, tier: 'T1b' });
+    const noUser = await replayPair(current.recipe, current.legacyHandler.handler, {}, null, origin,
+      { invoke, body: '<html>Please sign in</html>', headers: { 'Content-Type': 'text/html' } });
+    assert.equal(noUser.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+
+    const clusters = catalog.resolve('mongodb.list_clusters', origin);
+    const missingContext = await replayPair(clusters.recipe, clusters.legacyHandler.handler, {}, [], origin,
+      { ...replayOptions, bootstrapBody: '<html>Select a project</html>' });
+    assert.equal(missingContext.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    assert.equal(missingContext.migrated.data, undefined);
+    const mismatched = await replayPair(clusters.recipe, clusters.legacyHandler.handler, {}, { error: 'Fixture error' }, origin, replayOptions);
+    assert.equal(mismatched.migrated.code, 'RECIPE_RESPONSE_SHAPE_INVALID');
+    assert.equal(mismatched.migrated.data, undefined);
+    const bindOptions = { trustedProvenance: 'bundled', tabOrigin: origin };
+    assert.equal(interpretRecipe(clusters.recipe, { context_id: orgId }, bindOptions).success, false);
+    assert.equal(interpretRecipe(clusters.recipe, {}, { ...bindOptions, sessionContextId: '../fixtures' }).success, false);
+    assert.equal(interpretRecipe({ ...clusters.recipe, endpoint: '/orgs/{{context_id}}' }, {}, bindOptions).success, false);
+    assert.equal(interpretRecipe(clusters.recipe, {}, { ...bindOptions, tabOrigin: 'https://example.test' }).success, false);
+  } finally {
+    if (prior === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = prior;
   }
 });
 

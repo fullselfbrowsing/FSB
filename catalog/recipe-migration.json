@@ -739,6 +739,28 @@
         "hackernews.list_show_stories",
         "hackernews.list_top_stories"
       ]
+    },
+    {
+      "id": "mongodb-dashboard-reads",
+      "enabled": true,
+      "operations": [
+        "mongodb.get_billing_plan",
+        "mongodb.get_cluster",
+        "mongodb.get_current_user",
+        "mongodb.get_deployment_status",
+        "mongodb.get_organization",
+        "mongodb.get_project",
+        "mongodb.get_user_security",
+        "mongodb.list_alert_configs",
+        "mongodb.list_alerts",
+        "mongodb.list_clusters",
+        "mongodb.list_database_users",
+        "mongodb.list_ip_access_list",
+        "mongodb.list_network_peering",
+        "mongodb.list_organization_members",
+        "mongodb.list_organization_projects",
+        "mongodb.list_organization_teams"
+      ]
     }
   ]
 }
