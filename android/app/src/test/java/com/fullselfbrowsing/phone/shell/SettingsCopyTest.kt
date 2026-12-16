@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.shell
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import com.fullselfbrowsing.phone.bridge.PairingPayload
+import com.fullselfbrowsing.phone.record.RecordingStore
 import com.fullselfbrowsing.phone.record.UsageMeter
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import org.junit.Assert.assertEquals
@@ -235,6 +236,17 @@ class SettingsCopyTest {
         assertFalse(SettingsCopy.APPROVAL_HINT.contains("30 s"))
         assertFalse(SettingsCopy.APPROVAL_HINT.contains("waits"))
         assertEquals("At most 30 sessions are kept.", SettingsCopy.KEEP_HINT)
+        // Review B-IN-09: the storage hint says MB are MiB, and why the largest limit is never reached, from the
+        // recorder's own caps.
+        val mib = 1024L * 1024L
+        assertEquals(512 * mib, PhoneSettings(storageMb = 512).storageBytes)
+        assertTrue(SettingsCopy.STORAGE_HINT.startsWith("The oldest recordings go first. Sizes are in MiB."))
+        val caps = "At most ${RecordingStore.MAX_RECORDINGS} recordings of up to ${RecordingStore.MAX_RECORDING_BYTES / mib} MiB each are kept"
+        assertTrue(SettingsCopy.STORAGE_HINT, SettingsCopy.STORAGE_HINT.contains(caps))
+        val largest = PhoneSettings.STORAGE_CHOICES.max()
+        assertTrue(SettingsCopy.STORAGE_HINT.endsWith("so $largest MB is never reached."))
+        assertTrue(RecordingStore.MAX_RECORDINGS * RecordingStore.MAX_RECORDING_BYTES < largest * mib)
+        assertTrue(SettingsCopy.KEEP_HINT.contains("${RecordingStore.MAX_RECORDINGS} sessions"))
         assertEquals("Off: after a drop, the phone waits until you tap Reconnect on Overview.", SettingsCopy.RECONNECT_HINT)
         assertEquals("Each agent’s default model", SettingsCopy.EACH_AGENT_DEFAULT)
         assertEquals("Volume down ×3 kills the agent", SettingsCopy.VOLUME)

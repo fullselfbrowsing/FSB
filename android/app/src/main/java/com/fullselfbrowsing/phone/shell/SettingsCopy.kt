@@ -78,7 +78,13 @@ internal object SettingsCopy {
     const val KEEP = "Keep recordings for"
     const val KEEP_HINT = "At most 30 sessions are kept."
     const val STORAGE = "Storage limit"
-    const val STORAGE_HINT = "The oldest recordings go first."
+
+    /**
+     * What the limit means against the other caps (review B-IN-09): "MB" here counts 1024 x 1024 bytes, and at most
+     * 30 recordings of up to 16 MiB each are kept, so the largest limit is never reached.
+     */
+    const val STORAGE_HINT = "The oldest recordings go first. Sizes are in MiB. At most 30 recordings of up to 16 MiB " +
+        "each are kept, so 512 MB is never reached."
     const val DELETE_ALL = "Delete all recordings"
     const val DELETE_ALL_TITLE = "Delete all recordings?"
     const val DELETE_ALL_BODY = "Every saved session and its screenshots are deleted from this phone. A session being " +
