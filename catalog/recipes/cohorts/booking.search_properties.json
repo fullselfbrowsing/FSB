@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 3,
+  "id": "booking.search_properties",
+  "origin": "https://www.booking.com",
+  "endpoint": "/searchresults.html",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "destination": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Destination city, region, or property name"
+      },
+      "checkin": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Check-in date in YYYY-MM-DD format"
+      },
+      "checkout": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Check-out date in YYYY-MM-DD format"
+      },
+      "adults": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 30,
+        "description": "Number of adults"
+      },
+      "children": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 10,
+        "description": "Number of children"
+      },
+      "rooms": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 30,
+        "description": "Number of rooms"
+      },
+      "offset": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Result offset for pagination"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "destination",
+      "checkin",
+      "checkout"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "text/html"
+    }
+  },
+  "responseDecoder": "reviewed-document"
+}

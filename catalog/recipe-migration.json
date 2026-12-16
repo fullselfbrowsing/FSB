@@ -1033,6 +1033,16 @@
         "todoist.list_shared_labels",
         "todoist.list_tasks"
       ]
+    },
+    {
+      "id": "booking-document-reads",
+      "enabled": true,
+      "operations": [
+        "booking.get_property",
+        "booking.get_property_reviews",
+        "booking.search_destinations",
+        "booking.search_properties"
+      ]
     }
   ]
 }

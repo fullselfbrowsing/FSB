@@ -11,6 +11,9 @@
 
   var BOOKING_ORIGIN = 'https://www.booking.com';
   var BOOKING_SERVICE = 'booking.com';
+  var SEARCH_ENDPOINT = '/searchresults.html';
+  var HTML_ACCEPT = 'text/html';
+  var SEARCH_QUERY_KEYS = Object.freeze(['ss', 'checkin', 'checkout', 'group_adults', 'group_children', 'no_rooms']);
   var INT_LIMIT = 9007199254740991;
 
   var DESTINATION_PARAMS = schema({
@@ -145,7 +148,7 @@
     return {
       url: BOOKING_ORIGIN + path,
       method: 'GET',
-      headers: { 'Accept': 'text/html' },
+      headers: { 'Accept': HTML_ACCEPT },
       body: null,
       query: {},
       authStrategy: 'same-origin-cookie',
@@ -167,6 +170,10 @@
     }
     var spec = htmlSpec(path);
     var result = await ctx.executeBoundSpec(spec, ctx.tabId);
+    return readHtmlResponse(slug, result, spec.url);
+  }
+
+  function readHtmlResponse(slug, result, url) {
     if (!result || result.success !== true) {
       return { error: fallback(slug, 'booking-public-html-request-failed') };
     }
@@ -177,11 +184,11 @@
     if (!text || text.indexOf('<') === -1) {
       return { error: fallback(slug, 'booking-public-html-missing') };
     }
-    return { result: result, text: text, url: spec.url };
+    return { result: result, text: text, url: url };
   }
 
   function buildSearchPath(args) {
-    return '/searchresults.html' + buildQuery([
+    return SEARCH_ENDPOINT + buildQuery([
       ['ss', args.destination],
       ['checkin', args.checkin],
       ['checkout', args.checkout],
@@ -193,7 +200,7 @@
   }
 
   function buildDestinationSearchPath(args) {
-    return '/searchresults.html' + buildQuery([
+    return SEARCH_ENDPOINT + buildQuery([
       ['ss', args.query],
       ['checkin', ''],
       ['checkout', ''],
@@ -416,11 +423,7 @@
     };
   }
 
-  async function handleSearchProperties(args, ctx) {
-    var slug = 'booking.search_properties';
-    var path = buildSearchPath(args || {});
-    var read = await readHtml(slug, path, ctx);
-    if (read.error) { return read.error; }
+  function projectSearchProperties(read, args, slug) {
     var cache = extractApolloCache(read.text, slug);
     if (cache.error) { return cache.error; }
     var searchData = findSearchData(cache.cache);
@@ -440,11 +443,7 @@
     };
   }
 
-  async function handleSearchDestinations(args, ctx) {
-    var slug = 'booking.search_destinations';
-    var path = buildDestinationSearchPath(args || {});
-    var read = await readHtml(slug, path, ctx);
-    if (read.error) { return read.error; }
+  function projectSearchDestinations(read, args, slug) {
     var cache = extractApolloCache(read.text, slug);
     if (cache.error) { return cache.error; }
     return {
@@ -457,10 +456,7 @@
     };
   }
 
-  async function handleGetProperty(args, ctx) {
-    var slug = 'booking.get_property';
-    var read = await readHtml(slug, buildNamedPropertySearchPath(args || {}), ctx);
-    if (read.error) { return read.error; }
+  function projectProperty(read, args, slug) {
     var cache = extractApolloCache(read.text, slug);
     if (cache.error) { return cache.error; }
     var searchData = findSearchData(cache.cache);
@@ -474,10 +470,7 @@
     };
   }
 
-  async function handleGetPropertyReviews(args, ctx) {
-    var slug = 'booking.get_property_reviews';
-    var read = await readHtml(slug, buildNamedPropertySearchPath(args || {}), ctx);
-    if (read.error) { return read.error; }
+  function projectPropertyReviews(read, args, slug) {
     var cache = extractApolloCache(read.text, slug);
     if (cache.error) { return cache.error; }
     var searchData = findSearchData(cache.cache);
@@ -508,11 +501,33 @@
     };
   }
 
+  function searchDocument(slug, params, buildPath, queryKeys, project) {
+    var entry = handler(params, async function(args, ctx) {
+      var read = await readHtml(slug, buildPath(args || {}), ctx);
+      return read.error || project(read, args, slug);
+    });
+    entry.documentRead = Object.freeze({
+      endpoint: SEARCH_ENDPOINT,
+      accept: HTML_ACCEPT,
+      queryKeys: Object.freeze(queryKeys),
+      bind: function(args) { return BOOKING_ORIGIN + buildPath(args); },
+      decode: function(result, args, url) {
+        var read = readHtmlResponse(slug, result, url);
+        return read.error || project(read, args, slug);
+      }
+    });
+    return entry;
+  }
+
   var handlers = {
-    'booking.search_properties': handler(SEARCH_PARAMS, handleSearchProperties),
-    'booking.search_destinations': handler(DESTINATION_PARAMS, handleSearchDestinations),
-    'booking.get_property': handler(PROPERTY_PARAMS, handleGetProperty),
-    'booking.get_property_reviews': handler(PROPERTY_PARAMS, handleGetPropertyReviews),
+    'booking.search_properties': searchDocument('booking.search_properties', SEARCH_PARAMS, buildSearchPath,
+      SEARCH_QUERY_KEYS.concat('offset'), projectSearchProperties),
+    'booking.search_destinations': searchDocument('booking.search_destinations', DESTINATION_PARAMS, buildDestinationSearchPath,
+      ['ss', 'group_adults', 'no_rooms'], projectSearchDestinations),
+    'booking.get_property': searchDocument('booking.get_property', PROPERTY_PARAMS, buildNamedPropertySearchPath,
+      SEARCH_QUERY_KEYS, projectProperty),
+    'booking.get_property_reviews': searchDocument('booking.get_property_reviews', PROPERTY_PARAMS, buildNamedPropertySearchPath,
+      SEARCH_QUERY_KEYS, projectPropertyReviews),
     'booking.navigate_to_search': handler(NAV_SEARCH_PARAMS, function(args, ctx) {
       return readNavigation('booking.navigate_to_search', buildSearchPath(args || {}), ctx);
     }),

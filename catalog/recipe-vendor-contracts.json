@@ -333,6 +333,11 @@
       "sha256": "7423572f69edfd40710bd7037a149443cd894e144c9d80b7791be9399238000e",
       "reviewedSnapshot": "fetched 2026-12-16",
       "note": "The public spec documents paths, queries and envelopes on api.todoist.com. The same-origin app.todoist.com browser transport and selected-session bearer match pinned OpenTabs 4b17021637d2 and the existing handler. Browser alias behavior remains unverified."
+    },
+    "booking-search-document": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/booking.js",
+      "note": "Pinned to the shipped Booking handler at dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426 and the OpenTabs snapshot at 4b17021637d2cac12b8d84d21c40e765aa7b85e9. vendor/opentabs-snapshot/plugins/booking/src/booking-api.ts and src/tools/{search-properties,search-destinations,get-property,get-property-reviews,schemas}.ts pin the search document and Apollo projections. The shipped handler pins default query encoding, fallback behavior, and result fields."
     }
   },
   "contracts": {
@@ -9708,6 +9713,64 @@
         "per_page": "The shared offset pagination contract applies to this route. https://developer.zendesk.com/api-reference/introduction/pagination/"
       },
       "tenantFamily": "zendesk.com"
+    },
+    "booking.get_property": {
+      "origin": "https://www.booking.com",
+      "method": "GET",
+      "endpoint": "/searchresults.html",
+      "source": "booking-search-document",
+      "queryKeys": [
+        "ss",
+        "checkin",
+        "checkout",
+        "group_adults",
+        "group_children",
+        "no_rooms"
+      ],
+      "responseDecoder": "reviewed-document"
+    },
+    "booking.get_property_reviews": {
+      "origin": "https://www.booking.com",
+      "method": "GET",
+      "endpoint": "/searchresults.html",
+      "source": "booking-search-document",
+      "queryKeys": [
+        "ss",
+        "checkin",
+        "checkout",
+        "group_adults",
+        "group_children",
+        "no_rooms"
+      ],
+      "responseDecoder": "reviewed-document"
+    },
+    "booking.search_destinations": {
+      "origin": "https://www.booking.com",
+      "method": "GET",
+      "endpoint": "/searchresults.html",
+      "source": "booking-search-document",
+      "queryKeys": [
+        "ss",
+        "group_adults",
+        "no_rooms"
+      ],
+      "responseDecoder": "reviewed-document"
+    },
+    "booking.search_properties": {
+      "origin": "https://www.booking.com",
+      "method": "GET",
+      "endpoint": "/searchresults.html",
+      "source": "booking-search-document",
+      "queryKeys": [
+        "ss",
+        "checkin",
+        "checkout",
+        "group_adults",
+        "group_children",
+        "no_rooms",
+        "offset"
+      ],
+      "responseDecoder": "reviewed-document"
     }
   }
 }

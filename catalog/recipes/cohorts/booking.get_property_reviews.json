@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 3,
+  "id": "booking.get_property_reviews",
+  "origin": "https://www.booking.com",
+  "endpoint": "/searchresults.html",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "property_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Property name or partial name to search for"
+      },
+      "city": {
+        "type": "string",
+        "minLength": 1,
+        "description": "City where the property is located"
+      },
+      "checkin": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Check-in date in YYYY-MM-DD format"
+      },
+      "checkout": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Check-out date in YYYY-MM-DD format"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "property_name",
+      "city",
+      "checkin",
+      "checkout"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "text/html"
+    }
+  },
+  "responseDecoder": "reviewed-document"
+}
