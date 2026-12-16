@@ -40,7 +40,7 @@ class VaultTabSourceTest {
         }!!.toList()
         val names = screens.map { it.name }.toSet()
         assertTrue("$names", names.containsAll(listOf("VaultTab.kt", "VaultScreenOps.kt", "VaultCopy.kt", "VaultSurface.kt",
-            "VaultActivity.kt", "PinBoxes.kt", "VaultForms.kt", "VaultCards.kt")))
+            "VaultActivity.kt", "PinBoxes.kt", "VaultForms.kt", "VaultCards.kt", "VaultTransfer.kt")))
         val logging = listOf("Log.", "println", "printStackTrace", "AuditLog")
         for (file in screens) {
             val text = file.readText()
@@ -310,6 +310,102 @@ class VaultTabSourceTest {
         assertEquals("Use PIN", VaultCopy.USE_PIN)
         assertEquals("Your fingerprints changed. Enter your PIN, then turn on fingerprint unlock again.", VaultCopy.BIOMETRIC_CHANGED)
         assertEquals("Enter all 6 digits", VaultCopy.allDigits(VaultLock.LENGTH))
+    }
+
+    /**
+     * The import and export screens (D-06, D-07): pickers for any type, each launched only under a picker hold
+     * (binding answer 8) that a failed launch releases, and each answer dropped once the tab locked.
+     */
+    @Test fun everyPickerOpensUnderAHoldAndTheExportDeletesAFailedDocument() {
+        val transfer = source("shell/VaultTransfer.kt")
+        assertEquals(2, Regex("rememberLauncherForActivityResult\\(ActivityResultContracts\\.OpenDocument\\(\\)\\)").findAll(transfer).count())
+        assertTrue(transfer.contains("databasePicker.launch(arrayOf(\"*/*\"))"))
+        assertTrue(transfer.contains("keyFilePicker.launch(arrayOf(\"*/*\"))"))
+        assertTrue(transfer.contains("rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(\"application/octet-stream\"))"))
+        // Named, so a coroutine's scope.launch( does not count.
+        for (launcher in listOf("databasePicker", "keyFilePicker", "exportPicker")) {
+            val call = "$launcher.launch("
+            assertEquals(call, 1, Regex(Regex.escape(call)).findAll(transfer).count())
+            val at = transfer.indexOf(call)
+            val hold = transfer.lastIndexOf("VaultLock.holdForPicker(SystemClock.elapsedRealtime())", at)
+            assertTrue(call, hold >= 0)
+            // In the same block: no brace closes the hold's block before the launch, and nothing else launches between.
+            var depth = 0
+            for (char in transfer.substring(hold, at)) {
+                if (char == '{') depth++
+                if (char == '}') depth--
+                assertTrue(call, depth >= 0)
+            }
+            val between = transfer.substring(hold, at)
+            assertFalse(call, between.contains(".launch("))
+            assertFalse(call, between.contains("fun "))
+            // A launch that throws gives the hold back.
+            val handler = transfer.substring(at).substringAfter("catch (").substringBefore("}")
+            assertTrue(call, handler.contains("VaultLock.releaseHold()"))
+        }
+        // Every answer gives the hold back first, and is dropped after a lock.
+        assertEquals(3, Regex("\\{ uri ->\\s+VaultLock\\.releaseHold\\(\\)").findAll(transfer).count())
+        assertTrue(transfer.contains("if (uri == null || pending != VaultLock.generation) {"))
+        assertTrue(transfer.contains("if (uri == null || pending != VaultLock.generation) return@rememberLauncherForActivityResult"))
+        assertTrue(transfer.contains("val file = ExportHolder.take(VaultLock.generation)"))
+        // The import's files are read capped and off the main thread.
+        assertTrue(transfer.contains("readCapped(it, max)"))
+        assertTrue(transfer.contains("read(context, file, KdbxHeaderCheck.Limits.MAX_FILE_BYTES)"))
+        assertTrue(transfer.contains("read(context, key, KdbxHeaderCheck.Limits.MAX_KEY_FILE_BYTES)"))
+        assertTrue(transfer.contains("withContext(Dispatchers.IO)"))
+        // The export is written whole or deleted, and its bytes are zeroed either way.
+        val writer = transfer.substringAfter("private object ExportWriter {").substringBefore("\n}\n")
+        assertTrue(writer.contains("context.contentResolver.openOutputStream(uri, \"wt\")"))
+        assertTrue(writer.contains("if (!written) {"))
+        assertTrue(writer.substringAfter("if (!written) {").contains("DocumentsContract.deleteDocument(context.contentResolver, uri)"))
+        assertTrue(writer.substringAfter("} finally {").substringBefore("}").contains("file?.wipe()"))
+    }
+
+    /** Amendment 16: the screen stays on while a database opens, and every way out clears the flag. */
+    @Test fun theScreenStaysOnOnlyWhileTheDatabaseOpens() {
+        val transfer = source("shell/VaultTransfer.kt")
+        val effect = transfer.substringAfter("DisposableEffect(activity, opening) {").substringBefore("\n    }\n")
+        assertTrue(effect.contains("if (opening) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)"))
+        assertTrue(effect.substringAfter("onDispose {").contains("clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)"))
+        val opening = transfer.substringAfter("val opening = ").substringBefore("\n    DisposableEffect")
+        for (stage in listOf("Checking", "NeedsConsent", "Opening", "Reading")) assertTrue(stage, opening.contains("ImportStage.$stage"))
+        // Nowhere else: one add and one clear.
+        assertEquals(2, Regex("FLAG_KEEP_SCREEN_ON").findAll(transfer).count())
+    }
+
+    /**
+     * The export asks for the password first, then the PIN as a counted try and never a fingerprint, then calibrates,
+     * makes the file behind one biometric, and only then opens the save picker. The passphrase is monospace.
+     */
+    @Test fun theExportChecksThePasswordThenThePinThenMakesTheFileBeforeThePicker() {
+        val transfer = source("shell/VaultTransfer.kt")
+        val panel = transfer.substringAfter("internal fun ExportPanel(").substringBefore("\n}\n")
+        assertTrue(panel.contains("Text(passphrase, fontFamily = mono"))
+        for (name in listOf("unlockByBiometric", "FingerprintUnlock", "tabKeyPrompt", "VaultTabKey", "authenticateVault")) {
+            assertFalse(name, panel.contains(name))
+        }
+        val submit = panel.substringAfter("fun submit(typed: String) {").substringBefore("\n    }\n")
+        val short = submit.indexOf("VaultCopy.passwordTooShort(MIN_EXPORT_PASSWORD_LENGTH)")
+        val differ = submit.indexOf("VaultCopy.PASSWORDS_DIFFER")
+        val saveFirst = submit.indexOf("VaultCopy.EXPORT_SAVE_FIRST")
+        val check = submit.indexOf("VaultLock.check(context, chars)")
+        assertTrue(submit, short in 0 until differ && differ < check && saveFirst in 0 until check)
+        assertTrue(submit.contains("PinResult.Ok -> if (alive.get()) exportWith(chosen, started)"))
+        assertEquals(2, Regex("exportWith\\(").findAll(panel).count())
+        val export = panel.substringAfter("fun exportWith(").substringBefore("\n    }\n")
+        val measure = export.indexOf("calibrateIterations(measureOneIteration())")
+        val operate = export.indexOf("ops.operate(VaultCopy.EXPORT_PROMPT")
+        val held = export.indexOf("ExportHolder.hold(made, started)")
+        val launch = export.indexOf("exportPicker.launch(exportFileName(LocalDate.now()))")
+        assertTrue(export, measure in 0 until operate && operate < held && held < launch)
+        assertTrue(export.contains("write = false"))
+        assertTrue(export.contains("op = VaultOps.export(chosen, iterations)"))
+        // The import's Replace asks first, and its choices are checked before anything runs.
+        val preview = transfer.substringAfter("private fun ImportPreview(").substringBefore("\n}\n")
+        val refusal = preview.indexOf("choices.refusal()")
+        assertTrue(refusal in 0 until preview.indexOf("ops.operate(VaultCopy.IMPORT_PROMPT"))
+        assertTrue(preview.contains("if (mode == ImportMode.Replace) confirmReplace = true else runImport()"))
+        assertTrue(preview.contains("write = true"))
     }
 
     private fun source(name: String): String = File(repo(), "$root/$name").readText()

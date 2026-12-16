@@ -151,6 +151,35 @@ class VaultRecoveryTest {
         assertEquals(1, calls)
     }
 
+    @Test fun importExportAndTheNudgeShowOnlyWhileTheKeyStillOpensTheVault() {
+        // Binding answer 6: the new-vault panel points to an earlier export, never to exporting now.
+        assertTrue(com.fullselfbrowsing.phone.shell.VaultCopy.Recovery.PANEL_BODY
+            .contains("then import a .kdbx file you exported earlier"))
+        val tab = source("shell/VaultTab.kt")
+        val unlocked = tab.substringAfter("private fun UnlockedState(").substringBefore("\n}\n")
+        assertTrue(unlocked.contains("val canTransfer = status.recovery != VaultRecovery.Step.OfferNewVault"))
+        // The import and export screens open only behind the guard, and nowhere else.
+        val screens = unlocked.substringAfter("if (canTransfer && transfer != null) {").substringBefore("\n    }\n")
+        assertTrue(screens.contains("Transfer.Import -> ImportPanel("))
+        assertTrue(screens.contains("Transfer.Export -> ExportPanel("))
+        assertEquals(1, Regex("ExportPanel\\(").findAll(tab).count())
+        assertEquals(1, Regex("ImportPanel\\(").findAll(tab).count())
+        // So are the two buttons and the nudge.
+        val buttons = unlocked.substringAfter("if (canTransfer) {").substringBefore("\n    }\n")
+        assertTrue(buttons.contains("Secondary(VaultCopy.IMPORT_KDBX"))
+        assertTrue(buttons.contains("Secondary(VaultCopy.EXPORT_KDBX"))
+        assertEquals(2, Regex("VaultCopy\\.(IMPORT|EXPORT)_KDBX").findAll(unlocked).count())
+        assertTrue(unlocked.contains("val nudge = canTransfer &&"))
+        assertTrue(unlocked.contains("BackupLine(status.backupAt, nudge)"))
+        val line = tab.substringAfter("private fun BackupLine(").substringBefore("\n}\n")
+        assertTrue(line.contains("if (nudge) {"))
+        assertTrue(line.substringAfter("if (nudge) {").contains("VaultCopy.BACKUP_NUDGE_TITLE"))
+        // The recovery panel itself never offers an export.
+        val panel = tab.substringAfter("private fun RecoveryPanel(").substringBefore("\n}\n")
+        assertFalse(panel.contains("EXPORT"))
+        assertFalse(panel.contains("Transfer"))
+    }
+
     @Test fun theStoreWiresTheRecoveryToTheKeystore() {
         val store = source("vault/VaultStore.kt")
         // The first write's cipher replaces an invalidated key, and only for KeyPermanentlyInvalidatedException.

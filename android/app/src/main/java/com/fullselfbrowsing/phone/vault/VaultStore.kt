@@ -229,7 +229,9 @@ internal object VaultStore {
     /**
      * Runs op on the vault thread with the cipher the prompt released, then gives the outcome on the main thread.
      * done always runs: an OutOfMemoryError from opening the file or its KDF is the unreadable outcome, not a
-     * crash of the process and the accessibility service with it.
+     * crash of the process and the accessibility service with it. A run that changed the file counts one change
+     * since the last export, for the backup nudge (FSB's changesSinceExport): VaultSequence answers Done for a
+     * changed database only once the file was written.
      */
     fun <T> run(
         context: Context,
@@ -240,14 +242,44 @@ internal object VaultStore {
     ) {
         val app = context.applicationContext
         executor.execute {
+            var changed = false
+            val counted: (KeePassDatabase) -> OpResult<T> = { db -> op(db).also { changed = it.changed != null } }
             val outcome: Outcome<T> = try {
-                VaultSequence.run(ports(app, authenticated), ready.wrapping, op)
+                VaultSequence.run(ports(app, authenticated), ready.wrapping, counted)
             } catch (_: Exception) {
                 Outcome.Failed(VaultFailure.OpError)
             } catch (_: OutOfMemoryError) {
                 Outcome.Failed(VaultFailure.Unreadable)
             }
+            if (outcome is Outcome.Done && changed) countChange(prefs(app))
             main.post { done(outcome) }
+        }
+    }
+
+    /** One more change since the last export, BACKUP_CHANGES, on the vault thread. A failed count is only a nudge less. */
+    private fun countChange(prefs: SharedPreferences) {
+        try {
+            val changes = prefs.getInt(VaultIndex.BACKUP_CHANGES, 0)
+            if (changes < Int.MAX_VALUE) prefs.edit().putInt(VaultIndex.BACKUP_CHANGES, changes + 1).commit()
+        } catch (_: Exception) {
+            // The vault's change stands; the nudge may come one change later.
+        }
+    }
+
+    /**
+     * Records an export the owner saved as the last backup: BACKUP_AT is at (epoch ms) and BACKUP_CHANGES goes back
+     * to 0, in one commit on the vault thread, so a change counted by a run cannot fall between the two. done runs on
+     * main.
+     */
+    fun recordBackup(context: Context, at: Long, done: (Boolean) -> Unit) {
+        val app = context.applicationContext
+        executor.execute {
+            val saved = try {
+                prefs(app).edit().putLong(VaultIndex.BACKUP_AT, at).putInt(VaultIndex.BACKUP_CHANGES, 0).commit()
+            } catch (_: Exception) {
+                false
+            }
+            main.post { done(saved) }
         }
     }
 
@@ -337,6 +369,14 @@ internal object VaultOps {
     /** Show's value, read only: a login's password or a card's number. */
     fun reveal(id: String): (KeePassDatabase) -> OpResult<Found<String>> = { db ->
         OpResult(Found(VaultEdits.secretOf(db, id)))
+    }
+
+    /**
+     * Export (D-07), read only: the vault as a KeePass file under password at iterations (VaultExport.write). The
+     * vault file is not changed.
+     */
+    fun export(password: String, iterations: Int): (KeePassDatabase) -> OpResult<ExportFile> = { db ->
+        OpResult(VaultExport.write(db, password, iterations))
     }
 
     /** True when the entry was there and is gone; nothing changes for an id the file does not hold. */

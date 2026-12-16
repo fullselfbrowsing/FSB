@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
+import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.fullselfbrowsing.phone.R
+import com.fullselfbrowsing.phone.vault.BackupNudge
 import com.fullselfbrowsing.phone.vault.EditResult
 import com.fullselfbrowsing.phone.vault.EntryDraft
 import com.fullselfbrowsing.phone.vault.IndexEntry
@@ -65,6 +67,7 @@ import com.fullselfbrowsing.phone.vault.VaultStore
 import com.fullselfbrowsing.phone.vault.VaultSwitches
 import com.fullselfbrowsing.phone.vault.VaultTabKey
 import com.fullselfbrowsing.phone.vault.authenticateVault
+import com.fullselfbrowsing.phone.vault.needsBackup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -93,6 +96,8 @@ internal data class VaultStatus(
     val biometric: Boolean = false,
     /** Whether a strong biometric is enrolled and usable now, so the switch can be turned on. */
     val biometricAvailable: Boolean = false,
+    /** Changes to the vault file since the last export (FSB's changesSinceExport), for the backup nudge. */
+    val backupChanges: Int = 0,
 )
 
 /**
@@ -115,8 +120,12 @@ internal fun loadVaultStatus(context: Context): VaultStatus {
         groups = index.groups,
         biometric = VaultLock.biometricOn(context),
         biometricAvailable = VaultTabKey.available(context),
+        backupChanges = runCatching { VaultStore.prefs(context).getInt(VaultIndex.BACKUP_CHANGES, 0) }.getOrDefault(0),
     )
 }
+
+/** The import or export screen, open in place of the Unlocked tab's body. */
+private enum class Transfer { Import, Export }
 
 /** What the Unlocked tab shows below its settings: the list, a form, or the groups screen. */
 private sealed interface EntryMode {
@@ -174,6 +183,14 @@ internal fun VaultTab() {
     var message by remember { mutableStateOf("") }
     val reload: () -> Unit = { version++ }
     val say = { text: String -> message = text }
+    // Above the lock states, so Setup's Import .kdbx survives the unlock that setting up causes. Any lock closes it.
+    var transfer by remember { mutableStateOf<Transfer?>(null) }
+    LaunchedEffect(lock) { if (lock != LockState.Unlocked) transfer = null }
+    // The save picker lives here too, so an answer that comes back after a lock still deletes its document.
+    val exportPicker = rememberExportPicker(say) {
+        transfer = null
+        reload()
+    }
 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(VaultCopy.TITLE, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
@@ -185,9 +202,11 @@ internal fun VaultTab() {
     val current = status
     when (lock) {
         LockState.Checking -> Unit
-        LockState.NotSetUp -> SetupState(current, say, reload)
+        LockState.NotSetUp -> SetupState(current, say, reload) { transfer = Transfer.Import }
         LockState.Locked -> if (current != null) LockedState(current, say, reload)
-        LockState.Unlocked -> if (current != null) UnlockedState(current, ops, say, reload)
+        LockState.Unlocked -> if (current != null) {
+            UnlockedState(current, ops, transfer, { transfer = it }, exportPicker, say, reload)
+        }
     }
 }
 
@@ -245,23 +264,20 @@ private fun PinRow(label: String, value: String, enabled: Boolean, onFull: (Stri
 /**
  * Setup: Enter PIN and Confirm PIN, 6 digits each (amendment 17), then Set Up Vault. Nothing is sent before the
  * button is pressed, and a full Confirm row does not submit. FSB's order: a short Enter row, then a short Confirm
- * row (its digits kept), then a mismatch, which clears Confirm.
+ * row (its digits kept), then a mismatch, which clears Confirm. "Import a KeePass database" sets the same PIN up
+ * the same way, then opens the import screen in the vault it just unlocked. Both arm the backup nudge, as FSB's do.
  */
 @Composable
-private fun SetupState(status: VaultStatus?, say: (String) -> Unit, reload: () -> Unit) {
+private fun SetupState(status: VaultStatus?, say: (String) -> Unit, reload: () -> Unit, onImport: () -> Unit) {
     val context = LocalContext.current
     val length = VaultLock.LENGTH
     var pin by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
-    PinRow(VaultCopy.ENTER_PIN, pin, !working) { pin = it; error = "" }
-    PinRow(VaultCopy.CONFIRM_PIN, confirm, !working) { confirm = it; error = "" }
-    if (error.isNotEmpty()) Text(error, color = dangerHue())
-    Text(VaultCopy.SETUP_HELPER, color = colors.onSurfaceVariant)
-    Text(VaultCopy.SETUP_RECOVER, color = colors.onSurfaceVariant)
-    if (status != null && status.total + status.legacy > 0) Text(VaultCopy.SETUP_EXISTING, color = colors.onSurfaceVariant)
-    Primary(if (working) VaultCopy.CREATING else VaultCopy.SET_UP, enabled = !working) {
+
+    fun setUp(thenImport: Boolean) {
+        if (working) return
         say("")
         when {
             pin.length < length -> error = VaultCopy.allDigits(length)
@@ -278,11 +294,23 @@ private fun SetupState(status: VaultStatus?, say: (String) -> Unit, reload: () -
                 VaultLock.setUp(context, chars) { ok ->
                     working = false
                     say(if (ok) VaultCopy.VAULT_CREATED else VaultCopy.FAILED)
+                    if (ok) BackupNudge.armed = true
+                    if (ok && thenImport && VaultLock.state.value == LockState.Unlocked) onImport()
                     reload()
                 }
             }
         }
     }
+
+    PinRow(VaultCopy.ENTER_PIN, pin, !working) { pin = it; error = "" }
+    PinRow(VaultCopy.CONFIRM_PIN, confirm, !working) { confirm = it; error = "" }
+    if (error.isNotEmpty()) Text(error, color = dangerHue())
+    Text(VaultCopy.SETUP_HELPER, color = colors.onSurfaceVariant)
+    Text(VaultCopy.SETUP_RECOVER, color = colors.onSurfaceVariant)
+    if (status != null && status.total + status.legacy > 0) Text(VaultCopy.SETUP_EXISTING, color = colors.onSurfaceVariant)
+    Primary(if (working) VaultCopy.CREATING else VaultCopy.SET_UP, enabled = !working) { setUp(thenImport = false) }
+    Text(VaultCopy.IMPORT_HEADING, fontWeight = FontWeight.SemiBold)
+    Secondary(VaultCopy.IMPORT_KDBX) { setUp(thenImport = true) }
 }
 
 /**
@@ -535,22 +563,52 @@ private suspend fun awaitPromptGap(activity: ComponentActivity, since: Long) {
 }
 
 /**
- * Unlocked, in FSB's order: the helper, Groups agents can use, Lock Vault, Change PIN, Delete vault, what agents
- * see, the two switches, the backup line, then the new-enrollment panel, the earlier vault's move and the saved
- * entries, or the form or groups screen in their place.
+ * Unlocked, in FSB's order: the helper, Groups agents can use with Import .kdbx and Export .kdbx, Lock Vault, Change
+ * PIN, Delete vault, what agents see, the two switches, the backup nudge and line, then the new-enrollment panel,
+ * the earlier vault's move and the saved entries, or the form or groups screen in their place. An open import or
+ * export screen takes the place of all of it. Import, Export and the nudge need a vault the key still opens: after a
+ * new fingerprint enrollment none of them shows.
  */
 @Composable
-private fun UnlockedState(status: VaultStatus, ops: VaultScreenOps, say: (String) -> Unit, reload: () -> Unit) {
+private fun UnlockedState(
+    status: VaultStatus,
+    ops: VaultScreenOps,
+    transfer: Transfer?,
+    setTransfer: (Transfer?) -> Unit,
+    exportPicker: ActivityResultLauncher<String>,
+    say: (String) -> Unit,
+    reload: () -> Unit,
+) {
     val context = LocalContext.current
     var changing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf<EntryMode>(EntryMode.List) }
+    val canTransfer = status.recovery != VaultRecovery.Step.OfferNewVault
     Text(VaultCopy.UNLOCKED_HELPER, color = colors.onSurfaceVariant)
+    if (canTransfer && transfer != null) {
+        when (transfer) {
+            Transfer.Import -> ImportPanel(status, ops, say, reload) { setTransfer(null) }
+            Transfer.Export -> ExportPanel(ops, exportPicker) { setTransfer(null) }
+        }
+        return
+    }
+    fun open(next: Transfer) {
+        if (ops.busy) return
+        say("")
+        mode = EntryMode.List
+        setTransfer(next)
+    }
     Secondary(VaultCopy.GROUPS) {
         if (!ops.busy) {
             say("")
             mode = EntryMode.Groups
+        }
+    }
+    if (canTransfer) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Secondary(VaultCopy.IMPORT_KDBX, Modifier.weight(1f)) { open(Transfer.Import) }
+            Secondary(VaultCopy.EXPORT_KDBX, Modifier.weight(1f)) { open(Transfer.Export) }
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -598,7 +656,9 @@ private fun UnlockedState(status: VaultStatus, ops: VaultScreenOps, say: (String
         Text(VaultCopy.AGENTS_NEVER)
     }
     AgentSwitches(status.switches, say)
-    BackupLine(status.backupAt)
+    val nudge = canTransfer &&
+        needsBackup(BackupNudge.armed, status.backupAt, status.backupChanges, status.total, System.currentTimeMillis())
+    BackupLine(status.backupAt, nudge) { open(Transfer.Export) }
     RecoveryPanel(status, ops, say, reload)
     LegacyMoveRow(status, ops, reload)
     EntrySection(status, ops, mode, { mode = it }, say, reload)
@@ -777,9 +837,19 @@ private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, change:
     }
 }
 
-/** The last export's date, or that there is none. Read only here; the export writes it. */
+/**
+ * FSB's backup nudge, when nudge says it is due (needsBackup, amendment 14): "Save a backup now" with Export .kdbx.
+ * Then the last export's date, or that there is none. Read only here; the export writes it.
+ */
 @Composable
-private fun BackupLine(backupAt: Long) {
+private fun BackupLine(backupAt: Long, nudge: Boolean, export: () -> Unit) {
+    if (nudge) {
+        Panel(border = orange) {
+            Text(VaultCopy.BACKUP_NUDGE_TITLE, fontWeight = FontWeight.SemiBold)
+            Text(VaultCopy.BACKUP_NUDGE_BODY, color = colors.onSurfaceVariant)
+            Secondary(VaultCopy.EXPORT_KDBX) { export() }
+        }
+    }
     val text = if (backupAt <= 0L) VaultCopy.NO_BACKUP
         else VaultCopy.lastBackup(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(backupAt)))
     Text(text, fontSize = 13.sp, color = colors.onSurfaceVariant)

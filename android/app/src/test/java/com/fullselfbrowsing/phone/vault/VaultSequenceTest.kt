@@ -566,7 +566,8 @@ class VaultSequenceTest {
         assertTrue(contains >= 0)
         assertTrue(contains < commit.indexOf("putString(VaultIndex.KEY"))
         for (name in listOf("vault/VaultController.kt", "shell/VaultActivity.kt", "shell/VaultTab.kt", "shell/VaultScreenOps.kt",
-            "shell/PinBoxes.kt", "shell/VaultCopy.kt", "shell/VaultForms.kt", "shell/VaultCards.kt", "shell/AppIcons.kt")) {
+            "shell/PinBoxes.kt", "shell/VaultCopy.kt", "shell/VaultForms.kt", "shell/VaultCards.kt", "shell/AppIcons.kt",
+            "shell/VaultTransfer.kt", "vault/VaultExport.kt")) {
             val text = source(name)
             for (call in listOf("VaultFile.save(", "commitKeyIfAbsent(", "removeLegacy(", ".remove(")) {
                 assertFalse("$name calls $call", text.contains(call))
@@ -575,6 +576,29 @@ class VaultSequenceTest {
         assertFalse(source("vault/VaultSequence.kt").contains("import android."))
         assertFalse(source("vault/VaultFillCheck.kt").contains("import android."))
         assertFalse(source("vault/VaultMigration.kt").contains("import android."))
+    }
+
+    /**
+     * Amendment 14: a run that changed the file, and only one that ended Done, counts one change since the last
+     * export, on the vault thread; recording an export sets the date and zeroes the count in one commit.
+     */
+    @Test fun aRunThatChangedTheFileCountsOneChangeSinceTheLastExport() {
+        val store = source("vault/VaultStore.kt")
+        val run = store.substringAfter("    fun <T> run(").substringBefore("\n    }\n")
+        assertTrue(run.contains("op(db).also { changed = it.changed != null }"))
+        assertTrue(run.contains("VaultSequence.run(ports(app, authenticated), ready.wrapping, counted)"))
+        assertTrue(run.contains("if (outcome is Outcome.Done && changed) countChange(prefs(app))"))
+        // Counted before done runs, inside the executor.
+        assertTrue(run.indexOf("countChange(") in run.indexOf("executor.execute {") until run.indexOf("main.post { done(outcome) }"))
+        val count = store.substringAfter("private fun countChange(").substringBefore("\n    }\n")
+        assertTrue(count.contains("putInt(VaultIndex.BACKUP_CHANGES, changes + 1).commit()"))
+        val record = store.substringAfter("fun recordBackup(").substringBefore("\n    }\n")
+        assertTrue(record.contains("executor.execute {"))
+        assertTrue(record.contains("putLong(VaultIndex.BACKUP_AT, at).putInt(VaultIndex.BACKUP_CHANGES, 0).commit()"))
+        // The export changes nothing, so it is never counted.
+        val export = store.substringAfter("fun export(").substringBefore("\n    }\n")
+        assertTrue(export, export.contains("OpResult(VaultExport.write(db, password, iterations))"))
+        assertFalse(export.contains("changed"))
     }
 
     private fun source(name: String): String =

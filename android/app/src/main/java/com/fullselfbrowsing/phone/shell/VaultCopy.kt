@@ -90,6 +90,10 @@ internal object VaultCopy {
 
     fun lastBackup(date: String): String = LAST_BACKUP + date
 
+    // The backup nudge (amendment 14).
+    const val BACKUP_NUDGE_TITLE = "Save a backup now"
+    const val BACKUP_NUDGE_BODY = "FSB can't recover a forgotten PIN. Export your vault to a .kdbx file and keep it somewhere safe."
+
     // What agents see, and the owner's two switches.
     const val AGENTS_TITLE = "What agents see"
     const val AGENTS_SUBTITLE = "Over MCP"
@@ -209,6 +213,139 @@ internal object VaultCopy {
 
     fun groupEntries(count: Int): String = "Entries: $count"
 
+    // Import a KeePass database (D-06), in FSB's words from the import modal, with app where FSB says site or website.
+    const val IMPORT_HEADING = "Import a KeePass database"
+    const val IMPORT_KDBX = "Import .kdbx"
+    const val DATABASE_PASSWORD = "Database password"
+    const val KEY_FILE = "Key file (optional)"
+    const val CHOOSE_KEY_FILE = "Choose key file"
+    const val REMOVE_KEY_FILE = "Remove key file"
+    const val KEY_FILE_HELP = "Only if you use one with this database."
+    const val OPEN = "Open"
+    const val IMPORT_IT = "Import"
+    const val CONTINUE = "Continue"
+    const val OPENING = "Opening the database..."
+    const val READING = "Reading the database..."
+    const val IMPORTING = "Importing..."
+    const val IMPORT_PROMPT = "Import into phone vault"
+    const val IMPORT_AGENTS_SEE = "Agents can see the title, app and username of every login you import."
+    const val TOP_LEVEL_MERGE = "Not in a group, here or in your vault"
+    const val SLOW_CANCEL = "Cancel stops waiting. The phone still finishes the work in the background, then discards it."
+    const val MODE_MERGE = "Merge into your vault"
+    const val MODE_MERGE_HELP = "Keeps your entries. Where both hold an entry, FSB keeps the newer copy and the older one in its history."
+    const val MODE_REPLACE = "Replace your vault"
+    const val MODE_REPLACE_HELP = "Deletes the entries in your vault, then brings in the file's."
+    const val REPLACE_TITLE = "Replace vault"
+    const val REPLACE_CONFIRM = "Replace"
+    const val SUGGESTED_APPS = "Apps for entries without one"
+    const val SUGGESTED_HELP = "Tick an app to let FSB fill that entry in it."
+    const val UNTITLED = "Untitled entry"
+
+    /** The over-budget question (binding answer 2): the estimate in whole minutes, rounded up. */
+    fun slowOpen(minutes: Long): String = "Opening this database will take about $minutes minutes on this phone."
+
+    /** FSB's importCounts, without its one-time codes clause: the phone does not keep them. */
+    fun importCounts(logins: Int, cards: Int): String = "Logins: $logins. Cards: $cards."
+
+    fun importOther(count: Int): String = "Other entries, such as notes: $count. FSB keeps them and never fills them."
+
+    fun importExisting(count: Int): String =
+        "Already in your vault: $count. FSB keeps the newer copy of each, and the older one in its history."
+
+    /** FSB's importNoWebsite, in phone words. */
+    fun importNoApp(count: Int): String = "Without an app: $count. FSB fills them once you choose one."
+
+    fun importHidden(count: Int): String =
+        "Hidden from browser extensions in KeePassXC: $count. FSB never lists or fills them."
+
+    fun importBinSkipped(count: Int): String = "In the Recycle Bin: $count. FSB leaves them out."
+
+    /** What agents could use once the import is done, with the groups ticked now (checker W5). */
+    fun usableAfter(logins: Int, cards: Int): String = "After this import, agents can use $logins logins and $cards cards."
+
+    /** FSB's turnsOnBoth, turnsOnLogin and turnsOnCards, with the phone's switch names. */
+    fun turnsOn(logins: Boolean, cards: Boolean): String = when {
+        logins && cards -> "Importing turns on \"$SWITCH_LOGINS\" and \"$SWITCH_CARDS\"."
+        logins -> "Importing turns on \"$SWITCH_LOGINS\"."
+        else -> "Importing turns on \"$SWITCH_CARDS\"."
+    }
+
+    /** One app suggestion: the entry's title, then the app it would fill in. */
+    fun suggestion(title: String, app: String): String = "$title: $app"
+
+    /** Replace's confirm (checker W3), in deleteVaultBody's style; the earlier vault's entries stay to be moved. */
+    fun replaceBody(count: Int, legacy: Boolean): String =
+        "Replace your vault? Entries that will be deleted from this phone: $count." +
+            if (legacy) " Saved entries from the earlier vault stay, ready to move." else ""
+
+    fun importDone(added: Int, updated: Int, unchanged: Int): String =
+        "Import done. Added: $added. Updated: $updated. Unchanged: $unchanged."
+
+    // FSB's open refusals (openErrorCopy), mapped from VaultUnreadable's reasons.
+    const val BAD_KEY = "Wrong password or key file. Databases that need a YubiKey can't be opened in FSB."
+    const val BAD_KEY_FILE = "That key file can't be read."
+    const val NOT_KDBX = "This file is not a KeePass database."
+    const val TWOFISH = "This database uses Twofish encryption, which FSB can't open. In KeePassXC, switch it to AES-256 or " +
+        "ChaCha20, save, and try again."
+    const val UNSUPPORTED = "This database uses settings FSB can't read. In KeePassXC, save it with the default " +
+        "encryption settings, then try again."
+    const val KDF_LIMITS = "This database's key settings need more memory or time than FSB allows. In KeePassXC, lower " +
+        "them under Database Settings, then try again."
+    const val DAMAGED = "This database is damaged, so FSB can't read it."
+    const val TOO_MANY_ITEMS = "This file holds more entries or groups than FSB can import."
+
+    fun kdfLanes(max: Long): String = "This database asks for more threads (Parallelism) than FSB allows. In KeePassXC, " +
+        "set Parallelism to $max or fewer under Database Settings, then try again."
+
+    fun tooLarge(megabytes: Long): String = "This file is too large. FSB imports files up to $megabytes MB."
+
+    /**
+     * FSB's openErrorCopy for a file that did not open: reason is a VaultUnreadable reason, "too_many_items" or
+     * "failed". twofish says the header named Twofish, which the cipher refusal alone does not.
+     */
+    fun openFailure(reason: String?, twofish: Boolean): String = when (reason) {
+        "bad_key" -> BAD_KEY
+        "key_file" -> BAD_KEY_FILE
+        "not_kdbx" -> NOT_KDBX
+        "cipher" -> if (twofish) TWOFISH else UNSUPPORTED
+        "kdf_limits" -> KDF_LIMITS
+        "kdf_lanes" -> kdfLanes(16)
+        "too_large" -> tooLarge(25)
+        "corrupt" -> DAMAGED
+        "too_many_items" -> TOO_MANY_ITEMS
+        "version", "kdf", "argon2_version", "unexpected_header" -> UNSUPPORTED
+        else -> FAILED
+    }
+
+    // Export your vault (D-07), in FSB's words from the export modal.
+    const val EXPORT_KDBX = "Export .kdbx"
+    const val EXPORT_TITLE = "Export your vault"
+    const val EXPORT_INTRO = "Creates a .kdbx file that KeePassXC and other KeePass apps can open. Anyone with the " +
+        "file and its password can read every login and card in it."
+    const val FILE_PASSWORD = "File password"
+    const val USE_GENERATED = "Use a generated password"
+    const val SUGGEST_ANOTHER = "Suggest another"
+    const val TYPE_EXACTLY = "Type it exactly as shown, dashes included."
+    const val WRITE_IT_DOWN = "Write it down or keep it in another password manager. FSB does not keep it and cannot " +
+        "show it again."
+    const val SAVED_IT = "I have saved this password"
+    const val USE_OWN = "Use my own password"
+    const val CONFIRM_PASSWORD = "Confirm password"
+    const val OWN_HELP = "At least 14 characters. Don't reuse your PIN."
+    const val EXPORT_DELETIONS = "Deleted items are not marked as deleted in the file. Merging it into a KeePassXC " +
+        "database adds and updates entries; it never removes any."
+    const val EXPORT_PIN = "Enter your PIN to export"
+    const val EXPORT = "Export"
+    const val EXPORTING = "Exporting..."
+    const val EXPORT_PROMPT = "Export from phone vault"
+    const val EXPORT_SAVE_FIRST = "Save the password first, then tick the box."
+    const val PASSWORDS_DIFFER = "The passwords do not match"
+
+    fun passwordTooShort(count: Int): String = "Use at least $count characters"
+
+    /** FSB's exportDone, without "your downloads": the system picker chose the folder. */
+    fun exportDone(file: String, count: Int): String = "Saved $file. Entries in it: $count."
+
     // The earlier vault's entries, moved here from VaultActivity.
     const val LEGACY_LOST_BODY =
         "A new fingerprint enrollment locked them on this phone, so they cannot be read. They stay where they were."
@@ -231,13 +368,15 @@ internal object VaultCopy {
     const val CANCEL = "Cancel"
 
     /**
-     * After a new fingerprint enrollment (4ct WR-04): the panel and its confirm, moved from VaultActivity unchanged.
+     * After a new fingerprint enrollment (4ct WR-04): the panel and its confirm, moved from VaultActivity. The panel
+     * may point to importing an earlier export (binding answer 6), never to exporting: the locked file cannot be read.
      * Nothing else goes here.
      */
     object Recovery {
         const val PANEL_TITLE =
             "A new fingerprint enrollment locked the vault on this phone. Its saved entries cannot be opened here."
-        const val PANEL_BODY = "Start a new vault to save entries again. The saved entries in the locked vault are deleted."
+        const val PANEL_BODY = "Start a new vault to save entries again, then import a .kdbx file you exported earlier, if " +
+            "you have one. The saved entries in the locked vault are deleted."
         const val START = "Start a new vault"
         const val NEW_VAULT_TITLE = "Start a new vault?"
         const val NEW_VAULT_BODY = "The saved entries in the locked vault will be deleted from this phone. This cannot be undone."
