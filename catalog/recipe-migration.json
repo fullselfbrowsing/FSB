@@ -1101,6 +1101,25 @@
         "dominos.get_product",
         "dominos.search_address"
       ]
+    },
+    {
+      "id": "pandaexpress-reads",
+      "enabled": true,
+      "operations": [
+        "pandaexpress.find_restaurants",
+        "pandaexpress.get_product_modifiers",
+        "pandaexpress.get_restaurant",
+        "pandaexpress.get_restaurant_menu"
+      ]
+    },
+    {
+      "id": "yelp-web-reads",
+      "enabled": true,
+      "operations": [
+        "yelp.autocomplete",
+        "yelp.get_business",
+        "yelp.search_businesses"
+      ]
     }
   ]
 }

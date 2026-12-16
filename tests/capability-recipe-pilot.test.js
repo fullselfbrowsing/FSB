@@ -3550,3 +3550,309 @@ test('Domino’s reviewed GraphQL reads reject forged requests and denied browse
     }
   }
 });
+
+test('Panda Express public GETs keep both restaurant selectors and the existing store and menu projections', async () => {
+  const { compilePandaExpressRestaurantCandidate, compileReadCandidate, sampleReadArguments } = await compiler;
+  const { pandaExpressCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const origin = 'https://www.pandaexpress.com';
+  const trusted = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const lookupSlug = 'pandaexpress.get_restaurant';
+  try {
+    require('../extension/catalog/handlers/pandaexpress.js');
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const { slug, handler, payloads, options } of pandaExpressCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.tier, 'T1a', slug);
+      const compiled = slug === lookupSlug
+        ? await compilePandaExpressRestaurantCandidate(handler) : await compileReadCandidate(slug, handler, options);
+      assert.deepEqual(compiled.recipe, entry.recipe, slug);
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.method, 'GET', slug);
+      assert.equal(consent.sideEffectClass, 'read', slug);
+      const escaped = 'fixture /&é%';
+      const samples = slug === lookupSlug ? [
+        { slug: escaped }, { ext_ref: escaped }, { slug: '', ext_ref: escaped }, { slug: 'preferred-slug', ext_ref: 'ignored-ref' }
+      ] : sampleReadArguments(handler.params, options);
+      for (const args of samples) {
+        for (const payload of payloads) {
+          const { migrated, request } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, payload, origin, { invoke });
+          const url = new URL(request.url);
+          assert.equal(migrated.success, true, slug);
+          assert.equal(request.credentials, 'omit', slug);
+          assert.equal(request.redirect, 'manual', slug);
+          assert.deepEqual(request.headers, { accept: 'application/json' }, slug);
+          assert.equal(migrated.text, undefined, slug);
+          assert.doesNotMatch(JSON.stringify(migrated), /fixture-internal/, slug);
+          if (slug === 'pandaexpress.find_restaurants') {
+            assert.equal(url.searchParams.get('radius'), String(args.radius ?? 10));
+            assert.equal(url.searchParams.get('limit'), String(args.limit ?? 10));
+          } else if (slug === lookupSlug) {
+            const selector = args.slug ? 'byslug' : 'byref';
+            assert.equal(url.pathname, '/restaurants/' + selector + '/' + encodeURIComponent(args.slug || args.ext_ref));
+            assert.equal(migrated.data.restaurant.id, 41);
+          }
+          if (slug === 'pandaexpress.get_restaurant_menu' && payload.categories.length) {
+            assert.deepEqual(migrated.data.categories.map(row => row.product_count), [2, 1]);
+            assert.deepEqual(migrated.data.products.map(row => [row.id, row.category]), [[19, 'Meals'], [20, 'Meals'], [21, 'Other']]);
+            assert.equal(migrated.data.products[0].image_url, 'https://images.example.test/meal.jpg');
+          }
+          if (slug === 'pandaexpress.get_product_modifiers' && payload.optiongroups.length) {
+            assert.deepEqual(migrated.data.groups[0].options.map(row => [row.cost, row.is_default]), [[0, true], [1.5, false], [0, false]]);
+          }
+        }
+      }
+      for (const payload of [{ unexpected: 'fixture-internal' }, { ...payloads[0], success: false, message: 'fixture-internal' }]) {
+        const failed = await replayPair(entry.recipe, entry.legacyHandler.handler, samples[0], payload, origin, { invoke });
+        assert.equal(failed.migrated.success, false, slug);
+        assert.doesNotMatch(JSON.stringify(failed.migrated), /fixture-internal/, slug);
+      }
+      const denied = await replayPair(entry.recipe, entry.legacyHandler.handler, samples[0], {}, origin, { invoke, status: 403 });
+      assert.equal(denied.migrated.success, false, slug);
+      assert.equal(denied.migrated.status, 403, slug);
+      assert.equal(interpretRecipe(entry.recipe, samples[0], { ...trusted, tabOrigin: 'https://example.test' }).success, false, slug);
+      for (const changed of [
+        { endpoint: '/baskets' },
+        { authStrategy: 'same-origin-cookie' },
+        { request: { ...entry.recipe.request, query: { ...entry.recipe.request.query, unexpected: 'fixture' } } },
+        { params: { ...entry.recipe.params, properties: { ...entry.recipe.params.properties, extra: { type: 'string' } } } }
+      ]) {
+        assert.equal(interpretRecipe({ ...entry.recipe, ...changed }, samples[0], trusted).success, false, slug);
+      }
+    }
+    const lookup = catalog.resolve(lookupSlug, origin);
+    assert.equal(interpretRecipe(lookup.recipe, {}, trusted).reason, 'pandaexpress-required-input-missing');
+    for (const args of [{ slug: '..' }, { ext_ref: '.' }]) {
+      assert.equal(interpretRecipe(lookup.recipe, args, trusted).success, false);
+    }
+    const redirect = await replayPair(lookup.recipe, lookup.legacyHandler.handler, { slug: 'fixture' }, {}, origin, {
+      invoke, status: 302, headers: { Location: 'https://example.test/' }
+    });
+    assert.equal(redirect.migrated.success, false);
+    migration.cohorts.find(cohort => cohort.id === 'pandaexpress-reads').enabled = false;
+    for (const { slug } of pandaExpressCohortCases()) assert.equal(catalog.resolve(slug, origin).tier, 'T1a', slug);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Panda Express aborts a bound read when the selected tab moves to another origin', async () => {
+  const recipe = require('../catalog/recipes/cohorts/pandaexpress.get_restaurant.json');
+  require('../extension/catalog/handlers/pandaexpress.js');
+  const bound = interpretRecipe(recipe, { ext_ref: 'fixture' }, { trustedProvenance: 'bundled', tabOrigin: recipe.origin });
+  assert.equal(bound.success, true);
+  const previous = globalThis.chrome;
+  let injections = 0;
+  globalThis.chrome = {
+    tabs: { get: async id => {
+      assert.equal(id, 7);
+      return { id, url: 'https://example.test/' };
+    } },
+    scripting: { executeScript: async () => { injections++; } }
+  };
+  try {
+    const result = await executeBoundSpec(bound.spec, 7);
+    assert.equal(result.code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal(injections, 0);
+  } finally {
+    if (previous === undefined) delete globalThis.chrome;
+    else globalThis.chrome = previous;
+  }
+});
+
+test('packaged Yelp reads preserve public projections and the search offset', async () => {
+  const { compileYelpReadCandidate } = await compiler;
+  const handlers = require('../catalog/handlers/yelp.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const origin = 'https://www.yelp.com';
+  const previous = globalThis.FsbRecipeIndex;
+  const page = props => '<script>window.yelp = window.yelp || {}; window.yelp.react_root_props = '
+    + JSON.stringify({ legacyProps: props, unrelated: 'unreturned' }) + '; window.yelp.ready = true;</script>';
+  const html = { 'Content-Type': 'text/html' };
+  const searchPage = (start, name) => page({
+    searchAppProps: { searchPageProps: {
+      mainContentComponentsListProps: {
+        notice: { type: 'notice' },
+        result: { bizId: 'fixture-' + start, searchResultBusiness: {
+          name, businessUrl: '/biz/fixture-' + start + '?ref=search', rating: 4.5, priceRange: '$$',
+          categories: [{ title: 'Pizza' }, {}], unprojected: 'unreturned'
+        } }
+      },
+      searchContext: { totalResults: 18, startResult: start, resultsPerPage: 10 }
+    } }
+  });
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const origins = { trustedProvenance: 'bundled', tabOrigin: origin };
+    for (const [id, handler] of Object.entries(handlers)) {
+      const resolved = catalog.resolve(id, origin);
+      assert.equal(resolved.tier, 'T1b', id);
+      assert.equal(resolved.legacyHandler.handler, handler);
+      assert.deepEqual((await compileYelpReadCandidate(id, handler)).recipe, resolved.recipe);
+      const args = id === 'yelp.get_business' ? { alias: 'fixture' }
+        : id === 'yelp.autocomplete' ? { prefix: 'fixture', location: '' } : { query: '', location: '' };
+      for (const invalid of [
+        { ...resolved.recipe, endpoint: '/account' },
+        { ...resolved.recipe, request: { ...resolved.recipe.request, query: { url: 'unreviewed' } } },
+        { ...resolved.recipe, request: { ...resolved.recipe.request, header: { Accept: 'text/plain' } } }
+      ]) {
+        assert.equal(interpretRecipe(invalid, args, origins).success, false);
+      }
+      assert.equal(interpretRecipe(resolved.recipe, args, { ...origins, tabOrigin: 'https://m.yelp.com' }).success, false);
+      assert.equal(interpretRecipe(resolved.recipe, args, { ...origins, trustedProvenance: 'learned' }).success, false);
+      const malformed = await replayPair(resolved.recipe, handler, args, null, origin, {
+        body: '<html>Vendor challenge</html>', headers: html
+      });
+      assert.equal(malformed.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING', id);
+      assert.equal(malformed.migrated.text, undefined);
+    }
+
+    const replay = async (id, args, payload, http) => {
+      const entry = catalog.resolve(id, origin);
+      const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, payload, origin, {
+        ...http, invoke
+      });
+      assert.equal(migrated.tier, 'T1b');
+      assert.equal(request.credentials, 'include');
+      assert.equal(request.redirect, 'manual');
+      assert.equal(request.body, undefined);
+      assert.equal(JSON.stringify(migrated).includes('unreturned'), false);
+      return { request, data: migrated.data };
+    };
+    const suggestId = 'yelp.autocomplete';
+    const suggest = await replay(suggestId, { prefix: "café & chef's", location: '' }, { response: [
+      { suggestions: [{ title: 'Coffee shop', type: 'business', thumbnail: '/fixture.png', other: 'unreturned' }] },
+      {},
+      { suggestions: [null] }
+    ] });
+    assert.equal(new URL(suggest.request.url).searchParams.get('prefix'), "café & chef's");
+    assert.equal(new URL(suggest.request.url).searchParams.has('loc'), false);
+    assert.deepEqual(suggest.data.suggestions, [
+      { query: '', title: 'Coffee shop', subtitle: '', type: 'business', redirect_url: '', thumbnail: '/fixture.png' },
+      { query: '', title: '', subtitle: '', type: '', redirect_url: '', thumbnail: '' }
+    ]);
+    assert.deepEqual((await replay(suggestId, { prefix: 'fixture', location: 'Test City' }, {})).data, { suggestions: [] });
+
+    const businessId = 'yelp.get_business';
+    const businessArgs = { alias: 'fixture-café' };
+    const business = await replay(businessId, businessArgs, null, {
+      headers: html, body: page({
+        bizDetailsProps: { bizDetailsPageProps: { businessName: 'Fixture café' }, bizDetailsMetaProps: { businessId: 'biz-1' } }
+      })
+    });
+    assert.equal(new URL(business.request.url).pathname, '/biz/fixture-caf%C3%A9');
+    assert.deepEqual(business.data, { business: { id: 'biz-1', name: 'Fixture café', url: '/biz/fixture-café' } });
+    const businessEntry = catalog.resolve(businessId, origin);
+    for (const alias of ['.', '..', 'fixture/biz', 'fixture%2Fbiz']) {
+      assert.equal(interpretRecipe(businessEntry.recipe, { alias }, origins).success, false);
+    }
+
+    const searchId = 'yelp.search_businesses';
+    const first = await replay(searchId, { query: 'pizza & salads', location: '', price: '', open_now: false }, null, {
+      body: searchPage(0, 'First fixture'), headers: html
+    });
+    assert.deepEqual(Object.fromEntries(new URL(first.request.url).searchParams), { find_desc: 'pizza & salads' });
+    assert.deepEqual(first.data, {
+      businesses: [{ id: 'fixture-0', alias: 'fixture-0', name: 'First fixture', url: '/biz/fixture-0?ref=search',
+        rating: 4.5, review_count: 0, phone: '', price_range: '$$', categories: ['Pizza'], neighborhoods: [],
+        address: '', is_ad: false, ranking: null }],
+      total_results: 18, start: 0, results_per_page: 10
+    });
+    const second = await replay(searchId, {
+      query: 'pizza & salads', location: 'Test City', start: first.data.start + first.data.results_per_page,
+      price: '1,2', open_now: true, sort_by: 'rating'
+    }, null, { body: searchPage(10, 'Second fixture'), headers: html });
+    assert.deepEqual(Object.fromEntries(new URL(second.request.url).searchParams), {
+      find_desc: 'pizza & salads', find_loc: 'Test City', start: '10', attrs: 'RestaurantsPriceRange2.1,2',
+      sortby: 'rating', open_now: 'true'
+    });
+    assert.equal(second.data.start, 10);
+    assert.equal(second.data.businesses[0].name, 'Second fixture');
+    const searchRecipe = catalog.resolve(searchId, origin).recipe;
+    const oversized = await replayPair(searchRecipe, handlers[searchId], { query: 'fixture', location: '' }, null, origin, {
+      body: ' '.repeat(256 * 1024) + searchPage(0, 'Too large'), headers: html
+    });
+    assert.equal(classifyRecipeBroken(oversized.migrated, searchRecipe).code, 'RECIPE_RESPONSE_TOO_LARGE');
+    assert.equal(oversized.migrated.text, undefined);
+
+    const suggestEntry = catalog.resolve(suggestId, origin);
+    const limited = await replayPair(suggestEntry.recipe, handlers[suggestId], { prefix: 'fixture', location: '' },
+      { error: 'Fixture rate limit', other: 'unreturned' }, origin, { status: 429, headers: { 'Retry-After': '2' } });
+    assert.equal(classifyRecipeBroken(limited.migrated, suggestEntry.recipe).retryAfterMs, 2000);
+    assert.equal(limited.migrated.data, undefined);
+    assert.equal(limited.migrated.text, undefined);
+
+    migration.cohorts.find(cohort => cohort.id === 'yelp-web-reads').enabled = false;
+    for (const [id, handler] of Object.entries(handlers)) {
+      const rolledBack = catalog.resolve(id, origin);
+      assert.equal(rolledBack.tier, 'T1a', id);
+      assert.equal(rolledBack.handler, handler);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Yelp recipes require consent and the selected Yelp tab before dispatch', async () => {
+  await compiler;
+  require('../catalog/handlers/yelp.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const saved = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex,
+    FsbConsentPolicyStore: globalThis.FsbConsentPolicyStore,
+    chrome: globalThis.chrome
+  };
+  const id = 'yelp.autocomplete';
+  const origin = 'https://www.yelp.com';
+  const args = { prefix: 'fixture', location: 'Test City' };
+  let tabChecks = 0;
+  let injections = 0;
+  try {
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    catalog.seedHeadHandlers();
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}),
+      getConsentForOrigin: (_envelope, candidate) => {
+        assert.equal(candidate, origin);
+        return { mode: 'off' };
+      }
+    };
+    globalThis.chrome = {
+      tabs: { get: async id => {
+        assert.equal(id, 7);
+        tabChecks++;
+        return { id, url: 'https://different.example/' };
+      } },
+      scripting: { executeScript: async () => { injections++; } }
+    };
+    const entry = catalog.resolve(id, origin);
+    const consent = await FsbConsentGate.evaluate({ slug: id, origin, entry });
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal(consent.method, 'GET');
+    assert.equal((await invoke(id, args, { origin, tabId: 7 })).code, 'RECIPE_CONSENT_REQUIRED');
+    assert.equal(tabChecks, 0);
+    const bound = interpretRecipe(entry.recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+    assert.equal(bound.success, true);
+    assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal(tabChecks, 1);
+    assert.equal(injections, 0);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});

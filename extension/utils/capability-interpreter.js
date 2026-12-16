@@ -737,25 +737,47 @@
       if ((request.orchestra || starbucksOrchestra) && (!global.FsbStarbucksOrchestra || !global.FsbStarbucksOrchestra.matches(recipe))) {
         throw new Error('invalid-starbucks-orchestra-read');
       }
-      var reviewedDecoder = starbucksOrchestra || ['redfin-stingray', 'starbucks-html', 'starbucks-json'].includes(recipe.responseDecoder);
+      var yelpRead = recipe.responseDecoder === 'yelp-read';
+      var pandaOlo = recipe.responseDecoder === 'pandaexpress-olo';
+      var reviewedDecoder = starbucksOrchestra || yelpRead || pandaOlo
+        || ['redfin-stingray', 'starbucks-html', 'starbucks-json'].includes(recipe.responseDecoder);
       if (reviewedDecoder) {
         var redfin = recipe.responseDecoder === 'redfin-stingray';
         var starbucksHtml = recipe.responseDecoder === 'starbucks-html';
-        var reviewedHandlers = redfin ? global.FsbHandlerRedfin : global.FsbHandlerStarbucks;
+        var reviewedHandlers = redfin ? global.FsbHandlerRedfin
+          : yelpRead ? global.FsbHandlerYelp
+          : pandaOlo ? global.FsbHandlerPandaexpress : global.FsbHandlerStarbucks;
         var reviewedHandler = reviewedHandlers && owns(reviewedHandlers, recipe.id) && reviewedHandlers[recipe.id];
         var reviewedContract = reviewedHandler && reviewedHandler.responseContract;
         if (!reviewedContract || reviewedHandler.origin !== origin || reviewedHandler.sideEffectClass !== 'read'
             || reviewedContract.kind !== recipe.responseDecoder || recipe.endpoint !== reviewedContract.endpoint
             || (redfin ? request.csrf !== 'redfin-cookie' : request.csrf !== undefined)
             || opts.tabOrigin !== origin || recipe.tenantFamily || recipe.method !== (starbucksOrchestra ? 'POST' : 'GET')
-            || recipe.authStrategy !== 'same-origin-cookie' || !request.header
+            || recipe.authStrategy !== (pandaOlo ? 'none' : 'same-origin-cookie') || !request.header
             || Object.keys(request.header).length !== (starbucksOrchestra ? 2 : 1)
-            || request.header.Accept !== (starbucksHtml ? 'text/html,application/json' : 'application/json')
+            || request.header.Accept !== (yelpRead ? reviewedContract.accept
+              : starbucksHtml ? 'text/html,application/json' : 'application/json')
             || (starbucksHtml && (Object.keys(properties).length || Object.keys(request.query || {}).length))
             || Object.keys(request).some(function(key) {
               return !['query', 'header', 'csrf', 'omitEmptyQuery', 'orchestra'].includes(key);
             })) {
           throw new Error('invalid-reviewed-response-decoder');
+        }
+        if (yelpRead && (recipe.sessionContext || recipe.dashboardRead || recipe.emptyAsMissing
+            || Object.keys(request).length !== 2
+            || JSON.stringify(request.query) !== JSON.stringify(reviewedContract.query)
+            || JSON.stringify(recipe.params) !== JSON.stringify(reviewedHandler.params))) {
+          throw new Error('invalid-yelp-read-request');
+        }
+        if (pandaOlo && (recipe.sessionContext || recipe.dashboardRead
+            || JSON.stringify(recipe.emptyAsMissing) !== JSON.stringify(reviewedContract.emptyAsMissing)
+            || JSON.stringify(recipe.params) !== JSON.stringify(reviewedHandler.params)
+            || !request.query || Object.keys(request).length !== 2
+            || Object.keys(request.query).length !== Object.keys(reviewedContract.query).length
+            || Object.keys(reviewedContract.query).some(function (key) {
+              return request.query[key] !== reviewedContract.query[key];
+            }))) {
+          throw new Error('invalid-pandaexpress-olo-request');
         }
       }
       if (request.lucidHost || (recipe.sessionContext && recipe.sessionContext.startsWith('lucid-'))
@@ -810,6 +832,14 @@
       }
       var endpoint = request.confluenceRoute ? confluenceEndpoint(recipe, args, request) : recipe.endpoint;
       var budget = v3Budget();
+      if (pandaOlo && reviewedContract.alternateEndpoint && !args.slug) {
+        if (!args.ext_ref) {
+          return createRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
+            slug: recipe.id, reason: 'pandaexpress-required-input-missing', fellBackToDom: true
+          });
+        }
+        endpoint = reviewedContract.alternateEndpoint;
+      }
       var pathLength = endpoint.length;
       var path = endpoint.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, function(match, name) {
         if (recipe.sessionContext && name === 'context_id') { return contextId || '0'; }
@@ -818,6 +848,9 @@
         }
         var value = String(args[name]);
         if (request.storageRead && /[\\/]|%[a-f0-9]{2}/i.test(value)) { throw new Error('invalid-storage-read-id'); }
+        if (yelpRead && name === 'alias' && /[\\/]|%[a-f0-9]{2}/i.test(value)) {
+          throw new Error('invalid-yelp-business-alias');
+        }
         var bound = encodeURIComponent(value);
         if (name === request.npmPackageName) {
           if (!/^(?:@[^/]+\/)?[^/]+$/.test(value)) { throw new Error('invalid-npm-package-name'); }
@@ -844,7 +877,7 @@
       if (request.lucidHost && queryInput.userId === '{{context_id}}') {
         queryInput = Object.assign({}, queryInput, { userId: contextId || '0' });
       }
-      var query = bindV3Json(queryInput, budget, bindings, 0);
+      var query = yelpRead ? {} : bindV3Json(queryInput, budget, bindings, 0);
       var queryPairs = [];
       for (var name of Object.keys(query)) {
         var value = query[name];
@@ -881,7 +914,8 @@
         }
         queryPairs.push(encodeURIComponent(name) + '=' + encodeURIComponent(String(value)));
       }
-      var requestUrl = url.href + (queryPairs.length ? '?' + queryPairs.join('&') : '');
+      var requestUrl = yelpRead ? new URL(url.href + reviewedContract.bindQuery(args)).href
+        : url.href + (queryPairs.length ? '?' + queryPairs.join('&') : '');
       if (requestUrl.length > 16384) { throw new Error('request-url-size'); }
 
       var payload = null;

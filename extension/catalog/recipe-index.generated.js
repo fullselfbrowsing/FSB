@@ -15543,6 +15543,149 @@
     },
     {
       "schemaVersion": 3,
+      "id": "pandaexpress.find_restaurants",
+      "origin": "https://www.pandaexpress.com",
+      "endpoint": "/restaurants/near",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "description": "Latitude coordinate of the search center"
+          },
+          "longitude": {
+            "type": "number",
+            "description": "Longitude coordinate of the search center"
+          },
+          "radius": {
+            "type": "number",
+            "description": "Search radius in miles (default 10)",
+            "default": 10
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Maximum number of results (default 10)",
+            "default": 10
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      },
+      "request": {
+        "query": {
+          "lat": "{{latitude}}",
+          "long": "{{longitude}}",
+          "radius": "{{radius}}",
+          "limit": "{{limit}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "pandaexpress-olo"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pandaexpress.get_product_modifiers",
+      "origin": "https://www.pandaexpress.com",
+      "endpoint": "/products/{{product_id}}/modifiers",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Product ID from get_restaurant_menu"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "product_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "pandaexpress-olo"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pandaexpress.get_restaurant_menu",
+      "origin": "https://www.pandaexpress.com",
+      "endpoint": "/restaurants/{{restaurant_id}}/menu",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "restaurant_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Restaurant ID (from find_restaurants)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "restaurant_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "pandaexpress-olo"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pandaexpress.get_restaurant",
+      "origin": "https://www.pandaexpress.com",
+      "endpoint": "/restaurants/byslug/{{slug}}",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Restaurant URL slug (e.g., \"fillmore-geary-px\")"
+          },
+          "ext_ref": {
+            "type": "string",
+            "description": "External reference number (e.g., \"4226\")"
+          }
+        },
+        "additionalProperties": false
+      },
+      "emptyAsMissing": [
+        "slug",
+        "ext_ref"
+      ],
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "pandaexpress-olo"
+    },
+    {
+      "schemaVersion": 3,
       "id": "pinterest.get_board_pins",
       "origin": "https://www.pinterest.com",
       "endpoint": "/resource/BoardFeedResource/get/",
@@ -24563,6 +24706,135 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.search) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "yelp.autocomplete",
+      "origin": "https://www.yelp.com",
+      "endpoint": "/search_suggest/v2/prefetch",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search text prefix"
+          },
+          "location": {
+            "type": "string",
+            "description": "Location context for suggestions"
+          }
+        },
+        "required": [
+          "prefix",
+          "location"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "prefix": "{{prefix}}",
+          "loc": "{{location}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "yelp-read"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "yelp.get_business",
+      "origin": "https://www.yelp.com",
+      "endpoint": "/biz/{{alias}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Business URL alias from /biz/{alias}"
+          }
+        },
+        "required": [
+          "alias"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "yelp-read"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "yelp.search_businesses",
+      "origin": "https://www.yelp.com",
+      "endpoint": "/search",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search keywords"
+          },
+          "location": {
+            "type": "string",
+            "description": "Location to search near"
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Result offset for pagination"
+          },
+          "sort_by": {
+            "type": "string",
+            "enum": [
+              "recommended",
+              "rating",
+              "review_count"
+            ],
+            "description": "Sort order"
+          },
+          "price": {
+            "type": "string",
+            "description": "Comma-separated Yelp price levels, e.g. 1,2"
+          },
+          "open_now": {
+            "type": "boolean",
+            "description": "Filter to currently open businesses"
+          }
+        },
+        "required": [
+          "query",
+          "location"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "find_desc": "{{query}}",
+          "find_loc": "{{location}}",
+          "start": "{{start?}}",
+          "sortby": "{{sort_by?}}",
+          "attrs": "{{price?}}",
+          "open_now": "{{open_now?}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "yelp-read"
     },
     {
       "schemaVersion": 3,
@@ -130516,6 +130788,25 @@
           "dominos.get_menu_categories",
           "dominos.get_product",
           "dominos.search_address"
+        ]
+      },
+      {
+        "id": "pandaexpress-reads",
+        "enabled": true,
+        "operations": [
+          "pandaexpress.find_restaurants",
+          "pandaexpress.get_product_modifiers",
+          "pandaexpress.get_restaurant",
+          "pandaexpress.get_restaurant_menu"
+        ]
+      },
+      {
+        "id": "yelp-web-reads",
+        "enabled": true,
+        "operations": [
+          "yelp.autocomplete",
+          "yelp.get_business",
+          "yelp.search_businesses"
         ]
       }
     ]

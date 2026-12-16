@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "pandaexpress.get_restaurant",
+  "origin": "https://www.pandaexpress.com",
+  "endpoint": "/restaurants/byslug/{{slug}}",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "slug": {
+        "type": "string",
+        "description": "Restaurant URL slug (e.g., \"fillmore-geary-px\")"
+      },
+      "ext_ref": {
+        "type": "string",
+        "description": "External reference number (e.g., \"4226\")"
+      }
+    },
+    "additionalProperties": false
+  },
+  "emptyAsMissing": [
+    "slug",
+    "ext_ref"
+  ],
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "responseDecoder": "pandaexpress-olo"
+}

@@ -58,6 +58,9 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const lucidRead = reviewedException && slug.startsWith('lucid.') && recipe.origin === 'https://lucid.app'
       && recipe.method === 'GET' && recipe.authStrategy === 'same-origin-cookie'
       && ['users.lucid.app', 'documents.lucid.app', 'userdocslist.lucid.app'].includes(lucidHost);
+    const yelpRead = recipe.responseDecoder === 'yelp-read' && reviewedException
+      && evidence.path === 'catalog/handlers/yelp.js' && slug.startsWith('yelp.') && recipe.origin === 'https://www.yelp.com'
+      && recipe.authStrategy === 'same-origin-cookie';
     const instacartRead = slug.startsWith('instacart.') && recipe.origin === 'https://www.instacart.com'
       && evidence.path === 'catalog/handlers/instacart.js' && recipe.endpoint === '/graphql'
       && isDeepStrictEqual(recipe.request?.header, {
@@ -81,12 +84,21 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const decoderAccept = storefrontRead ? contract.accept : atlasProfile ? 'text/html,application/xhtml+xml'
       : recipe.responseDecoder === 'lucid-role' && lucidRead && slug === 'lucid.get_document_role'
         ? 'text/html,application/json,text/plain,*/*'
-      : ['facebook-marketplace-html', 'hackernews-html'].includes(recipe.responseDecoder) ? 'text/html'
+      : ['facebook-marketplace-html', 'hackernews-html'].includes(recipe.responseDecoder)
+        || (yelpRead && slug !== 'yelp.autocomplete') ? 'text/html'
       : recipe.responseDecoder === 'starbucks-html' ? 'text/html,application/json' : 'application/json';
     const orchestraRead = reviewedException && recipe.responseDecoder === 'starbucks-orchestra'
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'
       && recipe.method === 'POST' && recipe.endpoint === '/apiproxy/v1/orchestra/' + contract.orchestra?.operationId;
     const pinterestRead = recipe.responseDecoder === 'pinterest-resource';
+    const pandaOlo = recipe.responseDecoder === 'pandaexpress-olo';
+    if (pandaOlo && (!slug.startsWith('pandaexpress.') || evidence.path !== 'catalog/handlers/pandaexpress.js'
+      || recipe.origin !== 'https://www.pandaexpress.com' || recipe.authStrategy !== 'none'
+      || recipe.authStrategy !== contract.authStrategy || recipe.tenantFamily || recipe.sessionContext
+      || !isDeepStrictEqual(recipe.emptyAsMissing, contract.emptyAsMissing)
+      || contract.alternateEndpoint !== (slug === 'pandaexpress.get_restaurant' ? '/restaurants/byref/{{ext_ref}}' : undefined))) {
+      failures.push(slug + ': read differs from the reviewed Panda Express transport');
+    }
     const dominosRead = reviewedException && recipe.responseDecoder === 'dominos-graphql'
       && evidence.path === 'catalog/handlers/dominos.js' && slug.startsWith('dominos.')
       && recipe.origin === 'https://www.dominos.com' && recipe.endpoint === '/api/web-bff/graphql'
@@ -101,6 +113,7 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     }
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
       && (!reviewedException || (recipe.responseDecoder === 'storefront-get' && !storefrontRead)
+        || (recipe.responseDecoder === 'yelp-read' && !yelpRead)
         || (recipe.method !== 'GET' && !orchestraRead && !dominosRead)
         || (pinterestRead
           ? recipe.origin !== 'https://www.pinterest.com' || !recipe.request?.pinterestResource
