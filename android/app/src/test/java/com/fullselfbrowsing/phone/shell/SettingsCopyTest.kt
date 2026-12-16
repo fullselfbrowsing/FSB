@@ -252,15 +252,17 @@ class SettingsCopyTest {
         assertTrue(tab.contains("private fun ConnectionRow(label: String, value: String, monospace: Boolean)"))
         val row = tab.substringAfter("private fun ConnectionRow(").substringBefore("\n}\n")
         assertTrue(row.contains("fontFamily = if (monospace) mono else null"))
+        // Review B-WR-05: each call is cut at its own closing parenthesis, so its monospace argument is inside it.
         for (label in listOf("LISTED_AS", "ADDRESS")) {
-            val call = tab.substringAfter("ConnectionRow(SettingsCopy.$label,").substringBefore("\n")
-            assertTrue(label, call.contains("monospace = true"))
+            val call = call(tab, "ConnectionRow(SettingsCopy.$label,")
+            assertTrue(call, call.endsWith(", monospace = true)"))
         }
         for (label in listOf("PAIRED_OVER", "BINDING_EXPIRES")) {
-            val call = tab.substringAfter("ConnectionRow(SettingsCopy.$label,").substringBefore("monospace")
-            assertTrue(label, tab.contains("ConnectionRow(SettingsCopy.$label,"))
-            assertFalse(label, call.contains("monospace = true"))
+            val call = call(tab, "ConnectionRow(SettingsCopy.$label,")
+            assertTrue(call, call.endsWith(", monospace = false)"))
+            assertFalse(call, call.contains("monospace = true"))
         }
+        assertEquals(4, Regex(Regex.escape("ConnectionRow(SettingsCopy.")).findAll(tab).count())
         // Unpair runs on the main thread; the other three off it, each called once.
         assertTrue(tab.contains("SettingsActions.unpair(context)"))
         // Review B-WR-03: Unpair is offered once the binding's record is read, so its confirm always has the name,
@@ -312,6 +314,26 @@ class SettingsCopyTest {
     }
 
     private val shell = "android/app/src/main/java/com/fullselfbrowsing/phone/shell"
+
+    /**
+     * The one call that starts with [start], from its name to its own closing parenthesis, with the parentheses
+     * inside it matched, so an argument on a later line is part of it.
+     */
+    private fun call(source: String, start: String): String {
+        val at = source.indexOf(start)
+        assertTrue(start, at >= 0)
+        assertEquals(start, -1, source.indexOf(start, at + 1))
+        val open = source.indexOf('(', at)
+        var depth = 0
+        var end = open
+        while (end < source.length) {
+            if (source[end] == '(') depth++
+            if (source[end] == ')' && --depth == 0) break
+            end++
+        }
+        assertTrue("$start is closed", end < source.length)
+        return source.substring(at, end + 1)
+    }
 
     /** The ranges of the brace blocks that each [opener], which ends in `{`, starts, as LicencesTest finds them. */
     private fun blocks(source: String, opener: String): List<IntRange> {
