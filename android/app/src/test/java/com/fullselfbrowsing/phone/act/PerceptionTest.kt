@@ -35,7 +35,9 @@ class PerceptionTest {
         assertFalse(dom.text.contains("482913"))
         assertTrue(dom.text, dom.text.contains("\"elementId\":\"e1\",\"type\":\"textbox\""))
         assertTrue(dom.text, dom.text.contains("\"implicitRole\":\"button\""))
-        assertFalse(dom.text.contains("\"implicitRole\":\"text\",\"selectors\":[]},{\"elementId\":\"secret\""))
+        // Every element is named by a ref the agent can act on, and the password never leaves the phone.
+        assertEquals(dom.elementCount, Regex("\"elementId\":\"e\\d+\"").findAll(dom.text).count())
+        assertFalse(dom.text.contains("s3cret-views"))
         val uncapped = perception.handle("""{"id":"2","type":"mcp:get-dom","payload":{}}""")
         assertEquals(2000, uncapped.cap)
         assertFalse(perception.projector.logSink.contains("s3cret-views"))
@@ -95,6 +97,34 @@ class PerceptionTest {
         perception.recorder.record("com.example.messaging", "sent", "see you at 7")
         assertFalse(perception.recorder.logSink.contains("see you at 7"))
         assertFalse(perception.recorder.logSink.contains("s3cret-views"))
+    }
+
+    @Test
+    fun aRowIsReadByItsTextAndAMergedRowByItsSwitch() {
+        val title = UiNode(windowId = 1, className = "android.widget.TextView", text = "Wi-Fi calling", index = 0)
+        val summary = UiNode(windowId = 1, className = "android.widget.TextView", text = "Use Wi-Fi when mobile is weak", index = 1)
+        val toggle = UiNode(windowId = 1, className = "android.widget.Switch", checkable = true, checked = true, index = 2)
+        val row = UiNode(
+            windowId = 1, className = "android.widget.LinearLayout", clickable = true,
+            bounds = com.fullselfbrowsing.phone.project.Bounds(0, 400, 1080, 600), children = listOf(title, summary, toggle),
+        )
+        val root = UiNode(
+            windowId = 1, className = "android.widget.FrameLayout", packageName = "com.android.settings",
+            bounds = com.fullselfbrowsing.phone.project.Bounds(0, 0, 1080, 2340), children = listOf(row),
+        )
+        val refs = RefTable()
+        val perception = Perception(
+            supervisor = SafetySupervisor(),
+            projector = Projector(refs),
+            refs = refs,
+            fixture = Fixture(listOf(root), "com.android.settings", "Settings", ".SubSettings", windowId = 1),
+        )
+        val read = perception.handle(frame("mcp:read-page", "read_page", "{}"))
+        val ref = Regex("`(e\\d+): switch \"Wi-Fi calling, Use Wi-Fi when mobile is weak\" \\[checked]`").find(read.text)!!.groupValues[1]
+        val text = perception.handle(frame("mcp:execute-action", "getText", """{"ref":"$ref"}"""))
+        assertEquals("<<untrusted-content>>Wi-Fi calling, Use Wi-Fi when mobile is weak<</untrusted-content>>", text.text)
+        val checked = perception.handle(frame("mcp:execute-action", "getAttribute", """{"ref":"$ref","attribute":"checked"}"""))
+        assertEquals("<<untrusted-content>>true<</untrusted-content>>", checked.text)
     }
 
     private fun perception(): Perception {

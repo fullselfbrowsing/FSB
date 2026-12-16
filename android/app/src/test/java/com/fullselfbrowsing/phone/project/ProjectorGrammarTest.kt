@@ -17,12 +17,12 @@ class ProjectorGrammarTest {
         bounds = Bounds(40, top, 900, top + 60),
     )
 
-    private fun screen(vararg children: UiNode, window: Int = 1, type: Int = 1) = UiNode(
+    private fun screen(vararg children: UiNode, window: Int = 1, type: Int = 1, pkg: String = "com.android.settings") = UiNode(
         windowId = window,
         windowType = type,
         className = "android.widget.FrameLayout",
         bounds = Bounds(0, 0, 1080, 2340),
-        packageName = "com.android.settings",
+        packageName = pkg,
         children = listOf(UiNode(windowId = window, windowType = type, className = "android.widget.LinearLayout", children = children.toList())),
     )
 
@@ -125,7 +125,7 @@ class ProjectorGrammarTest {
 
     @Test
     fun theStatusBarIsLeftOutUnlessASystemWindowIsInFront() {
-        val bar = screen(text("Battery 40 percent.", 10, window = 5), window = 5, type = 3)
+        val bar = screen(text("Battery 40 percent.", 10, window = 5), window = 5, type = 3, pkg = "com.android.systemui")
         val app = screen(UiNode(windowId = 1, className = "android.widget.Button", text = "Send", clickable = true, bounds = Bounds(0, 600, 300, 700)))
         val normal = body(Projector().project(fixture(bar, app, window = 1)))
         assertTrue(normal.contains("button \"Send\""))
@@ -133,6 +133,11 @@ class ProjectorGrammarTest {
         val shade = body(Projector().project(fixture(bar, app, window = 5)))
         assertTrue(shade.contains("Battery 40 percent."))
         assertFalse(shade.contains("Send"))
+        // Another app's floating window, such as a chat head, can cover the app, so it is shown with it.
+        val head = screen(UiNode(windowId = 6, className = "android.widget.ImageView", contentDescription = "Chat with Rory", clickable = true), window = 6, type = 3, pkg = "com.facebook.orca")
+        val covered = body(Projector().project(fixture(bar, app, head, window = 1)))
+        assertTrue(covered.contains("button \"Chat with Rory\""))
+        assertFalse(covered.contains("Battery"))
         val typing = body(Projector().project(fixture(app, screen(text("q", 2000, window = 7), window = 7, type = 2))))
         assertTrue(typing.contains("Keyboard: visible"))
         assertFalse(typing.contains("\"q\""))
