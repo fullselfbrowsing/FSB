@@ -186,8 +186,12 @@ for (const [english, key] of Object.entries(locale.exact)) {
 // Task accounting adds the client completion notification's bridge message.
 // Re-pinned when the hub gained safariIdentifyTimeoutMs, an optional bridge
 // option that gives Safari its own identify allowance. Also additive.
+// Re-pinned when the hub began releasing a departed relay's agents (the
+// relayAgentReleaseGraceMs and agentReleaseFlushDelayMs bridge options) and
+// telling relays which Safari is asleep (the optional sleepingBrowsers field
+// of relay welcome and state). Both additive.
 check(
-  sha256('mcp/src/types.ts') === '8c83cca630e3d5801080b6a48e0f8653f3e9dbb61c92e42c4758c42f50eadb7e',
+  sha256('mcp/src/types.ts') === 'b7603cf5a0d99f0e953cddd3a5261aed198e77c32eef815cd396a917094d67c6',
   'mcp/src/types.ts is byte-stable'
 );
 // Rolled when AUTOPILOT_VAULT_TOOLS (autopilot's list_payment_methods and
