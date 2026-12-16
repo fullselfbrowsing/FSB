@@ -179,6 +179,21 @@ describe('the phone adapter: refusals', () => {
     assert.match(shown.content[0].text, /It was not sent\./);
   });
 
+  test('the task report upstream 1.0.0 sends is not sent to a phone', () => {
+    // task-accounting.ts sends it, after a client's notifications/fsb/task-completed,
+    // to the browser the session is in. A phone builds no task report.
+    const type = 'mcp:task-accounting';
+    const payload = { taskId: 'agent-1:task-1', taskType: 'fsb_only', includedChildren: [] };
+    const refusal = refused(adaptForPhone({ type, payload }));
+    assert.equal(refusal.errorCode, NOT_ON_PHONE);
+    assert.equal(refusal.tool, type);
+    // The bridge's own check answers the same, so nothing is written to the phone.
+    assert.deepEqual(phoneFrameRefusal(type, payload), refusal);
+    // Through the hook the routed senders call: a phone is refused, a browser is left alone.
+    assert.equal(refused(phoneHook(PHONE, { type, payload })).errorCode, NOT_ON_PHONE);
+    assert.equal(phoneHook(CHROME, { type, payload }), null);
+  });
+
   test('a message type or an action nothing knows is refused, named by what it was', () => {
     const unknownType = refused(adaptForPhone({ type: 'mcp:made-up', payload: { anything: 1 } }));
     assert.equal(unknownType.errorCode, NOT_ON_PHONE);
