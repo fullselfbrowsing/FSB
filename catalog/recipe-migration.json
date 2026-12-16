@@ -138,6 +138,13 @@
       ]
     },
     {
+      "id": "bitbucket-code-search-read",
+      "enabled": true,
+      "operations": [
+        "bitbucket.search_code"
+      ]
+    },
+    {
       "id": "circleci-reads",
       "enabled": true,
       "operations": [

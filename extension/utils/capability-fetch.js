@@ -137,6 +137,7 @@
       var dashboardRead = spec && spec.dashboardRead;
       var pinterestRead = spec && spec.pinterestRead === true;
       var retoolPage = spec && spec.schemaVersion === 3 && spec.retoolPage === true;
+      var bitbucketCodeSearch = spec && spec.bitbucketCodeSearch === true;
 
       async function readBody(response, maxBytes) {
         var text = '';
@@ -515,6 +516,21 @@
           }
         }
 
+        if (bitbucketCodeSearch) {
+          var bitbucketTarget = new URL(spec.url);
+          if (spec.schemaVersion !== 3 || spec.origin !== 'https://bitbucket.org' || location.origin !== spec.origin
+              || bitbucketTarget.origin !== spec.origin || bitbucketTarget.username || bitbucketTarget.password
+              || bitbucketTarget.hash || bitbucketTarget.search
+              || !/^\/!api\/2\.0\/workspaces\/(?:[a-z0-9_-]+|%7B[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}%7D)\/codesearch$/i.test(bitbucketTarget.pathname)
+              || spec.method !== 'POST' || typeof spec.body !== 'string' || spec.followRedirects
+              || spec.authStrategy !== 'same-origin-cookie' || spec.credentials !== 'include' || spec._authNeed || spec.authSource
+              || !spec.csrfSource || spec.csrfSource.from !== 'cookie' || spec.csrfSource.selector !== 'csrftoken'
+              || spec.csrfSource.header !== 'X-CSRFToken' || Object.keys(headers).length !== 2
+              || headers.Accept !== 'application/json' || headers['Content-Type'] !== 'application/json') {
+            return { error: 'invalid-bitbucket-code-search-request', failureKind: 'origin' };
+          }
+        }
+
         // FETCH-02 (D-05): live CSRF scrape, in-page, BEFORE the request.
         if (retoolPage) {
           var retoolUrl = new URL(spec.url);
@@ -725,7 +741,7 @@
         // Defensive body read (Pitfall 5): read status + url FIRST so the
         // 200-vs-302 signal is never lost to a parse throw on an HTML body.
         var status = resp.status;
-        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead || retoolPage;
+        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead || retoolPage || bitbucketCodeSearch;
         var finalUrl = pinnedResponse ? new URL(requestUrl).href : dashboardRead ? requestUrl : resp.url;
         // IN-01: in the default redirect:'manual' mode (init above) a 3xx is surfaced
         // as an opaqueredirect (resp.type === 'opaqueredirect', status 0), so the
@@ -733,7 +749,8 @@
         // numeric (status >= 300 && status < 400) range is kept as a
         // belt-and-suspenders guard so any response that still carries a live 3xx
         // status is reported as redirected too.
-        var redirected = dashboardRead || pinterestRead || storageRead || retoolPage ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
+        var redirected = dashboardRead || storageRead || pinnedResponse ? isRedirect(resp)
+          : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
         if (storageRead && !redirected && finalUrl !== storageUrl.href) {
           if (resp.body) { resp.body.cancel().catch(function () {}); }
           return { error: 'request-origin-mismatch', failureKind: 'origin' };
@@ -774,9 +791,10 @@
         }
         var text = payload.text;
         var bodyLimitExceeded = payload.exceeded;
-        var protectedAuth = dashboardAuth || ((pinterestRead || retoolPage) && token ? { carriers: [token] } : null);
+        var protectedAuth = dashboardAuth || ((pinterestRead || retoolPage || bitbucketCodeSearch) && token ? { carriers: [token] } : null);
         var rejectedResponse = dashboardRead ? 'dashboard-response-rejected'
-          : retoolPage ? 'retool-response-rejected' : 'pinterest-response-rejected';
+          : retoolPage ? 'retool-response-rejected'
+            : bitbucketCodeSearch ? 'bitbucket-response-rejected' : 'pinterest-response-rejected';
         if (containsDashboardCarrier(text, protectedAuth)) {
           return { error: rejectedResponse, failureKind: 'network' };
         }
@@ -807,12 +825,12 @@
           finalUrl: finalUrl,
           redirected: redirected,
           json: json,
-          text: json || dashboardRead || pinterestRead || linearWebRead ? null : text,
+          text: json || dashboardRead || pinterestRead || linearWebRead || bitbucketCodeSearch ? null : text,
           truncated: truncated
         };
         if (bodyLimitExceeded) { result.bodyLimitExceeded = true; }
         if (resp.headers && typeof resp.headers.get === 'function') {
-          var link = dashboardRead || pinterestRead || linearWebRead || storageRead || retoolPage ? null : resp.headers.get('link');
+          var link = dashboardRead || pinnedResponse || linearWebRead || storageRead ? null : resp.headers.get('link');
           var retryAfter = resp.headers.get('retry-after');
           if (retryAfter && containsDashboardCarrier(retryAfter, protectedAuth)) { retryAfter = null; }
           if ((link && link.length <= 8192) || (retryAfter && retryAfter.length <= 128)) {
@@ -835,7 +853,8 @@
           return { error: 'request-timeout', failureKind: 'timeout' };
         }
         var errorMessage = dashboardRead ? 'dashboard-request-failed' : pinterestRead ? 'pinterest-request-failed'
-          : linearWebRead ? 'linear-request-failed' : storageRead || retoolPage ? 'request-failed'
+          : bitbucketCodeSearch ? 'bitbucket-request-failed' : linearWebRead ? 'linear-request-failed'
+          : storageRead || retoolPage ? 'request-failed'
           : ((err && err.message) ? err.message : String(err));
         return { error: errorMessage, failureKind: 'network' };
       } finally {
@@ -6437,14 +6456,17 @@
       var decoder = spec.reviewedDecoder;
       var starbucksOrchestra = decoder.kind === 'starbucks-orchestra';
       var retool = decoder.kind === 'retool-page';
-      var candidates = retool ? global.FsbHandlerRetool : decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
+      var bitbucketSearch = decoder.kind === 'bitbucket-code-search' && spec.bitbucketCodeSearch === true;
+      var candidates = retool ? global.FsbHandlerRetool
+        : bitbucketSearch ? global.FsbHandlerBitbucket
+        : decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
         : (starbucksOrchestra || decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;
       var candidate = candidates && Object.prototype.hasOwnProperty.call(candidates, decoder.id) && candidates[decoder.id];
       var decoderContract = candidate && candidate.responseContract;
       var expectedOrigin = retool ? /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)?retool\.com$/.test(spec.origin)
         : candidate && spec.origin === candidate.origin;
       if (!decoderContract || decoderContract.kind !== decoder.kind || !expectedOrigin
-          || spec.method !== (starbucksOrchestra ? 'POST' : 'GET')) {
+          || spec.method !== (starbucksOrchestra || bitbucketSearch ? 'POST' : 'GET')) {
         return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-response-decoder' });
       }
       try {
@@ -6455,7 +6477,9 @@
           response.truncated = false;
           if (r.headers) { response.headers = r.headers; }
         }
-        return decoderContract.decode(response, decoder.args);
+        var decodedResponse = decoderContract.decode(response, decoder.args);
+        if (bitbucketSearch && decodedResponse.success) { decodedResponse.finalUrl = r.finalUrl; }
+        return decodedResponse;
       } catch (_err) {
         return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-reviewed-response-envelope' });
       }

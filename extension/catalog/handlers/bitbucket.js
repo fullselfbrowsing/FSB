@@ -358,6 +358,9 @@
   }
 
   var CODE_SEARCH_TERM_MAX = 1024;
+  var CODE_SEARCH_ENDPOINT = '/!api/2.0/workspaces/{{workspace}}/codesearch';
+  var CODE_SEARCH_HEADERS = Object.freeze({ Accept: 'application/json', 'Content-Type': 'application/json' });
+  var CODE_SEARCH_CSRF = Object.freeze({ from: 'cookie', selector: 'csrftoken', header: 'X-CSRFToken' });
 
   function isPlainObject(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -403,13 +406,13 @@
   // cookie exists.
   function codeSearchSpec(workspace, body) {
     return {
-      url: BITBUCKET_API_BASE + '/workspaces/' + encodeSegment(workspace) + '/codesearch',
+      url: BITBUCKET_ORIGIN + CODE_SEARCH_ENDPOINT.replace('{{workspace}}', encodeSegment(workspace)),
       method: 'POST',
-      headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+      headers: copyOwn(CODE_SEARCH_HEADERS),
       body: JSON.stringify(body),
       query: {},
       authStrategy: 'same-origin-cookie',
-      csrfSource: { from: 'cookie', selector: 'csrftoken', header: 'X-CSRFToken' },
+      csrfSource: CODE_SEARCH_CSRF,
       origin: BITBUCKET_ORIGIN,
       extract: '@'
     };
@@ -474,14 +477,42 @@
     return mapped;
   }
 
-  // Code search is a read even though it is a POST: the JSON body only carries the
-  // search term, page size and cursor pair.
+  // Atlassian enforces repository permissions and the workspace in the URL.
+  // Only the lexical term, page size and returned cursor pair enter the body.
+  var codeSearchContract = Object.freeze({
+    kind: 'bitbucket-code-search',
+    endpoint: CODE_SEARCH_ENDPOINT,
+    headers: CODE_SEARCH_HEADERS,
+    matches: function (recipe) {
+      var request = recipe.request;
+      var headers = request && request.header;
+      return recipe.schemaVersion === 3 && recipe.id === 'bitbucket.search_code'
+        && recipe.origin === BITBUCKET_ORIGIN && recipe.endpoint === CODE_SEARCH_ENDPOINT
+        && recipe.responseDecoder === 'bitbucket-code-search' && recipe.method === 'POST'
+        && recipe.authStrategy === 'same-origin-cookie' && !recipe.tenantFamily
+        && !recipe.sessionContext && !recipe.dashboardRead
+        && JSON.stringify(recipe.emptyAsMissing) === '["request_id","next_cursor"]'
+        && !!headers && Object.keys(request).length === 1 && Object.keys(headers).length === 2
+        && headers.Accept === CODE_SEARCH_HEADERS.Accept && headers['Content-Type'] === CODE_SEARCH_HEADERS['Content-Type'];
+    },
+    bind: function (args) {
+      var workspace = args.workspace;
+      var body = codeSearchBody(args);
+      if (typeof workspace !== 'string' || !/^(?:[a-z0-9_-]+|\{[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\})$/i.test(workspace) || !body) {
+        return null;
+      }
+      return codeSearchSpec(workspace, body);
+    },
+    decode: function (result) { return guardCodeSearch(result, 'bitbucket.search_code'); }
+  });
+
   function codeSearchHandler(slug) {
     return {
       tier: 'T1a',
       origin: BITBUCKET_ORIGIN,
       sideEffectClass: 'read',
       params: SEARCH_CODE_PARAMS,
+      responseContract: codeSearchContract,
       async handle(args, ctx) {
         var a = args || {};
         var body = codeSearchBody(a);

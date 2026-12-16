@@ -643,6 +643,41 @@ export async function compileStarbucksOrchestraCandidate(slug, handler) {
   }
 }
 
+export async function compileBitbucketCodeSearchCandidate(slug, handler) {
+  try {
+    const contract = handler.responseContract;
+    if (slug !== 'bitbucket.search_code' || handler.sideEffectClass !== 'read' || contract?.kind !== 'bitbucket-code-search') {
+      reject('unsupported-bitbucket-code-search');
+    }
+    const { origin } = handler;
+    const recipe = {
+      schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'POST', authStrategy: 'same-origin-cookie',
+      params: structuredClone(handler.params), emptyAsMissing: ['request_id', 'next_cursor'],
+      request: { header: { ...contract.headers } }, responseDecoder: contract.kind
+    };
+    const minimal = { workspace: 'fixture-team', search_query: '  inventory & café  ' };
+    for (const args of [
+      minimal, { ...minimal, pagelen: 1 }, { ...minimal, request_id: 'fixture-first', next_cursor: '' },
+      { ...minimal, workspace: '{00000000-0000-0000-0000-000000000001}', pagelen: 100,
+        request_id: 'fixture-first', next_cursor: 'page+2/=' }
+    ]) {
+      const legacy = await probeRequest(handler, args, origin);
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      if (!bound.success || legacy.url !== bound.spec.url || legacy.origin !== origin || legacy.method !== recipe.method
+          || legacy.authStrategy !== recipe.authStrategy || legacy.followRedirects || legacy.authSource || legacy._authNeed
+          || Object.keys(legacy.query || {}).length || legacy.extract !== '@'
+          || !isDeepStrictEqual(legacy.headers, bound.spec.headers)
+          || !isDeepStrictEqual(legacy.csrfSource, bound.spec.csrfSource)
+          || !isDeepStrictEqual(JSON.parse(legacy.body), JSON.parse(bound.spec.body))) {
+        reject('bitbucket-code-search-request-parity');
+      }
+    }
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
+}
+
 export async function compilePinterestReadCandidate(slug, handler, resource) {
   try {
     const origin = 'https://www.pinterest.com';

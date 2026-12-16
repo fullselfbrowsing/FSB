@@ -112,6 +112,12 @@
       return false;
     }
     var request = recipe.request;
+    if (recipe.responseDecoder === 'bitbucket-code-search') {
+      var bitbucketEntry = REGISTRY['bitbucket.search_code'];
+      var bitbucket = bitbucketEntry && bitbucketEntry.handler;
+      return !!bitbucket && bitbucket.sideEffectClass === 'read' && !!bitbucket.responseContract
+        && bitbucket.responseContract.matches(recipe);
+    }
     if (request && request.orchestra) {
       return !!(global.FsbStarbucksOrchestra && global.FsbStarbucksOrchestra.matches(recipe));
     }

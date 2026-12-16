@@ -73,10 +73,18 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const orchestraRead = reviewedException && recipe.responseDecoder === 'starbucks-orchestra'
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'
       && recipe.method === 'POST' && recipe.endpoint === '/apiproxy/v1/orchestra/' + contract.orchestra?.operationId;
+    const bitbucketSearch = reviewedException && recipe.responseDecoder === 'bitbucket-code-search'
+      && evidence.path === 'catalog/handlers/bitbucket.js' && slug === 'bitbucket.search_code'
+      && recipe.origin === 'https://bitbucket.org' && recipe.endpoint === '/!api/2.0/workspaces/{{workspace}}/codesearch'
+      && recipe.method === 'POST' && recipe.authStrategy === 'same-origin-cookie' && !recipe.tenantFamily
+      && isDeepStrictEqual(recipe.emptyAsMissing, ['request_id', 'next_cursor'])
+      && Object.keys(recipe.request || {}).length === 1
+      && isDeepStrictEqual(recipe.request?.header, { Accept: 'application/json', 'Content-Type': 'application/json' });
     const pinterestRead = recipe.responseDecoder === 'pinterest-resource';
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
       && (!reviewedException || (recipe.responseDecoder === 'retool-page' && !retoolPage)
-        || (recipe.method !== 'GET' && !orchestraRead)
+        || (recipe.responseDecoder === 'bitbucket-code-search' && !bitbucketSearch)
+        || (recipe.method !== 'GET' && !orchestraRead && !bitbucketSearch)
         || (pinterestRead
           ? recipe.origin !== 'https://www.pinterest.com' || !recipe.request?.pinterestResource
           : recipe.request?.header?.Accept !== decoderAccept)))) {
@@ -171,7 +179,8 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         || !isDeepStrictEqual(request.header, { Accept: 'application/json', 'Content-Type': 'application/json' })
         || !isDeepStrictEqual(request.linearGraphql, contract.linearGraphql)
       : contract.linearGraphql !== undefined || (recipe.method === 'POST'
-      ? orchestraRead ? !isDeepStrictEqual(request.orchestra, contract.orchestra) || Object.hasOwn(request, 'graphql')
+      ? bitbucketSearch ? false
+        : orchestraRead ? !isDeepStrictEqual(request.orchestra, contract.orchestra) || Object.hasOwn(request, 'graphql')
         : !contract.graphql || !isDeepStrictEqual(request.graphql, contract.graphql) || Object.hasOwn(request, 'orchestra')
       : recipe.method !== 'GET' || Object.hasOwn(request, 'graphql') || Object.hasOwn(request, 'orchestra')))) {
       failures.push(slug + ': the request body is outside the reviewed read contract');

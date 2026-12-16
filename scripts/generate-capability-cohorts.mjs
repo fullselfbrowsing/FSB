@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import {
-  compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate
+  compileBitbucketCodeSearchCandidate, compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate
 } from './capability-recipe-compile.mjs';
 
 const require = createRequire(import.meta.url);
@@ -1292,6 +1292,7 @@ async function main(write) {
   const atlasProfile = 'mongodb.get_current_user';
   const htmlReads = [...htmlReadCohortCases(), { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] }];
   const pinterestReads = pinterestReadCohortCases();
+  const bitbucketSearch = 'bitbucket.search_code';
   const pageReads = pageReadCohortCases();
   const linearReads = linearReadCohortCases();
   for (const item of requests) {
@@ -1329,7 +1330,10 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
-  console.log('Checked ' + (requests.length + graphql.length + orchestra.length + htmlReads.length + pageReads.length + pinterestReads.length + linearReads.length) + ' reviewed read recipes.');
+  const bitbucketCandidate = await compileBitbucketCodeSearchCandidate(bitbucketSearch, require('../catalog/handlers/bitbucket.js')[bitbucketSearch]);
+  if (bitbucketCandidate.status !== 'candidate') throw new Error(bitbucketSearch + ': ' + bitbucketCandidate.reason);
+  writeOrCheck(bitbucketSearch, bitbucketCandidate.recipe, write);
+  console.log('Checked ' + (requests.length + graphql.length + orchestra.length + htmlReads.length + pageReads.length + pinterestReads.length + linearReads.length + 1) + ' reviewed read recipes.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

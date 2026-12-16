@@ -2362,6 +2362,57 @@
     },
     {
       "schemaVersion": 3,
+      "id": "bitbucket.search_code",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/workspaces/{{workspace}}/codesearch",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "search_query": {
+            "type": "string",
+            "description": "Search term, at most 1024 characters (keep it unchanged when paging)"
+          },
+          "pagelen": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of matched files per page (1 to 100, default 50)"
+          },
+          "request_id": {
+            "type": "string",
+            "description": "Pass back the previous response's request_id, together with next_cursor, to fetch the next page"
+          },
+          "next_cursor": {
+            "type": "string",
+            "description": "Pass back the previous response's next_cursor, together with request_id, to fetch the next page"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace",
+          "search_query"
+        ]
+      },
+      "emptyAsMissing": [
+        "request_id",
+        "next_cursor"
+      ],
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        }
+      },
+      "responseDecoder": "bitbucket-code-search"
+    },
+    {
+      "schemaVersion": 3,
       "id": "bsky.get_author_feed",
       "origin": "https://bsky.app",
       "endpoint": "/xrpc/app.bsky.feed.getAuthorFeed",
@@ -128151,6 +128202,13 @@
           "bitbucket.list_tags",
           "bitbucket.list_workspace_members",
           "bitbucket.list_workspaces"
+        ]
+      },
+      {
+        "id": "bitbucket-code-search-read",
+        "enabled": true,
+        "operations": [
+          "bitbucket.search_code"
         ]
       },
       {

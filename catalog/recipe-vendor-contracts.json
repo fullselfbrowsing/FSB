@@ -47,6 +47,11 @@
       "sha256": "d6c7edaee7091f1cf6212acf97a2f69a8869dafb3aee4c1785af66b221016065",
       "reviewedSnapshot": "fetched 2026-12-01"
     },
+    "bitbucket-browser-code-search": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/bitbucket.js",
+      "note": "The reviewed same-origin browser request and response projection are pinned at dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426. Atlassian documents browser session cookies, URL-enforced workspace scope, repository permission checks, lexical input, and paired cursor pagination at https://developer.atlassian.com/cloud/bitbucket/rest/api-group-workspaces/#api-workspaces-workspace-codesearch-post."
+    },
     "circleci": {
       "kind": "openapi",
       "url": "https://circleci.com/docs/api/v2/openapi.json",
@@ -1390,6 +1395,15 @@
         "page": "The shared pagination contract applies to this route. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination",
         "pagelen": "The shared pagination contract applies to this route. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination"
       }
+    },
+    "bitbucket.search_code": {
+      "origin": "https://bitbucket.org",
+      "method": "POST",
+      "endpoint": "/!api/2.0/workspaces/{{workspace}}/codesearch",
+      "source": "bitbucket-browser-code-search",
+      "responseDecoder": "bitbucket-code-search",
+      "contentType": "application/json",
+      "queryKeys": []
     },
     "bsky.get_author_feed": {
       "origin": "https://bsky.app",

@@ -2359,3 +2359,155 @@ test('Todoist storage transport stays on the selected browser origin and require
     }
   }
 });
+
+test('packaged Bitbucket code search keeps its pinned browser request, cursor pair and rollback', async () => {
+  const { compileBitbucketCodeSearchCandidate } = await compiler;
+  const slug = 'bitbucket.search_code';
+  const origin = 'https://bitbucket.org';
+  require('../extension/catalog/handlers/bitbucket.js');
+  const workspace = '{00000000-0000-0000-0000-000000000001}';
+  const url = origin + '/!api/2.0/workspaces/' + encodeURIComponent(workspace) + '/codesearch';
+  const tabId = 71;
+  const context = { origin, tabId };
+  const csrfFixture = 'synthetic-bitbucket-csrf';
+  const args = { workspace, search_query: '  fixture & café  ' };
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const names = ['fetch', 'chrome', 'location', 'document', 'FsbRecipeIndex', 'FsbConsentPolicyStore'];
+  const saved = Object.fromEntries(names.map(name => [name, globalThis[name]]));
+  const requests = [];
+  const worlds = [];
+  const migration = structuredClone(bundle.migration);
+  const firstPage = {
+    id: 'fixture-first', pagination: { next_cursor: 'page+2/=', has_more: true },
+    repositories: [{ url: '/fixture/repo', host: 'bitbucket.org', ns: 'fixture', name: 'repo', ignored: true }],
+    metadata: { total_count: 2 }, matched_files: [{
+      path: 'README.md', name: 'README.md', repositoryId: 'fixture-repo',
+      matched_chunks: [{ source_code: 'fixture line', line_range: { start: 1, end: 1 },
+        matched_line_numbers: [1], matched_ranges: [[1, 0, 7]] }]
+    }],
+    unprojected: 'fixture-only'
+  };
+  const secondPage = { id: 'fixture-second', pagination: { has_more: false },
+    matched_files: [{ path: 'notes.md', matched_chunks: [] }] };
+  let consentMode = 'auto';
+  let tabOrigin = origin;
+  let responseStatus = 200;
+  let responseUrl = url;
+  let payload = firstPage;
+
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode: consentMode })
+    };
+    globalThis.document = { cookie: 'csrftoken=' + csrfFixture };
+    globalThis.location = { origin };
+    globalThis.chrome = {
+      tabs: { get: async id => {
+        assert.equal(id, tabId);
+        return { id, url: tabOrigin + '/fixture' };
+      } },
+      scripting: { executeScript: async ({ world, target, func, args: scriptArgs }) => {
+        assert.equal(target.tabId, tabId);
+        worlds.push(world);
+        return [{ result: await func(...scriptArgs) }];
+      } }
+    };
+    globalThis.fetch = async (requestUrl, init) => {
+      assert.equal(requestUrl, url);
+      const { method, headers, credentials, mode, redirect, body } = init;
+      requests.push({ method, headers, credentials, mode, redirect, body: JSON.parse(body) });
+      const response = new Response(JSON.stringify(payload), { status: responseStatus });
+      Object.defineProperty(response, 'url', { value: responseUrl });
+      return response;
+    };
+
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(slug, origin);
+    const { recipe, legacyHandler } = entry;
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(entry.postRead, true);
+    assert.deepEqual((await compileBitbucketCodeSearchCandidate(slug, legacyHandler.handler)).recipe, recipe);
+    const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal(consent.method, 'POST');
+
+    const page1 = await invoke(slug, { ...args, request_id: '', next_cursor: '' }, context);
+    assert.equal(page1.tier, 'T1b');
+    assert.equal(page1.data.total_count, 2);
+    assert.equal(page1.data.has_more, true);
+    assert.equal(page1.data.matched_files[0].language, null);
+    assert.deepEqual(page1.data.matched_files[0].matched_chunks[0], firstPage.matched_files[0].matched_chunks[0]);
+    assert.equal(page1.data.repositories[0].ignored, undefined);
+    assert.equal(page1.data.unprojected, undefined);
+    assert.equal(page1.text, null);
+    assert.deepEqual(requests[0], {
+      method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': csrfFixture },
+      credentials: 'include', mode: 'same-origin', redirect: 'manual',
+      body: { query: { search_term: 'fixture & café' } }
+    });
+
+    payload = secondPage;
+    const page2Args = { ...args, pagelen: 1, request_id: page1.data.request_id, next_cursor: page1.data.next_cursor };
+    const page2 = await invoke(slug, page2Args, context);
+    assert.equal(page2.tier, 'T1b');
+    assert.equal(page2.data.has_more, false);
+    assert.equal(page2.data.next_cursor, '');
+    assert.equal(page2.data.total_count, null);
+    assert.equal(page2.data.matched_files[0].path, 'notes.md');
+    assert.deepEqual(requests[1].body, {
+      query: requests[0].body.query, config: { max_results: 1 },
+      request_id: 'fixture-first', pagination: { next_cursor: 'page+2/=' }
+    });
+
+    responseStatus = 403;
+    payload = { ...secondPage, type: 'error', error: { message: 'Fixture denied' } };
+    assert.equal((await invoke(slug, page2Args, context)).code, 'RECIPE_FORBIDDEN');
+    responseStatus = 200;
+    assert.equal((await invoke(slug, page2Args, context)).code, 'RECIPE_DOM_FALLBACK_PENDING');
+    payload = { ...secondPage, ignored: csrfFixture };
+    const echoed = await invoke(slug, page2Args, context);
+    assert.equal(echoed.success, false);
+    assert.equal(JSON.stringify(echoed).includes(csrfFixture), false);
+
+    payload = secondPage;
+    responseStatus = 302;
+    assert.equal((await invoke(slug, page2Args, context)).code, 'RECIPE_LOGGED_OUT');
+    responseStatus = 200;
+    responseUrl = 'https://other.example/fixture';
+    assert.equal((await invoke(slug, page2Args, context)).code, 'RECIPE_LOGGED_OUT');
+    responseUrl = url;
+
+    const requestCount = requests.length;
+    tabOrigin = 'https://other.example';
+    assert.equal((await invoke(slug, args, context)).code, 'RECIPE_ORIGIN_MISMATCH');
+    tabOrigin = origin;
+    assert.equal((await invoke(slug, { ...args, next_cursor: 'missing-id' }, context)).success, false);
+    assert.equal((await invoke(slug, { ...args, workspace: 'demo%2f..' }, context)).success, false);
+    consentMode = 'off';
+    assert.equal((await invoke(slug, args, context)).code, 'RECIPE_CONSENT_REQUIRED');
+    consentMode = 'auto';
+    assert.equal(requests.length, requestCount);
+
+    const altered = { ...recipe, request: { ...recipe.request, body: { query: { filters: { namespace: 'other' } } } } };
+    assert.equal(catalog.isReviewedPostRead(altered), false);
+    assert.equal(interpretRecipe(altered, args, { trustedProvenance: 'bundled', tabOrigin: origin }).success, false);
+
+    migration.cohorts.find(cohort => cohort.id === entry.migrationCohort).enabled = false;
+    assert.equal(catalog.resolve('bitbucket.list_workspaces', origin).tier, 'T1b');
+    const rollback = await invoke(slug, page2Args, context);
+    assert.equal(rollback.tier, 'T1a');
+    assert.deepEqual(rollback.data, page2.data);
+    const { mode, ...migratedRequest } = requests[1];
+    assert.equal(mode, 'same-origin');
+    assert.deepEqual(requests.at(-1), { ...migratedRequest, mode: undefined });
+    assert.deepEqual(worlds, [...Array(requestCount).fill('ISOLATED'), 'MAIN']);
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});

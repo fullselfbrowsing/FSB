@@ -430,6 +430,25 @@
         return bindPinterestResource(recipe, args, authMod, opts, bindings, request);
       }
       if (request.pinterestResource) { throw new Error('missing-pinterest-response-decoder'); }
+      if (recipe.responseDecoder === 'bitbucket-code-search') {
+        var bitbucket = global.FsbHandlerBitbucket && global.FsbHandlerBitbucket['bitbucket.search_code'];
+        var codeSearch = bitbucket && bitbucket.responseContract;
+        if (!codeSearch || !codeSearch.matches(recipe) || opts.tabOrigin !== origin) {
+          throw new Error('invalid-bitbucket-code-search-contract');
+        }
+        var codeSearchSpec = codeSearch.bind(args);
+        if (!codeSearchSpec || codeSearchSpec.url.length > 16384
+            || new TextEncoder().encode(codeSearchSpec.body).length > V3_MAX_REQUEST_BYTES) {
+          throw new Error('invalid-bitbucket-search-args');
+        }
+        codeSearchSpec.schemaVersion = 3;
+        codeSearchSpec.extract = null;
+        codeSearchSpec.bitbucketCodeSearch = true;
+        codeSearchSpec.reviewedDecoder = { kind: codeSearch.kind, id: recipe.id };
+        if (recipe.maxBytes !== undefined) { codeSearchSpec.maxBytes = recipe.maxBytes; }
+        if (recipe.timeoutMs !== undefined) { codeSearchSpec.timeoutMs = recipe.timeoutMs; }
+        return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, codeSearchSpec, recipe) };
+      }
       if (recipe.dashboardRead) {
         var dashboard = {
           stripe: ['https://dashboard.stripe.com', '/v1/', 'application/json'],
