@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.list_labels",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "ListLabels",
+        "query": "query ListLabels { issueLabels { nodes { id name color description isGroup parent { name } } } }"
+      }
+    ]
+  }
+}

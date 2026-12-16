@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import {
-  compileGraphqlReadCandidate, compileHtmlReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate
+  compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate
 } from './capability-recipe-compile.mjs';
 
 const require = createRequire(import.meta.url);
@@ -955,6 +955,11 @@ export function lucidReadCohortCases() {
   });
 }
 
+export function linearReadCohortCases() {
+  const handlers = require('../catalog/handlers/linear.js');
+  return Object.entries(handlers).filter(([, handler]) => handler.linearQueryContract).map(([slug, handler]) => ({ slug, handler }));
+}
+
 export function posthogSessionCohortCases() {
   const handlers = require('../catalog/handlers/posthog.js');
   const reads = {
@@ -1101,6 +1106,7 @@ async function main(write) {
   const htmlReads = [...htmlReadCohortCases(), { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] }];
   const pinterestReads = pinterestReadCohortCases();
   const pageReads = pageReadCohortCases();
+  const linearReads = linearReadCohortCases();
   for (const item of requests) {
     const { slug, status, recipe, reason } = await compileReadCandidate(item.slug, item.handler, item.options);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
@@ -1131,7 +1137,12 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
-  console.log('Checked ' + (requests.length + graphql.length + orchestra.length + htmlReads.length + pageReads.length + pinterestReads.length) + ' reviewed read recipes.');
+  for (const item of linearReads) {
+    const { slug, status, recipe, reason } = await compileLinearReadCandidate(item.slug, item.handler);
+    if (status !== 'candidate') throw new Error(slug + ': ' + reason);
+    writeOrCheck(slug, recipe, write);
+  }
+  console.log('Checked ' + (requests.length + graphql.length + orchestra.length + htmlReads.length + pageReads.length + pinterestReads.length + linearReads.length) + ' reviewed read recipes.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

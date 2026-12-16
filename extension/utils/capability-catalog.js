@@ -115,6 +115,11 @@
     if (request && request.orchestra) {
       return !!(global.FsbStarbucksOrchestra && global.FsbStarbucksOrchestra.matches(recipe));
     }
+    if (request && request.linearGraphql) {
+      var linear = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) && REGISTRY[recipe.id].handler;
+      return !!linear && linear.sideEffectClass === 'read' && !!linear.linearQueryContract
+        && linear.linearQueryContract.matches(recipe);
+    }
     var graphql = request && request.graphql;
     if (!graphql || request.body || request.query) { return false; }
     var leetCode = recipe.origin === 'https://leetcode.com' && recipe.id.startsWith('leetcode.')

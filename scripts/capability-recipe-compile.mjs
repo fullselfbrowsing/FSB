@@ -587,6 +587,53 @@ export async function compilePinterestReadCandidate(slug, handler, resource) {
   }
 }
 
+export function sampleLinearReadArguments(params) {
+  const optional = Object.entries(params.properties).filter(([name, property]) =>
+    property.type === 'string' && !property.enum && !(params.required || []).includes(name)).map(([name]) => name);
+  const samples = sampleReadArguments(params, { emptyAsMissing: optional });
+  if (params.properties.issue_id) samples.push({ ...samples[0], issue_id: 'DEMO-42' });
+  if (params.properties.limit) samples.push({ ...samples[0], limit: 100 });
+  return samples;
+}
+
+export async function compileLinearReadCandidate(slug, handler) {
+  try {
+    const origin = 'https://linear.app';
+    const contract = handler.linearQueryContract;
+    if (!slug.startsWith('linear.') || handler.origin !== origin || handler.sideEffectClass !== 'read'
+        || handler.executionAvailable === false || !contract) {
+      reject('unsupported-linear-read-contract');
+    }
+    const recipe = {
+      schemaVersion: 3, id: slug, origin, endpoint: '/graphql', method: 'POST', authStrategy: 'same-origin-cookie',
+      params: structuredClone(handler.params),
+      request: {
+        header: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        linearGraphql: structuredClone(contract.documents)
+      }
+    };
+    const visited = new Set();
+    for (const args of sampleLinearReadArguments(recipe.params)) {
+      const legacy = await probeRequest(handler, args, origin);
+      const result = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      if (!result.success) reject('invalid-linear-recipe');
+      const spec = result.spec;
+      const { operationName, ...payload } = JSON.parse(spec.body);
+      if (spec.url !== legacy?.url || spec.origin !== legacy.origin || spec.method !== legacy.method
+          || spec.credentials !== legacy.credentials || spec.authStrategy !== legacy.authStrategy || !spec.linearWebRead
+          || legacy.followRedirects || legacy.csrfSource || legacy.authSource || Object.keys(legacy.query || {}).length
+          || !isDeepStrictEqual(spec.headers, legacy.headers) || !isDeepStrictEqual(payload, JSON.parse(JSON.stringify(legacy.body)))) {
+        reject('linear-request-parity');
+      }
+      visited.add(operationName);
+    }
+    if (visited.size !== contract.documents.length) reject('linear-query-coverage');
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
+}
+
 export function sampleHtmlReadArguments(params) {
   const samples = sampleReadArguments(params);
   if (params.properties.username) samples.push({ username: '  fixture &é  ' });

@@ -282,6 +282,16 @@
               singleElementBatch: { const: true },
               variables: payloadObject
             }
+          },
+          linearGraphql: {
+            type: 'array', minItems: 1, maxItems: 2, uniqueItems: true,
+            items: {
+              type: 'object', additionalProperties: false, required: ['operationName', 'query'],
+              properties: {
+                operationName: parameterName,
+                query: { type: 'string', minLength: 1, maxLength: 16384 }
+              }
+            }
           }
         },
         not: { required: ['body', 'graphql'] }
@@ -313,7 +323,9 @@
       },
       {
         if: { properties: { method: { const: 'GET' } } },
-        then: { properties: { request: { not: { anyOf: [{ required: ['body'] }, { required: ['graphql'] }, { required: ['orchestra'] }] } } } }
+        then: { properties: { request: { not: { anyOf: ['body', 'graphql', 'linearGraphql', 'orchestra'].map(function (key) {
+          return { required: [key] };
+        }) } } } }
       },
       {
         if: { required: ['dashboardRead'] },

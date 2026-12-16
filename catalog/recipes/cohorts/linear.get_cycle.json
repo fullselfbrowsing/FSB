@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.get_cycle",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "cycle_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "cycle_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "GetCycle",
+        "query": "query GetCycle($id: String!) { cycle(id: $id) { id number name startsAt endsAt isActive completedAt } }"
+      }
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.get_initiative",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "initiative_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "initiative_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "GetInitiative",
+        "query": "query GetInitiative($id: String!) { initiative(id: $id) { id name description status color icon url createdAt updatedAt owner { name displayName } projects { nodes { id name description url createdAt updatedAt targetDate startDate status { name } lead { name displayName } } } } }"
+      }
+    ]
+  }
+}

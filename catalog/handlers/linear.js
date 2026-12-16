@@ -535,7 +535,41 @@
     }
   }
 
-  function read(slug, params, build) {
+  function read(slug, params, build, alternateArgs) {
+    var documents = Object.freeze((alternateArgs ? [{}, alternateArgs] : [{}]).map(function (sample) {
+      var query = build(sample).query;
+      return Object.freeze({ operationName: /^query ([A-Za-z_]\w*)\b/.exec(query)[1], query: query });
+    }));
+    function matches(recipe) {
+      var request = recipe.request;
+      return recipe.id === slug && recipe.schemaVersion === 3 && recipe.origin === ORIGIN
+        && recipe.endpoint === '/graphql' && recipe.method === 'POST' && recipe.authStrategy === 'same-origin-cookie'
+        && !recipe.tenantFamily && !recipe.pageRead && !recipe.sessionContext && !recipe.responseDecoder
+        && !recipe.extract && !recipe.responseShape && !recipe.expectedShape && !recipe.pagination
+        && !recipe.emptyAsMissing && JSON.stringify(recipe.params) === JSON.stringify(params)
+        && request && Object.keys(request).length === 2 && request.header
+        && Object.keys(request.header).length === 2 && request.header.Accept === 'application/json'
+        && request.header['Content-Type'] === 'application/json' && Array.isArray(request.linearGraphql)
+        && request.linearGraphql.length === documents.length && documents.every(function (doc, index) {
+          var actual = request.linearGraphql[index];
+          return actual && actual.operationName === doc.operationName && actual.query === doc.query;
+        });
+    }
+    function bind(args) {
+      var built = build(args);
+      var doc = documents.find(function (candidate) { return candidate.query === built.query; });
+      if (!doc) { throw new Error('linear-query-not-reviewed'); }
+      return { operationName: doc.operationName, query: doc.query, variables: built.variables };
+    }
+    function decode(result, args) {
+      var data = graphData(result, slug);
+      if (data.success === false) { return data; }
+      try {
+        return { success: true, data: build(args).map(data.data) };
+      } catch (_err) {
+        return fallback(slug, 'linear-response-projection-unavailable');
+      }
+    }
     return {
       slug: slug,
       tier: 'T1a',
@@ -543,6 +577,7 @@
       service: SERVICE,
       sideEffectClass: 'read',
       params: params,
+      linearQueryContract: Object.freeze({ documents: documents, matches: matches, bind: bind, decode: decode }),
       handle: async function (args, ctx) {
         return runGraphql(slug, args, ctx, build);
       }
@@ -847,7 +882,7 @@
     'linear.get_document': read('linear.get_document', GET_DOCUMENT_PARAMS,
       oneById('GetDocument', 'document', 'document_id', DOCUMENT_FIELDS, 'document', mapDocument)),
     'linear.get_initiative': read('linear.get_initiative', GET_INITIATIVE_PARAMS, getInitiativeBuild),
-    'linear.get_issue': read('linear.get_issue', GET_ISSUE_PARAMS, getIssueBuild),
+    'linear.get_issue': read('linear.get_issue', GET_ISSUE_PARAMS, getIssueBuild, { issue_id: 'FIXTURE-1' }),
     'linear.get_milestone': read('linear.get_milestone', GET_MILESTONE_PARAMS,
       oneById('GetMilestone', 'projectMilestone', 'milestone_id', MILESTONE_FIELDS, 'milestone', mapMilestone)),
     'linear.get_project': read('linear.get_project', GET_PROJECT_PARAMS,
@@ -867,7 +902,7 @@
     'linear.list_initiatives': read('linear.list_initiatives', LIST_INITIATIVES_PARAMS, listInitiativesBuild),
     'linear.list_issue_history': read('linear.list_issue_history', ISSUE_PAGE_PARAMS,
       nestedConnection('ListIssueHistory', 'issue', 'issue_id', 'history', HISTORY_FIELDS, 'history', mapIssueHistory, 25, 50, '')),
-    'linear.list_issue_relations': read('linear.list_issue_relations', GET_ISSUE_PARAMS, listIssueRelationsBuild),
+    'linear.list_issue_relations': read('linear.list_issue_relations', GET_ISSUE_PARAMS, listIssueRelationsBuild, { issue_id: 'FIXTURE-1' }),
     'linear.list_labels': read('linear.list_labels', EMPTY_PARAMS, listLabelsBuild),
     'linear.list_milestones': read('linear.list_milestones', PROJECT_ID_PARAMS, listMilestonesBuild),
     'linear.list_project_labels': read('linear.list_project_labels', PROJECT_ID_PARAMS, listProjectLabelsBuild),
@@ -881,7 +916,7 @@
     'linear.list_teams': read('linear.list_teams', EMPTY_PARAMS, listTeamsBuild),
     'linear.list_users': read('linear.list_users', LIST_USERS_PARAMS, listUsersBuild),
     'linear.list_workflow_states': read('linear.list_workflow_states', GET_TEAM_PARAMS, workflowStatesBuild),
-    'linear.search_issues': read('linear.search_issues', SEARCH_ISSUES_PARAMS, searchIssuesBuild),
+    'linear.search_issues': read('linear.search_issues', SEARCH_ISSUES_PARAMS, searchIssuesBuild, { query: 'fixture' }),
 
     'linear.add_issue_label': guarded('linear.add_issue_label', 'write', ISSUE_ID_LABEL_PARAMS),
     'linear.add_issue_subscriber': guarded('linear.add_issue_subscriber', 'write', ISSUE_ID_SUBSCRIBER_PARAMS),

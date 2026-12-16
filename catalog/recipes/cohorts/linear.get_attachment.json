@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.get_attachment",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "attachment_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "attachment_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "GetAttachment",
+        "query": "query GetAttachment($id: String!) { attachment(id: $id) { id title subtitle url sourceType createdAt updatedAt creator { name displayName } } }"
+      }
+    ]
+  }
+}

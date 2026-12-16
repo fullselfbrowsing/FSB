@@ -443,6 +443,16 @@
           throw new Error('invalid-dashboard-read');
         }
       }
+      var linearQuery = null;
+      if (request.linearGraphql) {
+        var linearHandlers = global.FsbHandlerLinear;
+        var linear = linearHandlers && owns(linearHandlers, recipe.id) && linearHandlers[recipe.id];
+        linearQuery = linear && linear.linearQueryContract;
+        if (!linearQuery || linear.sideEffectClass !== 'read' || !linearQuery.matches(recipe) || opts.tabOrigin !== origin) {
+          throw new Error('invalid-linear-read-contract');
+        }
+        targetOrigin = 'https://client-api.linear.app';
+      }
       var contextId = opts.sessionContextId;
       if (recipe.sessionContext && recipe.sessionContext.startsWith('posthog-')) {
         var posthog = global.FsbHandlerPosthog;
@@ -646,6 +656,8 @@
           variables.storeNumber = null;
         }
         payload = { operationId: orchestra.operationId, variables: variables };
+      } else if (linearQuery) {
+        payload = linearQuery.bind(args);
       } else if (request.graphql) {
         var graphql = request.graphql;
         // The named query is fixed by the recipe. Only its variables accept
@@ -690,6 +702,10 @@
       if (recipe.responseDecoder === 'mongodb-current-user') { spec.mongodbProfile = true; }
       if (request.lucidHost) { spec.lucidHost = request.lucidHost; }
       if (recipe.responseDecoder === 'lucid-role') { spec.lucidRole = true; }
+      if (linearQuery) {
+        spec.linearWebRead = true;
+        spec.linearDecode = { id: recipe.id, args: args };
+      }
       if (recipe.responseDecoder === 'hackernews-html') {
         spec.hackernewsHtml = { id: recipe.id, args: args };
       }

@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.list_comments",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "issue_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum number of results to return"
+      },
+      "after": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "issue_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "ListComments",
+        "query": "query ListComments($id: String!, $first: Int, $after: String) { issue(id: $id) { comments(first: $first, after: $after) { nodes { id body createdAt updatedAt editedAt user { name displayName } } pageInfo { hasNextPage endCursor } } } }"
+      }
+    ]
+  }
+}

@@ -123,10 +123,19 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     })) {
       failures.push(slug + ': dynamic endpoint values differ from the reviewed vendor paths');
     }
-    if (Object.hasOwn(request, 'body') || (recipe.method === 'POST'
+    const linear = request.linearGraphql !== undefined;
+    if (Object.hasOwn(request, 'body') || (linear
+      ? recipe.method !== 'POST' || !reviewedException || slug.split('.')[0] !== 'linear'
+        || evidence.path !== 'catalog/handlers/linear.js' || !/^https:\/\//.test(evidence.schema?.url)
+        || !/^[a-f0-9]{64}$/.test(evidence.schema?.sha256)
+        || recipe.origin !== 'https://linear.app' || recipe.endpoint !== '/graphql'
+        || recipe.authStrategy !== 'same-origin-cookie' || Object.keys(request).length !== 2
+        || !isDeepStrictEqual(request.header, { Accept: 'application/json', 'Content-Type': 'application/json' })
+        || !isDeepStrictEqual(request.linearGraphql, contract.linearGraphql)
+      : contract.linearGraphql !== undefined || (recipe.method === 'POST'
       ? orchestraRead ? !isDeepStrictEqual(request.orchestra, contract.orchestra) || Object.hasOwn(request, 'graphql')
         : !contract.graphql || !isDeepStrictEqual(request.graphql, contract.graphql) || Object.hasOwn(request, 'orchestra')
-      : recipe.method !== 'GET' || Object.hasOwn(request, 'graphql') || Object.hasOwn(request, 'orchestra'))) {
+      : recipe.method !== 'GET' || Object.hasOwn(request, 'graphql') || Object.hasOwn(request, 'orchestra')))) {
       failures.push(slug + ': the request body is outside the reviewed read contract');
     }
   }

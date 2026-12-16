@@ -9058,6 +9058,1023 @@
     },
     {
       "schemaVersion": 3,
+      "id": "linear.get_attachment",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "attachment_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "attachment_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "GetAttachment",
+            "query": "query GetAttachment($id: String!) { attachment(id: $id) { id title subtitle url sourceType createdAt updatedAt creator { name displayName } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.get_cycle",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "cycle_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cycle_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "GetCycle",
+            "query": "query GetCycle($id: String!) { cycle(id: $id) { id number name startsAt endsAt isActive completedAt } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.get_document",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "document_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "GetDocument",
+            "query": "query GetDocument($id: String!) { document(id: $id) { id title content slugId icon url createdAt updatedAt creator { name displayName } project { name } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.get_initiative",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "initiative_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "initiative_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "GetInitiative",
+            "query": "query GetInitiative($id: String!) { initiative(id: $id) { id name description status color icon url createdAt updatedAt owner { name displayName } projects { nodes { id name description url createdAt updatedAt targetDate startDate status { name } lead { name displayName } } } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.get_issue",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "issue_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "issue_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "GetIssue",
+            "query": "query GetIssue($id: String!) { issue(id: $id) { id identifier title description priority priorityLabel url createdAt updatedAt dueDate estimate state { name type } assignee { name displayName } team { key name } labels { nodes { name } } project { name } cycle { number } } }"
+          },
+          {
+            "operationName": "GetIssueByIdentifier",
+            "query": "query GetIssueByIdentifier($identifier: String!) { searchIssues(term: $identifier, first: 1) { nodes { id identifier title description priority priorityLabel url createdAt updatedAt dueDate estimate state { name type } assignee { name displayName } team { key name } labels { nodes { name } } project { name } cycle { number } } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.get_milestone",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "milestone_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "milestone_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "GetMilestone",
+            "query": "query GetMilestone($id: String!) { projectMilestone(id: $id) { id name description targetDate sortOrder } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.get_project",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "GetProject",
+            "query": "query GetProject($id: String!) { project(id: $id) { id name description url createdAt updatedAt targetDate startDate status { name } lead { name displayName } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.get_team",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "team_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "GetTeam",
+            "query": "query GetTeam($id: String!) { team(id: $id) { id key name description } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.get_user",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "user_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "GetUser",
+            "query": "query GetUser($id: String!) { user(id: $id) { id name email displayName active admin } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.get_viewer",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "GetViewer",
+            "query": "query GetViewer { viewer { id name email displayName active admin organization { name urlKey } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_attachments",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "issue_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results to return"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "issue_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListAttachments",
+            "query": "query ListAttachments($id: String!, $first: Int, $after: String) { issue(id: $id) { attachments(first: $first, after: $after) { nodes { id title subtitle url sourceType createdAt updatedAt creator { name displayName } } pageInfo { hasNextPage endCursor } } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_comments",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "issue_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results to return"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "issue_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListComments",
+            "query": "query ListComments($id: String!, $first: Int, $after: String) { issue(id: $id) { comments(first: $first, after: $after) { nodes { id body createdAt updatedAt editedAt user { name displayName } } pageInfo { hasNextPage endCursor } } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_cycles",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results to return"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "team_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListCycles",
+            "query": "query ListCycles($id: String!, $first: Int, $after: String) { team(id: $id) { cycles(first: $first, after: $after, orderBy: createdAt) { nodes { id number name startsAt endsAt isActive completedAt } pageInfo { hasNextPage endCursor } } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_documents",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results to return"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListDocuments",
+            "query": "query ListDocuments($first: Int, $after: String, $filter: DocumentFilter) { documents(first: $first, after: $after, filter: $filter) { nodes { id title content slugId icon url createdAt updatedAt creator { name displayName } project { name } } pageInfo { hasNextPage endCursor } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_initiatives",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "Planned",
+              "Active",
+              "Completed"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results to return"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListInitiatives",
+            "query": "query ListInitiatives($first: Int, $after: String, $filter: InitiativeFilter) { initiatives(first: $first, after: $after, filter: $filter) { nodes { id name description status color icon url createdAt updatedAt owner { name displayName } } pageInfo { hasNextPage endCursor } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_issue_history",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "issue_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results to return"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "issue_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListIssueHistory",
+            "query": "query ListIssueHistory($id: String!, $first: Int, $after: String) { issue(id: $id) { history(first: $first, after: $after) { nodes { id createdAt actor { name displayName } fromState { name } toState { name } fromAssignee { name displayName } toAssignee { name displayName } fromPriority toPriority } pageInfo { hasNextPage endCursor } } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_issue_relations",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "issue_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "issue_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListIssueRelations",
+            "query": "query ListIssueRelations($id: String!) { issue(id: $id) { relations { nodes { id type relatedIssue { id identifier title state { name } } } } } }"
+          },
+          {
+            "operationName": "ListIssueRelationsByIdentifier",
+            "query": "query ListIssueRelationsByIdentifier($identifier: String!) { searchIssues(term: $identifier, first: 1) { nodes { relations { nodes { id type relatedIssue { id identifier title state { name } } } } } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_labels",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListLabels",
+            "query": "query ListLabels { issueLabels { nodes { id name color description isGroup parent { name } } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_milestones",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListMilestones",
+            "query": "query ListMilestones($id: String!) { project(id: $id) { projectMilestones { nodes { id name description targetDate sortOrder } } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_project_labels",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListProjectLabels",
+            "query": "query ListProjectLabels($id: String!) { project(id: $id) { labels { nodes { id name color description isGroup parent { name } } } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_project_updates",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results to return"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListProjectUpdates",
+            "query": "query ListProjectUpdates($id: String!, $first: Int, $after: String) { project(id: $id) { projectUpdates(first: $first, after: $after) { nodes { id body health createdAt updatedAt user { name displayName } } pageInfo { hasNextPage endCursor } } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_projects",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results to return"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListProjects",
+            "query": "query ListProjects($first: Int, $after: String) { projects(first: $first, after: $after, orderBy: updatedAt) { nodes { id name description url createdAt updatedAt targetDate startDate status { name } lead { name displayName } } pageInfo { hasNextPage endCursor } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_sub_issues",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "issue_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results to return"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "issue_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListSubIssues",
+            "query": "query ListSubIssues($id: String!, $first: Int, $after: String) { issue(id: $id) { children(first: $first, after: $after) { nodes { id identifier title description priority priorityLabel url createdAt updatedAt dueDate estimate state { name type } assignee { name displayName } team { key name } labels { nodes { name } } project { name } cycle { number } } pageInfo { hasNextPage endCursor } } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_team_members",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results to return"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "team_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListTeamMembers",
+            "query": "query ListTeamMembers($id: String!, $first: Int, $after: String) { team(id: $id) { members(first: $first, after: $after) { nodes { id name email displayName active admin } pageInfo { hasNextPage endCursor } } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_teams",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListTeams",
+            "query": "query ListTeams { teams { nodes { id key name description } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_users",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results to return"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListUsers",
+            "query": "query ListUsers($first: Int, $after: String) { users(first: $first, after: $after) { nodes { id name email displayName active admin } pageInfo { hasNextPage endCursor } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.list_workflow_states",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "team_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListWorkflowStates",
+            "query": "query ListWorkflowStates($id: String!) { team(id: $id) { states { nodes { id name type color position } } } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linear.search_issues",
+      "origin": "https://linear.app",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "team_key": {
+            "type": "string"
+          },
+          "assignee_name": {
+            "type": "string"
+          },
+          "state_name": {
+            "type": "string"
+          },
+          "label_name": {
+            "type": "string"
+          },
+          "project_name": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results to return"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "linearGraphql": [
+          {
+            "operationName": "ListIssues",
+            "query": "query ListIssues($first: Int, $after: String, $filter: IssueFilter) { issues(first: $first, after: $after, filter: $filter, orderBy: updatedAt) { nodes { id identifier title description priority priorityLabel url createdAt updatedAt dueDate estimate state { name type } assignee { name displayName } team { key name } labels { nodes { name } } project { name } cycle { number } } pageInfo { hasNextPage endCursor } } }"
+          },
+          {
+            "operationName": "SearchIssues",
+            "query": "query SearchIssues($query: String!, $first: Int, $after: String, $filter: IssueFilter) { searchIssues(term: $query, first: $first, after: $after, filter: $filter) { nodes { id identifier title description priority priorityLabel url createdAt updatedAt dueDate estimate state { name type } assignee { name displayName } team { key name } labels { nodes { name } } project { name } cycle { number } } pageInfo { hasNextPage endCursor } totalCount } }"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "lucid.get_account",
       "origin": "https://lucid.app",
       "endpoint": "/accounts/{{context_id}}",
@@ -125307,6 +126324,40 @@
           "pinterest.list_following",
           "pinterest.search_boards",
           "pinterest.search_pins"
+        ]
+      },
+      {
+        "id": "linear-reads",
+        "enabled": true,
+        "operations": [
+          "linear.get_attachment",
+          "linear.get_cycle",
+          "linear.get_document",
+          "linear.get_initiative",
+          "linear.get_issue",
+          "linear.get_milestone",
+          "linear.get_project",
+          "linear.get_team",
+          "linear.get_user",
+          "linear.get_viewer",
+          "linear.list_attachments",
+          "linear.list_comments",
+          "linear.list_cycles",
+          "linear.list_documents",
+          "linear.list_initiatives",
+          "linear.list_issue_history",
+          "linear.list_issue_relations",
+          "linear.list_labels",
+          "linear.list_milestones",
+          "linear.list_project_labels",
+          "linear.list_project_updates",
+          "linear.list_projects",
+          "linear.list_sub_issues",
+          "linear.list_team_members",
+          "linear.list_teams",
+          "linear.list_users",
+          "linear.list_workflow_states",
+          "linear.search_issues"
         ]
       }
     ]

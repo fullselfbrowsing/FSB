@@ -40,6 +40,17 @@ const dashboardFixtures = {
     document: { bootstrap: { atok: 'fixture-cloudflare-atok' } }
   }
 };
+const linearOrigin = 'https://linear.app';
+const linearApi = 'https://client-api.linear.app';
+const linearStorage = {
+  ApplicationStore: JSON.stringify({
+    currentUserAccountId: 'fixture-account',
+    currentUserId: 'fixture-user',
+    userAccounts: { 'fixture-account': { users: [{ organization: { id: 'fixture-org' } }] } },
+    unrelated: 'fixture-unreturned'
+  }),
+  clientId: 'fixture-client'
+};
 
 async function replayPair(recipe, handler, args, payload, origin = recipe.origin, http = {}) {
   const tabId = 7;
@@ -49,8 +60,11 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
   const accountLookup = recipe.sessionContext === 'posthog-account-organization';
   const requests = [];
   const worlds = [];
-  const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location, document: globalThis.document };
+  const linear = !!recipe.request.linearGraphql;
+  const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location,
+    document: globalThis.document, localStorage: globalThis.localStorage };
   globalThis.location = { origin, href: tabUrl };
+  if (linear) globalThis.localStorage = { getItem: key => linearStorage[key] ?? null };
   if (recipe.request.csrf === 'leetcode-cookie') globalThis.document = { cookie: 'csrftoken=fixture-csrf' };
   if (recipe.request.csrf === 'redfin-cookie') globalThis.document = { cookie: 'RF_AUTH=fixture-csrf' };
   if (recipe.request.csrf === 'retool-cookie') globalThis.document = { cookie: 'xsrfToken=fixture-csrf' };
@@ -131,14 +145,23 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     assert.equal(requests.length, 2);
     const [previous, current] = requests;
     const targetOrigin = recipe.request.publicAppView ? 'https://public.api.bsky.app'
-      : recipe.request.lucidHost ? 'https://' + recipe.request.lucidHost : origin;
-    const mode = recipe.request.publicAppView || recipe.request.lucidHost ? 'cors' : 'same-origin';
+      : linear ? linearApi : recipe.request.lucidHost ? 'https://' + recipe.request.lucidHost : origin;
+    const mode = recipe.request.publicAppView || recipe.request.lucidHost || linear ? 'cors' : 'same-origin';
     assert.equal(current.mode, mode);
     assert.equal(current.credentials, recipe.authStrategy === 'none' ? 'omit' : 'include');
     assert.equal(new URL(current.url).origin, targetOrigin);
     if (recipe.request.graphql?.singleElementBatch) {
       assert.deepEqual(JSON.parse(current.body), JSON.parse(previous.body));
       assert.equal(current.headers['graphql-operation'], recipe.request.graphql.operationName);
+    } else if (linear) {
+      const { operationName, ...payload } = JSON.parse(current.body);
+      assert.ok(recipe.request.linearGraphql.some(document => document.operationName === operationName
+        && document.query === payload.query));
+      assert.deepEqual(payload, JSON.parse(previous.body));
+      assert.deepEqual(current.headers, {
+        accept: 'application/json', 'content-type': 'application/json', useraccount: 'fixture-account',
+        user: 'fixture-user', organization: 'fixture-org', 'linear-client-id': 'fixture-client'
+      });
     } else if (recipe.request.graphql && recipe.responseShape) {
       const { operationName, ...payload } = JSON.parse(current.body);
       assert.equal(operationName, recipe.request.graphql.operationName);
@@ -156,7 +179,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     const expectedUrl = targetOrigin + oldUrl.pathname + oldUrl.search;
     assert.deepEqual(current, {
       ...previous, url: expectedUrl, mode,
-      body: (recipe.request.graphql && recipe.responseShape) || recipe.request.orchestra ? current.body : previous.body
+      body: linear || (recipe.request.graphql && recipe.responseShape) || recipe.request.orchestra ? current.body : previous.body
     });
 
     const verdict = classifyRecipeBroken(migrated, recipe);
@@ -1291,5 +1314,162 @@ test('one cohort switch restores its existing handlers while leaving the other c
   } finally {
     if (previous === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('reviewed Linear reads preserve mapped results, GraphQL variants, and cursor arguments', async () => {
+  const { compileLinearReadCandidate, sampleLinearReadArguments } = await compiler;
+  const { linearReadCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke, FsbConsentGate } = require('../extension/utils/capability-router.js');
+  const viewer = { id: 'fixture-viewer', name: 'Fixture User', email: 'fixture@example.test', active: true };
+  const team = { id: 'fixture-team', key: 'DEMO', name: 'Fixture Team' };
+  const record = { id: 'fixture-record', name: 'Fixture', title: 'Fixture Title', body: 'Fixture text' };
+  const page = (...nodes) => ({ nodes, pageInfo: { hasNextPage: true, endCursor: 'fixture+next/=' } });
+  const relations = page({ id: 'fixture-relation', type: 'blocks',
+    relatedIssue: { id: 'fixture-related', identifier: 'DEMO-43', state: { name: 'Open' } } });
+  const issue = {
+    ...record, identifier: 'DEMO-42', state: { name: 'In progress' }, assignee: { displayName: 'Fixture User' },
+    team, labels: page({ name: 'Fixture label' }), relations,
+    attachments: page(record), comments: page({ ...record, user: viewer }),
+    children: page({ id: 'fixture-child', title: 'Fixture Child' }), history: page({ ...record, actor: viewer })
+  };
+  const project = { ...record, labels: page(record), projectMilestones: page(record), projectUpdates: page(record) };
+  const fixtures = {
+    GetAttachment: { attachment: record },
+    GetCycle: { cycle: { ...record, number: 42 } },
+    GetDocument: { document: { ...record, content: 'Fixture document' } },
+    GetInitiative: { initiative: { ...record, projects: page(project) } },
+    GetIssue: { issue },
+    GetIssueByIdentifier: { searchIssues: page(issue) },
+    GetMilestone: { projectMilestone: record },
+    GetProject: { project },
+    GetTeam: { team },
+    GetUser: { user: viewer },
+    GetViewer: { viewer: { ...viewer, organization: { name: 'Fixture Org', urlKey: 'fixture-org' } } },
+    ListAttachments: { issue },
+    ListComments: { issue },
+    ListCycles: { team: { ...team, cycles: page({ ...record, number: 42 }) } },
+    ListDocuments: { documents: page(record) },
+    ListInitiatives: { initiatives: page({ ...record, status: 'Active' }) },
+    ListIssueHistory: { issue },
+    ListIssueRelations: { issue },
+    ListIssueRelationsByIdentifier: { searchIssues: page(issue) },
+    ListIssues: { issues: page(issue) },
+    ListLabels: { issueLabels: page(record) },
+    ListMilestones: { project },
+    ListProjectLabels: { project },
+    ListProjectUpdates: { project },
+    ListProjects: { projects: page(project) },
+    ListSubIssues: { issue },
+    ListTeamMembers: { team: { ...team, members: page(viewer) } },
+    ListTeams: { teams: page(team) },
+    ListUsers: { users: page(viewer) },
+    ListWorkflowStates: { team: { ...team, states: page({ name: 'Later', position: 5 }, { name: 'Earlier', position: 1 }) } },
+    SearchIssues: { searchIssues: { ...page(issue), totalCount: 12 } }
+  };
+
+  const prior = globalThis.FsbRecipeIndex;
+  try {
+    catalog.seedHeadHandlers();
+    const bundle = require('../extension/catalog/recipe-index.generated.js');
+    globalThis.FsbRecipeIndex = bundle;
+    const covered = new Set();
+    for (const { slug, handler } of linearReadCohortCases()) {
+      const entry = catalog.resolve(slug, linearOrigin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.postRead, true, slug);
+      assert.ok(entry.legacyHandler, slug);
+      assert.deepEqual((await compileLinearReadCandidate(slug, handler)).recipe, entry.recipe, slug);
+      for (const args of sampleLinearReadArguments(handler.params)) {
+        const bound = interpretRecipe(entry.recipe, args, { trustedProvenance: 'bundled', tabOrigin: linearOrigin });
+        assert.equal(bound.success, true, slug);
+        const { operationName } = JSON.parse(bound.spec.body);
+        assert.ok(fixtures[operationName], operationName);
+        covered.add(operationName);
+        const payload = { data: fixtures[operationName] };
+        const { migrated } = await replayPair(entry.recipe, handler, args, payload, linearOrigin, { invoke });
+        assert.equal(migrated.tier, 'T1b', slug);
+        assert.equal(migrated.text, undefined);
+        const failure = await replayPair(entry.recipe, handler, args, {
+          ...payload, errors: [{ message: 'fixture-private-error' }]
+        }, linearOrigin, { invoke });
+        assert.equal(failure.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING', slug);
+        assert.equal(failure.migrated.data, undefined);
+        assert.equal(failure.migrated.text, undefined);
+      }
+    }
+    assert.deepEqual([...covered].sort(), Object.keys(fixtures).sort());
+    const search = catalog.resolve('linear.search_issues', linearOrigin);
+    const readConsent = await FsbConsentGate.evaluate({ origin: linearOrigin, slug: search.recipe.id, method: 'POST', entry: search });
+    assert.equal(readConsent.decision, 'allow');
+    assert.equal(readConsent.sideEffectClass, 'read');
+    const first = await replayPair(search.recipe, search.legacyHandler.handler, { query: '', limit: 100, priority: 0 },
+      { data: { issues: page(issue) } }, linearOrigin, { invoke });
+    assert.deepEqual(JSON.parse(first.request.body).variables, { first: 50, filter: { priority: { eq: 0 } } });
+    assert.equal(first.migrated.data.pagination.end_cursor, 'fixture+next/=');
+    const quoted = 'fixture "query"';
+    const next = await replayPair(search.recipe, search.legacyHandler.handler, { query: quoted, after: first.migrated.data.pagination.end_cursor },
+      { data: { searchIssues: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null }, totalCount: 0 } } },
+      linearOrigin, { invoke });
+    assert.deepEqual(JSON.parse(next.request.body).variables, { query: quoted, first: 25, after: 'fixture+next/=' });
+    assert.equal(next.migrated.data.pagination.has_next_page, false);
+    assert.deepEqual(next.migrated.data.issues, []);
+    const altered = structuredClone(search.recipe);
+    altered.request.linearGraphql[0].query = 'query ListIssues { viewer { id } }';
+    assert.equal(catalog.isReviewedPostRead(altered), false);
+    assert.equal(catalog.isReviewedPostRead({ ...search.recipe, endpoint: '/other' }), false);
+    assert.equal(interpretRecipe(altered, {}, { trustedProvenance: 'bundled', tabOrigin: linearOrigin }).success, false);
+    assert.equal(interpretRecipe(search.recipe, {}, { trustedProvenance: 'bundled', tabOrigin: linearApi }).success, false);
+    assert.equal(interpretRecipe(search.recipe, { operationName: 'Other' },
+      { trustedProvenance: 'bundled', tabOrigin: linearOrigin }).success, false);
+    const denied = await replayPair(search.recipe, search.legacyHandler.handler, {}, {}, linearOrigin,
+      { invoke, status: 429, headers: { 'Retry-After': '4' } });
+    assert.equal(denied.migrated.code, 'RECIPE_RATE_LIMITED');
+    const rolledBack = structuredClone(bundle.migration);
+    rolledBack.cohorts.find(cohort => cohort.id === 'linear-reads').enabled = false;
+    globalThis.FsbRecipeIndex = { ...bundle, migration: rolledBack };
+    assert.equal(catalog.resolve(search.recipe.id, linearOrigin).tier, 'T1a');
+  } finally {
+    if (prior === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = prior;
+  }
+});
+
+test('Linear page transport fails closed before reading account context for any other destination', async () => {
+  await compiler;
+  const recipe = require('../catalog/recipes/cohorts/linear.get_viewer.json');
+  require('../catalog/handlers/linear.js');
+  const { capabilityFetchInPage } = require('../extension/utils/capability-fetch.js');
+  const bound = interpretRecipe(recipe, {}, { trustedProvenance: 'bundled', tabOrigin: linearOrigin });
+  assert.equal(bound.success, true);
+  const before = { location: globalThis.location, localStorage: globalThis.localStorage, fetch: globalThis.fetch };
+  let contextReads = 0;
+  let requests = 0;
+  try {
+    globalThis.location = { origin: linearOrigin };
+    globalThis.localStorage = { getItem() { contextReads++; return 'invalid JSON'; } };
+    globalThis.fetch = async () => { requests++; throw new Error('unexpected fixture request'); };
+    for (const spec of [
+      { ...bound.spec, url: linearOrigin + '/graphql' },
+      { ...bound.spec, url: linearApi + '/graphql?next=fixture' },
+      { ...bound.spec, followRedirects: true },
+      { ...bound.spec, body: JSON.stringify({ operationName: 'GetViewer', query: 'mutation GetViewer { fixture }', variables: {} }) }
+    ]) {
+      assert.equal(typeof (await capabilityFetchInPage(spec)).error, 'string');
+    }
+    globalThis.location = { origin: 'https://fixture.example' };
+    assert.equal((await capabilityFetchInPage(bound.spec)).failureKind, 'origin');
+    assert.equal(contextReads, 0);
+    globalThis.location = { origin: linearOrigin };
+    assert.deepEqual(await capabilityFetchInPage(bound.spec), {
+      error: 'linear-account-context-unavailable', failureKind: 'auth'
+    });
+    assert.equal(requests, 0);
+  } finally {
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
   }
 });

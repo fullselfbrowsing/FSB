@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.get_user",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "user_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "user_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "GetUser",
+        "query": "query GetUser($id: String!) { user(id: $id) { id name email displayName active admin } }"
+      }
+    ]
+  }
+}

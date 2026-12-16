@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.list_cycles",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "team_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum number of results to return"
+      },
+      "after": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "team_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "ListCycles",
+        "query": "query ListCycles($id: String!, $first: Int, $after: String) { team(id: $id) { cycles(first: $first, after: $after, orderBy: createdAt) { nodes { id number name startsAt endsAt isActive completedAt } pageInfo { hasNextPage endCursor } } } }"
+      }
+    ]
+  }
+}

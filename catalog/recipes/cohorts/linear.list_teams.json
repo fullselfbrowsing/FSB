@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "linear.list_teams",
+  "origin": "https://linear.app",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "linearGraphql": [
+      {
+        "operationName": "ListTeams",
+        "query": "query ListTeams { teams { nodes { id key name description } } }"
+      }
+    ]
+  }
+}

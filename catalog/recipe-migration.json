@@ -880,6 +880,40 @@
         "pinterest.search_boards",
         "pinterest.search_pins"
       ]
+    },
+    {
+      "id": "linear-reads",
+      "enabled": true,
+      "operations": [
+        "linear.get_attachment",
+        "linear.get_cycle",
+        "linear.get_document",
+        "linear.get_initiative",
+        "linear.get_issue",
+        "linear.get_milestone",
+        "linear.get_project",
+        "linear.get_team",
+        "linear.get_user",
+        "linear.get_viewer",
+        "linear.list_attachments",
+        "linear.list_comments",
+        "linear.list_cycles",
+        "linear.list_documents",
+        "linear.list_initiatives",
+        "linear.list_issue_history",
+        "linear.list_issue_relations",
+        "linear.list_labels",
+        "linear.list_milestones",
+        "linear.list_project_labels",
+        "linear.list_project_updates",
+        "linear.list_projects",
+        "linear.list_sub_issues",
+        "linear.list_team_members",
+        "linear.list_teams",
+        "linear.list_users",
+        "linear.list_workflow_states",
+        "linear.search_issues"
+      ]
     }
   ]
 }

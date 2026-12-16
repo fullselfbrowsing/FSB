@@ -133,6 +133,7 @@
     return (async function () {
       var controller;
       var timer;
+      var linearWebRead = spec && spec.schemaVersion === 3 && spec.linearWebRead === true;
       var dashboardRead = spec && spec.dashboardRead;
       var pinterestRead = spec && spec.pinterestRead === true;
 
@@ -307,6 +308,41 @@
 
       try {
         var headers = Object.assign({}, (spec && spec.headers) || {});
+        if (linearWebRead) {
+          if (spec.origin !== 'https://linear.app' || typeof location === 'undefined' || location.origin !== spec.origin
+              || spec.url !== 'https://client-api.linear.app/graphql' || spec.method !== 'POST'
+              || spec.authStrategy !== 'same-origin-cookie' || (spec.credentials && spec.credentials !== 'include')
+              || spec.csrfSource || spec.authSource || spec._authNeed || spec.followRedirects || spec.publicAppView
+              || Object.keys(headers).length !== 2 || headers.Accept !== 'application/json'
+              || headers['Content-Type'] !== 'application/json') {
+            return { error: 'request-origin-mismatch', failureKind: 'origin' };
+          }
+          var request = JSON.parse(spec.body);
+          var operation = request && /^query ([A-Za-z_]\w*)\b/.exec(request.query || '');
+          if (!operation || request.operationName !== operation[1]
+              || Object.keys(request).length !== 3 || !request.variables || typeof request.variables !== 'object'
+              || Array.isArray(request.variables)) {
+            return { error: 'linear-query-invalid', failureKind: 'network' };
+          }
+          var linearStore;
+          try { linearStore = JSON.parse(localStorage.getItem('ApplicationStore') || 'null'); }
+          catch (_err) { return { error: 'linear-account-context-unavailable', failureKind: 'auth' }; }
+          var account = linearStore && linearStore.currentUserAccountId;
+          var user = linearStore && linearStore.currentUserId;
+          var validId = /^[A-Za-z0-9_-]{1,128}$/;
+          if (typeof account !== 'string' || typeof user !== 'string' || !validId.test(account) || !validId.test(user)) {
+            return { error: 'linear-account-context-unavailable', failureKind: 'auth' };
+          }
+          var accounts = linearStore.userAccounts;
+          var current = accounts && Object.prototype.hasOwnProperty.call(accounts, account) && accounts[account];
+          var firstUser = current && Array.isArray(current.users) && current.users[0];
+          var organization = firstUser && firstUser.organization && firstUser.organization.id;
+          var client = localStorage.getItem('clientId');
+          headers.useraccount = account;
+          headers.user = user;
+          if (typeof organization === 'string' && validId.test(organization)) { headers.organization = organization; }
+          if (typeof client === 'string' && /^[A-Za-z0-9._-]{1,256}$/.test(client)) { headers['linear-client-id'] = client; }
+        }
         var publicAppView = spec && spec.schemaVersion === 3 && spec.publicAppView === true;
         if (publicAppView) {
           var appViewUrl = new URL(spec.url);
@@ -517,6 +553,7 @@
         if (enforceOrigin) {
           var activeOrigin = typeof location !== 'undefined' ? location.origin : null;
           var expectedTarget = publicAppView ? 'https://public.api.bsky.app'
+            : linearWebRead ? 'https://client-api.linear.app'
             : lucidCors ? 'https://' + spec.lucidHost : activeOrigin;
           if (!activeOrigin || activeOrigin !== spec.origin || new URL(requestUrl, activeOrigin).origin !== expectedTarget) {
             return { error: 'request-origin-mismatch', failureKind: 'origin' };
@@ -542,7 +579,7 @@
           signal: controller.signal
         };
         if (enforceOrigin) {
-          init.mode = publicAppView || lucidCors ? 'cors' : 'same-origin';
+          init.mode = publicAppView || lucidCors || linearWebRead ? 'cors' : 'same-origin';
         }
         // Only attach a body for non-GET/HEAD methods.
         if (spec && spec.body != null && method !== 'GET' && method !== 'HEAD') {
@@ -617,12 +654,12 @@
           finalUrl: finalUrl,
           redirected: redirected,
           json: json,
-          text: json || dashboardRead || pinterestRead ? null : text,
+          text: json || dashboardRead || pinterestRead || linearWebRead ? null : text,
           truncated: truncated
         };
         if (bodyLimitExceeded) { result.bodyLimitExceeded = true; }
         if (resp.headers && typeof resp.headers.get === 'function') {
-          var link = dashboardRead || pinterestRead ? null : resp.headers.get('link');
+          var link = dashboardRead || pinterestRead || linearWebRead ? null : resp.headers.get('link');
           var retryAfter = resp.headers.get('retry-after');
           if (retryAfter && containsDashboardCarrier(retryAfter, protectedAuth)) { retryAfter = null; }
           if ((link && link.length <= 8192) || (retryAfter && retryAfter.length <= 128)) {
@@ -637,6 +674,7 @@
           return { error: 'request-timeout', failureKind: 'timeout' };
         }
         var errorMessage = dashboardRead ? 'dashboard-request-failed' : pinterestRead ? 'pinterest-request-failed'
+          : linearWebRead ? 'linear-request-failed'
           : ((err && err.message) ? err.message : String(err));
         return { error: errorMessage, failureKind: 'network' };
       } finally {
@@ -6077,11 +6115,12 @@
     if (spec.dashboardRead) {
       fetchSpec = Object.assign({}, spec, { dashboardPageUrl: tab.url });
     }
-    if (spec.hackernewsHtml || spec.reviewedDecoder || spec.pinterestDecoder) {
-      fetchSpec = Object.assign({}, spec);
+    if (spec.hackernewsHtml || spec.reviewedDecoder || spec.pinterestDecoder || spec.linearDecode) {
+      fetchSpec = Object.assign({}, fetchSpec);
       delete fetchSpec.hackernewsHtml;
       delete fetchSpec.reviewedDecoder;
       delete fetchSpec.pinterestDecoder;
+      delete fetchSpec.linearDecode;
     }
     if (mongoProfile) {
       fetchSpec = Object.assign({}, spec, { url: profileUrl });
@@ -6130,6 +6169,22 @@
     }
     if (r.error) {
       return Object.assign({ success: false, error: r.error }, r.failureKind ? { failureKind: r.failureKind } : {});
+    }
+
+    if (spec.schemaVersion === 3 && spec.linearWebRead) {
+      if (r.redirected || r.status >= 400 || r.truncated) {
+        return { success: false, status: r.status, redirected: r.redirected, headers: r.headers,
+          bodyLimitExceeded: r.truncated === true };
+      }
+      var linearDecode = spec.linearDecode;
+      var linearHandlers = global.FsbHandlerLinear;
+      var linear = linearDecode && linearHandlers && Object.prototype.hasOwnProperty.call(linearHandlers, linearDecode.id)
+        && linearHandlers[linearDecode.id];
+      var linearContract = linear && linear.linearQueryContract;
+      if (!linearContract || linear.sideEffectClass !== 'read' || spec.origin !== linear.origin || spec.method !== 'POST') {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-linear-response-decoder' });
+      }
+      return linearContract.decode({ success: true, status: r.status, data: r.json }, linearDecode.args);
     }
 
     if (spec.schemaVersion === 3 && spec.hackernewsHtml) {
