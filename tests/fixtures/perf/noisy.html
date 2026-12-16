@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FSB perf: a page that never settles</title>
+</head>
+<body>
+<!-- scripts/perf/mcp-bench.mjs: the page changes every 50 ms, so every wait runs to its cap. -->
+<main>
+<h1>Never settles</h1>
+<p>Ticks: <span id="ticks">0</span></p>
+<p><button id="act">Act</button></p>
+<ul id="acted"></ul>
+</main>
+<script>
+  let ticks = 0;
+  let acts = 0;
+  setInterval(() => { document.getElementById('ticks').textContent = String(++ticks); }, 50);
+  document.getElementById('act').addEventListener('click', () => {
+    const item = document.createElement('li');
+    item.textContent = 'Acted ' + (++acts);
+    document.getElementById('acted').append(item);
+  });
+</script>
+</body>
+</html>
