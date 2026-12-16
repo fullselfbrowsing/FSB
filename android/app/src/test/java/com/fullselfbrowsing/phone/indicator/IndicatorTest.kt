@@ -65,8 +65,6 @@ class IndicatorTest {
         assertEquals(250L, FeedbackPainter.BOX_FADE_MS)
         assertEquals(1_500L, GlowMath.PULSE_MS)
         assertEquals(300L, GlowMath.APPEAR_MS)
-        assertEquals(6_000L, FeedbackPainter.THINKING_STATE.lapMs)
-        assertEquals(4_000L, FeedbackPainter.ACTING_STATE.lapMs)
         assertEquals(1_200L, IconActivity.Form.SWEEP.periodMs)
         assertEquals(4_000L, IconActivity.Form.ORBIT.periodMs)
         assertEquals(6f, PillGeometry.DRAG_THRESHOLD, 0f)
@@ -75,6 +73,29 @@ class IndicatorTest {
         for (file in listOf("PillView.kt", "FeedbackPainter.kt", "CssMotion.kt", "GlowMath.kt", "PillGeometry.kt")) {
             assertFalse(file, repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/$file").readText().contains("ff6b35"))
         }
+    }
+
+    @Test
+    fun theEdgeGlowIsChromesAmbientGlowAlone() {
+        // The extension runs a bead along the screen's edges but keeps its bars at opacity 0, so Chrome
+        // shows only the ambient inset glow. The phone draws that alone (owner, 2026-12-16): no bead,
+        // live or in playback, and a glow that holds still asks for no frames.
+        assertEquals(FeedbackPainter.State(0x57ff8c00, 0x2bf59e0b), FeedbackPainter.THINKING_STATE)
+        assertEquals(FeedbackPainter.State(0x82ff8c00.toInt(), 0x42ff6600), FeedbackPainter.ACTING_STATE)
+        val dir = "android/app/src/main/java/com/fullselfbrowsing/phone"
+        val files = listOf(
+            "indicator/FeedbackPainter.kt", "indicator/OverlayBadge.kt", "indicator/GlowMath.kt",
+            "shell/RecordingPlayer.kt", "record/Storyboard.kt",
+        )
+        for (file in files) {
+            val source = repoFile("$dir/$file").readText()
+            for (banned in listOf("GlowMath.span", "GlowMath.lap", "GlowMath.Bar", "lapMs", "beadPhase", "LinearGradient")) {
+                assertFalse("$file: $banned", source.contains(banned))
+            }
+        }
+        val frames = repoFile("$dir/indicator/OverlayBadge.kt").readText()
+            .substringAfter("private fun nextFrame(").substringBefore("if (box != null)")
+        assertTrue(frames.contains("if (settings.highlights && (easing || entering)) return NOW"))
     }
 
     @Test

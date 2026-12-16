@@ -91,7 +91,7 @@ class CssMotionTest {
     }
 
     @Test
-    fun coloursMixPremultipliedAndBrightenClamps() {
+    fun coloursMixPremultiplied() {
         val orange = 0xffff8c00.toInt()
         // Toward transparent, a premultiplied mix fades the orange instead of darkening it.
         val half = CssMotion.mix(0x00000000, orange, .5f)
@@ -99,6 +99,5 @@ class CssMotionTest {
         assertEquals(0xff, (half shr 16) and 0xff)
         assertEquals(0x8c, (half shr 8) and 0xff)
         assertEquals(0x80, CssMotion.fade(orange, .5f) ushr 24)
-        assertEquals(0xffffda00.toInt(), CssMotion.brighten(orange, 1.56f))
     }
 }

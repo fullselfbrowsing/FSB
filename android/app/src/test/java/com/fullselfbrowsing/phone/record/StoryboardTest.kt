@@ -35,7 +35,7 @@ class StoryboardTest {
     }
 
     @Test fun theLeadShowsTheFirstScreenWithNoAction() {
-        assertEquals(StoryState(0, -1, 0f, -1, -1, false, 0f), board.stateAt(0))
+        assertEquals(StoryState(0, -1, 0f, -1, -1, false), board.stateAt(0))
     }
 
     @Test fun theHighlightRunsAsLongAsItDoesLive() {
@@ -54,7 +54,7 @@ class StoryboardTest {
         assertEquals(0, middle.base)
         assertEquals(1, middle.over)
         assertEquals(.5f, middle.fade, 1e-6f)
-        assertEquals(StoryState(1, -1, 0f, 0, -1, false, board.stateAt(beat(0) + 1_350).beadPhase), board.stateAt(beat(0) + 1_350))
+        assertEquals(StoryState(1, -1, 0f, 0, -1, false), board.stateAt(beat(0) + 1_350))
     }
 
     @Test fun aBeatOpensWithAFadeOnlyWhenItsScreenDiffersFromTheLastOneShown() {
@@ -91,16 +91,10 @@ class StoryboardTest {
         assertEquals(forward, times.map { Storyboard(RecordingTimeline(id, 0, 1080, 2400, 2f, frames, actions)).stateAt(it) })
     }
 
-    @Test fun theBeadKeepsItsLap() {
-        assertEquals(board.stateAt(1_000).beadPhase, board.stateAt(1_000 + Storyboard.LAP_MS).beadPhase, 0f)
-        assertEquals(.25f, board.stateAt(1_000).beadPhase, 1e-6f)
-    }
-
     @Test fun withAnimationsOffStillsCutAndTheHighlightHoldsStill() {
         for (t in 0..board.durationMs) {
             val state = board.stateAt(t, animate = false)
             assertTrue(t.toString(), state.fade == 0f || state.fade == 1f)
-            assertEquals(0f, state.beadPhase)
             if (state.acting && state.markAgeMs >= 0) assertEquals(0L, state.markAgeMs)
         }
         assertEquals(0f, board.stateAt(beat(0) + 1_224, animate = false).fade)
