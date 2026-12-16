@@ -100,7 +100,11 @@ internal class SessionJournal(
                 steps?.optJSONObject(0)?.optString("package").orEmpty(), steps?.length())
         }
 
-    /** The saved sessions, newest first, after the one in progress when there is one. */
+    /**
+     * The saved sessions, newest first, after the one in progress when there is one. A running session's
+     * recordedAt is when it started; a saved one's is when it ended.
+     */
+    @Synchronized
     fun list(limit: Int): List<Map<String, Any?>> {
         val wanted = limit.coerceIn(0, MAX_SESSIONS)
         return (listOfNotNull(running()) + summaries(wanted)).take(wanted).map {

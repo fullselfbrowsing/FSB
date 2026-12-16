@@ -170,9 +170,12 @@ internal class CapabilityCatalog(private val context: Context) {
         private const val SETTINGS = "com.android.settings"
 
         /**
-         * Settings pages that only show something. None of them grants a permission, adds an account or
-         * changes who may act on the phone: accessibility, security, privacy, app permission, account,
-         * keyboard and battery optimisation pages are left out on purpose (TS-NOGO).
+         * Settings pages a person asks for by name. The pages that grant a permission, add an account or
+         * change who may act on the phone (accessibility, security, privacy, app permission, account,
+         * keyboard and battery optimisation) are left out on purpose (TS-NOGO). Some pages listed here are a
+         * tap away from a grant: Bluetooth's "Pair new device", VPN under network, the payment app under NFC
+         * on One UI, and each app's background use under battery usage. Opening any of them is approved on
+         * the phone first (TS-GATES), and a tap on "Pair", "Allow" or "Install" inside asks again.
          */
         val staticCapabilities = listOf(
             Capability("android.settings.wifi", SETTINGS, "Open Wi-Fi settings", Backing.Intent, keywords = "wifi wireless internet network hotspot"),
@@ -201,22 +204,25 @@ internal class CapabilityCatalog(private val context: Context) {
             Capability("android.maps.search", "com.google.android.apps.maps", "Find a place in Google Maps", Backing.DeepLink, "query", keywords = "map directions navigate address"),
         )
 
-        /** Words that say nothing about which capability is wanted. */
+        /** Words that say nothing about which capability is wanted, including the filler of package names. */
         private val stopWords = setOf(
-            "a", "an", "and", "app", "android", "for", "go", "in", "me", "my", "of", "on", "open", "page",
-            "phone", "please", "setting", "settings", "show", "the", "to", "turn", "with",
+            "a", "an", "and", "app", "android", "apps", "com", "for", "go", "google", "in", "me", "my", "net",
+            "of", "on", "open", "org", "page", "phone", "please", "setting", "settings", "show", "the", "to",
+            "turn", "with",
         )
 
         /**
-         * Orders [items] for [query]: each query word that matches a whole word of the description or the
-         * keywords counts, and so does a word of four letters or more that starts one. The app in front
-         * breaks ties. A query with no meaningful words lists everything, the app in front first.
+         * Orders [items] for [query]. Each query word counts when it matches a whole word of the description,
+         * the keywords or the app's package (so "spotify" finds a Spotify shortcut), or when it has five
+         * letters or more and starts one of them. A plural matches its singular. The app in front breaks
+         * ties. A query with no meaningful words lists everything, the app in front first.
          */
         fun rank(items: List<Capability>, query: String, foreground: String): List<Capability> {
-            val wanted = words(query).filter { it !in stopWords }.toSet()
+            val wanted = words(query).filter { it !in stopWords }.map(::stem).toSet()
             val scored = items.map { item ->
-                val own = words("${item.description} ${item.keywords}").toSet()
-                val hits = wanted.count { word -> word in own || (word.length >= 4 && own.any { it.startsWith(word) }) }
+                val own = words("${item.description} ${item.keywords} ${item.service.replace('.', ' ')}")
+                    .filter { it !in stopWords }.map(::stem).toSet()
+                val hits = wanted.count { word -> word in own || (word.length >= 5 && own.any { it.startsWith(word) }) }
                 Triple(item, hits, if (item.service == foreground) 1 else 0)
             }
             return scored.filter { (_, hits, _) -> wanted.isEmpty() || hits > 0 }
@@ -225,7 +231,15 @@ internal class CapabilityCatalog(private val context: Context) {
         }
 
         private fun words(text: String): List<String> =
-            text.lowercase(Locale.ROOT).replace("wi-fi", "wifi").split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotBlank() }
+            text.lowercase(Locale.ROOT).replace("wi-fi", "wifi").replace("wi fi", "wifi")
+                .split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotBlank() }
+
+        /** A plural's singular, so "speakers" finds "speaker" and "batteries" finds "battery". */
+        private fun stem(word: String): String = when {
+            word.length > 4 && word.endsWith("ies") -> word.dropLast(3) + "y"
+            word.length > 3 && word.endsWith("s") && !word.endsWith("ss") -> word.dropLast(1)
+            else -> word
+        }
     }
 }
 

@@ -143,6 +143,8 @@ internal class PackageMemory(
             "cdpScrollAt" to "scrolled", "scrollToTop" to "scrolled", "scrollToBottom" to "scrolled",
             "cdpDoubleClickAt" to "double-tapped screen", "cdpClickAndHold" to "long-pressed control",
             "toggleCheckbox" to "toggled control", "clearInput" to "cleared field", "cdpDrag" to "dragged",
+            "cdpDragVariableSpeed" to "dragged", "dragdrop" to "dragged", "selectTextRange" to "selected text",
+            "rightClick" to "tapped control", "selectOption" to "chose an option",
         )
 
         private fun terms(text: String): Set<String> =

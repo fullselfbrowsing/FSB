@@ -13,7 +13,7 @@ enum class Effect {
 
 object EffectClassifier {
     private val word = Regex(
-        "\\b(send|pay|purchase|buy|delete|install|permission|confirm|allow|transfer|checkout|submit|continue|order|withdraw)\\b",
+        "\\b(send|pay|purchase|buy|delete|install|permission|confirm|allow|transfer|checkout|submit|continue|order|withdraw|pair)\\b",
         RegexOption.IGNORE_CASE,
     )
 
@@ -32,6 +32,8 @@ object EffectClassifier {
             lower.contains("pay") || lower.contains("purchase") || lower.contains("buy") || lower.contains("checkout") -> Effect.Purchase
             lower.contains("delete") -> Effect.Delete
             lower.contains("permission") -> Effect.PermissionGrant
+            // Pairing a device can share contacts and call history, or add one that controls the phone.
+            Regex("\\bpair\\b").containsMatchIn(lower) -> Effect.PermissionGrant
             lower.contains("confirm") || lower.contains("allow") || lower.contains("transfer") ||
                 lower.contains("submit") || lower.contains("continue") || lower.contains("order") ||
                 lower.contains("withdraw") -> Effect.Unsure

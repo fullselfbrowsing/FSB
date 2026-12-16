@@ -53,6 +53,8 @@ import com.fullselfbrowsing.phone.record.DisplayInfo
 import com.fullselfbrowsing.phone.record.RecordingStore
 import com.fullselfbrowsing.phone.record.RecordingTimeline
 import com.fullselfbrowsing.phone.record.RecordingTools
+import com.fullselfbrowsing.phone.record.RunFollower
+import com.fullselfbrowsing.phone.record.SessionGrace
 import com.fullselfbrowsing.phone.record.SessionRecording
 import com.fullselfbrowsing.phone.record.SessionRecorder
 import com.fullselfbrowsing.phone.record.StillWorker
@@ -129,10 +131,24 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private val catalog = AppCatalog(emptyList())
     private val recentApps = RecentApps()
-    /** The server's recording run the open session belongs to. A new run ends the session. */
-    @Volatile private var sessionRun: String? = null
-    /** Ends a session whose socket dropped and did not come back within the grace period. */
-    private val closeAfterDrop = Runnable { closeSession() }
+    /** Each agent's recording run. A new run from the same agent ends the open session. */
+    private val runs = RunFollower()
+    /**
+     * Ends a session whose socket dropped and did not come back within a minute. It closes under the
+     * request lock, so it never interleaves with an action, and only while the bridge is still down.
+     */
+    private val grace = SessionGrace(
+        schedule = { task, delay -> if (::observationHandler.isInitialized) observationHandler.postDelayed(task, delay) },
+        cancel = { task -> if (::observationHandler.isInitialized) observationHandler.removeCallbacks(task) },
+        expire = {
+            bridge.serializeRequest {
+                if (bridge.dropped) {
+                    closeSession()
+                    recentApps.clear()
+                }
+            }
+        },
+    )
     private val capabilities by lazy {
         CapabilityController(
             this,
@@ -185,13 +201,16 @@ class PhoneAccessibilityService : AccessibilityService() {
                 }
             }
             client.onPaired = {
+                // A new pairing may be another computer: nothing the last one's agents did carries over.
+                recentApps.clear()
+                runs.clear()
                 HandsetState.paired(this, ConsentCopy.agentLabel)
                 badge.refresh()
                 refreshNotification()
             }
             client.onAuthSocketOpened = {
                 // Back within the grace period: the session goes on. A new run id still ends it.
-                if (::observationHandler.isInitialized) observationHandler.removeCallbacks(closeAfterDrop)
+                grace.back()
                 HandsetState.reconnecting.value = false
                 HandsetState.unreachable.value = false
                 badge.refresh()
@@ -207,11 +226,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 vault.disconnect()
                 capabilities.disconnect()
                 // A dropped socket usually comes back, and the session goes on when it does. A stop or an
-                // unpair ends it now.
-                if (client.isShutDown || !::observationHandler.isInitialized) closeSession() else {
-                    observationHandler.removeCallbacks(closeAfterDrop)
-                    observationHandler.postDelayed(closeAfterDrop, SESSION_GRACE_MS)
-                }
+                // unpair ends it now. A failed reconnect reports the drop again without restarting the minute.
+                if (client.isShutDown || !::observationHandler.isInitialized) closeSession() else grace.dropped()
                 changedPackages.clear()
                 triggers.clear()
             }
@@ -455,8 +471,6 @@ class PhoneAccessibilityService : AccessibilityService() {
                 stopAgent("A blocked app came to the front.")
                 return
             }
-            // Only while an agent is connected, and only apps a person can open from the launcher.
-            if (!bridge.dropped && pkg != packageName && catalog.list().any { it.packageName == pkg }) recentApps.note(pkg)
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
             // The status pill's own clock ticks every second and is not a change to the screen being driven.
@@ -495,7 +509,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (stillThread.isAlive) stills.halt()
         bridge.shutDown()
         vault.disconnect()
-        recorder.close("partial_task")
+        // Also when the socket had already dropped: the session and what memory keeps of it are written now.
+        closeSession()
         if (stillThread.isAlive) stillThread.quitSafely()
         capabilities.disconnect()
         mediaSession?.release()
@@ -593,7 +608,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun dispatchAction(raw: String, generation: Long): HandleResult {
-        followRun(EnvelopeCodec.field(raw, "recordingRunId"))
+        if (runs.follow(EnvelopeCodec.field(raw, "agentId"), EnvelopeCodec.field(raw, "recordingRunId"))) closeSession()
         val tool = EnvelopeCodec.field(raw, "tool")
         if (tool == "getText" || tool == "getAttribute") return perception.handle(raw).toHandle()
         val ref = EnvelopeCodec.field(raw, "ref")
@@ -605,9 +620,13 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (session != null) stills.beforeAction(session, picture = approvedAction == null)
         val result = executor.execute(raw, onDispatched = { dispatched ->
             if (dispatched.success && !supervisor.selfDisabled) {
-                memory.observed(pkg, dispatched.tool)
                 val launchPackage = EnvelopeCodec.field(raw, "url")?.takeIf { it.startsWith("app://") }
                     ?.removePrefix("app://")?.substringBefore('/')
+                // Opening or switching to an app is something done in that app, not in the one left behind.
+                val switched = if (dispatched.tool == "switch_tab") {
+                    EnvelopeCodec.field(raw, "tabId")?.toIntOrNull()?.let(::packageForWindow)
+                } else null
+                memory.observed(launchPackage ?: switched ?: pkg, dispatched.tool)
                 if (journal != null && session != null) {
                     journal.record(pkg, dispatched.tool, EffectClassifier.classify(label, dispatched.tool), launchPackage)
                         ?.let { stills.afterAction(session, dispatched.tool, it.summary, it.packageName) }
@@ -623,23 +642,25 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
         }
         if (supervisor.selfDisabled) return HandleResult(false, "self_disabled")
+        noteRecent(result.success)
         return result.toHandle()
     }
 
-    /**
-     * The server starts a new recording run after a minute idle or a task result, as the extension's sessions
-     * do. An action under a new run ends the session the last one was recorded in.
-     */
-    private fun followRun(runId: String?) {
-        if (runId.isNullOrBlank() || runId.length > 128) return
-        val previous = sessionRun
-        sessionRun = runId
-        if (previous != null && previous != runId) closeSession()
+    /** The app in front after the agent's action goes on the recent list, for a later open_tab. */
+    private fun noteRecent(succeeded: Boolean) {
+        if (!succeeded) return
+        catalog.refreshIfOlder(packageManager, SystemClock.elapsedRealtime())
+        val pkg = foregroundInfo().packageName
+        val launchable = catalog.list().map { it.packageName }
+        if (RecentApps.worthNoting(succeeded, pkg, packageName, launchable, NoGoList::refuses)) recentApps.note(pkg)
     }
 
-    /** Ends the agent's session as partial: its journal row, its recording and what memory keeps of it. */
+    /**
+     * Ends the agent's session as partial: its journal row, its recording and what memory keeps of it. Safe to
+     * call again: with nothing open, nothing is written.
+     */
     private fun closeSession() {
-        if (::observationHandler.isInitialized) observationHandler.removeCallbacks(closeAfterDrop)
+        grace.back()
         recorder.close("partial_task")
         memory.finish(null, "partial")
     }
@@ -889,6 +910,9 @@ class PhoneAccessibilityService : AccessibilityService() {
         // Before the socket closes, so the session it ends is written without waiting for another picture.
         stills.halt()
         bridge.shutDown()
+        // Also when the socket had already dropped and the grace minute was running.
+        closeSession()
+        runs.clear()
         vault.disconnect()
         capabilities.disconnect()
         badge.endSession()
@@ -970,7 +994,6 @@ private fun hasRoot(window: AccessibilityWindowInfo): Boolean {
 private const val ROOTLESS_RETRIES = 3
 private const val ROOTLESS_WAIT_MS = 100L
 /** How long a dropped socket may stay away before its session ends. The server's own idle rule is a minute. */
-private const val SESSION_GRACE_MS = 60_000L
 
 
 

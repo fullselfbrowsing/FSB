@@ -42,12 +42,19 @@ class AppCatalog(
 
         /**
          * Every app as one block, one `Label  app://package` line each, sorted by label. One block reads far
-         * shorter than one object per app. An app with several launcher entries is listed once.
+         * shorter than one object per app. An app with several launcher entries is one line with each name,
+         * as in `Phone / Contacts  app://com.example.dialer`. A label's line breaks, spaces of any kind and
+         * invisible characters become one space, so no label can start a line of its own.
          */
         fun block(apps: List<Launchable>): String =
-            apps.distinctBy { it.packageName }
-                .map { it.label.replace(Regex("\\s+"), " ").trim().ifEmpty { it.packageName } to it.packageName }
+            apps.groupBy { it.packageName }
+                .map { (pkg, entries) ->
+                    val names = entries.map { it.label.replace(blank, " ").trim() }.filter { it.isNotEmpty() }.distinct()
+                    names.joinToString(" / ").ifEmpty { pkg } to pkg
+                }
                 .sortedWith(compareBy({ it.first.lowercase() }, { it.second }))
                 .joinToString("\n") { (label, pkg) -> "$label  app://$pkg" }
+
+        private val blank = Regex("[\\s\\p{Z}\\p{Cc}\\p{Cf}]+")
     }
 }
