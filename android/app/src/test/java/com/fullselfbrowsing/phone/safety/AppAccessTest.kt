@@ -257,6 +257,48 @@ class AppAccessTest {
     }
 
     @Test
+    fun choosingAskAgainKeepsThePendingRequestAndItsNotification() {
+        // Review WR-08: the notification went while the request stayed, and never came back.
+        val cleared = mutableListOf<String>()
+        store.onCleared = { cleared += it }
+        store.setMode("com.example.ask", AppAccess.Mode.Ask)
+        assertTrue(store.noteAsk("com.example.ask"))
+        cleared.clear()
+        assertTrue(store.setMode("com.example.ask", AppAccess.Mode.Ask))
+        assertTrue(cleared.isEmpty())
+        assertEquals(listOf("com.example.ask"), store.pending().map { it.pkg })
+        // A request from the default Ask is kept too when the owner picks Ask for that app.
+        store.setDefault(AppAccess.Mode.Ask)
+        assertTrue(store.noteAsk("com.example.other"))
+        assertTrue(store.setMode("com.example.other", AppAccess.Mode.Ask))
+        assertTrue(cleared.isEmpty())
+        assertTrue(store.setMode("com.example.other", AppAccess.Mode.Auto))
+        assertEquals(listOf("com.example.other"), cleared)
+    }
+
+    @Test
+    fun aRequestADayOldIsPrunedOnReadAndItsNotificationCancelledOnce() {
+        // Review WR-08: the request left the list on read, and its notification stayed.
+        val cleared = mutableListOf<String>()
+        store.onCleared = { cleared += it }
+        store.setMode("com.example.ask", AppAccess.Mode.Ask)
+        store.setMode("com.example.fresh", AppAccess.Mode.Ask)
+        assertTrue(store.noteAsk("com.example.ask"))
+        now += AppAccess.PENDING_TTL_MS - 1
+        assertTrue(store.noteAsk("com.example.fresh"))
+        cleared.clear()
+        assertEquals(listOf("com.example.fresh", "com.example.ask"), store.pending().map { it.pkg })
+        assertTrue(cleared.isEmpty())
+        now += 1
+        assertEquals(listOf("com.example.fresh"), store.pending().map { it.pkg })
+        assertEquals(listOf("com.example.ask"), cleared)
+        assertEquals(listOf("com.example.fresh"), store.pending().map { it.pkg })
+        assertEquals(listOf("com.example.ask"), cleared)
+        // Pruned in prefs as well, so a new store does not see it.
+        assertEquals(listOf("com.example.fresh"), AppAccessStore(prefs) { now }.pending().map { it.pkg })
+    }
+
+    @Test
     fun grantSetsAutoOnlyForAPendingRequest() {
         store.setMode("com.example.ask", AppAccess.Mode.Ask)
         assertFalse(store.grant("com.example.ask"))

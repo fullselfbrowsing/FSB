@@ -39,6 +39,19 @@ class RequestAnswerTest {
         }
     }
 
+    @Test
+    fun aGrantOrDenyOnAStaleNotificationCancelsItAndSaysSo() {
+        // Review WR-08: a Grant on an expired request granted nothing and said nothing.
+        val answer = body("private fun answerRequest(intent: Intent) {")
+        val stale = answer.substringAfter("AppAccess.RequestAnswer.Stale ->")
+        assertTrue(stale.contains("RequestNotifier.cancel(this, pkg)"))
+        assertTrue(stale.contains("noLongerPending()"))
+        assertTrue(answer.contains("if (!AppAccess.deny(this, pkg)) noLongerPending()"))
+        assertTrue(answer.contains("if (!AppAccess.grant(this, pkg)) noLongerPending()"))
+        assertTrue(body("private fun noLongerPending() {").contains("RulesCopy.NO_LONGER_PENDING"))
+        assertTrue(com.fullselfbrowsing.phone.shell.RulesCopy.NO_LONGER_PENDING == "Request no longer pending")
+    }
+
     private fun body(signature: String): String {
         val service = service()
         val begin = service.indexOf(signature)

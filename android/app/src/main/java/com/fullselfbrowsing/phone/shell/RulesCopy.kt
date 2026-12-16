@@ -22,6 +22,8 @@ internal object RulesCopy {
     const val PENDING_BODY = "Requests waiting on your decision. Grant sets the app to Auto, and the agent can try " +
         "again. Deny clears the request."
     const val PENDING_EMPTY = "No pending requests. When the agent asks to use an app set to Ask, it shows here."
+    /** Said when a Grant or Deny meets a request that expired or was already answered. */
+    const val NO_LONGER_PENDING = "Request no longer pending"
     const val APPS_TITLE = "Apps"
     const val APPS_BODY = "Every app follows the default above unless you set it here."
     const val BLOCKED_HINT = "The agent never opens this screen."

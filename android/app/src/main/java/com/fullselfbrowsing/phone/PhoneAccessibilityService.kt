@@ -92,6 +92,7 @@ import com.fullselfbrowsing.phone.vault.VaultForeground
 import com.fullselfbrowsing.phone.shell.HandsetState
 import com.fullselfbrowsing.phone.shell.PhoneAppearance
 import com.fullselfbrowsing.phone.shell.ConsentCopy
+import com.fullselfbrowsing.phone.shell.RulesCopy
 import org.json.JSONObject
 import java.io.File
 
@@ -531,15 +532,23 @@ class PhoneAccessibilityService : AccessibilityService() {
             AppAccess.RequestAnswer.Ignore -> Unit
             AppAccess.RequestAnswer.OpenRules -> openRules()
             AppAccess.RequestAnswer.Deny -> if (pkg != null) {
-                AppAccess.deny(this, pkg)
+                if (!AppAccess.deny(this, pkg)) noLongerPending()
                 RequestNotifier.cancel(this, pkg)
             }
             AppAccess.RequestAnswer.Grant -> if (pkg != null) {
-                AppAccess.grant(this, pkg)
+                if (!AppAccess.grant(this, pkg)) noLongerPending()
                 RequestNotifier.cancel(this, pkg)
             }
-            AppAccess.RequestAnswer.Stale -> if (pkg != null) RequestNotifier.cancel(this, pkg)
+            AppAccess.RequestAnswer.Stale -> if (pkg != null) {
+                RequestNotifier.cancel(this, pkg)
+                noLongerPending()
+            }
         }
+    }
+
+    /** A Grant or Deny that met an expired or answered request did nothing, and says so (review WR-08). */
+    private fun noLongerPending() {
+        runCatching { Toast.makeText(applicationContext, RulesCopy.NO_LONGER_PENDING, Toast.LENGTH_SHORT).show() }
     }
 
     /** Checks [active] first, so an instance started only for a Grant never builds the bridge. */

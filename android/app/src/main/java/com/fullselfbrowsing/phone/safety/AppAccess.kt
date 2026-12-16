@@ -316,12 +316,16 @@ class AppAccessStore(
     /** The effective mode of a launcher row. */
     fun mode(pkg: String): AppAccess.Mode = AppAccess.modeOf(pkg, policy, true)
 
-    /** False for an invalid package, this app, or a locked one. */
+    /**
+     * False for an invalid package, this app, or a locked one. Choosing Ask again keeps a pending request and its
+     * notification; any other mode clears them (review WR-08).
+     */
     fun setMode(pkg: String, mode: AppAccess.Mode): Boolean {
         if (!valid(pkg) || AppAccess.locked(pkg)) return false
         val cleared = synchronized(this) {
             policy = policy.copy(modes = policy.modes + (pkg to mode))
-            save(live(clock())) { putString(AppAccess.MODE_PREFIX + pkg, mode.name) } + pkg
+            val gone = save(live(clock())) { putString(AppAccess.MODE_PREFIX + pkg, mode.name) }
+            if (mode == AppAccess.Mode.Ask) gone else gone + pkg
         }
         clear(cleared)
         return true
@@ -369,8 +373,20 @@ class AppAccessStore(
         return added
     }
 
-    /** Newest first: under a day old, one per package, still answering app_ask, at most [AppAccess.PENDING_CAP]. */
-    fun pending(): List<AppAccess.Request> = synchronized(this) { live(clock()) }
+    /**
+     * Newest first: under a day old, one per package, still answering app_ask, at most [AppAccess.PENDING_CAP]. A
+     * request this read drops, a day old for one, is pruned and its notification cancelled (review WR-08).
+     */
+    fun pending(): List<AppAccess.Request> {
+        var gone: Set<String> = emptySet()
+        val list = synchronized(this) {
+            val live = live(clock())
+            if (live != requests) gone = save(live)
+            live
+        }
+        clear(gone)
+        return list
+    }
 
     /** Only while pending: the app goes to Auto and its request clears. */
     fun grant(pkg: String): Boolean {

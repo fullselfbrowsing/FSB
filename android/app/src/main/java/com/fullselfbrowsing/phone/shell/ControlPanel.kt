@@ -323,7 +323,7 @@ private fun Rules() {
                         if (grant) AppAccess.grant(context, request.pkg) else AppAccess.deny(context, request.pkg)
                     }
                     revision++
-                    val said = if (!done) "Request no longer pending" else if (grant) "Access granted" else "Request denied"
+                    val said = if (!done) RulesCopy.NO_LONGER_PENDING else if (grant) "Access granted" else "Request denied"
                     Toast.makeText(context, said, Toast.LENGTH_SHORT).show()
                 }
                 Unit
