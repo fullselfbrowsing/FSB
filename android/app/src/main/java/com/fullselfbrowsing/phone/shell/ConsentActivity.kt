@@ -3,7 +3,6 @@ package com.fullselfbrowsing.phone.shell
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -51,7 +50,7 @@ class ConsentActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        blankRecentsPreview()
         HandsetState.restore(this)
         enableEdgeToEdge()
         setContent {

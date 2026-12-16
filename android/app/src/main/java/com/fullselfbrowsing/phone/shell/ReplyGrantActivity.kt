@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.app.RemoteInput
 import android.os.Bundle
 import android.os.Parcelable
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
@@ -25,7 +24,7 @@ class ReplyGrantActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        blankRecentsPreview()
         val service = PhoneAccessibilityService.active
         if (service == null || intent.action != ACTION_SHARE_REPLY) {
             finish()

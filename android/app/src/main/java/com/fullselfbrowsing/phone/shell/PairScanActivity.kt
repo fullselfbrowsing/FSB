@@ -8,7 +8,6 @@ import android.provider.Settings
 import android.os.Bundle
 import android.util.Log
 import android.util.Size
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -64,7 +63,7 @@ class PairScanActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        blankRecentsPreview()
         cameraGranted = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         awaitingCameraPermission = savedInstanceState?.getBoolean(CAMERA_REQUEST) == true
         permissionResultReceived = savedInstanceState?.getBoolean(CAMERA_RESULT) == true

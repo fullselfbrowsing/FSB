@@ -2,7 +2,6 @@ package com.fullselfbrowsing.phone.shell
 
 import android.os.Bundle
 import android.os.SystemClock
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -28,7 +27,7 @@ import kotlinx.coroutines.delay
 class ConfirmationActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        blankRecentsPreview()
         val id = intent.getStringExtra(PROMPT_ID)
         val generation = intent.getLongExtra(GENERATION, -1L)
         val service = PhoneAccessibilityService.active
