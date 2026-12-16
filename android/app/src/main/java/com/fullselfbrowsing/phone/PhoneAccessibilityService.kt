@@ -348,7 +348,8 @@ class PhoneAccessibilityService : AccessibilityService() {
             pendingAction = null
             val id = EnvelopeCodec.field(pending.raw, "id") ?: return@resolved
             if (!approved) {
-                bridge.sendResult(id, HandleResult(false, "confirmation_pending"), pending.generation)
+                // Declined, or not answered before the sheet closed: the held call is over, not still waiting.
+                bridge.sendResult(id, HandleResult(false, "confirmation_denied"), pending.generation)
                 return@resolved
             }
             approvedAction = pending
@@ -1021,6 +1022,8 @@ private fun PerceptionResult.toHandle(): HandleResult {
             "image" to image,
             "mimeType" to mimeType,
             "elementCount" to elementCount,
+            // The server reads a fail_task result as the task's outcome only when it names the tool.
+            "tool" to tool,
         ) + StaleRef.fields(errorCode),
     )
 }

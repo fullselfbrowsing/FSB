@@ -118,7 +118,8 @@ internal class CapabilityController(
         )
         val decision = supervisor.decide(action(approval, resolved))
         if (decision.code != "confirmation_pending" || gate.pendingTool != TOOL) {
-            complete(request, failure(decision.code))
+            // A capability always asks the owner, so a decision that lets it through unasked is refused too.
+            complete(request, failure(if (decision.success) "confirmation_required" else decision.code))
             return
         }
         pending = approval

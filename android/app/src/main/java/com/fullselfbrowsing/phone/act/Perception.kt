@@ -51,6 +51,7 @@ class Perception(
                 errorCode = null,
                 status = closed.status,
                 text = closed.status,
+                tool = closed.tool,
             )
         }
         val current = live?.invoke() ?: fixture
@@ -143,4 +144,6 @@ data class PerceptionResult(
     val mimeType: String? = null,
     val elementCount: Int = 0,
     val cap: Int = 0,
+    /** Named on a task's close only (complete_task, partial_task, fail_task). */
+    val tool: String? = null,
 )
