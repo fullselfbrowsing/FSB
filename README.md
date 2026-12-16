@@ -264,7 +264,7 @@ flowchart LR
 - **Snapshot.** The service reads the phone’s windows and writes them in FSB’s grammar: region headings, and one line with an `eN` ref per element. Password fields and one-time codes are masked from the first snapshot.
 - **Actions.** Taps, typing, scrolls, and Back are accessibility actions and gestures. Before one that sends, buys, deletes, installs, grants a permission, or changes an account, the phone asks you.
 - **Overlay.** While the agent works, the phone shows the extension’s status pill, edge glow, and action highlight.
-- **Vault.** Logins and cards are kept under an Android Keystore key unlocked by biometrics. The agent sees ids and masked details only.
+- **Vault.** Logins and cards are kept in one KeePass (.kdbx) file in FSB’s format, opened by one biometric each time it is used. The agent sees ids, titles and usernames, and a card’s brand, last four, holder and expiry. It never sees a password, card number or security code.
 - **Recordings.** When “Record sessions” is on, the phone keeps stills and a timeline of each session for playback on the phone. Nothing in a recording leaves the phone.
 
 </details>

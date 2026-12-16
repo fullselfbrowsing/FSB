@@ -155,3 +155,23 @@ The check to make by hand, after installing a debug APK built from this source:
 7. Swipe the app away. With an agent bound, open the app from the notification's "Open controls", press Home, then tap the launcher icon. The control panel shows with no splash.
 
 `BrandFoldTest` checks the timeline, the taps, reduced motion, the geometry and the launch gate. `BrandFoldParityTest` checks every fold track, the B's path and the colours against the vendored showcase files, and the launch themes, the manifest and the wiring in the source.
+
+On 2026-12-16, quick task 261216-4ct made the phone vault one KeePass file, `fsb-phone-vault.kdbx`, in FSB's own-file format, opened by a 32-byte key that the existing Keystore key wraps. Each fill, add, remove and move of the earlier vault's entries takes one fingerprint: the key is unwrapped (or wrapped, on the first write), the file is opened, changed and saved on the app's one vault thread, and the key is zeroed. Listing reads a plaintext index with no prompt. The settings screen gained a "Move N entries to the new vault" row, and its add, list and remove now go through the file. None of this was checked on a phone. The JVM tests use the real file code and fakes for the Keystore and the prefs.
+
+Not checked:
+
+- kotpass on ART: its XML parser and the crypto providers it reaches (AES, HMAC-SHA256, GZip) on Android 11 to 17, rather than the JVM.
+- One fingerprint per fill, add, remove and move write, and no second prompt from the Keystore after the first.
+- A move of real legacy entries from a phone that ran an earlier build: one prompt per entry, one more for the write, the old entries gone only after it, and a cancel at any prompt deleting nothing. Whether a new prompt shows cleanly right after the last one closes was not checked.
+- `KeyPermanentlyInvalidatedException` after a new fingerprint enrollment: a fill should answer `vault_key_invalidated`, the settings screen should say the vault is locked, and the file should stay as it was.
+- The time a fill takes to open the file, from the fingerprint to the first typed character. A JVM opens a small own file in tens of milliseconds.
+
+The check to make by hand, after installing a debug APK built from this source:
+
+1. On a phone that saved a login and a card with an earlier build, open the phone vault in the app. The "Move 2 entries to the new vault" row shows. Tap it and cancel the second prompt. The row still says 2 entries, and the list below it is unchanged.
+2. Tap it again and approve each prompt. The row goes away, and the list shows the login under its app's name and the card as its brand and last four.
+3. Add a login and a card, and remove one. Each takes one fingerprint.
+4. With an agent paired and the login's app in front, call `list_credentials`, then `fill_credential`. The fill takes one fingerprint and types the password.
+5. Enroll a new fingerprint in the phone's settings, then call `fill_credential` again. It refuses with `vault_key_invalidated`, and the file is still in the app's files.
+
+`VaultSequenceTest` checks the order of an operation, the one cipher use, the first-write key race and the orphan rules. `VaultMigrationTest` checks the move, and `VaultSafetyTest` the list keys, the switches and the fill check.
