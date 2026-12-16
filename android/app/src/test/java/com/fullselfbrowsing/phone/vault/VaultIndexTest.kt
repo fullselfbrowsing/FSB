@@ -93,7 +93,10 @@ class VaultIndexTest {
         assertEquals(listOf("Old login"), index.entries.filter { it.binned }.map { it.title })
         val shell = java.io.File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/shell")
         val tab = java.io.File(shell, "VaultTab.kt").readText()
-        assertTrue(Regex("VaultStore\\.index\\(context\\)\\.ownerEntries\\(\\)").findAll(tab).count() >= 1)
+        // The tab reads the index once, through its status readers, and lists only the owner's entries from it.
+        assertTrue(tab.contains("override fun index(): VaultIndex = VaultStore.index(context)"))
+        assertTrue(tab.contains("val entries = index?.ownerEntries() ?: last?.entries.orEmpty()"))
+        assertFalse(Regex("index\\??\\.entries\\b").containsMatchIn(tab))
         val screens = shell.listFiles { file -> file.name.startsWith("Vault") && file.name.endsWith(".kt") }!!
         assertTrue(screens.any { it.name == "VaultTab.kt" })
         for (screen in screens) {
