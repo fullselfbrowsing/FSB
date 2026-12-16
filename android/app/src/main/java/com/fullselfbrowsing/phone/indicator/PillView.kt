@@ -40,7 +40,8 @@ import kotlin.math.roundToInt
  * the extension's CSS pixels read as dp.
  *
  * It lives in a full-screen window that takes no touches. A separate small window over the pill
- * takes the drag and passes its events to [touch]. Main thread only.
+ * takes the drag and passes its events to [touch]. A new pill's motion starts on its first frame in
+ * view ([FirstFrameClock]). Main thread only.
  */
 internal class PillView(context: Context) : View(context) {
     /** A drag ended on [PillPosition]: the caller saves it. */
@@ -50,6 +51,9 @@ internal class PillView(context: Context) : View(context) {
     var onTarget: ((Rect?) -> Unit)? = null
 
     private val density = resources.displayMetrics.density
+
+    /** The pill's clock. A new pill's spawn starts on its first frame in view, not when it was asked for. */
+    private val pillClock = FirstFrameClock()
 
     // The state ProgressOverlay keeps.
     private var exists = false
@@ -152,7 +156,10 @@ internal class PillView(context: Context) : View(context) {
      * the extension's icon motion follows.
      */
     fun apply(view: VisualSession.View, visible: Boolean, at: PillPosition, motion: Boolean) {
-        val now = SystemClock.uptimeMillis()
+        val frameTime = SystemClock.uptimeMillis()
+        // A new pill runs on a fresh clock, which waits at the spawn's start for its first frame in view.
+        if (visible && !exists) pillClock.start(frameTime)
+        val now = pillClock.at(frameTime)
         reduced = !ValueAnimator.areAnimatorsEnabled()
         if (!visible) {
             dismiss(now)
@@ -203,7 +210,7 @@ internal class PillView(context: Context) : View(context) {
     /** A touch on the pill's own window. Only the first pointer counts, as only the primary does in the extension. */
     fun touch(event: MotionEvent): Boolean {
         if (!exists) return false
-        val now = SystemClock.uptimeMillis()
+        val now = pillClock.at(SystemClock.uptimeMillis())
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 // A down starts a new gesture: one whose end never arrived goes back to its slot first.
@@ -236,7 +243,8 @@ internal class PillView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         if (!exists) return
-        val now = drawingTime
+        // A frame drawn while a capture holds the pill clear (alpha 0) is not in view, so the spawn waits for the next one.
+        val now = pillClock.frame(drawingTime, inView = alpha >= 1f)
         runBeats(now)
         if (!exists) return
         getLocationOnScreen(origin)
@@ -746,8 +754,9 @@ internal class PillView(context: Context) : View(context) {
         return -120f + 440f * CssMotion.EASE_IN_OUT.at(cycle(now, IconActivity.Form.SWEEP))
     }
 
+    /** The motion's phase, on the frame clock [formStart] comes from, so the spawn's wait never makes it jump. */
     private fun cycle(now: Long, form: IconActivity.Form): Float =
-        Math.floorMod(now - formStart, form.periodMs).toFloat() / form.periodMs
+        Math.floorMod(now + pillClock.lag - formStart, form.periodMs).toFloat() / form.periodMs
 
     /** The orbit's bead: 12% of the pill's outline, from its top centre, with a glow in the tone colour. */
     private fun drawBead(canvas: Canvas, now: Long, w: Float, h: Float) {

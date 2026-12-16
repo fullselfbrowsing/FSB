@@ -447,6 +447,11 @@ private class FeedbackView(context: Context) : View(context) {
     // ViewportGlow: its state, `vgIn`, the root's 0.5 s opacity transition, and the ambient colours' 0.5 s ease.
     private var glowState: VisualSession.Glow? = null
     private var glowAt = 0L
+    /**
+     * A new glow not drawn in view yet. `vgIn` starts on its first frame that is not quiet, as the pill's
+     * spawn does ([FirstFrameClock]). This window comes up from GONE, which took about 130 ms on the S24.
+     */
+    private var glowUnseen = false
     private var still = false
     private var fadeEndsAt = NONE
     private val opacity = FloatTransition(1f)
@@ -476,6 +481,7 @@ private class FeedbackView(context: Context) : View(context) {
         if (glowState == null) {
             glowState = state
             glowAt = now
+            glowUnseen = true
             still = reduced()
             opacity.snap(1f)
             val look = look(state)
@@ -550,6 +556,10 @@ private class FeedbackView(context: Context) : View(context) {
         // The motion setting changed under a running glow: `vgIn` stops, or stays stopped.
         if (glowState != null && still != reduced()) still = reduced()
         if (!quiet) {
+            if (glowUnseen && glowState != null) {
+                glowAt = now
+                glowUnseen = false
+            }
             drawGlow(canvas, now)
             getLocationOnScreen(origin)
             canvas.save()
