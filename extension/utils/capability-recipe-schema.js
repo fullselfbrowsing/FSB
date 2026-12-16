@@ -299,7 +299,7 @@
       },
       extract: projection,
       responseDecoder: { enum: [
-        'hackernews-html', 'lucid-role', 'mongodb-current-user', 'pinterest-resource', 'redfin-stingray', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra'
+        'hackernews-html', 'lucid-role', 'mongodb-current-user', 'pinterest-resource', 'redfin-stingray', 'reviewed-document', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra'
       ] },
       responseShape: projection,
       expectedShape: projection,

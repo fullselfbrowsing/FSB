@@ -6407,6 +6407,19 @@
         return contextReadFailure(r);
       }
       var decoder = spec.reviewedDecoder;
+      if (decoder.kind === 'reviewed-document') {
+        var documentHandler = global.FsbCapabilityInterpreter?.reviewedDocumentHandler(decoder.id, spec.origin);
+        if (!documentHandler || spec.method !== 'GET' || r.finalUrl !== new URL(spec.url).href) {
+          return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-document-response' });
+        }
+        try {
+          return documentHandler.htmlContract.decode({
+            success: true, status: r.status, finalUrl: r.finalUrl, redirected: r.redirected, data: r.json, text: r.text
+          }, decoder.args, spec.url);
+        } catch (_err) {
+          return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-document-envelope' });
+        }
+      }
       var starbucksOrchestra = decoder.kind === 'starbucks-orchestra';
       var candidates = decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
         : (starbucksOrchestra || decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;

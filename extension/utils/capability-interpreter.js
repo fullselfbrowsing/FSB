@@ -550,6 +550,20 @@
           throw new Error('invalid-hackernews-document-request');
         }
       }
+      var documentContract = null;
+      if (recipe.responseDecoder === 'reviewed-document') {
+        var documentHandler = reviewedDocumentHandler(recipe.id, origin);
+        documentContract = documentHandler && documentHandler.htmlContract;
+        if (!documentContract || opts.tabOrigin !== origin || recipe.tenantFamily || recipe.sessionContext
+            || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+            || recipe.endpoint !== documentContract.endpoint
+            || Object.keys(request).length !== 2 || !request.query || Object.keys(request.query).length
+            || !request.header || Object.keys(request.header).length !== 1 || request.header.Accept !== documentContract.accept
+            || recipe.emptyAsMissing || recipe.maxBytes !== undefined
+            || JSON.stringify(recipe.params) !== JSON.stringify(documentHandler.params)) {
+          throw new Error('invalid-reviewed-document-request');
+        }
+      }
       var starbucksOrchestra = recipe.responseDecoder === 'starbucks-orchestra';
       if ((request.orchestra || starbucksOrchestra) && (!global.FsbStarbucksOrchestra || !global.FsbStarbucksOrchestra.matches(recipe))) {
         throw new Error('invalid-starbucks-orchestra-read');
@@ -627,7 +641,12 @@
       }
       var budget = v3Budget();
       var pathLength = recipe.endpoint.length;
-      var path = recipe.endpoint.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, function(match, name) {
+      var reviewedPath = documentContract ? documentContract.buildPath(args) : null;
+      if (documentContract && (typeof reviewedPath !== 'string' || !reviewedPath.startsWith('/')
+          || /[#\\]/.test(reviewedPath) || reviewedPath.length > 16384)) {
+        throw new Error('invalid-reviewed-document-path');
+      }
+      var path = documentContract ? reviewedPath.split('?', 1)[0] : recipe.endpoint.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, function(match, name) {
         if (recipe.sessionContext && name === 'context_id') { return contextId || '0'; }
         if (!owns(args, name) || (typeof args[name] !== 'string' && typeof args[name] !== 'number')) {
           throw new Error('invalid-endpoint-param');
@@ -686,7 +705,7 @@
         }
         queryPairs.push(encodeURIComponent(name) + '=' + encodeURIComponent(String(value)));
       }
-      var requestUrl = url.href + (queryPairs.length ? '?' + queryPairs.join('&') : '');
+      var requestUrl = documentContract ? targetOrigin + reviewedPath : url.href + (queryPairs.length ? '?' + queryPairs.join('&') : '');
       if (requestUrl.length > 16384) { throw new Error('request-url-size'); }
 
       var payload = null;
@@ -754,7 +773,7 @@
       if (recipe.responseDecoder === 'hackernews-html') {
         spec.hackernewsHtml = { id: recipe.id, args: args };
       }
-      if (reviewedDecoder) {
+      if (reviewedDecoder || documentContract) {
         spec.reviewedDecoder = { kind: recipe.responseDecoder, id: recipe.id, args: args };
       }
       if (request.publicAppView) { spec.publicAppView = true; }
@@ -1148,11 +1167,25 @@
     return { success: true, spec: shaped };
   }
 
+  function reviewedDocumentHandler(slug, origin) {
+    var handlers = null;
+    if (slug.startsWith('ticketmaster.') && origin === 'https://www.ticketmaster.com') {
+      handlers = global.FsbHandlerTicketmaster;
+    } else if (slug.startsWith('stackoverflow.') && origin === 'https://stackoverflow.com') {
+      handlers = global.FsbHandlerStackoverflow;
+    }
+    var handler = handlers && owns(handlers, slug) && handlers[slug];
+    return handler && handler.origin === origin && handler.sideEffectClass === 'read'
+      && handler.executionAvailable !== false && typeof handler.htmlContract?.buildPath === 'function'
+      && typeof handler.htmlContract?.decode === 'function' ? handler : null;
+  }
+
   // ---- Export shape (mirror value-extractor.js:218-229) -------------------
 
   var exportsObj = {
     interpretRecipe: interpretRecipe,
     templateEndpoint: templateEndpoint,
+    reviewedDocumentHandler: reviewedDocumentHandler,
     getFSBJmespath: getFSBJmespath
   };
 

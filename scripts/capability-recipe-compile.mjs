@@ -720,23 +720,33 @@ export async function compileHtmlReadCandidate(slug, handler) {
   try {
     const atlasProfile = slug === 'mongodb.get_current_user' && handler.origin === atlasContextOrigin;
     const contract = atlasProfile ? { endpoint: '/', query: {} } : handler.htmlContract;
+    const reviewedDocument = typeof contract?.buildPath === 'function';
     if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false || !contract
-        || (!atlasProfile && !slug.startsWith('hackernews.'))) {
+        || (!atlasProfile && !reviewedDocument && !slug.startsWith('hackernews.'))) {
       reject('unsupported-document-contract');
     }
     const origin = handler.origin;
     const recipe = {
       schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET', authStrategy: 'same-origin-cookie',
       params: structuredClone(handler.params),
-      request: { query: { ...contract.query }, header: { Accept: atlasProfile ? atlasContextAccept : 'text/html' } },
-      responseDecoder: atlasProfile ? 'mongodb-current-user' : 'hackernews-html'
+      request: {
+        query: { ...contract.query },
+        header: { Accept: atlasProfile ? atlasContextAccept : reviewedDocument ? contract.accept : 'text/html' }
+      },
+      responseDecoder: atlasProfile ? 'mongodb-current-user' : reviewedDocument ? 'reviewed-document' : 'hackernews-html'
     };
-    for (const args of sampleHtmlReadArguments(recipe.params)) {
+    const optionalStrings = reviewedDocument
+      ? Object.keys(recipe.params.properties).filter(name => recipe.params.properties[name].type === 'string'
+        && !(recipe.params.required || []).includes(name))
+      : [];
+    const samples = reviewedDocument ? sampleReadArguments(recipe.params, { emptyAsMissing: optionalStrings })
+      : sampleHtmlReadArguments(recipe.params);
+    for (const args of samples) {
       const captured = await probeRequest(handler, args, origin);
       const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
       if (!bound.success || !captured || captured.url !== bound.spec.url || captured.origin !== origin
           || captured.method !== 'GET' || captured.authStrategy !== recipe.authStrategy
-          || captured.body != null || (atlasProfile ? captured.extract !== '@' : captured.extract != null) || captured.followRedirects
+          || captured.body != null || (atlasProfile || reviewedDocument ? captured.extract !== '@' : captured.extract != null) || captured.followRedirects
           || captured.csrfSource || captured._authNeed || captured.authSource
           || captured.query && Object.keys(captured.query).length
           || !isDeepStrictEqual(captured.headers, bound.spec.headers)) {

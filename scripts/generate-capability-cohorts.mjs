@@ -863,6 +863,13 @@ export function htmlReadCohortCases() {
   return Object.entries(require('../catalog/handlers/hackernews.js')).map(([slug, handler]) => ({ slug, handler }));
 }
 
+export function reviewedDocumentCohortCases() {
+  return ['stackoverflow', 'ticketmaster'].flatMap(app =>
+    Object.entries(require('../catalog/handlers/' + app + '.js'))
+      .filter(([, handler]) => handler.htmlContract)
+      .map(([slug, handler]) => ({ slug, handler })));
+}
+
 export function mongodbSessionCohortCases() {
   const handlers = require('../catalog/handlers/mongodb.js');
   return Object.entries(handlers).filter(([, handler]) => handler.sessionContext).map(([slug, handler]) => ({
@@ -1278,7 +1285,7 @@ async function main(write) {
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases()];
   const orchestra = starbucksOrchestraCohortCases();
   const atlasProfile = 'mongodb.get_current_user';
-  const htmlReads = [...htmlReadCohortCases(), { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] }];
+  const htmlReads = [...htmlReadCohortCases(), ...reviewedDocumentCohortCases(), { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] }];
   const pinterestReads = pinterestReadCohortCases();
   const pageReads = pageReadCohortCases();
   const linearReads = linearReadCohortCases();

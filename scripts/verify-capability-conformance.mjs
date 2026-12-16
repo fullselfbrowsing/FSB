@@ -58,7 +58,10 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const lucidRead = reviewedException && slug.startsWith('lucid.') && recipe.origin === 'https://lucid.app'
       && recipe.method === 'GET' && recipe.authStrategy === 'same-origin-cookie'
       && ['users.lucid.app', 'documents.lucid.app', 'userdocslist.lucid.app'].includes(lucidHost);
-    const decoderAccept = atlasProfile ? 'text/html,application/xhtml+xml'
+    const reviewedDocument = recipe.responseDecoder === 'reviewed-document' && reviewedException
+      && evidence.path === 'catalog/handlers/' + slug.split('.')[0] + '.js'
+      && recipe.authStrategy === 'same-origin-cookie' && ['text/html', 'text/html,application/json'].includes(contract.accept);
+    const decoderAccept = reviewedDocument ? contract.accept : atlasProfile ? 'text/html,application/xhtml+xml'
       : recipe.responseDecoder === 'lucid-role' && lucidRead && slug === 'lucid.get_document_role'
         ? 'text/html,application/json,text/plain,*/*'
       : recipe.responseDecoder === 'hackernews-html' ? 'text/html'
@@ -67,7 +70,8 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'
       && recipe.method === 'POST' && recipe.endpoint === '/apiproxy/v1/orchestra/' + contract.orchestra?.operationId;
     const pinterestRead = recipe.responseDecoder === 'pinterest-resource';
-    if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
+    if (recipe.responseDecoder !== contract.responseDecoder
+      || (recipe.responseDecoder === 'reviewed-document' && !reviewedDocument) || (recipe.responseDecoder
       && (!reviewedException || (recipe.method !== 'GET' && !orchestraRead)
         || (pinterestRead
           ? recipe.origin !== 'https://www.pinterest.com' || !recipe.request?.pinterestResource
