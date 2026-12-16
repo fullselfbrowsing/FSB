@@ -1064,8 +1064,8 @@ async function agentLoopSignIn() {
   const step = LOOP.indexOf('if (!(await Tools.signIn(run))) return false;');
   check(step > 0 && step < LOOP.indexOf('const asked = await ask(run);', step) && step < LOOP.indexOf('fit(run);', step),
     'the loop runs the sign-in step before it fits the history and asks the model, and stops if the run did');
-  // Every run starts with loopOptions; the old loop's follow-up start is gone.
-  check((BACKGROUND.match(/FsbLoop\.run\(sessionId, loopOptions\)/g) || []).length === 1
+  // Every run starts with loopOptions, whichever engine runs it (the next loop or the pi engine); the old loop's follow-up start is gone.
+  check((BACKGROUND.match(/loopEngine\.run\(sessionId, loopOptions\)/g) || []).length === 1
       && !/runAgentLoop\(/.test(BACKGROUND)
       && /const loopOptions = \{[^}]*signInOnLoginPage: fsbAutopilotSignIn,/.test(BACKGROUND)
       && (BACKGROUND.match(/signInOnLoginPage: fsbAutopilotSignIn,/g) || []).length === 1,

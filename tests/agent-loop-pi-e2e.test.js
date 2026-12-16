@@ -1,0 +1,1313 @@
+'use strict';
+
+/**
+ * End-to-end scenarios for the autopilot's pi engine (extension/ai/agent-loop-pi.js,
+ * pi-agent-core bundled in extension/dist/pi/agent.js), run against a scripted
+ * model with tests/fixtures/loop-harness.js. Each model call goes over the
+ * same chrome.runtime port the offscreen document answers in Chrome; here a
+ * scripted host answers it and streams the reply through pi-ai's faux provider.
+ *
+ * The behaviour scenarios are those of tests/agent-loop-e2e.test.js: endings,
+ * holds, notes, limits, stop, scrub, cards, sign-in, recording, the restart
+ * marker. Scenarios about a request's wire shape are not ported: pi-ai builds
+ * the three wire formats now (tests/pi-bundles.test.mjs sends each one to a
+ * local server). Retries of a 429 or a dropped connection are pi-ai's too, so
+ * here one failed call is final; the options that ask pi-ai for them are checked.
+ *
+ * Every scenario runs under both loaders and, unless it says otherwise, with an
+ * xAI and an Anthropic setting (Anthropic keeps screenshots in the history).
+ * After each scenario a set of invariants is checked on everything the run sent.
+ *
+ * FSB_LOADER=worker|require narrows the run. FSB_PI_FAULT is set by
+ * tests/tools/agent-loop-pi-faults.js.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const H = require('./fixtures/loop-harness.js');
+const { turn, say, call, fail, hang, after } = H;
+
+const WIRES = ['xai', 'anthropic'];
+const PI_FILE = 'ai/agent-loop-pi.js';
+const loaders = process.env.FSB_LOADER ? [process.env.FSB_LOADER] : H.LOADERS;
+const fault = process.env.FSB_PI_FAULT ? require('./tools/agent-loop-pi-faults.js').overridesFor(process.env.FSB_PI_FAULT) : null;
+const scenarios = [];
+
+function scenario(name, options, run) {
+  scenarios.push(Object.assign({ name, wires: WIRES, run }, options));
+}
+
+// ---- reading what the run sent --------------------------------------------
+const click = (selector) => call('click', { selector });
+const done = (summary) => turn('', [call('complete_task', { summary: summary || 'done' })]);
+const TRIM_NOTE = 'older tool results were shortened';
+const waitOnClock = (world, ms) => new Promise((resolve) => world.clock.setTimeout(resolve, ms));
+
+// The results that answer the last assistant turn of request `index`, as text.
+function answers(world, index) {
+  const turns = world.model.normalized()[index].turns;
+  let from = turns.length;
+  while (from > 0 && turns[from - 1].role !== 'assistant') from -= 1;
+  return turns.slice(from).reduce((all, t) => all.concat(t.results), []).map((r) => r.content);
+}
+// Everything said in user turns of request `index`: the task, notes, send-backs.
+function said(world, index) {
+  return world.model.normalized()[index].turns.filter((t) => t.role === 'user' && t.text).map((t) => t.text).join('\n');
+}
+// What was said after the last assistant turn of request `index`: the notes new to it.
+function latest(world, index) {
+  const turns = world.model.normalized()[index].turns;
+  let from = turns.length;
+  while (from > 0 && turns[from - 1].role !== 'assistant') from -= 1;
+  return turns.slice(from).filter((t) => t.text).map((t) => t.text).join('\n');
+}
+const sent = (world, index) => JSON.stringify(world.model.requests[index].body);
+const sentOptions = (world, index) => world.model.requests[index].options || {};
+function only(t, world, sessionId) {
+  const terminals = world.terminals(sessionId);
+  t.eq(terminals.length, 1, 'exactly one terminal message');
+  return terminals[0] || {};
+}
+const started = (world) => (world.logs.find((entry) => entry.args[0] === 'Pi loop started') || { args: [null, {}] }).args[1];
+const wouldStops = (world) => world.logs.filter((entry) => entry.args[0] === 'would_stop').map((entry) => entry.args[1].counter + ':' + entry.args[1].count);
+const smallWindow = (world, tokens) => ({ [world.provider + ':test']: { result: { ok: true, models: [{ id: world.modelName, contextWindow: tokens }] }, expiresAt: 9e15 } });
+const occurrences = (text, needle) => text.split(needle).length - 1;
+
+// What the page script answers, in its own shapes (extension/content/actions.js).
+const PAGE = {
+  noEffect: () => ({ success: false, outcome: 'unknown', mayHaveExecuted: true, hadEffect: false, error: 'Click was dispatched but its effect could not be confirmed. Inspect the page before retrying.' }),
+  notFound: () => ({ success: false, action: 'click', error: 'Element not found and no coordinates available for fallback', reason: 'Element not found and no coordinates available for fallback', suggestions: ['Use elements from the current snapshot.'], elementSnapshot: null }),
+  typeNoEffect: () => ({ success: false, action: 'type', error: 'Type action had no effect with any available selector', reason: 'Type action had no effect with any available selector', hadEffect: false, selectorsTriad: 1 })
+};
+const SHOT = () => ({ success: true, image_data: 'QUJDRA==', mime_type: 'image/png', metadata: { capture_id: 'cap_' + Math.random().toString(36).slice(2), byte_length: 4, output_width: 8, output_height: 6 } });
+// A provider's refusal as pi-ai records it: an error stop with the provider's own reason.
+const refusal = (text) => turn(text, [], { stop: 'error', pi: { rawStopReason: 'content_filter', errorMessage: 'Provider finish_reason: content_filter' } });
+
+// ---- invariants, checked after every scenario ------------------------------
+// A request as the list of its messages, image bytes left out: images go
+// after one send (Anthropic aside), and that is the one change allowed.
+function flatten(body) {
+  return (body.messages || []).filter((m) => m.role !== 'system').map((m) => JSON.stringify([m.role, m.toolCallId || null, Array.isArray(m.content) ? m.content.filter((b) => b && b.type !== 'image') : m.content]));
+}
+
+function invariants(t, world, s) {
+  const checks = Object.assign({ terminals: true, shape: true, prefix: true, system: true, internal: true }, s.checks);
+  if (checks.terminals) for (const id of world.sessions) t.eq(world.terminals(id).length, 1, 'invariant: exactly one terminal message for ' + id);
+  for (const message of world.terminals()) t.ok(!/^stuck/.test(String(message.reason || '')), 'invariant: no ending reason starts with "stuck" (got ' + message.reason + ')');
+  for (const problem of world.problems()) t.ok(false, 'invariant: scripted model: ' + problem);
+  if (checks.internal) for (const entry of world.logs) if (entry.args[0] === 'Pi loop failed') t.ok(false, 'invariant: the loop hit an internal error: ' + JSON.stringify(entry.args[1]).slice(0, 300));
+  t.eq(Object.keys(world.chrome.storage.session.data).filter((key) => key.indexOf('fsb_run_') === 0), [], 'invariant: no run marker is left behind');
+  t.ok(JSON.stringify([world.chrome.storage.local.data, world.chrome.storage.session.data]).indexOf('QUJDRA') < 0, 'invariant: no image bytes in storage');
+  t.eq(world.ports.filter((p) => !(p.worker.closed && p.host.closed)).map((p) => p.name), [], 'invariant: every port to the offscreen document is closed');
+  if (!checks.shape) return;
+  const normalized = world.model.normalized();
+  const previous = {};
+  world.model.requests.forEach((request, index) => {
+    const turns = normalized[index].turns;
+    const label = 'invariant: request ' + (index + 1) + ': ';
+    t.ok(turns.length > 0 && turns[0].role === 'user' && /^Task: /.test(turns[0].text), label + 'the first message after the system prompt is the user\'s task');
+    if (checks.system) t.eq(normalized[index].system, normalized[0].system, label + 'the system prompt never changes');
+    for (let i = 0; i < turns.length; i += 1) {
+      if (turns[i].role !== 'assistant') continue;
+      let next = i + 1;
+      let results = [];
+      while (next < turns.length && turns[next].role !== 'assistant') { results = results.concat(turns[next].results); next += 1; }
+      t.eq(results.map((r) => r.id), turns[i].calls.map((c) => c.id), label + 'every call has its result, in order');
+    }
+    const flat = flatten(request.body);
+    const before = previous[turns[0].text];
+    previous[turns[0].text] = flat;
+    if (!checks.prefix || !before) return;
+    if (occurrences(flat.join('\n'), TRIM_NOTE) > occurrences(before.join('\n'), TRIM_NOTE)) return;   // a trim rewrites history once
+    t.ok(before.length <= flat.length && before.every((entry, i) => entry === flat[i]), label + 'it extends the previous request');
+  });
+}
+
+// ---- endings ----------------------------------------------------------------
+scenario('a click then complete_task ends as success', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/cart' });
+  world.model.push(turn('Clicking buy', [click('#buy')]), done('Bought it'));
+  const id = world.go({ task: 'Buy the thing', tabId: tab.id });
+  await world.run();
+  const end = only(t, world, id);
+  t.eq([end.action, end.outcome, end.reason, end.result], ['automationComplete', 'success', 'complete_task', 'Bought it'], 'outcome, reason and result');
+  t.eq([end.partial, end.stopped, end.error, end.tabId, end.task], [false, false, null, tab.id, 'Buy the thing'], 'the rest of the terminal message');
+  t.eq(world.actions(tab.id), ['click'], 'one click reached the page');
+  t.eq(answers(world, 1)[0].split('\n')[0], 'ok · page changed', 'the model is told what the click did');
+  t.eq(world.usage.length, 2, 'usage tracked once per model call');
+  t.eq([world.activeSessions.has(id), world.cleanups.length, world.cleanups[0].at - end.at], [false, 1, 900], 'cleanup once, 900 ms after the terminal message');
+  t.ok(world.keepAliveStarts >= 1, 'keep-alive requested');
+  // What session history, get_task_status and the heartbeat read.
+  const saved = (world.logs.find((entry) => entry.level === 'saveSession') || { args: [] }).args;
+  t.eq([saved[0], saved[1] && saved[1].status, saved[1] && saved[1].outcome, saved[1] && saved[1].iterationCount], [id, 'completed', 'success', 2], 'the saved session has the outcome and the step count');
+  t.ok(saved[1] && saved[1].totalInputTokens > 0 && saved[1].totalOutputTokens > 0, 'and the usage pi-ai reported');
+  t.eq(saved[1] && saved[1]._loopEngine, 'pi', 'and says which engine ran it');
+  t.eq(saved[1] && saved[1].actionHistory.map((a) => [a.tool, a.result.success, a.result.hadEffect, a.iteration]), [['click', true, true, 1]], 'and the action, as it was classified');
+  t.eq(world.logs.find((entry) => entry.level === 'logSessionEnd').args.slice(0, 3), [id, 'completed', 1], 'the session end is logged');
+  t.eq(world.persisted.map((entry) => entry.status), ['completed'], 'the final status is persisted');
+});
+
+scenario('partial_task and fail_task end as partial and error', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [call('partial_task', { summary: 'Filled the form', blocker: 'Captcha', next_step: 'Solve it', reason: 'blocked' })]));
+  const first = world.go({});
+  await world.run();
+  const partial = only(t, world, first);
+  t.eq([partial.action, partial.outcome, partial.reason, partial.partial, partial.stopped], ['automationComplete', 'partial', 'blocked', true, false], 'partial outcome');
+  t.eq(partial.result, 'Filled the form\n\nBlocker: Captcha\n\nNext step: Solve it', 'summary, blocker and next step');
+  world.model.push(turn('', [call('fail_task', { reason: 'The site is down' })]));
+  const second = world.go({ sessionId: 'session_fail', task: 'Another task' });
+  await world.run();
+  const failed = only(t, world, second);
+  t.eq([failed.action, failed.outcome, failed.reason, failed.error], ['automationError', 'error', 'fail_task', 'The site is down'], 'error outcome');
+  t.eq(world.logs.filter((entry) => entry.level === 'saveSession').map((entry) => [entry.args[1].status, entry.args[1].outcome]), [['partial', 'partial'], ['error', 'failure']], 'both are saved with their own status');
+});
+
+scenario('a text-only reply does not end the run', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(say('I think the page is probably fine.'), done('Checked the page'));
+  const id = world.go({});
+  await world.run();
+  t.eq(world.model.requests.length, 2, 'the model is asked again');
+  t.ok(/that reply had no tool call, so nothing happened/.test(said(world, 1)), 'with a note saying why');
+  t.ok(sent(world, 1).includes('I think the page is probably fine.'), 'and its own words kept in the history');
+  t.eq(only(t, world, id).result, 'Checked the page', 'the run ends on the explicit claim');
+});
+
+scenario('an empty reply is sent back, not shown as a result', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(say(''), done('Really done'));
+  const id = world.go({});
+  await world.run();
+  t.ok(/that reply was empty/.test(said(world, 1)), 'a note says the reply was empty');
+  t.eq(world.model.normalized()[1].turns.filter((x) => x.role === 'assistant').length, 0, 'no empty assistant turn is stored');
+  t.eq(only(t, world, id).result, 'Really done', 'the run ends on the explicit claim');
+});
+
+scenario('a reply cut off at the output limit runs none of its calls', {}, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(turn('', [click('#a'), click('#b')], { stop: 'length' }), done());
+  world.go({});
+  await world.run();
+  t.eq(world.actions(tab.id), [], 'nothing reached the page');
+  t.eq(answers(world, 1).map((text) => /^skipped: this reply was cut off/.test(text)), [true, true], 'both calls are answered as skipped, in FSB\'s words');
+});
+
+scenario('a completion claim beside a failed click is not accepted', {}, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.click = PAGE.notFound;
+  world.model.push(turn('', [click('#submit'), call('complete_task', { summary: 'Form submitted' })]), turn('', [call('fail_task', { reason: 'The submit button is missing' })]));
+  const id = world.go({});
+  await world.run();
+  const [clicked, claimed] = answers(world, 1);
+  t.ok(/^error: Element not found/.test(clicked), 'the click is reported as failed');
+  t.ok(/hint: Use elements from the current snapshot/.test(clicked), 'with the page\'s own hint');
+  t.ok(/^skipped: an earlier call in this reply did not succeed/.test(claimed), 'the claim is skipped');
+  t.eq(world.model.normalized()[1].turns.slice(-2).map((x) => x.results[0].isError), [true, true], 'both results are marked as errors');
+  t.eq(only(t, world, id).outcome, 'error', 'the run ends the way the model then decides');
+});
+
+scenario('a failure before the first step still sends a terminal message', { wires: ['lmstudio'], model: '' }, async (t, world) => {
+  world.addTab();
+  const id = world.go({});
+  await world.run();
+  const end = only(t, world, id);
+  t.eq([end.action, end.error], ['automationError', 'LM Studio model not configured. Select a discovered model in Settings.'], 'the reason reaches the user');
+  t.eq([world.activeSessions.has(id), world.ports.length], [false, 0], 'the session is cleaned up, and the offscreen document was never asked');
+});
+
+scenario('a model the offscreen document cannot name ends the run before the first call', { modelError: 'No model is selected for xai.' }, async (t, world) => {
+  world.addTab();
+  const id = world.go({});
+  await world.run();
+  const end = only(t, world, id);
+  t.eq([end.action, end.reason, end.error], ['automationError', 'error', 'No model is selected for xai.'], 'the host\'s reason reaches the user');
+  t.eq(world.piMessages, ['model'], 'no model call was made');
+});
+
+scenario('a refusal ends the run as an error', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(refusal('I can\'t help with that.'));
+  const id = world.go({});
+  await world.run();
+  const end = only(t, world, id);
+  t.eq([end.outcome, end.reason], ['error', 'model_refused'], 'ended as model_refused');
+  t.ok(/declined to continue/.test(end.error) && /I can't help with that/.test(end.error), 'the text says so and quotes the model');
+  world.model.push(fail(undefined, 'Google prompt blocked: SAFETY'));
+  const blocked = world.go({ sessionId: 'session_blocked', task: 'Second' });
+  await world.run();
+  t.eq([only(t, world, blocked).reason, world.model.requests.length], ['model_refused', 2], 'a prompt the provider blocks is a refusal too, after one call');
+});
+
+// ---- sent, no change seen ---------------------------------------------------
+const SHOT_LATER = () => ({ success: true, image_data: 'QUJDRA==', mime_type: 'image/png', metadata: { capture_id: 'cap_debt', byte_length: 4, output_width: 8, output_height: 6 } });
+scenario('after "sent, no change seen" a claim waits for a read', {}, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.click = PAGE.noEffect;
+  world.model.push(turn('', [click('#save')]), done('Saved'), turn('', [call('read_page', {})]), done('Saved, the page shows it'));
+  const id = world.go({});
+  await world.run();
+  t.eq(answers(world, 1)[0].split('\n')[0], 'sent · no change seen', 'the click is reported as sent');
+  t.ok(/^not accepted yet: "Clicking #save" was sent and its effect was not seen\. Read the page/.test(answers(world, 2)[0]), 'the first claim is held');
+  t.eq(answers(world, 3)[0].split('\n')[0], 'ok', 'the read goes through');
+  t.eq(only(t, world, id).result, 'Saved, the page shows it', 'the claim after the read is accepted');
+});
+
+scenario('a read and a claim sent together: the read counts, the claim is asked for again', {}, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.click = PAGE.noEffect;
+  world.model.push(turn('', [click('#save')]), turn('', [call('read_page', {}), call('complete_task', { summary: 'Saved' })]), done('Saved, confirmed'));
+  const id = world.go({});
+  await world.run();
+  const [read, claim] = answers(world, 2);
+  t.eq(read.split('\n')[0], 'ok', 'the read ran');
+  t.ok(/^not accepted yet: this claim was written before you saw the result of the read/.test(claim), 'the claim is asked for again');
+  t.eq([world.model.requests.length, only(t, world, id).result], [3, 'Saved, confirmed'], 'one more model call, then accepted');
+});
+
+scenario('a claim whose summary reports a refusal is asked about once', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(done('Applied WINTER25. The page said: That coupon code is not valid. The total is still $48.00.'),
+    turn('', [call('partial_task', { summary: 'WINTER25 was refused: That coupon code is not valid. The total is still $48.00.', blocker: 'The page does not accept the code' })]));
+  const refused = world.go({});
+  await world.run();
+  t.ok(/^not accepted yet: your summary says "not valid"\. If the page refused any part of the task, the task is not done/.test(answers(world, 1)[0]), 'the claim is held, quoting its words');
+  const end = only(t, world, refused);
+  t.eq([end.outcome, end.partial, /was refused/.test(end.result)], ['partial', true, true], 'the run ends partial with the model\'s report');
+  world.model.push(done('Deleted the three invalid rows.'), done('Deleted the three invalid rows.'));
+  const again = world.go({ sessionId: 'session_rows', task: 'Delete the invalid rows' });
+  await world.run();
+  t.ok(/^not accepted yet: your summary says "invalid"/.test(answers(world, 3)[0]), 'a summary that only sounds like a refusal is asked about too');
+  t.eq([world.model.requests.length, only(t, world, again).outcome, only(t, world, again).result], [4, 'success', 'Deleted the three invalid rows.'], 'the second claim is accepted: one call more');
+});
+
+scenario('"sent, no change seen" halts the rest of the reply', {}, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.click = (params) => (params.selector === '#first' ? PAGE.noEffect() : { success: true, hadEffect: true });
+  world.model.push(turn('', [click('#first'), click('#second')]), turn('', [call('partial_task', { summary: 'Clicked first', blocker: 'No visible effect' })]));
+  const id = world.go({});
+  await world.run();
+  t.eq(tab.page.log.map((entry) => entry.params.selector), ['#first'], 'the second click never ran');
+  t.ok(/^skipped:/.test(answers(world, 1)[1]), 'and is answered as skipped');
+  t.eq(only(t, world, id).outcome, 'partial', 'partial_task is accepted without a read');
+});
+
+scenario('a call that never answers is reported as delivery unknown', {}, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.click = () => new Promise(() => {});
+  world.model.push(turn('', [click('#slow')]), done('Done anyway'), turn('', [call('get_page_snapshot', {})]), done('Done, seen'));
+  const startedAt = world.clock.now();
+  const id = world.go({});
+  await world.run();
+  t.ok(/^error: delivery unknown\nNo answer came back in time\./.test(answers(world, 1)[0]), 'reported as delivery unknown');
+  t.eq(world.model.requests[1].at - startedAt, 150000, 'after the per-call cap of 150 s');
+  t.ok(/^not accepted yet/.test(answers(world, 2)[0]), 'a claim right after it is held');
+  t.eq(only(t, world, id).result, 'Done, seen', 'a snapshot settles it');
+});
+
+scenario('a screenshot does not settle "sent, no change seen"', { cdp: SHOT_LATER }, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.click = PAGE.noEffect;
+  world.model.push(turn('', [click('#save')]), turn('', [call('capture_screenshot', {})]), done('Saved'), turn('', [call('read_page', {})]), done('Saved, read'));
+  const id = world.go({});
+  await world.run();
+  t.ok(/^not accepted yet/.test(answers(world, 3)[0]), 'a claim after only a screenshot is still held');
+  t.eq(only(t, world, id).result, 'Saved, read', 'a read settles it');
+});
+
+scenario('an unknown tool and arguments that do not fit are answered, not run, and halt the reply', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(turn('', [call('report_progress', { message: 'hello' }), click('#go')]), turn('', [call('navigate', {}), click('#go')]), done());
+  world.go({});
+  await world.run();
+  t.ok(/^Tool report_progress not found/.test(answers(world, 1)[0]), 'pi answers an unknown tool (' + answers(world, 1)[0] + ')');
+  t.ok(/url/.test(answers(world, 2)[0]) && /^Validation failed/i.test(answers(world, 2)[0]), 'and arguments that miss a required field (' + answers(world, 2)[0].split('\n')[0] + ')');
+  t.eq([answers(world, 1)[1], answers(world, 2)[1]].map((text) => /^skipped: an earlier call in this reply did not succeed/.test(text)), [true, true], 'the call after each is skipped');
+  t.eq(world.actions(tab.id), [], 'nothing reached the page');
+});
+
+// ---- counters: notes, never a stop -----------------------------------------
+scenario('failed actions add notes at 3, 5 and 8 and never stop the run', {}, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.click = PAGE.notFound;
+  for (let i = 1; i <= 9; i += 1) world.model.push(turn('', [click('#try-' + i)]));
+  world.model.push(turn('', [call('fail_task', { reason: 'Nothing here can be clicked' })]));
+  const id = world.go({});
+  await world.run();
+  const noted = [];
+  for (let i = 1; i <= 9; i += 1) if (/Note: the last \d+ actions failed/.test(latest(world, i))) noted.push(i);
+  t.eq(noted, [3, 5, 8], 'a note after the third, fifth and eighth failure');
+  t.ok(/Note: the last 8 actions failed.*very unlikely to work now/.test(latest(world, 8)), 'the last note is the strongest');
+  t.eq(wouldStops(world), ['failures:8'], 'what the old stop would have done is logged once');
+  t.eq([world.actions(tab.id).length, only(t, world, id).reason], [9, 'fail_task'], 'the run went on until the model ended it');
+});
+
+scenario('"sent" does not add to the failure streak; "not delivered" does', {}, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.click = PAGE.noEffect;
+  for (let i = 1; i <= 8; i += 1) world.model.push(turn('', [click('#sent-' + i)]));
+  world.model.push(turn('', [call('fail_task', { reason: 'Nothing has an effect' })]));
+  world.go({});
+  await world.run();
+  t.eq(/Note: the last/.test(said(world, 8)), false, 'eight sends with no visible effect: no failure note');
+  t.eq(wouldStops(world), [], 'and nothing logged');
+  const deaf = world.addTab({ id: 9, url: 'https://deaf.test/' });
+  deaf.page.receiver = false;
+  for (let i = 1; i <= 3; i += 1) world.model.push(turn('', [click('#gone-' + i)]));
+  world.model.push(turn('', [call('fail_task', { reason: 'The page does not respond' })]));
+  world.go({ sessionId: 'session_deaf', task: 'Second', tabId: 9 });
+  await world.run();
+  t.ok(/Note: the last 3 actions failed/.test(latest(world, 12)), 'three calls that never reached the page: a failure note');
+});
+
+scenario('a success ends the failure streak', {}, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.click = (params) => (params.selector === '#good' ? { success: true, hadEffect: true, verification: { changes: { classChanged: true } } } : PAGE.notFound());
+  world.model.push(turn('', [click('#a')]), turn('', [click('#b')]), turn('', [click('#good')]), turn('', [click('#c')]), turn('', [click('#d')]), done());
+  world.go({});
+  await world.run();
+  t.eq(/Note: the last/.test(said(world, 5)), false, 'two failures, a success, two failures: no note');
+  t.eq(wouldStops(world), [], 'nothing logged');
+});
+
+scenario('the same action without effect is counted per page address', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://app.test/a' });
+  tab.page.on.click = PAGE.noEffect;
+  for (let i = 0; i < 3; i += 1) world.model.push(turn('', [click('#next')]));
+  world.model.push(turn('', [call('navigate', { url: 'https://app.test/b' })]), turn('', [click('#next')]), turn('', [click('#next')]), turn('', [call('partial_task', { summary: 'Tried next', blocker: 'No effect' })]));
+  world.go({});
+  await world.run();
+  t.ok(/Note: "Clicking #next" has now been sent 3 times on this page without a confirmed effect/.test(latest(world, 3)), 'a note at the third send');
+  t.eq(/has now been sent/.test(said(world, 2)), false, 'none at the second');
+  t.eq(answers(world, 4)[0].split('\n')[1], 'address: https://app.test/b', 'the navigation moved the page');
+  t.eq([5, 6].map((i) => /has now been sent/.test(latest(world, i))), [false, false], 'two more sends on a new address are a count of two, not five');
+});
+
+scenario('a confirmed effect clears the count for that action', {}, async (t, world) => {
+  const tab = world.addTab();
+  let n = 0;
+  tab.page.on.click = () => { n += 1; return n === 3 ? { success: true, hadEffect: true, verification: { changes: { ariaExpandedChanged: true } } } : PAGE.noEffect(); };
+  for (let i = 0; i < 4; i += 1) world.model.push(turn('', [click('#menu')]));
+  world.model.push(turn('', [call('partial_task', { summary: 'Opened the menu once', blocker: 'It closes again' })]));
+  world.go({});
+  await world.run();
+  t.eq(/has now been sent/.test(said(world, 4)), false, 'sent, sent, changed, sent: no note');
+});
+
+scenario('#157: a type_text that keeps failing gets notes and no stop', {}, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.type = PAGE.typeNoEffect;
+  for (let i = 0; i < 8; i += 1) world.model.push(turn('', [call('type_text', { selector: '#name', text: 'Ada' })]));
+  world.model.push(turn('', [call('partial_task', { summary: 'Opened the form', blocker: 'The name field does not accept text' })]));
+  const id = world.go({});
+  await world.run();
+  t.ok(/^error: Type action had no effect with any available selector/.test(answers(world, 1)[0]), 'reported as a definite failure');
+  const noted = [];
+  for (let i = 1; i <= 8; i += 1) if (/Note: "Typing #name" has now been sent \d+ times/.test(latest(world, i))) noted.push(i);
+  t.eq(noted, [3, 5, 8], 'notes at 3, 5 and 8');
+  t.eq(wouldStops(world).sort(), ['failures:8', 'repeats:8'], 'both counters log what the old stops would have done');
+  t.eq([world.actions(tab.id).length, only(t, world, id).outcome], [8, 'partial'], 'all eight ran and the model ended the run');
+});
+
+// ---- limits -------------------------------------------------------------------
+scenario('a step limit of N is exactly N model calls, the last one the report, with no tools', {}, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(turn('', [click('#one')]), turn('', [click('#two')]), say('Clicked one and two. Three was not reached.'));
+  const id = world.go({ maxIterations: 3 });
+  await world.run();
+  t.eq([world.model.requests.length, world.actions(tab.id).length], [3, 2], 'three model calls, two actions');
+  t.ok(/The step limit for this run has been reached\. Do not call any more tools/.test(said(world, 2)), 'the third call asks for the report');
+  t.eq([0, 1, 2].map((i) => sentOptions(world, i).toolChoice), [undefined, undefined, 'none'], 'and only the report turn is sent with no tool choice');
+  const end = only(t, world, id);
+  t.eq([end.outcome, end.reason, end.partial, end.stopped], ['stopped', 'iteration_limit_exceeded', true, true], 'stopped, shown as a partial result');
+  t.eq(end.result, 'Clicked one and two. Three was not reached.', 'the result is the model\'s own report');
+  t.eq(world.overlayEnds[0].reason, 'safety', 'overlay ended as a harness stop');
+});
+
+scenario('a step limit of 1 asks for the report at once', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(say('Nothing was done yet.'));
+  const id = world.go({ maxIterations: 1 });
+  await world.run();
+  t.eq([world.model.requests.length, sentOptions(world, 0).toolChoice], [1, 'none'], 'one call, the report');
+  t.ok(/^Task: /.test(said(world, 0)) && /The step limit for this run has been reached/.test(said(world, 0)), 'the task and the request for the report go together');
+  t.eq(only(t, world, id).result, 'Nothing was done yet.', 'the report is the result');
+});
+
+scenario('a report with no text falls back to a plain summary', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [click('#one')]), turn('', [click('#ignored')]));
+  const id = world.go({ maxIterations: 2 });
+  await world.run();
+  t.eq(world.actions().length, 1, 'tool calls in the report turn are not run');
+  t.eq(only(t, world, id).result, 'Stopped at the step limit after 2 steps. The last action was: Clicking #one (ok · page changed). Check the page to see what was finished.', 'fallback text');
+});
+
+scenario('a report written as a closing call is kept, the call is not run', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [click('#one')]), turn('', [call('partial_task', { summary: 'Signed-in page not reached.', blocker: 'The account page needs a sign-in.', next_step: 'Sign in, then run it again.' })]));
+  const id = world.go({ maxIterations: 2 });
+  await world.run();
+  const end = only(t, world, id);
+  t.eq([end.outcome, end.reason], ['stopped', 'iteration_limit_exceeded'], 'still a stop at the limit');
+  t.eq(end.result, 'Signed-in page not reached.\nBlocked by: The account page needs a sign-in.\nNext step: Sign in, then run it again.', 'the call\'s own report is the result');
+});
+
+scenario('the time limit ends the run inside the limit, with a report', { local: { timeLimit: 1 } }, async (t, world) => {
+  world.addTab();
+  const startedAt = world.clock.now();
+  world.model.push(after(20000, turn('', [click('#a')])), after(20000, turn('', [click('#b')])), hang(), say('Clicked a and b before time ran out.'));
+  const id = world.go({});
+  await world.run();
+  const end = only(t, world, id);
+  t.eq([end.outcome, end.reason, end.partial, end.result], ['stopped', 'time_limit_exceeded', true, 'Clicked a and b before time ran out.'], 'stopped at the time limit with the model\'s report');
+  t.eq(world.model.requests[3].at - startedAt, 45000, 'the report is asked for when the reserve begins');
+  t.ok(end.at - startedAt <= 60000, 'the terminal message is inside the one-minute limit');
+  t.ok(/The time limit for this run has been reached/.test(said(world, 3)), 'the last call asks for the report');
+});
+
+scenario('a tool call still running at the time limit is left', { local: { timeLimit: 1 } }, async (t, world) => {
+  const tab = world.addTab();
+  const startedAt = world.clock.now();
+  tab.page.on.click = () => new Promise(() => {});
+  world.model.push(turn('', [click('#slow'), click('#never')]), say('The slow click may not have finished.'));
+  const id = world.go({});
+  await world.run();
+  t.eq(tab.page.log.length, 1, 'the second click never ran');
+  t.ok(/^error: delivery unknown\nThe run's time budget ended/.test(answers(world, 1)[0]), 'the model is told the first one is unknown');
+  const end = only(t, world, id);
+  t.eq([end.reason, end.at - startedAt <= 60000], ['time_limit_exceeded', true], 'ended at the time limit, inside it');
+});
+
+scenario('a call that would start after the time limit is not started', { local: { timeLimit: 1 } }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://a.test/', page: { loadMs: 600000 } });
+  world.model.push(after(30000, turn('', [click('#before')])), after(14000, turn('', [call('navigate', { url: 'https://b.test/' }), click('#after')])), say('Opened b. Did not click after.'));
+  const id = world.go({});
+  await world.run();
+  t.eq(tab.page.log.map((entry) => entry.params.selector), ['#before'], 'the click after the limit never reached the page');
+  t.eq(answers(world, 2)[1], 'skipped: the time limit for this run was reached before this call could run.', 'and is answered as skipped');
+  t.eq(only(t, world, id).result, 'Opened b. Did not click after.', 'the report follows');
+});
+
+scenario('the time limit runs from when the session was created', { local: { timeLimit: 1 } }, async (t, world) => {
+  world.addTab();
+  const now = world.clock.now();
+  world.model.push(hang(), say('Out of time.'));
+  const id = world.go({ extra: { startTime: now - 20000 } });   // 20 s went by before the loop got the session
+  await world.run();
+  t.eq([world.model.requests[1].at - now, only(t, world, id).reason], [25000, 'time_limit_exceeded'], 'the report is asked for 45 s after the session began');
+});
+
+scenario('time limits: stored minutes, 30 for LM Studio, under 10 for run_task', { wires: ['xai', 'lmstudio'] }, async (t, world) => {
+  world.addTab();
+  world.model.push(done(), done(), done());
+  world.go({});
+  await world.run();
+  t.eq(started(world).timeLimitMs, world.provider === 'lmstudio' ? 1800000 : 600000, 'the default');
+  t.eq(sentOptions(world, 0).timeoutMs, world.provider === 'lmstudio' ? 300000 : 120000, 'and pi-ai\'s own cap on one call');
+  if (world.provider === 'lmstudio') t.eq(world.modelAsks[0].baseUrl, 'http://localhost:1234/v1', 'LM Studio is asked for at its address');
+  world.logs.length = 0;
+  await world.chrome.storage.local.set({ timeLimit: 25 });
+  world.go({ sessionId: 'session_stored', task: 'Second' });
+  await world.run();
+  t.eq(started(world).timeLimitMs, 1500000, 'stored minutes win');
+  world.logs.length = 0;
+  world.go({ sessionId: 'session_mcp', task: 'Third', source: 'mcp' });
+  await world.run();
+  t.eq(started(world).timeLimitMs, 570000, 'a run_task run reports 30 s before the 600 s MCP timers');
+});
+
+// ---- provider errors -------------------------------------------------------------
+scenario('a 401 and a 400 end the run with the reason', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(fail(401, 'invalid key'));
+  const first = world.go({});
+  await world.run();
+  t.eq(only(t, world, first).error, 'API key invalid or expired. Please check your API key in settings.', 'key error');
+  world.model.push(fail(400, 'tools.3.name: invalid'));
+  const second = world.go({ sessionId: 'session_400', task: 'Second' });
+  await world.run();
+  t.eq(only(t, world, second).error, 'API rejected request (400): 400: tools.3.name: invalid', 'bad request error');
+});
+
+scenario('retries are pi-ai\'s; a 429 or a network error it could not get past ends the run', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(fail(429, 'rate limited'));
+  const limited = world.go({});
+  await world.run();
+  t.eq([sentOptions(world, 0).maxRetries, sentOptions(world, 0).maxRetryDelayMs], [3, 30000], 'each call asks pi-ai for three retries, 30 s apart at most');
+  const end = only(t, world, limited);
+  t.ok(end.action === 'automationError' && /rate limiting this key/.test(end.error) && /4 attempts/.test(end.error), 'the error names the rate limit (' + end.error + ')');
+  t.eq(world.model.requests.length, 1, 'the loop itself sends no second call');
+  world.model.push(fail(undefined, 'Connection error.: connect ECONNREFUSED'));
+  const offline = world.go({ sessionId: 'session_net', task: 'Second' });
+  await world.run();
+  t.eq(only(t, world, offline).error, 'API call failed: Connection error.: connect ECONNREFUSED', 'a dropped connection names what pi-ai saw');
+});
+
+scenario('a reply that spent its whole allowance on reasoning gets more room', {}, async (t, world) => {
+  world.addTab();
+  const spent = turn('', [], { stop: 'length' });
+  world.model.push(spent, spent, spent, done('Got there'));
+  const id = world.go({});
+  await world.run();
+  t.eq([0, 1, 2, 3].map((i) => sentOptions(world, i).maxTokens), [4096, 8192, 16384, 16384], 'the output cap doubles, up to 16,384');
+  t.ok(/ran out of output room before it produced anything\. The limit has been raised/.test(said(world, 1)), 'the model is told the limit was raised');
+  const last = world.model.normalized()[3].turns.slice(-1)[0].text;   // the empty replies are not kept, so the notes follow one another
+  t.ok(/that reply was cut off at the output limit/.test(last) && !/has been raised/.test(last), 'at the ceiling it is told to be shorter instead');
+  t.eq(only(t, world, id).result, 'Got there', 'the run goes on');
+});
+
+scenario('a raised output cap the provider rejects is taken back', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [], { stop: 'length' }), fail(400, 'max_tokens: 8192 is above the limit for this model'), done('Fine at the old cap'));
+  const id = world.go({});
+  await world.run();
+  t.eq([world.model.requests.map((r) => r.options.maxTokens), only(t, world, id).result], [[4096, 8192, 4096], 'Fine at the old cap'], 'raised once, rejected, sent again at the original cap');
+});
+
+scenario('a context-length rejection shortens the history once and tries again', {}, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.readPage = () => ({ success: true, text: 'READ-HEAD ' + 'lorem ipsum '.repeat(700) + ' READ-TAIL' });
+  for (let i = 0; i < 4; i += 1) world.model.push(turn('', [call('read_page', {})]));
+  world.model.push(fail(400, 'This model\'s maximum context length is 8192 tokens. Please reduce the length of the messages.'), done('Fits now'));
+  const id = world.go({});
+  await world.run();
+  t.eq([sent(world, 4).includes(TRIM_NOTE), sent(world, 5).includes(TRIM_NOTE)], [false, true], 'the rejected request was whole; the next one is shortened');
+  t.eq(only(t, world, id).result, 'Fits now', 'the run goes on');
+  world.model.push(fail(400, 'context length exceeded'));
+  const second = world.go({ sessionId: 'session_overflow', task: 'Second' });
+  await world.run();
+  t.ok(/^API rejected request \(400\): 400: context length exceeded/.test(only(t, world, second).error), 'with nothing left to shorten the rejection is reported');
+});
+
+scenario('a rejected reasoning block is dropped and the call is sent again', { checks: { prefix: false } }, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [click('#a')], { thinking: 'The button is near the top.' }), fail(400, 'messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation.'), done('Carried on'));
+  const id = world.go({});
+  await world.run();
+  t.eq([sent(world, 1).includes('"type":"thinking"'), sent(world, 2).includes('"type":"thinking"')], [true, false], 'sent once with the block, then without');
+  t.eq(only(t, world, id).result, 'Carried on', 'the run goes on');
+});
+
+// ---- delivery -----------------------------------------------------------------------
+scenario('a page with no receiver is "not delivered", never a success', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://app.test/inbox' });
+  tab.page.receiver = false;
+  world.model.push(turn('', [click('#send'), call('complete_task', { summary: 'Sent' })]), turn('', [call('fail_task', { reason: 'The page is not responding' })]));
+  const id = world.go({});
+  await world.run();
+  t.eq(answers(world, 1)[0].split('\n')[0], 'error: not delivered', 'the model is told nothing reached the page');
+  t.eq(only(t, world, id).outcome, 'error', 'and the claim in the same reply is not accepted');
+  const saved = world.logs.find((entry) => entry.level === 'saveSession').args[1];
+  t.eq(saved.actionHistory.map((a) => [a.tool, a.result.success, a.result.error]), [['click', false, 'error: not delivered']], 'session history records it as a failure too');
+});
+
+scenario('the overlay shows the model\'s own first line, else what the call does', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('Looking for the buy button\nIt should be near the cart.', [click('#buy')]), turn('', [call('type_text', { selector: '#q', text: 'shoes' })]), done());
+  world.go({ maxIterations: 40 });
+  await world.run();
+  const lines = world.overlay.map((o) => o.statusText);
+  t.eq(lines, ['Step 1/40: Planning the next step', 'Step 1/40: Looking for the buy button', 'Step 2/40: Looking for the buy button', 'Step 2/40: Typing #q', 'Step 3/40: Typing #q'], 'overlay lines in order');
+  t.eq(world.overlay.map((o) => o.phase), ['thinking', 'acting', 'thinking', 'acting', 'thinking'], 'phases');
+});
+
+// ---- context --------------------------------------------------------------------------
+scenario('a ten-page collection still holds page one', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://list.test/page/0' });
+  tab.page.on.readPage = (params, ctx) => ({ success: true, text: 'MARKER-' + ctx.tab.url.split('/').pop() + ' rows', charCount: 20 });
+  for (let page = 1; page <= 10; page += 1) world.model.push(turn('', [call('navigate', { url: 'https://list.test/page/' + page }), call('read_page', {})]));
+  world.model.push(done('collected'));
+  world.go({});
+  await world.run();
+  const last = sent(world, 10);
+  t.ok(last.includes('MARKER-1 rows') && last.includes('MARKER-10 rows'), 'page one and page ten are both in the last request');
+  t.eq(last.includes(TRIM_NOTE), false, 'nothing was shortened');
+});
+
+scenario('a small window shortens old results and keeps what was tried', {}, async (t, world) => {
+  await world.chrome.storage.local.set({ fsbDiscoveryCache: smallWindow(world, 32000) });
+  const tab = world.addTab();
+  tab.page.on.click = PAGE.noEffect;
+  let reads = 0;
+  tab.page.on.readPage = () => { reads += 1; return { success: true, text: 'HEAD-' + reads + '-MARK ' + 'lorem ipsum '.repeat(700) + ' TAIL-' + reads + '-MARK' }; };
+  world.model.push(turn('', [click('#stuck')]), turn('', [click('#stuck')]));
+  for (let i = 0; i < 6; i += 1) world.model.push(turn('', [call('read_page', {})]));
+  world.model.push(turn('', [click('#stuck')]), turn('', [call('partial_task', { summary: 'Read six pages', blocker: 'The button does nothing' })]));
+  world.go({ task: 'Collect six pages' });
+  await world.run();
+  t.eq([started(world).windowTokens, world.modelAsks[0].contextWindow], [32000, 32000], 'the window comes from the discovery cache, and the host is told it');
+  const firstTrim = world.model.requests.findIndex((r) => JSON.stringify(r.body).includes(TRIM_NOTE));
+  t.ok(firstTrim > 2, 'a later request is trimmed (request ' + (firstTrim + 1) + ')');
+  const trimmed = sent(world, firstTrim);
+  t.ok(trimmed.includes('HEAD-1-MARK') && !trimmed.includes('TAIL-1-MARK'), 'the oldest read keeps its start and loses its end');
+  t.ok(trimmed.includes('[shortened by the harness:'), 'with a marker in its place');
+  t.ok(trimmed.includes('TAIL-' + (firstTrim - 2) + '-MARK') && trimmed.includes('TAIL-' + (firstTrim - 3) + '-MARK'), 'the two newest reads are whole');
+  t.ok(/Already tried without a confirmed effect: Clicking #stuck \(2 times\)/.test(said(world, firstTrim)), 'the note carries what was already tried');
+  t.eq(world.model.normalized()[firstTrim].turns[0].text.split('\n')[0], 'Task: Collect six pages', 'the task is untouched');
+  t.ok(/"Clicking #stuck" has now been sent 3 times/.test(said(world, 9)), 'the count survived the trim');
+  const lastTrimmed = sent(world, world.model.requests.length - 1);
+  t.ok(occurrences(lastTrimmed, TRIM_NOTE) >= 2, 'the history was trimmed more than once');
+  const markers = lastTrimmed.match(/shortened by the harness: (\d+) characters removed/g) || [];
+  t.ok(markers.length >= 3 && markers.every((marker) => /: \d{4,} /.test(marker)), 'every marker still says how much its own trim removed (' + markers.length + ' markers)');
+  t.ok(lastTrimmed.includes('Click was dispatched but its effect could not be confirmed'), 'a short result is left alone: a marker would cost as much as it saves');
+});
+
+scenario('old snapshots are shortened before page reads', {}, async (t, world) => {
+  await world.chrome.storage.local.set({ fsbDiscoveryCache: smallWindow(world, 32000) });
+  world.addTab({ page: { snapshot: '# Page\n' + '- [e1] button "Go" '.repeat(700) + ' SNAPSHOT-TAIL' } });
+  let reads = 0;
+  world.tabs.values().next().value.page.on.readPage = () => { reads += 1; return { success: true, text: 'READ-' + reads + '-HEAD ' + 'lorem ipsum '.repeat(260) + ' READ-' + reads + '-TAIL' }; };
+  world.model.push(turn('', [call('read_page', {})]), turn('', [call('get_page_snapshot', {})]));
+  for (let i = 0; i < 5; i += 1) world.model.push(turn('', [call('read_page', {})]));
+  world.model.push(done());
+  world.go({});
+  await world.run();
+  const firstTrim = world.model.requests.findIndex((r) => JSON.stringify(r.body).includes(TRIM_NOTE));
+  t.ok(firstTrim > 0, 'a request is trimmed');
+  const trimmed = sent(world, firstTrim);
+  t.eq([trimmed.includes('SNAPSHOT-TAIL'), trimmed.includes('READ-2-TAIL'), trimmed.includes('READ-3-TAIL')], [false, true, true], 'the old snapshot is shortened and the reads after it are left whole');
+});
+
+scenario('the provider\'s own token count corrects the estimate', {}, async (t, world) => {
+  await world.chrome.storage.local.set({ fsbDiscoveryCache: smallWindow(world, 32000) });
+  const tab = world.addTab();
+  tab.page.on.readPage = () => ({ success: true, text: 'lorem ipsum '.repeat(700) });
+  // Dense text: the provider counts three times what characters/4 would suggest.
+  const dense = (reply) => (body) => Object.assign({}, reply, { usage: { input: Math.round(JSON.stringify(body.messages.filter((m) => m.role !== 'system')).length * 0.75) + 12000, output: 50 } });
+  for (let i = 0; i < 4; i += 1) world.model.push(dense(turn('', [call('read_page', {})])));
+  world.model.push(done());
+  world.go({});
+  await world.run();
+  const firstTrim = world.model.requests.findIndex((r) => JSON.stringify(r.body).includes(TRIM_NOTE));
+  t.ok(firstTrim > 0 && firstTrim <= 3, 'the trim comes after two reads, not four (request ' + (firstTrim + 1) + ')');
+});
+
+scenario('one oversized result is cut to fit a small window', {}, async (t, world) => {
+  await world.chrome.storage.local.set({ fsbDiscoveryCache: smallWindow(world, 32000) });
+  const tab = world.addTab();
+  tab.page.on.readPage = () => ({ success: true, text: 'START ' + 'x'.repeat(60000) + ' END' });
+  world.model.push(turn('', [call('read_page', {})]), done());
+  world.go({});
+  await world.run();
+  const read = answers(world, 1)[0];
+  t.ok(read.length < 20000 && read.includes('START') && !read.includes(' END'), 'cut to ' + read.length + ' characters');
+  t.ok(/\[cut by the harness: \d+ more characters/.test(read), 'with a marker');
+});
+
+scenario('a follow-up starts with the previous task and result', {}, async (t, world) => {
+  world.addTab();
+  world.setGlobal('fsbPersistTerminalMessageToConversation', world.cut('fsbPersistTerminalMessageToConversation'));
+  const userRow = (content) => ({ role: 'user', content, timestamp: world.clock.now(), kind: 'text' });
+  await world.chrome.storage.local.set({ fsbConversationMessages: { v: 1, byConv: { conv_1: { v: 1, messages: [userRow('Find the cheapest flight to Lisbon')] } }, lru: ['conv_1'] } });
+  world.model.push(done('The cheapest flight is 230 dollars. ' + 'More detail. '.repeat(300)));
+  world.go({ task: 'Find the cheapest flight to Lisbon', conversationId: 'conv_1' });
+  await world.run();
+  const log = world.chrome.storage.local.data.fsbConversationMessages;
+  log.byConv.conv_1.messages.push(userRow('Book that one'));
+  world.model.push(done('Booked'));
+  world.go({ task: 'Book that one', conversationId: 'conv_1', sessionId: 'session_follow_up' });
+  await world.run();
+  const [first, second] = world.model.normalized().map((n) => n.turns[0].text);
+  t.eq(first.includes('Earlier in this conversation'), false, 'the first run has no such block');
+  t.ok(second.startsWith('Task: Book that one\n\nCurrent page: Example (https://example.test/)\n\nEarlier in this conversation\nPrevious task: Find the cheapest flight to Lisbon\nResult: The cheapest flight is 230 dollars.'), 'the follow-up names the previous task and result');
+});
+
+scenario('the result is written to the conversation log once', {}, async (t, world) => {
+  world.addTab();
+  world.setGlobal('fsbPersistTerminalMessageToConversation', world.cut('fsbPersistTerminalMessageToConversation'));
+  world.model.push(done('All done'));
+  const id = world.go({ conversationId: 'conv_9' });
+  await world.run();
+  const rows = world.chrome.storage.local.data.fsbConversationMessages.byConv.conv_9.messages;
+  t.eq(rows.map((m) => [m.role, m.content, m.sessionId, m.terminal]), [['assistant', 'All done', id, true]], 'one terminal assistant message');
+});
+
+// ---- the page moves ----------------------------------------------------------------------
+scenario('a navigation is waited out before the next call in the reply', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://a.test/', page: { loadMs: 2000 } });
+  world.model.push(turn('', [call('navigate', { url: 'https://b.test/' }), call('read_page', {})]), done());
+  const startedAt = world.clock.now();
+  world.go({});
+  await world.run();
+  t.ok(tab.page.log[0].at - startedAt >= 2000, 'the read ran after the page finished loading (' + (tab.page.log[0].at - startedAt) + ' ms)');
+  t.eq(answers(world, 1)[0], 'ok · page changed\naddress: https://b.test/', 'the navigation is reported with the new address');
+});
+
+scenario('after a click that moves the page, the page script is put back before the next call', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://a.test/results' });
+  const ensured = [];
+  tab.page.on.click = (params, ctx) => { ctx.navigate('https://a.test/article'); ctx.tab.page.receiver = false; return { success: true, clicked: '#first' }; };
+  world.setGlobal('ensureContentScriptInjected', async (tabId, retries) => { ensured.push([tabId, retries]); await waitOnClock(world, 1500); world.page(tabId).receiver = true; return true; });
+  world.model.push(turn('', [click('#first'), call('read_page', {})]), done());
+  world.go({});
+  await world.run();
+  t.eq(ensured, [[tab.id, 1]], 'the injection routine is called once');
+  t.eq(answers(world, 1).map((text) => text.split('\n')[0]), ['ok · page changed', 'ok'], 'the read in the same reply reaches the new page');
+});
+
+scenario('an address change between steps is pointed out', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://a.test/form' });
+  world.model.push(turn('', [click('#submit')]), after(1000, say('Waiting for the page.')), after(1000, turn('', [call('read_page', {})])), done());
+  world.go({});
+  world.clock.setTimeout(() => { tab.url = 'https://a.test/thanks'; }, 500);
+  world.clock.setTimeout(() => { tab.url = 'https://a.test/receipt'; }, 1500);
+  await world.run();
+  t.ok(/Note: the page address changed to https:\/\/a\.test\/thanks since your last action/.test(said(world, 2)), 'a change seen before a model call becomes a note');
+  t.ok(/^ok\nThe page address had already changed to https:\/\/a\.test\/receipt when this call ran/.test(answers(world, 3)[0]), 'a change during a model call is said with the next result');
+});
+
+scenario('a closing call keeps the answer written beside it', {}, async (t, world) => {
+  world.addTab();
+  const table = '| # | Title | Price |\n|---|---|---|\n| 1 | It\'s Only the Himalayas | £45.17 |\n| 2 | Full Moon over Noah\'s Ark | £49.43 |';
+  world.model.push(turn('', [call('read_page', {})]), turn('I found both books. Here is the list:\n' + table, [call('complete_task', { summary: 'Listed both books with their prices.' })]));
+  const listed = world.go({ task: 'List the books and their prices' });
+  await world.run();
+  const end = only(t, world, listed);
+  t.eq([end.outcome, end.result], ['success', 'Listed both books with their prices.\n\nI found both books. Here is the list:\n' + table], 'the summary, then the answer written beside the call');
+  world.model.push(turn('Marking the task complete.', [call('complete_task', { summary: 'Sent the form and saw confirmation number 4821.' })]));
+  const short = world.go({ sessionId: 'session_short', task: 'Send the contact form' });
+  await world.run();
+  t.eq(only(t, world, short).result, 'Sent the form and saw confirmation number 4821.', 'a line that only announces the call is left out');
+});
+
+scenario('a password field takes only text the task gives', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/signin' });
+  const refused = 'This is a password field, and the task does not give this text. The autopilot never guesses a password.';
+  tab.page.on.type = (p) => (p.refuseSecret === true && p.selector === '#password'
+    ? { success: false, code: 'SECRET_NOT_GIVEN', error: refused }
+    : { success: true, hadEffect: true, actualValue: p.selector === '#password' ? '[hidden]' : p.text });
+  world.model.push(turn('', [call('type_text', { selector: '#email', text: 'admin@shop.test' }), call('type_text', { selector: '#password', text: 'admin' })]),
+    turn('', [call('partial_task', { summary: 'Reached the sign-in page.', blocker: 'The account needs a sign-in' })]));
+  const guessed = world.go({ task: 'Change my display name to Dana W.', tabId: tab.id });
+  await world.run();
+  t.eq(tab.page.log.map((entry) => [entry.params.selector, entry.params.refuseSecret]), [['#email', true], ['#password', true]], 'text the task does not give goes out marked');
+  t.eq(answers(world, 1), ['ok · value set\nfield now holds: "admin@shop.test"', 'error: ' + refused], 'a field that is not secret still takes it; the password field refuses');
+  t.ok(!sent(world, 1).includes('refuseSecret'), 'the mark never reaches the model');
+  t.eq(only(t, world, guessed).outcome, 'partial', 'and the run ends naming the sign-in');
+});
+
+// ---- the vault, sign-in, recording ----------------------------------------------------
+scenario('the saved-card tools reach the vault, tied to the run', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/checkout' });
+  const seen = [];
+  world.setGlobal('fsbVaultFill', {
+    listCards: async (input, hooks) => { seen.push(['list', input.tabId, input.sessionId, input.unlockInSidePanel, typeof (hooks && hooks.stillWanted)]); return { success: true, paymentMethods: [{ id: 'card_1', cardBrand: 'visa', last4: '4242' }] }; },
+    fillCardInTab: async (tabId, id, send, input, hooks) => { seen.push(['fill', tabId, id, input.sessionId, hooks.stillWanted()]); return { success: true, filled: ['cardNumber'], last4: '4242' }; }
+  });
+  world.model.push(turn('', [call('list_payment_methods', {})]), turn('', [call('fill_payment_method', { paymentMethodId: 'card_1' })]), done());
+  const id = world.go({});
+  await world.run();
+  t.eq(seen, [['list', tab.id, id, true, 'function'], ['fill', tab.id, 'card_1', id, true]], 'the vault gets the tab, the session and a live check that holds while the call is waited on');
+  t.ok(/^ok\n.*"card_1"/.test(answers(world, 1)[0]), 'the listed cards reach the model');
+  t.eq(only(t, world, id).outcome, 'success', 'the run goes on to finish');
+});
+
+scenario('a card approval that comes after the loop stopped waiting fills nothing', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/checkout' });
+  let held = null;
+  let wantedLater = null;
+  world.setGlobal('fsbVaultFill', { fillCardInTab: (tabId, id, send, input, hooks) => { held = hooks; return new Promise(() => {}); } });
+  tab.page.on.readPage = () => { wantedLater = held && held.stillWanted(); return { success: true, text: 'Checkout' }; };
+  world.model.push(turn('', [call('fill_payment_method', { paymentMethodId: 'card_1' })]), turn('', [call('read_page', {})]), done());
+  world.go({});
+  await world.run();
+  t.ok(/^error: delivery unknown/.test(answers(world, 1)[0]), 'the call is left at its time cap');
+  t.eq(wantedLater, false, 'while the run goes on, an approval that comes now is told the fill is no longer wanted');
+});
+
+scenario('filled secrets are hidden from results and from the request', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ page: { snapshot: '# Verify\n- [e1] textbox "Code" value "481516"' } });
+  const scrubbed = [];
+  const hide = (value) => JSON.parse(JSON.stringify(value).split('481516').join('[hidden]'));
+  world.setGlobal('fsbSecretRegistry', {
+    scrub: (tabId, value) => { scrubbed.push(tabId); return hide(value); },
+    scrubRequest: (body) => { scrubbed.push('request'); return hide(body); }
+  });
+  world.model.push(turn('', [call('type_text', { selector: '#code', text: '481516' })]), turn('', [call('get_page_snapshot', {})]), done());
+  world.go({ task: 'Type the code 481516 and check the field' });
+  await world.run();
+  t.ok(answers(world, 2)[0].includes('value "[hidden]"'), 'a snapshot the loop reads itself is scrubbed for its tab');
+  t.eq(world.model.requests.slice(1).some((r) => JSON.stringify(r.body.messages.slice(2)).includes('481516')), false, 'the code never reaches the model, not even in the model\'s own call');
+  t.ok(scrubbed.includes(tab.id), 'results are scrubbed for the tab the call ran on');
+  t.eq(scrubbed.filter((x) => x === 'request').length, world.model.requests.length, 'and every request once more as it leaves');
+  t.eq(world.model.requests.map((r) => r.body.messages[0].role), world.model.requests.map(() => 'system'), 'the system message goes out as it is');
+});
+
+scenario('a sign-in on a login page comes before the model call, as a note', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://mail.test/login' });
+  const asked = [];
+  world.model.push(turn('', [click('#inbox')]), done());
+  const id = world.go({ options: { signInOnLoginPage: async (sessionId, session) => { asked.push([sessionId, session.tabId]); return asked.length === 1 ? 'FSB signed in to mail.test with a login saved in its vault.' : ''; } } });
+  await world.run();
+  t.eq(asked, [[id, tab.id], [id, tab.id]], 'checked before each model call');
+  t.ok(said(world, 0).includes('FSB signed in to mail.test with a login saved in its vault.'), 'the note is in the first request');
+  t.eq(occurrences(said(world, 1), 'FSB signed in'), 1, 'and said once');
+  // A login page the run reaches later: the note goes with the next request.
+  world.model.push(turn('', [click('#account')]), done());
+  let checks = 0;
+  world.go({ sessionId: 'session_later', task: 'Second', options: { signInOnLoginPage: async () => { checks += 1; return checks === 2 ? 'FSB signed in to mail.test again.' : ''; } } });
+  await world.run();
+  t.eq([said(world, 2).includes('signed in to mail.test again'), latest(world, 3)], [false, 'FSB signed in to mail.test again.'], 'a sign-in after a step is said in the next request');
+});
+
+scenario('a run stopped during the sign-in step never asks the model', { wires: ['xai'] }, async (t, world) => {
+  world.addTab({ url: 'https://mail.test/login' });
+  const signInOnLoginPage = async () => { await waitOnClock(world, 3000); return 'FSB signed in to mail.test with a login saved in its vault.'; };
+  const startedAt = world.clock.now();
+  const id = world.go({ options: { signInOnLoginPage } });
+  world.clock.setTimeout(() => { world.activeSessions.get(id).status = 'stopped'; }, 1000);
+  world.clock.setTimeout(() => { world.cleanupSession(id); world.get('fsbBroadcastAutomationLifecycle')({ action: 'automationComplete', sessionId: id, outcome: 'stopped', reason: 'user_stopped', stopped: true }); }, 1500);
+  await world.run();
+  t.eq(world.model.requests.length, 0, 'the model is never asked');
+  t.eq(world.overlay.filter((status) => status.at >= startedAt + 1000 && status.phase === 'thinking').length, 0, 'and the overlay never says it is asking');
+  t.eq(world.terminals(id).map((m) => m.reason), ['user_stopped'], 'the stop is the only ending');
+});
+
+scenario('each action is marked in the page recording, which ends with the run', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab();
+  const marks = [];
+  world.setGlobal('FsbPageRecorderHost', {
+    noteActionStart: async (input) => { marks.push(['start', input.driver, input.sessionId, input.tabId, input.tool]); },
+    noteActionEnd: async (input) => { marks.push(['end', input.tabId, input.tool, input.success]); },
+    finalizeAutopilotSession: async (sessionId) => { marks.push(['final', sessionId]); }
+  });
+  tab.page.on.click = PAGE.notFound;
+  world.model.push(turn('', [call('read_page', {}), click('#missing')]), done());
+  const id = world.go({});
+  await world.run();
+  t.eq(marks, [['start', 'autopilot', id, tab.id, 'read_page'], ['end', tab.id, 'read_page', true], ['start', 'autopilot', id, tab.id, 'click'], ['end', tab.id, 'click', false], ['final', id]], 'start and end per call, then the end of the recording');
+});
+
+scenario('a tab the run\'s own click opened is announced and can be entered', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/' });
+  const owned = [tab.id];
+  world.setGlobal('fsbAgentRegistryInstance', { getAgentTabs: () => owned.slice(), findAgentByTabId: () => 'agent_1', bindTab: async (agent, id) => { owned.push(id); return { success: true, ownershipToken: 'token_2' }; }, stampAgentNavigation: () => {} });
+  const foreign = world.addTab({ url: 'https://bank.test/' });
+  tab.page.on.click = () => { owned.push(world.addTab({ id: 555, url: 'https://shop.test/popup' }).id); return { success: true, hadEffect: true }; };
+  world.model.push(turn('', [click('#open')]), turn('', [call('switch_tab', { tabId: foreign.id })]), turn('', [call('switch_tab', { tabId: 555 })]), turn('', [click('#in-popup')]), done());
+  const id = world.go({ agentId: 'agent_1', allowedTabs: [tab.id] });
+  await world.run();
+  t.ok(/Note: a new tab opened \(tab 555: https:\/\/shop\.test\/popup\)\. Use switch_tab with tabId 555/.test(said(world, 1)), 'the new tab is announced');
+  t.ok(/^error: Tab \d+ is not one of this task's tabs/.test(answers(world, 2)[0]), 'a tab outside the task is refused');
+  t.eq(world.actions(555), ['click'], 'after switch_tab the click goes to the new tab');
+  t.eq(only(t, world, id).tabId, 555, 'and the run ends there');
+});
+
+// ---- screenshots ------------------------------------------------------------------------
+scenario('a screenshot is sent once; Anthropic keeps it in history', { cdp: SHOT }, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [call('capture_screenshot', {})]), turn('', [click('#x')]), done());
+  world.go({});
+  await world.run();
+  const images = world.model.normalized().map((n) => n.turns.reduce((count, x) => count + x.images, 0));
+  t.eq(images, world.provider === 'anthropic' ? [0, 1, 1] : [0, 1, 0], 'images per request');
+  t.ok(answers(world, 1)[0].startsWith('ok\nThe screenshot is attached to this result.'), 'the result says where the image is');
+  const result = world.model.requests[1].body.messages.slice(-1)[0];
+  t.eq([result.role, result.content.map((b) => b.type)], ['toolResult', ['text', 'image']], 'the image sits in the capture\'s own result');
+});
+
+scenario('a run takes at most 12 screenshots', { wires: ['anthropic'], cdp: SHOT }, async (t, world) => {
+  world.addTab();
+  for (let i = 0; i < 13; i += 1) world.model.push(turn('', [call('capture_screenshot', {})]));
+  world.model.push(done());
+  world.go({});
+  await world.run();
+  t.ok(/^error: This run has reached its limit of 12 screenshots/.test(answers(world, 13)[0]), 'the thirteenth is refused');
+  t.eq(world.cdpCalls.length, 12, 'and never captured');
+});
+
+scenario('a model that rejects images gets the request again without them', { cdp: SHOT }, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [call('capture_screenshot', {})]), fail(400, 'image input is not supported by this model'), done('Done without the picture'));
+  const id = world.go({});
+  await world.run();
+  const images = world.model.normalized().map((n) => n.turns.reduce((count, x) => count + x.images, 0));
+  t.eq(images, [0, 1, 0], 'sent once with the image, then without');
+  t.ok(/Note: this model does not accept images, so the screenshot was not delivered/.test(said(world, 2)), 'the model is told the screenshot never arrived');
+  t.eq(only(t, world, id).result, 'Done without the picture', 'the run goes on');
+  world.model.push(turn('', [call('capture_screenshot', {})]), fail(400, 'image input is not supported by this model'), turn('', [call('capture_screenshot', {})]), done('ok'));
+  world.go({ sessionId: 'session_again', task: 'Second' });
+  await world.run();
+  t.eq(world.cdpCalls.length, 2, 'after a rejection no further screenshot is captured');
+  t.ok(/^error: This model does not accept images/.test(answers(world, 6)[0]), 'and the call says why');
+});
+
+// ---- messages while it works (pi) -------------------------------------------------------
+scenario('a message sent while the run works reaches the model after the calls in progress', {}, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.click = async () => { await waitOnClock(world, 2000); return { success: true, hadEffect: true }; };
+  world.model.push(turn('', [click('#first'), click('#second')]), done('Used the blue button'));
+  const id = world.go({});
+  const steer = world.get('FsbPiLoop').steer;
+  const accepted = [];
+  world.clock.setTimeout(() => { accepted.push(steer(id, 'Use the blue button instead.'), steer('session_nobody', 'hello'), steer(id, '   ')); }, 1000);
+  await world.run();
+  t.eq(accepted, [true, false, false], 'taken for the running session only, and only with words');
+  t.eq(world.actions(tab.id), ['click', 'click'], 'the calls in progress finish first');
+  const turns = world.model.normalized()[1].turns;
+  t.eq([turns[turns.length - 1].role, turns[turns.length - 1].text], ['user', 'Use the blue button instead.'], 'the next request carries it, after the results');
+  t.eq(steer(id, 'too late'), false, 'a finished run takes no more');
+  t.eq(only(t, world, id).result, 'Used the blue button', 'the run ends as the model decides');
+});
+
+// ---- the port to the offscreen document (pi) ---------------------------------------------
+scenario('the model is asked for once, and each call has its own port, closed after the reply', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [click('#a')]), done());
+  const id = world.go({});
+  await world.run();
+  t.eq(world.piMessages, ['model', 'stream', 'stream'], 'one question for the model, then one stream per call');
+  t.eq(world.ports.map((p) => p.name), ['fsb-pi', 'fsb-pi', 'fsb-pi'], 'each on its own port');
+  t.eq(world.modelAsks, [{ provider: world.provider, id: 'test-model-1', contextWindow: 128000, maxTokens: 16384 }], 'the stored provider and model, with what FSB knows of its window');
+  const options = world.model.requests.map((r) => r.options);
+  t.eq(options.map((o) => [o.maxTokens, o.temperature, o.apiKey, o.sessionId]), [[4096, 0, 'test-key', id], [4096, 0, 'test-key', id]], 'cap, temperature, key and session id on every call');
+  t.eq(options.map((o) => Object.keys(o).filter((key) => /signal|onPayload|fetch/.test(key))), [[], []], 'nothing that cannot cross a port is sent');
+  const system = world.model.requests[0].body.messages[0];
+  t.eq([system.role, (system.toolsAdded || []).length, system.toolsAdded.some((tool) => tool.name === 'complete_task')], ['system', 53, true], 'the 53 tools are declared, the three closing tools among them');
+});
+
+scenario('the window the offscreen document knows for the model wins', { wires: ['xai'], piContextWindow: 64000 }, async (t, world) => {
+  world.addTab();
+  world.model.push(done());
+  world.go({});
+  await world.run();
+  t.eq([world.modelAsks[0].contextWindow, started(world).windowTokens], [128000, 64000], 'FSB\'s own figure is sent; pi-ai\'s table answers');
+});
+
+scenario('OpenAI\'s reasoning models get no temperature', { wires: ['openai'], model: 'gpt-5-mini' }, async (t, world) => {
+  world.addTab();
+  world.model.push(done());
+  world.go({});
+  await world.run();
+  t.eq('temperature' in world.model.requests[0].options, false, 'gpt-5 models refuse one, as the next loop knows');
+});
+
+scenario('a fault in a hook ends the run as an internal error, not as a provider error', {
+  checks: { internal: false },
+  overrides: { [PI_FILE]: (source) => source.replace('const seen = await observe(run);', "const seen = await observe(run); if (run.step === 1) throw new Error('planted hook fault');") }
+}, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [click('#a')]));
+  const id = world.go({});
+  await world.run();
+  const end = only(t, world, id);
+  t.eq([end.action, end.error], ['automationError', 'The run stopped on an internal error: planted hook fault'], 'the error says what it was');
+  t.eq(world.logs.filter((entry) => entry.args[0] === 'Pi loop failed').length, 1, 'and it is logged');
+});
+
+// ---- stop --------------------------------------------------------------------------------
+function stopScenario(name, options, script) {
+  scenario('a stop ' + name + ' ends the run at once', options, async (t, world) => {
+    const tab = world.addTab(Object.assign({ url: 'https://a.test/' }, options.tab));
+    const plan = script(world, tab);
+    const id = world.go(plan.spec || {});
+    let stoppedAt = 0;
+    let endedAt = null;
+    world.started.then(() => { endedAt = world.clock.now(); });
+    world.clock.setTimeout(() => { stoppedAt = world.clock.now(); world.userStop(id); }, plan.at);
+    await world.run();
+    t.eq(world.terminals(id).map((m) => m.reason), ['user_stopped'], 'the stop handler\'s message is the only terminal message');
+    t.eq(endedAt, stoppedAt, 'the run ends at the moment of the stop, not when the wait it was in would have ended');
+    t.eq(world.model.requests.filter((r) => r.at > stoppedAt).length, 0, 'no model call after the stop');
+    t.eq(tab.page.log.filter((entry) => entry.at > stoppedAt).length, 0, 'no page action after the stop');
+    t.eq(tab.page.log.map((entry) => entry.verb + ' ' + (entry.params.selector || '')), plan.reached, 'what had reached the page');
+    t.eq(world.persisted.filter((entry) => entry.at >= stoppedAt).length, 0, 'the stopped session is not persisted again');
+    t.eq(Object.keys(world.chrome.storage.session.data), [], 'nothing is left in session storage');
+  });
+}
+
+stopScenario('during the model call', {}, (world) => {
+  world.model.push(after(3000, turn('', [click('#late')])));
+  return { at: 1000, reached: [] };
+});
+stopScenario('during a tool call', {}, (world, tab) => {
+  tab.page.on.click = async () => { await waitOnClock(world, 5000); return { success: true, hadEffect: true }; };
+  world.model.push(turn('', [click('#first'), click('#second')]));
+  return { at: 1000, reached: ['click #first'] };
+});
+stopScenario('while a page loads', { tab: { page: { loadMs: 60000 } } }, (world) => {
+  world.model.push(turn('', [call('navigate', { url: 'https://b.test/' }), call('read_page', {})]));
+  return { at: 2000, reached: [] };
+});
+stopScenario('while the sign-in waits on the user', {}, (world) => {
+  return { at: 1000, reached: [], spec: { options: { signInOnLoginPage: () => waitOnClock(world, 60000).then(() => 'FSB signed in') } } };
+});
+stopScenario('during the report', {}, (world) => {
+  world.model.push(turn('', [click('#one')]), after(3000, say('The report')));
+  return { at: 1000, reached: ['click #one'], spec: { maxIterations: 2 } };
+});
+
+scenario('a reply that arrives while a stop is in progress is dropped', {}, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.click = async () => { await waitOnClock(world, 600); return { success: true, hadEffect: true }; };
+  // handleStopAutomation marks the session stopped first, then waits on the overlay before it cleans up.
+  const slowStop = (id) => {
+    world.clock.setTimeout(() => { world.activeSessions.get(id).status = 'stopped'; }, 500);
+    world.clock.setTimeout(() => { world.cleanupSession(id); world.get('fsbBroadcastAutomationLifecycle')({ action: 'automationComplete', sessionId: id, outcome: 'stopped', reason: 'user_stopped', stopped: true }); }, 1500);
+  };
+  const late = [
+    ['a claim', after(1000, done('Finished just in time'))],
+    ['a refusal', after(1000, refusal('No.'))],
+    ['a claim after an action that was running when the stop began', turn('', [click('#slow'), call('complete_task', { summary: 'Clicked and done' })])],
+    ['a late read and claim', after(1000, turn('', [call('get_page_snapshot', {}), call('complete_task', { summary: 'Late completion' })]))]
+  ];
+  for (const [what, reply] of late) {
+    world.model.push(reply);
+    const before = world.actions(tab.id).length;
+    const id = world.go({ sessionId: 'session_' + what.split(' ')[1] + '_' + what.length, task: 'Task with ' + what });
+    slowStop(id);
+    await world.run();
+    t.eq(world.terminals(id).map((m) => m.reason), ['user_stopped'], what + ': the stop is the only ending');
+    if (what === 'a late read and claim') t.eq(world.actions(tab.id).slice(before), [], what + ': nothing in the late reply reaches the page');
+  }
+});
+
+scenario('a tab closed during a model call ends the run at once', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(after(3000, done('Finished')));
+  const id = world.go({});
+  let endedAt = null;
+  world.started.then(() => { endedAt = world.clock.now(); });
+  const startedAt = world.clock.now();
+  // What the tabs.onRemoved handler does: send the terminal message, mark the session stopped, drop it. No abort.
+  world.clock.setTimeout(() => {
+    const session = world.activeSessions.get(id);
+    world.get('fsbBroadcastAutomationLifecycle')({ action: 'automationComplete', sessionId: id, outcome: 'stopped', reason: 'tab_closed', stopped: true });
+    session.status = 'stopped';
+    world.activeSessions.delete(id);
+  }, 500);
+  await world.run();
+  t.eq(world.terminals(id).map((m) => m.reason), ['tab_closed'], 'the handler\'s message is the only one');
+  t.eq(endedAt - startedAt, 500, 'the run stops waiting on the model as soon as it hears that message');
+});
+
+scenario('a session closed by something else gets one terminal message', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(after(3000, turn('', [click('#late')])));
+  const id = world.go({});
+  world.clock.setTimeout(() => { world.activeSessions.delete(id); }, 1000);
+  await world.run();
+  const end = only(t, world, id);
+  t.eq([end.outcome, end.reason, end.stopped], ['stopped', 'session_closed', true], 'reported as closed');
+  t.eq(world.actions(), [], 'the late reply\'s click never ran');
+});
+
+scenario('a session ended by something that sends no message still gets one', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(after(3000, turn('', [click('#late')])));
+  const id = world.go({});
+  // What handleCloseTab does: mark the session stopped and clean it up, with no terminal message.
+  world.clock.setTimeout(() => { world.activeSessions.get(id).status = 'stopped'; world.cleanupSession(id); }, 1000);
+  const startedAt = world.clock.now();
+  await world.run();
+  const end = only(t, world, id);
+  t.eq([end.outcome, end.reason, end.at - startedAt], ['stopped', 'session_closed', 9000], 'after waiting 8 s for someone else to say so, the run says it');
+  t.eq(world.actions(), [], 'nothing ran after the session was taken away');
+});
+
+// ---- one task per tab -----------------------------------------------------------------------
+scenario('a second run on a busy tab is refused and the first is undisturbed', {}, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(after(5000, turn('', [click('#go')])), done('First finished'));
+  const first = world.go({ task: 'First' });
+  let second = null;
+  world.clock.setTimeout(() => { second = world.go({ task: 'Second', sessionId: 'session_second', tabId: tab.id }); }, 1000);
+  await world.run();
+  const refused = only(t, world, second);
+  t.eq([refused.action, refused.reason, refused.error], ['automationError', 'tab_busy', 'Another task is already running in this tab. Stop it, or wait for it to finish, then try again.'], 'the second run is refused with the reason');
+  t.eq(only(t, world, first).result, 'First finished', 'the first run finishes normally');
+  t.eq([world.model.requests.length, world.piMessages.filter((m) => m === 'model').length], [2, 1], 'the second run never asked for a model or called one');
+  t.eq(world.overlayEnds.filter((entry) => entry.at < world.terminals(first)[0].at).length, 0, 'the first run\'s overlay was not cleared by the second');
+});
+
+scenario('the two engines see each other\'s tasks as busy', { wires: ['xai'], files: H.BASE_FILES.concat([H.NEXT_LOOP_FILE, H.PI_LOOP_FILE]), checks: { shape: false } }, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(after(5000, done('Next finished')));
+  const next = world.startNext({ task: 'Next loop task' });
+  let pi = null;
+  world.clock.setTimeout(() => { pi = world.go({ sessionId: 'session_pi', task: 'Pi task', tabId: tab.id }); }, 1000);
+  await world.run();
+  t.eq([only(t, world, pi).reason, only(t, world, next).result], ['tab_busy', 'Next finished'], 'a pi run on the next loop\'s tab is refused');
+  world.model.push(after(5000, done('Pi finished')));
+  const pi2 = world.go({ sessionId: 'session_pi2', task: 'Pi again', tabId: tab.id });
+  let next2 = null;
+  world.clock.setTimeout(() => { next2 = world.startNext({ sessionId: 'session_next2', task: 'Next again', tabId: tab.id }); }, 1000);
+  await world.run();
+  t.eq([only(t, world, next2).reason, only(t, world, pi2).result], ['tab_busy', 'Pi finished'], 'and the other way round');
+  const busy = world.get('FsbPiLoop').tabBusy;
+  const sessions = new Map([['a', { status: 'running', tabId: 5, _nextLoop: true }], ['b', { status: 'completed', tabId: 6, _nextLoop: true }], ['c', { status: 'running', tabId: 7 }], ['d', { status: 'running', tabId: 8, agentState: {} }]]);
+  t.eq([busy(sessions, 5), busy(sessions, 5, 'a'), busy(sessions, 6), busy(sessions, 7), busy(sessions, 8)], [true, false, false, false, true], 'busy means what it means to the next loop');
+});
+
+// ---- the restart marker ------------------------------------------------------------------------
+scenario('a marker in session storage says what the run is doing', {}, async (t, world) => {
+  const tab = world.addTab();
+  const marker = () => H.clone(Object.values(world.chrome.storage.session.data).find((value) => value && value.action !== undefined) || null);
+  const seen = {};
+  tab.page.on.click = () => { seen.tool = marker(); seen.session = H.clone(world.activeSessions.get(seen.id)._inFlightAction); return { success: true, hadEffect: true }; };
+  tab.page.on.readPage = () => { seen.read = marker(); return { success: true, text: 'text' }; };
+  world.model.push(() => { seen.model = marker(); return turn('', [click('#pay'), call('read_page', {})]); }, done());
+  seen.id = world.go({});
+  await world.run();
+  t.eq([seen.model.sessionId, seen.model.step, seen.model.action], [seen.id, 1, { phase: 'model' }], 'during the model call: the step being chosen');
+  t.eq([seen.tool.step, seen.tool.action], [1, { phase: 'tool', tool: 'click', label: 'Clicking #pay' }], 'during an action: the action');
+  t.eq(seen.session, { phase: 'tool', tool: 'click', label: 'Clicking #pay' }, 'the session carries the same for the MCP heartbeat');
+  t.eq(seen.read.action, null, 'a read is not an action in flight');
+});
+
+const IN_FLIGHT = { phase: 'tool', tool: 'click', label: 'Clicking #pay' };
+const RESTART_TEXT = 'The browser restarted the extension while "Clicking #pay" was in progress, so this run could not continue. That action may or may not have finished. Check the page before running the task again.';
+
+scenario('after a worker restart the message names the action that was in flight', { wires: ['xai'], standalone: true }, async (t, env) => {
+  const first = env.make({ files: H.PI_FILES });
+  let stored = null;
+  let id = null;
+  try {
+    const tab = first.addTab();
+    tab.page.on.click = () => new Promise(() => {});
+    first.model.push(turn('', [click('#pay')]));
+    id = first.startPi({ task: 'Pay the invoice', conversationId: 'conv_r' });
+    await first.persistSession(id, first.activeSessions.get(id));   // handleStartAutomation persists the session before the loop starts
+    first.clock.setTimeout(() => { stored = H.clone(first.chrome.storage.session.data); first.userStop(id); }, 1000);
+    await first.run();
+  } finally { first.dispose(); }
+  t.eq(stored['fsb_run_' + id].action, IN_FLIGHT, 'the marker names the click');
+  const world = env.make({ files: ['utils/mcp-task-store.js'].concat(H.PI_FILES), session: stored });
+  try {
+    const stubs = {
+      activeSessions: world.activeSessions, conversationSessions: new Map(), persistSession: world.persistSession,
+      removePersistedSession: async (sessionId) => world.chrome.storage.session.remove('session_' + sessionId),
+      restoreConversationSessions: async () => {}, restorePersistedMcpVisualSessions: async () => {}
+    };
+    for (const name of Object.keys(stubs)) world.setGlobal(name, stubs[name]);
+    world.setGlobal('fsbPersistTerminalMessageToConversation', world.cut('fsbPersistTerminalMessageToConversation'));
+    world.setGlobal('fsbRecordInterruptedRun', world.cut('fsbRecordInterruptedRun'));
+    await world.cut('restoreSessionsFromStorage')();
+    await world.run();
+    t.eq(world.lifecycle.map((m) => [m.action, m.sessionId, m.reason, m.result]), [['automationComplete', id, 'service_worker_restart', RESTART_TEXT]], 'one terminal message, naming the click');
+    t.eq(Object.keys(world.chrome.storage.session.data).filter((key) => key.indexOf('fsb_run_') === 0), [], 'the marker is removed');
+  } finally { world.dispose(); }
+});
+
+// ---- wiring and loading --------------------------------------------------------------------------
+scenario('background.js loads the pi engine beside the next loop and runs it only when asked', { wires: ['xai'], standalone: true }, async (t, env) => {
+  if (env.loader !== loaders[0]) return;   // reads source text only
+  const source = H.readExtension('background.js', fault);
+  t.ok(source.includes("try { importScripts('ai/agent-loop-next.js'); } catch (e) {") && source.includes("\ntry { importScripts('ai/agent-loop-pi.js'); } catch (e) {"), 'both loops load inside a try');
+  t.eq(H.importOrder(H.BASE_FILES.concat([H.NEXT_LOOP_FILE, H.PI_LOOP_FILE])).slice(-3), ['ai/tool-executor.js', 'ai/agent-loop-next.js', 'ai/agent-loop-pi.js'], 'the pi engine loads after the next loop');
+  const start = source.slice(source.indexOf('async function handleStartAutomation('), source.indexOf('async function handleStopAutomation('));
+  t.ok(start.includes("'prioritizeViewport', 'fsbLoopEngine'],") && start.includes("prioritizeViewport: true, fsbLoopEngine: 'next' }"), 'the engine setting is read, the next loop by default');
+  t.ok(start.includes("const loopEngine = storedSettings.fsbLoopEngine === 'pi' ? (typeof FsbPiLoop === 'undefined' ? null : FsbPiLoop) : FsbLoop;"), 'pi runs only when the setting says so');
+  t.ok(/if \(!loopEngine \|\| typeof loopEngine\.run !== 'function'\) \{\s+throw new Error\('The pi engine did not load/.test(start), 'a pi engine that did not load is refused, not swapped for the other loop');
+  const guard = start.indexOf("if (typeof FsbLoop.tabBusy === 'function' && FsbLoop.tabBusy(activeSessions, targetTabId)) {");
+  t.ok(guard > start.indexOf('const loopEngine') && guard < start.indexOf('const sessionData = {'), 'one busy check for both engines, before a session is created');
+  t.ok(/source: source \|\| null\s+\};\s+Promise\.resolve\(loopEngine\.run\(sessionId, loopOptions\)\)/.test(start), 'the chosen engine runs the task');
+  t.ok(H.readExtension('offscreen/lattice-host.html').includes('<script src="../dist/offscreen/pi-host.js"></script>'), 'the offscreen page loads the pi host');
+});
+
+scenario('a pi module that fails to load leaves no half-defined engine', { wires: ['xai'], standalone: true }, async (t, env) => {
+  for (const file of [PI_FILE, 'dist/pi/agent.js']) {
+    const broken = env.make({ files: H.PI_FILES, overrides: { [file]: (source) => 'throw new Error("planted load fault");\n' + source } });
+    try {
+      t.eq([broken.loadErrors.length, /planted load fault/.test(String(broken.loadErrors[0]))], [1, true], file + ': the guarded load failed');
+      t.eq(broken.get('FsbPiLoop'), undefined, file + ': FsbPiLoop is not defined, so background.js refuses a pi task');
+      t.eq(typeof broken.get('executeTool'), 'function', file + ': and the rest of the worker still loaded');
+    } finally { broken.dispose(); }
+  }
+});
+
+scenario('five new globals, and nothing a service worker lacks', { wires: ['xai'], checks: { shape: false, terminals: false } }, async (t, world) => {
+  if (world.loader === 'worker') {
+    const without = H.createWorld({ loader: 'worker', provider: 'xai', files: H.BASE_FILES });
+    try {
+      const before = new Set(without.globalNames());
+      t.eq(world.globalNames().filter((name) => !before.has(name)).sort(), ['FsbLoopContext', 'FsbLoopProvider', 'FsbLoopTools', 'FsbPi', 'FsbPiLoop'], 'exactly five new globals');
+    } finally { without.dispose(); }
+  }
+  const code = fs.readFileSync(path.join(H.EXTENSION_ROOT, PI_FILE), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"])\/\/.*$/gm, '$1');
+  const forbidden = [/\bwindow\.[A-Za-z_$]/, /\bdocument\.[A-Za-z_$]/, /\blocalStorage\b/, /\bXMLHttpRequest\b/, /\beval\(/, /new Function\(/, /^\s*(import|export)\s/m, /Promise\.withResolvers/, /Array\.fromAsync/, /\b(Object|Map)\.groupBy/, /\.(union|intersection|difference|symmetricDifference|isSubsetOf|isSupersetOf|isDisjointFrom)\(/, /\bprocess\.[a-z]/, /\bBuffer\./, /\bfetch\(/];
+  t.eq(forbidden.filter((pattern) => pattern.test(code)).map(String), [], PI_FILE + ' uses nothing a Chrome 116 service worker lacks, and calls no provider itself');
+  t.ok(/^\(function initPiLoop\(root\) \{\n {2}'use strict';/m.test(code.trim()), PI_FILE + ' is one function, so it adds no top-level names');
+});
+
+// ---- runner -----------------------------------------------------------------------------------
+// The fault tool's edit and a scenario's own edit to the same file both apply.
+function overridesFor(s) {
+  const merged = Object.assign({}, fault || {});
+  for (const [file, change] of Object.entries(s.overrides || {})) {
+    const first = merged[file];
+    merged[file] = first ? (source) => change(first(source)) : change;
+  }
+  return Object.keys(merged).length ? merged : null;
+}
+
+async function runOne(s, loader, provider) {
+  const failures = [];
+  const t = {
+    ok: (condition, message) => { if (!condition) failures.push(message); },
+    eq: (actual, expected, message) => { if (JSON.stringify(actual) !== JSON.stringify(expected)) failures.push(message + ' (expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual) + ')'); }
+  };
+  const modelName = s.model !== undefined ? s.model : 'test-model-1';
+  const overrides = overridesFor(s);
+  let world = null;
+  try {
+    if (s.standalone) {
+      stray = failures;
+      await s.run(t, { loader, provider, modelName, make: (extra) => H.createWorld(Object.assign({ loader, provider, model: modelName, overrides }, extra)) });
+      return failures;
+    }
+    world = H.createWorld({ loader, provider, model: modelName, files: s.files || H.PI_FILES, local: s.local, cdp: s.cdp, overrides, piModelError: s.modelError, piContextWindow: s.piContextWindow });
+    world.modelName = modelName;
+    stray = failures;
+    world.go = (spec) => world.startPi(spec);
+    if (world.loadErrors.length) throw world.loadErrors[0];
+    await s.run(t, world);
+    invariants(t, world, s);
+  } catch (error) {
+    failures.push('threw: ' + (error && error.stack ? error.stack.split('\n').slice(0, 4).join(' | ') : error));
+  } finally {
+    if (world) world.dispose();
+  }
+  return failures;
+}
+
+// An error nothing caught fails the scenario that was running instead of
+// ending the whole suite.
+let stray = null;
+for (const event of ['unhandledRejection', 'uncaughtException']) {
+  process.on(event, (error) => {
+    const text = event + ': ' + (error && error.stack ? error.stack.split('\n').slice(0, 3).join(' | ') : error);
+    if (stray) stray.push(text); else { process.stderr.write(text + '\n'); process.exit(1); }
+  });
+}
+
+// A scenario that waits on something that never comes empties the event loop,
+// and node would end with code 0 before the last scenario ran.
+let finished = false;
+process.on('beforeExit', () => {
+  if (finished) return;
+  process.stdout.write('\n=== The suite ended before its last scenario finished: a scenario waited on something that never came ===\n');
+  process.exit(1);
+});
+
+(async () => {
+  await H.loadPi();
+  let passed = 0;
+  let failed = 0;
+  for (const s of scenarios) {
+    for (const loader of loaders) {
+      for (const provider of s.wires) {
+        const failures = await runOne(s, loader, provider);
+        const label = '[' + loader + '/' + provider + '] ' + s.name;
+        if (failures.length === 0) { passed += 1; if (process.env.FSB_VERBOSE) process.stdout.write('  PASS: ' + label + '\n'); } else { failed += 1; process.stdout.write('  FAIL: ' + label + '\n' + failures.map((f) => '        ' + f + '\n').join('')); }
+      }
+    }
+  }
+  finished = true;
+  // Exit once the output is written: to a pipe (the fault runner) writes are
+  // asynchronous on macOS, and a long failure report would be cut short.
+  process.stdout.write('\n=== Results: ' + passed + ' passed, ' + failed + ' failed (' + scenarios.length + ' scenarios; loaders: ' + loaders.join(', ') + ') ===\n',
+    () => process.exit(failed === 0 ? 0 : 1));
+})();

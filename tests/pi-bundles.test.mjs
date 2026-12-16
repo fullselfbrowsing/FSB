@@ -11,7 +11,9 @@
 //   port, the host in the offscreen realm, and a local server speaking each
 //   of the three stream formats the host carries.
 //
-// Run: node tests/pi-bundles.test.mjs (after npm run build when the sources change)
+// Run: node tests/pi-bundles.test.mjs (after npm run build when the sources change).
+// FSB_PI_FAULT is set by tests/tools/agent-loop-pi-faults.js: it plants one
+// fault in a bundle's text as this file reads it.
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -19,11 +21,18 @@ import http from 'node:http';
 import vm from 'node:vm';
 import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const AGENT = path.join(ROOT, 'extension/dist/pi/agent.js');
 const HOST = path.join(ROOT, 'extension/dist/offscreen/pi-host.js');
+const fault = process.env.FSB_PI_FAULT ? createRequire(import.meta.url)('./tools/agent-loop-pi-faults.js').overridesFor(process.env.FSB_PI_FAULT) : null;
+function source(file) {
+  const text = readFileSync(file, 'utf8');
+  const rel = path.relative(path.join(ROOT, 'extension'), file).split(path.sep).join('/');
+  return fault && fault[rel] ? fault[rel](text) : text;
+}
 const CEILING = { agent: 256 * 1024, host: 3.5 * 1024 * 1024 };
 const EXTENSION_ID = 'fsbtestextensionid';
 
@@ -45,7 +54,7 @@ function hits(code, patterns) {
 }
 
 test('the worker bundle holds nothing a Chrome 116 service worker lacks', () => {
-  const code = readFileSync(AGENT, 'utf8');
+  const code = source(AGENT);
   assert.deepEqual(hits(code, NEVER), []);
   assert.deepEqual(hits(code, NEWER_THAN_TARGETS), []);
   assert.deepEqual(hits(code, WORKER_ONLY), []);
@@ -54,7 +63,7 @@ test('the worker bundle holds nothing a Chrome 116 service worker lacks', () => 
 });
 
 test('the offscreen bundle holds no eval, no Node import and nothing newer than its targets', () => {
-  const code = readFileSync(HOST, 'utf8');
+  const code = source(HOST);
   assert.deepEqual(hits(code, NEVER), []);
   assert.deepEqual(hits(code, NEWER_THAN_TARGETS), []);
   assert.ok(statSync(HOST).size <= CEILING.host, 'pi-host.js is ' + statSync(HOST).size + ' bytes, over ' + CEILING.host);
@@ -78,7 +87,7 @@ function workerRealm() {
   const context = vm.createContext(sandbox);
   const before = new Set(Object.getOwnPropertyNames(vm.runInContext('globalThis', context)));
   const started = performance.now();
-  vm.runInContext(readFileSync(AGENT, 'utf8'), context, { filename: 'dist/pi/agent.js' });
+  vm.runInContext(source(AGENT), context, { filename: 'dist/pi/agent.js' });
   const loadMs = performance.now() - started;
   const after = Object.getOwnPropertyNames(vm.runInContext('globalThis', context)).filter((name) => !before.has(name));
   return { context, global: vm.runInContext('globalThis', context), added: after, loadMs };
@@ -93,7 +102,7 @@ function offscreenRealm() {
   sandbox.window = sandbox;
   sandbox.self = sandbox;
   const context = vm.createContext(sandbox);
-  vm.runInContext(readFileSync(HOST, 'utf8'), context, { filename: 'dist/offscreen/pi-host.js' });
+  vm.runInContext(source(HOST), context, { filename: 'dist/offscreen/pi-host.js' });
   const global = vm.runInContext('globalThis', context);
   assert.equal(typeof global.process, 'undefined', 'the offscreen realm has no process');
   assert.equal(typeof global.Buffer, 'undefined', 'and no Buffer');
@@ -288,6 +297,29 @@ test('closing the port aborts the provider call', async (t) => {
   assert.ok(seen.includes('text_delta'));
   for (let i = 0; i < 50 && !(held && held.closed); i += 1) await new Promise((resolve) => setTimeout(resolve, 20));
   assert.ok(held && held.closed, 'the host dropped the HTTP request');
+});
+
+test('a refused request names its status in every format', async (t) => {
+  const worker = workerRealm();
+  const offscreen = offscreenRealm();
+  const Pi = worker.global.FsbPi;
+  // A body that is not the provider's JSON: Google's client then words the error without the status.
+  const server = http.createServer((req, res) => { req.resume(); req.on('end', () => { res.writeHead(400, { 'content-type': 'text/plain' }); res.end('bad thing'); }); });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const connect = () => {
+    const [workerEnd, hostEnd] = portPair(Pi.PORT_NAME, { id: EXTENSION_ID });
+    offscreen.global.FsbPiHost.serve(hostEnd);
+    return workerEnd;
+  };
+  for (const [provider, baseUrl] of [['custom', base + '/v1'], ['anthropic', base], ['gemini', base + '/v1beta']]) {
+    const model = await Pi.askOverPort(connect, { type: 'model', request: { provider, id: 'refused', baseUrl } }, 2000);
+    const stream = Pi.portStreamFn({ connect })(model, { messages: [{ role: 'user', content: 'hi', timestamp: Date.now() }] }, { apiKey: 'k', maxRetries: 0 });
+    const final = await stream.result();
+    assert.equal(final.stopReason, 'error', provider);
+    assert.match(final.errorMessage, /^400\b/, provider + ': the error starts with the status (' + final.errorMessage + ')');
+  }
 });
 
 test('the host answers only this extension, and refuses what it cannot send', async () => {

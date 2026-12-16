@@ -20,7 +20,7 @@ export const PORT_NAME = 'fsb-pi';
 // Functions (onPayload, signal, fetch) cannot cross the port.
 const OPTION_FIELDS = [
   'temperature', 'samplingParams', 'maxTokens', 'reasoning', 'cacheRetention', 'sessionId', 'headers',
-  'metadata', 'thinkingBudgets', 'maxRetries', 'maxRetryDelayMs', 'timeoutMs', 'apiKey', 'identity'
+  'metadata', 'thinkingBudgets', 'maxRetries', 'maxRetryDelayMs', 'timeoutMs', 'apiKey', 'identity', 'toolChoice'
 ];
 
 export function portOptions(options) {

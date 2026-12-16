@@ -1,0 +1,131 @@
+'use strict';
+
+/**
+ * Plants one fault at a time in the autopilot's pi engine and checks that its
+ * tests notice. Every fault must be caught.
+ *
+ *   node tests/tools/agent-loop-pi-faults.js            run every fault
+ *   node tests/tools/agent-loop-pi-faults.js <id> ...   run the named faults
+ *
+ * Faults in the adapter (ai/agent-loop-pi.js), in the worker half of the port
+ * (dist/pi/agent.js) and in background.js are for tests/agent-loop-pi-e2e.test.js.
+ * Faults in the offscreen host (dist/offscreen/pi-host.js) are for
+ * tests/pi-bundles.test.mjs, which runs the real host against a local server.
+ * The bundles are what loads, so their anchors are esbuild's text of
+ * pi/port-stream.js and offscreen/pi-host.js: rebuild before running this.
+ * See loop-fault-runner.js for what counts as caught. FSB_LOADER picks the
+ * loader (default: worker).
+ */
+
+const runner = require('./loop-fault-runner.js');
+
+const CORE = 'ai/agent-loop-pi.js';
+const PORT = 'dist/pi/agent.js';
+const HOST = 'dist/offscreen/pi-host.js';
+const BACKGROUND = 'background.js';
+const BUNDLES = 'tests/pi-bundles.test.mjs';
+
+const FAULTS = [
+  // ---- limits --------------------------------------------------------------
+  { id: 'step-limit-off-by-one', file: CORE, find: "if (run.step + 1 >= run.settings.maxSteps) { run.limit = 'step';", replace: "if (run.step >= run.settings.maxSteps) { run.limit = 'step';" },
+  { id: 'step-limit-of-one-runs-a-step', file: CORE, find: 'if (run.settings.maxSteps <= 1) {', replace: 'if (false) {' },
+  // Not planted: the deadline check at the end of a turn. Without it the next
+  // model call is never sent (streamFor expires it at once) and the run goes
+  // to its report the same way, so no scenario can tell the two apart.
+  { id: 'no-time-held-for-report', file: CORE, find: 'deadline: now + settings.timeLimitMs - reserve,', replace: 'deadline: now + settings.timeLimitMs,' },
+  { id: 'report-keeps-step-deadline', file: CORE, find: 'run.deadline = run.hardDeadline;', replace: 'void 0;' },
+  { id: 'report-text-ignored', file: CORE, find: 'run.report = textOf(message) || Context.reportFromCalls(callsOf(message));', replace: "run.report = '';" },
+  { id: 'report-in-call-dropped', file: CORE, find: 'textOf(message) || Context.reportFromCalls(callsOf(message))', replace: 'textOf(message)' },
+  { id: 'report-turn-keeps-tools', file: CORE, find: "if (run.wrapping) extra.toolChoice = 'none';", replace: 'void 0;' },
+  { id: 'call-started-after-limit', file: CORE, find: 'if (Date.now() >= run.deadline) { batch.halted = notes.outOfTime;', replace: 'if (false) { batch.halted = notes.outOfTime;' },
+  { id: 'model-call-runs-past-limit', file: CORE, find: 'const timer = left > 0 ? setTimeout(expire, left) : null;', replace: 'const timer = null;' },
+  { id: 'expired-call-not-a-limit', file: CORE, find: "const expire = () => { if (!run.wrapping) run.limit = 'time'; controller.abort(); };", replace: 'const expire = () => { controller.abort(); };' },
+  { id: 'time-from-run-start', file: CORE, find: 'const now = Math.min(Date.now(), session.startTime || Date.now());', replace: 'const now = Date.now();' },
+  { id: 'local-call-cap', file: CORE, find: "timeoutMs: providerKey === 'lmstudio' ? LIMITS.callLocalMs : LIMITS.callMs", replace: 'timeoutMs: LIMITS.callMs' },
+  // ---- the model call ------------------------------------------------------
+  { id: 'no-retries-asked', file: CORE, find: 'maxRetries: LIMITS.retries,', replace: 'maxRetries: 0,' },
+  { id: 'temperature-for-reasoning-models', file: CORE, find: "if (!(providerKey === 'openai' &&", replace: "if (true || !(providerKey === 'openai' &&" },
+  { id: 'request-not-scrubbed', file: CORE, find: 'Pi.portStreamFn({ connect, prepare: scrubbed })', replace: 'Pi.portStreamFn({ connect })' },
+  { id: 'scrub-request-unused', file: CORE, find: "if (typeof secrets.scrubRequest === 'function') clean =", replace: 'if (false) clean =' },
+  { id: 'host-window-ignored', file: CORE, find: 'if (model && model.contextWindow > 0) settings.windowTokens = model.contextWindow;', replace: 'void 0;' },
+  { id: 'status-not-read', file: CORE, find: 'const m = /^\\s*(\\d{3})\\b/.exec(text) ||', replace: 'const m =' },
+  { id: 'refusal-read-as-failure', file: CORE, find: "if (REFUSALS.test(String(message.rawStopReason || '')) || /prompt blocked/i.test(text)) return", replace: 'if (false) return' },
+  { id: 'key-error-generic', file: CORE, find: "if (status === 401 || status === 403) return { failed: 'API key invalid", replace: "if (false) return { failed: 'API key invalid" },
+  { id: 'rate-limit-generic', file: CORE, find: 'if (status === 429) return', replace: 'if (false) return' },
+  { id: 'cap-not-raised', file: CORE, find: 'if (spent) run.outputCap = Math.min(run.outputCap * 2, LIMITS.outputCapMax);', replace: 'void 0;' },
+  { id: 'raised-cap-kept', file: CORE, find: 'if (status === 400 && run.outputCap > run.settings.outputCap) {', replace: 'if (false) {' },
+  { id: 'overflow-not-shortened', file: CORE, find: 'if (fit(run, null, true)) return { retry: true };', replace: 'void 0;' },
+  { id: 'reasoning-rejection-final', file: CORE, find: 'if (!run.reasoningDropped && Provider.reasoningRejection(error)) {', replace: 'if (false) {' },
+  { id: 'image-rejection-resends-images', file: CORE, find: '      withoutImages(messages);\n', replace: '' },
+  { id: 'image-rejection-final', file: CORE, find: 'if (sentImages && Provider.imageRejection(error)) {', replace: 'if (false) {' },
+  // ---- holds and halts -------------------------------------------------------
+  { id: 'claim-after-send-accepted', file: CORE, find: '(run.debt ? notes.claimHeld(run.debt) :', replace: '(false ? notes.claimHeld(run.debt) :' },
+  { id: 'claim-beside-read-accepted', file: CORE, find: '(batch.owed && batch.paid ? notes.claimAfterRead :', replace: '(false ? notes.claimAfterRead :' },
+  { id: 'refusal-claim-not-held', file: CORE, find: ': Context.refusalHold(run, call)));', replace: ': null));' },
+  { id: 'halt-ignored', file: CORE, find: 'if (batch.halted) return { block: true, reason: batch.halted };', replace: 'void 0;' },
+  { id: 'failed-call-does-not-halt', file: CORE, find: 'if (kind !== \'ok\') batch.halted = Context.NOTES.skipped;', replace: 'void 0;' },
+  { id: 'read-does-not-pay', file: CORE, find: 'if (kind === \'ok\' && PAGE_READS[call.name] && run.debt) { run.debt = null; batch.paid = true; }', replace: 'void 0;' },
+  { id: 'send-leaves-no-debt', file: CORE, find: "if (kind === 'sent' || kind === 'unknown') run.debt =", replace: 'if (false) run.debt =' },
+  { id: 'unrun-call-does-not-halt', file: CORE, find: "if (event.type === 'tool_execution_end' && event.isError && run.batch && !run.batch.halted)", replace: 'if (false)' },
+  { id: 'cut-off-calls-unworded', file: CORE, find: 'for (const result of turn.toolResults) result.content = [{ type: \'text\', text: notes.cutOffCall }];', replace: 'void 0;' },
+  { id: 'closing-text-dropped', file: CORE, find: 'run.ending = Context.endingFor(call, textOf(hook.assistantMessage));', replace: 'run.ending = Context.endingFor(call);' },
+  { id: 'empty-reply-kept', file: CORE, find: 'run.agent.state.messages = run.agent.state.messages.filter((m) => m !== message);', replace: 'void 0;' },
+  { id: 'notes-not-sent', file: CORE, find: "if (run.notes.length) run.agent.steer(note(run.notes.splice(0).join('\\n')));", replace: 'void 0;' },
+  // ---- counters ----------------------------------------------------------------
+  { id: 'repeat-note-missing', file: CORE, find: 'if (repeated) run.notes.push(', replace: 'if (false) run.notes.push(' },
+  { id: 'failure-note-missing', file: CORE, find: 'if (steps.indexOf(run.failures) >= 0 && !repeated) run.notes.push(', replace: 'if (false) run.notes.push(' },
+  { id: 'sent-counts-as-failure', file: CORE, find: "if (outcome.kind !== 'failed' && outcome.kind !== 'undelivered') return;", replace: "if (outcome.kind !== 'failed' && outcome.kind !== 'undelivered' && outcome.kind !== 'sent') return;" },
+  { id: 'success-keeps-streak', file: CORE, find: 'run.failures = 0;', replace: 'void 0;' },
+  { id: 'effect-keeps-count', file: CORE, find: 'if (outcome !== Tools.OUTCOME.unchecked) delete bucket[key];', replace: 'void 0;' },
+  { id: 'count-not-per-address', file: CORE, find: 'const bucket = run.tally[run.lastUrl] || (run.tally[run.lastUrl] = {});', replace: 'const bucket = run.tally.all || (run.tally.all = {});' },
+  { id: 'would-stop-not-logged', file: CORE, find: "if (run.failures === last) log('warn', 'would_stop'", replace: "if (false) log('warn', 'would_stop'" },
+  // ---- context -------------------------------------------------------------------
+  { id: 'no-trim', file: CORE, find: 'fit(run, turn, false);', replace: 'void 0;' },
+  { id: 'trim-forgets-tries', file: CORE, find: 'const trimmed = Context.trim(body, target, tried(run));', replace: 'const trimmed = Context.trim(body, target, []);' },
+  { id: 'trim-not-in-turn', file: CORE, find: 'if (turn) turn.context.messages.splice(0, turn.context.messages.length, ...next);', replace: 'void 0;' },
+  { id: 'provider-count-ignored', file: CORE, find: 'if (input > 0 && !run.shots.some((shot) => shot.data)) run.tokenScale =', replace: 'if (false) run.tokenScale =' },
+  { id: 'address-change-unsaid', file: CORE, find: 'if (tab && tab.url && run.lastUrl && tab.url !== run.lastUrl) notes.push(', replace: 'if (false) notes.push(' },
+  { id: 'new-tab-unannounced', file: CORE, find: 'for (const opened of await Tools.newTabs(run)) notes.push(Context.NOTES.newTab(opened));', replace: 'void 0;' },
+  { id: 'screenshot-not-attached', file: CORE, find: 'if (shot) content.push({ type: \'image\', data: shot.data, mimeType: shot.mimeType });', replace: 'void 0;' },
+  { id: 'images-kept-everywhere', file: CORE, find: "if (run.settings.providerKey !== 'anthropic') {", replace: 'if (false) {' },
+  { id: 'images-dropped-for-anthropic', file: CORE, find: "if (run.settings.providerKey !== 'anthropic') {", replace: 'if (true) {' },
+  // ---- sign-in, recording, the marker ------------------------------------------
+  { id: 'sign-in-first-skipped', file: CORE, find: '    if (!(await Tools.signIn(run))) return;\n', replace: '' },
+  { id: 'sign-in-stop-ignored', file: CORE, find: '    if (!(await Tools.signIn(run))) return;\n', replace: '    await Tools.signIn(run);\n' },
+  { id: 'sign-in-later-unsaid', file: CORE, find: 'for (const entry of run.history.splice(0)) run.agent.steer(note(entry.content));', replace: 'void 0;' },
+  { id: 'recording-not-ended', file: CORE, find: 'await Tools.endRecording(sessionId);', replace: 'void 0;' },
+  { id: 'marker-left', file: CORE, find: 'await state.clearMarker();', replace: 'void 0;' },
+  { id: 'marker-misses-model', file: CORE, find: "run.setInFlight({ phase: 'model' });", replace: 'void 0;' },
+  // ---- stop, closing, busy -----------------------------------------------------
+  { id: 'stop-does-not-abort', file: CORE, find: "run.signal.addEventListener('abort', () => run.agent.abort(), { once: true });", replace: 'void 0;' },
+  { id: 'closed-session-unreported', file: CORE, find: "if (!state.ended && (session.status === 'running' || !(await state.terminalFromElsewhere(LIMITS.outsideEndMs)))) {", replace: 'if (false) {' },
+  { id: 'busy-ignores-loops', file: CORE, find: '(other._nextLoop === true || !!other.agentState)', replace: '(!!other.agentState)' },
+  { id: 'busy-not-checked', file: CORE, find: 'const busy = tabBusy(options.activeSessions, session.tabId, sessionId);', replace: 'const busy = false;' },
+  { id: 'steer-takes-anything', file: CORE, find: 'if (!state || !state.agent || state.ended || state.stopped() || !words) return false;', replace: 'if (!state || !state.agent) return false;' },
+  { id: 'hook-fault-read-as-provider', file: CORE, find: 'try { return await work(...args); } catch (error) { run.internal = run.internal || error; run.agent.abort(); return fallback; }', replace: 'return work(...args);' },
+  { id: 'internal-error-not-raised', file: CORE, find: '    for (;;) {\n      if (run.internal) throw run.internal;\n', replace: '    for (;;) {\n' },
+  // ---- the worker half of the port (the bundle) ---------------------------------
+  { id: 'port-drops-tool-choice', file: PORT, find: '    "identity",\n    "toolChoice"\n', replace: '    "identity"\n' },
+  { id: 'port-skips-prepare', file: PORT, find: 'request = settings.prepare(request);', replace: 'void 0;' },
+  { id: 'port-left-open', file: PORT, find: 'if (event.type === "done" || event.type === "error") end(null);', replace: 'if (event.type === "done" || event.type === "error") { over = true; stream.end(); }' },
+  // ---- background.js ------------------------------------------------------------
+  { id: 'engine-setting-ignored', file: BACKGROUND, find: "const loopEngine = storedSettings.fsbLoopEngine === 'pi' ?", replace: 'const loopEngine = false ?' },
+  { id: 'missing-engine-falls-back', file: BACKGROUND, find: "(typeof FsbPiLoop === 'undefined' ? null : FsbPiLoop)", replace: "(typeof FsbPiLoop === 'undefined' ? FsbLoop : FsbPiLoop)" },
+  { id: 'pi-engine-not-loaded', file: BACKGROUND, find: "\ntry { importScripts('ai/agent-loop-pi.js'); }", replace: "\ntry { void 'ai/agent-loop-pi.js'; }" },
+  // ---- the offscreen host (the bundle, run by pi-bundles.test.mjs) ---------------
+  { id: 'host-serves-strangers', file: HOST, suite: BUNDLES, find: 'if (!port.sender || port.sender.id !== runtime.id)', replace: 'if (false)' },
+  { id: 'host-keeps-call-on-close', file: HOST, suite: BUNDLES, find: 'port.onDisconnect.addListener(() => controller.abort());', replace: 'void 0;' },
+  { id: 'host-sends-listed-format', file: HOST, suite: BUNDLES, find: 'if (listed && listed.api === entry.api) return Object.assign({}, listed);', replace: 'if (listed) return Object.assign({}, listed);' },
+  { id: 'host-window-fixed', file: HOST, suite: BUNDLES, find: 'contextWindow: want.contextWindow > 0 ? want.contextWindow : 128e3,', replace: 'contextWindow: 128e3,' },
+  { id: 'host-keeps-endpoint-path', file: HOST, suite: BUNDLES, find: '.replace(/\\/chat\\/completions$/, "")', replace: '' },
+  { id: 'host-no-local-key', file: HOST, suite: BUNDLES, find: 'options.apiKey = "not-needed";', replace: 'void 0;' },
+  { id: 'host-drops-status', file: HOST, suite: BUNDLES, find: 'if (wired.type === "error" && wired.error && refusedWith', replace: 'if (false' }
+];
+
+const overridesFor = (id) => runner.overridesFor(FAULTS, id);
+
+module.exports = { FAULTS, overridesFor };
+
+if (require.main === module) {
+  runner.runFaults({ suite: 'tests/agent-loop-pi-e2e.test.js', faults: FAULTS, faultVariable: 'FSB_PI_FAULT', env: { FSB_LOADER: process.env.FSB_LOADER || 'worker' } }, process.argv.slice(2));
+}

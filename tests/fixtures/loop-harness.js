@@ -14,6 +14,12 @@
  *
  * The scripted model is strict: an unexpected request or an unused reply fails
  * the scenario. A reply sees only the request it answers, never loop state.
+ *
+ * The pi engine (ai/agent-loop-pi.js, files: PI_FILES) sends its model calls
+ * over a chrome.runtime port to the offscreen document. Here the far end of
+ * that port is a scripted host: it answers the model question itself and
+ * streams each scripted reply through pi-ai's faux provider, so the loop reads
+ * real deltas. Call loadPi() once before the first pi world.
  */
 
 const fs = require('fs');
@@ -34,12 +40,22 @@ const scriptCache = new Map();
 // through ai-integration.js and ai-providers.js; the worker loader loads it
 // directly (PROVIDER_FILE), and under require loop-provider.js requires it.
 const NEXT_LOOP_FILE = 'ai/agent-loop-next.js';
+const PI_LOOP_FILE = 'ai/agent-loop-pi.js';
+const GUARDED = [NEXT_LOOP_FILE, PI_LOOP_FILE];   // background.js loads these inside a try
 const PROVIDER_FILE = 'ai/universal-provider.js';
 const BASE_FILES = [
   'ai/lattice-provider-bridge.js', 'ai/lattice-step-emitter.js', 'ai/lattice-runtime-adapter.js', 'ai/tool-definitions.js', 'ai/engine-config.js', 'ai/cost-tracker.js',
   'ai/session-schema.js', 'ai/tool-use-adapter.js', 'ai/screenshot-attachments.js', 'ai/tool-executor.js'
 ];
 const NEXT_FILES = BASE_FILES.concat([NEXT_LOOP_FILE]);
+const PI_FILES = BASE_FILES.concat([PI_LOOP_FILE]);
+
+// pi-ai is ESM; its faux provider plays the model for the pi engine.
+let faux = null;
+async function loadPi() {
+  if (!faux) faux = await import('@earendil-works/pi-ai/providers/faux');
+  return faux;
+}
 
 function readExtension(rel, overrides) {
   const source = fs.readFileSync(path.join(EXTENSION_ROOT, rel), 'utf8');
@@ -215,6 +231,71 @@ function normalizeRequest(provider, body) {
   return out;
 }
 
+// One pi request (the context the pi engine sent over the port) in the same
+// flat form. A tool result reads as a user turn, as in the chat shape.
+function normalizePiRequest(context) {
+  const out = { system: '', turns: [], toolNames: [], maxOutput: null };
+  const blocks = (m) => (Array.isArray(m.content) ? m.content : [{ type: 'text', text: String(m.content === undefined ? '' : m.content) }]);
+  const text = (m) => blocks(m).filter((b) => b && b.type === 'text').map((b) => b.text).join('\n');
+  const images = (m) => blocks(m).filter((b) => b && b.type === 'image').length;
+  for (const m of (context && context.messages) || []) {
+    if (m.role === 'system') {
+      out.system += (out.system ? '\n' : '') + text(m);
+      for (const tool of m.toolsAdded || []) out.toolNames.push(tool.name);
+      continue;
+    }
+    if (m.role === 'assistant') {
+      out.turns.push({ role: 'assistant', text: text(m), calls: blocks(m).filter((b) => b && b.type === 'toolCall').map((b) => ({ id: b.id, name: b.name, args: b.arguments })), results: [], images: 0 });
+    } else if (m.role === 'toolResult') {
+      out.turns.push({ role: 'user', text: '', calls: [], results: [{ id: m.toolCallId, name: m.toolName, content: text(m), isError: !!m.isError }], images: images(m) });
+    } else {
+      out.turns.push({ role: 'user', text: text(m), calls: [], results: [], images: images(m) });
+    }
+  }
+  return out;
+}
+
+// A chrome.runtime port pair. Messages are copied as JSON and arrive in order,
+// including those posted just before a disconnect; a port that disconnected
+// hears nothing more, and the other side hears onDisconnect.
+function portPair(name, senderId) {
+  const make = () => ({ name, sender: { id: senderId }, onMessage: listeners(), onDisconnect: listeners(), closed: false });
+  const ends = [make(), make()];
+  const link = (from, to) => {
+    from.postMessage = (message) => {
+      if (from.closed) throw new Error('Attempting to use a disconnected port object');
+      const copy = clone(message);
+      Promise.resolve().then(() => { if (!to.closed) to.onMessage.fire(copy, to); });
+    };
+    from.disconnect = () => {
+      if (from.closed) return;
+      from.closed = true;
+      Promise.resolve().then(() => { if (!to.closed) { to.closed = true; to.onDisconnect.fire(to); } });
+    };
+  };
+  link(ends[0], ends[1]);
+  link(ends[1], ends[0]);
+  return ends;
+}
+
+// An event of pi-ai's stream as the offscreen host posts it: deltas without
+// the partial message (offscreen/pi-host.js wireEvent).
+function wirePiEvent(event) {
+  const out = { type: event.type };
+  if (typeof event.contentIndex === 'number') out.contentIndex = event.contentIndex;
+  if (event.type === 'text_delta' || event.type === 'thinking_delta' || event.type === 'toolcall_delta') out.delta = event.delta;
+  if (event.type === 'text_end' || event.type === 'thinking_end') out.content = event.content;
+  if (event.type === 'toolcall_start') {
+    const block = event.partial && event.partial.content ? event.partial.content[event.contentIndex] : null;
+    out.id = block && block.id ? block.id : '';
+    out.toolName = block && block.name ? block.name : '';
+  }
+  if (event.type === 'toolcall_end') out.toolCall = event.toolCall;
+  if (event.type === 'done') { out.reason = event.reason; out.message = event.message; }
+  if (event.type === 'error') { out.reason = event.reason; out.error = event.error; }
+  return out;
+}
+
 // --------------------------------------------------------------------------
 // The world: clock, fake chrome, fake pages, scripted model, loaded loop code.
 // --------------------------------------------------------------------------
@@ -250,8 +331,10 @@ function createWorld(options) {
   const world = {
     loader: opts.loader, provider: opts.provider, clock,
     violations: [], lifecycle: [], overlay: [], overlayEnds: [], persisted: [], runtimeMessages: [], cdpCalls: [], cleanups: [],
-    logs: [], usage: [], console: [], tabs: new Map(), nextTabId: 100, keepAliveStarts: 0, disposers: [], loadErrors: [], sessions: [], injections: []
+    logs: [], usage: [], console: [], tabs: new Map(), nextTabId: 100, keepAliveStarts: 0, disposers: [], loadErrors: [], sessions: [], injections: [],
+    ports: [], piMessages: [], modelAsks: []
   };
+  if (opts.files.includes(PI_LOOP_FILE) && !faux) throw new Error('call loadPi() before creating a pi world');
 
   // ---- scripted model --------------------------------------------------
   const queue = [];
@@ -260,7 +343,7 @@ function createWorld(options) {
     push(...replies) { queue.push(...replies); return model; },
     remaining: () => queue.length,
     bodies: () => model.requests.map((r) => r.body),
-    normalized: () => model.requests.map((r) => normalizeRequest(r.provider, r.body))
+    normalized: () => model.requests.map((r) => (r.pi ? normalizePiRequest(r.body) : normalizeRequest(r.provider, r.body)))
   };
   function answer(spec, request, n) {
     if (typeof spec === 'function') return answer(spec(clone(request.body), n), request, n);
@@ -283,6 +366,78 @@ function createWorld(options) {
       return Promise.resolve({ ok: false, error: { kind: 'adapter_error', message: 'scripted model: no reply left', status: 599 } });
     }
     return answer(queue.shift(), request, model.requests.length);
+  }
+
+  // ---- the pi engine's offscreen host, scripted ------------------------
+  // A reply spec as the faux provider's step: turn, error, hang, after, or a
+  // function of the request. `extra.pi` sets fields of the reply message
+  // itself (stopReason, rawStopReason, errorMessage).
+  // `seen.usage` takes a reply's own `usage`. Faux puts its own estimate on
+  // every message; streamPi writes the scripted count over it, by default the
+  // same small count the scripted model of the next loop reports.
+  function piStep(spec, request, n, seen) {
+    const F = faux;
+    if (typeof spec === 'function') return piStep(spec(clone(request.body), n), request, n, seen);
+    if (spec.kind === 'after') return new Promise((resolve) => clock.setTimeout(() => resolve(piStep(spec.reply, request, n, seen)), spec.ms));
+    if (spec.usage) seen.usage = spec.usage;
+    if (spec.kind === 'hang') return new Promise(() => {});
+    if (spec.kind === 'error') {
+      const text = typeof spec.status === 'number' ? spec.status + ': ' + (spec.message || 'request failed') : spec.message;
+      return F.fauxAssistantMessage('', Object.assign({ stopReason: 'error', errorMessage: text }, spec.pi || {}));
+    }
+    if (spec.kind !== 'turn') throw new Error('the pi host cannot play a "' + spec.kind + '" reply');
+    const content = [];
+    if (spec.thinking) content.push(F.fauxThinking(spec.thinking));
+    if (spec.text) content.push(F.fauxText(spec.text));
+    spec.calls.forEach((c, i) => content.push(F.fauxToolCall(c.name, c.args, { id: c.id || ('call_' + n + '_' + (i + 1)) })));
+    const stopReason = spec.stop || (spec.calls.length ? 'toolUse' : 'stop');
+    const message = F.fauxAssistantMessage(content, Object.assign({ stopReason }, spec.pi || {}));
+    return Object.assign(message, spec.pi || {});
+  }
+  async function streamPi(port, message, signal) {
+    const request = { provider: opts.provider, pi: true, model: message.model, body: message.context, options: message.options, at: clock.now() };
+    model.requests.push(request);
+    const n = model.requests.length;
+    const send = (event) => { try { port.postMessage({ type: 'event', event: wirePiEvent(event) }); } catch (_error) { /* the worker left */ } };
+    if (queue.length === 0) {
+      world.violations.push('unexpected model request #' + n);
+      send({ type: 'error', reason: 'error', error: faux.fauxAssistantMessage('', { stopReason: 'error', errorMessage: '599: scripted model: no reply left' }) });
+      return;
+    }
+    const spec = queue.shift();
+    const core = faux.createFauxCore({ api: 'faux', provider: opts.provider });
+    const seen = {};
+    core.setResponses([() => piStep(spec, request, n, seen)]);
+    const events = core.streamSimple(message.model, message.context, Object.assign({}, message.options, { signal }));
+    for await (const event of events) {
+      if (port.closed) return;
+      if (event.type === 'done') {
+        const u = seen.usage || { input: 1000 + n, output: 50 };
+        event.message.usage = { input: u.input, output: u.output, cacheRead: 0, cacheWrite: 0, totalTokens: u.input + u.output, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
+      }
+      send(event);
+      if (event.type === 'done' || event.type === 'error') return;
+    }
+  }
+  function servePi(port) {
+    const controller = new AbortController();
+    let started = false;
+    port.onDisconnect.addListener(() => controller.abort());
+    port.onMessage.addListener((message) => {
+      if (started || !message) return;
+      started = true;
+      world.piMessages.push(message.type);
+      if (message.type === 'stream') { streamPi(port, message, controller.signal).catch((error) => world.violations.push('pi host: ' + error.message)); return; }
+      if (message.type !== 'model') { port.postMessage({ type: 'answer', error: 'Unknown request: ' + message.type }); return; }
+      const asked = message.request || {};
+      world.modelAsks.push(clone(asked));
+      if (opts.piModelError) { port.postMessage({ type: 'answer', error: opts.piModelError }); return; }
+      port.postMessage({ type: 'answer', value: {
+        id: asked.id, name: asked.id, api: 'faux', provider: asked.provider, baseUrl: asked.baseUrl || 'https://faux.test',
+        reasoning: false, input: ['text', 'image'], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        contextWindow: opts.piContextWindow || asked.contextWindow || 128000, maxTokens: asked.maxTokens || 16384
+      } });
+    });
   }
 
   // ---- fake page and tabs ----------------------------------------------
@@ -336,6 +491,13 @@ function createWorld(options) {
         if (message && message.type === 'lattice-provider-execute') return handleModelRequest(message);
         world.runtimeMessages.push(clone(message));
         return Promise.resolve(undefined);
+      },
+      connect(info) {
+        const name = (info && info.name) || '';
+        const [worker, host] = portPair(name, 'fsb-harness');
+        world.ports.push({ name, worker, host });
+        if (name === 'fsb-pi') servePi(host);
+        return worker;
       }
     },
     tabs: {
@@ -396,7 +558,7 @@ function createWorld(options) {
   const fakeConsole = { log: capture('log'), info: capture('info'), debug: capture('debug'), warn: capture('warn'), error: capture('error') };
 
   // ---- load the loop's source files ------------------------------------
-  const files = importOrder(opts.files, [NEXT_LOOP_FILE]);
+  const files = importOrder(opts.files, GUARDED);
   world.files = files;
   world.dispose = () => { while (world.disposers.length) world.disposers.pop()(); };
   try {
@@ -409,7 +571,7 @@ function createWorld(options) {
   if (opts.loader === 'worker') {
     const sandbox = Object.assign({}, hostFakes, {
       console: fakeConsole, EventTarget, Event, CustomEvent: typeof CustomEvent === 'function' ? CustomEvent : undefined,
-      AbortController, AbortSignal, URL, URLSearchParams, TextEncoder, TextDecoder, structuredClone, queueMicrotask,
+      AbortController, AbortSignal, URL, URLSearchParams, TextEncoder, TextDecoder, structuredClone, queueMicrotask, performance,
       crypto: { randomUUID: () => require('crypto').randomUUID() }
     });
     const context = vm.createContext(sandbox);
@@ -428,7 +590,7 @@ function createWorld(options) {
     vm.runInContext('(' + installVirtualDate.toString() + ')(globalThis, { now: __virtualNow }); delete globalThis.__virtualNow;', context);
     load(PROVIDER_FILE);
     for (const rel of files) {
-      if (rel !== NEXT_LOOP_FILE) { load(rel); continue; }
+      if (!GUARDED.includes(rel)) { load(rel); continue; }
       try { load(rel); } catch (error) { world.loadErrors.push(error); }   // background.js guards this load
     }
     world.loaded = loaded;
@@ -459,7 +621,7 @@ function createWorld(options) {
       return module.exports;
     };
     for (const rel of files) {
-      try { Object.assign(exportsByName, loadCjs(path.join(EXTENSION_ROOT, rel))); } catch (error) { if (rel !== NEXT_LOOP_FILE) throw error; world.loadErrors.push(error); }
+      try { Object.assign(exportsByName, loadCjs(path.join(EXTENSION_ROOT, rel))); } catch (error) { if (!GUARDED.includes(rel)) throw error; world.loadErrors.push(error); }
     }
     world.loaded = new Set(Array.from(cache.keys()).map((f) => path.relative(EXTENSION_ROOT, f).split(path.sep).join('/')));
     world.get = (name) => (name in exportsByName ? exportsByName[name] : globalThis[name]);
@@ -521,6 +683,12 @@ function createWorld(options) {
     world.started = Promise.resolve(world.get('FsbLoop').run(sessionId, options));
     return sessionId;
   };
+  world.startPi = (spec) => {
+    const sessionId = world.newSession(spec);
+    const options = world.loopOptions(sessionId, Object.assign({ source: (spec && spec.source) || undefined }, spec && spec.options));
+    world.started = Promise.resolve(world.get('FsbPiLoop').run(sessionId, options));
+    return sessionId;
+  };
   // What background.js handleStopAutomation does to a live session.
   world.userStop = async (sessionId) => {
     const sess = activeSessions.get(sessionId);
@@ -551,6 +719,6 @@ function createWorld(options) {
 }
 
 module.exports = {
-  EXTENSION_ROOT, LOADERS, WIRES, BASE_FILES, NEXT_LOOP_FILE, NEXT_FILES, createWorld, createClock, cutFunction, readExtension, importOrder,
-  normalizeRequest, toWire, clone, turn, say, call, fail, hang, after, raw
+  EXTENSION_ROOT, LOADERS, WIRES, BASE_FILES, NEXT_LOOP_FILE, NEXT_FILES, PI_LOOP_FILE, PI_FILES, createWorld, createClock, cutFunction, readExtension, importOrder,
+  normalizeRequest, normalizePiRequest, portPair, loadPi, toWire, clone, turn, say, call, fail, hang, after, raw
 };

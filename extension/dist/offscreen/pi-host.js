@@ -70730,13 +70730,21 @@ Please migrate to a newer model. Visit https://docs.anthropic.com/en/docs/resour
       send(failure(model, "error", 'This build cannot send the "' + model.api + '" format.'));
       return;
     }
-    const options = Object.assign({}, request.options || {}, { signal: controller.signal });
+    let refusedWith = 0;
+    const onResponse = (response) => {
+      if (response && response.status >= 400) refusedWith = response.status;
+    };
+    const options = Object.assign({}, request.options || {}, { signal: controller.signal, onResponse });
     if (!options.apiKey && (model.provider === "lmstudio" || model.provider === "custom")) options.apiKey = "not-needed";
     try {
       const events = run(model, request.context || { messages: [] }, options);
       for await (const event of events) {
         if (controller.signal.aborted) return;
-        send(wireEvent(event));
+        const wired = wireEvent(event);
+        if (wired.type === "error" && wired.error && refusedWith && !/^\s*\d{3}\b/.test(String(wired.error.errorMessage || ""))) {
+          wired.error = Object.assign({}, wired.error, { errorMessage: refusedWith + ": " + (wired.error.errorMessage || "the provider refused the request") });
+        }
+        send(wired);
         if (event.type === "done" || event.type === "error") return;
       }
     } catch (error) {

@@ -826,8 +826,10 @@ importScripts('site-guides/productivity/google-sheets.js');
 importScripts('site-guides/productivity/google-docs.js');
 
 // The autopilot: its tool execution and its loop (ai/agent-loop-next.js, which
-// loads loop-context.js, loop-provider.js and loop-tools.js). engine-config.js
-// holds the named execution modes the delegation contract refers to.
+// loads loop-context.js, loop-provider.js and loop-tools.js). The pi engine
+// (ai/agent-loop-pi.js, with pi bundled in dist/pi/agent.js) runs instead when
+// the fsbLoopEngine setting is 'pi'. engine-config.js holds the named execution
+// modes the delegation contract refers to.
 importScripts('ai/engine-config.js');
 importScripts('ai/cost-tracker.js');
 importScripts('ai/session-schema.js');
@@ -835,6 +837,7 @@ importScripts('ai/tool-use-adapter.js');
 importScripts('ai/screenshot-attachments.js');
 importScripts('ai/tool-executor.js');
 try { importScripts('ai/agent-loop-next.js'); } catch (e) { console.error('[FSB] Failed to load agent-loop-next.js:', e.message); }
+try { importScripts('ai/agent-loop-pi.js'); } catch (e) { console.error('[FSB] Failed to load agent-loop-pi.js:', e.message); }
 importScripts('ai/model-discovery.js');
 
 // Memory layer modules
@@ -12980,16 +12983,22 @@ async function handleStartAutomation(request, sender, sendResponse) {
 
     // Read settings from storage before creating session
     const storedSettings = await getStorageWithTimeout(
-      ['maxIterations', 'animatedActionHighlights', 'domOptimization', 'maxDOMElements', 'prioritizeViewport'],
+      ['maxIterations', 'animatedActionHighlights', 'domOptimization', 'maxDOMElements', 'prioritizeViewport', 'fsbLoopEngine'],
       3000,
-      { maxIterations: 100, animatedActionHighlights: true, domOptimization: true, maxDOMElements: 2000, prioritizeViewport: true }
+      { maxIterations: 100, animatedActionHighlights: true, domOptimization: true, maxDOMElements: 2000, prioritizeViewport: true, fsbLoopEngine: 'next' }
     );
     const userMaxIterations = parseInt(storedSettings.maxIterations) || 100;
-    // The autopilot loop is ai/agent-loop-next.js. It runs one task per tab, so
-    // a busy tab is refused here, before a session exists and before the overlay
-    // or the page state of the running task is touched.
+    // The autopilot loop is ai/agent-loop-next.js, or the pi engine
+    // (ai/agent-loop-pi.js) when fsbLoopEngine is 'pi'. Either runs one task per
+    // tab, and both mark their sessions the same way, so one check refuses a
+    // busy tab here, before a session exists and before the overlay or the page
+    // state of the running task is touched.
     if (typeof FsbLoop === 'undefined' || !FsbLoop || typeof FsbLoop.run !== 'function') {
       throw new Error('The autopilot did not load. Reload FSB and try again.');
+    }
+    const loopEngine = storedSettings.fsbLoopEngine === 'pi' ? (typeof FsbPiLoop === 'undefined' ? null : FsbPiLoop) : FsbLoop;
+    if (!loopEngine || typeof loopEngine.run !== 'function') {
+      throw new Error('The pi engine did not load. Reload FSB, or set the autopilot engine back to the default.');
     }
     if (typeof FsbLoop.tabBusy === 'function' && FsbLoop.tabBusy(activeSessions, targetTabId)) {
       throw new Error(FsbLoop.BUSY_TEXT);
@@ -13257,7 +13266,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
       signInOnLoginPage: fsbAutopilotSignIn,
       source: source || null
     };
-    Promise.resolve(FsbLoop.run(sessionId, loopOptions)).catch((loopError) => {
+    Promise.resolve(loopEngine.run(sessionId, loopOptions)).catch((loopError) => {
       automationLogger.error('Autopilot loop rejected', { sessionId, error: loopError && loopError.message });
     });
 

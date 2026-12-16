@@ -1,0 +1,627 @@
+/**
+ * The autopilot's pi engine. background.js runs it in place of
+ * ai/agent-loop-next.js when the fsbLoopEngine setting is 'pi'.
+ *
+ * The turns are pi's (@earendil-works/pi-agent-core, bundled into
+ * dist/pi/agent.js): ask the model, run the calls one at a time, send the
+ * results back. The model call itself runs in the offscreen document
+ * (offscreen/pi-host.js, pi-ai) and streams back over a port. Retries, the
+ * three wire formats, cache marks and reasoning replay are pi-ai's.
+ *
+ * FSB's rules sit on pi's hooks, so a run ends the way a run of the next loop
+ * does: one terminal message, the same session fields, the same MCP snapshot.
+ *   beforeToolCall  after a call that is not "ok" the rest of the reply is
+ *                   skipped; a completion claim can be held; no call starts
+ *                   after the time limit
+ *   finishTurn      notes, the step and time limits, the trim, the end
+ *   the model call  output cap, the time limit, the request scrub, and the
+ *                   wrap-up turn, where the model writes the report
+ *
+ * Loads ai/loop-context.js, ai/loop-provider.js, ai/loop-tools.js and dist/pi/agent.js.
+ * One global, assigned last so a failed load leaves no half-defined loop: FsbPiLoop.
+ */
+(function initPiLoop(root) {
+  'use strict';
+
+  const cjs = (typeof module !== 'undefined' && module.exports && typeof require === 'function') ? require : null;
+  if (!cjs && typeof importScripts === 'function') {
+    if (!root.FsbLoopContext) importScripts('ai/loop-context.js');
+    if (!root.FsbLoopProvider) importScripts('ai/loop-provider.js');
+    if (!root.FsbLoopTools) importScripts('ai/loop-tools.js');
+    if (!root.FsbPi) importScripts('dist/pi/agent.js');
+  }
+  const Context = cjs ? cjs('./loop-context.js') : root.FsbLoopContext;
+  const Provider = cjs ? cjs('./loop-provider.js') : root.FsbLoopProvider;
+  const Tools = cjs ? cjs('./loop-tools.js') : root.FsbLoopTools;
+  if (cjs && !root.FsbPi) cjs('../dist/pi/agent.js');
+  const Pi = root.FsbPi;
+  if (!Context || !Provider || !Tools || !Pi || typeof Pi.Agent !== 'function') throw new Error('agent-loop-pi: a loop module failed to load');
+
+  // Provisional constants, kept in one place.
+  const LIMITS = {
+    wrapUpMs: 45000,               // time held back for the model's closing report
+    wrapUpLocalMs: 300000,         // the same for LM Studio, where one call can take minutes
+    wrapUpShare: 0.25,             // and never more than this share of the time limit
+    retries: 3,                    // pi-ai's own retries of a 429, a 5xx or a dropped connection
+    retryDelayMaxMs: 30000,
+    callMs: 120000,                // one model call, before pi-ai gives up on it
+    callLocalMs: 300000,
+    modelAskMs: 10000,             // the offscreen document names the model
+    outputCapMax: 16384,           // the output cap may grow to this after a reply that used it all up on reasoning
+    outsideEndMs: 8000,            // how long to wait for whoever ended the session to say so
+    finalOverlayMs: 900
+  };
+  const REASONS = { step: 'iteration_limit_exceeded', time: 'time_limit_exceeded' };
+  const BUSY_TEXT = 'Another task is already running in this tab. Stop it, or wait for it to finish, then try again.';
+  // Reading the page settles a "sent, no change seen". A screenshot does not: it may never reach the model.
+  const PAGE_READS = { read_page: 1, get_page_snapshot: 1, get_text: 1, get_attribute: 1, read_sheet: 1 };
+  // The provider's own reasons for a refusal, as pi-ai records them (rawStopReason).
+  const REFUSALS = /^(refusal|content_filter|SAFETY|RECITATION|PROHIBITED_CONTENT|BLOCKLIST|SPII|sensitive)$/;
+  const NO_SETTINGS = { providerKey: '', model: '', timeLimitMs: 600000, windowTokens: 128000, outputCap: 4096, maxSteps: 1, capabilityTools: false, earlier: '' };
+  const END = { action: 'end' };
+  const live = new Map();   // sessionId -> run, for steer()
+
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  function log(level, text, data) {
+    try { if (typeof automationLogger !== 'undefined' && automationLogger && typeof automationLogger[level] === 'function') automationLogger[level](text, data || {}); } catch (_error) { /* logging never breaks a run */ }
+  }
+
+  // ---- pi messages ---------------------------------------------------------
+  const note = (text) => ({ role: 'user', content: [{ type: 'text', text }], timestamp: Date.now() });
+  const textOf = (message) => (Array.isArray(message && message.content) ? message.content : []).filter((b) => b && b.type === 'text').map((b) => b.text).join('\n').trim();
+  const callsOf = (message) => (Array.isArray(message && message.content) ? message.content : []).filter((b) => b && b.type === 'toolCall').map((b) => ({ id: b.id, name: b.name, args: b.arguments || {} }));
+  const failedTurn = (message) => !!message && message.role === 'assistant' && (message.stopReason === 'error' || message.stopReason === 'aborted');
+  // What a message weighs in a request: its role and content, image bytes left out.
+  const slim = (messages) => messages.filter((m) => m.role !== 'system').map((m) => ({
+    role: m.role, content: Array.isArray(m.content) ? m.content.map((b) => (b && b.type === 'image' ? { type: 'image' } : b)) : m.content
+  }));
+  const estimate = (messages) => Context.estimateTokens(slim(messages));
+  function withoutImages(messages) {
+    for (const m of messages) if (m.role === 'toolResult' && Array.isArray(m.content) && m.content.some((b) => b && b.type === 'image')) m.content = m.content.filter((b) => b && b.type !== 'image');
+  }
+  function withoutReasoning(run) {
+    run.agent.state.messages = run.agent.state.messages.map((m) => (m.role === 'assistant' && Array.isArray(m.content) && m.content.some((b) => b && b.type === 'thinking')
+      ? Object.assign({}, m, { content: m.content.filter((b) => !(b && b.type === 'thinking')) }) : m));
+  }
+  // The error or aborted reply that ended pi's run, taken off the history so the run can go on.
+  function dropFailedTail(agent) {
+    const messages = agent.state.messages;
+    if (failedTurn(messages[messages.length - 1])) agent.state.messages = messages.slice(0, -1);
+  }
+
+  // The HTTP status in a provider error as pi-ai words it ("429: ...", "401 Incorrect API key").
+  function statusOf(text) {
+    const m = /^\s*(\d{3})\b/.exec(text) || /"code"\s*:\s*(\d{3})\b/.exec(text) || /\bstatus(?: code)?:?\s*(\d{3})\b/i.exec(text);
+    return m ? Number(m[1]) : 0;
+  }
+
+  // ---- the run -------------------------------------------------------------
+  function createRun(sessionId, session, options, settings) {
+    const controller = new AbortController();
+    session._stopAbortController = controller;   // cleanupSession aborts it, which is how a stop reaches the run
+    const now = Math.min(Date.now(), session.startTime || Date.now());   // the limit runs from when the session was created
+    const reserve = Math.min(settings.providerKey === 'lmstudio' ? LIMITS.wrapUpLocalMs : LIMITS.wrapUpMs, Math.floor(settings.timeLimitMs * LIMITS.wrapUpShare));
+    const tools = Tools.project({ capabilities: settings.capabilityTools });
+    const system = Context.systemPrompt({ capabilities: settings.capabilityTools });
+    const budget = Context.budget(settings.windowTokens, Context.estimateTokens(system) + Context.estimateTokens(tools), settings.outputCap);
+    const run = {
+      sessionId, session, options, settings, tools, system, budget,
+      declared: new Set(tools.map((tool) => tool.name)),
+      signal: controller.signal,
+      hardDeadline: now + settings.timeLimitMs,
+      deadline: now + settings.timeLimitMs - reserve,   // normal steps stop here; the report may run to hardDeadline
+      resultChars: budget.resultChars, outputCap: settings.outputCap, tokenScale: 1,
+      history: [],   // Tools.signIn writes its note here; each turn hands it to pi
+      step: 0, shots: [], knownTabs: new Set(), notes: [],
+      failures: 0, tally: {}, debt: null, refusalAsked: false, lastUrl: '', lastLine: '', persistedTab: session.tabId,
+      usage: { input: 0, output: 0, cost: 0 }, ended: false,
+      agent: null, batch: null, ending: null, limit: null, wrapping: null, report: ''
+    };
+    run.stopped = () => controller.signal.aborted || session.status !== 'running' || options.activeSessions.get(sessionId) !== session;
+    // The marker in session storage is how a restarted service worker learns
+    // what this run was doing. Writes are queued so they land in order.
+    let writes = Promise.resolve();
+    const store = (work) => { writes = writes.then(work).catch(() => {}); return writes; };
+    run.setInFlight = (action) => {
+      session._inFlightAction = action;
+      const marker = { sessionId, tabId: session.tabId, step: run.step + (action && action.phase === 'model' ? 1 : 0), action, at: Date.now() };
+      return store(() => chrome.storage.session.set({ ['fsb_run_' + sessionId]: marker }));
+    };
+    run.clearMarker = () => store(() => chrome.storage.session.remove('fsb_run_' + sessionId));
+    // Whoever takes the session away mid-run (a user stop, a closed tab) sends
+    // the terminal message. The lifecycle bus says whether one was sent.
+    const bus = root.fsbAutomationLifecycleBus && root.fsbAutomationLifecycleBus.addEventListener ? root.fsbAutomationLifecycleBus : null;
+    let heard = null;
+    const listen = (event) => {
+      if (run.ended || !event || !event.detail || event.detail.sessionId !== sessionId) return;
+      run.terminalSeen = true;
+      controller.abort();   // whatever the run is waiting on, it is over
+      if (heard) heard();
+    };
+    for (const name of ['automationComplete', 'automationError']) if (bus) bus.addEventListener(name, listen);
+    run.unwatch = () => { for (const name of ['automationComplete', 'automationError']) if (bus) bus.removeEventListener(name, listen); };
+    run.terminalFromElsewhere = (ms) => new Promise((resolve) => {
+      if (run.terminalSeen || !bus) return resolve(true);   // with no bus there is no way to tell
+      const timer = setTimeout(() => resolve(false), ms);
+      heard = () => { clearTimeout(timer); resolve(true); };
+    });
+    return run;
+  }
+
+  function overlay(run, phase, detail) {
+    const { session, options, settings } = run;
+    if (typeof options.sendSessionStatus !== 'function' || typeof session.tabId !== 'number') return;
+    const step = Math.max(1, Math.min(phase === 'acting' ? run.step : run.step + 1, settings.maxSteps));
+    try {
+      Promise.resolve(options.sendSessionStatus(session.tabId, {
+        sessionId: run.sessionId, phase, taskName: session.task, taskSummary: session.taskSummary || null,
+        iteration: step, maxIterations: settings.maxSteps, statusText: 'Step ' + step + '/' + settings.maxSteps + ': ' + detail,
+        animatedHighlights: session.animatedActionHighlights,
+        progress: { mode: 'indeterminate', label: phase === 'thinking' ? 'Planning' : null, eta: null }
+      })).catch(() => {});
+    } catch (_error) { /* the overlay is presentation only */ }
+  }
+
+  // ---- endings -------------------------------------------------------------
+  /**
+   * Ends the run: records the outcome on the session, writes the result to the
+   * conversation log, sends the one terminal message and cleans up.
+   */
+  async function finalize(run, end) {
+    if (run.ended || run.terminalSeen) return;   // one terminal message per run, whoever sends it
+    run.ended = true;
+    const { session, sessionId, options } = run;
+    const text = Context.resultText(end);
+    const failed = end.outcome === 'error';
+    const stopped = end.outcome === 'stopped';
+    const details = { outcome: end.outcome, reason: end.reason || null, summary: end.summary || null, blocker: end.blocker || null, nextStep: end.nextStep || null, result: text, error: failed ? text : null };
+    Object.assign(session, {
+      status: end.outcome === 'success' ? 'completed' : end.outcome, outcome: failed ? 'failure' : end.outcome, outcomeDetails: details,
+      result: end.summary || text, completionMessage: failed ? null : text, error: failed ? text : null,
+      _stopAbortController: null, _inFlightAction: null   // our own cleanup below must not read as a stop
+    });
+    log('info', 'Pi loop ended', { sessionId, outcome: end.outcome, reason: end.reason || null, steps: run.step, inputTokens: run.usage.input, outputTokens: run.usage.output });
+    try {
+      if (typeof automationLogger !== 'undefined' && automationLogger.saveSession) {
+        automationLogger.logSessionEnd(sessionId, session.status, (session.actionHistory || []).length, Date.now() - (session.startTime || Date.now()));
+        automationLogger.saveSession(sessionId, session);
+      }
+    } catch (_error) { /* non-fatal */ }
+    try {
+      if (stopped && typeof options.endSessionOverlays === 'function') await options.endSessionOverlays(session, 'safety');
+      if (typeof options.persistSession === 'function') await options.persistSession(sessionId, session);
+      if (typeof root.fsbPersistTerminalMessageToConversation === 'function' && session.conversationId) {
+        await root.fsbPersistTerminalMessageToConversation(session.conversationId, sessionId, text);
+      }
+    } catch (_error) { /* the terminal message below must still go out */ }
+    try {
+      const sent = root.fsbBroadcastAutomationLifecycle({
+        action: failed ? 'automationError' : 'automationComplete',
+        sessionId, tabId: typeof session.tabId === 'number' ? session.tabId : null,
+        conversationId: session.conversationId || null, historySessionId: session.historySessionId || sessionId,
+        result: text, partial: end.outcome === 'partial' || stopped, stopped,
+        error: details.error, reason: details.reason, outcome: end.outcome, blocker: details.blocker, nextStep: details.nextStep,
+        outcomeDetails: details, task: session.task
+      });
+      if (sent && typeof sent.catch === 'function') sent.catch(() => {});
+    } catch (error) { log('warn', 'Pi loop could not send its terminal message', { sessionId, error: error && error.message }); }
+    await sleep(LIMITS.finalOverlayMs);   // let the final overlay state render before cleanup clears it
+    await Tools.endRecording(sessionId);   // after that final frame (cleanupSession repeats this)
+    try { if (typeof options.cleanupSession === 'function') await options.cleanupSession(sessionId, end.keepOverlay ? { preserveFinalOverlay: true } : undefined); } catch (_error) { /* non-fatal */ }
+  }
+
+  // ---- the model call ------------------------------------------------------
+  // Every secret FSB filled in any tab is hidden from the request as it
+  // leaves (vault/secret-registry.js). The system message (the prompt and the
+  // tool schemas) stays as it is. A scrub that throws stops the request.
+  function scrubbed(request) {
+    const secrets = root.fsbSecretRegistry;
+    const all = request.context && Array.isArray(request.context.messages) ? request.context.messages : [];
+    if (!secrets) return request;
+    const head = all.filter((m) => m && m.role === 'system');
+    const messages = all.filter((m) => !(m && m.role === 'system'));
+    let clean = messages;
+    if (typeof secrets.scrubRequest === 'function') clean = secrets.scrubRequest({ messages }).messages;
+    else if (typeof secrets.scrub === 'function') clean = secrets.scrub(null, messages);
+    return clean === messages ? request : Object.assign({}, request, { context: Object.assign({}, request.context, { messages: head.concat(clean) }) });
+  }
+
+  const connect = () => chrome.runtime.connect({ name: Pi.PORT_NAME });
+
+  // Pi's stream function for this run: the port to the offscreen document,
+  // with the run's output cap, its time limit and, on the last turn, no tools.
+  function streamFor(run) {
+    const viaPort = Pi.portStreamFn({ connect, prepare: scrubbed });
+    return function stream(model, context, options) {
+      run.setInFlight({ phase: 'model' });
+      overlay(run, 'thinking', run.wrapping ? 'Writing the report' : (run.lastLine || 'Planning the next step'));
+      const controller = new AbortController();
+      const outer = options && options.signal;
+      const cancel = () => controller.abort();
+      if (outer && outer.aborted) controller.abort(); else if (outer) outer.addEventListener('abort', cancel, { once: true });
+      // The time limit ends a call that is still running, and a call with no
+      // time left is never sent. Before the report it is the step deadline,
+      // and the run goes on to the report.
+      const expire = () => { if (!run.wrapping) run.limit = 'time'; controller.abort(); };
+      const left = run.deadline - Date.now();
+      if (left <= 0) expire();
+      const timer = left > 0 ? setTimeout(expire, left) : null;
+      const { providerKey, model: modelId } = run.settings;
+      const extra = {
+        signal: controller.signal, maxTokens: run.outputCap,
+        maxRetries: LIMITS.retries, maxRetryDelayMs: LIMITS.retryDelayMaxMs, timeoutMs: providerKey === 'lmstudio' ? LIMITS.callLocalMs : LIMITS.callMs
+      };
+      // Temperature 0, as the next loop sends it, except where OpenAI's reasoning models refuse one.
+      if (!(providerKey === 'openai' && /^(gpt-5(?:$|[.-])|o\d+(?:$|[.-]))/i.test(String(modelId)))) extra.temperature = 0;
+      if (run.wrapping) extra.toolChoice = 'none';
+      const events = viaPort(model, context, Object.assign({}, options, extra));
+      const settle = () => { clearTimeout(timer); if (outer) outer.removeEventListener('abort', cancel); };
+      events.result().then(settle, settle);
+      return events;
+    };
+  }
+
+  // Decides what a provider error means: { retry }, { failed: text }, { refused: text }.
+  function recover(run, message) {
+    const text = String(message.errorMessage || 'the provider returned no reply');
+    const status = statusOf(text);
+    const error = { status, message: text, providerError: text };
+    if (REFUSALS.test(String(message.rawStopReason || '')) || /prompt blocked/i.test(text)) return { refused: textOf(message) || text };
+    if (status === 401 || status === 403) return { failed: 'API key invalid or expired. Please check your API key in settings.' };
+    const messages = run.agent.state.messages;
+    const sentImages = messages.some((m) => m.role === 'toolResult' && Array.isArray(m.content) && m.content.some((b) => b && b.type === 'image'));
+    if (sentImages && Provider.imageRejection(error)) {
+      for (const shot of run.shots) shot.data = null;                // retry without images, and take no more
+      run.noImages = true;
+      withoutImages(messages);
+      withoutReasoning(run);
+      run.agent.steer(note(Context.NOTES.noImages));
+      return { retry: true };
+    }
+    if (!run.reasoningDropped && Provider.reasoningRejection(error)) {
+      run.reasoningDropped = true;
+      withoutReasoning(run);
+      return { retry: true };
+    }
+    if (status === 400 && run.outputCap > run.settings.outputCap) { run.outputCap = run.settings.outputCap; run.capFixed = true; return { retry: true }; }   // the raised cap may be what was rejected
+    if (!run.overflowTrimmed && (status === 400 || status === 413) && /context|too long|too many tokens|token limit|exceeds/i.test(text)) {
+      run.overflowTrimmed = true;                                    // the history was larger than estimated: shorten hard, once
+      if (fit(run, null, true)) return { retry: true };
+    }
+    if (status === 400 || status === 404 || status === 413 || status === 422) return { failed: 'API rejected request (' + status + '): ' + Context.clip(text, 300) };
+    if (status === 429) return { failed: 'The model provider is rate limiting this key. The run stopped after ' + (LIMITS.retries + 1) + ' attempts. Wait a minute and try again.' };
+    return { failed: 'API call failed: ' + text };
+  }
+
+  // ---- counters: notes for the model, never a stop --------------------------
+  // `failures` is the run of failed calls in a row; any ok ends it. `tally` is
+  // kept per page address: how often each exact call went out with no
+  // confirmed effect. A confirmed effect clears that call's entry.
+  function count(run, call, outcome) {
+    const steps = Context.LIMITS.noteSteps;
+    const last = steps[steps.length - 1];
+    const label = Context.toolLabel(call.name, call.args);
+    const bucket = run.tally[run.lastUrl] || (run.tally[run.lastUrl] = {});
+    const key = call.name + ' ' + Context.clip(JSON.stringify(call.args || {}), 200);
+    if (outcome.kind === 'ok') {
+      run.failures = 0;
+      if (outcome !== Tools.OUTCOME.unchecked) delete bucket[key];
+      return;
+    }
+    const entry = bucket[key] || (bucket[key] = { count: 0, label });
+    entry.count += 1;
+    const repeated = steps.indexOf(entry.count) >= 0;
+    if (repeated) run.notes.push(Context.NOTES.repeats(entry.count, '"' + label + '"'));
+    if (entry.count === last) log('warn', 'would_stop', { sessionId: run.sessionId, counter: 'repeats', count: entry.count, step: run.step, action: label, url: run.lastUrl });
+    if (outcome.kind !== 'failed' && outcome.kind !== 'undelivered') return;
+    run.failures += 1;
+    if (steps.indexOf(run.failures) >= 0 && !repeated) run.notes.push(Context.NOTES.failures(run.failures));
+    if (run.failures === last) log('warn', 'would_stop', { sessionId: run.sessionId, counter: 'failures', count: run.failures, step: run.step, action: label, url: run.lastUrl });
+  }
+
+  const tried = (run) => Object.keys(run.tally[run.lastUrl] || {}).map((key) => run.tally[run.lastUrl][key]).filter((entry) => entry.count > 1).map((entry) => entry.label + ' (' + entry.count + ' times)');
+
+  // ---- the hooks -------------------------------------------------------------
+  // One page tool, run the way the next loop runs it.
+  async function act(run, call) {
+    const batch = run.batch;
+    const result = await Tools.execute(run, call);
+    if (result.stopped) { batch.halted = Context.NOTES.skipped; return { content: [{ type: 'text', text: result.text }], details: { stopped: true }, isError: true }; }
+    count(run, call, result.outcome);
+    const kind = result.outcome.kind;
+    if (kind === 'ok' && PAGE_READS[call.name] && run.debt) { run.debt = null; batch.paid = true; }
+    if (kind === 'sent' || kind === 'unknown') run.debt = '"' + Context.toolLabel(call.name, call.args) + '" was sent and its effect was not seen.';
+    if (kind !== 'ok') batch.halted = Context.NOTES.skipped;
+    const content = [{ type: 'text', text: result.text }];
+    const shot = call.name === 'capture_screenshot' ? run.shots.find((s) => s.callId === call.id && s.data) : null;
+    if (shot) content.push({ type: 'image', data: shot.data, mimeType: shot.mimeType });
+    return { content, details: { outcome: kind }, isError: result.isError };
+  }
+
+  // FSB's tools as pi tools. The three closing tools only end the run:
+  // beforeCall decides whether a claim is accepted.
+  function piTools(run) {
+    const closed = async () => ({ content: [{ type: 'text', text: 'Accepted. The run ends here.' }], details: { ending: true } });
+    return run.tools.map((tool) => ({
+      name: tool.name, label: tool.name, description: tool.description, parameters: tool.inputSchema,
+      execute: Tools.isTerminal(tool.name) ? closed : (id, args) => act(run, { id, name: tool.name, args: args || {} })
+    }));
+  }
+
+  // Before each call of a reply, in order.
+  function beforeCall(run, hook) {
+    const notes = Context.NOTES;
+    const batch = run.batch;
+    const call = { id: hook.toolCall.id, name: hook.toolCall.name, args: hook.args || {} };
+    if (run.ending || run.wrapping || !batch) return { block: true, reason: notes.skipped };   // the run is over
+    if (batch.halted) return { block: true, reason: batch.halted };
+    if (Tools.isTerminal(call.name)) {
+      // A completion claim written before the model saw the page, or one whose summary reports a refusal, is asked for again.
+      const held = call.name !== 'complete_task' ? null : (run.debt ? notes.claimHeld(run.debt) : (batch.owed && batch.paid ? notes.claimAfterRead : Context.refusalHold(run, call)));
+      if (held) { batch.halted = notes.skipped; return { block: true, reason: held }; }
+      run.ending = Context.endingFor(call, textOf(hook.assistantMessage));
+      return undefined;
+    }
+    if (run.stopped()) { batch.halted = notes.skipped; return { block: true, reason: notes.skipped }; }
+    if (Date.now() >= run.deadline) { batch.halted = notes.outOfTime; return { block: true, reason: notes.outOfTime }; }
+    overlay(run, 'acting', textOf(hook.assistantMessage) ? run.lastLine : Context.toolLabel(call.name, call.args));
+    return undefined;
+  }
+
+  // Pi's events: each reply is counted, and a call that failed before it ran
+  // (an unknown tool, arguments that do not fit) halts the rest of the reply.
+  function onEvent(run, event) {
+    if (event.type === 'message_end' && event.message && event.message.role === 'assistant' && !failedTurn(event.message)) {
+      const message = event.message;
+      // A reply cut off at the output limit runs none of its calls: pi fails them itself, and finishTurn words their results.
+      run.batch = { owed: !!run.debt, paid: false, halted: null };
+      run.lastLine = Context.overlayLine(textOf(message), callsOf(message));
+      run.session.lastAiReasoning = run.lastLine;
+      const u = message.usage || {};
+      const input = (u.input || 0) + (u.cacheRead || 0) + (u.cacheWrite || 0);
+      // Tokens are estimated from characters. The provider's own count corrects the estimate (images aside).
+      if (input > 0 && !run.shots.some((shot) => shot.data)) run.tokenScale = Math.max(1, input / (run.budget.headTokens + estimate(run.agent.state.messages.slice(0, -1))));
+      Provider.recordUsage(run, { input, output: u.output || 0 });
+    }
+    if (event.type === 'tool_execution_end' && event.isError && run.batch && !run.batch.halted) run.batch.halted = Context.NOTES.skipped;
+  }
+
+  // What changed while the model was not looking: the address, new tabs.
+  async function observe(run) {
+    const notes = [];
+    const tab = await Tools.tabInfo(run.session.tabId);
+    if (tab && tab.url && run.lastUrl && tab.url !== run.lastUrl) notes.push(Context.NOTES.redirect(tab.url));
+    if (tab && tab.url) run.lastUrl = tab.url;
+    for (const opened of await Tools.newTabs(run)) notes.push(Context.NOTES.newTab(opened));
+    return notes;
+  }
+
+  /**
+   * Shortens old tool results once the history passes its share of the
+   * window (Context.trim). The history is changed in place, in pi's list and
+   * in the turn's, so later requests extend the shortened one.
+   * `hard` halves it, after a provider said it was too long.
+   */
+  function fit(run, turn, hard) {
+    const agent = run.agent;
+    const all = agent.state.messages;
+    const head = all.filter((m) => m.role === 'system');
+    const body = all.filter((m) => m.role !== 'system');
+    const size = estimate(body);
+    if (!hard && size * run.tokenScale <= run.budget.trimAt) return false;
+    // Context.trim measures whole messages, pi's bookkeeping included: it is
+    // asked to remove what the trim must save, not to reach a share of the size.
+    const whole = Context.estimateTokens(body);
+    const target = hard ? Math.floor(whole / 2) : whole - (size - Math.floor(run.budget.trimTo / run.tokenScale));
+    const trimmed = Context.trim(body, target, tried(run));
+    if (!trimmed.changed) return false;
+    const added = trimmed.history.pop();
+    const next = head.concat(trimmed.history);
+    if (turn) turn.context.messages.splice(0, turn.context.messages.length, ...next);
+    agent.state.messages = next;
+    agent.steer(note(added.content));
+    log('info', 'Pi loop shortened old tool results', { sessionId: run.sessionId, step: run.step, tokens: estimate(next) });
+    return true;
+  }
+
+  // After each reply and its calls: notes, limits, the trim. Ending the turn
+  // with END hands the run back to drive().
+  async function finishTurn(run, turn) {
+    const message = turn.message;
+    if (failedTurn(message)) return undefined;                    // pi ends the run; drive() decides what it means
+    const notes = Context.NOTES;
+    if (run.wrapping) { run.report = textOf(message) || Context.reportFromCalls(callsOf(message)); return END; }
+    if (run.ending || run.stopped()) return END;
+    const { session, options } = run;
+    const calls = callsOf(message);
+    const text = textOf(message);
+    if (calls.length === 0) {
+      // A reply with no text and no call is not kept in the history.
+      if (!text) {
+        const drop = (list) => { const at = list.lastIndexOf(message); if (at >= 0) list.splice(at, 1); };
+        drop(turn.context.messages);
+        run.agent.state.messages = run.agent.state.messages.filter((m) => m !== message);
+      }
+      // A reply cut off before any text or call spent its whole allowance on reasoning: give the next one more room.
+      const cutOff = message.stopReason === 'length';
+      const spent = cutOff && !text && !run.capFixed && run.outputCap < LIMITS.outputCapMax;
+      if (spent) run.outputCap = Math.min(run.outputCap * 2, LIMITS.outputCapMax);
+      run.notes.push(spent ? notes.cutOffEmpty : (cutOff ? notes.cutOff : (text ? notes.textOnly : notes.empty)));
+    } else if (message.stopReason === 'length') {
+      for (const result of turn.toolResults) result.content = [{ type: 'text', text: notes.cutOffCall }];
+    }
+    // Images were sent once. Anthropic keeps them in the history; elsewhere they go.
+    if (run.settings.providerKey !== 'anthropic') {
+      const older = turn.context.messages.filter((m) => turn.toolResults.indexOf(m) < 0);
+      withoutImages(older);
+      for (const shot of run.shots) if (!turn.toolResults.some((r) => r.toolCallId === shot.callId)) shot.data = null;
+    }
+    if (run.notes.length) run.agent.steer(note(run.notes.splice(0).join('\n')));
+    if (!run.stopped() && session.tabId !== run.persistedTab && typeof options.persistSession === 'function') {
+      run.persistedTab = session.tabId;
+      await options.persistSession(run.sessionId, session);
+    }
+    if (run.stopped()) return END;
+    if (run.step + 1 >= run.settings.maxSteps) { run.limit = 'step'; return END; }   // the last step is the report
+    if (Date.now() >= run.deadline) { run.limit = 'time'; return END; }
+    const seen = await observe(run);
+    if (seen.length) run.agent.steer(note(seen.join('\n')));
+    if (!(await Tools.signIn(run))) return END;
+    for (const entry of run.history.splice(0)) run.agent.steer(note(entry.content));
+    fit(run, turn, false);
+    return { action: 'continue' };
+  }
+
+  // ---- driving the run --------------------------------------------------------
+  // The last model call of a run at a limit: the model writes the report.
+  async function wrapUp(run, first) {
+    const limit = run.limit;
+    run.deadline = run.hardDeadline;
+    run.wrapping = limit;
+    const agent = run.agent;
+    dropFailedTail(agent);
+    if (first) await agent.prompt(first.concat([note(Context.NOTES.wrapUp(limit))]));
+    else { agent.steer(note(Context.NOTES.wrapUp(limit))); await agent.continue(); }
+    if (run.internal) throw run.internal;
+    if (run.stopped()) return;
+    log('info', 'Pi loop reached its ' + limit + ' limit', { sessionId: run.sessionId, steps: run.step, modelReport: !!run.report });
+    await finalize(run, { outcome: 'stopped', reason: REASONS[limit], summary: run.report || Context.fallbackReport(limit, run.step, run.session._lastActionSummary) });
+  }
+
+  async function drive(run, first) {
+    const agent = run.agent;
+    if (run.settings.maxSteps <= 1) { run.limit = 'step'; return wrapUp(run, [first]); }
+    if (!(await Tools.signIn(run))) return;
+    await agent.prompt([first].concat(run.history.splice(0).map((entry) => note(entry.content))));
+    for (;;) {
+      if (run.internal) throw run.internal;
+      if (run.ended || run.stopped()) return;
+      if (run.ending) return finalize(run, run.ending);
+      if (run.limit) return wrapUp(run, null);
+      const messages = agent.state.messages;
+      const last = messages[messages.length - 1];
+      if (!last || last.role !== 'assistant' || last.stopReason !== 'error') return;   // aborted: a stop; run() takes it from here
+      dropFailedTail(agent);
+      const next = recover(run, last);
+      if (next.refused) return finalize(run, { outcome: 'error', reason: 'model_refused', error: 'The model declined to continue with this task. It said: ' + Context.clip(next.refused, 300) });
+      if (next.failed) return finalize(run, { outcome: 'error', reason: 'error', error: next.failed });
+      log('warn', 'Pi loop sending the model call again', { sessionId: run.sessionId, step: run.step, error: Context.clip(last.errorMessage || '', 200) });
+      await agent.continue();
+    }
+  }
+
+  // The model the offscreen document resolves for the stored provider and model id.
+  async function resolveModel(settings) {
+    const platform = root.FsbPlatform;
+    if (platform && platform.caps && platform.caps.builtInAI === false) throw platform.unavailable('built-in AI');
+    const stored = settings.instance.settings || {};
+    const base = cjs ? cjs('./universal-provider.js') : root;
+    const baseUrl = settings.providerKey === 'custom' ? stored.customEndpoint
+      : settings.providerKey === 'lmstudio' && typeof base.normalizeProviderBaseUrl === 'function' ? base.normalizeProviderBaseUrl('lmstudio', stored.lmstudioBaseUrl) + '/v1' : undefined;
+    if (typeof root.ensureLatticeOffscreen === 'function') await root.ensureLatticeOffscreen();
+    return Pi.askOverPort(connect, { type: 'model', request: { provider: settings.providerKey, id: settings.model, baseUrl, contextWindow: settings.windowTokens, maxTokens: LIMITS.outputCapMax } }, LIMITS.modelAskMs);
+  }
+
+  async function start(run, model) {
+    const { session, options, settings } = run;
+    const tab = await Tools.tabInfo(session.tabId);
+    run.lastUrl = (tab && tab.url) || '';
+    for (const id of Tools.scope(run)) run.knownTabs.add(id);
+    session.providerConfig = { providerKey: settings.providerKey, model: settings.model };
+    const keyField = settings.instance.config.keyField;
+    run.apiKey = (keyField && settings.instance.settings[keyField]) || '';
+    // A hook that throws is a fault in this file, not a provider error: the
+    // run ends as an internal error instead of reading it as a failed call.
+    const guard = (work, fallback) => async (...args) => {
+      try { return await work(...args); } catch (error) { run.internal = run.internal || error; run.agent.abort(); return fallback; }
+    };
+    run.agent = new Pi.Agent({
+      initialState: { systemPrompt: run.system, model, thinkingLevel: 'off', tools: piTools(run), messages: [] },
+      streamFn: streamFor(run),
+      getApiKey: () => run.apiKey,
+      sessionId: run.sessionId,
+      toolExecution: 'sequential',
+      steeringMode: 'all',
+      followUpMode: 'all',
+      beforeToolCall: guard((hook) => beforeCall(run, hook), { block: true, reason: Context.NOTES.skipped }),
+      finishTurn: guard((turn) => finishTurn(run, turn), END),
+      prepareRequest: async () => { if (typeof root.ensureLatticeOffscreen === 'function') await root.ensureLatticeOffscreen(); }
+    });
+    run.agent.subscribe(guard((event) => onEvent(run, event)));
+    run.signal.addEventListener('abort', () => run.agent.abort(), { once: true });
+    if (typeof options.startKeepAlive === 'function') options.startKeepAlive();
+    log('info', 'Pi loop started', { sessionId: run.sessionId, provider: settings.providerKey, model: settings.model, api: model.api, tools: run.tools.length, maxSteps: settings.maxSteps, timeLimitMs: settings.timeLimitMs, windowTokens: settings.windowTokens });
+    return note(Context.firstMessage({ task: session.task, url: run.lastUrl, title: tab && tab.title, earlier: settings.earlier }));
+  }
+
+  // A tab runs one task at a time. True when another session is already working in this tab.
+  function tabBusy(activeSessions, tabId, exceptId) {
+    return Array.from(activeSessions).some(([id, other]) => id !== exceptId && other && other.status === 'running'
+      && other.tabId === tabId && (other._nextLoop === true || !!other.agentState));
+  }
+
+  /**
+   * Entry point, called from handleStartAutomation when the engine is 'pi'.
+   * @param {string} sessionId
+   * @param {Object} options - The options FsbLoop.run takes, `source` ('mcp' for run_task) among them
+   */
+  async function run(sessionId, options) {
+    const session = options && options.activeSessions ? options.activeSessions.get(sessionId) : null;
+    if (!session) return;
+    // handleStartAutomation checks this before it creates the session. Checked
+    // again here before the first await, so of two runs started together exactly one wins.
+    const busy = tabBusy(options.activeSessions, session.tabId, sessionId);
+    session._nextLoop = true;   // the busy check of both engines reads this
+    session._loopEngine = 'pi';
+    let settings = null, model = null, failure = null;
+    try {
+      settings = await Provider.loadSettings(session, Object.assign({ sessionId }, options));
+      if (!busy) {
+        model = await resolveModel(settings);
+        if (model && model.contextWindow > 0) settings.windowTokens = model.contextWindow;
+      }
+    } catch (error) { failure = error; }
+    const state = createRun(sessionId, session, options, settings || NO_SETTINGS);
+    live.set(sessionId, state);
+    try {
+      if (busy) {
+        await finalize(state, { outcome: 'error', reason: 'tab_busy', keepOverlay: true, error: BUSY_TEXT });
+      } else if (failure) {
+        await finalize(state, { outcome: 'error', reason: 'error', error: (failure && failure.message) || String(failure) });
+      } else {
+        await drive(state, await start(state, model));
+        // Something took the session away mid-run. A user stop or a closed tab
+        // sends the terminal message itself. If nothing does, this run sends it.
+        if (!state.ended && (session.status === 'running' || !(await state.terminalFromElsewhere(LIMITS.outsideEndMs)))) {
+          await finalize(state, { outcome: 'stopped', reason: 'session_closed', summary: 'The run was closed before it finished.' });
+        }
+      }
+    } catch (error) {
+      log('error', 'Pi loop failed', { sessionId, error: (error && error.message) || String(error), stack: error && error.stack ? String(error.stack).slice(0, 600) : null });
+      await finalize(state, { outcome: 'error', reason: 'error', error: 'The run stopped on an internal error: ' + ((error && error.message) || error) });
+    } finally {
+      live.delete(sessionId);
+      if (state.agent) state.agent.abort();
+      state.shots.length = 0;
+      state.unwatch();
+      await state.clearMarker();
+    }
+  }
+
+  /**
+   * A message from the user to a running task. Pi hands it to the model after
+   * the calls in progress finish. Returns false when no pi run is working on
+   * that session.
+   */
+  function steer(sessionId, text) {
+    const state = live.get(sessionId);
+    const words = String(text || '').trim();
+    if (!state || !state.agent || state.ended || state.stopped() || !words) return false;
+    state.agent.steer(note(words));
+    return true;
+  }
+
+  const api = { run, steer, tabBusy, BUSY_TEXT, LIMITS, REASONS };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.FsbPiLoop = api;
+})(typeof globalThis !== 'undefined' ? globalThis : self);

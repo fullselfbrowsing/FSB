@@ -225,8 +225,8 @@ const cleanupSource = (cleanupStart !== -1 && cleanupEnd > cleanupStart)
 }
 
 {
-  // ai/agent-loop.js is gone; the loop that replaced it is these four files.
-  const files = ['extension/ai/agent-loop-next.js', 'extension/ai/loop-context.js', 'extension/ai/loop-provider.js', 'extension/ai/loop-tools.js'];
+  // ai/agent-loop.js is gone; the loop that replaced it is these four files, and the pi engine shares three of them.
+  const files = ['extension/ai/agent-loop-next.js', 'extension/ai/agent-loop-pi.js', 'extension/ai/loop-context.js', 'extension/ai/loop-provider.js', 'extension/ai/loop-tools.js'];
   check(files.every((rel) => !read(rel).includes('broadcastDashboardProgress')), 'the autopilot loop has no dashboard progress hook');
 }
 

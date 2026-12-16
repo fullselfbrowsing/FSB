@@ -650,9 +650,10 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // adds one -> 326. Retiring the old autopilot loop removes nine loads
   // (agent-loop.js, its transcript store, hook pipeline, turn result, action
   // history, permission context and three hooks) and one comment that named
-  // importScripts -> 316.
+  // importScripts -> 316. The guarded load of the pi engine
+  // (ai/agent-loop-pi.js) adds one -> 317.
   const importScriptsCount = (bgSource.match(/importScripts/g) || []).length;
-  passAssertEqual(importScriptsCount, 316, 'background.js importScripts count after the old autopilot loop is retired');
+  passAssertEqual(importScriptsCount, 317, 'background.js importScripts count with the pi engine loaded beside the next loop');
   // Companion call-site-only count (regex requires open paren): Phase 5 baseline
   // was 150 actual importScripts() calls; Phase 6 adds 1 -> 151; Phase 8 adds 1 -> 152;
   // Phase 14 adds 2 (trigger-store + trigger-lifecycle) -> 154; Phase 15 adds 2
@@ -707,8 +708,9 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // adds one -> 326. Removing the site crawler's five loads -> 321. The
   // platform adapter's load -> 322. The guarded load of the next agent loop
   // -> 323. Retiring the old autopilot loop removes its nine loads -> 314.
+  // The guarded load of the pi engine -> 315.
   const importScriptsCallSites = (bgSource.match(/importScripts\(/g) || []).length;
-  passAssertEqual(importScriptsCallSites, 314, 'background.js importScripts() call sites after the old autopilot loop is retired');
+  passAssertEqual(importScriptsCallSites, 315, 'background.js importScripts() call sites with the pi engine loaded beside the next loop');
   passAssertEqual((bgSource.match(/importScripts\(['"]utils\/debugger-sessions\.js['"]\)/g) || []).length, 1,
     'debugger session manager is loaded exactly once');
   const lineLease = bgLines.findIndex(line => /importScripts\(['"]utils\/cdp-lease\.js['"]\)/.test(line));

@@ -1490,10 +1490,13 @@ scenario('background.js runs the new loop for every task', { wires: ['xai'], sta
   if (env.loader !== loaders[0] || env.driver !== drivers[0]) return;   // reads source text only
   const source = H.readExtension('background.js', fault);
   t.ok(source.includes("importScripts('ai/tool-executor.js');\ntry { importScripts('ai/agent-loop-next.js'); } catch (e) {"), 'the loop is loaded after the tool executor, inside a try');
-  t.eq([source.includes("'ai/agent-loop.js'"), /\brunAgentLoop\(/.test(source), source.includes('fsbLoopEngine'), source.includes('createSessionHooks')], [false, false, false, false], 'the old loop, its switch and its hook pipeline are gone');
+  t.eq([source.includes("'ai/agent-loop.js'"), /\brunAgentLoop\(/.test(source), source.includes('createSessionHooks')], [false, false, false], 'the old loop and its hook pipeline are gone');
+  // fsbLoopEngine came back in the pi engine plan: 'pi' picks ai/agent-loop-pi.js,
+  // anything else the next loop (tests/agent-loop-pi-e2e.test.js covers the pi side).
+  t.ok(/const loopEngine = storedSettings\.fsbLoopEngine === 'pi' \? \(typeof FsbPiLoop === 'undefined' \? null : FsbPiLoop\) : FsbLoop;/.test(source), 'the next loop runs unless fsbLoopEngine is pi');
   const start = source.slice(source.indexOf('async function handleStartAutomation('), source.indexOf('async function handleStopAutomation('));
   t.ok(/if \(typeof FsbLoop === 'undefined' \|\| !FsbLoop \|\| typeof FsbLoop\.run !== 'function'\) \{\s+throw new Error\(/.test(start), 'a loop that did not load is refused, not replaced');
-  t.ok(/source: source \|\| null\s+\};\s+Promise\.resolve\(FsbLoop\.run\(sessionId, loopOptions\)\)/.test(start), 'every task runs the loop, told whether an MCP call waits on it');
+  t.ok(/source: source \|\| null\s+\};\s+Promise\.resolve\(loopEngine\.run\(sessionId, loopOptions\)\)/.test(start), 'every task runs the loop, told whether an MCP call waits on it');
   t.eq(/extractCompaniesFromTask/.test(start), false, 'no task is rewritten before the loop sees it');
   const guard = start.indexOf("if (typeof FsbLoop.tabBusy === 'function' && FsbLoop.tabBusy(activeSessions, targetTabId)) {\n      throw new Error(FsbLoop.BUSY_TEXT);");
   t.ok(guard > 0 && guard < start.indexOf('const sessionData = {'), 'a busy tab is refused before a session is created');

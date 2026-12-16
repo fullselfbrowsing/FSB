@@ -122,14 +122,22 @@ async function stream(port, request, controller) {
   const send = (event) => { try { port.postMessage({ type: 'event', event }); } catch (_error) { controller.abort(); } };
   const run = STREAMS[model.api];
   if (typeof run !== 'function') { send(failure(model, 'error', 'This build cannot send the "' + model.api + '" format.')); return; }
-  const options = Object.assign({}, request.options || {}, { signal: controller.signal });
+  // The status of a refused request, so the worker can read it from the
+  // error text even where the provider's own message leaves it out.
+  let refusedWith = 0;
+  const onResponse = (response) => { if (response && response.status >= 400) refusedWith = response.status; };
+  const options = Object.assign({}, request.options || {}, { signal: controller.signal, onResponse });
   // LM Studio, and some custom endpoints, take no key; the SDK insists on one.
   if (!options.apiKey && (model.provider === 'lmstudio' || model.provider === 'custom')) options.apiKey = 'not-needed';
   try {
     const events = run(model, request.context || { messages: [] }, options);
     for await (const event of events) {
       if (controller.signal.aborted) return;
-      send(wireEvent(event));
+      const wired = wireEvent(event);
+      if (wired.type === 'error' && wired.error && refusedWith && !/^\s*\d{3}\b/.test(String(wired.error.errorMessage || ''))) {
+        wired.error = Object.assign({}, wired.error, { errorMessage: refusedWith + ': ' + (wired.error.errorMessage || 'the provider refused the request') });
+      }
+      send(wired);
       if (event.type === 'done' || event.type === 'error') return;
     }
   } catch (error) {

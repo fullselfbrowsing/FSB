@@ -4991,7 +4991,8 @@ ${JSON.stringify(toolCall.arguments, null, 2)}`;
     "maxRetryDelayMs",
     "timeoutMs",
     "apiKey",
-    "identity"
+    "identity",
+    "toolChoice"
   ];
   function portOptions(options) {
     const out = {};

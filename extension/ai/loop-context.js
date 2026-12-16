@@ -147,7 +147,9 @@
   const READ_TOOLS = { read_page: 1, get_text: 1, get_attribute: 1, read_sheet: 1, get_site_guide: 1, search_capabilities: 1, list_tabs: 1 };
   const isAssistant = (m) => m && (m.role === 'assistant' || m.role === 'model');
 
-  // Every tool result in the history as { name, get, set }, in any wire shape.
+  // Every tool result in the history as { name, get, set }, in any wire shape,
+  // and in pi's message list (ai/agent-loop-pi.js), where a result's text is
+  // its first text block.
   function resultSlots(history, until) {
     const names = {};
     const slots = [];
@@ -155,6 +157,10 @@
       const m = history[i];
       if (isAssistant(m) && Array.isArray(m.content)) for (const b of m.content) if (b && b.type === 'tool_use') names[b.id] = b.name;
       if (m.role === 'tool') slots.push({ name: m.name, get: () => m.content, set: (t) => { m.content = t; } });
+      if (m.role === 'toolResult' && Array.isArray(m.content)) {
+        const block = m.content.find((b) => b && b.type === 'text' && typeof b.text === 'string');
+        if (block) slots.push({ name: m.toolName, get: () => block.text, set: (t) => { block.text = t; } });
+      }
       if (m.role === 'user' && Array.isArray(m.content)) {
         for (const b of m.content) if (b && b.type === 'tool_result' && typeof b.content === 'string') slots.push({ name: names[b.tool_use_id], get: () => b.content, set: (t) => { b.content = t; } });
       }

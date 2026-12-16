@@ -184,6 +184,8 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/agent-loop-e2e.test.js',
   'node tests/check-provider-cache.test.mjs',
   'node tests/pi-bundles.test.mjs',
+  'node tests/agent-loop-pi-e2e.test.js',
+  'node tests/tools/agent-loop-pi-faults.js',
   'node --test tests/content-click-single-activation.test.js',
   'node tests/onboarding-depth-adopt.test.js',
   'node tests/dashboard-sunset.test.js',
