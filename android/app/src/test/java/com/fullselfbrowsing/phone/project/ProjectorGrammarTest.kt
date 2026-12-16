@@ -254,4 +254,97 @@ class ProjectorGrammarTest {
         assertFalse(out.contains("hunter22"))
         assertTrue(out, out.contains("[password] = \"••••\""))
     }
+
+    @Test
+    fun theScrollHeaderReadsTheInnerListWhenAnAppBarOfTheSameSizeWrapsIt() {
+        // Samsung's Display page: a collapsing app bar that can only scroll back, around the list that moves.
+        val inner = UiNode(
+            windowId = 1,
+            className = "androidx.recyclerview.widget.RecyclerView",
+            scrollable = true,
+            canScrollForward = true,
+            bounds = Bounds(0, 0, 1080, 2340),
+            children = listOf(text("Light", 400)),
+        )
+        val outer = UiNode(
+            windowId = 1,
+            className = "androidx.coordinatorlayout.widget.CoordinatorLayout",
+            scrollable = true,
+            canScrollBackward = true,
+            bounds = Bounds(0, 0, 1080, 2340),
+            children = listOf(inner),
+        )
+        val out = body(Projector().project(fixture(screen(outer))))
+        assertTrue(out, out.contains("| Scroll: scrollable | atTop |"))
+    }
+
+    @Test
+    fun aSidewaysPagerIsNotTheListTheScrollHeaderDescribes() {
+        val list = UiNode(
+            windowId = 1,
+            className = "androidx.recyclerview.widget.RecyclerView",
+            scrollable = true,
+            canScrollBackward = true,
+            bounds = Bounds(0, 300, 1080, 2200),
+            children = listOf(text("Chats", 400)),
+        )
+        val pager = UiNode(
+            windowId = 1,
+            className = "androidx.viewpager.widget.ViewPager",
+            scrollable = true,
+            canScrollForward = true,
+            horizontalOnly = true,
+            bounds = Bounds(0, 0, 1080, 2340),
+            children = listOf(list),
+        )
+        val out = body(Projector().project(fixture(screen(pager))))
+        assertTrue(out, out.contains("| Scroll: scrollable | atBottom |"))
+    }
+
+    @Test
+    fun theScrollHeaderReadsSamsungsSettingsListNotTheCoordinatorAroundIt() {
+        // The bounds from a uiautomator dump of Settings > Display on a Galaxy S24 Ultra, opened at the top.
+        val list = UiNode(
+            windowId = 1,
+            className = "androidx.recyclerview.widget.RecyclerView",
+            resourceId = "com.android.settings:id/recycler_view",
+            scrollable = true,
+            canScrollForward = true,
+            bounds = Bounds(0, 801, 1080, 2340),
+            children = listOf(text("Light", 900)),
+        )
+        val coordinator = UiNode(
+            windowId = 1,
+            className = "android.widget.ScrollView",
+            resourceId = "com.android.settings:id/coordinator",
+            scrollable = true,
+            canScrollBackward = true,
+            bounds = Bounds(0, 0, 1080, 2340),
+            children = listOf(text("Display", 500), list),
+        )
+        val out = body(Projector().project(fixture(screen(coordinator))))
+        assertTrue(out, out.contains("| Scroll: scrollable | atTop |"))
+    }
+
+    @Test
+    fun aSmallListInsideThePageDoesNotSpeakForThePage() {
+        val chips = UiNode(
+            windowId = 1,
+            className = "androidx.recyclerview.widget.RecyclerView",
+            scrollable = true,
+            canScrollBackward = true,
+            bounds = Bounds(0, 400, 1080, 700),
+            children = listOf(text("Recent", 450)),
+        )
+        val page = UiNode(
+            windowId = 1,
+            className = "androidx.core.widget.NestedScrollView",
+            scrollable = true,
+            canScrollForward = true,
+            bounds = Bounds(0, 200, 1080, 2340),
+            children = listOf(chips),
+        )
+        val out = body(Projector().project(fixture(screen(page))))
+        assertTrue(out, out.contains("| Scroll: scrollable | atTop |"))
+    }
 }
