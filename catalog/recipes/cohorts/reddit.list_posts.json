@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 3,
+  "id": "reddit.list_posts",
+  "origin": "https://www.reddit.com",
+  "endpoint": "/{{sort}}.json",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "subreddit": {
+        "type": "string",
+        "description": "Subreddit name without r/ prefix"
+      },
+      "sort": {
+        "type": "string",
+        "enum": [
+          "hot",
+          "new",
+          "top",
+          "rising",
+          "controversial"
+        ],
+        "description": "Sort order"
+      },
+      "t": {
+        "type": "string",
+        "enum": [
+          "hour",
+          "day",
+          "week",
+          "month",
+          "year",
+          "all"
+        ],
+        "description": "Time period"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Number of posts to return"
+      },
+      "after": {
+        "type": "string",
+        "description": "Pagination cursor"
+      },
+      "include_body": {
+        "type": "boolean",
+        "description": "Include post body and external URL"
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "responseDecoder": "reddit-json",
+  "emptyAsMissing": [
+    "subreddit",
+    "after"
+  ]
+}

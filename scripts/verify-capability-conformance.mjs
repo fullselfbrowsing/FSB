@@ -93,6 +93,12 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && recipe.method === 'POST' && recipe.authStrategy === 'same-origin-cookie'
       && Object.keys(recipe.request || {}).length === 2
       && isDeepStrictEqual(recipe.request?.header, { Accept: 'application/json', 'Content-Type': 'application/json' });
+    const redditRead = recipe.responseDecoder === 'reddit-json';
+    if (redditRead && (!reviewedException || !slug.startsWith('reddit.') || evidence.path !== 'catalog/handlers/reddit.js'
+      || recipe.origin !== 'https://www.reddit.com' || recipe.authStrategy !== 'same-origin-cookie'
+      || !isDeepStrictEqual(recipe.request, { header: { Accept: 'application/json' } }))) {
+      failures.push(slug + ': read differs from the reviewed Reddit transport');
+    }
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
       && (!reviewedException || (recipe.responseDecoder === 'storefront-get' && !storefrontRead)
         || (recipe.method !== 'GET' && !orchestraRead && !dominosRead)
@@ -100,6 +106,17 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
           ? recipe.origin !== 'https://www.pinterest.com' || !recipe.request?.pinterestResource
           : recipe.request?.header?.Accept !== decoderAccept)))) {
       failures.push(slug + ': read differs from the reviewed decoder');
+    }
+    if (recipe.responseDecoder === 'airtable-json') {
+      const endpoint = slug === 'airtable.get_record_activity'
+        ? '/v0.3/row/{{record_id}}/readRowActivitiesAndComments' : '/v0.3/application/{{base_id}}/read';
+      if (evidence.path !== 'catalog/handlers/airtable.js' || !slug.startsWith('airtable.')
+          || recipe.origin !== 'https://airtable.com' || recipe.endpoint !== endpoint || recipe.method !== 'GET'
+          || recipe.authStrategy !== 'same-origin-cookie'
+          || !isDeepStrictEqual(contract.queryKeys, ['stringifiedObjectParams', 'requestId'])
+          || !isDeepStrictEqual(recipe.request, { header: { Accept: 'application/json' } })) {
+        failures.push(slug + ': Airtable read differs from the reviewed base and record transport');
+      }
     }
     const tumblrRead = recipe.dashboardRead === 'tumblr';
     const dashboardEvidence = tumblrRead
@@ -153,6 +170,13 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       || request.csrf !== contract.csrf
       || (contract.contentType && request.header?.['Content-Type'] !== contract.contentType)) {
       failures.push(slug + ': request header or parameter encoding differs from the reviewed contract');
+    }
+    const confluenceRoute = request.confluenceRoute;
+    if (confluenceRoute !== contract.confluenceRoute || (confluenceRoute
+      && (!pinnedSpec || !slug.startsWith('confluence.') || recipe.tenantFamily !== 'atlassian.net'
+        || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+        || !isDeepStrictEqual(request.header, { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' })))) {
+      failures.push(slug + ': Confluence variants differ from the reviewed tenant read');
     }
     const query = request.query || {};
     const exceptions = Object.entries(contract.queryExceptions || {});

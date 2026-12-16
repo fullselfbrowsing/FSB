@@ -197,10 +197,18 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     if (recipe.request.csrf === 'redfin-cookie') assert.equal(current.headers['x-rf-secure'], 'fixture-csrf');
     if (recipe.request.csrf === 'retool-cookie') assert.equal(current.headers['x-xsrf-token'], 'fixture-csrf');
     const oldUrl = new URL(previous.url);
+    if (recipe.responseDecoder === 'airtable-json') {
+      const currentRequestId = new URL(current.url).searchParams.get('requestId');
+      const requestId = /^req[a-z0-9]{0,8}$/;
+      assert.match(oldUrl.searchParams.get('requestId'), requestId);
+      assert.match(currentRequestId, requestId);
+      oldUrl.search = oldUrl.search.replace(/requestId=req[a-z0-9]*$/, 'requestId=' + currentRequestId);
+    }
     if (recipe.request.publicAppView) assert.equal(oldUrl.origin, 'https://api.bsky.app');
     if (recipe.sessionContext === 'posthog-project') oldUrl.pathname = oldUrl.pathname.replace(/^\/api\/environments\//, '/api/projects/');
     if (accountLookup) oldUrl.pathname = '/api/organizations/' + posthogOrganization + '/';
-    const expectedUrl = targetOrigin + oldUrl.pathname + oldUrl.search;
+    const expectedUrl = recipe.responseDecoder === 'reddit-json'
+      ? previous.url : targetOrigin + oldUrl.pathname + oldUrl.search;
     assert.deepEqual(current, {
       ...previous, url: expectedUrl, mode,
       body: linear || (recipe.request.graphql && recipe.responseShape) || recipe.request.orchestra ? current.body : previous.body
@@ -226,6 +234,124 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     }
   }
 }
+
+test('packed Airtable reads keep scope headers, projections and legacy rollback', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const handlers = require('../extension/catalog/handlers/airtable.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const previousChrome = globalThis.chrome;
+  const origin = 'https://airtable.com';
+  const base_id = 'appFixture';
+  const table_id = 'tblFixture';
+  const record_id = 'recFixture';
+  const field_id = 'fldFixture';
+  const cellValues = { [field_id]: 'Fixture' };
+  const schema = {
+    tableSchemas: [{ id: table_id, name: 'Fixture table', columns: [{
+      id: field_id, name: 'Choice', type: 'select', typeOptions: { choices: { selFixture: { name: 'Blue' } } }
+    }] }]
+  };
+  const records = { tableDatas: [
+    { tableId: table_id, rows: [{ id: record_id, cellValuesByColumnId: cellValues }, { id: 'recOther' }] },
+    { tableId: 'tblOther', rows: [{ id: 'recUnreturned' }] }
+  ] };
+  const record = { id: record_id, created_time: '', cell_values_by_field_id: cellValues };
+  const activity = {
+    orderedActivityAndCommentIds: ['actFixture', 'comFixture'],
+    rowActivityInfoById: { actFixture: { groupType: 'cellUpdate', originatingUserId: 'usrFixture', diffRowHtml: '<p>Edited</p>' } },
+    rowActivityOrCommentUserObjById: { usrFixture: { name: 'Fixture user', email: 'unreturned@example.test' } },
+    commentsById: { comFixture: { userId: 'usrFixture', text: 'Comment' } }
+  };
+  const cases = [
+    ['get_base_schema', { base_id }, schema, { tables: [{
+      id: table_id, name: 'Fixture table', fields: [{ id: field_id, name: 'Choice', type: 'select', description: '' }], views: []
+    }] }],
+    ['get_field_choices', { base_id, table_id, field_id }, schema, { choices: [{ id: '', name: 'Blue', color: '' }] }],
+    ['get_record', { base_id, table_id, record_id }, records, { record }],
+    ['list_records', { base_id, table_id }, records, { records: [record, { id: 'recOther', created_time: '', cell_values_by_field_id: {} }] }],
+    ['get_record_activity', { base_id, table_id, record_id }, activity, {
+      activities: [{ id: 'actFixture', type: 'cellUpdate', user_id: 'usrFixture', user_name: 'Fixture user', timestamp: '', description: 'Edited' }],
+      comments: [{ id: 'comFixture', author_name: 'Fixture user', text: 'Comment', created_time: '' }]
+    }]
+  ];
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const http = { invoke, tabPath: '/' + base_id + '/' + table_id };
+    for (const [action, args, payload, expected] of cases) {
+      const slug = 'airtable.' + action;
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b');
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read');
+      assert.equal(consent.method, 'GET');
+      const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, { data: payload }, origin, http);
+      assert.equal(migrated.tier, 'T1b');
+      assert.deepEqual(migrated.data, expected);
+      assert.equal(request.method, 'GET');
+      assert.equal(request.redirect, 'manual');
+      assert.equal(request.credentials, 'include');
+      assert.equal(request.body, undefined);
+      assert.deepEqual(request.headers, {
+        accept: 'application/json', 'x-airtable-inter-service-client': 'webClient',
+        'x-requested-with': 'XMLHttpRequest', 'x-airtable-application-id': base_id,
+        'x-time-zone': Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+      });
+      const url = new URL(request.url);
+      const activityRead = action === 'get_record_activity';
+      assert.equal(url.pathname, activityRead
+        ? '/v0.3/row/' + record_id + '/readRowActivitiesAndComments' : '/v0.3/application/' + base_id + '/read');
+      assert.deepEqual([...url.searchParams.keys()], ['stringifiedObjectParams', 'requestId']);
+      const tableData = action === 'get_record' || action === 'list_records';
+      assert.deepEqual(JSON.parse(url.searchParams.get('stringifiedObjectParams')), activityRead ? { tableId: table_id } : {
+        includeDataForTableIds: tableData ? [table_id] : [], shouldIncludeSchemaChecksum: false,
+        mayOnlyIncludeRowAndCellDataForIncludedViews: !tableData, allowMsgpackOfResult: false
+      });
+      assert.equal((await replayPair(entry.recipe, handlers[slug], args, { error: { type: 'INVALID_PERMISSIONS' } },
+        origin, { ...http, status: 403 })).migrated.code, 'RECIPE_FORBIDDEN');
+      assert.equal((await replayPair(entry.recipe, handlers[slug], args, { data: { error: 'Fixture denied' } },
+        origin, http)).migrated.success, false);
+    }
+    const { recipe, legacyHandler } = catalog.resolve('airtable.list_records', origin);
+    const { migrated } = await replayPair(recipe, legacyHandler.handler, { base_id, table_id }, {}, origin, http);
+    assert.deepEqual(migrated.data, { records: [] });
+
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    assert.equal(interpretRecipe(recipe, { base_id, table_id }, { ...opts, tabOrigin: 'https://airtable.com.example.test' }).code,
+      'RECIPE_ORIGIN_MISMATCH');
+    for (const invalidBase of ['..', 'appOther/appFixture', 'appOther%2FappFixture', 'appFixture\r\nX-Loc: somewhere']) {
+      assert.equal(interpretRecipe(recipe, { base_id: invalidBase, table_id }, opts).success, false);
+    }
+    const activityRecipe = catalog.resolve('airtable.get_record_activity', origin).recipe;
+    assert.equal(interpretRecipe(activityRecipe, { base_id, table_id, record_id: '../recFixture' }, opts).success, false);
+    const forged = { ...recipe, request: { header: { Accept: 'application/json', 'x-airtable-application-id': 'appOther' } } };
+    assert.equal(interpretRecipe(forged, { base_id, table_id }, opts).success, false);
+    const bound = interpretRecipe(recipe, { base_id, table_id }, opts);
+    globalThis.chrome = {
+      tabs: { get: async () => ({ url: 'https://other.example.test/' }) },
+      scripting: { executeScript: async () => assert.fail('A changed tab must not receive the request') }
+    };
+    assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+
+    migration.cohorts.find(cohort => cohort.id === 'airtable-reads').enabled = false;
+    for (const [action] of cases) {
+      const slug = 'airtable.' + action;
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1a');
+      assert.equal(entry.handler, handlers[slug]);
+    }
+    assert.equal(catalog.resolve('airtable.list_workspaces', origin).tier, 'T1a');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+    if (previousChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = previousChrome;
+  }
+});
 
 test('both checked-in pilot recipes can be reproduced from the shipped handlers', async () => {
   const { compileReadCandidate } = await compiler;
@@ -271,6 +397,75 @@ test('Wikipedia article sections preserve the escaped request and the full respo
   const { migrated, request } = await replayPair(wikipedia, wikipediaHandler, wikiArgs, wikiResponse);
   assert.equal(new URL(request.url).searchParams.get('page'), wikiArgs.title);
   assert.deepEqual(migrated.data, wikiResponse);
+});
+
+test('Jira priorities preserve the tenant-bound array read and legacy rollback', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const saved = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex,
+    FsbConsentPolicyStore: globalThis.FsbConsentPolicyStore,
+    chrome: globalThis.chrome
+  };
+  try {
+    catalog.seedHeadHandlers();
+    const bundle = require('../extension/catalog/recipe-index.generated.js');
+    globalThis.FsbRecipeIndex = bundle;
+    const slug = 'jira.list_priorities';
+    const entry = catalog.resolve(slug, jiraOrigin);
+    assert.equal(entry.tier, 'T1b');
+    const priorities = [{ id: '1', name: 'High', description: 'Fixture description' }];
+    const { migrated, request } = await replayPair(entry.recipe, entry.legacyHandler.handler, {}, priorities, jiraOrigin, { invoke });
+    assert.equal(migrated.tier, 'T1b');
+    assert.deepEqual(migrated.data, priorities);
+    assert.equal(request.url, jiraOrigin + '/rest/api/3/priority');
+    assert.equal(request.redirect, 'manual');
+    assert.equal(migrated.nextCursor, undefined);
+
+    for (const [status, code] of [[401, 'RECIPE_LOGGED_OUT'], [403, 'RECIPE_FORBIDDEN']]) {
+      const { migrated: denied } = await replayPair(entry.recipe, entry.legacyHandler.handler, {},
+        { errorMessages: ['Fixture access denied'] }, jiraOrigin, { invoke, status });
+      assert.equal(denied.code, code);
+      assert.equal(denied.data, undefined);
+    }
+
+    const options = { trustedProvenance: 'bundled', tabOrigin: jiraOrigin };
+    assert.equal(interpretRecipe(entry.recipe, { start_at: 10 }, options).success, false);
+    assert.equal(interpretRecipe(entry.recipe, {}, { ...options, tabOrigin: 'https://fixture.example' }).success, false);
+    const bound = interpretRecipe(entry.recipe, {}, options);
+    let tabLookups = 0;
+    globalThis.chrome = {
+      tabs: { get: async () => {
+        tabLookups++;
+        return { url: 'https://other-team.atlassian.net/current-tab' };
+      } },
+      scripting: { executeScript: async () => assert.fail('Selected tab is outside the approved scope') }
+    };
+    assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}),
+      getConsentForOrigin: (_, origin) => {
+        assert.equal(origin, jiraOrigin);
+        return { mode: 'off' };
+      }
+    };
+    assert.equal((await invoke(slug, {}, { origin: jiraOrigin, tabId: 7 })).code, 'RECIPE_CONSENT_REQUIRED');
+    assert.equal(tabLookups, 1);
+
+    const migration = structuredClone(bundle.migration);
+    migration.cohorts.find(cohort => cohort.id === 'jira-reads').enabled = false;
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    const rolledBack = catalog.resolve(slug, jiraOrigin);
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.equal(rolledBack.handler, entry.legacyHandler.handler);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
 });
 
 test('Jira consumes the exact cursor returned by page one', async () => {
@@ -1429,6 +1624,103 @@ test('Fiverr reads retain the selected session, inbox projection and storefront 
   }
 });
 
+test('Confluence selects only reviewed read variants on the owned tenant', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const handlers = require('../extension/catalog/handlers/confluence.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const previousChrome = globalThis.chrome;
+  const origin = 'https://docs-team.atlassian.net';
+  const page = { id: '314', title: 'Fixture page', spaceId: '42' };
+  const profile = { accountId: 'fixture:account', displayName: 'Fixture user' };
+  const fixtures = [
+    ['get_page', { page_id: '314' }, '/wiki/api/v2/pages/314', page],
+    ['get_page', { page_id: '314', include_body: false }, '/wiki/api/v2/pages/314', page],
+    ['get_page', { page_id: '314', include_body: true }, '/wiki/api/v2/pages/314?body-format=storage',
+      { ...page, body: { storage: { value: '<p>Fixture</p>', representation: 'storage' } } }],
+    ['get_page_children', { page_id: '314', cursor: '' }, '/wiki/api/v2/pages/314/children?limit=25',
+      { results: [{ ...page, id: '315', childPosition: 1 }] }],
+    ['get_user_profile', {}, '/wiki/rest/api/user/current', profile],
+    ['get_user_profile', { account_id: '' }, '/wiki/rest/api/user/current', profile],
+    ['get_user_profile', { account_id: profile.accountId }, '/wiki/rest/api/user?accountId=fixture%3Aaccount', profile],
+    ['list_comment_replies', { comment_id: '52', comment_type: 'footer' },
+      '/wiki/api/v2/footer-comments/52/children?limit=25&body-format=storage', { results: [{ id: '53' }] }],
+    ['list_comment_replies', { comment_id: '52', comment_type: 'inline', body_format: 'atlas_doc_format', limit: 2 },
+      '/wiki/api/v2/inline-comments/52/children?limit=2&body-format=atlas_doc_format', { results: [{ id: '53' }] }],
+    ['list_pages', { space_id: '', cursor: '' }, '/wiki/api/v2/pages?limit=25', { results: [page] }],
+    ['list_pages', { space_id: '42', sort: '-modified-date' },
+      '/wiki/api/v2/spaces/42/pages?limit=25&sort=-modified-date', { results: [page] }]
+  ];
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const [action, args, path, data] of fixtures) {
+      const slug = 'confluence.' + action;
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b');
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read');
+      assert.equal(consent.method, 'GET');
+
+      const cursor = 'page+2/=&fixture';
+      const http = { invoke, tabPath: '/wiki/spaces/42/pages/314' };
+      const next = new URL(path, origin);
+      next.searchParams.set('cursor', cursor);
+      const paginated = Array.isArray(data.results);
+      const firstData = paginated ? { ...data, _links: { next: next.pathname + next.search } } : data;
+      const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, firstData, origin, http);
+      assert.equal(request.url, origin + path);
+      assert.equal(request.credentials, 'include');
+      assert.deepEqual(request.headers, { accept: 'application/json', 'x-requested-with': 'XMLHttpRequest' });
+      assert.equal(migrated.tier, 'T1b');
+      assert.equal(migrated.headers, undefined);
+      if (paginated) {
+        const nextCursor = new URL(migrated.data._links.next, origin).searchParams.get('cursor');
+        const second = await replayPair(entry.recipe, entry.legacyHandler.handler, { ...args, cursor: nextCursor },
+          { results: [], _links: {} }, origin, http);
+        assert.equal(new URL(second.request.url).pathname, next.pathname);
+        assert.equal(new URL(second.request.url).searchParams.get('cursor'), cursor);
+      }
+
+      const denied = await replayPair(entry.recipe, entry.legacyHandler.handler, args, { message: 'Fixture forbidden' },
+        origin, { ...http, status: 403 });
+      assert.equal(denied.legacy.success, false);
+      assert.equal(denied.migrated.code, 'RECIPE_FORBIDDEN');
+      assert.equal(denied.migrated.data, undefined);
+    }
+
+    const entry = catalog.resolve('confluence.list_pages', origin);
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    assert.equal(interpretRecipe(entry.recipe, {}, { ...opts, tabOrigin: 'https://docs-team.atlassian.net.example.test' }).code,
+      'RECIPE_ORIGIN_MISMATCH');
+    const changed = { ...entry.recipe, endpoint: '/wiki/rest/api/user' };
+    assert.equal(interpretRecipe(changed, {}, opts).success, false);
+    const bound = interpretRecipe(entry.recipe, {}, opts);
+    globalThis.chrome = {
+      tabs: { get: async () => ({ url: 'https://other-team.atlassian.net/wiki/' }) },
+      scripting: { executeScript: async () => assert.fail('A different tenant must not receive the request') }
+    };
+    const denied = await executeBoundSpec(bound.spec, 7);
+    assert.equal(denied.code, 'RECIPE_ORIGIN_MISMATCH');
+
+    migration.cohorts.find(cohort => cohort.id === 'confluence-reads').enabled = false;
+    for (const [action] of fixtures) {
+      const slug = 'confluence.' + action;
+      const rolledBack = catalog.resolve(slug, origin);
+      assert.equal(rolledBack.tier, 'T1a');
+      assert.equal(rolledBack.handler, handlers[slug]);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+    if (previousChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = previousChrome;
+  }
+});
+
 test('Zendesk recipes bind to the selected tenant origin and reject unrelated tab origins', async () => {
   await compiler;
   const recipe = require('../catalog/recipes/cohorts/zendesk.get_ticket.json');
@@ -1514,6 +1806,147 @@ test('Reddit resolves prefixed names and defaults to the popular listing on the 
   } finally {
     if (before === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = before;
+  }
+});
+
+test('packaged Reddit comment reads preserve defaults and flatten the reviewed thread envelope', async () => {
+  const { compileRedditReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke, FsbConsentGate } = require('../extension/utils/capability-router.js');
+  const { executeBoundSpec } = require('../extension/utils/capability-fetch.js');
+  const savedIndex = globalThis.FsbRecipeIndex;
+  const savedChrome = globalThis.chrome;
+  const origin = 'https://www.reddit.com';
+  const ids = { subreddit: '/R/fixture  ', post_id: 't3_post' };
+  const reply = { kind: 't1', data: { id: 'reply', body: 'Fixture reply', depth: 1 } };
+  const target = { kind: 't1', data: { id: 'comment', body: 'Fixture comment', depth: 0,
+    replies: { data: { children: [reply] } } } };
+  const payload = [
+    { data: { children: [{ kind: 't3', data: { id: 'post', title: 'Fixture', selftext: 'Body' } }] } },
+    { data: { children: [target, { kind: 'more', data: { id: 'more' } }], modhash: 'fixture-unreturned' } }
+  ];
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    const post = catalog.resolve('reddit.get_post', origin);
+    const thread = catalog.resolve('reddit.get_comment_thread', origin);
+    for (const [entry, args, query] of [
+      [post, ids, 'limit=50&depth=3'],
+      [post, { ...ids, comment_depth: 0, comment_limit: 0, sort: 'top' }, 'limit=0&depth=0&sort=top'],
+      [thread, { ...ids, comment_id: 't1_comment' }, 'comment=comment&depth=9&limit=100'],
+      [thread, { ...ids, comment_id: 't1_comment', depth: 0, limit: 0 }, 'comment=comment&depth=9&limit=0']
+    ]) {
+      const { recipe, legacyHandler } = entry;
+      const compiled = await compileRedditReadCandidate(recipe.id, legacyHandler.handler);
+      assert.deepEqual(compiled.recipe, recipe);
+      const read = await replayPair(recipe, legacyHandler.handler, args, payload, origin, { invoke });
+      assert.equal(read.request.url, origin + '/r/fixture/comments/post.json?' + query);
+      assert.equal(read.migrated.tier, 'T1b');
+      assert.ok(!JSON.stringify(read.migrated).includes('fixture-unreturned'));
+      assert.equal(read.migrated.data.comments?.[1]?.id ?? read.migrated.data.replies?.[0]?.id, 'reply');
+    }
+    const consent = await FsbConsentGate.evaluate({ slug: post.recipe.id, origin, entry: post });
+    assert.equal(consent.method, 'GET');
+    assert.equal(consent.sideEffectClass, 'read');
+    const malformed = await replayPair(thread.recipe, thread.legacyHandler.handler,
+      { ...ids, comment_id: 'missing' }, payload, origin, { invoke });
+    assert.equal(malformed.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    const denied = await replayPair(post.recipe, post.legacyHandler.handler, ids, { error: 'forbidden' },
+      origin, { invoke, status: 403 });
+    assert.equal(denied.migrated.success, false);
+    assert.equal(denied.migrated.data, undefined);
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    assert.equal(interpretRecipe(post.recipe, ids, { ...opts, tabOrigin: 'https://elsewhere.example' }).code,
+      'RECIPE_ORIGIN_MISMATCH');
+    assert.equal(interpretRecipe(post.recipe, { ...ids, subreddit: '..' }, opts).code, 'RECIPE_SCHEMA_INVALID');
+    assert.equal(interpretRecipe({ ...post.recipe, endpoint: '/api/vote' }, ids, opts).code, 'RECIPE_SCHEMA_INVALID');
+    globalThis.chrome = {
+      tabs: { get: async () => ({ url: 'https://elsewhere.example/' }) },
+      scripting: { executeScript: async () => assert.fail('Unexpected request after tab navigation') }
+    };
+    const bound = interpretRecipe(post.recipe, ids, opts);
+    assert.equal((await executeBoundSpec(bound.spec, 1)).code, 'RECIPE_ORIGIN_MISMATCH');
+  } finally {
+    if (savedIndex === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = savedIndex;
+    if (savedChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = savedChrome;
+  }
+});
+
+test('packaged Reddit post and user listings preserve request scope and page-two cursors', async () => {
+  const { compileRedditReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const savedIndex = globalThis.FsbRecipeIndex;
+  const origin = 'https://www.reddit.com';
+  const firstPayload = { data: { children: [{ kind: 't3', data: { id: 'first', title: 'Fixture one',
+    url: 'https://example.test/', selftext: 'Fixture body', internal: 'fixture-unreturned' } }],
+    after: 't3_fixture+2/=', modhash: 'fixture-unreturned' } };
+  const secondPayload = { data: { children: [{ kind: 't3', data: { id: 'second', title: 'Fixture two' } }], after: null } };
+  const cases = [
+    {
+      id: 'reddit.list_posts', args: { t: 'hour' }, path: '/hot.json?limit=25',
+      scoped: { subreddit: '/R/fixture  ', sort: 'top', t: 'week', include_body: true },
+      next: '/r/fixture/top.json?limit=25&t=week&after=t3_fixture%2B2%2F%3D', key: 'posts'
+    },
+    {
+      id: 'reddit.list_user_content', args: { username: '/U/fixture  ', where: 'overview' },
+      path: '/user/fixture/overview.json?limit=25',
+      scoped: { username: '/U/fixture  ', where: 'submitted', sort: 'new', include_body: true },
+      next: '/user/fixture/submitted.json?limit=25&sort=new&after=t3_fixture%2B2%2F%3D', key: 'items'
+    },
+    {
+      id: 'reddit.search_posts', args: { query: "foo's & /bar" }, path: "/search.json?q=foo's%20%26%20%2Fbar&limit=25&restrict_sr=false",
+      scoped: { query: "foo's & /bar", subreddit: '/R/fixture  ', sort: 'new', t: 'month', include_body: true },
+      next: "/r/fixture/search.json?q=foo's%20%26%20%2Fbar&limit=25&restrict_sr=true&sort=new&t=month&after=t3_fixture%2B2%2F%3D",
+      key: 'posts'
+    }
+  ];
+  try {
+    catalog.seedHeadHandlers();
+    const packaged = require('../extension/catalog/recipe-index.generated.js');
+    globalThis.FsbRecipeIndex = packaged;
+    const handlers = ['reddit.get_post', 'reddit.get_comment_thread'].map(slug =>
+      [slug, catalog.resolve(slug, origin).legacyHandler.handler]);
+    for (const row of cases) {
+      const { recipe, legacyHandler, tier } = catalog.resolve(row.id, origin);
+      assert.equal(tier, 'T1b');
+      assert.ok(legacyHandler);
+      const handler = legacyHandler.handler;
+      handlers.push([row.id, handler]);
+      const compiled = await compileRedditReadCandidate(row.id, handler);
+      assert.deepEqual(compiled.recipe, recipe);
+      const defaults = await replayPair(recipe, handler, row.args, firstPayload, origin, { invoke });
+      assert.equal(new URL(defaults.request.url).href, new URL(row.path, origin).href);
+      assert.equal(defaults.migrated.data[row.key][0].selftext, null);
+      const first = await replayPair(recipe, handler, { ...row.scoped, after: '' }, firstPayload, origin, { invoke });
+      assert.equal(new URL(first.request.url).href, new URL(row.next.split('&after=')[0], origin).href);
+      assert.equal(first.migrated.data[row.key][0].selftext, 'Fixture body');
+      assert.equal(first.migrated.data.after, 't3_fixture+2/=');
+      assert.ok(!JSON.stringify(first.migrated).includes('fixture-unreturned'));
+      const next = await replayPair(recipe, handler, { ...row.scoped, after: first.migrated.data.after },
+        secondPayload, origin, { invoke });
+      assert.equal(new URL(next.request.url).href, new URL(row.next, origin).href);
+      assert.equal(next.migrated.data[row.key][0].id, 'second');
+      assert.equal(next.migrated.data.after, null);
+      assert.equal(next.migrated.tier, 'T1b');
+      const malformed = await replayPair(recipe, handler, row.args,
+        { ...firstPayload, errors: ['fixture error'] }, origin, { invoke });
+      assert.equal(malformed.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    }
+    globalThis.FsbRecipeIndex = { ...packaged, migration: {
+      ...packaged.migration, cohorts: packaged.migration.cohorts.map(cohort =>
+        cohort.id === 'reddit-reads' ? { ...cohort, enabled: false } : cohort)
+    } };
+    for (const [slug, handler] of handlers) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1a', slug);
+      assert.equal(entry.handler, handler, slug);
+    }
+  } finally {
+    if (savedIndex === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = savedIndex;
   }
 });
 

@@ -492,6 +492,70 @@
     return null;
   }
 
+  function confluenceEndpoint(recipe, args, request) {
+    if (recipe.origin !== 'https://example.atlassian.net' || recipe.tenantFamily !== 'atlassian.net'
+        || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+        || Object.keys(request).some(function(key) { return !['confluenceRoute', 'query', 'header'].includes(key); })) {
+      throw new Error('invalid-confluence-route');
+    }
+    var endpoint = recipe.endpoint;
+    switch (recipe.id) {
+      case 'confluence.get_page':
+        if (endpoint === '/wiki/api/v2/pages/{{page_id}}') { return endpoint; }
+        break;
+      case 'confluence.get_user_profile':
+        if (endpoint === '/wiki/rest/api/user/current') {
+          return args.account_id ? '/wiki/rest/api/user' : endpoint;
+        }
+        break;
+      case 'confluence.list_comment_replies':
+        if (endpoint === '/wiki/api/v2/footer-comments/{{comment_id}}/children') {
+          return args.comment_type === 'inline' ? '/wiki/api/v2/inline-comments/{{comment_id}}/children' : endpoint;
+        }
+        break;
+      case 'confluence.list_pages':
+        if (endpoint === '/wiki/api/v2/pages') {
+          return args.space_id ? '/wiki/api/v2/spaces/{{space_id}}/pages' : endpoint;
+        }
+        break;
+    }
+    throw new Error('invalid-confluence-route');
+  }
+
+  function bindReviewedJsonRead(recipe, args, authMod, opts) {
+    var kind = recipe.responseDecoder;
+    var airtable = kind === 'airtable-json';
+    var origin = airtable ? 'https://airtable.com' : 'https://www.reddit.com';
+    if (opts.tabOrigin !== origin) { return createRecipeError('RECIPE_ORIGIN_MISMATCH'); }
+    var handlers = airtable ? global.FsbHandlerAirtable : global.FsbHandlerReddit;
+    var handler = handlers && owns(handlers, recipe.id) && handlers[recipe.id];
+    var contract = handler && handler.responseContract;
+    var request = recipe.request || {};
+    var headers = request.header || {};
+    if (!contract || contract.kind !== kind || handler.sideEffectClass !== 'read'
+        || recipe.endpoint !== contract.endpoint || recipe.origin !== origin
+        || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+        || recipe.tenantFamily || recipe.sessionContext || recipe.dashboardRead || recipe.pageRead
+        || Object.keys(request).length !== 1 || Object.keys(headers).length !== 1 || headers.Accept !== 'application/json') {
+      throw new Error('invalid-reviewed-json-read');
+    }
+    var bound = contract.bind(args);
+    if (bound.url.length > 16384) { throw new Error('request-url-size'); }
+    var spec = {
+      schemaVersion: 3,
+      url: bound.url,
+      method: 'GET',
+      origin: origin,
+      authStrategy: 'same-origin-cookie',
+      headers: bound.headers,
+      body: null,
+      reviewedDecoder: { kind: kind, id: recipe.id, args: args }
+    };
+    if (recipe.maxBytes !== undefined) { spec.maxBytes = recipe.maxBytes; }
+    if (recipe.timeoutMs !== undefined) { spec.timeoutMs = recipe.timeoutMs; }
+    return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, spec, recipe) };
+  }
+
   function bindV3Request(recipe, args, authMod, opts) {
     var origin = recipe.origin;
     if (recipe.tenantFamily === 'atlassian.net') {
@@ -542,6 +606,9 @@
           reviewedDecoder: { kind: 'dominos-graphql', id: recipe.id, args: args }
         };
         return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, bound, recipe) };
+      }
+      if (recipe.responseDecoder === 'airtable-json' || recipe.responseDecoder === 'reddit-json') {
+        return bindReviewedJsonRead(recipe, args, authMod, opts);
       }
       if (recipe.dashboardRead) {
         var dashboard = {
@@ -741,9 +808,10 @@
           || recipe.method !== 'GET' || !/^\/api\/v2\/(?:project|insights)\/\{\{project_slug\}\}(?:\/|$)/.test(recipe.endpoint))) {
         throw new Error('invalid-circleci-project-endpoint');
       }
+      var endpoint = request.confluenceRoute ? confluenceEndpoint(recipe, args, request) : recipe.endpoint;
       var budget = v3Budget();
-      var pathLength = recipe.endpoint.length;
-      var path = recipe.endpoint.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, function(match, name) {
+      var pathLength = endpoint.length;
+      var path = endpoint.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, function(match, name) {
         if (recipe.sessionContext && name === 'context_id') { return contextId || '0'; }
         if (!owns(args, name) || (typeof args[name] !== 'string' && typeof args[name] !== 'number')) {
           throw new Error('invalid-endpoint-param');
@@ -794,6 +862,9 @@
               slug: recipe.id, reason: 'facebook-invalid-args', fellBackToDom: true
             });
           }
+        }
+        if (request.confluenceRoute && recipe.id === 'confluence.get_page' && name === 'body-format' && !args.include_body) {
+          continue;
         }
         if (value === '' && request.omitEmptyQuery && request.omitEmptyQuery.includes(name)) { continue; }
         if (request.repeatQuery && request.repeatQuery.includes(name)) {

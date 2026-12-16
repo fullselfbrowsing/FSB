@@ -2,6 +2,17 @@
   "schemaVersion": 1,
   "cohorts": [
     {
+      "id": "airtable-reads",
+      "enabled": true,
+      "operations": [
+        "airtable.get_base_schema",
+        "airtable.get_field_choices",
+        "airtable.get_record",
+        "airtable.get_record_activity",
+        "airtable.list_records"
+      ]
+    },
+    {
       "id": "amazon-product-read",
       "enabled": true,
       "operations": [
@@ -181,12 +192,17 @@
       "id": "confluence-reads",
       "enabled": true,
       "operations": [
+        "confluence.get_page",
+        "confluence.get_page_children",
         "confluence.get_space",
+        "confluence.get_user_profile",
+        "confluence.list_comment_replies",
         "confluence.list_comments",
         "confluence.list_inline_comments",
         "confluence.list_labels",
         "confluence.list_page_attachments",
         "confluence.list_page_versions",
+        "confluence.list_pages",
         "confluence.list_spaces",
         "confluence.search"
       ]
@@ -245,6 +261,7 @@
         "jira.list_boards",
         "jira.list_comments",
         "jira.list_issue_types",
+        "jira.list_priorities",
         "jira.list_projects",
         "jira.list_sprints",
         "jira.search_users"
@@ -563,13 +580,18 @@
       "id": "reddit-reads",
       "enabled": true,
       "operations": [
+        "reddit.get_comment_thread",
         "reddit.get_me",
+        "reddit.get_post",
         "reddit.get_subreddit",
         "reddit.get_user",
         "reddit.list_flairs",
         "reddit.list_popular_subreddits",
+        "reddit.list_posts",
         "reddit.list_subscriptions",
+        "reddit.list_user_content",
         "reddit.read_inbox",
+        "reddit.search_posts",
         "reddit.search_subreddits"
       ]
     },

@@ -1,6 +1,11 @@
 {
   "schemaVersion": 1,
   "sources": {
+    "airtable-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/airtable.js",
+      "note": "Exact private GET routes and header and response contracts are reviewed against OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/airtable/src/airtable-api.ts and src/tools/{get-base-schema,get-field-choices,get-record,get-record-activity,list-records}.ts. The GET transport uses Airtable-origin HttpOnly cookies with no CSRF field, and the operation passes only its selected base ID as the application header. The public token API is separate: https://airtable.com/developers/web/api/authentication."
+    },
     "amazon-product-page": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/amazon.js",
@@ -35,6 +40,13 @@
       "url": "https://dac-static.atlassian.com/cloud/jira/platform/swagger-v3.v3.json",
       "sha256": "17aa48d8e5bbefc359661040db7c014b34e9458dd88ead9a3b021797e9d18548",
       "reviewedSnapshot": "fetched 2026-12-01"
+    },
+    "jira-priorities": {
+      "kind": "openapi",
+      "url": "https://dac-static.atlassian.com/cloud/jira/platform/swagger-v3.v3.json?_v=1.8516.190",
+      "sha256": "09cff0efe8b44e80846a02614665c0f309da794111d99a2a9f604531c1bec407",
+      "reviewedSnapshot": "fetched 2026-12-16",
+      "note": "Atlassian documents GET /rest/api/3/priority as deprecated with an unpaginated Priority array. The paginated replacement returns a PageBeanPriority and documents different OAuth scopes. The recipe preserves the current Jira handler's GET and raw array. See https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-priorities/#api-rest-api-3-priority-get."
     },
     "netlify": {
       "kind": "openapi",
@@ -81,11 +93,23 @@
       "sha256": "40535e2a2c01547d53d824d68299098c9073e5bf7ed98a71634706759becfa31",
       "reviewedSnapshot": "fetched 2026-12-01"
     },
+    "confluence-v2-variants": {
+      "kind": "openapi",
+      "url": "https://dac-static.atlassian.com/cloud/confluence/openapi-v2.v3.json",
+      "sha256": "3955b88ad4e11bedb3c1bbdc366ffd3d274a1f1a4937c1aa32831b13dbfe1319",
+      "reviewedSnapshot": "fetched 2026-12-16"
+    },
     "confluence-v1": {
       "kind": "openapi",
       "url": "https://dac-static.atlassian.com/cloud/confluence/swagger.v3.json",
       "sha256": "f80279e4beace901a20174044ff3dc1cf047ea9486c3dd6eff57e33e4161bf12",
       "reviewedSnapshot": "fetched 2026-12-01"
+    },
+    "confluence-v1-variants": {
+      "kind": "openapi",
+      "url": "https://dac-static.atlassian.com/cloud/confluence/swagger.v3.json",
+      "sha256": "ace450fe400ca3939e8d72d250f59a13f6021b77a492ba575b472c2068c61aa5",
+      "reviewedSnapshot": "fetched 2026-12-16"
     },
     "datadog-v1": {
       "kind": "openapi",
@@ -207,6 +231,11 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/reddit.js",
       "note": "The documented Reddit listing paths and cursor inputs are at https://www.reddit.com/dev/api. The existing same-origin browser transport uses .json on www.reddit.com and is pinned by the handler and fixtures."
+    },
+    "reddit-thread-and-listing": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/reddit.js",
+      "note": "Reviewed OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, plugins/reddit/src/reddit-api.ts and src/tools/{get-post,get-comment-thread,list-posts,list-user-content,search-posts}.ts. These tools use cookie-authenticated GETs to www.reddit.com .json paths. The handler preserves the FSB parameters, projections and listing cursors. https://www.reddit.com/dev/api/ documents comments, listing and search path families and pagination."
     },
     "npm-web": {
       "kind": "reviewed-handler",
@@ -496,6 +525,61 @@
       "emptyAsMissing": [
         "after"
       ]
+    },
+    "airtable.get_base_schema": {
+      "origin": "https://airtable.com",
+      "method": "GET",
+      "endpoint": "/v0.3/application/{{base_id}}/read",
+      "source": "airtable-web",
+      "queryKeys": [
+        "stringifiedObjectParams",
+        "requestId"
+      ],
+      "responseDecoder": "airtable-json"
+    },
+    "airtable.get_field_choices": {
+      "origin": "https://airtable.com",
+      "method": "GET",
+      "endpoint": "/v0.3/application/{{base_id}}/read",
+      "source": "airtable-web",
+      "queryKeys": [
+        "stringifiedObjectParams",
+        "requestId"
+      ],
+      "responseDecoder": "airtable-json"
+    },
+    "airtable.get_record": {
+      "origin": "https://airtable.com",
+      "method": "GET",
+      "endpoint": "/v0.3/application/{{base_id}}/read",
+      "source": "airtable-web",
+      "queryKeys": [
+        "stringifiedObjectParams",
+        "requestId"
+      ],
+      "responseDecoder": "airtable-json"
+    },
+    "airtable.get_record_activity": {
+      "origin": "https://airtable.com",
+      "method": "GET",
+      "endpoint": "/v0.3/row/{{record_id}}/readRowActivitiesAndComments",
+      "source": "airtable-web",
+      "queryKeys": [
+        "stringifiedObjectParams",
+        "requestId"
+      ],
+      "responseDecoder": "airtable-json"
+    },
+    "airtable.list_records": {
+      "origin": "https://airtable.com",
+      "method": "GET",
+      "endpoint": "/v0.3/application/{{base_id}}/read",
+      "source": "airtable-web",
+      "queryKeys": [
+        "stringifiedObjectParams",
+        "requestId"
+      ],
+      "responseDecoder": "airtable-json"
     },
     "airbnb.get_listing_from_page": {
       "origin": "https://www.airbnb.com",
@@ -2305,6 +2389,41 @@
         "action": "list_org_users"
       }
     },
+    "confluence.get_page": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/wiki/api/v2/pages/{{page_id}}",
+      "source": "confluence-v2-variants",
+      "specPaths": [
+        "/pages/{id}"
+      ],
+      "queryKeys": [
+        "body-format"
+      ],
+      "requiredQuery": [
+        "body-format"
+      ],
+      "fixedQuery": {
+        "body-format": "storage"
+      },
+      "tenantFamily": "atlassian.net",
+      "confluenceRoute": true
+    },
+    "confluence.get_page_children": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/wiki/api/v2/pages/{{page_id}}/children",
+      "source": "confluence-v2-variants",
+      "specPaths": [
+        "/pages/{id}/children"
+      ],
+      "queryKeys": [
+        "cursor",
+        "limit"
+      ],
+      "tenantFamily": "atlassian.net",
+      "note": "Atlassian still documents the deprecated page-only GET and its cursor response. The direct-children replacement mixes content types without a server-side type filter, so it changes page-only pagination. See https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-children/ and https://jira.atlassian.com/browse/CONFCLOUD-85566."
+    },
     "confluence.get_space": {
       "origin": "https://example.atlassian.net",
       "method": "GET",
@@ -2323,6 +2442,54 @@
         "include-role-assignments"
       ],
       "tenantFamily": "atlassian.net"
+    },
+    "confluence.get_user_profile": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/wiki/rest/api/user/current",
+      "source": "confluence-v1-variants",
+      "specPaths": [
+        "/wiki/rest/api/user/current",
+        "/wiki/rest/api/user"
+      ],
+      "queryKeys": [
+        "accountId"
+      ],
+      "requiredQuery": [
+        "accountId"
+      ],
+      "fixedQuery": {
+        "accountId": "{{account_id?}}"
+      },
+      "tenantFamily": "atlassian.net",
+      "confluenceRoute": true
+    },
+    "confluence.list_comment_replies": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/wiki/api/v2/footer-comments/{{comment_id}}/children",
+      "source": "confluence-v2-variants",
+      "specPaths": [
+        "/footer-comments/{id}/children",
+        "/inline-comments/{id}/children"
+      ],
+      "queryKeys": [
+        "body-format",
+        "cursor",
+        "limit"
+      ],
+      "requiredQuery": [
+        "body-format",
+        "cursor",
+        "limit"
+      ],
+      "fixedQuery": {
+        "limit": "{{limit}}",
+        "cursor": "{{cursor?}}",
+        "body-format": "{{body_format}}"
+      },
+      "tenantFamily": "atlassian.net",
+      "confluenceRoute": true
     },
     "confluence.list_comments": {
       "origin": "https://example.atlassian.net",
@@ -2408,6 +2575,33 @@
         "sort"
       ],
       "tenantFamily": "atlassian.net"
+    },
+    "confluence.list_pages": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/wiki/api/v2/pages",
+      "source": "confluence-v2-variants",
+      "specPaths": [
+        "/pages",
+        "/spaces/{id}/pages"
+      ],
+      "queryKeys": [
+        "cursor",
+        "limit",
+        "sort"
+      ],
+      "requiredQuery": [
+        "cursor",
+        "limit",
+        "sort"
+      ],
+      "fixedQuery": {
+        "limit": "{{limit}}",
+        "sort": "{{sort?}}",
+        "cursor": "{{cursor?}}"
+      },
+      "tenantFamily": "atlassian.net",
+      "confluenceRoute": true
     },
     "confluence.list_spaces": {
       "origin": "https://example.atlassian.net",
@@ -4369,6 +4563,17 @@
       "source": "jira",
       "specPaths": [
         "/rest/api/3/issuetype"
+      ],
+      "queryKeys": [],
+      "tenantFamily": "atlassian.net"
+    },
+    "jira.list_priorities": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/rest/api/3/priority",
+      "source": "jira-priorities",
+      "specPaths": [
+        "/rest/api/3/priority"
       ],
       "queryKeys": [],
       "tenantFamily": "atlassian.net"
@@ -6878,12 +7083,36 @@
       ],
       "sessionContext": "posthog-project"
     },
+    "reddit.get_comment_thread": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/r/{{subreddit}}/comments/{{post_id}}.json",
+      "source": "reddit-thread-and-listing",
+      "queryKeys": [
+        "comment",
+        "depth",
+        "limit"
+      ],
+      "responseDecoder": "reddit-json"
+    },
     "reddit.get_me": {
       "origin": "https://www.reddit.com",
       "method": "GET",
       "endpoint": "/user/me/about.json",
       "source": "reddit-session",
       "queryKeys": []
+    },
+    "reddit.get_post": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/r/{{subreddit}}/comments/{{post_id}}.json",
+      "source": "reddit-thread-and-listing",
+      "queryKeys": [
+        "limit",
+        "depth",
+        "sort"
+      ],
+      "responseDecoder": "reddit-json"
     },
     "reddit.get_subreddit": {
       "origin": "https://www.reddit.com",
@@ -6926,6 +7155,27 @@
         ]
       }
     },
+    "reddit.list_posts": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/{{sort}}.json",
+      "source": "reddit-thread-and-listing",
+      "queryKeys": [
+        "limit",
+        "t",
+        "after"
+      ],
+      "responseDecoder": "reddit-json",
+      "pathEnums": {
+        "sort": [
+          "hot",
+          "new",
+          "top",
+          "rising",
+          "controversial"
+        ]
+      }
+    },
     "reddit.list_subscriptions": {
       "origin": "https://www.reddit.com",
       "method": "GET",
@@ -6936,6 +7186,31 @@
         "limit"
       ]
     },
+    "reddit.list_user_content": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/user/{{username}}/{{where}}.json",
+      "source": "reddit-thread-and-listing",
+      "queryKeys": [
+        "limit",
+        "sort",
+        "t",
+        "after"
+      ],
+      "responseDecoder": "reddit-json",
+      "pathEnums": {
+        "where": [
+          "overview",
+          "submitted",
+          "comments",
+          "saved",
+          "upvoted",
+          "downvoted",
+          "hidden",
+          "gilded"
+        ]
+      }
+    },
     "reddit.read_inbox": {
       "origin": "https://www.reddit.com",
       "method": "GET",
@@ -6945,6 +7220,21 @@
         "after",
         "limit"
       ]
+    },
+    "reddit.search_posts": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/search.json",
+      "source": "reddit-thread-and-listing",
+      "queryKeys": [
+        "q",
+        "limit",
+        "restrict_sr",
+        "sort",
+        "t",
+        "after"
+      ],
+      "responseDecoder": "reddit-json"
     },
     "reddit.search_subreddits": {
       "origin": "https://www.reddit.com",

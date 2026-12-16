@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 3,
+  "id": "confluence.get_user_profile",
+  "origin": "https://example.atlassian.net",
+  "endpoint": "/wiki/rest/api/user/current",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "account_id": {
+        "type": "string",
+        "description": "Atlassian account ID; omit for the current user"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "confluenceRoute": true,
+    "query": {
+      "accountId": "{{account_id?}}"
+    },
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "@",
+  "tenantFamily": "atlassian.net",
+  "responseShape": "type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && (contains(keys(@), 'accountId') || contains(keys(@), 'displayName') || contains(keys(@), 'publicName'))",
+  "emptyAsMissing": [
+    "account_id"
+  ]
+}

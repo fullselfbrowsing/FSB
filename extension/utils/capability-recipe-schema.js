@@ -236,6 +236,7 @@
             additionalProperties: { type: ['string', 'number', 'boolean'], maxLength: 8192 }
           },
           omitEmptyQuery: { type: 'array', items: parameterName, uniqueItems: true, minItems: 1, maxItems: 32 },
+          confluenceRoute: { const: true },
           npmPackageName: { const: 'name' },
           redditPath: { enum: ['subreddit', 'username'] },
           circleciProjectSlug: { const: true },
@@ -300,7 +301,7 @@
       },
       extract: projection,
       responseDecoder: { enum: [
-        'dominos-graphql', 'facebook-marketplace-html', 'hackernews-html', 'lucid-role', 'mongodb-current-user', 'pinterest-resource', 'redfin-stingray', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra', 'storefront-get'
+        'airtable-json', 'dominos-graphql', 'facebook-marketplace-html', 'hackernews-html', 'lucid-role', 'mongodb-current-user', 'pinterest-resource', 'redfin-stingray', 'reddit-json', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra', 'storefront-get'
       ] },
       responseShape: projection,
       expectedShape: projection,

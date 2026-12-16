@@ -316,10 +316,80 @@ function addDefault(params, name, value) {
   property.default = sample;
 }
 
+async function compileAirtableRead(slug, handler) {
+  const origin = 'https://airtable.com';
+  const contract = handler.responseContract;
+  if (handler.origin !== origin || !slug.startsWith('airtable.') || contract?.kind !== 'airtable-json') {
+    reject('unsupported-airtable-contract');
+  }
+  const recipe = {
+    schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET', authStrategy: 'same-origin-cookie',
+    params: structuredClone(handler.params),
+    request: { header: { Accept: 'application/json' } }, responseDecoder: contract.kind
+  };
+  const prefixes = { base_id: 'app', table_id: 'tbl', record_id: 'rec', field_id: 'fld' };
+  for (const variant of [1, 2]) {
+    const args = Object.fromEntries(Object.keys(recipe.params.properties).map(key => [key, prefixes[key] + 'Fixture' + variant]));
+    const legacy = await probeRequest(handler, args, origin);
+    const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+    if (!bound.success || !legacy || legacy.origin !== origin || legacy.method !== 'GET'
+        || legacy.authStrategy !== recipe.authStrategy || legacy.body != null || legacy.followRedirects
+        || legacy.csrfSource || legacy.authSource || legacy._authNeed || Object.keys(legacy.query || {}).length
+        || !isDeepStrictEqual(legacy.headers, bound.spec.headers)) {
+      reject('airtable-request-parity');
+    }
+    const before = new URL(legacy.url);
+    const after = new URL(bound.spec.url);
+    for (const url of [before, after]) {
+      if (!/^req[a-z0-9]{0,8}$/.test(url.searchParams.get('requestId') || '')) reject('airtable-request-id');
+      url.searchParams.delete('requestId');
+    }
+    if (before.href !== after.href) reject('airtable-request-parity');
+  }
+  return { slug, status: 'candidate', recipe };
+}
+
+async function compileConfluenceRoute(slug, handler, options) {
+  const { endpoint, query, defaults = {} } = options.confluenceRoute;
+  const origin = 'https://example.atlassian.net';
+  const params = structuredClone(handler.params);
+  for (const [name, value] of Object.entries(defaults)) {
+    addDefault(params, name, String(value));
+  }
+  const recipe = {
+    schemaVersion: 3,
+    id: slug,
+    origin,
+    endpoint,
+    method: 'GET',
+    authStrategy: 'same-origin-cookie',
+    params,
+    request: {
+      confluenceRoute: true,
+      query,
+      header: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+    },
+    extract: '@',
+    tenantFamily: 'atlassian.net',
+    responseShape: options.responseShape
+  };
+  if (options.emptyAsMissing) recipe.emptyAsMissing = options.emptyAsMissing;
+  for (const sample of sampleReadArguments(handler.params, options)) {
+    const request = await capture(handler, sample, origin, {});
+    const bound = interpretRecipe(recipe, sample, { trustedProvenance: 'bundled', tabOrigin: origin });
+    if (!bound.success) reject('invalid-confluence-recipe');
+    if (bound.spec.url !== request.url.href || bound.spec.authStrategy !== request.auth
+        || !isDeepStrictEqual(bound.spec.headers, request.headers)) reject('request-parity');
+  }
+  return { slug, status: 'candidate', recipe };
+}
+
 export async function compileReadCandidate(slug, handler, options = {}) {
   try {
     if (handler.sideEffectClass !== 'read') reject('operation-is-not-a-read');
     if (handler.executionAvailable === false) reject('handler-unavailable');
+    if (options.airtableRead) return await compileAirtableRead(slug, handler);
+    if (options.confluenceRoute) return await compileConfluenceRoute(slug, handler, options);
     const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination,
       emptyAsMissing, npmPackageName, circleciProjectSlug, redditPath, omitEmptyQuery, csrf, publicAppView, repeatQuery,
       sessionContext, lucidHost, responseDecoder, dashboardRead, storageRead, requiredEither } = options;
@@ -709,6 +779,59 @@ export async function compileLinearReadCandidate(slug, handler) {
       visited.add(operationName);
     }
     if (visited.size !== contract.documents.length) reject('linear-query-coverage');
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
+}
+
+export async function compileRedditReadCandidate(slug, handler) {
+  try {
+    const contract = handler.responseContract;
+    const { contracts } = require('../catalog/recipe-vendor-contracts.json');
+    const vendorContract = Object.hasOwn(contracts, slug) ? contracts[slug] : null;
+    const origin = 'https://www.reddit.com';
+    if (!slug.startsWith('reddit.') || handler.origin !== origin || handler.sideEffectClass !== 'read'
+        || handler.executionAvailable === false || contract?.kind !== 'reddit-json') {
+      reject('unsupported-reddit-read-contract');
+    }
+    const params = structuredClone(handler.params);
+    const emptyAsMissing = ['subreddit', 'after'].filter(name =>
+      params.properties[name] && !(params.required || []).includes(name));
+    const recipe = {
+      schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET',
+      authStrategy: 'same-origin-cookie', params,
+      request: { header: { Accept: 'application/json' } }, responseDecoder: 'reddit-json',
+      ...(emptyAsMissing.length ? { emptyAsMissing } : {})
+    };
+    const samples = sampleReadArguments(params, { emptyAsMissing }).map(args => {
+      for (const name of ['subreddit', 'username', 'post_id', 'comment_id']) {
+        if (args[name]) args[name] = args[name].replaceAll('/', '-');
+      }
+      return args;
+    });
+    const seenQueryKeys = new Set();
+    const [full] = samples;
+    for (const name of ['sort', 'where']) {
+      for (const value of params.properties[name]?.enum || []) {
+        samples.push({ ...full, [name]: value });
+      }
+    }
+    if (params.properties.query) samples.push({ ...full, query: "fixture's & /phrase" });
+    for (const args of samples) {
+      const legacy = await probeRequest(handler, args, origin);
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      if (!bound.success || bound.spec.url !== legacy?.url || legacy.origin !== origin
+          || legacy.method !== 'GET' || legacy.authStrategy !== recipe.authStrategy || legacy.body != null
+          || legacy.followRedirects || legacy.csrfSource || legacy.authSource
+          || Object.keys(legacy.query || {}).length || !isDeepStrictEqual(legacy.headers, bound.spec.headers)) {
+        reject('reddit-request-parity');
+      }
+      for (const key of new URL(bound.spec.url).searchParams.keys()) seenQueryKeys.add(key);
+    }
+    if (!vendorContract || !isDeepStrictEqual(seenQueryKeys, new Set(vendorContract.queryKeys))) {
+      reject('reddit-query-contract');
+    }
     return { slug, status: 'candidate', recipe };
   } catch (error) {
     return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };

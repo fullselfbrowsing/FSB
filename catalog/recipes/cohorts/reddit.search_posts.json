@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 3,
+  "id": "reddit.search_posts",
+  "origin": "https://www.reddit.com",
+  "endpoint": "/search.json",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search query string"
+      },
+      "subreddit": {
+        "type": "string",
+        "description": "Restrict search to this subreddit"
+      },
+      "sort": {
+        "type": "string",
+        "enum": [
+          "relevance",
+          "hot",
+          "top",
+          "new",
+          "comments"
+        ],
+        "description": "Sort order"
+      },
+      "t": {
+        "type": "string",
+        "enum": [
+          "hour",
+          "day",
+          "week",
+          "month",
+          "year",
+          "all"
+        ],
+        "description": "Time period filter"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Number of results"
+      },
+      "after": {
+        "type": "string",
+        "description": "Pagination cursor"
+      },
+      "include_body": {
+        "type": "boolean",
+        "description": "Include post body and external URL"
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "responseDecoder": "reddit-json",
+  "emptyAsMissing": [
+    "subreddit",
+    "after"
+  ]
+}

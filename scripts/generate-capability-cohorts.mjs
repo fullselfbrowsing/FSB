@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import {
-  compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate, compileStorefrontReadCandidate
+  compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileRedditReadCandidate, compileStarbucksOrchestraCandidate, compileStorefrontReadCandidate
 } from './capability-recipe-compile.mjs';
 
 const require = createRequire(import.meta.url);
@@ -477,17 +477,51 @@ const groups = {
     list_boards: arrayField(jiraObject, 'values'),
     list_comments: arrayField(jiraObject, 'comments'),
     list_issue_types: list,
+    list_priorities: list,
     list_projects: arrayField(jiraObject, 'values'),
     list_sprints: arrayField(jiraObject, 'values'),
     search_users: list
   },
   confluence: {
+    get_page: {
+      ...objectWith(confluenceObject, ['id', 'title', 'spaceId']),
+      confluenceRoute: { endpoint: '/wiki/api/v2/pages/{{page_id}}', query: { 'body-format': 'storage' } }
+    },
+    get_page_children: {
+      responseShape: confluenceResults.predicate,
+      payloads: [{ results: [{ id: '315', title: 'Child page', spaceId: '42', childPosition: 1 }] }, { results: [] }],
+      invalidPayload: { error: { message: 'Fixture error' } },
+      emptyAsMissing: ['cursor']
+    },
     get_space: objectWith(confluenceObject, ['id', 'key', 'name']),
+    get_user_profile: {
+      ...objectWith(confluenceObject, ['accountId', 'displayName', 'publicName'], { accountId: 'fixture-user' }),
+      emptyAsMissing: ['account_id'],
+      confluenceRoute: { endpoint: '/wiki/rest/api/user/current', query: { accountId: '{{account_id?}}' } }
+    },
+    list_comment_replies: {
+      ...confluenceResults,
+      emptyAsMissing: ['cursor', 'body_format'],
+      confluenceRoute: {
+        endpoint: '/wiki/api/v2/footer-comments/{{comment_id}}/children',
+        query: { limit: '{{limit}}', cursor: '{{cursor?}}', 'body-format': '{{body_format}}' },
+        defaults: { limit: 25, body_format: 'storage' }
+      }
+    },
     list_comments: confluenceResults,
     list_inline_comments: confluenceResults,
     list_labels: confluenceResults,
     list_page_attachments: confluenceResults,
     list_page_versions: confluenceResults,
+    list_pages: {
+      ...confluenceResults,
+      emptyAsMissing: ['space_id', 'sort', 'cursor'],
+      confluenceRoute: {
+        endpoint: '/wiki/api/v2/pages',
+        query: { limit: '{{limit}}', sort: '{{sort?}}', cursor: '{{cursor?}}' },
+        defaults: { limit: 25 }
+      }
+    },
     list_spaces: confluenceResults,
     search: confluenceResults
   },
@@ -724,14 +758,15 @@ export function cohortCases() {
         slug,
         handler: handlers[slug],
         payloads: contract.payloads,
-        invalidPayload: contract.invalidPayload,
+        invalidPayload: contract.invalidPayload || (contract.confluenceRoute ? { error: { message: 'Fixture error' } } : undefined),
         options: {
-          expectedShape: contract.predicate ? '(' + contract.predicate + ') || `null`' : undefined,
-          responseShape: contract.responseShape,
+          expectedShape: contract.predicate && !contract.confluenceRoute ? '(' + contract.predicate + ') || `null`' : undefined,
+          responseShape: contract.responseShape || (contract.confluenceRoute ? contract.predicate : undefined),
           emptyAsMissing: app === 'bsky' && handlers[slug].params.properties.cursor ? ['cursor'] : contract.emptyAsMissing,
           npmPackageName: contract.npmPackageName,
           redditPath: contract.redditPath,
           circleciProjectSlug: contract.circleciProjectSlug,
+          confluenceRoute: contract.confluenceRoute,
           publicAppView: app === 'bsky' ? true : undefined,
           repeatQuery: contract.repeatQuery,
           sampleStringArrays: !!contract.repeatQuery,
@@ -1286,6 +1321,14 @@ export function dominosGraphqlReadCohortCases() {
     .map(([slug, handler]) => ({ slug, handler }));
 }
 
+function airtableReadCohortCases() {
+  const handlers = require('../catalog/handlers/airtable.js');
+  return ['get_base_schema', 'get_field_choices', 'get_record', 'get_record_activity', 'list_records'].map(action => {
+    const slug = 'airtable.' + action;
+    return { slug, handler: handlers[slug], options: { airtableRead: true } };
+  });
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1296,7 +1339,7 @@ function writeOrCheck(slug, recipe, write) {
 async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
   const requests = [
-    ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
+    ...cohortCases(), ...airtableReadCohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
     ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases(),
     craigslistReadCohortCase()
   ];
@@ -1313,6 +1356,8 @@ async function main(write) {
   const pageReads = pageReadCohortCases();
   const linearReads = linearReadCohortCases();
   const storefrontReads = storefrontReadCohortCases();
+  const redditReads = Object.entries(require('../catalog/handlers/reddit.js'))
+    .filter(([, handler]) => handler.responseContract?.kind === 'reddit-json');
   for (const item of requests) {
     const { slug, status, recipe, reason } = await compileReadCandidate(item.slug, item.handler, item.options);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
@@ -1353,7 +1398,12 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
-  console.log('Checked ' + (storefrontReads.length + requests.length + graphql.length + orchestra.length + htmlReads.length + pageReads.length + pinterestReads.length + linearReads.length) + ' reviewed read recipes.');
+  for (const [slug, handler] of redditReads) {
+    const result = await compileRedditReadCandidate(slug, handler);
+    if (result.status !== 'candidate') throw new Error(slug + ': ' + result.reason);
+    writeOrCheck(slug, result.recipe, write);
+  }
+  console.log('Checked ' + (storefrontReads.length + requests.length + graphql.length + orchestra.length + htmlReads.length + pageReads.length + pinterestReads.length + linearReads.length + redditReads.length) + ' reviewed read recipes.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

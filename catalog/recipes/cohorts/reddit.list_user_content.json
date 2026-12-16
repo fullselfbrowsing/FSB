@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 3,
+  "id": "reddit.list_user_content",
+  "origin": "https://www.reddit.com",
+  "endpoint": "/user/{{username}}/{{where}}.json",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Reddit username without u/ prefix"
+      },
+      "where": {
+        "type": "string",
+        "enum": [
+          "overview",
+          "submitted",
+          "comments",
+          "saved",
+          "upvoted",
+          "downvoted",
+          "hidden",
+          "gilded"
+        ],
+        "description": "Content type to list"
+      },
+      "sort": {
+        "type": "string",
+        "enum": [
+          "hot",
+          "new",
+          "top",
+          "controversial"
+        ],
+        "description": "Sort order"
+      },
+      "t": {
+        "type": "string",
+        "enum": [
+          "hour",
+          "day",
+          "week",
+          "month",
+          "year",
+          "all"
+        ],
+        "description": "Time period"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Number of results"
+      },
+      "after": {
+        "type": "string",
+        "description": "Pagination cursor"
+      },
+      "include_body": {
+        "type": "boolean",
+        "description": "Include post/comment body text"
+      }
+    },
+    "required": [
+      "username",
+      "where"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "responseDecoder": "reddit-json",
+  "emptyAsMissing": [
+    "after"
+  ]
+}
