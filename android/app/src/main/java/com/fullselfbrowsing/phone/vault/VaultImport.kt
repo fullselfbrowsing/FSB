@@ -100,17 +100,23 @@ internal class StreamGuard(
     val onDecrypted: () -> Unit = {},
     /** The most groups, and the most entries outside a history, the XML may hold; more is TOO_MANY_ITEMS. */
     val maxItems: Int = Int.MAX_VALUE,
+    /** The ciphers the guard wraps: kotpass's own, or a stand-in in tests. */
+    private val base: List<CipherProvider> = BaseCiphers.entries,
 ) {
     /** kotpass's own parser, behind the checks. */
     fun parser(): XmlContentParser = Parser()
 
     /**
      * kotpass's ciphers, each counting what its payload inflates to when the header says KDBX 4 with GZip. The
-     * header decides, not the gzip magic: a KDBX 3 payload starts with 32 random bytes that could match it.
+     * header decides, not the gzip magic: a KDBX 3 payload starts with 32 random bytes that could match it. For
+     * KDBX 3, each also checks that the payload starts with the header's StreamStartBytes, so a wrong key whose
+     * padding happens to check out (about 1 in 256 under AES-CBC, every time under ChaCha20) is bad_key, not
+     * corrupt, and the empty-password retry still runs.
      */
     fun ciphers(info: HeaderInfo): List<CipherProvider> {
         val inflate = info.versionMajor >= 4 && info.compressed
-        return BaseCiphers.entries.map { Guarded(it, inflate) }
+        val start = if (info.versionMajor < 4) info.streamStartBytes else null
+        return base.map { Guarded(it, inflate, start) }
     }
 
     private inner class Parser : XmlContentParser {
@@ -134,10 +140,18 @@ internal class StreamGuard(
             DefaultXmlContentParser.marshalContent(context, content, pretty)
     }
 
-    private inner class Guarded(private val delegate: CipherProvider, private val inflate: Boolean) :
-        CipherProvider by delegate {
+    private inner class Guarded(
+        private val delegate: CipherProvider,
+        private val inflate: Boolean,
+        private val start: ByteString?,
+    ) : CipherProvider by delegate {
         override fun decrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray {
             val plain = delegate.decrypt(key, iv, data)
+            if (start != null && !startsWithBytes(plain, start)) {
+                // Not this file's key: nothing was decrypted, and what came out is dropped.
+                plain.fill(0)
+                throw VaultUnreadable("bad_key")
+            }
             onDecrypted()
             if (inflate) requireInflatedAtMost(plain, maxInflated)
             return plain
@@ -323,6 +337,14 @@ internal class StreamGuard(
                 if (exactAt(bytes, i, text)) return i + text.length
             }
             throw VaultUnreadable(reason)
+        }
+
+        /** Whether bytes starts with prefix, compared in full whatever the first difference. */
+        private fun startsWithBytes(bytes: ByteArray, prefix: ByteString): Boolean {
+            if (bytes.size < prefix.size) return false
+            var diff = 0
+            for (i in 0 until prefix.size) diff = diff or (bytes[i].toInt() xor prefix[i].toInt())
+            return diff == 0
         }
 
         /** Whether the element name at from is name exactly: name, then white space, `/` or `>`. */

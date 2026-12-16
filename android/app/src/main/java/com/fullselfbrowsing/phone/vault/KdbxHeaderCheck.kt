@@ -1,5 +1,7 @@
 package com.fullselfbrowsing.phone.vault
 
+import okio.ByteString
+import okio.ByteString.Companion.toByteString
 import java.util.Base64
 
 /** What the KDF header says, FSB's kdfInfo. Numbers too large to read are Long.MAX_VALUE; missing ones are null. */
@@ -16,7 +18,9 @@ internal data class KdfInfo(
 /**
  * FSB's inspectHeader answer: the version, the cipher ("aes", "chacha20", "twofish" or "unknown") and the KDF.
  * compressed is the header's GZip flag, which the import's stream guard reads to bound a KDBX 4 payload's inflated
- * size before kotpass reads its inner header.
+ * size before kotpass reads its inner header. streamStartBytes is a KDBX 3 header's StreamStartBytes, which the
+ * decrypted payload must start with (null for KDBX 4): the guard compares them, since kotpass 0.13.0 builds that
+ * error and never throws it.
  */
 internal data class HeaderInfo(
     val versionMajor: Int,
@@ -24,6 +28,7 @@ internal data class HeaderInfo(
     val cipher: String,
     val kdf: KdfInfo,
     val compressed: Boolean = false,
+    val streamStartBytes: ByteString? = null,
 ) {
     val version: String get() = "$versionMajor.$versionMinor"
 }
@@ -255,7 +260,7 @@ internal object KdbxHeaderCheck {
         var transformRounds: Long? = null
         var encryptionIv = false
         var protectedStreamKey = false
-        var streamStartBytes = false
+        var streamStartBytes: ByteString? = null
         var innerRandomStreamId: Long? = null
         var kdfParameters: Map<String, Variant>? = null
         while (true) {
@@ -282,7 +287,7 @@ internal object KdbxHeaderCheck {
                 TRANSFORM_ROUNDS -> transformRounds = Reader(field).u64()
                 ENCRYPTION_IV -> encryptionIv = true
                 PROTECTED_STREAM_KEY -> protectedStreamKey = true
-                STREAM_START_BYTES -> streamStartBytes = true
+                STREAM_START_BYTES -> streamStartBytes = field.toByteString()
                 INNER_RANDOM_STREAM_ID -> innerRandomStreamId = Reader(field).u32()
                 KDF_PARAMETERS -> kdfParameters = readVariants(field)
                 PUBLIC_CUSTOM_DATA -> readVariants(field)
@@ -293,7 +298,7 @@ internal object KdbxHeaderCheck {
         if (cipherId == null || compression == null || !masterSeed || !encryptionIv) damaged()
         if (major < 4) {
             if (!transformSeed || transformRounds == null || transformRounds == 0L || !protectedStreamKey ||
-                !streamStartBytes || innerRandomStreamId == null || innerRandomStreamId == 0L
+                streamStartBytes == null || innerRandomStreamId == null || innerRandomStreamId == 0L
             ) damaged()
         } else if (kdfParameters == null) {
             damaged()
@@ -304,6 +309,7 @@ internal object KdbxHeaderCheck {
             cipher = CIPHERS[base64(cipherId)] ?: "unknown",
             kdf = kdfInfo(kdfParameters, transformRounds),
             compressed = compression == GZIP,
+            streamStartBytes = if (major < 4) streamStartBytes else null,
         )
     }
 

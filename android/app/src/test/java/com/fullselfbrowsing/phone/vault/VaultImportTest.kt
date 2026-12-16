@@ -1,6 +1,8 @@
 package com.fullselfbrowsing.phone.vault
 
 import app.keemobile.kotpass.cryptography.EncryptedValue
+import app.keemobile.kotpass.cryptography.format.BaseCiphers
+import app.keemobile.kotpass.cryptography.format.CipherProvider
 import app.keemobile.kotpass.database.Credentials
 import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.decode
@@ -391,6 +393,41 @@ class VaultImportTest {
         assertEquals(ImportStage.Preview, ImportRunner.stage.value)
         assertTrue(checkNotNull(ImportRunner.opened()).preview.total > 0)
         assertTrue(key.all { it == 0.toByte() })
+    }
+
+    @Test fun aKdbx3PayloadThatDoesNotStartWithTheStreamStartBytesIsAWrongKey() {
+        // KeyV2 is KDBX 3.1: its header names the bytes a payload decrypted under the right key starts with.
+        val bytes = resource("/kdbx/kdbxweb/KeyV2.kdbx")
+        val info = KdbxHeaderCheck.inspect(bytes)
+        assertEquals(3, info.versionMajor)
+        assertEquals(32, checkNotNull(info.streamStartBytes).size)
+        assertNull(KdbxHeaderCheck.inspect(resource("/kdbx/kdbxweb/KDBX4.1.kdbx")).streamStartBytes)
+
+        // A wrong key whose padding checks out decrypts to bytes of the right length that start with anything else.
+        var decrypts = 0
+        val garbage = BaseCiphers.entries.map { real ->
+            object : CipherProvider by real {
+                override fun decrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray {
+                    decrypts += 1
+                    return real.decrypt(key, iv, data).also { it.fill(0x5A) }
+                }
+            }
+        }
+        fun guard(decrypted: () -> Unit = {}) = StreamGuard(128L * MIB, 64L * MIB, decrypted, base = garbage)
+        val right = Credentials.from(resource("/kdbx/kdbxweb/KeyV2.keyx"))
+        assertUnreadable("bad_key") { VaultFile.decodeGuarded(bytes.copyOf(), right, guard()) }
+        assertEquals(1, decrypts)
+
+        // Through the runner, a key file with no password is tried alone and then with an empty password, and both
+        // tries end as a wrong key: the retry is not skipped as it would be for corrupt.
+        decrypts = 0
+        var reading = false
+        ImportRunner.guardOf = { decrypted -> guard { reading = true; decrypted() } }
+        ImportRunner.open(resource("/kdbx/kdbxweb/KeyV2.kdbx"), CharArray(0), resource("/kdbx/kdbxweb/KeyV2.keyx")) { EMPTY_OWN }
+        assertEquals(ImportStage.Failed, ImportRunner.stage.value)
+        assertEquals("bad_key", ImportRunner.failure)
+        assertEquals(2, decrypts)
+        assertFalse("a wrong key never reaches reading", reading)
     }
 
     @Test fun aKeyFileWithNoPasswordIsTriedAloneThenWithAnEmptyOne() {
