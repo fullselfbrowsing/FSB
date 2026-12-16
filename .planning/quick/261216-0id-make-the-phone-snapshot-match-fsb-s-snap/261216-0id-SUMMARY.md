@@ -3,10 +3,12 @@ quick_id: 261216-0id
 status: complete
 date: 2026-12-16
 commits:
-  - fd4f9ff
-  - d081c26
-  - 648d22b
-  - 999066d
+  - 4bec18f
+  - fd9bf6b
+  - 62b9d83
+  - 881db77
+  - 8cdc7be
+  - a30d613
 device_check: passed with one fix (scroll header); WR-08 shade check not run
 ---
 
@@ -77,7 +79,7 @@ This task writes the snapshot in the extension's grammar, `` `eN: role "name" [f
 
 ## Review
 
-`261216-0id-REVIEW.md` lists 4 critical findings, 9 warnings and 10 info items. Commit 648d22b fixed all four critical findings, WR-01 to WR-08, and IN-01, IN-04, IN-05, IN-09 and IN-10. Commit 999066d holds each one as a regression test (WR-09).
+`261216-0id-REVIEW.md` lists 4 critical findings, 9 warnings and 10 info items. Commit 62b9d83 fixed all four critical findings, WR-01 to WR-08, and IN-01, IN-04, IN-05, IN-09 and IN-10. Commit 881db77 holds each one as a regression test (WR-09).
 
 Not changed:
 
@@ -96,6 +98,6 @@ Not changed:
   - **Roles.** Home screen icons are buttons with their labels, for example `button "Settings"` and `button "WhatsApp"`.
   - **Chrome.** `textbox "Search Google or type URL" [selected] = "example.com"` reads correctly.
   - **A stale ref says so.** `get_text e29` on a page that had changed answered "That element ref is stale. The screen has changed since the snapshot that named it", with get_page_snapshot as the next action.
-  - **Fixed after the check (`fix` and `test` commits after the review).** Display opened at the top and the header said `Scroll: scrollable | atBottom`. A uiautomator dump showed why: Samsung puts the settings list (RecyclerView, 0,801 to 1080,2340) inside a full-screen coordinator ScrollView that reports only a backward scroll, and the header read the largest scroller. The header now takes the innermost list at least half the size of the biggest, with sideways pagers left out, the way `Scrollers` picks the list a scroll moves. After a reinstall, the page opened with `scrollable | atTop`.
+  - **Fixed after the check (8cdc7be, a30d613).** Display opened at the top and the header said `Scroll: scrollable | atBottom`. A uiautomator dump showed why: Samsung puts the settings list (RecyclerView, 0,801 to 1080,2340) inside a full-screen coordinator ScrollView that reports only a backward scroll, and the header read the largest scroller. The header now takes the innermost list at least half the size of the biggest, with sideways pagers left out, the way `Scrollers` picks the list a scroll moves. After a reinstall, the page opened with `scrollable | atTop`.
   - **Not run:** the One UI notification panel's `isActive` (WR-08). Another agent began driving the phone over adb during the check (an `am start` of the FSB app from the shell at 01:40:55), so the check stopped there.
   - **Seen, not changed here:** home screen widgets give unnamed buttons, and a widget whose text ticks (`"4:37:09 ago"`) gets a new ref on every read, so even pressing Home on the home screen reports `hadEffect: true`.
