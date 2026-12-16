@@ -5,4 +5,6 @@
     <exclude domain="file" path="fsb-device-session" />
     <exclude domain="file" path="fsb-pending-pair" />
     <exclude domain="sharedpref" path="fsb-phone-vault.xml" />
+    <exclude domain="file" path="fsb-phone-vault.kdbx" />
+    <exclude domain="file" path="fsb-phone-vault.kdbx.tmp" />
 </full-backup-content>

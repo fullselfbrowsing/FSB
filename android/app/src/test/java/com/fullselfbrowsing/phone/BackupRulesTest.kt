@@ -4,6 +4,7 @@ import com.fullselfbrowsing.phone.bridge.PendingPair
 import com.fullselfbrowsing.phone.indicator.KillSwitch
 import com.fullselfbrowsing.phone.record.RecordingStore
 import com.fullselfbrowsing.phone.vault.PhoneVault
+import com.fullselfbrowsing.phone.vault.VaultFile
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -18,6 +19,8 @@ class BackupRulesTest {
         "file" to KillSwitch.SESSION_FILE,
         "file" to PendingPair.FILE,
         "sharedpref" to PhoneVault.PREFS + ".xml",
+        "file" to VaultFile.NAME,
+        "file" to VaultFile.TEMP_NAME,
     ).map { (domain, name) -> "<exclude domain=\"$domain\" path=\"$name\" />" }
 
     @Test fun theManifestDisablesBackupAndNamesBothRuleFiles() {

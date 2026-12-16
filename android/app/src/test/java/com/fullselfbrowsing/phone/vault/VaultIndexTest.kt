@@ -1,0 +1,191 @@
+package com.fullselfbrowsing.phone.vault
+
+import app.keemobile.kotpass.cryptography.EncryptedValue
+import app.keemobile.kotpass.database.Credentials
+import app.keemobile.kotpass.database.KeePassDatabase
+import app.keemobile.kotpass.database.modifiers.modifyEntries
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The plaintext index: what it keeps, what it never keeps, and who an agent may be offered. */
+class VaultIndexTest {
+    private val app = "com.example.app"
+    private val noApp = setOf("No auto submit", "Strongbox card")
+
+    @Test fun theIndexHoldsNoSecretFromTheKeePassXcFixture() {
+        val index = keepassxcIndex()
+        val json = index.toJson()
+        // FSB's FIXTURE_SECRETS (tests/helpers/kdbx-fixtures.js), and the billing values.
+        for (secret in FIXTURE_SECRETS + listOf("1 Main Street", "Flat 2", "Springfield", "62701", "canary")) {
+            assertFalse(secret, json.contains(secret))
+        }
+        // Short secrets (CVVs, PINs) are checked by key, as FSB checks them.
+        val allowed = setOf("id", "apps", "kind", "title", "username", "group", "groupId", "groupIds", "hidden",
+            "cardBrand", "last4", "holder", "expiry", "has")
+        val entries = JSONObject(json).getJSONArray("entries")
+        for (i in 0 until entries.length()) {
+            val keys = entries.getJSONObject(i).keys().asSequence().toSet()
+            assertTrue("$keys", allowed.containsAll(keys))
+        }
+        for (entry in index.entries) {
+            assertTrue(entry.title, entry.has.all { wire -> CardField.ofWire(wire) != null })
+        }
+    }
+
+    @Test fun loginsAndCardsWithNoAppAreKeptAndNeverOfferedToAnAgent() {
+        val index = keepassxcIndex()
+        // Six logins (one in the Recycle Bin) and four cards; FSB's two "other" entries are left out.
+        assertEquals(10, index.entries.size)
+        for (title in noApp) {
+            val entry = index.entries.single { it.title == title }
+            assertEquals(emptyList<String>(), entry.apps)
+            for (pkg in listOf(app, "com.example.other", "")) {
+                for (kind in VaultKind.entries) {
+                    assertFalse(title, index.agentEntries(pkg, kind, emptySet()).any { it.id == entry.id })
+                }
+            }
+        }
+        assertEquals(
+            setOf("Example", "Legacy TOTP", "Added by CLI"),
+            index.agentEntries(app, VaultKind.Login, emptySet()).map { it.title }.toSet(),
+        )
+        assertEquals(
+            setOf("Everyday Visa", "KeePassDX card", "Bitwarden card"),
+            index.agentEntries(app, VaultKind.Card, emptySet()).map { it.title }.toSet(),
+        )
+        assertEquals(emptyList<IndexEntry>(), index.agentEntries("com.example.other", VaultKind.Login, emptySet()))
+    }
+
+    @Test fun hiddenBinnedAndDeniedEntriesAreIndexedButNotAgentEntries() {
+        val index = keepassxcIndex()
+        val hidden = index.entries.single { it.title == "Hidden from browsers" }
+        val binned = index.entries.single { it.title == "Old login" }
+        assertTrue(hidden.hidden)
+        assertTrue(binned.hidden)
+        assertEquals(listOf(app), hidden.apps)
+        assertEquals(listOf(app), binned.apps)
+        val logins = index.agentEntries(app, VaultKind.Login, emptySet()).map { it.id }
+        assertFalse(hidden.id in logins)
+        assertFalse(binned.id in logins)
+
+        val web = "7ac654b7615c525ba4bb8c563c3f43eb"
+        val cards = "fcb45c3ee5cc5723a3f01dec6289706c"
+        val root = "00331c882d4b51beb1e49fc83922ee76"
+        assertEquals(emptyList<IndexEntry>(), index.agentEntries(app, VaultKind.Login, setOf(web)))
+        assertEquals(3, index.agentEntries(app, VaultKind.Card, setOf(web)).size)
+        assertEquals(emptyList<IndexEntry>(), index.agentEntries(app, VaultKind.Card, setOf(cards)))
+        // Denying the root covers only the entries directly in it.
+        assertEquals(3, index.agentEntries(app, VaultKind.Login, setOf(root)).size)
+    }
+
+    @Test fun metadataHasExactlyFsbsKeys() {
+        val index = keepassxcIndex()
+        val login = index.entries.single { it.title == "Example" }.metadata(app)
+        assertEquals(listOf("id", "package", "title", "username", "group"), login.keys.toList())
+        assertEquals("3cb3e326-295c-5f89-b4f3-849fe668f3da", login["id"])
+        assertEquals(app, login["package"])
+        assertEquals("alice@example.com", login["username"])
+        assertEquals("Web", login["group"])
+
+        val card = index.entries.single { it.title == "Everyday Visa" }.metadata(app)
+        assertEquals(
+            listOf("id", "package", "title", "cardBrand", "last4", "cardholderName", "expiryMonth", "expiryYearLast2"),
+            card.keys.toList(),
+        )
+        assertEquals(
+            mapOf("id" to "419a1ff6-3c1f-5494-b1d2-70c05a4d091e", "package" to app, "title" to "Everyday Visa",
+                "cardBrand" to "visa", "last4" to "4242", "cardholderName" to "Alice Example", "expiryMonth" to "12",
+                "expiryYearLast2" to "30"),
+            card,
+        )
+        val dx = index.entries.single { it.title == "KeePassDX card" }
+        assertEquals("03/2029", dx.expiry)
+        assertEquals("", dx.username)
+    }
+
+    @Test fun aNumberInTheTitleOrHolderNeverReachesTheIndex() {
+        var db = VaultFile.create(ByteArray(32) { 2 })
+        db = VaultModel.createCard(
+            db,
+            CardInput(nickname = "My 4242 4242 4242 4242", cardholderName = "Ivy 4242424242424242",
+                cardNumber = "4242424242424242", expiryMonth = "4", expiryYear = "2031", cvv = "987", app = app),
+        ).db
+        db = VaultModel.createCard(db, CardInput(cardNumber = "5555555555554444", app = app), legacy = true).db
+        val index = VaultIndex.build(VaultFile.views(db), "digest")
+        val visa = index.entries.first()
+        assertEquals("Visa 4242", visa.title)
+        assertEquals("", visa.holder)
+        assertEquals("04/2031", visa.expiry)
+        // The holder is on the card, so a fill may type it; the index only does not show it.
+        assertEquals(setOf("expiry", "cvv", "holder"), visa.has)
+        assertFalse(index.toJson().contains("42424242"))
+        val legacy = index.entries.last()
+        assertEquals("Mastercard 4444", legacy.title)
+        assertEquals("", legacy.expiry)
+        assertEquals(emptySet<String>(), legacy.has)
+        assertEquals(
+            mapOf("id" to legacy.id, "package" to app, "title" to "Mastercard 4444", "cardBrand" to "mastercard",
+                "last4" to "4444", "cardholderName" to "", "expiryMonth" to "", "expiryYearLast2" to ""),
+            legacy.metadata(app),
+        )
+    }
+
+    @Test fun theHasSetNamesTheCardFieldsPresentAndNothingElse() {
+        val index = keepassxcIndex()
+        assertEquals(CardField.entries.map { it.wire }.toSet(), index.entries.single { it.title == "Everyday Visa" }.has)
+        assertEquals(setOf("expiry", "cvv", "holder"), index.entries.single { it.title == "Strongbox card" }.has)
+        assertEquals(setOf("expiry", "cvv", "holder"), index.entries.single { it.title == "KeePassDX card" }.has)
+        assertEquals(setOf("expiry", "cvv", "holder"), index.entries.single { it.title == "Bitwarden card" }.has)
+        assertEquals(emptySet<String>(), index.entries.single { it.title == "Example" }.has)
+    }
+
+    @Test fun theIndexSurvivesJsonAndAnythingElseReadsAsEmpty() {
+        val index = keepassxcIndex()
+        assertEquals(index, VaultIndex.fromJson(index.toJson()))
+        assertTrue(index.entries.any { it.apps.isEmpty() })
+        assertEquals(VaultIndex.EMPTY, VaultIndex.fromJson(null))
+        assertEquals(VaultIndex.EMPTY, VaultIndex.fromJson("not json"))
+        assertEquals(VaultIndex.EMPTY, VaultIndex.fromJson("{\"v\":2,\"digest\":\"d\",\"entries\":[]}"))
+        assertEquals(VaultIndex.EMPTY, VaultIndex.fromJson("{\"v\":1,\"digest\":\"d\",\"entries\":[{\"id\":\"x\"}]}"))
+        assertEquals(VaultIndex("d", emptyList()), VaultIndex.fromJson("{\"v\":1,\"digest\":\"d\",\"entries\":[]}"))
+        assertEquals("digest-of-the-file", index.digest)
+    }
+
+    @Test fun reservedPrefKeysCanNeverLookLikeALegacyEntry() {
+        val legacyKey = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+        for (key in listOf(VaultIndex.KEY, VaultIndex.INDEX, VaultIndex.DENIED, VaultIndex.AGENT_LOGINS, VaultIndex.AGENT_CARDS)) {
+            assertTrue(key, key.contains('.'))
+            assertFalse(key, key.contains('-'))
+            assertFalse(key, legacyKey.matches(key))
+        }
+        assertEquals(5, setOf(VaultIndex.KEY, VaultIndex.INDEX, VaultIndex.DENIED, VaultIndex.AGENT_LOGINS, VaultIndex.AGENT_CARDS).size)
+    }
+
+    // ---- Helpers ------------------------------------------------------------
+
+    /** keepassxc-password.kdbx with the app added to every login and card but one of each. */
+    private fun keepassxcIndex(): VaultIndex {
+        val bytes = javaClass.getResourceAsStream("/kdbx/keepassxc/keepassxc-password.kdbx")!!.use { it.readBytes() }
+        val db: KeePassDatabase = VaultFile.decode(bytes, Credentials.from(EncryptedValue.fromString("fsb-fixture-password")), own = false)
+            .modifyEntries {
+                val text = VaultModel.textOf(fields)
+                val kind = VaultModel.classify(text, customData.mapValues { it.value.value })
+                if (kind == null || VaultModel.fieldText(text, "Title") in noApp) this
+                else copy(fields = VaultModel.withApp(fields, app))
+            }
+        return VaultIndex.build(VaultFile.views(db), "digest-of-the-file")
+    }
+
+    private companion object {
+        val FIXTURE_SECRETS = listOf(
+            "canary-password-example", "canary-password-example-old", "canary-security-answer", "canary-notes-recovery-codes",
+            "canary-password-hidden", "canary-password-skip", "canary-password-legacy", "canary-password-binned",
+            "canary-password-cli", "canary-notes-wifi", "canary-password-keyfile", "canary-password-tabs", "col1\tcol2",
+            "JBSWY3DPEHPK3PXP", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+            "4242424242424242", "5555555555554444", "5555 5555 5555 4444", "378282246310005", "6011111111111117", "4111111111111111",
+        )
+    }
+}

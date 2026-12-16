@@ -5,7 +5,10 @@
     - recordings: pictures of the person's screen.
     - fsb-device-session: the pairing binding. A binding names one phone; a new phone pairs again.
     - fsb-pending-pair: a one-time pairing code that lives at most 60 seconds.
-    - fsb-phone-vault.xml: vault entries. Their Keystore key never leaves this phone, so a copy could never be filled.
+    - fsb-phone-vault.xml: the wrapped vault key, the vault index and the earlier vault's entries. Their Keystore key
+      never leaves this phone, so a copy could never be filled.
+    - fsb-phone-vault.kdbx and its .tmp: the vault file. Its key is wrapped by a Keystore key that never leaves
+      this phone, so a copy could never be opened.
     backup_rules.xml holds the same list for Android 11.
 -->
 <data-extraction-rules>
@@ -14,11 +17,15 @@
         <exclude domain="file" path="fsb-device-session" />
         <exclude domain="file" path="fsb-pending-pair" />
         <exclude domain="sharedpref" path="fsb-phone-vault.xml" />
+        <exclude domain="file" path="fsb-phone-vault.kdbx" />
+        <exclude domain="file" path="fsb-phone-vault.kdbx.tmp" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="recordings" />
         <exclude domain="file" path="fsb-device-session" />
         <exclude domain="file" path="fsb-pending-pair" />
         <exclude domain="sharedpref" path="fsb-phone-vault.xml" />
+        <exclude domain="file" path="fsb-phone-vault.kdbx" />
+        <exclude domain="file" path="fsb-phone-vault.kdbx.tmp" />
     </device-transfer>
 </data-extraction-rules>
