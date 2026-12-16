@@ -101,7 +101,8 @@ class ShellScreenTest {
         assertTrue(button.contains("OverviewCopy.KILL_SWITCH"))
         assertTrue(button.contains("OverviewCopy.KILL_SWITCH_CAPTION"))
         for (expression in listOf(
-            "LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { serviceOn = PhoneAccessibilityService.active != null }",
+            // Collected from the service's own state, so it follows the service while the panel is open (WR-01).
+            "val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null",
             "if (serviceOn) KillSwitchButton(stop)",
             "produceState(UsageMeter.current) { value = withContext(Dispatchers.IO) { UsageMeter.install(context) } }",
             "Header(overviewStatus(bound, reconnecting, paused))",
@@ -110,6 +111,8 @@ class ShellScreenTest {
             ".totals(range)",
         )) assertTrue(expression, panel.contains(expression))
         assertFalse(panel.contains("remember { UsageMeter.install("))
+        // Not a snapshot that only a resume refreshes.
+        assertFalse(panel.contains("{ serviceOn = "))
         for (gone in listOf("\"Agent controls\"", "\"Phone vault\"", "\"App access\"", "\"Vol − ×3\"", "StopButton")) {
             assertFalse(gone, panel.contains(gone))
         }

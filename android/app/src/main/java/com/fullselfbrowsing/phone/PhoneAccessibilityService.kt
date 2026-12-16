@@ -94,6 +94,9 @@ import com.fullselfbrowsing.phone.shell.HandsetState
 import com.fullselfbrowsing.phone.shell.PhoneAppearance
 import com.fullselfbrowsing.phone.shell.ConsentCopy
 import com.fullselfbrowsing.phone.shell.RulesCopy
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 import java.io.File
 
@@ -1184,8 +1187,20 @@ class PhoneAccessibilityService : AccessibilityService() {
             "mcp:trigger", "mcp:stop-trigger", "mcp:get-trigger-status", "mcp:list-triggers",
             "mcp:search-memory", "mcp:get-memory", "mcp:get-site-guides",
         )
-        var active: PhoneAccessibilityService? = null
-            private set
+        private val connected = MutableStateFlow<PhoneAccessibilityService?>(null)
+
+        /**
+         * The connected service, as state a screen can collect: set in onServiceConnected, cleared in onDestroy.
+         * The control panel shows the Kill Switch from it, so the button follows the service while the panel is
+         * open, not only when the panel resumes (review WR-01).
+         */
+        internal val activeState: StateFlow<PhoneAccessibilityService?> = connected.asStateFlow()
+
+        var active: PhoneAccessibilityService?
+            get() = connected.value
+            private set(value) {
+                connected.value = value
+            }
     }
 }
 

@@ -32,8 +32,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.core.graphics.drawable.toBitmap
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.act.AppCatalog
@@ -199,9 +197,8 @@ private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pai
     else AnalyticsCard(meter, range, binding)
     if (bound) Secondary("Pair a new terminal", onClick = scan) else Primary("Scan pairing QR", onClick = scan)
     Secondary(OverviewCopy.SAVED_LOGINS, onClick = vault)
-    // PhoneAccessibilityService.active is not Compose state: read it again on each return to the app.
-    var serviceOn by remember { mutableStateOf(PhoneAccessibilityService.active != null) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { serviceOn = PhoneAccessibilityService.active != null }
+    // Collected, so the button comes and goes with the service while the panel is open (review WR-01).
+    val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null
     if (serviceOn) KillSwitchButton(stop)
     Facts("Kept from the agent" to blockedSummary)
 }
