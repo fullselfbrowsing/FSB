@@ -1,0 +1,730 @@
+package com.fullselfbrowsing.phone.session
+
+import com.fullselfbrowsing.phone.act.HeldStart
+import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
+import com.fullselfbrowsing.phone.bridge.HandleResult
+
+/** Where a protected session is (quick task 261216-j18, D-03). [STOPPED] is the agent's stop, after which nothing wakes. */
+internal enum class State { IDLE, WAKING, AWAITING_AUTHENTICATION, ACTIVE, RELOCKING, INTERRUPTED, STOPPED }
+
+/** What Android says about the screen and the lock. Each read is a cheap platform call. */
+internal interface Device {
+    fun interactive(): Boolean
+    fun keyguardLocked(): Boolean
+    fun deviceSecure(): Boolean
+    fun deviceLocked(): Boolean
+}
+
+/** What the session does on the phone: the wake screen, the refs, the touch-to-lock layer and the lock. */
+internal interface Platform {
+    fun startWake()
+    fun finishWake()
+    fun clearRefs()
+
+    /** False when the layer could not be put on the screen. */
+    fun showLayer(): Boolean
+    fun hideLayer()
+    fun requestLock()
+
+    /** Stops whatever the agent's call is doing on the screen, a gesture included. */
+    fun cancelInFlight()
+}
+
+/**
+ * FSB's own debug test lock screen (D-07). [passed] can be left over from an earlier wake: the controller counts it
+ * only after its own [show] in this wake. The real port resets it in [show] and [dismiss].
+ */
+internal interface TestLockPort {
+    val armed: Boolean
+    val autoLogin: Boolean
+    val showing: Boolean
+    val passed: Boolean
+    fun show()
+
+    /** Fills and submits the test PIN by node actions. False when the keypad is not there yet. */
+    fun autoFill(): Boolean
+    fun dismiss()
+
+    companion object {
+        /** No test lock: never armed, and every call does nothing. */
+        val OFF: TestLockPort = object : TestLockPort {
+            override val armed: Boolean = false
+            override val autoLogin: Boolean = false
+            override val showing: Boolean = false
+            override val passed: Boolean = false
+            override fun show() = Unit
+            override fun autoFill(): Boolean = false
+            override fun dismiss() = Unit
+        }
+    }
+}
+
+/** A call held while the phone wakes, run again once it is unlocked. [arrivedAt] is on the bridge's clock. */
+internal data class HeldCall(
+    val id: String,
+    val raw: String,
+    val type: String,
+    val tool: String?,
+    val generation: Long,
+    val arrivedAt: Long,
+    val agent: String,
+    val run: String?,
+)
+
+/** Where the controller's answers go: the bridge. */
+internal interface Outlet {
+    /** The controller's own answer to [id], not passed through the result filter. True when the socket took it. */
+    fun answer(id: String, generation: Long, result: HandleResult): Boolean
+    fun replay(call: HeldCall)
+    fun sendFrame(json: String): Boolean
+}
+
+/** FSB woke the phone and owes it a confirmed lock: the agent, connection and recording run it woke it for. */
+internal data class Owed(val agent: String, val generation: Long, val run: String?, val startedAt: Long)
+
+/** The persisted records. Every write is synchronous and says whether it landed. */
+internal interface Ledger {
+    fun owe(owed: Owed): Boolean
+    fun owed(): Owed?
+    fun settle(): Boolean
+    fun keep(end: SessionEnd): Boolean
+    fun kept(): SessionEnd?
+    fun release(): Boolean
+}
+
+/** Runs [task] after [delayMs] on the session's own thread. Returns a cancel. */
+internal fun interface Scheduler {
+    fun post(delayMs: Long, task: () -> Unit): () -> Unit
+}
+
+/** The protected session as the service and the bridge see it. */
+internal interface ProtectedSession {
+    val state: State
+
+    /** Allow agent to wake phone, as read now. */
+    val enabled: Boolean
+    val active: Boolean
+
+    /** True while nothing may be recorded: the wake, the unlock, the relock, or the test lock in front (D-06). */
+    val recordingBlocked: Boolean
+
+    /** True while the screen may hold a lock screen or belongs to no agent call. */
+    fun screenUnsafe(): Boolean
+
+    /** The bridge's call filter: an answer, a hold, or null to pass. */
+    fun before(raw: String, type: String, generation: Long, arrivedAt: Long): HandleResult?
+
+    /** The bridge's result filter. */
+    fun after(id: String, result: HandleResult): HandleResult
+    fun interrupt(reason: Reason)
+
+    /** A raw gesture is about to be sent. True when it must not be. */
+    fun gestureRequired(): Boolean
+
+    /** The approval gate is about to open. True when it must not. */
+    fun approvalRequired(): Boolean
+    fun authSocketOpened()
+    fun connectionLost()
+    fun recover(paired: Boolean)
+    fun resume()
+    fun stop()
+}
+
+/**
+ * The protected session (quick task 261216-j18): the owner's plan "Protected agent sessions and Auto-Login prototype",
+ * with CONTEXT.md D-03 and D-04 and the decisions after research, C2 and C5 to C11, OQ1 and OQ2.
+ *
+ * With Allow agent to wake phone on and the phone asleep or locked, a call that needs the screen ([CallClass.WAKE]) is
+ * held: FSB records that it owes a lock, wakes the phone, and waits up to [AUTH_WAIT_MS] for the owner's unlock and,
+ * when armed, the test lock. It then clears the refs, puts the touch-to-lock layer up, and runs the held call. Any
+ * interruption, and any clean end, cancels what is running, takes the layer down, locks the phone and checks that it
+ * locked before it answers. Only a confirmed lock clears what FSB owes.
+ *
+ * Pure: no Android, no sleeping. Every wait is a [Scheduler] poll. All state sits under one lock, and no port is called
+ * while it is held. [onState] is the only log, and it receives a state and a reason only.
+ */
+internal class ProtectedSessionController(
+    private val device: Device,
+    private val platform: Platform,
+    private val testLock: TestLockPort,
+    private val outlet: Outlet,
+    private val ledger: Ledger,
+    private val scheduler: Scheduler,
+    private val clock: () -> Long,
+    private val wallClock: () -> Long,
+    private val enabledSetting: () -> Boolean,
+    private val onState: (State, Reason?) -> Unit = { _, _ -> },
+) : ProtectedSession {
+    /** A call the session answers, or answered: its agent decides whether the frame is also needed. */
+    private class Tracked(
+        val id: String,
+        val generation: Long,
+        val agent: String,
+        val arrivedAt: Long,
+        val cls: CallClass,
+        val tool: String?,
+    )
+
+    /** A call an end answers. [own] is a task end's own result, which keeps its fields and nests the session's. */
+    private class Owing(val call: Tracked, val own: HandleResult?)
+
+    /** An end under way: the [epoch] it owns, why, the session's agent, and the calls it answers. */
+    private class Ending(val epoch: Long, val reason: Reason, val agent: String?, val owing: List<Owing>, val idle: (() -> Unit)?)
+
+    private val lock = Any()
+    private var current = State.IDLE
+
+    /** Moves on at every wake, end, recovery and stop. A scheduled step of an earlier one then does nothing. */
+    private var epoch = 0L
+    private var claiming = false
+    private var held: HeldCall? = null
+    private var agent: String? = null
+    private var generation = 0L
+    private var run: String? = null
+    private val inFlight = LinkedHashMap<String, Tracked>()
+
+    /** Ids an end answered, or a stop gave up: their own late answer is held, not sent. */
+    private val closed = LinkedHashSet<String>()
+    private var lastCallAt = 0L
+    private var interruption: SessionEnd? = null
+    private var shownThisWake = false
+    private var filledThisWake = false
+    private var lastFillAt: Long? = null
+    private var idleToken = 0L
+    private var idleCancel: (() -> Unit)? = null
+
+    override val state: State get() = synchronized(lock) { current }
+
+    override val enabled: Boolean get() = enabledSetting()
+
+    override val active: Boolean get() = state == State.ACTIVE
+
+    override val recordingBlocked: Boolean
+        get() {
+            val now = state
+            return now == State.WAKING || now == State.AWAITING_AUTHENTICATION || now == State.RELOCKING || testLock.showing
+        }
+
+    override fun screenUnsafe(): Boolean = state in UNSAFE
+
+    override fun before(raw: String, type: String, generation: Long, arrivedAt: Long): HandleResult? {
+        val tool = EnvelopeCodec.field(raw, "tool")
+        val cls = CallClass.of(type, tool)
+        if (cls == CallClass.PASS) return null
+        val kept: SessionEnd?
+        val now: State
+        synchronized(lock) {
+            now = current
+            kept = interruption
+        }
+        return when (now) {
+            State.STOPPED -> null
+            State.INTERRUPTED -> kept?.result() ?: waking()
+            State.WAKING, State.AWAITING_AUTHENTICATION, State.RELOCKING -> waking()
+            State.IDLE -> beforeIdle(raw, type, tool, cls, generation, arrivedAt)
+            State.ACTIVE -> beforeActive(raw, type, tool, cls, generation, arrivedAt)
+        }
+    }
+
+    private fun beforeIdle(raw: String, type: String, tool: String?, cls: CallClass, generation: Long, arrivedAt: Long): HandleResult? {
+        // The switch first: with it off nothing here reads the phone or the ledger.
+        if (!enabledSetting()) return null
+        if (!asleepOrLocked()) return null
+        when (cls) {
+            CallClass.TASK_END, CallClass.OTHER -> return null
+            CallClass.REF_ACTION, CallClass.OWNER -> return asleep()
+            else -> Unit
+        }
+        val id = EnvelopeCodec.field(raw, "id")
+        val caller = EnvelopeCodec.field(raw, "agentId")?.takeIf { it.isNotEmpty() }
+        if (id == null || caller == null) return asleep()
+        val callerRun = EnvelopeCodec.field(raw, "recordingRunId")
+        synchronized(lock) {
+            if (current != State.IDLE) return if (current == State.STOPPED) null else waking()
+            if (claiming) return waking()
+            claiming = true
+        }
+        // Before the wake, and on disk: a restart from here on still locks the phone.
+        val owed = runCatching { ledger.owe(Owed(caller, generation, callerRun, clock())) }.getOrDefault(false)
+        val call = HeldCall(id, raw, type, tool, generation, arrivedAt, caller, callerRun)
+        var undo = false
+        val wake: Long? = synchronized(lock) {
+            claiming = false
+            if (!owed || current != State.IDLE) {
+                undo = owed
+                null
+            } else {
+                current = State.WAKING
+                held = call
+                agent = caller
+                this.generation = generation
+                run = callerRun
+                shownThisWake = false
+                filledThisWake = false
+                lastFillAt = null
+                ++epoch
+            }
+        }
+        if (wake == null) {
+            if (undo) ledger.settle()
+            return asleep()
+        }
+        onState(State.WAKING, null)
+        platform.startWake()
+        poll(wake, POLL_MS)
+        return HOLD
+    }
+
+    private fun beforeActive(raw: String, type: String, tool: String?, cls: CallClass, generation: Long, arrivedAt: Long): HandleResult? {
+        val id = EnvelopeCodec.field(raw, "id")
+        val caller = EnvelopeCodec.field(raw, "agentId")?.takeIf { it.isNotEmpty() }
+        // No agent: a listing the server sends for nobody in particular. It is not the session's call.
+        if (id == null || caller == null) return null
+        val callerRun = EnvelopeCodec.field(raw, "recordingRunId")
+        var live = true
+        var ending: Ending? = null
+        synchronized(lock) {
+            if (current != State.ACTIVE) {
+                live = false
+                return@synchronized
+            }
+            val call = Tracked(id, generation, caller, arrivedAt, cls, tool)
+            val reason = when {
+                caller != agent || generation != this.generation -> Reason.ANOTHER_AGENT
+                arrivedAt - lastCallAt >= IDLE_MS -> Reason.IDLE_TIMEOUT
+                // The server starts a new recording run after a minute of quiet: the same agent, not a takeover (C7).
+                callerRun != null && run != null && callerRun != run -> Reason.IDLE_TIMEOUT
+                cls == CallClass.OWNER -> Reason.APPROVAL_REQUIRED
+                else -> null
+            }
+            if (reason == null) {
+                if (run == null && callerRun != null) run = callerRun
+                inFlight[id] = call
+                if (arrivedAt > lastCallAt) lastCallAt = arrivedAt
+            } else {
+                ending = beginEnd(reason, Owing(call, null))
+            }
+        }
+        // The session ended between the two reads: answer as the state it is in now.
+        if (!live) return before(raw, type, generation, arrivedAt)
+        val started = ending
+        if (started != null) {
+            startEnd(started)
+            return HOLD
+        }
+        armIdle()
+        return null
+    }
+
+    override fun after(id: String, result: HandleResult): HandleResult {
+        val now = clock()
+        val ending: Ending?
+        synchronized(lock) {
+            val tracked = inFlight[id]
+            if (tracked == null) return if (closed.remove(id)) HOLD else result
+            inFlight.remove(id)
+            if (current != State.ACTIVE) return HOLD
+            if (now > lastCallAt) lastCallAt = now
+            ending = if (tracked.cls == CallClass.TASK_END) {
+                beginEnd(if (tracked.tool == "fail_task") Reason.TASK_FAILED else Reason.TASK_COMPLETE, Owing(tracked, result))
+            } else null
+        }
+        if (ending != null) {
+            startEnd(ending)
+            return HOLD
+        }
+        armIdle()
+        return result
+    }
+
+    override fun interrupt(reason: Reason) {
+        val ending = synchronized(lock) { beginEnd(reason, null) } ?: return
+        startEnd(ending)
+    }
+
+    override fun gestureRequired(): Boolean = required(Reason.GESTURE_REQUIRED)
+
+    override fun approvalRequired(): Boolean = required(Reason.APPROVAL_REQUIRED)
+
+    private fun required(reason: Reason): Boolean {
+        var ending: Ending? = null
+        val refused = synchronized(lock) {
+            when (current) {
+                State.ACTIVE -> {
+                    ending = beginEnd(reason, null)
+                    true
+                }
+                State.WAKING, State.AWAITING_AUTHENTICATION, State.RELOCKING, State.INTERRUPTED -> true
+                else -> false
+            }
+        }
+        ending?.let { startEnd(it) }
+        return refused
+    }
+
+    override fun connectionLost() = interrupt(Reason.CONNECTION_LOST)
+
+    override fun authSocketOpened() {
+        scheduler.post(0L) {
+            val kept = synchronized(lock) { interruption.takeIf { current == State.INTERRUPTED } }
+            kept?.frameJson()?.let { outlet.sendFrame(it) }
+        }
+    }
+
+    override fun recover(paired: Boolean) {
+        val owed = ledger.owed()
+        val kept = ledger.kept()
+        if (owed != null) {
+            val mine = synchronized(lock) {
+                if (current != State.IDLE) return
+                current = State.RELOCKING
+                agent = owed.agent
+                generation = owed.generation
+                run = owed.run
+                ++epoch
+            }
+            onState(State.RELOCKING, Reason.SERVICE_RESTART)
+            scheduler.post(0L) {
+                if (!relocking(mine)) return@post
+                platform.requestLock()
+                verify(mine, clock() + VERIFY_MS) { verified -> recovered(mine, owed, paired, verified) }
+            }
+            return
+        }
+        if (kept == null) return
+        if (!paired) {
+            ledger.release()
+            return
+        }
+        synchronized(lock) {
+            if (current != State.IDLE) return
+            current = State.INTERRUPTED
+            interruption = kept
+            agent = kept.agent
+        }
+        onState(State.INTERRUPTED, kept.reason)
+    }
+
+    private fun recovered(mine: Long, owed: Owed, paired: Boolean, verified: Boolean) {
+        if (!paired) {
+            // OQ2: no pairing is left, as after a Kill: nobody is owed an interruption.
+            ledger.settle()
+            ledger.release()
+            synchronized(lock) {
+                if (epoch != mine || current != State.RELOCKING) return
+                current = State.IDLE
+                agent = null
+            }
+            onState(State.IDLE, Reason.SERVICE_RESTART)
+            return
+        }
+        val end = SessionEnd(Reason.SERVICE_RESTART, verified, wallClock(), owed.agent)
+        ledger.keep(end)
+        if (verified) ledger.settle()
+        synchronized(lock) {
+            if (epoch != mine || current != State.RELOCKING) return
+            current = State.INTERRUPTED
+            interruption = end
+        }
+        onState(State.INTERRUPTED, Reason.SERVICE_RESTART)
+        // Usually before the socket opens; the open sends it again.
+        end.frameJson()?.let { outlet.sendFrame(it) }
+    }
+
+    override fun resume() {
+        scheduler.post(0L) {
+            if (synchronized(lock) { current } != State.INTERRUPTED) return@post
+            ledger.release()
+            ledger.settle()
+            synchronized(lock) {
+                if (current != State.INTERRUPTED) return@post
+                current = State.IDLE
+                interruption = null
+                agent = null
+            }
+            onState(State.IDLE, null)
+        }
+    }
+
+    override fun stop() {
+        val live: Boolean
+        val idle: (() -> Unit)?
+        synchronized(lock) {
+            val was = current
+            if (was == State.STOPPED) return
+            current = State.STOPPED
+            ++epoch
+            ++idleToken
+            idle = idleCancel
+            idleCancel = null
+            held?.let { close(it.id) }
+            held = null
+            inFlight.keys.forEach { close(it) }
+            inFlight.clear()
+            live = was == State.WAKING || was == State.AWAITING_AUTHENTICATION || was == State.ACTIVE || was == State.RELOCKING
+        }
+        idle?.invoke()
+        onState(State.STOPPED, null)
+        // C9: one lock request, not verified, and what FSB owes stays for the next start to verify.
+        if (live) {
+            platform.hideLayer()
+            platform.finishWake()
+            testLock.dismiss()
+            platform.requestLock()
+        }
+    }
+
+    /** The wake's poll: the screen on, then the owner's unlock, then the test lock when armed. */
+    private fun poll(wake: Long, delayMs: Long) {
+        scheduler.post(delayMs) { step(wake) }
+    }
+
+    private fun step(wake: Long) {
+        val call = synchronized(lock) {
+            if (epoch != wake || (current != State.WAKING && current != State.AWAITING_AUTHENTICATION)) return
+            held
+        } ?: return
+        val now = clock()
+        if (now >= call.arrivedAt + AUTH_WAIT_MS) {
+            end(wake, Reason.AUTHENTICATION_TIMEOUT)
+            return
+        }
+        if (!device.interactive()) {
+            poll(wake, POLL_MS)
+            return
+        }
+        val awaiting = synchronized(lock) {
+            if (epoch != wake) return
+            if (current == State.WAKING) {
+                current = State.AWAITING_AUTHENTICATION
+                true
+            } else false
+        }
+        if (awaiting) onState(State.AWAITING_AUTHENTICATION, null)
+        val unlocked = !device.keyguardLocked() && (!device.deviceSecure() || !device.deviceLocked())
+        var authenticated = unlocked
+        if (unlocked && testLock.armed) {
+            val first = synchronized(lock) {
+                if (epoch != wake) return
+                val first = !shownThisWake
+                shownThisWake = true
+                first
+            }
+            if (first) testLock.show()
+            if (testLock.autoLogin && testLock.showing && !testLock.passed) {
+                val due = synchronized(lock) {
+                    if (epoch != wake) return
+                    val last = lastFillAt
+                    val due = !filledThisWake && (last == null || now - last >= FILL_RETRY_MS)
+                    if (due) lastFillAt = now
+                    due
+                }
+                // The keypad arrives some frames after the screen: a fill that finds nothing is tried again.
+                if (due && testLock.autoFill()) synchronized(lock) { if (epoch == wake) filledThisWake = true }
+            }
+            // Counted only after this wake's own show: a pass left from an earlier wake is not this one.
+            authenticated = testLock.passed
+        }
+        if (!authenticated) {
+            poll(wake, POLL_MS)
+            return
+        }
+        activate(wake, call)
+    }
+
+    private fun activate(wake: Long, call: HeldCall) {
+        platform.finishWake()
+        testLock.dismiss()
+        // The refs named the screen before the lock: an old ref reads stale on the new one.
+        platform.clearRefs()
+        if (!platform.showLayer()) {
+            end(wake, Reason.PROTECTION_UNAVAILABLE)
+            return
+        }
+        val now = clock()
+        val entered = synchronized(lock) {
+            if (epoch != wake || current != State.AWAITING_AUTHENTICATION) false
+            else {
+                current = State.ACTIVE
+                held = null
+                inFlight[call.id] = Tracked(call.id, call.generation, call.agent, call.arrivedAt, CallClass.WAKE, call.tool)
+                lastCallAt = now
+                true
+            }
+        }
+        if (!entered) {
+            // An end began meanwhile, and its relock may already have taken the layer down.
+            platform.hideLayer()
+            return
+        }
+        onState(State.ACTIVE, null)
+        armIdle()
+        outlet.replay(call)
+    }
+
+    /** Ends the wake [wake] began, if it is still the one under way. */
+    private fun end(wake: Long, reason: Reason) {
+        val ending = synchronized(lock) { if (epoch != wake) null else beginEnd(reason, null) } ?: return
+        startEnd(ending)
+    }
+
+    /**
+     * Under the lock: moves a live session to [State.RELOCKING] and takes every call it owes an answer: the held call,
+     * the calls in flight, and [extra]. Null when no session is live.
+     */
+    private fun beginEnd(reason: Reason, extra: Owing?): Ending? {
+        if (current != State.WAKING && current != State.AWAITING_AUTHENTICATION && current != State.ACTIVE) return null
+        val owing = ArrayList<Owing>()
+        held?.let { owing += Owing(Tracked(it.id, it.generation, it.agent, it.arrivedAt, CallClass.of(it.type, it.tool), it.tool), null) }
+        inFlight.values.forEach { owing += Owing(it, null) }
+        extra?.let { owing += it }
+        held = null
+        inFlight.clear()
+        owing.forEach { close(it.call.id) }
+        current = State.RELOCKING
+        ++idleToken
+        val idle = idleCancel
+        idleCancel = null
+        return Ending(++epoch, reason, agent, owing, idle)
+    }
+
+    /** Outside the lock: cancels what runs at once, then locks, verifies and answers on the session's thread. */
+    private fun startEnd(ending: Ending) {
+        ending.idle?.invoke()
+        onState(State.RELOCKING, ending.reason)
+        platform.cancelInFlight()
+        scheduler.post(0L) {
+            if (!relocking(ending.epoch)) return@post
+            platform.hideLayer()
+            platform.finishWake()
+            testLock.dismiss()
+            platform.requestLock()
+            verify(ending.epoch, clock() + VERIFY_MS) { verified -> finish(ending, verified) }
+        }
+    }
+
+    /** Polls the lock until it reads locked, or [deadline] passes. */
+    private fun verify(mine: Long, deadline: Long, done: (Boolean) -> Unit) {
+        scheduler.post(POLL_MS) {
+            if (!relocking(mine)) return@post
+            when {
+                lockVerified() -> done(true)
+                clock() >= deadline -> done(false)
+                else -> verify(mine, deadline, done)
+            }
+        }
+    }
+
+    private fun finish(ending: Ending, verified: Boolean) {
+        val end = SessionEnd(ending.reason, verified, wallClock(), ending.agent)
+        val interrupted = end.status == SessionEnd.INTERRUPTED
+        if (!relocking(ending.epoch)) return
+        if (!interrupted) {
+            ledger.settle()
+        } else {
+            ledger.keep(end)
+            // C6: an unconfirmed lock keeps what FSB owes, for the next start to lock again.
+            if (verified) ledger.settle()
+        }
+        val next = if (interrupted) State.INTERRUPTED else State.IDLE
+        synchronized(lock) {
+            if (epoch != ending.epoch || current != State.RELOCKING) return
+            current = next
+            if (interrupted) interruption = end else agent = null
+        }
+        onState(next, ending.reason)
+        var agentOwing = 0
+        var agentReached = 0
+        for (owing in ending.owing) {
+            val result = owing.own?.let { nested(it, end) } ?: end.result()
+            val sent = outlet.answer(owing.call.id, owing.call.generation, result)
+            if (owing.call.agent == ending.agent) {
+                agentOwing += 1
+                // Sent while the server still waited for it: the agent reads the end on that call.
+                if (sent && clock() <= owing.call.arrivedAt + HeldStart.SERVER_WAIT_MS - HeldStart.MARGIN_MS) agentReached += 1
+            }
+        }
+        // C10: only an interruption is sent as a frame, and only when the session's agent did not read it on a call.
+        if (interrupted && (agentOwing == 0 || agentReached < agentOwing)) end.frameJson()?.let { outlet.sendFrame(it) }
+    }
+
+    /** A task end keeps its own result and nests the session's (C5). It is never a success on an unconfirmed lock. */
+    private fun nested(own: HandleResult, end: SessionEnd): HandleResult {
+        val payload = own.payload + ("protected_session" to end.fields())
+        return if (end.lockVerified) HandleResult(own.success, own.errorCode, payload)
+        else HandleResult(false, SessionEnd.LOCK_NOT_CONFIRMED, payload)
+    }
+
+    private fun relocking(mine: Long): Boolean = synchronized(lock) { epoch == mine && current == State.RELOCKING }
+
+    /** C11: on a phone with no lock screen this reads as the screen being off. */
+    private fun lockVerified(): Boolean =
+        (!device.interactive() || device.keyguardLocked()) && (!device.deviceSecure() || device.deviceLocked())
+
+    private fun asleepOrLocked(): Boolean = !device.interactive() || device.keyguardLocked()
+
+    /** Re-arms the idle timer from now. */
+    private fun armIdle() {
+        val token: Long
+        val old: (() -> Unit)?
+        synchronized(lock) {
+            if (current != State.ACTIVE) return
+            token = ++idleToken
+            old = idleCancel
+            idleCancel = null
+        }
+        old?.invoke()
+        val cancel = scheduler.post(IDLE_MS) { idleFired(token) }
+        val stale = synchronized(lock) {
+            if (idleToken == token) {
+                idleCancel = cancel
+                false
+            } else true
+        }
+        if (stale) cancel()
+    }
+
+    private fun idleFired(token: Long) {
+        val now = clock()
+        val ending = synchronized(lock) {
+            if (idleToken != token || current != State.ACTIVE) return
+            idleCancel = null
+            // A call the server stopped waiting for no longer keeps the phone unlocked.
+            inFlight.values.removeAll { now - it.arrivedAt >= HeldStart.SERVER_WAIT_MS }
+            if (inFlight.isEmpty() && now - lastCallAt >= IDLE_MS) beginEnd(Reason.IDLE_TIMEOUT, null) else null
+        }
+        if (ending != null) startEnd(ending) else armIdle()
+    }
+
+    /** Under the lock. */
+    private fun close(id: String) {
+        closed.remove(id)
+        closed.add(id)
+        while (closed.size > MAX_CLOSED) closed.remove(closed.first())
+    }
+
+    private fun waking() = HandleResult(false, PHONE_WAKING)
+
+    private fun asleep() = HandleResult(false, PHONE_ASLEEP)
+
+    companion object {
+        /** How long the owner has to unlock, from the held call's arrival. */
+        const val AUTH_WAIT_MS = 20_000L
+
+        /** A session with no agent call for this long ends cleanly. */
+        const val IDLE_MS = 60_000L
+
+        /** How long the relock has to read as locked. */
+        const val VERIFY_MS = 5_000L
+        const val POLL_MS = 100L
+
+        /** How often Auto-Login tries the test lock's keypad until it is there. */
+        const val FILL_RETRY_MS = 500L
+        const val PHONE_ASLEEP = "phone_asleep"
+        const val PHONE_WAKING = "phone_waking"
+
+        private const val MAX_CLOSED = 64
+        private val HOLD = HandleResult(false, null, hold = true)
+        private val UNSAFE = setOf(State.WAKING, State.AWAITING_AUTHENTICATION, State.RELOCKING, State.INTERRUPTED)
+    }
+}

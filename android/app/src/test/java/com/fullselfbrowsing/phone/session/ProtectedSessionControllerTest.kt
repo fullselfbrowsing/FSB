@@ -1,0 +1,1095 @@
+package com.fullselfbrowsing.phone.session
+
+import com.fullselfbrowsing.phone.act.HeldStart
+import com.fullselfbrowsing.phone.act.ResultWords
+import com.fullselfbrowsing.phone.act.SettledWait
+import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
+import com.fullselfbrowsing.phone.bridge.HandleResult
+import com.fullselfbrowsing.phone.project.Bounds
+import com.fullselfbrowsing.phone.project.RefTable
+import com.fullselfbrowsing.phone.project.UiNode
+import com.fullselfbrowsing.phone.safety.MemoryPrefs
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Quick task 261216-j18: the protected session, driven through fakes on a virtual clock. One case per row of the
+ * owner's test table that a JVM can run, named for the row, and the edges CONTEXT.md C2 and C5 to C11 settle.
+ */
+class ProtectedSessionControllerTest {
+    /** Every port call, in order, from every fake. */
+    private val log = ArrayList<String>()
+    private val clock = FakeScheduler()
+    private val device = FakeDevice()
+    private val platform = FakePlatform()
+    private val outlet = FakeOutlet()
+    private val store = ProtectedSessionStore(MemoryPrefs())
+    private val ledger = FakeLedger(store)
+    private val states = ArrayList<Pair<State, Reason?>>()
+
+    // The owner's table.
+
+    @Test
+    fun withTheSwitchOffNothingChangesAndNoCallWakes() {
+        val session = controller(enabled = false)
+        for (asleep in listOf(true, false)) {
+            device.interactive = !asleep
+            device.keyguard = asleep
+            for (raw in everyKindOfCall()) assertNull(raw, session.send(raw))
+        }
+        assertTrue("no port or ledger call: $log", log.isEmpty())
+        assertEquals("the phone is never read", 0, device.reads)
+        assertEquals(0, clock.pending())
+        assertEquals(State.IDLE, session.state)
+        assertTrue(states.isEmpty())
+        assertFalse(session.enabled)
+    }
+
+    @Test
+    fun anAsleepPhoneWithNoSecureLockWakesAndRunsTheHeldCall() {
+        val session = asleepWithoutALock()
+        val held = session.send(snapshot("s1"))
+        assertTrue(held!!.hold)
+        assertNotNull("owed before the wake", store.owed())
+        clock.advance(ProtectedSessionController.POLL_MS * 3)
+        assertEquals(
+            listOf("owe", "startWake", "finishWake", "clearRefs", "showLayer", "replay:s1"),
+            order("owe", "startWake", "finishWake", "clearRefs", "showLayer", "replay"),
+        )
+        assertEquals(State.ACTIVE, session.state)
+        assertTrue(session.active)
+        val replayed = outlet.replays.single()
+        assertEquals("s1", replayed.id)
+        assertEquals(snapshot("s1"), replayed.raw)
+        assertEquals(AGENT, replayed.agent)
+        assertEquals(GEN, replayed.generation)
+        assertEquals(RUN, replayed.run)
+        // The replay's own answer goes out as it is.
+        val answer = HandleResult(true, null, mapOf("text" to "screen"))
+        assertSame(answer, session.after("s1", answer))
+        assertTrue(outlet.answers.isEmpty())
+        assertEquals(
+            listOf(State.WAKING, State.AWAITING_AUTHENTICATION, State.ACTIVE),
+            states.map { it.first },
+        )
+    }
+
+    @Test
+    fun aSecureLockWaitsTwentySecondsThenLocksAndSaysAuthenticationTimeout() {
+        val session = securelyLocked()
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.AUTH_WAIT_MS - ProtectedSessionController.POLL_MS)
+        assertEquals(State.AWAITING_AUTHENTICATION, session.state)
+        assertTrue(outlet.answers.isEmpty())
+        assertFalse(log.contains("requestLock"))
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.RELOCKING, session.state)
+        assertTrue(log.contains("requestLock"))
+        // Not cleared before the lock reads back.
+        assertNotNull(store.owed())
+        assertTrue(outlet.answers.isEmpty())
+        clock.advance(ProtectedSessionController.POLL_MS)
+        val (id, generation, result) = outlet.answers.single()
+        assertEquals("s1", id)
+        assertEquals(GEN, generation)
+        assertFalse(result.success)
+        assertEquals("authentication_timeout", result.errorCode)
+        assertEquals(
+            mapOf("status" to "locked", "reason" to "authentication_timeout", "device_locked" to true, "resume_required" to false),
+            result.payload,
+        )
+        assertNull(store.owed())
+        assertNull(store.kept())
+        assertTrue(outlet.frames.isEmpty())
+        assertEquals(State.IDLE, session.state)
+        assertTrue(outlet.replays.isEmpty())
+    }
+
+    @Test
+    fun theOwnerUnlockingWithinTheWaitRunsTheHeldCall() {
+        val session = securelyLocked()
+        assertTrue(session.send(navigate("n1"))!!.hold)
+        clock.advance(12_000)
+        assertEquals(State.AWAITING_AUTHENTICATION, session.state)
+        assertTrue(outlet.replays.isEmpty())
+        device.keyguard = false
+        device.locked = false
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.ACTIVE, session.state)
+        assertEquals("n1", outlet.replays.single().id)
+        assertTrue(outlet.answers.isEmpty())
+        // The session is live: FSB still owes the lock.
+        assertNotNull(store.owed())
+    }
+
+    @Test
+    fun withAutoLoginOnTheTestLockIsFilledByItselfAndTheCallRuns() {
+        val testLock = FakeTestLock(autoLogin = true, fills = mutableListOf(true))
+        val session = asleepWithoutALock(testLock)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS * 3)
+        assertEquals(listOf("show", "autoFill", "dismiss", "replay:s1"), order("show", "autoFill", "dismiss", "replay"))
+        assertEquals(State.ACTIVE, session.state)
+        assertFalse(testLock.showing)
+    }
+
+    @Test
+    fun autoLoginRetriesUntilTheKeypadIsThere() {
+        val testLock = FakeTestLock(autoLogin = true, fills = mutableListOf(false, false, true))
+        val session = asleepWithoutALock(testLock)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.FILL_RETRY_MS * 4)
+        assertEquals(3, testLock.fillTimes.size)
+        testLock.fillTimes.zipWithNext().forEach { (first, second) ->
+            assertTrue("$first then $second", second - first >= ProtectedSessionController.FILL_RETRY_MS)
+        }
+        assertEquals(1, log.count { it == "show" })
+        assertEquals("s1", outlet.replays.single().id)
+        assertTrue(log.indexOf("replay:s1") > log.lastIndexOf("autoFill"))
+        assertEquals(State.ACTIVE, session.state)
+    }
+
+    @Test
+    fun aPassFromAnEarlierSessionDoesNotSkipTheTestLock() {
+        val testLock = FakeTestLock(autoLogin = false, passed = true, resetOnShow = false)
+        val session = asleepWithoutALock(testLock)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS * 3)
+        assertEquals(1, log.count { it == "show" })
+        assertTrue(log.indexOf("show") >= 0 && log.indexOf("show") < log.indexOf("replay:s1"))
+        assertEquals(State.ACTIVE, session.state)
+    }
+
+    @Test
+    fun withAutoLoginOffNothingFillsTheTestLock() {
+        val testLock = FakeTestLock(autoLogin = false, fills = mutableListOf(true, true, true))
+        val session = asleepWithoutALock(testLock)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.AUTH_WAIT_MS + ProtectedSessionController.POLL_MS * 2)
+        assertEquals(1, log.count { it == "show" })
+        assertFalse(log.contains("autoFill"))
+        assertTrue(outlet.replays.isEmpty())
+        val result = outlet.answers.single().third
+        assertEquals("authentication_timeout", result.errorCode)
+        assertEquals(true, result.payload["device_locked"])
+        assertEquals(false, result.payload["resume_required"])
+        assertFalse(testLock.showing)
+        assertEquals(State.IDLE, session.state)
+    }
+
+    @Test
+    fun aTouchOnTheLayerLocksVerifiesAndAnswersTheHeldCall() {
+        val session = active()
+        log.clear()
+        session.interrupt(Reason.UNEXPECTED_TOUCH)
+        assertEquals(State.RELOCKING, session.state)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(listOf("cancelInFlight", "hideLayer", "requestLock"), order("cancelInFlight", "hideLayer", "requestLock"))
+        val (id, _, result) = outlet.answers.single()
+        assertEquals("s1", id)
+        assertEquals("unexpected_touch", result.errorCode)
+        assertEquals("interrupted", result.payload["status"])
+        assertEquals("unexpected_touch", result.payload["reason"])
+        assertEquals(true, result.payload["device_locked"])
+        assertEquals(true, result.payload["resume_required"])
+        assertFalse(result.payload.containsKey("lock_error"))
+        // The agent read it on its own call in time: no frame as well.
+        assertTrue(outlet.frames.isEmpty())
+        assertEquals(State.INTERRUPTED, session.state)
+        assertNull(store.owed())
+        assertEquals(Reason.UNEXPECTED_TOUCH, store.kept()!!.reason)
+        // The call's own late answer is not sent.
+        assertTrue(session.after("s1", HandleResult(true, null)).hold)
+    }
+
+    @Test
+    fun aTouchWithNoCallInFlightSendsTheInterruptionFrame() {
+        val session = active()
+        session.after("s1", HandleResult(true, null))
+        session.interrupt(Reason.UNEXPECTED_TOUCH)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertTrue(outlet.answers.isEmpty())
+        val frame = JSONObject(outlet.frames.single())
+        assertEquals(SessionEnd.FRAME, frame.getString("type"))
+        val payload = frame.getJSONObject("payload")
+        assertEquals(setOf("status", "reason", "device_locked", "resume_required", "at", "agent"), payload.keys().asSequence().toSet())
+        assertEquals("interrupted", payload.getString("status"))
+        assertEquals("unexpected_touch", payload.getString("reason"))
+        assertTrue(payload.getBoolean("device_locked"))
+        assertTrue(payload.getBoolean("resume_required"))
+        assertEquals(AGENT, payload.getString("agent"))
+        assertEquals(WALL + clock.now, payload.getLong("at"))
+    }
+
+    @Test
+    fun aCallThatNeedsApprovalLocksBeforeAnyGate() {
+        val session = active()
+        session.after("s1", HandleResult(true, null))
+        log.clear()
+        val held = session.send(frame("f1", "mcp:fill-credential"))
+        assertTrue(held!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(listOf("requestLock", "answer:f1"), order("requestLock", "answer"))
+        val result = outlet.answers.single().third
+        assertEquals("approval_required", result.errorCode)
+        assertEquals(true, result.payload["resume_required"])
+        assertEquals(State.INTERRUPTED, session.state)
+    }
+
+    @Test
+    fun approvalRequiredDuringASessionLocksAndReportsTrue() {
+        assertFalse(controller().approvalRequired())
+        val session = active()
+        assertTrue(session.approvalRequired())
+        assertEquals(State.RELOCKING, session.state)
+        assertTrue(session.approvalRequired())
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.INTERRUPTED, session.state)
+        assertEquals(Reason.APPROVAL_REQUIRED, store.kept()!!.reason)
+        assertEquals("approval_required", outlet.answers.single().third.errorCode)
+        assertTrue(session.approvalRequired())
+        assertEquals(1, log.count { it == "requestLock" })
+    }
+
+    @Test
+    fun aDroppedConnectionLocksKeepsTheInterruptionAndSendsItAfterReauth() {
+        val session = active()
+        outlet.socketUp = false
+        session.connectionLost()
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertTrue(log.contains("requestLock"))
+        assertEquals(State.INTERRUPTED, session.state)
+        assertEquals(Reason.CONNECTION_LOST, store.kept()!!.reason)
+        assertTrue(store.kept()!!.lockVerified)
+        assertEquals(listOf("answer:s1", "frame"), order("answer", "frame"))
+        assertTrue("nothing reached the agent", outlet.frames.isEmpty())
+        outlet.socketUp = true
+        session.authSocketOpened()
+        clock.advance(0)
+        assertEquals(1, outlet.frames.size)
+        assertEquals("connection_lost", JSONObject(outlet.frames.single()).getJSONObject("payload").getString("reason"))
+        session.authSocketOpened()
+        clock.advance(0)
+        assertEquals(2, outlet.frames.size)
+        assertEquals(outlet.frames[0], outlet.frames[1])
+    }
+
+    @Test
+    fun everyCallButPingAndDiagnosticsGetsTheSameInterruptionUntilResume() {
+        val session = active()
+        session.interrupt(Reason.UNEXPECTED_TOUCH)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        val expected = store.kept()!!.result()
+        for (raw in everyKindOfCall()) {
+            val type = EnvelopeCodec.field(raw, "type")
+            val result = session.send(raw)
+            if (type == "mcp:ping" || type == "mcp:get-diagnostics") {
+                assertNull(raw, result)
+            } else {
+                assertEquals(raw, expected.errorCode, result!!.errorCode)
+                assertEquals(raw, expected.payload, result.payload)
+                assertFalse(result.hold)
+            }
+        }
+        // Another agent's call too.
+        assertEquals("unexpected_touch", session.send(snapshot("x", agent = OTHER))!!.errorCode)
+        session.resume()
+        assertEquals(State.INTERRUPTED, session.state)
+        clock.advance(0)
+        assertEquals(State.IDLE, session.state)
+        assertNull(store.kept())
+        assertNull(store.owed())
+        // The owner unlocked the phone to tap Resume agent: calls run as before.
+        device.interactive = true
+        device.keyguard = false
+        device.locked = false
+        assertNull(session.send(snapshot("s2")))
+    }
+
+    @Test
+    fun aRestartWithLockOwedLocksFirstThenWaitsForResume() {
+        store.owe(Owed(AGENT, 3L, RUN, 1_000L))
+        unlockedAndAwake()
+        outlet.socketUp = false
+        val session = controller()
+        session.recover(paired = true)
+        assertEquals(State.RELOCKING, session.state)
+        assertEquals("phone_waking", session.send(snapshot("s1"))!!.errorCode)
+        assertTrue(log.isEmpty())
+        clock.advance(0)
+        assertEquals("the lock comes first", "requestLock", log.first())
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.INTERRUPTED, session.state)
+        val kept = store.kept()!!
+        assertEquals(Reason.SERVICE_RESTART, kept.reason)
+        assertTrue(kept.lockVerified)
+        assertEquals(AGENT, kept.agent)
+        assertNull(store.owed())
+        assertTrue(log.contains("frame"))
+        assertEquals("service_restart", session.send(snapshot("s2"))!!.errorCode)
+        outlet.socketUp = true
+        session.authSocketOpened()
+        clock.advance(0)
+        assertEquals("service_restart", JSONObject(outlet.frames.single()).getJSONObject("payload").getString("reason"))
+        session.resume()
+        clock.advance(0)
+        assertEquals(State.IDLE, session.state)
+        assertNull(store.kept())
+    }
+
+    @Test
+    fun aRestartWithNoPairingLeftLocksAndForgetsTheSession() {
+        store.owe(Owed(AGENT, 3L, RUN, 1_000L))
+        store.keep(SessionEnd(Reason.UNEXPECTED_TOUCH, true, 5L, AGENT))
+        unlockedAndAwake()
+        val session = controller()
+        session.recover(paired = false)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(1, log.count { it == "requestLock" })
+        assertNull(store.owed())
+        assertNull(store.kept())
+        assertEquals(State.IDLE, session.state)
+        assertFalse(states.any { it.first == State.INTERRUPTED })
+        assertFalse(log.contains("frame"))
+        // Only a kept interruption, with no pairing: forgotten without a lock.
+        store.keep(SessionEnd(Reason.SCREEN_OFF, true, 6L, AGENT))
+        log.clear()
+        controller().recover(paired = false)
+        assertNull(store.kept())
+        assertFalse(log.contains("requestLock"))
+    }
+
+    @Test
+    fun aRestartWhoseLockIsNotConfirmedSaysLockNotConfirmed() {
+        store.owe(Owed(AGENT, 3L, RUN, 1_000L))
+        unlockedAndAwake()
+        platform.lockWorks = false
+        val session = controller()
+        session.recover(paired = true)
+        clock.advance(ProtectedSessionController.VERIFY_MS + ProtectedSessionController.POLL_MS * 2)
+        assertEquals(State.INTERRUPTED, session.state)
+        assertFalse(store.kept()!!.lockVerified)
+        assertNotNull("still owed", store.owed())
+        val result = session.send(snapshot("s1"))!!
+        assertEquals("lock_not_confirmed", result.errorCode)
+        assertEquals("interrupted", result.payload["status"])
+        assertEquals("service_restart", result.payload["reason"])
+        assertEquals(false, result.payload["device_locked"])
+        assertEquals(true, result.payload["resume_required"])
+        assertEquals("lock_not_confirmed", result.payload["lock_error"])
+    }
+
+    @Test
+    fun anAwakeUnlockedPhoneNeverStartsASession() {
+        unlockedAndAwake()
+        val session = controller()
+        for (raw in everyKindOfCall()) assertNull(raw, session.send(raw))
+        assertTrue("no port or ledger call: $log", log.isEmpty())
+        assertEquals(State.IDLE, session.state)
+        assertFalse(session.recordingBlocked)
+        assertFalse(session.screenUnsafe())
+        // Nothing to do for the gesture and approval checks either: today's pause-on-touch stays in charge.
+        assertFalse(session.gestureRequired())
+        assertFalse(session.approvalRequired())
+        assertEquals(0, clock.pending())
+    }
+
+    @Test
+    fun aTaskEndLocksVerifiesAndNestsTheSessionInTheResult() {
+        for (tool in listOf("complete_task", "partial_task")) {
+            reset()
+            val session = active()
+            session.after("s1", HandleResult(true, null))
+            assertNull(session.send(taskEnd("t1", tool)))
+            val own = HandleResult(true, null, mapOf("status" to "completed", "tool" to tool))
+            assertTrue(session.after("t1", own).hold)
+            clock.advance(ProtectedSessionController.POLL_MS)
+            val (id, _, result) = outlet.answers.single()
+            assertEquals("t1", id)
+            assertTrue(tool, result.success)
+            assertNull(result.errorCode)
+            assertEquals("completed", result.payload["status"])
+            assertEquals(tool, result.payload["tool"])
+            assertEquals(
+                mapOf("status" to "locked", "reason" to "task_complete", "device_locked" to true, "resume_required" to false),
+                result.payload["protected_session"],
+            )
+            assertEquals(State.IDLE, session.state)
+            assertNull(store.owed())
+            assertNull(store.kept())
+            assertTrue(outlet.frames.isEmpty())
+        }
+    }
+
+    @Test
+    fun failTaskEndsAsTaskFailed() {
+        val session = active()
+        session.after("s1", HandleResult(true, null))
+        assertNull(session.send(taskEnd("t1", "fail_task")))
+        assertTrue(session.after("t1", HandleResult(true, null, mapOf("status" to "failed", "tool" to "fail_task"))).hold)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        val result = outlet.answers.single().third
+        assertTrue(result.success)
+        assertEquals("failed", result.payload["status"])
+        @Suppress("UNCHECKED_CAST")
+        val nested = result.payload["protected_session"] as Map<String, Any>
+        assertEquals("task_failed", nested["reason"])
+        assertEquals("locked", nested["status"])
+        assertEquals(State.IDLE, session.state)
+    }
+
+    @Test
+    fun aTaskEndWhoseLockIsNotConfirmedIsNotASuccess() {
+        val session = active()
+        session.after("s1", HandleResult(true, null))
+        platform.lockWorks = false
+        session.send(taskEnd("t1", "complete_task"))
+        session.after("t1", HandleResult(true, null, mapOf("status" to "completed", "tool" to "complete_task")))
+        clock.advance(ProtectedSessionController.VERIFY_MS + ProtectedSessionController.POLL_MS * 2)
+        val result = outlet.answers.single().third
+        assertFalse(result.success)
+        assertEquals("lock_not_confirmed", result.errorCode)
+        assertEquals("completed", result.payload["status"])
+        assertEquals("complete_task", result.payload["tool"])
+        @Suppress("UNCHECKED_CAST")
+        val nested = result.payload["protected_session"] as Map<String, Any>
+        assertEquals("interrupted", nested["status"])
+        assertEquals("task_complete", nested["reason"])
+        assertEquals(false, nested["device_locked"])
+        assertEquals(true, nested["resume_required"])
+        assertEquals("lock_not_confirmed", nested["lock_error"])
+        assertEquals(State.INTERRUPTED, session.state)
+        assertNotNull(store.owed())
+    }
+
+    // Edges.
+
+    @Test
+    fun aGestureDuringASessionLocksAsGestureRequired() {
+        val session = active()
+        assertTrue(session.gestureRequired())
+        assertTrue(log.contains("cancelInFlight"))
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals("gesture_required", outlet.answers.single().third.errorCode)
+        assertEquals(Reason.GESTURE_REQUIRED, store.kept()!!.reason)
+        assertTrue(session.gestureRequired())
+    }
+
+    @Test
+    fun aLockThatCannotBeConfirmedHoldsEveryCallAsLockNotConfirmed() {
+        val session = active()
+        session.after("s1", HandleResult(true, null))
+        platform.lockWorks = false
+        session.interrupt(Reason.UNEXPECTED_TOUCH)
+        clock.advance(ProtectedSessionController.VERIFY_MS - ProtectedSessionController.POLL_MS)
+        assertEquals(State.RELOCKING, session.state)
+        clock.advance(ProtectedSessionController.POLL_MS * 2)
+        assertEquals(State.INTERRUPTED, session.state)
+        assertNotNull("still owed", store.owed())
+        val kept = store.kept()!!
+        assertFalse(kept.lockVerified)
+        for (raw in listOf(snapshot("s2"), click("c1"), taskEnd("t1", "complete_task"))) {
+            val result = session.send(raw)!!
+            assertEquals("lock_not_confirmed", result.errorCode)
+            assertEquals("lock_not_confirmed", result.payload["lock_error"])
+            assertEquals(false, result.payload["device_locked"])
+            assertEquals("interrupted", result.payload["status"])
+            assertEquals(true, result.payload["resume_required"])
+        }
+        assertEquals("lock_not_confirmed", JSONObject(outlet.frames.single()).getJSONObject("payload").getString("lock_error"))
+    }
+
+    @Test
+    fun aNewRunFromTheSameAgentEndsTheSessionAsIdleTimeout() {
+        val session = active()
+        session.after("s1", HandleResult(true, null))
+        assertTrue(session.send(snapshot("s2", run = "run-2"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        val (id, _, result) = outlet.answers.single()
+        assertEquals("s2", id)
+        assertEquals("idle_timeout", result.errorCode)
+        assertEquals("locked", result.payload["status"])
+        assertEquals(false, result.payload["resume_required"])
+        assertEquals(State.IDLE, session.state)
+        assertTrue(outlet.frames.isEmpty())
+        assertNull(store.kept())
+        assertNull(store.owed())
+    }
+
+    @Test
+    fun sixtySecondsWithoutACallLocksAsIdleTimeout() {
+        val session = active()
+        session.after("s1", HandleResult(true, null))
+        clock.advance(30_000)
+        // A call from the agent starts the minute again.
+        assertNull(session.send(snapshot("s2")))
+        session.after("s2", HandleResult(true, null))
+        clock.advance(ProtectedSessionController.IDLE_MS - 1)
+        assertEquals(State.ACTIVE, session.state)
+        clock.advance(1)
+        assertEquals(State.RELOCKING, session.state)
+        assertEquals(Reason.IDLE_TIMEOUT, states.last().second)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.IDLE, session.state)
+        assertTrue(outlet.answers.isEmpty())
+        assertTrue("a clean end sends no frame", outlet.frames.isEmpty())
+        assertNull(store.owed())
+        assertNull(store.kept())
+    }
+
+    @Test
+    fun anotherAgentEndsTheSessionAsAnotherAgent() {
+        for (intruder in listOf("other agent", "other connection")) {
+            reset()
+            val session = active()
+            session.after("s1", HandleResult(true, null))
+            val raw = snapshot("x1", agent = if (intruder == "other agent") OTHER else AGENT)
+            val generation = if (intruder == "other agent") GEN else GEN + 1
+            assertTrue(intruder, session.before(raw, "mcp:get-page-snapshot", generation, clock.now)!!.hold)
+            clock.advance(ProtectedSessionController.POLL_MS)
+            val (id, answeredOn, result) = outlet.answers.single()
+            assertEquals("x1", id)
+            assertEquals(generation, answeredOn)
+            assertEquals("another_agent", result.errorCode)
+            assertEquals("interrupted", result.payload["status"])
+            assertEquals(State.INTERRUPTED, session.state)
+            assertEquals(Reason.ANOTHER_AGENT, store.kept()!!.reason)
+        }
+    }
+
+    @Test
+    fun anotherAgentsCallStillAlertsTheSessionAgent() {
+        val session = active()
+        session.after("s1", HandleResult(true, null))
+        assertTrue(session.send(snapshot("x1", agent = OTHER))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals("another_agent", outlet.answers.single().third.errorCode)
+        val payload = JSONObject(outlet.frames.single()).getJSONObject("payload")
+        assertEquals(AGENT, payload.getString("agent"))
+        assertEquals("another_agent", payload.getString("reason"))
+    }
+
+    @Test
+    fun theScreenTurningOffEndsTheSessionAsScreenOff() {
+        val session = active()
+        device.interactive = false
+        session.interrupt(Reason.SCREEN_OFF)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.INTERRUPTED, session.state)
+        assertEquals("screen_off", outlet.answers.single().third.errorCode)
+        assertEquals(Reason.SCREEN_OFF, store.kept()!!.reason)
+        // Interrupting again while interrupted does nothing.
+        session.interrupt(Reason.UNEXPECTED_TOUCH)
+        assertEquals(Reason.SCREEN_OFF, store.kept()!!.reason)
+        assertEquals(1, log.count { it == "requestLock" })
+    }
+
+    @Test
+    fun aLayerThatCannotBeShownLocksAsProtectionUnavailable() {
+        platform.layerWorks = false
+        val session = asleepWithoutALock()
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS * 2)
+        assertTrue(outlet.replays.isEmpty())
+        assertEquals("protection_unavailable", outlet.answers.single().third.errorCode)
+        assertEquals(State.INTERRUPTED, session.state)
+        assertEquals(listOf("showLayer", "cancelInFlight", "hideLayer", "requestLock"), order("showLayer", "cancelInFlight", "hideLayer", "requestLock"))
+    }
+
+    @Test
+    fun callsDuringTheWakeAnswerPhoneWaking() {
+        val session = securelyLocked()
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        assertEquals(State.WAKING, session.state)
+        assertEquals("phone_waking", session.send(snapshot("s2"))!!.errorCode)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.AWAITING_AUTHENTICATION, session.state)
+        for (raw in listOf(snapshot("s3"), snapshot("s4", agent = OTHER), click("c1"), taskEnd("t1", "complete_task"), frame("g1", "mcp:get-tabs"))) {
+            val result = session.send(raw)!!
+            assertEquals(raw, "phone_waking", result.errorCode)
+            assertFalse(result.hold)
+        }
+        assertNull(session.send(frame("p1", "mcp:ping")))
+        assertNull(session.send(frame("d1", "mcp:get-diagnostics")))
+        assertEquals("only one wake", 1, log.count { it == "startWake" })
+        assertEquals(1, log.count { it == "owe" })
+    }
+
+    @Test
+    fun aRefActionOnAnAsleepPhoneAnswersPhoneAsleepWithoutAStop() {
+        val session = asleepWithoutALock()
+        for (raw in listOf(click("c1"), frame("b1", "mcp:go-back"), frame("f1", "mcp:fill-credential"), frame("u1", "mcp:use-payment-method"), frame("i1", "mcp:capabilities-invoke"))) {
+            val result = session.send(raw)!!
+            assertEquals(raw, "phone_asleep", result.errorCode)
+            assertFalse(result.hold)
+        }
+        // Discovery and the task end take today's path.
+        assertNull(session.send(frame("g1", "mcp:get-tabs")))
+        assertNull(session.send(taskEnd("t1", "complete_task")))
+        // A wake call with no agent or no id wakes nothing.
+        assertEquals("phone_asleep", session.send(snapshot("s1", agent = null))!!.errorCode)
+        assertTrue("nothing woke and nothing was owed: $log", log.isEmpty())
+        assertEquals(State.IDLE, session.state)
+    }
+
+    @Test
+    fun stopLocksOnceWhenASessionIsLiveAndNeverWhenIdle() {
+        val idle = controller()
+        idle.stop()
+        assertTrue(log.isEmpty())
+        assertEquals(State.STOPPED, idle.state)
+        assertNull("nothing wakes after a stop", idle.send(snapshot("s0")))
+
+        val session = active()
+        log.clear()
+        session.stop()
+        assertEquals(listOf("hideLayer", "finishWake", "requestLock"), order("hideLayer", "finishWake", "requestLock", "cancelInFlight"))
+        clock.advance(ProtectedSessionController.IDLE_MS + ProtectedSessionController.VERIFY_MS * 2)
+        assertEquals(1, log.count { it == "requestLock" })
+        assertNotNull("not verified, so still owed", store.owed())
+        assertFalse(log.contains("settle"))
+        assertEquals(State.STOPPED, session.state)
+        assertTrue(outlet.answers.isEmpty())
+        assertTrue(session.after("s1", HandleResult(true, null)).hold)
+
+        // Stopped while relocking: still one lock request.
+        reset()
+        val relocking = active()
+        relocking.interrupt(Reason.UNEXPECTED_TOUCH)
+        relocking.stop()
+        clock.advance(ProtectedSessionController.VERIFY_MS * 2)
+        assertEquals(1, log.count { it == "requestLock" })
+        assertNotNull(store.owed())
+
+        // Interrupted: no port call.
+        reset()
+        val interrupted = active()
+        interrupted.interrupt(Reason.UNEXPECTED_TOUCH)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        log.clear()
+        interrupted.stop()
+        assertTrue(log.isEmpty())
+        assertEquals(State.STOPPED, interrupted.state)
+    }
+
+    @Test
+    fun aWakeWhoseRecordCannotBeWrittenDoesNotStart() {
+        ledger.oweWorks = false
+        val session = asleepWithoutALock()
+        val result = session.send(snapshot("s1"))!!
+        assertEquals("phone_asleep", result.errorCode)
+        assertFalse(result.hold)
+        assertFalse(log.contains("startWake"))
+        assertEquals(State.IDLE, session.state)
+        assertEquals(0, clock.pending())
+    }
+
+    @Test
+    fun aLateInterruptionAlsoSendsTheFrame() {
+        val session = active()
+        // The held call arrived at 0; the server stops waiting for it at 30 s.
+        clock.advance(HeldStart.SERVER_WAIT_MS - HeldStart.MARGIN_MS)
+        session.interrupt(Reason.UNEXPECTED_TOUCH)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals("s1", outlet.answers.single().first)
+        assertEquals("unexpected_touch", JSONObject(outlet.frames.single()).getJSONObject("payload").getString("reason"))
+    }
+
+    @Test
+    fun refsAreClearedBeforeTheHeldCallRuns() {
+        val session = securelyLocked()
+        session.send(snapshot("s1"))
+        clock.advance(2_000)
+        assertFalse(log.contains("clearRefs"))
+        device.keyguard = false
+        device.locked = false
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(listOf("finishWake", "clearRefs", "showLayer", "replay:s1"), order("finishWake", "clearRefs", "showLayer", "replay"))
+    }
+
+    @Test
+    fun nothingIsRecordedWhileWakingAuthenticatingOrRelocking() {
+        val testLock = FakeTestLock(autoLogin = false)
+        val session = securelyLocked(testLock)
+        assertFalse(session.recordingBlocked)
+        session.send(snapshot("s1"))
+        assertEquals(State.WAKING, session.state)
+        assertTrue(session.recordingBlocked)
+        assertTrue(session.screenUnsafe())
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.AWAITING_AUTHENTICATION, session.state)
+        assertTrue(session.recordingBlocked)
+        device.keyguard = false
+        device.locked = false
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertTrue(testLock.showing)
+        assertTrue(session.recordingBlocked)
+        testLock.passed = true
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.ACTIVE, session.state)
+        assertFalse(testLock.showing)
+        assertFalse(session.recordingBlocked)
+        assertFalse(session.screenUnsafe())
+        session.interrupt(Reason.UNEXPECTED_TOUCH)
+        assertTrue(session.recordingBlocked)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.INTERRUPTED, session.state)
+        assertFalse(session.recordingBlocked)
+        assertTrue(session.screenUnsafe())
+        // The test lock in front blocks recording in any state.
+        testLock.showing = true
+        assertTrue(session.recordingBlocked)
+    }
+
+    @Test
+    fun getTextWakesAndRunsAgainstClearedRefs() {
+        val refs = RefTable()
+        val node = UiNode(windowId = 3, className = "android.widget.TextView", text = "Total", bounds = Bounds(0, 0, 100, 40))
+        refs.publish(listOf(node))
+        val ref = refs.assign(node)
+        assertEquals(ref, refs.resolve(ref))
+        platform.refs = refs
+        val raw = EnvelopeCodec.encode(
+            "g1",
+            "mcp:execute-action",
+            """{"tool":"getText","agentId":"$AGENT","recordingRunId":"$RUN","params":{"ref":"$ref"}}""",
+        )
+        assertEquals(CallClass.WAKE, CallClass.of("mcp:execute-action", "getText"))
+        val session = asleepWithoutALock()
+        assertTrue(session.send(raw)!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS * 2)
+        assertEquals("g1", outlet.replays.single().id)
+        assertEquals("refStale", refs.resolve(ref))
+    }
+
+    @Test
+    fun theWaitsFitInsideTheServersWait() {
+        val wakes = listOf(
+            snapshot("s1"),
+            frame("r1", "mcp:read-page"),
+            frame("d1", "mcp:get-dom"),
+            frame("c1", "mcp:capture-screenshot"),
+            navigate("n1"),
+            frame("o1", "mcp:execute-action", tool = "open_tab"),
+            frame("w1", "mcp:execute-action", tool = "switch_tab"),
+            frame("t1", "mcp:execute-action", tool = "getText"),
+            frame("k1", "mcp:execute-action", tool = "capture_screenshot"),
+        )
+        for (raw in wakes) {
+            assertEquals(raw, CallClass.WAKE, CallClass.of(EnvelopeCodec.field(raw, "type")!!, EnvelopeCodec.field(raw, "tool")))
+            assertTrue(raw, ProtectedSessionController.AUTH_WAIT_MS + HeldStart.budgetMs(raw) <= HeldStart.SERVER_WAIT_MS)
+        }
+        assertTrue(ProtectedSessionController.AUTH_WAIT_MS + ProtectedSessionController.VERIFY_MS + HeldStart.MARGIN_MS <= HeldStart.SERVER_WAIT_MS)
+        assertTrue(
+            ProtectedSessionController.AUTH_WAIT_MS + HeldStart.FOREGROUND_WAIT_MS + SettledWait.MAX_MS + HeldStart.MARGIN_MS <=
+                HeldStart.SERVER_WAIT_MS,
+        )
+        assertEquals(20_000L, ProtectedSessionController.AUTH_WAIT_MS)
+        assertEquals(60_000L, ProtectedSessionController.IDLE_MS)
+    }
+
+    @Test
+    fun everyEndAndRefusalHasWords() {
+        val codes = Reason.entries.filter { it != Reason.TASK_COMPLETE && it != Reason.TASK_FAILED }.map { it.wire } +
+            listOf(SessionEnd.LOCK_NOT_CONFIRMED, ProtectedSessionController.PHONE_ASLEEP, ProtectedSessionController.PHONE_WAKING)
+        assertEquals(13, codes.size)
+        val lock = Regex("\\blocked\\b")
+        for (code in codes) {
+            assertTrue("$code has no words", code in ResultWords.codes)
+            val words = ResultWords.wordsFor(code)
+            val pair = words.why + " " + words.next
+            if (lock.containsMatchIn(pair)) assertTrue("$code names a lock without the unlock", pair.contains("unlock"))
+        }
+        // A clean task end is never an error code, so it has no words of its own.
+        assertFalse("task_complete" in ResultWords.codes)
+        assertFalse("task_failed" in ResultWords.codes)
+    }
+
+    // Harness.
+
+    private fun controller(enabled: Boolean = true, testLock: TestLockPort = TestLockPort.OFF) = ProtectedSessionController(
+        device, platform, testLock, outlet, ledger, clock.scheduler,
+        clock = { clock.now },
+        wallClock = { WALL + clock.now },
+        enabledSetting = { enabled },
+        onState = { state, reason -> states += state to reason },
+    )
+
+    private fun ProtectedSessionController.send(raw: String): HandleResult? =
+        before(raw, EnvelopeCodec.field(raw, "type")!!, GEN, clock.now)
+
+    /** Asleep, behind a swipe keyguard the wake dismisses. */
+    private fun asleepWithoutALock(testLock: TestLockPort = TestLockPort.OFF): ProtectedSessionController {
+        device.interactive = false
+        device.keyguard = true
+        device.secure = false
+        device.locked = false
+        platform.wakeDismisses = true
+        return controller(testLock = testLock)
+    }
+
+    /** Asleep behind a secure lock that has locked: the owner has to unlock. */
+    private fun securelyLocked(testLock: TestLockPort = TestLockPort.OFF): ProtectedSessionController {
+        device.interactive = false
+        device.keyguard = true
+        device.secure = true
+        device.locked = true
+        platform.wakeDismisses = false
+        return controller(testLock = testLock)
+    }
+
+    private fun unlockedAndAwake() {
+        device.interactive = true
+        device.keyguard = false
+        device.secure = true
+        device.locked = false
+    }
+
+    /** A live session whose woken call, s1, is in flight. */
+    private fun active(testLock: TestLockPort = TestLockPort.OFF): ProtectedSessionController {
+        val session = asleepWithoutALock(testLock)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.ACTIVE, session.state)
+        assertEquals("s1", outlet.replays.single().id)
+        return session
+    }
+
+    private fun reset() {
+        log.clear()
+        states.clear()
+        outlet.answers.clear()
+        outlet.replays.clear()
+        outlet.frames.clear()
+        outlet.socketUp = true
+        store.settle()
+        store.release()
+        platform.lockWorks = true
+        platform.layerWorks = true
+        log.clear()
+    }
+
+    /** The log's entries that start with one of [names], in order. */
+    private fun order(vararg names: String): List<String> = log.filter { entry -> names.any { entry == it || entry.startsWith("$it:") } }
+
+    private fun frame(id: String, type: String, tool: String? = null, agent: String? = AGENT, run: String? = RUN, ref: String? = null): String {
+        val fields = ArrayList<String>()
+        tool?.let { fields += "\"tool\":\"$it\"" }
+        agent?.let { fields += "\"agentId\":\"$it\"" }
+        run?.let { fields += "\"recordingRunId\":\"$it\"" }
+        ref?.let { fields += "\"params\":{\"ref\":\"$it\"}" }
+        return EnvelopeCodec.encode(id, type, fields.joinToString(prefix = "{", postfix = "}"))
+    }
+
+    private fun snapshot(id: String, agent: String? = AGENT, run: String? = RUN) = frame(id, "mcp:get-page-snapshot", agent = agent, run = run)
+
+    private fun navigate(id: String) = frame(id, "mcp:execute-action", tool = "navigate")
+
+    private fun click(id: String) = frame(id, "mcp:execute-action", tool = "click", ref = "e4")
+
+    private fun taskEnd(id: String, tool: String) = frame(id, "mcp:task-status", tool = tool)
+
+    /** One call of every class, the connection checks included. */
+    private fun everyKindOfCall() = listOf(
+        frame("p1", "mcp:ping"),
+        frame("d1", "mcp:get-diagnostics"),
+        snapshot("s1"),
+        navigate("n1"),
+        frame("x1", "mcp:capture-screenshot"),
+        click("c1"),
+        frame("b1", "mcp:go-back"),
+        taskEnd("t1", "complete_task"),
+        frame("f1", "mcp:fill-credential"),
+        frame("g1", "mcp:get-tabs"),
+        frame("l1", "mcp:list-credentials", agent = null),
+    )
+
+    // Fakes.
+
+    private class FakeScheduler {
+        var now = 0L
+        private var seq = 0L
+
+        private class Task(val due: Long, val seq: Long, val run: () -> Unit) {
+            var cancelled = false
+        }
+
+        private val tasks = ArrayList<Task>()
+
+        val scheduler = Scheduler { delayMs, task ->
+            val entry = Task(now + delayMs, seq++, task)
+            tasks += entry
+            val cancel: () -> Unit = { entry.cancelled = true }
+            cancel
+        }
+
+        /** Moves the clock on by [ms], running every task that falls due on the way, in order. */
+        fun advance(ms: Long) {
+            val target = now + ms
+            while (true) {
+                val next = tasks.filter { !it.cancelled && it.due <= target }
+                    .minWithOrNull(compareBy<Task>({ it.due }, { it.seq })) ?: break
+                tasks.remove(next)
+                now = next.due
+                next.run()
+            }
+            now = target
+            tasks.removeAll { it.cancelled }
+        }
+
+        fun pending(): Int = tasks.count { !it.cancelled }
+    }
+
+    private inner class FakeDevice : Device {
+        var interactive = false
+        var keyguard = true
+        var secure = false
+        var locked = false
+        var reads = 0
+
+        override fun interactive(): Boolean = interactive.also { reads += 1 }
+        override fun keyguardLocked(): Boolean = keyguard.also { reads += 1 }
+        override fun deviceSecure(): Boolean = secure.also { reads += 1 }
+        override fun deviceLocked(): Boolean = locked.also { reads += 1 }
+    }
+
+    private inner class FakePlatform : Platform {
+        var wakeDismisses = true
+        var lockWorks = true
+        var layerWorks = true
+        var refs: RefTable? = null
+
+        override fun startWake() {
+            log += "startWake"
+            device.interactive = true
+            if (wakeDismisses) device.keyguard = false
+        }
+
+        override fun finishWake() {
+            log += "finishWake"
+        }
+
+        override fun clearRefs() {
+            log += "clearRefs"
+            refs?.clear()
+        }
+
+        override fun showLayer(): Boolean {
+            log += "showLayer"
+            return layerWorks
+        }
+
+        override fun hideLayer() {
+            log += "hideLayer"
+        }
+
+        override fun requestLock() {
+            log += "requestLock"
+            if (lockWorks) {
+                device.interactive = false
+                device.keyguard = true
+                device.locked = device.secure
+            }
+        }
+
+        override fun cancelInFlight() {
+            log += "cancelInFlight"
+        }
+    }
+
+    private inner class FakeTestLock(
+        override val autoLogin: Boolean,
+        override var passed: Boolean = false,
+        private val resetOnShow: Boolean = true,
+        private val fills: MutableList<Boolean> = mutableListOf(),
+    ) : TestLockPort {
+        override val armed: Boolean = true
+        override var showing: Boolean = false
+        val fillTimes = ArrayList<Long>()
+
+        override fun show() {
+            log += "show"
+            showing = true
+            if (resetOnShow) passed = false
+        }
+
+        override fun autoFill(): Boolean {
+            log += "autoFill"
+            fillTimes += clock.now
+            val filled = if (fills.isEmpty()) false else fills.removeAt(0)
+            if (filled) passed = true
+            return filled
+        }
+
+        override fun dismiss() {
+            log += "dismiss"
+            showing = false
+        }
+    }
+
+    private inner class FakeOutlet : Outlet {
+        val answers = ArrayList<Triple<String, Long, HandleResult>>()
+        val replays = ArrayList<HeldCall>()
+        val frames = ArrayList<String>()
+        var socketUp = true
+
+        override fun answer(id: String, generation: Long, result: HandleResult): Boolean {
+            log += "answer:$id"
+            if (socketUp) answers += Triple(id, generation, result)
+            return socketUp
+        }
+
+        override fun replay(call: HeldCall) {
+            log += "replay:${call.id}"
+            replays += call
+        }
+
+        override fun sendFrame(json: String): Boolean {
+            log += "frame"
+            if (socketUp) frames += json
+            return socketUp
+        }
+    }
+
+    private inner class FakeLedger(private val inner: Ledger) : Ledger {
+        var oweWorks = true
+
+        override fun owe(owed: Owed): Boolean {
+            log += "owe"
+            return oweWorks && inner.owe(owed)
+        }
+
+        override fun owed(): Owed? = inner.owed()
+
+        override fun settle(): Boolean {
+            log += "settle"
+            return inner.settle()
+        }
+
+        override fun keep(end: SessionEnd): Boolean {
+            log += "keep"
+            return inner.keep(end)
+        }
+
+        override fun kept(): SessionEnd? = inner.kept()
+
+        override fun release(): Boolean {
+            log += "release"
+            return inner.release()
+        }
+    }
+
+    private companion object {
+        const val AGENT = "0123456789abcdef0123456789abcdef"
+        const val OTHER = "fedcba9876543210fedcba9876543210"
+        const val RUN = "run-1"
+        const val GEN = 7L
+        const val WALL = 1_800_000_000_000L
+    }
+}
