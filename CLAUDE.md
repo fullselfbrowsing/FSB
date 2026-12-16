@@ -45,6 +45,7 @@ The audience is the one FSB already has: a person with a terminal open and an ag
 | ML Kit barcode scanning (bundled) | 17.3.0 | QR decode | `com.google.mlkit:barcode-scanning`, not the Play Services variant. Last published 2024-08-07; there is no newer artifact. Bundled so an emulator or a GMS-less sideload can still pair. | HIGH |
 | AndroidX biometric | 1.1.0 | Vault unlock | Latest stable. 1.4.0-rc01 exists and is not a release. Vault work is later, but the library choice should not drift. | HIGH |
 | AndroidX core-ktx | 1.19.1 | Android KTX | Latest stable. 1.20.0 is alpha01. | HIGH |
+| kotpass | 0.13.0 | Phone vault KDBX read and write | `app.keemobile:kotpass`, MIT. Owner-approved on 2026-12-16 outside the pinned stack. Verified against FSB's engine both ways: it opens FSB's own export, and FSB's engine opens a file it wrote. | HIGH |
 | JUnit | 4.13.2 | Unit tests beside the code | Still the release on Maven Central. AGP's default unit-test runner. No TDD gate; tests live in `src/test` next to the code that lands. | HIGH |
 #### Node MCP clone
 | Technology | Version | Purpose | Why Recommended | Confidence |
@@ -123,6 +124,7 @@ There is no remote phone. The relay on the Fly app `fsb-server` was dropped on 2
 # implementation("com.google.mlkit:barcode-scanning:17.3.0")
 # implementation("androidx.core:core-ktx:1.19.1")
 # implementation("androidx.biometric:biometric:1.1.0")   # vault phase
+# implementation("app.keemobile:kotpass:0.13.0")   # vault file
 # testImplementation("junit:junit:4.13.2")
 # adb install -r <signed apk>
 # adb reverse tcp:7225 tcp:7225
@@ -187,6 +189,7 @@ There is no remote phone. The relay on the Fly app `fsb-server` was dropped on 2
 | OkHttp 5.5.1 | minSdk 30 | OkHttp 5 is the current stable line. Do not stay on 4.12 out of habit. |
 | CameraX 1.7.0 | minSdk 30 | Align `camera-core`, `camera-camera2`, `camera-lifecycle`, and `camera-view` on 1.7.0. |
 | ML Kit barcode 17.3.0 | CameraX 1.7.0 | Old artifact, current latest. Do not wait for a 2026 release. |
+| kotpass 0.13.0 | kotlin-stdlib 2.2.21, okio 3.18.1 | It asks for kotlin-stdlib 2.1.21 (2.2.21 wins) and okio 3.15.0 (3.18.1 from okhttp wins). Its jar bundles unrelocated `org.apache.commons.lang3` and `org.redundent.kotlin.xml` classes, a future duplicate-class risk. |
 | `@modelcontextprotocol/sdk@1.32.2` | zod 3.25.76, Node >= 18, ws 8.23.0 | The clone, on upstream's pins since Phase 10 (D-04). PR 212's 1.0.0 keeps them. Do not resolve zod 4 into this package. |
 | Node 24.23.0 | The clone (`engines.node >= 18`) | Node 20 satisfies the engines and is still the wrong runtime. It is EOL. |
 | `qrcode@1.5.4` | Node >= 10 | Terminal output needs no `canvas` native module. Do not add `canvas` to print a QR. |
