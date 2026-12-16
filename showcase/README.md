@@ -89,6 +89,12 @@ fine-grained token owned by an FSB collaborator, restricted to the FSB
 repository with Metadata read and Contents read. The value is consumed only by
 the server-side Stats poller and is never sent to browsers.
 
+Hosted voice transcription stays off until two Fly secrets are set:
+`STT_ENABLED=true` and `STT_API_KEY`. The key is a dedicated OpenRouter key; give
+it a monthly credit limit equal to `STT_MONTHLY_USD_CAP` so OpenRouter stops it
+even if the server's own ceiling were wrong. The other `STT_*` settings, with
+their defaults, are listed in `server/.env.example`.
+
 The production container is built in two stages. The first stage builds the Angular static output. The final stage installs server dependencies, copies the Express source, copies the Angular browser output into `public/`, and creates `/data` for SQLite persistence.
 
 ## Server Responsibilities
@@ -108,6 +114,7 @@ The Express backend handles these requests.
 - anonymous telemetry ingest (`/api/telemetry`) with an hourly housekeeper for retention and rollups
 - public aggregate stats for the `/stats` page (`/api/public-stats`), including cached GitHub stats from a server-side poller
 - the hosted Jev decision gateway (`/api/jev`), off unless `JEV_ENABLED` is set and the upstream is configured
+- hosted voice transcription (`/api/stt`) for the extension's mic: it forwards each recording to OpenRouter's Whisper endpoint, meters a free monthly allowance per random voice ID, and keeps neither audio nor text; off unless `STT_ENABLED` and `STT_API_KEY` are set
 - SQLite persistence for all of the above
 
 The Live Dashboard was retired after v0.9.95. Installs still on v0.9.95 or earlier keep opening its relay socket, so `server/src/ws/legacy-relay-sink.js` holds those sockets open, answers their pings, and discards everything else; `/api/auth` and `/api/pair` answer `410 Gone` (except `POST /api/auth/register`, which hands keyless old installs a throwaway key that is never stored), and `/dashboard` redirects to the home page. The sink logs an hourly count of open sockets and can be deleted once that count nears zero.
