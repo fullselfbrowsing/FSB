@@ -45,7 +45,7 @@
     "newrelic": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/newrelic.js",
-      "note": "The first-party browser GraphQL read has one pinned named query, with no caller-controlled query document or variables."
+      "note": "Pin the existing browser NerdGraph cookie transport and query documents, with operation inputs as GraphQL variables. Reviewed against catalog/handlers/newrelic.js at dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426 and the exact OpenTabs plugin snapshot at 4b17021637d2cac12b8d84d21c40e765aa7b85e9 under vendor/opentabs-snapshot/plugins/newrelic/src/. The public NerdGraph endpoint and API-key flow use a separate transport."
     },
     "bitbucket": {
       "kind": "openapi",
@@ -6157,6 +6157,55 @@
         "per_page"
       ]
     },
+    "newrelic.get_current_user": {
+      "origin": "https://one.newrelic.com",
+      "method": "POST",
+      "endpoint": "/graphql",
+      "source": "newrelic",
+      "queryKeys": [],
+      "graphql": {
+        "operationName": "NewRelicCurrentUser",
+        "query": "query NewRelicCurrentUser { actor { user { email name id } accounts { id name } organization { id name } } }",
+        "variables": {}
+      },
+      "contentType": "application/json; charset=utf-8",
+      "reference": "https://docs.newrelic.com/docs/apis/nerdgraph/get-started/nerdgraph-explorer/",
+      "vendoredTool": "vendor/opentabs-snapshot/plugins/newrelic/src/tools/get-current-user.ts"
+    },
+    "newrelic.get_dashboard": {
+      "origin": "https://one.newrelic.com",
+      "method": "POST",
+      "endpoint": "/graphql",
+      "source": "newrelic",
+      "queryKeys": [],
+      "graphql": {
+        "operationName": "GetDashboard",
+        "query": "query GetDashboard($guid: EntityGuid!) { actor { entity(guid: $guid) { guid name ... on DashboardEntity { description permissions owner { email } createdAt updatedAt pages { guid name widgets { id title visualization { id } } } } } } }",
+        "variables": {
+          "guid": "{{guid}}"
+        }
+      },
+      "contentType": "application/json; charset=utf-8",
+      "reference": "https://docs.newrelic.com/docs/apis/nerdgraph/examples/nerdgraph-dashboards/",
+      "vendoredTool": "vendor/opentabs-snapshot/plugins/newrelic/src/tools/get-dashboard.ts"
+    },
+    "newrelic.get_entity": {
+      "origin": "https://one.newrelic.com",
+      "method": "POST",
+      "endpoint": "/graphql",
+      "source": "newrelic",
+      "queryKeys": [],
+      "graphql": {
+        "operationName": "GetEntity",
+        "query": "query GetEntity($guid: EntityGuid!) { actor { entity(guid: $guid) { guid name type domain entityType alertSeverity reporting permalink tags { key values } } } }",
+        "variables": {
+          "guid": "{{guid}}"
+        }
+      },
+      "contentType": "application/json; charset=utf-8",
+      "reference": "https://docs.newrelic.com/docs/apis/nerdgraph/examples/nerdgraph-entities-api-tutorial/",
+      "vendoredTool": "vendor/opentabs-snapshot/plugins/newrelic/src/tools/get-entity.ts"
+    },
     "newrelic.get_organization": {
       "origin": "https://one.newrelic.com",
       "method": "POST",
@@ -6167,6 +6216,132 @@
         "operationName": "NewRelicOrganization",
         "query": "query NewRelicOrganization { actor { organization { id name } } }"
       }
+    },
+    "newrelic.list_accounts": {
+      "origin": "https://one.newrelic.com",
+      "method": "POST",
+      "endpoint": "/graphql",
+      "source": "newrelic",
+      "queryKeys": [],
+      "graphql": {
+        "operationName": "NewRelicListAccounts",
+        "query": "query NewRelicListAccounts { currentUser { accounts { id name } } }",
+        "variables": {}
+      },
+      "contentType": "application/json; charset=utf-8",
+      "reference": "https://docs.newrelic.com/docs/new-relic-solutions/build-nr-ui/query-and-store-data/",
+      "vendoredTool": "vendor/opentabs-snapshot/plugins/newrelic/src/tools/list-accounts.ts"
+    },
+    "newrelic.list_alert_policies": {
+      "origin": "https://one.newrelic.com",
+      "method": "POST",
+      "endpoint": "/graphql",
+      "source": "newrelic",
+      "queryKeys": [],
+      "graphql": {
+        "operationName": "ListPolicies",
+        "query": "query ListPolicies($accountId: Int!, $cursor: String) { actor { account(id: $accountId) { alerts { policiesSearch(cursor: $cursor) { policies { id name incidentPreference } totalCount nextCursor } } } } }",
+        "variables": {
+          "accountId": "{{account_id}}",
+          "cursor": "{{cursor?}}"
+        }
+      },
+      "contentType": "application/json; charset=utf-8",
+      "reference": "https://docs.newrelic.com/docs/apis/nerdgraph/examples/nerdgraph-api-alerts-policies/",
+      "vendoredTool": "vendor/opentabs-snapshot/plugins/newrelic/src/tools/list-alert-policies.ts"
+    },
+    "newrelic.list_dashboards": {
+      "origin": "https://one.newrelic.com",
+      "method": "POST",
+      "endpoint": "/graphql",
+      "source": "newrelic",
+      "queryKeys": [],
+      "graphql": {
+        "operationName": "ListDashboards",
+        "query": "query ListDashboards($cursor: String) { actor { entitySearch(query: \"domain = 'VIZ' AND type = 'DASHBOARD'\") { results(cursor: $cursor) { entities { guid name ... on DashboardEntityOutline { permissions owner { email } dashboardParentGuid } tags { key values } } nextCursor } } } }",
+        "variables": {
+          "cursor": "{{cursor?}}"
+        }
+      },
+      "contentType": "application/json; charset=utf-8",
+      "reference": "https://docs.newrelic.com/docs/apis/nerdgraph/examples/export-import-dashboards-using-api/",
+      "vendoredTool": "vendor/opentabs-snapshot/plugins/newrelic/src/tools/list-dashboards.ts"
+    },
+    "newrelic.list_entity_tags": {
+      "origin": "https://one.newrelic.com",
+      "method": "POST",
+      "endpoint": "/graphql",
+      "source": "newrelic",
+      "queryKeys": [],
+      "graphql": {
+        "operationName": "ListEntityTags",
+        "query": "query ListEntityTags($guid: EntityGuid!) { actor { entity(guid: $guid) { tags { key values } } } }",
+        "variables": {
+          "guid": "{{guid}}"
+        }
+      },
+      "contentType": "application/json; charset=utf-8",
+      "reference": "https://docs.newrelic.com/docs/apis/nerdgraph/examples/nerdgraph-entities-api-tutorial/",
+      "vendoredTool": "vendor/opentabs-snapshot/plugins/newrelic/src/tools/list-entity-tags.ts"
+    },
+    "newrelic.list_event_types": {
+      "origin": "https://one.newrelic.com",
+      "method": "POST",
+      "endpoint": "/graphql",
+      "source": "newrelic",
+      "queryKeys": [],
+      "graphql": {
+        "operationName": "ListEventTypes",
+        "query": "query ListEventTypes($accountId: Int!) { actor { account(id: $accountId) { nrql(query: \"SHOW EVENT TYPES\") { results } } } }",
+        "variables": {
+          "accountId": "{{account_id}}"
+        }
+      },
+      "contentType": "application/json; charset=utf-8",
+      "reference": "https://docs.newrelic.com/docs/nrql/nrql-syntax-clauses-functions/#show-event-types",
+      "vendoredTool": "vendor/opentabs-snapshot/plugins/newrelic/src/tools/list-event-types.ts"
+    },
+    "newrelic.list_nrql_conditions": {
+      "origin": "https://one.newrelic.com",
+      "method": "POST",
+      "endpoint": "/graphql",
+      "source": "newrelic",
+      "queryKeys": [],
+      "graphql": {
+        "operationName": "ListNrqlConditions",
+        "query": "query ListNrqlConditions($accountId: Int!, $cursor: String, $searchCriteria: AlertsNrqlConditionsSearchCriteriaInput) { actor { account(id: $accountId) { alerts { nrqlConditionsSearch(cursor: $cursor, searchCriteria: $searchCriteria) { nrqlConditions { id name enabled policyId nrql { query } signal { aggregationWindow } } nextCursor } } } } }",
+        "variables": {
+          "accountId": "{{account_id}}",
+          "cursor": "{{cursor?}}",
+          "searchCriteria": {
+            "policyId": "{{policy_id?}}"
+          }
+        },
+        "omitEmptyVariables": [
+          "searchCriteria"
+        ]
+      },
+      "contentType": "application/json; charset=utf-8",
+      "reference": "https://docs.newrelic.com/docs/apis/nerdgraph/examples/nerdgraph-api-nrql-condition-alerts/",
+      "vendoredTool": "vendor/opentabs-snapshot/plugins/newrelic/src/tools/list-nrql-conditions.ts"
+    },
+    "newrelic.search_entities": {
+      "origin": "https://one.newrelic.com",
+      "method": "POST",
+      "endpoint": "/graphql",
+      "source": "newrelic",
+      "queryKeys": [],
+      "graphql": {
+        "operationName": "SearchEntities",
+        "query": "query SearchEntities($query: String!, $cursor: String) { actor { entitySearch(query: $query) { count results(cursor: $cursor) { entities { guid name type domain entityType alertSeverity reporting permalink tags { key values } } nextCursor } } } }",
+        "variables": {
+          "query": "{{query}}",
+          "cursor": "{{cursor?}}"
+        }
+      },
+      "contentType": "application/json; charset=utf-8",
+      "reference": "https://docs.newrelic.com/docs/apis/nerdgraph/examples/nerdgraph-entities-api-tutorial/",
+      "vendoredTool": "vendor/opentabs-snapshot/plugins/newrelic/src/tools/search-entities.ts"
     },
     "npm.get_organization": {
       "origin": "https://www.npmjs.com",

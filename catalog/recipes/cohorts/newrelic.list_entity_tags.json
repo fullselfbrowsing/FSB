@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 3,
+  "id": "newrelic.list_entity_tags",
+  "origin": "https://one.newrelic.com",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "guid": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Entity GUID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "guid"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json; charset=utf-8",
+      "newrelic-requesting-services": "platform|nr1-ui",
+      "X-Requested-With": "XMLHttpRequest"
+    },
+    "graphql": {
+      "operationName": "ListEntityTags",
+      "query": "query ListEntityTags($guid: EntityGuid!) { actor { entity(guid: $guid) { tags { key values } } } }",
+      "variables": {
+        "guid": "{{guid}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "type(data) == 'object' && type(data.errors) == 'null' && type(data.error) == 'null' && type(data.message) == 'null' && (type(errors) == 'null' || (type(errors) == 'array' && length(errors) == `0`)) && (type(data.actor.entity) == 'object' && (!contains(keys(data.actor.entity), 'tags') || type(data.actor.entity.tags) == 'array'))"
+}

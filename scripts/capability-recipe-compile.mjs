@@ -51,7 +51,14 @@ const graphqlTransports = new Map([
   ['amplitude', { origin: 'https://app.amplitude.com', endpoint: '/t/graphql/org/{{context_id}}', scopedOrg: true }],
   ['leetcode', { origin: 'https://leetcode.com', endpoint: '/graphql/', csrf: 'leetcode-cookie' }],
   ['meticulous', { origin: 'https://app.meticulous.ai', endpoint: '/api/graphql' }],
-  ['medium', { origin: 'https://medium.com', endpoint: '/_/graphql', singleElementBatch: true }]
+  ['medium', { origin: 'https://medium.com', endpoint: '/_/graphql', singleElementBatch: true }],
+  ['newrelic', {
+    origin: 'https://one.newrelic.com', endpoint: '/graphql', namedPayload: true,
+    header: {
+      Accept: 'application/json', 'Content-Type': 'application/json; charset=utf-8',
+      'newrelic-requesting-services': 'platform|nr1-ui', 'X-Requested-With': 'XMLHttpRequest'
+    }
+  }]
 ]);
 const credentialKey = /(?:token|authorization|cookie|session|secret|password|(?:api|access|private)[_-]?key|signature)/i;
 const cursorKeys = new Set(['nextpagetoken', 'pagetoken', 'page-token', 'cursor', 'next_cursor']);
@@ -542,13 +549,14 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
   try {
     const transport = graphqlTransports.get(slug.split('.')[0]);
     if (!transport) reject('unsupported-graphql-transport');
-    const { origin, endpoint, csrf, singleElementBatch, scopedOrg } = transport;
-    const contract = handler.queryContract;
+    const { origin, endpoint, csrf, singleElementBatch, scopedOrg, namedPayload, responseDecoder, legacyExtract } = transport;
+    const contract = handler.queryContract || handler.responseContract;
     const csrfSource = csrfSources[csrf];
-    const header = { Accept: 'application/json', 'Content-Type': 'application/json' };
+    const header = transport.header || { Accept: 'application/json', 'Content-Type': 'application/json' };
     const operationName = /^query\s+([A-Za-z_][A-Za-z0-9_]*)\b/.exec(contract?.query)?.[1];
     if (handler.sideEffectClass !== 'read' || handler.origin !== origin
-        || !operationName || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(contract.responseKey)
+        || !operationName || (!responseDecoder && !contract.responseShape
+          && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(contract.responseKey))
         || singleElementBatch && !['object', 'id'].includes(contract.responseKind)) {
       reject('unsupported-graphql-contract');
     }
@@ -557,6 +565,7 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
       : origin + endpoint;
     const requestHeaders = scopedOrg ? { ...header, 'X-Org': amplitudeOrganization }
       : singleElementBatch ? { ...header, 'graphql-operation': operationName } : header;
+    const normalizeHeaders = headers => Object.fromEntries(Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]));
     const params = structuredClone(handler.params);
     params.additionalProperties = false;
     for (const [key, value] of Object.entries(scopedOrg ? options.defaults || {} : {})) {
@@ -568,12 +577,14 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
       const body = JSON.parse(spec.body);
       const payload = singleElementBatch ? body[0] : body;
       const expected = { query: contract.query, variables: payload.variables };
-      const expectedBody = scopedOrg ? { ...expected, operationName } : singleElementBatch ? [{ ...expected, operationName }] : expected;
+      const expectedBody = singleElementBatch ? [{ ...expected, operationName }]
+        : scopedOrg || namedPayload ? { ...expected, operationName } : expected;
       if (spec.url !== requestUrl || spec.origin !== origin || spec.method !== 'POST'
-          || spec.authStrategy !== 'same-origin-cookie' || spec.extract !== (singleElementBatch ? '@' : 'data')
+          || spec.authStrategy !== 'same-origin-cookie' || spec.extract !== (legacyExtract || (singleElementBatch ? '@' : 'data'))
           || spec.followRedirects || spec.authSource || spec._authNeed || Object.keys(spec.query || {}).length
           || spec.credentials && spec.credentials !== 'include'
-          || !isDeepStrictEqual(spec.csrfSource, csrfSource) || !isDeepStrictEqual(spec.headers, requestHeaders)
+          || !isDeepStrictEqual(spec.csrfSource, csrfSource)
+          || !isDeepStrictEqual(normalizeHeaders(spec.headers), normalizeHeaders(requestHeaders))
           || !isDeepStrictEqual(body, expectedBody)) {
         reject('unsupported-graphql-transport');
       }
@@ -597,10 +608,12 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
       schemaVersion: 3, id: slug, origin, endpoint, method: 'POST', authStrategy: 'same-origin-cookie', params,
       ...(scopedOrg ? { sessionContext } : {}),
       request: { header, ...(csrf ? { csrf } : {}), ...(scopedOrg ? { query: { q: operationName } } : {}), graphql: {
-        operationName, query: contract.query, variables, ...(singleElementBatch ? { singleElementBatch: true } : {})
+        operationName, query: contract.query, variables, ...(singleElementBatch ? { singleElementBatch: true } : {}),
+        ...(contract.omitEmptyVariables ? { omitEmptyVariables: contract.omitEmptyVariables } : {})
       } },
-      extract: 'data',
-      responseShape: 'data | (' + dataShape + responseGuard + ')'
+      ...(responseDecoder ? { responseDecoder } : {
+        extract: 'data', responseShape: contract.responseShape || 'data | (' + dataShape + responseGuard + ')'
+      })
     };
     if (singleElementBatch) {
       const envelope = "((type(@) == 'array' && [[0]] || [@]) | [0])";

@@ -823,6 +823,42 @@ export function mediumCohortCases() {
   });
 }
 
+export function newRelicCohortCases() {
+  const handlers = require('../catalog/handlers/newrelic.js');
+  const entity = { guid: 'fixture-entity', name: 'Fixture entity', tags: [{ key: 'environment', values: ['fixture'] }] };
+  const dashboard = { guid: 'fixture-dashboard', name: 'Fixture dashboard', pages: [{
+    guid: 'fixture-page', name: 'Overview', widgets: [{ id: 'fixture-widget', title: 'Requests', visualization: { id: 'viz.line' } }]
+  }] };
+  const account = { id: 122, name: 'Fixture account' };
+  const entitySearch = entities => ({ actor: { entitySearch: { count: 1, results: { entities, nextCursor: null } } } });
+  const alertSearch = (key, result) => ({ actor: { account: { alerts: { [key]: result } } } });
+  const fixtures = {
+    get_current_user: [{ actor: {
+      user: { id: 10, name: 'Fixture user', email: 'synthetic@example.invalid' },
+      accounts: [account], organization: { id: 'fixture-org', name: 'Fixture organization' }
+    } }],
+    get_dashboard: [{ actor: { entity: dashboard } }],
+    get_entity: [{ actor: { entity } }],
+    list_accounts: [{ currentUser: { accounts: [account] } }, { currentUser: { accounts: [] } }],
+    list_alert_policies: [
+      alertSearch('policiesSearch', { policies: [{ id: '21', name: 'Fixture policy', incidentPreference: 'PER_POLICY' }], totalCount: 1, nextCursor: null }),
+      alertSearch('policiesSearch', { policies: [], totalCount: 0, nextCursor: null })
+    ],
+    list_dashboards: [entitySearch([dashboard]), entitySearch([])],
+    list_entity_tags: [{ actor: { entity: { tags: entity.tags } } }, { actor: { entity: { tags: [] } } }, { actor: { entity: {} } }],
+    list_event_types: [{ actor: { account: { nrql: { results: [{ eventType: 'FixtureEvent' }] } } } }],
+    list_nrql_conditions: [
+      alertSearch('nrqlConditionsSearch', { nrqlConditions: [{ id: '3', name: 'Fixture condition', policyId: '21', enabled: true }], nextCursor: null }),
+      alertSearch('nrqlConditionsSearch', { nrqlConditions: [], nextCursor: null })
+    ],
+    search_entities: [entitySearch([entity]), entitySearch([])]
+  };
+  return Object.entries(fixtures).map(([action, results]) => {
+    const slug = 'newrelic.' + action;
+    return { slug, handler: handlers[slug], payloads: results.map(data => ({ data })) };
+  });
+}
+
 export function starbucksOrchestraCohortCases() {
   const handlers = require('../catalog/handlers/starbucks.js');
   return [
@@ -1299,7 +1335,8 @@ async function main(write) {
     ynabCohortCase()
   ];
   const graphql = [
-    ...coinbaseCohortCases(), ...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases()
+    ...coinbaseCohortCases(), ...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(),
+    ...amplitudeCohortCases(), ...newRelicCohortCases()
   ];
   const orchestra = starbucksOrchestraCohortCases();
   const atlasProfile = 'mongodb.get_current_user';

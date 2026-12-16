@@ -285,7 +285,8 @@
               operationName: parameterName,
               query: { type: 'string', minLength: 1, maxLength: 16384 },
               singleElementBatch: { const: true },
-              variables: payloadObject
+              variables: payloadObject,
+              omitEmptyVariables: { type: 'array', items: parameterName, minItems: 1, maxItems: 16, uniqueItems: true }
             }
           },
           linearGraphql: {

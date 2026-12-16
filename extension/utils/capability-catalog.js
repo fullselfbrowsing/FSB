@@ -138,6 +138,11 @@
         && recipe.extract === 'data' && typeof recipe.responseShape === 'string' && recipe.responseShape.length > 0;
     }
     if (request.query) { return false; }
+    if (recipe.id.startsWith('newrelic.') && recipe.id !== 'newrelic.get_organization') {
+      var newRelic = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) && REGISTRY[recipe.id].handler;
+      return !!newRelic && newRelic.sideEffectClass === 'read' && !!newRelic.queryContract
+        && newRelic.queryContract.matches(recipe);
+    }
     var leetCode = recipe.origin === 'https://leetcode.com' && recipe.id.startsWith('leetcode.')
       && recipe.endpoint === '/graphql/' && request.csrf === 'leetcode-cookie';
     var meticulous = recipe.origin === 'https://app.meticulous.ai' && recipe.id.startsWith('meticulous.')

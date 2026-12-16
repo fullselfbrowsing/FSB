@@ -83,6 +83,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
   const requests = [];
   const worlds = [];
   const linear = !!recipe.request.linearGraphql;
+  const newRelic = recipe.id.startsWith('newrelic.') && !!recipe.responseShape;
   const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location, document: globalThis.document };
   const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   globalThis.location = { origin, href: tabUrl };
@@ -177,7 +178,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     assert.equal(current.credentials, recipe.authStrategy === 'none' ? 'omit' : 'include');
     assert.equal(new URL(current.url).origin, targetOrigin);
     const coinbase = recipe.responseDecoder === 'coinbase-graphql';
-    if (coinbase || recipe.request.graphql?.singleElementBatch || recipe.sessionContext === 'amplitude-organization') {
+    if (coinbase || newRelic || recipe.request.graphql?.singleElementBatch || recipe.sessionContext === 'amplitude-organization') {
       assert.deepEqual(JSON.parse(current.body), JSON.parse(previous.body));
       if (recipe.request.graphql.singleElementBatch) {
         assert.equal(current.headers['graphql-operation'], recipe.request.graphql.operationName);
@@ -212,6 +213,13 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     });
 
     const verdict = classifyRecipeBroken(migrated, recipe);
+    if (http.rejectPartialGraphqlData) {
+      assert.equal(legacy.success, true);
+      assert.equal(migrated.code, 'RECIPE_RESPONSE_SHAPE_INVALID');
+      assert.equal(migrated.data, undefined);
+      assert.equal(migrated.text, undefined);
+      return { legacy, migrated, request: current };
+    }
     assert.equal(migrated.success === true && !verdict.code, legacy.success, recipe.id + ' response parity for ' + JSON.stringify(payload)
       + ' (' + (legacy.reason || legacy.code || 'legacy success') + ', ' + (verdict.code || 'recipe success') + ')');
     if (legacy.success) {
@@ -1666,6 +1674,133 @@ test('reviewed New Relic POST is classified as a read and retains request and re
     else globalThis.FsbRecipeIndex = previousIndex;
     globalThis.FsbCapabilityCatalog = previousCatalog;
     globalThis.FsbCapabilityFetch = previousFetch;
+  }
+});
+
+test('New Relic pins scoped NerdGraph reads and preserves raw data and cursors through the packaged router', async () => {
+  const { compileGraphqlReadCandidate, sampleReadArguments } = await compiler;
+  const { newRelicCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const origin = 'https://one.newrelic.com';
+  const previous = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex,
+    FsbConsentPolicyStore: globalThis.FsbConsentPolicyStore,
+    chrome: globalThis.chrome
+  };
+  const cursorContainers = {
+    'newrelic.list_dashboards': data => data.actor.entitySearch.results,
+    'newrelic.search_entities': data => data.actor.entitySearch.results,
+    'newrelic.list_alert_policies': data => data.actor.account.alerts.policiesSearch,
+    'newrelic.list_nrql_conditions': data => data.actor.account.alerts.nrqlConditionsSearch
+  };
+  try {
+    catalog.seedHeadHandlers();
+    const bundle = require('../extension/catalog/recipe-index.generated.js');
+    globalThis.FsbRecipeIndex = bundle;
+    for (const { slug, handler, payloads } of newRelicCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.postRead, true, slug);
+      assert.equal(entry.legacyHandler.handler, handler, slug);
+      assert.deepEqual((await compileGraphqlReadCandidate(slug, handler)).recipe, entry.recipe, slug);
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.method, 'POST', slug);
+      assert.equal(consent.sideEffectClass, 'read', slug);
+
+      for (const args of sampleReadArguments(handler.params)) {
+        for (const payload of payloads) {
+          const { request, migrated } = await replayPair(entry.recipe, handler, args, payload, origin, { invoke });
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(migrated.text, undefined, slug);
+          assert.equal(request.url, origin + '/graphql', slug);
+          assert.equal(request.redirect, 'manual', slug);
+        }
+      }
+
+      const minimalArgs = sampleReadArguments(handler.params)[2];
+      const cursorContainer = cursorContainers[slug];
+      if (cursorContainer) {
+        const firstPage = structuredClone(payloads[0]);
+        cursorContainer(firstPage.data).nextCursor = 'fixture+page/2=';
+        const nextPage = structuredClone(payloads[1]);
+        const args = slug === 'newrelic.list_nrql_conditions' ? { ...minimalArgs, policy_id: '21' }
+          : slug === 'newrelic.search_entities' ? { ...minimalArgs, query: "name LIKE 'fixture' AND domain = 'APM'" }
+          : minimalArgs;
+        const first = await replayPair(entry.recipe, handler, args, firstPage, origin, { invoke });
+        const replyCursor = cursorContainer(first.migrated.data).nextCursor;
+        const firstVariables = JSON.parse(first.request.body).variables;
+        assert.equal(firstVariables.cursor, undefined, slug);
+        const next = await replayPair(entry.recipe, handler, { ...args, cursor: replyCursor }, nextPage, origin, { invoke });
+        assert.equal(cursorContainer(next.migrated.data).nextCursor, null, slug);
+        assert.deepEqual(JSON.parse(next.request.body).variables, { ...firstVariables, cursor: replyCursor }, slug);
+      }
+
+      const denied = { errors: [{ message: 'FORBIDDEN fixture' }] };
+      const failure = await replayPair(entry.recipe, handler, minimalArgs, denied, origin, { invoke });
+      assert.equal(failure.migrated.code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug);
+      assert.equal(failure.migrated.data, undefined, slug);
+      catalog.clearBundledQuarantine(slug);
+      const forbidden = await replayPair(entry.recipe, handler, minimalArgs, denied, origin, { invoke, status: 403 });
+      assert.equal(forbidden.migrated.code, 'RECIPE_FORBIDDEN', slug);
+      assert.equal(forbidden.migrated.data, undefined, slug);
+      catalog.clearBundledQuarantine(slug);
+      await replayPair(entry.recipe, handler, minimalArgs, { ...payloads[0], ...denied }, origin,
+        { invoke, rejectPartialGraphqlData: true });
+      catalog.clearBundledQuarantine(slug);
+    }
+
+    const slug = 'newrelic.get_dashboard';
+    const recipe = catalog.resolve(slug, origin).recipe;
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    const args = { guid: 'fixture-dashboard' };
+    for (const change of [
+      r => { r.request.graphql.query = 'query GetDashboard { actor { user { id } } }'; },
+      r => { r.request.graphql.variables.guid = 'fixture-different-guid'; },
+      r => { r.request.header['newrelic-requesting-services'] = 'fixture'; },
+      r => { r.params.properties.guid.default = 'fixture-other'; },
+      r => { r.endpoint = '/other'; },
+      r => { r.extract = '@'; }
+    ]) {
+      const changed = structuredClone(recipe);
+      change(changed);
+      assert.equal(catalog.isReviewedPostRead(changed), false);
+      assert.equal(interpretRecipe(changed, args, opts).success, false);
+    }
+
+    const tabId = 7;
+    globalThis.chrome = {
+      tabs: { get: async id => {
+        assert.equal(id, tabId);
+        return { id, url: 'https://one.newrelic.com.fixture.example/dashboard' };
+      } },
+      scripting: { executeScript: async () => assert.fail('The denied tab must not execute scripts') }
+    };
+    const changedTab = await invoke(slug, args, { origin, tabId });
+    assert.equal(changedTab.code, 'RECIPE_ORIGIN_MISMATCH');
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}),
+      getConsentForOrigin: (_policies, currentOrigin) => {
+        assert.equal(currentOrigin, origin);
+        return { mode: 'off' };
+      }
+    };
+    assert.equal((await invoke(slug, args, { origin, tabId })).code, 'RECIPE_CONSENT_REQUIRED');
+
+    const migration = structuredClone(bundle.migration);
+    migration.cohorts.find(cohort => cohort.id === 'newrelic-reads').enabled = false;
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    for (const { slug, handler } of newRelicCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1a', slug);
+      assert.equal(entry.handler, handler, slug);
+    }
+    assert.equal(catalog.resolve('newrelic.get_organization', origin).tier, 'T1b');
+  } finally {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
   }
 });
 

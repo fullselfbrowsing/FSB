@@ -459,6 +459,18 @@
         }
         targetOrigin = 'https://client-api.linear.app';
       }
+      var newRelicRead = recipe.id.startsWith('newrelic.') && recipe.id !== 'newrelic.get_organization';
+      if (newRelicRead) {
+        var newRelicHandlers = global.FsbHandlerNewrelic;
+        var newRelic = newRelicHandlers && owns(newRelicHandlers, recipe.id) && newRelicHandlers[recipe.id];
+        if (!newRelic || newRelic.sideEffectClass !== 'read' || !newRelic.queryContract
+            || !newRelic.queryContract.matches(recipe) || opts.tabOrigin !== origin) {
+          throw new Error('invalid-newrelic-read-contract');
+        }
+      }
+      if (request.graphql && request.graphql.omitEmptyVariables && !newRelicRead) {
+        throw new Error('invalid-optional-graphql-variable');
+      }
       var contextId = opts.sessionContextId;
       if (request.storageRead) {
         var todoistStorage = request.storageRead === 'todoist';
@@ -726,6 +738,13 @@
           query: graphql.query,
           variables: bindV3Json(graphql.variables || {}, budget, Object.assign({ graphql: true }, bindings), 0)
         };
+        for (var optionalVariable of graphql.omitEmptyVariables || []) {
+          var variableTemplate = graphql.variables && graphql.variables[optionalVariable];
+          if (!variableTemplate || typeof variableTemplate !== 'object' || Array.isArray(variableTemplate)) {
+            throw new Error('invalid-optional-graphql-object');
+          }
+          if (!Object.keys(payload.variables[optionalVariable]).length) { delete payload.variables[optionalVariable]; }
+        }
         if (graphql.singleElementBatch) {
           if (origin !== 'https://medium.com' || !recipe.id.startsWith('medium.') || recipe.method !== 'POST'
               || recipe.endpoint !== '/_/graphql' || recipe.authStrategy !== 'same-origin-cookie') {

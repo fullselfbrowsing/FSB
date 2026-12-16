@@ -131,6 +131,22 @@
       ]
     },
     {
+      "id": "newrelic-reads",
+      "enabled": true,
+      "operations": [
+        "newrelic.get_current_user",
+        "newrelic.get_dashboard",
+        "newrelic.get_entity",
+        "newrelic.list_accounts",
+        "newrelic.list_alert_policies",
+        "newrelic.list_dashboards",
+        "newrelic.list_entity_tags",
+        "newrelic.list_event_types",
+        "newrelic.list_nrql_conditions",
+        "newrelic.search_entities"
+      ]
+    },
+    {
       "id": "bitbucket-reads",
       "enabled": true,
       "operations": [
