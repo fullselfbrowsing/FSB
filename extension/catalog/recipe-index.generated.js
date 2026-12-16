@@ -5035,6 +5035,44 @@
     },
     {
       "schemaVersion": 3,
+      "id": "datadog.get_service_dependencies",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/service_dependencies/{{service_name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "service_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Service name"
+          },
+          "env": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Environment",
+            "default": "production"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "service_name"
+        ]
+      },
+      "request": {
+        "query": {
+          "env": "{{env}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "datadog.get_slo_history",
       "origin": "https://app.datadoghq.com",
       "endpoint": "/api/v1/slo/{{slo_id}}/history",
@@ -128102,6 +128140,7 @@
           "datadog.get_org_config",
           "datadog.get_permissions",
           "datadog.get_service_definition",
+          "datadog.get_service_dependencies",
           "datadog.get_slo",
           "datadog.get_slo_history",
           "datadog.get_synthetics_results",

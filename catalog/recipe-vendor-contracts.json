@@ -65,6 +65,12 @@
       "sha256": "f80279e4beace901a20174044ff3dc1cf047ea9486c3dd6eff57e33e4161bf12",
       "reviewedSnapshot": "fetched 2026-12-01"
     },
+    "datadog-docs-v1": {
+      "kind": "openapi",
+      "url": "https://raw.githubusercontent.com/DataDog/documentation/7ca2996ae645a8803d2cd82dd7bccc0f08f4577a/hugo/data/api/v1/full_spec.yaml",
+      "sha256": "30ad62a3dbd239202c4ad24869dacdd9665ba025db760fffe1c56c5d7c5de17f",
+      "reviewedSnapshot": "commit 7ca2996ae645, 2026-12-15; the published API reference spec, which also lists public-beta routes"
+    },
     "datadog-v1": {
       "kind": "openapi",
       "url": "https://raw.githubusercontent.com/DataDog/datadog-api-client-typescript/600fdb27515d2bb29def979da8bc9a461cdd6277/.generator/schemas/v1/openapi.yaml",
@@ -2452,6 +2458,24 @@
       ],
       "queryKeys": [
         "schema_version"
+      ]
+    },
+    "datadog.get_service_dependencies": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/service_dependencies/{{service_name}}",
+      "source": "datadog-docs-v1",
+      "specPaths": [
+        "/api/v1/service_dependencies/{service}"
+      ],
+      "queryKeys": [
+        "end",
+        "env",
+        "primary_tag",
+        "start"
+      ],
+      "requiredQuery": [
+        "env"
       ]
     },
     "datadog.get_slo": {

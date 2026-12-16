@@ -2118,3 +2118,132 @@ test('Todoist storage transport stays on the selected browser origin and require
     }
   }
 });
+
+test('packaged Datadog reads keep the legacy requests, results and failures', async () => {
+  await compiler;
+  require('../extension/catalog/handlers/datadog.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const origin = 'https://app.datadoghq.com';
+  const cases = {
+    'datadog.get_service_dependencies': {
+      requests: [
+        [{ service_name: 'fixture-web' }, '/api/v1/service_dependencies/fixture-web?env=production'],
+        [{ service_name: 'fixture web/a&é%', env: 'fixture staging&é' },
+          '/api/v1/service_dependencies/fixture%20web%2Fa%26%C3%A9%25?env=fixture%20staging%26%C3%A9']
+      ],
+      payloads: [{ name: 'fixture-web', calls: ['fixture-db'], called_by: ['fixture-edge'] },
+        { calls: [], called_by: [] }, {}, []],
+      invalid: [{ calls: ['fixture-db'], errors: ['Fixture forbidden'] }, { name: 'fixture-web', error: 'Fixture error' }, 'fixture'],
+      blank: [{ service_name: '' }, { service_name: 'fixture-web', env: '' }]
+    }
+  };
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const [slug, { requests, payloads, invalid, blank }] of Object.entries(cases)) {
+      const entry = catalog.resolve(slug, origin);
+      const handler = entry.legacyHandler.handler;
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.recipe.origin, origin);
+      assert.equal(entry.recipe.tenantFamily, undefined);
+      assert.equal(handler.sideEffectClass, 'read');
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read');
+      assert.equal(consent.method, 'GET');
+      for (const [args, path] of requests) {
+        for (const payload of payloads) {
+          const { legacy, migrated, request } = await replayPair(entry.recipe, handler, args, payload, origin, { invoke });
+          assert.equal(legacy.success, true, slug);
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(request.url, origin + path);
+          assert.equal(request.method, 'GET');
+          assert.equal(request.credentials, 'include');
+          assert.equal(request.redirect, 'manual');
+          assert.deepEqual(request.headers, { accept: 'application/json' });
+          assert.deepEqual(migrated.data, payload);
+        }
+      }
+      // A broken read quarantines the bundled route for the session; clear it before the next replay.
+      const routed = async (...input) => {
+        try {
+          return await invoke(...input);
+        } finally {
+          catalog.clearBundledQuarantine(slug);
+        }
+      };
+      for (const [args] of requests) {
+        for (const payload of invalid) {
+          const failed = await replayPair(entry.recipe, handler, args, payload, origin, { invoke: routed });
+          assert.equal(failed.legacy.success, false, slug + ' ' + JSON.stringify(payload));
+          assert.equal(failed.migrated.success, false, slug + ' ' + JSON.stringify(payload));
+          assert.equal(failed.migrated.code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug + ' ' + JSON.stringify(payload));
+          assert.equal(failed.migrated.data, undefined);
+          assert.equal(failed.migrated.text, undefined);
+        }
+        for (const [status, code] of [[401, 'RECIPE_LOGGED_OUT'], [403, 'RECIPE_FORBIDDEN'], [429, 'RECIPE_RATE_LIMITED']]) {
+          const denied = await replayPair(entry.recipe, handler, args, { errors: ['Fixture denied'] }, origin, {
+            invoke: routed, status, headers: status === 429 ? { 'Retry-After': '2' } : {}
+          });
+          assert.equal(denied.legacy.success, false);
+          assert.equal(denied.migrated.success, false);
+          assert.equal(denied.migrated.code, code, slug + ' ' + status);
+          assert.equal(denied.migrated.data, undefined);
+          assert.equal(denied.migrated.text, undefined);
+        }
+        const moved = await replayPair(entry.recipe, handler, args, payloads[0], origin, {
+          invoke: routed, status: 302, headers: { Location: 'https://elsewhere.example.test/' }
+        });
+        assert.equal(moved.legacy.success, false);
+        assert.equal(moved.migrated.success, false);
+        assert.equal(moved.migrated.data, undefined);
+        assert.equal(moved.migrated.text, undefined);
+      }
+      for (const args of blank) {
+        assert.equal(interpretRecipe(entry.recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin }).success, false);
+        let calls = 0;
+        const saved = globalThis.fetch;
+        globalThis.fetch = async () => { calls++; throw new Error('blank input must not reach the vendor'); };
+        try {
+          const out = await invoke(slug, args, { origin, tabId: 7, url: origin + '/apm/home' });
+          assert.equal(out.code, 'RECIPE_SCHEMA_INVALID', slug + ' ' + JSON.stringify(args));
+          assert.equal(calls, 0);
+        } finally {
+          globalThis.fetch = saved;
+        }
+      }
+      const bound = interpretRecipe(entry.recipe, requests[0][0], { trustedProvenance: 'bundled', tabOrigin: origin });
+      assert.equal(bound.success, true);
+      for (const tabUrl of ['https://us3.datadoghq.com/apm/home', 'https://app.datadoghq.eu/apm/home',
+        'https://app.datadoghq.com.example.test/apm/home', 'http://app.datadoghq.com/apm/home']) {
+        const saved = { chrome: globalThis.chrome, fetch: globalThis.fetch };
+        let calls = 0;
+        globalThis.fetch = async () => { calls++; throw new Error('another site must not be read'); };
+        globalThis.chrome = { tabs: { get: async id => ({ id, url: tabUrl }) }, scripting: { executeScript: async () => {
+          calls++;
+          return [{ result: null }];
+        } } };
+        try {
+          assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH', tabUrl);
+          assert.equal(calls, 0);
+        } finally {
+          globalThis.chrome = saved.chrome;
+          globalThis.fetch = saved.fetch;
+        }
+      }
+    }
+    for (const [slug, args] of [['datadog.get_service_dependencies', { service_name: '..' }]]) {
+      const recipe = catalog.resolve(slug, origin).recipe;
+      const dotted = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      assert.equal(dotted.code, 'RECIPE_ORIGIN_MISMATCH', slug);
+    }
+    migration.cohorts.find(cohort => cohort.id === 'datadog-reads').enabled = false;
+    for (const slug of Object.keys(cases)) assert.equal(catalog.resolve(slug, origin).tier, 'T1a', slug);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});

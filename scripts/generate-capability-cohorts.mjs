@@ -540,6 +540,7 @@ const groups = {
     get_org_config: ddEither,
     get_permissions: ddData,
     get_service_definition: ddData,
+    get_service_dependencies: ddEither,
     get_slo: ddData,
     get_slo_history: ddData,
     get_synthetics_results: ddOptional('results'),

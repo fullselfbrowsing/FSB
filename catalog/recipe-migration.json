@@ -190,6 +190,7 @@
         "datadog.get_org_config",
         "datadog.get_permissions",
         "datadog.get_service_definition",
+        "datadog.get_service_dependencies",
         "datadog.get_slo",
         "datadog.get_slo_history",
         "datadog.get_synthetics_results",
