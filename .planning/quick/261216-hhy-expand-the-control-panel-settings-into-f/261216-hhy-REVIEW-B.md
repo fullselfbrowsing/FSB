@@ -347,3 +347,140 @@ A Delete all recordings still running on IO holds that lock while it deletes up 
 _Reviewed: 2026-12-16T21:05:00Z_
 _Reviewer: Claude (gsd-code-reviewer), slice B_
 _Depth: deep_
+
+## Fixes
+
+Applied on 2026-12-16 in `/private/tmp/fsb-261216-hhy-fixb`, branch `quick-261216-hhy-fixb`, from `fd6cec9` to `2e2f83b`. There are 13 commits, one per finding. Subjects are `fix(quick-261216-hhy): ...`, and no commit has a trailer.
+
+| Finding | Result | Commit |
+|---------|--------|--------|
+| B-WR-01 | fixed | `2c55211` |
+| B-WR-02 | fixed | `01b9ece` |
+| B-WR-03 | fixed | `11b4628` |
+| B-WR-04 | fixed | `9356400` |
+| B-WR-05 | fixed | `ccdad97` |
+| B-WR-06 | fixed: needs human verification (routing logic) | `8e33c4a` |
+| B-IN-01 | fixed | `05d2f87` |
+| B-IN-02 | handled by slice A | none |
+| B-IN-03 | handled by slice A | none |
+| B-IN-04 | no code change; written up as device check 6 below | none |
+| B-IN-05 | fixed | `5737c26` |
+| B-IN-06 | fixed | `b64ce03` |
+| B-IN-07 | fixed, by another route (see below) | `2e2f83b` |
+| B-IN-08 | fixed | `e2e4801` |
+| B-IN-09 | fixed | `1d44688` |
+| B-IN-10 | fixed | `71ac1a7` |
+| B-IN-11 | handled by slice A | none |
+
+What each fix does:
+
+- **B-WR-01.**
+  - The hint under "Volume down ×3 kills the agent" never promises the notification's Kill. `SettingsCopy.volumeHint(shows)` gives one of three texts:
+    - "Kill Switch on Overview always works." before the first read;
+    - "... and Kill in the notification works while notifications stay on." when the agent notification can show;
+    - "... Notifications are off, so the notification shows no Kill." when it cannot.
+  - "Can show" means `agentNotificationAllowed(areNotificationsEnabled(), getNotificationChannel(AgentNotifier.CHANNEL)?.importance)`: notifications are allowed and the Agent channel is not `IMPORTANCE_NONE`. Both values are read inside `withContext(Dispatchers.IO)`, once when the tab opens and again on each `ON_RESUME`.
+  - The Notifications switch reads the same state, so it reads Off when the Agent channel is blocked.
+  - When the draft turns the chord off and the notification cannot show, the hint is drawn in `warningHue()`.
+  - Tests cover the three texts, the pure check, and that both system reads happen off the main thread.
+- **B-WR-02.** `savedPriceAs()` reads off the main thread now.
+  - It opens and first reads `phone-usage` inside `withContext(Dispatchers.IO)`. If a meter is already installed, the value comes from it at once.
+  - It registers the filtered listener after that read, then reads once more from memory to catch a change made in between.
+  - `SettingsDraft` gains `priceAsRead` (default true). Until the value is read, Save leaves the stored Price as alone, and the Price as row shows "Loading" and does not open.
+  - The pin at `SettingsCopyTest:199` is gone. The new pin asserts that the only `getSharedPreferences(UsageMeter.PREFS` call sits inside a `withContext(Dispatchers.IO)` block. A behaviour test, through `MemoryPrefs`, shows that an unread draft's Save keeps the stored model and still saves the rest of the draft.
+- **B-WR-03.** `unpairBody(name, serviceOn, bound)` gives one body per case:
+  - FSB on and bound: "disconnects from the terminal. FSB stays on in Accessibility."
+  - FSB on and not bound: "It is not connected to the terminal now. FSB stays on in Accessibility."
+  - FSB off: "It is not connected to the terminal now. FSB stays off in Accessibility." It ends with "To use the agent again, turn FSB on and scan a new code."
+
+  Every body ends with the `pair --phone --forget <name>` sentence. `name` is no longer nullable, and Unpair is offered only once `stored` has loaded (`if (paired && name != null)`), so the hint cannot drop out. Tests assert that the FSB-off body has no "disconnects", no "stays on in Accessibility" and no "Accessibility stays on". The README's "Unpair keeps FSB on in Accessibility" now says "Unpair never turns FSB on or off in Accessibility".
+- **B-WR-04.**
+  - Added `assets/licenses/mpl-2.0.txt`, 16,727 bytes, SHA-256 `66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172`.
+    - It is `LICENSE` from `publicsuffix/list` at commit `19e7f321a5e762802c0604e4f0051acbebd04cbe`, byte for byte, fetched with `gh api`. Its git blob hash matches.
+    - The OkHttp artifact could not be the source. The cached `okhttp.aar` holds only `assets/PublicSuffixDatabase.list` and no licence text, and its `classes.jar` has none either.
+  - A new entry, "Public Suffix List, in OkHttp", comes right after OkHttp under "Mozilla Public License 2.0, https://mozilla.org/MPL/2.0/". It names the file and the list's source. The OkHttp entry's notice now names the list.
+  - `PROVENANCE.md` records the source, commit, blob and SHA-256 under "Licence texts in the app".
+  - `LicencesTest` checks the hash, that the text starts with "Mozilla Public License Version 2.0", the entry's order, licence and asset, and that the OkHttp notice names the list.
+  - It also has a new check on data files inside dependency jars. It lists every non-class file outside `META-INF/` in the dependency jars on the unit tests' classpath. There are 26 today: Kotlin builtins, `DebugProbesKt.bin`, and the Play, ML Kit, Firebase and transport `.properties` files. Each is mapped to the entry that covers it. The check fails on a new file and on one that is gone. Removing one entry from the map made it fail on that file.
+  - What the jar check cannot catch: AGP gives unit tests each AAR's `classes.jar` only, so an AAR's `assets/` is not on that classpath. That is why the Public Suffix List itself is guarded by the pinned entry instead. Catching AAR assets would need a Gradle task in `android/app/build.gradle.kts`, such as a `mergeDebugAssets` dependency plus a system property, or a test that reads the built APK. The plan keeps that file untouched, and it is outside this fixer's files.
+- **B-WR-05.** Each `ConnectionRow(SettingsCopy.X,` call is now cut at its own closing parenthesis by a paren matcher. Paired over and Binding expires must end in `, monospace = false)`, the name and the address in `, monospace = true)`, and there must be exactly four calls. I proved it on two temporary edits, then reverted them, and `git diff` was clean afterwards. Each edit set one of Paired over and Binding expires to `monospace = true`, and each made `SettingsCopyTest` fail.
+- **B-WR-06.**
+  - The panel decisions are now `PanelHold(panel, unpairsSeen)` in `ShellScreen.kt`, with `onRulesRequest`, `onBound` and `onUnpairs`.
+  - `ConsentActivity.Shell()` runs its three effects through one local `hold { ... }`. The effects keep their order. A new process's restored seen count is taken in without routing.
+  - Six behaviour tests in `ShellScreenTest` cover:
+    - Unpair while bound;
+    - Unpair after a Rules request;
+    - Unpair with FSB off;
+    - a restored seen count of 5 meeting a new process's counter of 0: no routing, and the next Unpair routes;
+    - a configuration change;
+    - bound plus a Rules request on the first composition giving Panel and `panel = false`;
+    - a pre-pairing panel let go on bind.
+
+    One pin remains, a whitespace-insensitive regex that `Shell()` makes the three calls in order. The older 261216-9nc pin on `LaunchedEffect(rulesRequest)` was updated to the new line.
+  - Three temporary mutations of the reducer each failed one to three of the new tests, and the file was restored.
+  - `IndicatorTest` now matches the `notificationState(...)` call with a `\s*` regex.
+  - Marked "needs human verification": this is routing logic, and Compose's effect order on a device is only modelled here.
+- **B-IN-01.** Delete all recordings, Clear app memory and Reset usage metrics now run inside `withContext(NonCancellable) { withContext(Dispatchers.IO) { ... }; toast(...) }`, and the toast uses `context.applicationContext`. This is pinned.
+- **B-IN-04.** I did not change any code:
+  - the copy route needs `android/DEVICE-GAP.md`, which this fixer may not edit;
+  - the code route needs `PhoneAccessibilityService.kt`, which is slice A's.
+
+  The behaviour is now written in `NotificationAsk`'s kdoc (B-IN-06) and in device check 6 below, for the orchestrator to fold into DEVICE-GAP check 12.
+- **B-IN-05.** Both system pages open through `openSettingsPage(context, intent)`. It calls `runCatching { startActivity }` and, on failure, shows the toast `NO_SETTINGS_PAGE` ("This phone could not open that settings page."). This is pinned, including that the tab has exactly one `startActivity(`.
+- **B-IN-06.** `NotificationAsk`'s class kdoc now names both paths, `due()` from the pairing page with FSB off and `askFromSettings()` with FSB on under the open-ask exemption. It also says that a tap in that dialog pauses the agent until Resume agent.
+- **B-IN-07.** The reviewer's fix, a Gradle task, would edit `android/app/build.gradle.kts`, which the plan keeps untouched. I used another route.
+  - `LicencesTest` checks each indirect version the list names against the jars Gradle put on the unit tests' classpath. A jar is matched by `artifact-version` in its file name, with 40 phrases mapped to jars. Compose UI and Material 3 are matched by the `META-INF/androidx.compose.*.version` file in their jars.
+  - It also fails on any version the list shows that neither this table nor the build-file test checks. Kotpass's two bundled versions and the Font Awesome glyph are excepted. A licence's own number, such as "License 2.0", is ignored.
+  - That classpath is the debug variant's. The build file has no variant-specific dependencies, so it equals the release one.
+  - Bumping Fragment to 1.3.7 in both the list and the table made the test fail with "fragment-1.3.7 is not what Gradle resolves". The edit was restored.
+  - Not covered: the other direction, "every resolved group is covered by an entry". Transformed AAR jars do not carry their group.
+- **B-IN-08.** The chips now read "Standard" and "Sharper". `SCREENSHOT_HINT` now starts "Standard is up to 720 px on the short edge, Sharper up to 1080 px." and keeps answer 6's sentence. The README line was updated to match. `Choice` was left alone, since `ControlPanel.kt` is not this fixer's file.
+- **B-IN-09.** `STORAGE_HINT` now reads "The oldest recordings go first. Sizes are in MiB. At most 30 recordings of up to 16 MiB each are kept, so 512 MB is never reached." Its numbers are tested against `RecordingStore.MAX_RECORDINGS`, `MAX_RECORDING_BYTES`, the largest storage choice and `storageBytes`.
+- **B-IN-10.** The README now says "and Price as, the model that usage is priced at." and "Choices wait for Save, except the Notifications switch, which asks for the permission or opens Android’s notification settings at once."
+
+### Tests
+
+`cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug --rerun-tasks` at `2e2f83b`:
+- 99 suites, 997 tests, 0 failures, 0 errors, 1 skipped. The base had 986.
+- New tests: SettingsCopyTest went from 10 to 12, ShellScreenTest from 11 to 17, and LicencesTest from 10 to 13.
+- `assembleDebug` passed. `app-debug.apk` carries `assets/licenses/mpl-2.0.txt` and `assets/PublicSuffixDatabase.list`.
+- The forbidden scan is clean, with 12 needles.
+- On `git diff fd6cec9..HEAD`: 0 hits for "data""Sync", 0 for "QUERY_""ALL_""PACKAGES", no emoji, no Co-Authored-By, and no trailers.
+- No slice A file, `ControlPanel.kt`, `DEVICE-GAP.md` or `build.gradle.kts` was touched.
+
+### Needs slice A files
+
+None of these fixes needs a slice A file.
+
+One optional change, for B-IN-04 only, if the owner would rather have no pause than a documented one. In `PhoneAccessibilityService.onAccessibilityEvent`'s `TYPE_TOUCH_INTERACTION_START` branch, add:
+```kotlin
+val ownAsk = (PairScanActivity.awaitingCameraPermission || ConsentActivity.awaitingNotificationPermission) &&
+    app.endsWith(".permissioncontroller")
+```
+and add `&& !ownAsk` to the condition before `PhoneEventWiring.onAccessibilityEvent(...)`.
+
+### Device checks
+
+Not run: no phone, no adb. For the orchestrator to fold into `android/DEVICE-GAP.md`:
+
+1. Volume hint, against DEVICE-GAP check 7:
+   - With notifications allowed, the hint under Volume down ×3 reads "Kill Switch on Overview always works, and Kill in the notification works while notifications stay on.".
+   - Turn FSB's notifications off, or block only the Agent channel, in Android settings, then come back. The hint reads "Kill Switch on Overview always works. Notifications are off, so the notification shows no Kill." and the Notifications switch reads Off.
+   - With Volume down ×3 also switched off in the draft, the hint shows in the warning hue.
+   - Turn notifications back on: both follow on return.
+2. Price as with FSB off in Accessibility and a model stored, against check 10:
+   - Open the control panel: the Settings row shows the model, after "Loading" at most briefly, not "Each agent’s default model".
+   - Change another choice and Save: Price as is unchanged.
+3. Unpair confirm, against check 3:
+   - Bound with FSB on, the body says "disconnects from the terminal. FSB stays on in Accessibility.".
+   - With FSB off in Accessibility and a binding stored, it says "It is not connected to the terminal now. FSB stays off in Accessibility." and "turn FSB on and scan a new code".
+   - Both name `pair --phone --forget android-xxxxxxxx`.
+   - Unpair appears together with the Connection rows, never before them.
+4. Routing, against check 3, unchanged in behaviour (B-WR-06): Unpair lands on the pairing page when bound, after a Rules request, and with FSB off. A Rules request notification opened while bound still opens the Rules tab.
+5. Delete all recordings, Clear app memory and Reset usage metrics, against checks 5, 6 and 11: confirm one, then switch to Overview at once. The toast still shows.
+6. Notifications ask from Settings, add to check 12. With FSB on, tapping Allow or Don't allow in the permission dialog opened by the switch:
+   - leaves the agent paused, not stopped;
+   - Resume agent on Overview continues it.
+7. Screenshot chips, replacing check 1's chip wording: the chips read "Standard" and "Sharper" and fit one row on a phone about 360 dp wide at font scale 1.3. The hint names 720 and 1080 px.
+8. Open-source licences, against check 13: "Public Suffix List, in OkHttp" comes right after OkHttp, and `mpl-2.0.txt` opens the MPL 2.0 text.
+9. Accessibility settings, and the Notifications switch's settings page, still open their pages on a normal phone (check 14). The guard only adds a toast where the page is missing.

@@ -357,3 +357,152 @@ All of this runs on the main thread inside the confirm dialog's click. Kill does
 _Reviewed: 2026-12-16T21:08:06Z_
 _Reviewer: Claude (gsd-code-reviewer), slice A_
 _Depth: deep_
+
+## Fixes
+
+Applied by the slice A fixer in `/private/tmp/fsb-261216-hhy` (branch `quick-261216-hhy`). The work is on top of `fd6cec9`, with one commit per finding or per tightly coupled pair. No commit has a trailer. `indicator/OverlayBadge.kt`, `vault/*`, `shell/Vault*.kt`, `PinBoxes.kt`, `vendor/fsb/mcp` and every slice B file are untouched.
+
+### Warnings
+
+- **A-WR-03: fixed in `2485303`.**
+  - Every `PhoneSettings.read` value goes through `orDefault(default) { get... }`. That catches any `RuntimeException`, `ClassCastException` included, and only then applies the choice-list check.
+  - `PhoneSettingsTest.aStoredValueOfAnotherTypeReadsAsTheDefaultForEveryKey` stores a wrong type for each of the six keys and then for all of them at once. It uses a strict prefs wrapper that throws `ClassCastException` as Android's does.
+  - The test fails on the old `PhoneSettings.kt`.
+
+- **A-WR-01 (also B-IN-03): fixed in `10c0238`.**
+  - The `onReconnectSkipped` hook ends the pill's session with `badge.endSession()` when `waiting` turns true, before `badge.refresh()`. The pill then leaves instead of saying "Reconnecting to terminal".
+  - `OverlayBadge.kt` is not edited. The order is pinned in `SettingsWiringTest`.
+
+- **A-WR-02: fixed in `e81bff8`.**
+  - **Arrival time.** `BridgeClient.accept` stamps `requestArrivedAt` with `SystemClock.elapsedRealtime` (the service passes that clock) when the frame reaches the phone, before it waits for the request lock. Each `PendingAction` carries that `arrivedAt`.
+  - **Refusal.** On approval, the service refuses to start the action once `HeldStart.late(arrivedAt, now, raw)` is true. It refuses with the existing `approval_expired` and never enters the foreground wait. The server is unchanged.
+  - **Server waits, read from the code.**
+    - `mcp:execute-action` gets 30 s. That is the `manual.ts` default, which `adaptForPhone` keeps.
+    - `fill_sheet` and `read_sheet` get 150 s, but they are in `HIDDEN_PHONE_TOOLS`.
+    - `use_payment_method` travels as its own `mcp:use-payment-method` frame (42 s server wait). `VaultController` already ends it at 40 s from `begin`.
+    - `invoke_capability` travels as `mcp:capabilities-invoke` (40 s server wait). `CapabilityController` already ends it at 35 s and returns `approval_expired`.
+    - Only execute-action frames are held, so the held path's cutoff is taken against 30 s. A-IN-07 below keeps the two own-wait names out of that path.
+  - **Cutoff.** `HeldStart.cutoffMs(raw)` is `30 s - (1.5 s foreground wait + the action's longest run + SettledWait.MAX_MS 3 s + 1 s margin)`. `ActionExecutor.longestRunMs` reads every term from the gesture constants:
+    - drag move, still tail and the badge's 150 ms input wait;
+    - `GESTURE_GRACE_MS`;
+    - `ScrollPaths.MAX_SWIPES`;
+    - `EDGE_STEPS` and `EDGE_PAUSE_MS`;
+    - caller-chosen lengths at their caps: hold `MAX_HOLD_MS` 10 s, and variable drag `MAX_VARIABLE_STEPS` 20 steps.
+  - **Resulting cutoffs:**
+    - tap, type and every other one-gesture action: 23.28 s;
+    - variable-speed drag: 22.58 s;
+    - scroll: 16.8 s;
+    - click and hold: 13.85 s;
+    - scroll to top or bottom: 6.6 s.
+  - **Why per action.** The cutoff is per action, not one global value. A single cutoff taken from the longest action would refuse every approval after 6.6 s, a third of the default 20 s window, even for a tap. Per action, every approval-window choice still runs a tap.
+  - **Margin tests.** Both margin tests now count the action's own longest run and read `HeldStart.FOREGROUND_WAIT_MS` and `SERVER_WAIT_MS`. `HeldStartTest` pins three things:
+    - the 30 s parse from `manual.ts`;
+    - `adaptForPhone` keeping upstream's timeout;
+    - each constant against its source: the service's `+ HeldStart.FOREGROUND_WAIT_MS`, the sink's wait, the executor's clamps, `OverlayBadge`'s `INPUT_WAIT_MS` and the settle wait.
+
+### Info
+
+- **A-IN-01: fixed in `88066d1`.** Unpair calls `bridge.unbind()` before `KillSwitch.revoke`, so a `device:paired` in flight fails `withSession` and writes nothing. `BridgeClientTest.aPairingThatLandsAfterUnbindWritesNoSecret` covers it, and the step order is pinned.
+
+- **A-IN-02, the Unpair part of A-IN-09, and B-IN-11: fixed in `94c91d1`.**
+  - **Service path.** `unpair()` cancels the gesture in flight on the caller's thread. It posts everything else to the observation handler: `unbind`, revoke, pending delete, then `closeSession()`, `runs.clear()` and `recentApps.clear()` under `bridge.serializeRequest` as the grace expiry does, then `HandsetState.unpaired()` and the badge and notification refresh. A fresh thread is used if the handler does not exist yet.
+  - **Revoke failure.** A revoke that throws deletes the whole session file, so no binding outlives Unpair.
+  - **Offline path.** `SettingsActions.unpair` does its file work through `SettingsActions.offMain`, a thread by default. The call site's signature is unchanged.
+  - **selfDisabled.** `selfDisabled` is not set: D-05 keeps Unpair off the Kill path, and the request lock is what keeps an action from interleaving.
+  - **`HandsetState.unpaired()`.** It runs on the worker rather than being posted back to main. The flows are `MutableStateFlow` and the shell collects them.
+
+- **A-IN-03: fixed in `7881636`.** The scheduler is a tracked lazy. `shutDown()` shuts it down whether or not a socket is left, and `connect()` on a stopped client returns without dialling. `BridgeClientTest` covers a stop after Unpair through `schedulerStopped`.
+
+- **A-IN-04: fixed in `d57172e`.** A refused Reconnect tap changes `waiting` only when the socket has dropped. It then sets `waiting` to `bound && bridge.reconnectAuth().ok`, so a double tap leaves a live dial alone and a binding that cannot be dialled stops offering the button.
+
+- **A-IN-05: fixed in `6d9fd21`.**
+  - `BridgeClient.cancelRetry()` cancels a queued retry. When a stored binding can still be dialled, it calls `onReconnectSkipped`.
+  - `settingChanged(RECONNECT)` posts it when the switch reads off.
+  - A queued retry also reads `autoReconnect()` again before it dials, which closes the race with a retry already running.
+
+- **A-IN-06: fixed in `6e3d026`.** The kdoc now says the hook runs for:
+  - its own socket's drop;
+  - a failed re-pair over a stored binding;
+  - `cancelRetry`.
+
+  A failed first pairing never calls it. `aFailedRePairOverAStoredBindingWithReconnectOffWaitsOnThatBinding` covers the re-pair case.
+
+- **A-IN-07: fixed in `9b550ee`.**
+  - The fix takes the reviewer's alternative: `SafetySupervisor.decide` refuses an `mcp:execute-action` frame whose tool is in `ConfirmationGate.OWN_DEADLINE_TOOLS` with `not-ready`, before any prompt opens. `not-ready` is the code the executor gives an unknown verb.
+  - The explicit opt-in would have meant editing `vault/VaultController.kt`, which D-03 forbids. The own frames are unchanged.
+
+- **A-IN-08 and B-IN-02: fixed in `559c3ca`.**
+  - **Order.** Rows go first in both paths, then recordings.
+  - **What is kept.** `SessionRecording.deleteAll(journalIds)` keeps a recording whose session still has a row. The ids are read under the recorder's lock. A take leaves `unsaved` under that lock only after its row was written, so a session that ends meanwhile keeps its row and its recording together. No journal method takes the recorder's lock, so the new recorder-then-journal nesting has no cycle.
+  - **Failed write.** `SessionJournal.deleteAll` returns -1 when the file cannot be written. The rows then stay, and so do their recordings.
+  - **Count.** Both paths return -1, or the larger of rows and recordings removed. Recordings with no row, or a missing journal, now count, so the toast no longer says "Nothing to delete" after recordings went.
+  - **No final sweep.** The suggested final `stills.sweep` is not added. A take whose row went while it was still being written is collected by the sweep its own `finish` runs.
+
+- **A-IN-09: fixed in `94c91d1` (Unpair) and `1c1d15b` (`savePriceAs` kdoc).**
+  - The `savePriceAs` kdoc now says it is called off the main thread. Its call site is slice B's; see below.
+  - The composition read in `phoneSettings()` is the same pattern as `appearance()`, which is a cached prefs read, and is left as it is.
+
+- **A-IN-10: fixed in `e81bff8` (both margin tests) and `6f51ece`.**
+  - **Reset test.** `resetUsageZeroesTheCountsAndKeepsPriceAs` holds the meter's store. It asserts there are `d/` buckets before the reset and none after, that only `PRICE_AS` stays, and that a fresh meter over the same store prices as before. The files check stays, with a comment that says what it proves.
+  - **Listener test.** It counts `.registerOn...` and `.unregisterOn...(settingsListener)` over the whole service, once each.
+  - **`nothingIsWaitingAtFirst`.** It now reads the declaration `val waiting = MutableStateFlow(false)`.
+
+- **A-IN-11: fixed in `6a7475a`.**
+  - `SettingsWiringTest.theAgentsPictureAndTheRecordingsStillEachUseTheirOwnSize` pins two things: `grab` uses `ScreenshotPolicy.agentSize(w, h, shortEdge)` on both of its sends, and `still` uses `ScreenshotPolicy::stillSize`. It fails when `grab` is switched to the still size.
+  - The unpair test asserts exactly one `HandsetState.unpaired()`.
+
+### Skipped
+
+None.
+
+### Tests
+
+`cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug --rerun-tasks` at `6a7475a` gave BUILD SUCCESSFUL:
+
+- 100 suites, 1008 tests, 0 failures, 0 errors, 1 skipped (`LanInteropTest`, as before);
+- forbidden scan clean (12 needles);
+- `app-debug.apk` built.
+
+`vendor/fsb/mcp` is not touched, so the node suite was not run.
+
+### Needs slice B files
+
+1. **`shell/ControlPanel.kt`, the Save button at about line 156 (A-IN-09).** Run the draft's save off the main thread. This keeps `UsageMeter.savePriceAs(context, priceAs)` in `SettingsTab.kt`, which `SettingsCopyTest` pins. Then:
+   - Shared-preference listeners still run on the main thread.
+   - The "Unsaved changes" row follows once the listeners report.
+   - `Dispatchers`, `launch` and `withContext` are already imported there, and so is `rememberCoroutineScope`, which lines 291 and 445 use.
+
+   Beside `val context = LocalContext.current` in `ControlPanel(...)`, add:
+   ```kotlin
+   val scope = rememberCoroutineScope()
+   ```
+   and replace
+   ```kotlin
+   Button({ draft.save(context); Toast.makeText(context, "Settings saved", Toast.LENGTH_SHORT).show() }) { Text("Save") }
+   ```
+   with
+   ```kotlin
+   Button({
+       val saving = draft
+       scope.launch {
+           withContext(Dispatchers.IO) { saving.save(context) }
+           Toast.makeText(context, "Settings saved", Toast.LENGTH_SHORT).show()
+       }
+   }) { Text("Save") }
+   ```
+2. **`shell/SettingsCopy.kt`, `deletedRecordings` (A-IN-08, optional).** `-1` now means the journal could not be written. The current `n <= 0 -> NOTHING_TO_DELETE` still shows "Nothing to delete" for it, which is what it said before, so nothing breaks. To say what happened, add `const val DELETE_FAILED = "Could not delete the recordings"`, then:
+   - map `n < 0 -> DELETE_FAILED` and `n == 0 -> NOTHING_TO_DELETE`;
+   - in `SettingsCopyTest.deleteAllSaysHowManySavedSessionsWent`, add `assertEquals("Could not delete the recordings", SettingsCopy.deletedRecordings(-1))`.
+
+### Device checks
+
+1. Turn Reconnect automatically off and drop the link during an agent session (pull the cable or stop the server). The pill over the driven app goes away instead of saying "Reconnecting to terminal", and the header and notification say Disconnected.
+2. Turn Reconnect automatically on and drop the link, then turn the switch off before the retry fires (within about 2 s). The phone does not reconnect by itself, and Overview shows Disconnected with the Reconnect button.
+3. With the link dropped and the switch off, tap Reconnect twice quickly. Overview does not flash back to Disconnected while the dial is under way. With an expired binding, the Reconnect button goes away instead of staying up and doing nothing.
+4. Unpair from Settings with FSB on. The tap does not hitch the screen, the app lands on the pairing page, and `fsb-device-session` holds no `secret=` line. Repeat with FSB off in Accessibility.
+5. Unpair, then Kill or turn FSB off. No `fsb-phone` thread remains in the app's process.
+6. Set the approval window to 20 s, and have the agent tap something that asks for approval. Approve at about 18 s: the tap runs and the agent gets its result before the server's 30 s. An approved click and hold of 10 s approved after about 14 s comes back as `approval_expired` and does not run.
+7. Delete all recordings with saved sessions present: the toast counts them. With only recordings that no session row lists, the toast gives their count instead of "Nothing to delete".
+
+_Fixed: 2026-12-16_
+_Fixer: Claude (gsd-code-fixer), slice A_

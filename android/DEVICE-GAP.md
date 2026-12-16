@@ -356,7 +356,7 @@ Not checked:
 
 The checks to make by hand, after installing a debug APK built from this source:
 
-1. The five groups appear in order, with the version line last, inside Data and about. A change shows the Save bar, and Discard puts each choice back. The two Screenshot detail chips, "Standard (720 px)" and "Sharper (1080 px)", fit on one row on a phone about 360 dp wide.
+1. The five groups appear in order, with the version line last, inside Data and about. A change shows the Save bar, and Discard puts each choice back. The two Screenshot detail chips, "Standard" and "Sharper", fit on one row on a phone about 360 dp wide at font scale 1.3, and the hint under them names 720 and 1080 px.
 2. Turn Reconnect automatically off and save, then stop the terminal's server or pull the cable.
    - The header reads Disconnected, with a grey dot.
    - The notification reads "Disconnected. Kill stops the agent and turns FSB off.".
@@ -400,3 +400,22 @@ The checks to make by hand, after installing a debug APK built from this source:
 14. Accessibility settings opens Android's Accessibility settings.
 
 The JVM tests cover the settings store and its defaults, the bridge's skipped retries and `unbind()`, the gate's clamp and its two own deadlines against the server's waits, the screenshot sizes, the media session holder, the clears and the reset, the Settings words and wiring from their sources, and the licence list against `android/app/build.gradle.kts` (`LicencesTest`).
+
+The review fixes of quick task 261216-hhy end the on-screen pill's session when a dropped link is not retried, refuse an approved action that could no longer answer inside the server's wait with `approval_expired`, read a stored setting of the wrong type as its default, close the socket before Unpair clears the secret and do Unpair's file work off the main thread, stop the bridge's thread on every stop, and save Settings off the main thread. The volume hint names the notification's Kill only while it can show, the Unpair confirm has one text for each case, Price as is read off the main thread, the screenshot chips read "Standard" and "Sharper", and the licence list names the Public Suffix List OkHttp ships, under the Mozilla Public License 2.0. No phone or emulator was used, and `adb` was not run.
+
+15. With Reconnect automatically off, drop the link during an agent session (pull the cable or stop the server). The pill over the driven app goes away instead of saying "Reconnecting to terminal", and the header and notification say Disconnected.
+16. With Reconnect automatically on, drop the link, then turn the switch off before the retry fires, within about 2 s. The phone does not reconnect by itself, and Overview shows Disconnected with Reconnect.
+17. With the link dropped and the switch off, tap Reconnect twice quickly. Overview does not flash back to Disconnected while the dial runs. With an expired binding, Reconnect goes away instead of staying up and doing nothing.
+18. Unpair from Settings with FSB on. The tap does not hitch the screen, the app lands on the pairing page, and `fsb-device-session` holds no `secret=` line. Repeat with FSB off in Accessibility.
+19. Unpair, then Kill or turn FSB off. No `fsb-phone` thread remains in the app's process.
+20. With the approval window at 20 s, have the agent tap something that asks for approval and approve at about 18 s: the tap runs and the agent gets its result before the server's 30 s. A 10 s click and hold approved after about 14 s comes back as `approval_expired` and does not run.
+21. Delete all recordings with saved sessions present: the toast counts them. With only recordings that no session lists, the toast gives their count instead of "Nothing to delete".
+22. With notifications allowed, the hint under Volume down ×3 reads "Kill Switch on Overview always works, and Kill in the notification works while notifications stay on.". Turn FSB's notifications off, or block only the Agent channel, and come back: the hint says the notification shows no Kill, and the Notifications switch reads Off. With Volume down ×3 also off in the draft, the hint shows in the warning hue. Turning notifications back on is followed on return.
+23. With FSB off in Accessibility and a Price as model stored, open the control panel: the Settings row shows that model, after "Loading" at most briefly. Change another choice and Save: Price as is unchanged.
+24. The Unpair confirm says "disconnects from the terminal. FSB stays on in Accessibility." when bound with FSB on, and "It is not connected to the terminal now. FSB stays off in Accessibility." with "turn FSB on and scan a new code" when FSB is off and a binding is stored. Both name `pair --phone --forget android-xxxxxxxx`. Unpair appears together with the Connection rows, never before them.
+25. Unpair lands on the pairing page when bound, after a Rules request, and with FSB off. A Rules request notification opened while bound still opens the Rules tab.
+26. Confirm Delete all recordings, Clear app memory or Reset usage metrics, then switch to Overview at once. The toast still shows.
+27. With FSB on, tapping Allow or Don't allow in the notification permission dialog the Settings switch opens leaves the agent paused, not stopped, and Resume agent on Overview continues it.
+28. Under Open-source licences, "Public Suffix List, in OkHttp" comes right after OkHttp, and its licence opens the MPL 2.0 text.
+29. Accessibility settings, and the Notifications switch's settings page, still open their pages on a normal phone. The guard only adds a toast where a page is missing.
+30. Save in the Settings tab does not hitch the screen, and "Settings saved" shows once the choices are stored. A failed Delete all recordings says "Could not delete the recordings".
