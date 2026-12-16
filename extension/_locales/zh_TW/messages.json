@@ -308,6 +308,21 @@
   "shell_continuing": {
     "message": "正在繼續..."
   },
+  "shell_steer_hint_alt": {
+    "message": "傳送訊息給執行中的任務。按 Alt+Enter 將後續任務加入佇列。"
+  },
+  "shell_steer_hint_option": {
+    "message": "傳送訊息給執行中的任務。按 Option+Enter 將後續任務加入佇列。"
+  },
+  "shell_steer_sent": {
+    "message": "已傳送給執行中的任務。它會在目前步驟之後讀取。"
+  },
+  "shell_followup_queued": {
+    "message": "已加入佇列。目前任務結束後，它會作為下一個任務執行。"
+  },
+  "shell_followup_returned": {
+    "message": "佇列中的後續任務已放回輸入框。"
+  },
   "shell_connecting": {
     "message": "正在連線到頁面..."
   },

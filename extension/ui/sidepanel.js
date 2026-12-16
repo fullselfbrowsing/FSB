@@ -11,6 +11,9 @@ let currentSessionId = null;
 let conversationId = null;
 let isRunning = false;
 let stopRequested = false;
+// Runs of the pi engine take messages while they work; see _sendWhileRunning.
+const _steerableSessions = new Set();
+const _queuedFollowUps = new Map();   // tabId -> text of the next task
 let livenessInterval = null;
 let livenessFailCount = 0;
 let isHistoryViewActive = false;
@@ -4239,7 +4242,7 @@ async function checkEncryptedConfig() {
 }
 
 // Event listeners
-sendBtn.addEventListener('click', handleSendMessage);
+sendBtn.addEventListener('click', () => (_composerTakesMessages() ? _sendWhileRunning(false) : handleSendMessage()));
 stopBtn.addEventListener('click', _handleFixedStop);
 newChatBtn.addEventListener('click', startNewChat);
 settingsBtn.addEventListener('click', openSettings);
@@ -4269,6 +4272,9 @@ chatInput.addEventListener('input', _handleDelegationComposerInput);
 chatInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
+    // While a pi engine task works, Enter sends it a message and Alt+Enter
+    // (Option+Enter on a Mac) queues the next task.
+    if (_composerTakesMessages()) { _sendWhileRunning(e.altKey === true); return; }
     handleSendMessage();
   }
 });
@@ -4290,12 +4296,92 @@ chatInput.addEventListener('paste', (e) => {
 function updateSendButtonState() {
   const hasContent = chatInput.textContent.trim().length > 0;
   sendBtn.disabled = !hasContent
-    || isRunning
+    || (isRunning && !(typeof _composerTakesMessages === 'function' && _composerTakesMessages()))
     || _chatLockedByOwnerChip
     || _delegationUiState.composerLocked
     || _delegationUiState.pendingPreflight
     || _delegationUiState.pendingContinuation
     || _delegationUiState.pendingStart;
+}
+
+// ---- messages while a task works (the pi engine only) ----------------------
+// A run of the pi engine takes messages while it works: the model reads one
+// after the calls in progress (steerAutomation). A queued follow-up waits and
+// runs as the next task when the run ends. The start reply says whether the
+// run takes messages; the next loop's runs keep the composer locked.
+const _QUEUE_KEY_HINT = /Mac/i.test((globalThis.navigator && (navigator.userAgentData?.platform || navigator.platform)) || '')
+  ? 'Message the running task. Option+Enter queues a follow-up.'
+  : 'Message the running task. Alt+Enter queues a follow-up.';
+
+function _composerTakesMessages() {
+  return isRunning === true && typeof currentSessionId === 'string' && _steerableSessions.has(currentSessionId)
+    && !_chatLockedByOwnerChip && !_delegationUiState.composerLocked;
+}
+
+// The hint in the empty composer, kept live across a language change.
+function _setComposerHint(english) {
+  if (!chatInput) return;
+  const key = english ? spExactKey(english) : null;
+  chatInput.setAttribute('data-placeholder', english ? spLine(english) : '');
+  if (key) chatInput.setAttribute('data-i18n-attr', 'data-placeholder:' + key);
+  else chatInput.removeAttribute('data-i18n-attr');
+}
+
+async function _sendWhileRunning(queue) {
+  const text = chatInput.textContent.trim();
+  const tabId = _activeTabIdSnapshot;
+  const sessionId = currentSessionId;
+  if (!text || !_composerTakesMessages()) return;
+  chatInput.textContent = '';
+  updateSendButtonState();
+  if (!queue) {
+    let taken = false;
+    try {
+      const response = await chrome.runtime.sendMessage({ action: 'steerAutomation', sessionId, text });
+      taken = !!(response && response.success === true);
+    } catch (_e) { taken = false; }
+    if (taken) {
+      addMessage(text, 'user');
+      addMessage('Sent to the running task. It reads this after its current step.', 'system');
+      return;
+    }
+  }
+  // Queued, or the run ended before the message reached it: it becomes the next task.
+  const earlier = _queuedFollowUps.get(tabId);
+  _queuedFollowUps.set(tabId, earlier ? earlier + '\n' + text : text);
+  addMessage('Queued. It runs as the next task when this one ends.', 'system');
+  if (!isRunning) _runQueuedFollowUp(tabId);
+}
+
+// Runs the follow-up queued for a tab once its task has ended, after the
+// result is shown. A draft in the composer is never overwritten: the
+// follow-up goes back in front of it instead.
+function _runQueuedFollowUp(tabId) {
+  if (!_queuedFollowUps.has(tabId)) return;
+  setTimeout(() => {
+    // Read when it runs: the tab on screen and the queue may have changed.
+    const text = _queuedFollowUps.get(tabId);
+    if (!text || isRunning || tabId !== _activeTabIdSnapshot) return;
+    _queuedFollowUps.delete(tabId);
+    if (chatInput.textContent.trim()) {
+      chatInput.textContent = text + '\n' + chatInput.textContent;
+      updateSendButtonState();
+      addMessage('Your queued follow-up is back in the message box.', 'system');
+      return;
+    }
+    chatInput.textContent = text;
+    handleSendMessage();
+  }, 0);
+}
+
+// A stop ends the queue as well: the follow-up goes back in the message box.
+function _returnQueuedFollowUp(tabId) {
+  const text = _queuedFollowUps.get(tabId);
+  if (!text) return;
+  _queuedFollowUps.delete(tabId);
+  chatInput.textContent = chatInput.textContent.trim() ? text + '\n' + chatInput.textContent : text;
+  updateSendButtonState();
+  addMessage('Your queued follow-up is back in the message box.', 'system');
 }
 
 // Handle sending a message
@@ -4479,6 +4565,7 @@ async function _handleLegacySendMessage(message) {
         // records THIS tab's running state (not the active tab's, which
         // is normally the same here but is the wrong assumption to bake in).
         currentSessionId = response.sessionId;
+        if (response.steerable === true && typeof _steerableSessions !== 'undefined') _steerableSessions.add(response.sessionId);
         setRunningState(tab && tab.id, response.sessionId);
         addStatusMessage(response.continued ? 'Continuing...' : 'Starting automation...');
       } else {
@@ -4511,6 +4598,8 @@ function stopAutomation() {
   }
   
   stopRequested = true;
+  // A stop ends the queue too: the follow-up goes back in the message box at once.
+  if (typeof _returnQueuedFollowUp === 'function') _returnQueuedFollowUp(_activeTabIdSnapshot);
   
   console.log('Side panel: Sending stop message to background script');
   chrome.runtime.sendMessage({
@@ -4683,6 +4772,7 @@ function setRunningState(tabId, sessionId) {
     sendBtn.disabled = true;
     stopBtn.classList.remove('hidden');
     _setHeaderStatus('Working', 'running');
+    if (typeof _setComposerHint === 'function') _setComposerHint(_steerableSessions.has(resolvedSessionId) ? _QUEUE_KEY_HINT : '');
     if (typeof showAutomationRunner === 'function') showAutomationRunner(activeEntry.startedAt, 'Working');
     updateSendButtonState();
     _syncDelegationStopControls(_delegationUiState.snapshot);
@@ -4715,6 +4805,7 @@ function setIdleState(tabId) {
     sendBtn.disabled = false;
     stopBtn.classList.add('hidden');
     _setHeaderStatus('Ready', '');
+    if (typeof _setComposerHint === 'function') _setComposerHint('');
     if (typeof hideAutomationRunner === 'function') hideAutomationRunner();
 
     // Clean up any remaining status message with loader (active-tab only).
@@ -4737,6 +4828,9 @@ function setIdleState(tabId) {
     // node).
     _clearTabStatusIntent(targetTabId);
   }
+  // A follow-up queued while this tab's task worked runs now, or when the
+  // panel comes back to the tab.
+  if (typeof _runQueuedFollowUp === 'function') _runQueuedFollowUp(targetTabId);
 }
 
 // QT-93i-02 -- per-tab error state. Same pattern as setIdleState; only
@@ -4759,6 +4853,7 @@ function setErrorState(tabId) {
     sendBtn.disabled = false;
     stopBtn.classList.add('hidden');
     _setHeaderStatus('Error', 'error');
+    if (typeof _setComposerHint === 'function') _setComposerHint('');
     if (typeof hideAutomationRunner === 'function') hideAutomationRunner();
     updateSendButtonState();
     _syncDelegationStopControls(_delegationUiState.snapshot);
@@ -5793,6 +5888,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       break;
 
     case 'statusUpdate':
+      // The pi engine's reply as it arrives: the line changes in place, and
+      // nothing is added to the list of completed actions.
+      if (request.stream === true) {
+        if (request.sessionId === currentSessionId && currentStatusMessage && typeof request.message === 'string') updateStatusMessage(request.message);
+        break;
+      }
       if (request.sessionId === currentSessionId) {
         // Auto-switch to chat view if user is on history while automation runs
         if (isHistoryViewActive) {
@@ -5861,6 +5962,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           addMessage('No worries! The side panel is still here. Try again or ask for help with something else.', 'system');
         }
       }
+      if (typeof _runQueuedFollowUp === 'function') _runQueuedFollowUp(errorTabId);
       break;
     }
 

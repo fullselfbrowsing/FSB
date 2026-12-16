@@ -308,6 +308,21 @@
   "shell_continuing": {
     "message": "Continuing..."
   },
+  "shell_steer_hint_alt": {
+    "message": "Message the running task. Alt+Enter queues a follow-up."
+  },
+  "shell_steer_hint_option": {
+    "message": "Message the running task. Option+Enter queues a follow-up."
+  },
+  "shell_steer_sent": {
+    "message": "Sent to the running task. It reads this after its current step."
+  },
+  "shell_followup_queued": {
+    "message": "Queued. It runs as the next task when this one ends."
+  },
+  "shell_followup_returned": {
+    "message": "Your queued follow-up is back in the message box."
+  },
   "shell_connecting": {
     "message": "Connecting to page..."
   },

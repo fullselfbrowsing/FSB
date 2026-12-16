@@ -308,6 +308,21 @@
   "shell_continuing": {
     "message": "続行しています..."
   },
+  "shell_steer_hint_alt": {
+    "message": "実行中のタスクにメッセージを送れます。Alt+Enter でフォローアップをキューに追加します。"
+  },
+  "shell_steer_hint_option": {
+    "message": "実行中のタスクにメッセージを送れます。Option+Enter でフォローアップをキューに追加します。"
+  },
+  "shell_steer_sent": {
+    "message": "実行中のタスクに送信しました。現在のステップの後に読み取られます。"
+  },
+  "shell_followup_queued": {
+    "message": "キューに追加しました。このタスクが終わると次のタスクとして実行されます。"
+  },
+  "shell_followup_returned": {
+    "message": "キューに入れたフォローアップをメッセージ欄に戻しました。"
+  },
   "shell_connecting": {
     "message": "ページに接続しています..."
   },

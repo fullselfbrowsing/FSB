@@ -308,6 +308,21 @@
   "shell_continuing": {
     "message": "正在继续..."
   },
+  "shell_steer_hint_alt": {
+    "message": "向正在运行的任务发送消息。按 Alt+Enter 将后续任务加入队列。"
+  },
+  "shell_steer_hint_option": {
+    "message": "向正在运行的任务发送消息。按 Option+Enter 将后续任务加入队列。"
+  },
+  "shell_steer_sent": {
+    "message": "已发送给正在运行的任务。它会在当前步骤之后读取。"
+  },
+  "shell_followup_queued": {
+    "message": "已加入队列。当前任务结束后，它将作为下一个任务运行。"
+  },
+  "shell_followup_returned": {
+    "message": "队列中的后续任务已放回输入框。"
+  },
   "shell_connecting": {
     "message": "正在连接页面..."
   },

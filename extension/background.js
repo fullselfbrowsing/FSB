@@ -12253,6 +12253,17 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
     case 'stopAutomation':
       handleStopAutomation(request, sender, sendResponse);
       return true; // Will respond asynchronously
+
+    case 'steerAutomation': {
+      // A message typed in the side panel for the task running in its tab.
+      // The pi engine hands it to the model after the calls in progress. Only
+      // an extension page may send one: never a content script.
+      const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;
+      const taken = fromExtensionPage && typeof FsbPiLoop !== 'undefined' && typeof FsbPiLoop.steer === 'function'
+        && FsbPiLoop.steer(request.sessionId, request.text);
+      sendResponse({ success: taken === true });
+      break;
+    }
       
     case 'getPerformanceReport':
       const report = getPerformanceReport();
@@ -13142,7 +13153,9 @@ async function handleStartAutomation(request, sender, sendResponse) {
       message: navigationMessage || 'Automation started',
       navigationPerformed: navigationPerformed,
       agentId: resolvedAgentId || undefined,
-      ownershipToken: (bindResult && bindResult.ownershipToken) || undefined
+      ownershipToken: (bindResult && bindResult.ownershipToken) || undefined,
+      // The pi engine takes messages while it works (steerAutomation), so the side panel keeps its composer live.
+      steerable: loopEngine !== FsbLoop
     });
 
     // EASY WIN #10: Start keep-alive when automation begins

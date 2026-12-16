@@ -308,6 +308,21 @@
   "shell_continuing": {
     "message": "Continuando..."
   },
+  "shell_steer_hint_alt": {
+    "message": "Escribe a la tarea en curso. Alt+Enter pone en cola un seguimiento."
+  },
+  "shell_steer_hint_option": {
+    "message": "Escribe a la tarea en curso. Opción+Enter pone en cola un seguimiento."
+  },
+  "shell_steer_sent": {
+    "message": "Enviado a la tarea en curso. Lo leerá después del paso actual."
+  },
+  "shell_followup_queued": {
+    "message": "En cola. Se ejecutará como la siguiente tarea cuando termine esta."
+  },
+  "shell_followup_returned": {
+    "message": "Tu seguimiento en cola ha vuelto al cuadro de mensaje."
+  },
   "shell_connecting": {
     "message": "Conectando con la página..."
   },

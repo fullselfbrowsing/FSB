@@ -308,6 +308,21 @@
   "shell_continuing": {
     "message": "계속하는 중..."
   },
+  "shell_steer_hint_alt": {
+    "message": "실행 중인 작업에 메시지를 보낼 수 있습니다. Alt+Enter를 누르면 후속 요청을 대기열에 추가합니다."
+  },
+  "shell_steer_hint_option": {
+    "message": "실행 중인 작업에 메시지를 보낼 수 있습니다. Option+Enter를 누르면 후속 요청을 대기열에 추가합니다."
+  },
+  "shell_steer_sent": {
+    "message": "실행 중인 작업에 보냈습니다. 현재 단계가 끝나면 이 메시지를 읽습니다."
+  },
+  "shell_followup_queued": {
+    "message": "대기열에 추가했습니다. 이 작업이 끝나면 다음 작업으로 실행됩니다."
+  },
+  "shell_followup_returned": {
+    "message": "대기열에 넣은 후속 요청이 메시지 입력창으로 돌아왔습니다."
+  },
   "shell_connecting": {
     "message": "페이지에 연결하는 중..."
   },

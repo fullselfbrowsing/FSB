@@ -308,6 +308,21 @@
   "shell_continuing": {
     "message": "Melanjutkan..."
   },
+  "shell_steer_hint_alt": {
+    "message": "Kirim pesan ke tugas yang sedang berjalan. Alt+Enter mengantrekan tindak lanjut."
+  },
+  "shell_steer_hint_option": {
+    "message": "Kirim pesan ke tugas yang sedang berjalan. Option+Enter mengantrekan tindak lanjut."
+  },
+  "shell_steer_sent": {
+    "message": "Terkirim ke tugas yang sedang berjalan. Tugas membacanya setelah langkah saat ini."
+  },
+  "shell_followup_queued": {
+    "message": "Diantrekan. Ini berjalan sebagai tugas berikutnya setelah tugas ini selesai."
+  },
+  "shell_followup_returned": {
+    "message": "Tindak lanjut yang diantrekan kembali ke kotak pesan."
+  },
   "shell_connecting": {
     "message": "Menghubungkan ke halaman..."
   },

@@ -17,7 +17,13 @@
  *   the model call  output cap, the time limit, the request scrub, and the
  *                   wrap-up turn, where the model writes the report
  *
- * Loads ai/loop-context.js, ai/loop-provider.js, ai/loop-tools.js and dist/pi/agent.js.
+ * What pi adds for the side panel: a follow-up in the same conversation starts
+ * from the history the last run left (ai/loop-session-store.js), a message
+ * sent while a task works reaches the model after the calls in progress
+ * (steer), and the reply's words reach the status line as they arrive.
+ *
+ * Loads ai/loop-context.js, ai/loop-provider.js, ai/loop-tools.js,
+ * ai/loop-session-store.js and dist/pi/agent.js.
  * One global, assigned last so a failed load leaves no half-defined loop: FsbPiLoop.
  */
 (function initPiLoop(root) {
@@ -28,14 +34,16 @@
     if (!root.FsbLoopContext) importScripts('ai/loop-context.js');
     if (!root.FsbLoopProvider) importScripts('ai/loop-provider.js');
     if (!root.FsbLoopTools) importScripts('ai/loop-tools.js');
+    if (!root.FsbLoopSessionStore) importScripts('ai/loop-session-store.js');
     if (!root.FsbPi) importScripts('dist/pi/agent.js');
   }
   const Context = cjs ? cjs('./loop-context.js') : root.FsbLoopContext;
   const Provider = cjs ? cjs('./loop-provider.js') : root.FsbLoopProvider;
   const Tools = cjs ? cjs('./loop-tools.js') : root.FsbLoopTools;
+  const Store = cjs ? cjs('./loop-session-store.js') : root.FsbLoopSessionStore;
   if (cjs && !root.FsbPi) cjs('../dist/pi/agent.js');
   const Pi = root.FsbPi;
-  if (!Context || !Provider || !Tools || !Pi || typeof Pi.Agent !== 'function') throw new Error('agent-loop-pi: a loop module failed to load');
+  if (!Context || !Provider || !Tools || !Store || !Pi || typeof Pi.Agent !== 'function') throw new Error('agent-loop-pi: a loop module failed to load');
 
   // Provisional constants, kept in one place.
   const LIMITS = {
@@ -49,7 +57,10 @@
     modelAskMs: 10000,             // the offscreen document names the model
     outputCapMax: 16384,           // the output cap may grow to this after a reply that used it all up on reasoning
     outsideEndMs: 8000,            // how long to wait for whoever ended the session to say so
-    finalOverlayMs: 900
+    finalOverlayMs: 900,
+    saveMs: 2000,                  // the longest the terminal message waits on saving the history
+    streamMs: 250,                 // the status line takes the reply's words at most this often
+    streamChars: 160
   };
   const REASONS = { step: 'iteration_limit_exceeded', time: 'time_limit_exceeded' };
   const BUSY_TEXT = 'Another task is already running in this tab. Stop it, or wait for it to finish, then try again.';
@@ -115,7 +126,10 @@
       step: 0, shots: [], knownTabs: new Set(), notes: [],
       failures: 0, tally: {}, debt: null, refusalAsked: false, lastUrl: '', lastLine: '', persistedTab: session.tabId,
       usage: { input: 0, output: 0, cost: 0 }, ended: false,
-      agent: null, batch: null, ending: null, limit: null, wrapping: null, report: ''
+      agent: null, batch: null, ending: null, limit: null, wrapping: null, report: '',
+      // The side-panel conversation this run continues; MCP run_task runs have none.
+      conversation: session.conversationId && options.source !== 'mcp' ? session.conversationId : null,
+      earlier: null, kept: false, streamed: { line: '', at: 0 }
     };
     run.stopped = () => controller.signal.aborted || session.status !== 'running' || options.activeSessions.get(sessionId) !== session;
     // The marker in session storage is how a restarted service worker learns
@@ -194,6 +208,7 @@
         await root.fsbPersistTerminalMessageToConversation(session.conversationId, sessionId, text);
       }
     } catch (_error) { /* the terminal message below must still go out */ }
+    await keep(run);   // before the terminal message: a queued follow-up starts as soon as it arrives
     try {
       const sent = root.fsbBroadcastAutomationLifecycle({
         action: failed ? 'automationError' : 'automationComplete',
@@ -208,6 +223,28 @@
     await sleep(LIMITS.finalOverlayMs);   // let the final overlay state render before cleanup clears it
     await Tools.endRecording(sessionId);   // after that final frame (cleanupSession repeats this)
     try { if (typeof options.cleanupSession === 'function') await options.cleanupSession(sessionId, end.keepOverlay ? { preserveFinalOverlay: true } : undefined); } catch (_error) { /* non-fatal */ }
+  }
+
+  // Saves what this run leaves for the next task in its conversation, once.
+  async function keep(run) {
+    if (!run.conversation || !run.agent || run.kept) return;
+    run.kept = true;
+    try { await Promise.race([Store.save(run.conversation, run.agent.state.messages), sleep(LIMITS.saveMs)]); } catch (_error) { /* the next task starts without it */ }
+  }
+
+  // The reply's last line as it arrives, to the side panel's status line. At
+  // most every streamMs, and once more when the reply is complete.
+  function stream(run, message, done) {
+    if (run.options.source === 'mcp') return;   // no side panel reads a run_task run
+    const text = textOf(message);
+    const line = Context.clip(text.split('\n').map((part) => part.trim()).filter(Boolean).pop() || '', LIMITS.streamChars);
+    const now = Date.now();
+    if (!line || line === run.streamed.line || (!done && now - run.streamed.at < LIMITS.streamMs)) return;
+    run.streamed = { line, at: now };
+    try {
+      const sent = chrome.runtime.sendMessage({ action: 'statusUpdate', sessionId: run.sessionId, message: line, stream: true });
+      if (sent && typeof sent.catch === 'function') sent.catch(() => {});
+    } catch (_error) { /* no side panel is open */ }
   }
 
   // ---- the model call ------------------------------------------------------
@@ -371,8 +408,10 @@
   // Pi's events: each reply is counted, and a call that failed before it ran
   // (an unknown tool, arguments that do not fit) halts the rest of the reply.
   function onEvent(run, event) {
+    if (event.type === 'message_update' && event.assistantMessageEvent && event.assistantMessageEvent.type === 'text_delta') stream(run, event.message, false);
     if (event.type === 'message_end' && event.message && event.message.role === 'assistant' && !failedTurn(event.message)) {
       const message = event.message;
+      stream(run, message, true);
       // A reply cut off at the output limit runs none of its calls: pi fails them itself, and finishTurn words their results.
       run.batch = { owed: !!run.debt, paid: false, halted: null };
       run.lastLine = Context.overlayLine(textOf(message), callsOf(message));
@@ -536,7 +575,7 @@
       try { return await work(...args); } catch (error) { run.internal = run.internal || error; run.agent.abort(); return fallback; }
     };
     run.agent = new Pi.Agent({
-      initialState: { systemPrompt: run.system, model, thinkingLevel: 'off', tools: piTools(run), messages: [] },
+      initialState: { systemPrompt: run.system, model, thinkingLevel: 'off', tools: piTools(run), messages: run.earlier || [] },
       streamFn: streamFor(run),
       getApiKey: () => run.apiKey,
       sessionId: run.sessionId,
@@ -549,8 +588,9 @@
     });
     run.agent.subscribe(guard((event) => onEvent(run, event)));
     run.signal.addEventListener('abort', () => run.agent.abort(), { once: true });
+    if (run.earlier) fit(run, null, false);   // an earlier history may already be past the trim line
     if (typeof options.startKeepAlive === 'function') options.startKeepAlive();
-    log('info', 'Pi loop started', { sessionId: run.sessionId, provider: settings.providerKey, model: settings.model, api: model.api, tools: run.tools.length, maxSteps: settings.maxSteps, timeLimitMs: settings.timeLimitMs, windowTokens: settings.windowTokens });
+    log('info', 'Pi loop started', { sessionId: run.sessionId, provider: settings.providerKey, model: settings.model, api: model.api, tools: run.tools.length, maxSteps: settings.maxSteps, timeLimitMs: settings.timeLimitMs, windowTokens: settings.windowTokens, earlierMessages: run.earlier ? run.earlier.length : 0 });
     return note(Context.firstMessage({ task: session.task, url: run.lastUrl, title: tab && tab.title, earlier: settings.earlier }));
   }
 
@@ -582,6 +622,10 @@
       }
     } catch (error) { failure = error; }
     const state = createRun(sessionId, session, options, settings || NO_SETTINGS);
+    if (state.conversation && !busy && !failure) {
+      try { state.earlier = await Store.load(state.conversation); } catch (_error) { state.earlier = null; }
+      if (state.earlier) settings.earlier = '';   // the history itself replaces the summary of earlier runs
+    }
     live.set(sessionId, state);
     try {
       if (busy) {
@@ -602,6 +646,7 @@
     } finally {
       live.delete(sessionId);
       if (state.agent) state.agent.abort();
+      await keep(state);   // a run that ended without finalize (a stop, a closed tab) still leaves its history
       state.shots.length = 0;
       state.unwatch();
       await state.clearMarker();

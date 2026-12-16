@@ -308,6 +308,21 @@
   "shell_continuing": {
     "message": "Продолжение…"
   },
+  "shell_steer_hint_alt": {
+    "message": "Напишите выполняемой задаче. Alt+Enter ставит следующую задачу в очередь."
+  },
+  "shell_steer_hint_option": {
+    "message": "Напишите выполняемой задаче. Option+Enter ставит следующую задачу в очередь."
+  },
+  "shell_steer_sent": {
+    "message": "Отправлено выполняемой задаче. Она прочитает это после текущего шага."
+  },
+  "shell_followup_queued": {
+    "message": "В очереди. Запустится следующей задачей, когда эта завершится."
+  },
+  "shell_followup_returned": {
+    "message": "Сообщение из очереди возвращено в поле ввода."
+  },
   "shell_connecting": {
     "message": "Подключение к странице…"
   },

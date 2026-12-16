@@ -24,6 +24,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const H = require('./fixtures/loop-harness.js');
 const { turn, say, call, fail, hang, after } = H;
 
@@ -696,22 +697,110 @@ scenario('one oversized result is cut to fit a small window', {}, async (t, worl
   t.ok(/\[cut by the harness: \d+ more characters/.test(read), 'with a marker');
 });
 
-scenario('a follow-up starts with the previous task and result', {}, async (t, world) => {
-  world.addTab();
+// ---- conversations that carry on (pi) -----------------------------------------
+const userRow = (world, content) => ({ role: 'user', content, timestamp: world.clock.now(), kind: 'text' });
+const logWith = (conversations) => ({ v: 1, byConv: Object.fromEntries(Object.entries(conversations).map(([id, messages]) => [id, { v: 1, messages }])), lru: Object.keys(conversations) });
+const firstRequestOf = (world, task) => world.model.normalized().findIndex((n) => n.turns.some((x) => x.role === 'user' && x.text && x.text.startsWith('Task: ' + task)));
+
+scenario('a follow-up carries on from the history the last run left', {}, async (t, world) => {
+  const tab = world.addTab();
   world.setGlobal('fsbPersistTerminalMessageToConversation', world.cut('fsbPersistTerminalMessageToConversation'));
-  const userRow = (content) => ({ role: 'user', content, timestamp: world.clock.now(), kind: 'text' });
-  await world.chrome.storage.local.set({ fsbConversationMessages: { v: 1, byConv: { conv_1: { v: 1, messages: [userRow('Find the cheapest flight to Lisbon')] } }, lru: ['conv_1'] } });
-  world.model.push(done('The cheapest flight is 230 dollars. ' + 'More detail. '.repeat(300)));
+  tab.page.on.readPage = () => ({ success: true, text: 'Flights: Lisbon 230 dollars, Porto 180 dollars' });
+  await world.chrome.storage.local.set({ fsbConversationMessages: logWith({ conv_1: [userRow(world, 'Find the cheapest flight to Lisbon')] }) });
+  world.model.push(turn('', [call('read_page', {})]), done('The cheapest flight is 230 dollars.'));
   world.go({ task: 'Find the cheapest flight to Lisbon', conversationId: 'conv_1' });
   await world.run();
   const log = world.chrome.storage.local.data.fsbConversationMessages;
-  log.byConv.conv_1.messages.push(userRow('Book that one'));
+  log.byConv.conv_1.messages.push(userRow(world, 'Book that one'));
+  await world.chrome.storage.local.set({ fsbConversationMessages: log });
+  world.logs.length = 0;
   world.model.push(done('Booked'));
   world.go({ task: 'Book that one', conversationId: 'conv_1', sessionId: 'session_follow_up' });
   await world.run();
-  const [first, second] = world.model.normalized().map((n) => n.turns[0].text);
-  t.eq(first.includes('Earlier in this conversation'), false, 'the first run has no such block');
-  t.ok(second.startsWith('Task: Book that one\n\nCurrent page: Example (https://example.test/)\n\nEarlier in this conversation\nPrevious task: Find the cheapest flight to Lisbon\nResult: The cheapest flight is 230 dollars.'), 'the follow-up names the previous task and result');
+  const follow = world.model.normalized()[2].turns;
+  t.eq(follow[0].text.split('\n')[0], 'Task: Find the cheapest flight to Lisbon', 'the follow-up starts from the first task');
+  t.ok(sent(world, 2).includes('Lisbon 230 dollars, Porto 180 dollars'), 'with what the first run read');
+  t.eq(follow.filter((x) => x.role === 'assistant').map((x) => x.calls.map((c) => c.name)), [['read_page'], ['complete_task']], 'and what it did, its closing call among it');
+  t.eq(follow[follow.length - 1].text.split('\n')[0], 'Task: Book that one', 'the new task comes last');
+  t.eq(sent(world, 2).includes('Earlier in this conversation'), false, 'with no summary of the earlier run');
+  t.eq(started(world).earlierMessages, 5, 'the run says how much history it carried: the task, two replies and their results');
+});
+
+scenario('without a saved history a follow-up starts with the earlier task and result', {}, async (t, world) => {
+  world.addTab();
+  const row = (role, content, extra) => Object.assign({ role, content, timestamp: world.clock.now(), kind: 'text' }, extra);
+  await world.chrome.storage.local.set({ fsbConversationMessages: logWith({ conv_2: [row('user', 'Find the cheapest flight to Lisbon'),
+    row('assistant', 'The cheapest flight is 230 dollars.', { sessionId: 'session_next_loop', terminal: true }), row('user', 'Book that one')] }) });
+  world.model.push(done('Booked'));
+  world.go({ task: 'Book that one', conversationId: 'conv_2' });
+  await world.run();
+  t.ok(said(world, 0).startsWith('Task: Book that one\n\nCurrent page: Example (https://example.test/)\n\nEarlier in this conversation\nPrevious task: Find the cheapest flight to Lisbon\nResult: The cheapest flight is 230 dollars.'), 'a run the pi engine did not save (the next loop\'s) is summed up as before');
+  t.eq(started(world).earlierMessages, 0, 'and no history is carried');
+});
+
+scenario('a run_task run neither reads nor leaves a history', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  world.model.push(done('First'));
+  world.go({ task: 'First', conversationId: 'conv_3' });
+  await world.run();
+  world.logs.length = 0;
+  world.model.push(done('From MCP'));
+  world.go({ task: 'From MCP', conversationId: 'conv_3', sessionId: 'session_mcp', source: 'mcp' });
+  await world.run();
+  t.eq([started(world).earlierMessages, world.model.normalized()[1].turns.length], [0, 1], 'the MCP run starts alone');
+  world.logs.length = 0;
+  world.model.push(done('Third'));
+  world.go({ task: 'Third', conversationId: 'conv_3', sessionId: 'session_third' });
+  await world.run();
+  t.eq(world.model.normalized()[2].turns.filter((x) => x.role === 'user' && /^Task: /.test(x.text || '')).map((x) => x.text.split('\n')[0]), ['Task: First', 'Task: Third'], 'and the side panel\'s next task carries on from its own last run, not the MCP one');
+});
+
+scenario('a conversation the side panel drops takes its history with it', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  await world.chrome.storage.local.set({ fsbConversationMessages: logWith({ conv_4: [userRow(world, 'First')], conv_5: [] }) });
+  world.model.push(done('First'));
+  world.go({ task: 'First', conversationId: 'conv_4' });
+  await world.run();
+  await world.chrome.storage.local.set({ fsbConversationMessages: logWith({ conv_5: [] }) });   // the tab with conv_4 was closed
+  world.logs.length = 0;
+  world.model.push(done('Again'));
+  world.go({ task: 'Again', conversationId: 'conv_4', sessionId: 'session_again' });
+  await world.run();
+  t.eq([started(world).earlierMessages, world.model.normalized()[1].turns.length], [0, 1], 'the next task in that conversation starts fresh');
+});
+
+scenario('a long history is shortened before the follow-up\'s first call', { wires: ['xai'] }, async (t, world) => {
+  await world.chrome.storage.local.set({ fsbDiscoveryCache: smallWindow(world, 32000) });
+  const tab = world.addTab();
+  let reads = 0;
+  // Sized against the 32k window: two reads stay under the trim line, three are past it.
+  tab.page.on.readPage = () => { reads += 1; return { success: true, text: 'HEAD-' + reads + ' ' + 'lorem ipsum '.repeat(1000) + ' TAIL-' + reads }; };
+  world.model.push(turn('', [call('read_page', {})]), turn('', [call('read_page', {})]), turn('', [call('read_page', {}), call('complete_task', { summary: 'Read three pages' })]));
+  world.go({ task: 'Read three pages', conversationId: 'conv_6' });
+  await world.run();
+  world.model.push(done('Done'));
+  world.go({ task: 'And now?', conversationId: 'conv_6', sessionId: 'session_next' });
+  await world.run();
+  const last = world.model.requests.length - 1;
+  t.eq(world.model.requests.slice(0, last).some((r) => JSON.stringify(r.body).includes(TRIM_NOTE)), false, 'the first run was never shortened');
+  t.ok(sent(world, last).includes(TRIM_NOTE) && !sent(world, last).includes('TAIL-1') && sent(world, last).includes('TAIL-3'), 'the follow-up\'s first request is: the oldest read lost its end, the newest is whole (' + [sent(world, last).includes(TRIM_NOTE), sent(world, last).includes('TAIL-1'), sent(world, last).includes('TAIL-3'), sent(world, last).length] + ')');
+  t.eq(latest(world, last).split('\n')[0], 'Task: And now?', 'and the new task is still the last thing said');
+});
+
+scenario('the reply\'s words reach the side panel as they arrive', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  const words = 'Looking at the cart first.\n' + 'The buy button sits at the top of the page, next to the total. '.repeat(3).trim();
+  world.model.push(turn(words, [click('#buy')]), done('Bought'));
+  const id = world.go({ conversationId: 'conv_7' });
+  await world.run();
+  const streamed = world.runtimeMessages.filter((m) => m.action === 'statusUpdate' && m.stream === true);
+  t.ok(streamed.length >= 1 && streamed.every((m) => m.sessionId === id), 'stream lines go out for the session (' + streamed.length + ')');
+  t.eq(streamed[streamed.length - 1].message, words.split('\n').pop().slice(0, 159) + '…', 'the last one is the reply\'s last line, cut to 160 characters');
+  world.runtimeMessages.length = 0;
+  world.model.push(turn('Clicking it.', [click('#buy')]), done('Bought'));
+  world.go({ sessionId: 'session_mcp_words', task: 'From MCP', source: 'mcp' });
+  await world.run();
+  t.eq(world.runtimeMessages.filter((m) => m.stream === true).length, 0, 'a run_task run sends none: no side panel is reading');
 });
 
 scenario('the result is written to the conversation log once', {}, async (t, world) => {
@@ -950,6 +1039,170 @@ scenario('a message sent while the run works reaches the model after the calls i
   t.eq([turns[turns.length - 1].role, turns[turns.length - 1].text], ['user', 'Use the blue button instead.'], 'the next request carries it, after the results');
   t.eq(steer(id, 'too late'), false, 'a finished run takes no more');
   t.eq(only(t, world, id).result, 'Used the blue button', 'the run ends as the model decides');
+});
+
+scenario('background.js passes a message to the running task only from an extension page', { wires: ['xai'], standalone: true }, async (t, env) => {
+  if (env.loader !== loaders[0]) return;   // runs source text, once
+  const source = H.readExtension('background.js', fault);
+  const from = source.indexOf("    case 'steerAutomation': {");
+  const to = source.indexOf('\n    case ', from + 1);
+  t.ok(from > 0 && to > from, 'the router has a steerAutomation case');
+  const route = new Function('request', 'sender', 'sendResponse', 'chrome', 'FsbPiLoop', 'switch (request.action) {\n' + source.slice(from, to) + '\n}');
+  const steered = [];
+  const engine = { steer: (id, text) => { steered.push([id, text]); return id === 'session_live'; } };
+  const ask = (sender, sessionId, loop) => {
+    let reply = null;
+    route({ action: 'steerAutomation', sessionId, text: 'Use the blue button.' }, sender, (r) => { reply = r; }, { runtime: { id: 'ext_self' } }, loop);
+    return reply;
+  };
+  t.eq(ask({ id: 'ext_self', url: 'chrome-extension://ext_self/ui/sidepanel.html' }, 'session_live', engine), { success: true }, 'the side panel reaches the running task');
+  t.eq(ask({ id: 'ext_self' }, 'session_other', engine), { success: false }, 'a session that is not running says no');
+  t.eq(ask({ id: 'ext_self', tab: { id: 4 } }, 'session_live', engine), { success: false }, 'a content script is refused');
+  t.eq(ask({ id: 'ext_other' }, 'session_live', engine), { success: false }, 'another extension is refused');
+  t.eq(ask(null, 'session_live', engine), { success: false }, 'no sender, no message');
+  t.eq(ask({ id: 'ext_self' }, 'session_live', undefined), { success: false }, 'with no pi engine loaded the answer is no');
+  t.eq(steered, [['session_live', 'Use the blue button.'], ['session_other', 'Use the blue button.']], 'refused senders never reach the engine');
+  const start = source.slice(source.indexOf('async function handleStartAutomation('), source.indexOf('async function handleStopAutomation('));
+  t.ok(/sendResponse\(\{[^}]*steerable: loopEngine !== FsbLoop\s*\}\)/.test(start), 'the start reply says the composer stays live for a pi run only');
+});
+
+// The side panel's half: the block between "messages while a task works" and
+// handleSendMessage, run in a sandbox with the panel's globals faked.
+const SIDE_PANEL = 'ui/sidepanel.js';
+const UI_LOCALE = H.readExtension('utils/ui-locale.js');
+const EN_CATALOG = JSON.parse(H.readExtension('_locales/en/messages.json'));
+const exactKey = (english) => { const m = new RegExp("\\n\\s*'" + english.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "': '([a-z0-9_]+)',").exec(UI_LOCALE); return m ? m[1] : null; };
+
+function sidePanel(platform) {
+  const source = H.readExtension(SIDE_PANEL, fault);
+  const block = source.slice(source.indexOf('// ---- messages while a task works'), source.indexOf('// Handle sending a message\nasync function handleSendMessage() {'));
+  const attrs = {};
+  const sandbox = {
+    navigator: { platform }, attrs, lines: [], sent: [], runs: [], steerReply: () => ({ success: true }),
+    chatInput: { textContent: '', setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; } },
+    isRunning: false, currentSessionId: null, _activeTabIdSnapshot: 7, _chatLockedByOwnerChip: false, _delegationUiState: { composerLocked: false },
+    _steerableSessions: new Set(), _queuedFollowUps: new Map(),
+    updateSendButtonState: () => {}, spLine: (english) => 'shown:' + english, spExactKey: exactKey, setTimeout
+  };
+  sandbox.chrome = { runtime: { sendMessage: async (message) => { sandbox.sent.push(message); return sandbox.steerReply(); } } };
+  sandbox.addMessage = (text, type) => { sandbox.lines.push([type, text]); };
+  sandbox.handleSendMessage = () => { sandbox.runs.push(sandbox.chatInput.textContent); sandbox.chatInput.textContent = ''; };
+  vm.createContext(sandbox);
+  vm.runInContext(block + '\nglobalThis._QUEUE_KEY_HINT = _QUEUE_KEY_HINT;', sandbox, { filename: 'extension/' + SIDE_PANEL });
+  return sandbox;
+}
+const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+const SENT_LINE = 'Sent to the running task. It reads this after its current step.';
+const QUEUED_LINE = 'Queued. It runs as the next task when this one ends.';
+const BACK_LINE = 'Your queued follow-up is back in the message box.';
+
+scenario('the side panel sends to a running pi task, and a queued follow-up runs when it ends', { wires: ['xai'], standalone: true }, async (t, env) => {
+  if (env.loader !== loaders[0]) return;   // side panel code, once
+  const mac = sidePanel('MacIntel');
+  t.eq([mac._QUEUE_KEY_HINT, sidePanel('Win32')._QUEUE_KEY_HINT], ['Message the running task. Option+Enter queues a follow-up.', 'Message the running task. Alt+Enter queues a follow-up.'], 'the hint names the key of the platform');
+  for (const english of [mac._QUEUE_KEY_HINT, 'Message the running task. Alt+Enter queues a follow-up.', SENT_LINE, QUEUED_LINE, BACK_LINE]) {
+    const key = exactKey(english);
+    t.ok(key && EN_CATALOG[key] && EN_CATALOG[key].message === english, 'catalogued: ' + english + ' (' + key + ')');
+  }
+  mac._setComposerHint(mac._QUEUE_KEY_HINT);
+  t.eq(mac.attrs, { 'data-placeholder': 'shown:' + mac._QUEUE_KEY_HINT, 'data-i18n-attr': 'data-placeholder:shell_steer_hint_option' }, 'the hint shows in the empty composer and follows a language change');
+  mac._setComposerHint('');
+  t.eq(mac.attrs, { 'data-placeholder': '' }, 'and goes when the run ends');
+
+  const sp = sidePanel('Win32');
+  const live = (on) => { sp.isRunning = on; sp.currentSessionId = 'session_live'; };
+  live(true);
+  t.eq(sp._composerTakesMessages(), false, 'a run the start reply did not mark keeps the composer locked (the next loop)');
+  sp._steerableSessions.add('session_live');
+  t.eq(sp._composerTakesMessages(), true, 'a pi run takes messages');
+  sp._chatLockedByOwnerChip = true;
+  t.eq(sp._composerTakesMessages(), false, 'not while another agent owns the tab');
+  sp._chatLockedByOwnerChip = false;
+  sp._delegationUiState.composerLocked = true;
+  t.eq(sp._composerTakesMessages(), false, 'nor while a hand-off holds the composer');
+  sp._delegationUiState.composerLocked = false;
+
+  sp.chatInput.textContent = '  Use the blue button.  ';
+  await sp._sendWhileRunning(false);
+  t.eq(sp.sent, [{ action: 'steerAutomation', sessionId: 'session_live', text: 'Use the blue button.' }], 'Enter hands the message to the running task');
+  t.eq(sp.lines, [['user', 'Use the blue button.'], ['system', SENT_LINE]], 'and the chat shows it, and that it was sent');
+  t.eq(sp.chatInput.textContent, '', 'the composer is cleared');
+
+  sp.lines.length = 0;
+  sp.steerReply = () => ({ success: false });
+  sp.chatInput.textContent = 'Then open the cart.';
+  await sp._sendWhileRunning(false);
+  t.eq([sp.lines, sp._queuedFollowUps.get(7), sp.runs], [[['system', QUEUED_LINE]], 'Then open the cart.', []], 'a message the task did not take is queued, not lost');
+  const asked = sp.sent.length;
+  sp.chatInput.textContent = 'And check out.';
+  await sp._sendWhileRunning(true);
+  t.eq([sp.sent.length, sp._queuedFollowUps.get(7)], [asked, 'Then open the cart.\nAnd check out.'], 'Alt+Enter queues without asking the task, after what is already queued');
+  sp.chatInput.textContent = '   ';
+  await sp._sendWhileRunning(false);
+  t.eq(sp.sent.length, asked, 'an empty composer sends nothing');
+
+  sp._runQueuedFollowUp(7);
+  await tick();
+  t.eq(sp.runs, [], 'nothing runs while the task works');
+  live(false);
+  sp._activeTabIdSnapshot = 8;
+  sp._runQueuedFollowUp(7);
+  await tick();
+  t.eq([sp.runs, sp._queuedFollowUps.has(7)], [[], true], 'nor while another tab is on screen: it waits for its own tab');
+  sp._activeTabIdSnapshot = 7;
+  sp._runQueuedFollowUp(7);
+  await tick();
+  t.eq([sp.runs, sp._queuedFollowUps.has(7)], [['Then open the cart.\nAnd check out.'], false], 'when the task ends the queue runs as the next task');
+
+  sp.lines.length = 0;
+  sp._queuedFollowUps.set(7, 'Next task.');
+  sp.chatInput.textContent = 'a draft';
+  sp._runQueuedFollowUp(7);
+  await tick();
+  t.eq([sp.runs.length, sp.chatInput.textContent, sp.lines], [1, 'Next task.\na draft', [['system', BACK_LINE]]], 'a draft in the composer is kept: the follow-up goes back in front of it');
+
+  sp.lines.length = 0;
+  sp.chatInput.textContent = '';
+  sp._queuedFollowUps.set(7, 'After the stop.');
+  sp._returnQueuedFollowUp(7);
+  t.eq([sp.chatInput.textContent, sp._queuedFollowUps.has(7), sp.lines], ['After the stop.', false, [['system', BACK_LINE]]], 'a stop puts the follow-up back in the composer');
+
+  live(true);
+  sp.steerReply = () => { sp.isRunning = false; return { success: false }; };
+  sp.chatInput.textContent = 'Too late for that run.';
+  await sp._sendWhileRunning(false);
+  await tick();
+  t.eq(sp.runs[sp.runs.length - 1], 'Too late for that run.', 'a message that reaches a run just ended becomes the next task');
+
+  const source = H.readExtension(SIDE_PANEL, fault);
+  const keydown = source.slice(source.indexOf("chatInput.addEventListener('keydown'"), source.indexOf("chatInput.addEventListener('paste'"));
+  t.ok(/if \(_composerTakesMessages\(\)\) \{ _sendWhileRunning\(e\.altKey === true\); return; \}\s+handleSendMessage\(\);/.test(keydown), 'Enter steers and Alt+Enter queues while a pi run works');
+  t.ok(source.includes("sendBtn.addEventListener('click', () => (_composerTakesMessages() ? _sendWhileRunning(false) : handleSendMessage()));"), 'the send button steers too');
+  t.ok(source.includes('|| (isRunning && !(typeof _composerTakesMessages === \'function\' && _composerTakesMessages()))'), 'the send button stays enabled for a pi run');
+  t.ok(source.includes("if (response.steerable === true && typeof _steerableSessions !== 'undefined') _steerableSessions.add(response.sessionId);"), 'the start reply marks the run');
+  const idle = source.slice(source.indexOf('function setIdleState('), source.indexOf('\n}\n', source.indexOf('function setIdleState(')));
+  t.ok(idle.includes("if (typeof _runQueuedFollowUp === 'function') _runQueuedFollowUp(targetTabId);") && idle.includes("_setComposerHint('')"), 'the idle state runs the queue and clears the hint');
+  const stop = source.slice(source.indexOf('stopRequested = true;'), source.indexOf('stopRequested = true;') + 400);
+  t.ok(stop.includes("if (typeof _returnQueuedFollowUp === 'function') _returnQueuedFollowUp(_activeTabIdSnapshot);"), 'a stop returns the queue to the composer');
+  t.ok(source.includes("if (typeof _setComposerHint === 'function') _setComposerHint(_steerableSessions.has(resolvedSessionId) ? _QUEUE_KEY_HINT : '');"), 'the running state shows the hint for a pi run only');
+});
+
+scenario('the side panel shows streamed words in the status line of its own session', { wires: ['xai'], standalone: true }, async (t, env) => {
+  if (env.loader !== loaders[0]) return;
+  const source = H.readExtension(SIDE_PANEL, fault);
+  const from = source.indexOf('      if (request.stream === true) {');
+  const end = '        break;\n      }\n';
+  const to = source.indexOf(end, from) + end.length;
+  t.ok(from > 0 && to > from && from > source.indexOf("    case 'statusUpdate':") && from - source.indexOf("    case 'statusUpdate':") < 400, 'statusUpdate takes stream lines first');
+  const handle = new Function('request', 'currentSessionId', 'currentStatusMessage', 'updateStatusMessage',
+    "let rest = false;\nswitch (request.action) {\n    case 'statusUpdate':\n" + source.slice(from, to) + '      rest = true;\n}\nreturn rest;');
+  const shown = [];
+  const show = (line) => shown.push(line);
+  t.eq(handle({ action: 'statusUpdate', stream: true, sessionId: 's1', message: 'Looking at the cart' }, 's1', {}, show), false, 'a stream line goes no further: no completed action is added');
+  t.eq(handle({ action: 'statusUpdate', stream: true, sessionId: 's2', message: 'Another tab' }, 's1', {}, show), false, 'one for another session is dropped');
+  t.eq(handle({ action: 'statusUpdate', stream: true, sessionId: 's1', message: 'No status line yet' }, 's1', null, show), false, 'as is one with no status line to change');
+  t.eq(shown, ['Looking at the cart'], 'only the line for this session reaches the status element');
+  t.eq(handle({ action: 'statusUpdate', sessionId: 's1', message: 'Clicking' }, 's1', {}, show), true, 'other status updates go on as before');
 });
 
 // ---- the port to the offscreen document (pi) ---------------------------------------------
@@ -1218,12 +1471,12 @@ scenario('a pi module that fails to load leaves no half-defined engine', { wires
   }
 });
 
-scenario('five new globals, and nothing a service worker lacks', { wires: ['xai'], checks: { shape: false, terminals: false } }, async (t, world) => {
+scenario('six new globals, and nothing a service worker lacks', { wires: ['xai'], checks: { shape: false, terminals: false } }, async (t, world) => {
   if (world.loader === 'worker') {
     const without = H.createWorld({ loader: 'worker', provider: 'xai', files: H.BASE_FILES });
     try {
       const before = new Set(without.globalNames());
-      t.eq(world.globalNames().filter((name) => !before.has(name)).sort(), ['FsbLoopContext', 'FsbLoopProvider', 'FsbLoopTools', 'FsbPi', 'FsbPiLoop'], 'exactly five new globals');
+      t.eq(world.globalNames().filter((name) => !before.has(name)).sort(), ['FsbLoopContext', 'FsbLoopProvider', 'FsbLoopSessionStore', 'FsbLoopTools', 'FsbPi', 'FsbPiLoop'], 'exactly six new globals');
     } finally { without.dispose(); }
   }
   const code = fs.readFileSync(path.join(H.EXTENSION_ROOT, PI_FILE), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"])\/\/.*$/gm, '$1');

@@ -308,6 +308,21 @@
   "shell_continuing": {
     "message": "Continuando..."
   },
+  "shell_steer_hint_alt": {
+    "message": "Envie uma mensagem para a tarefa em execução. Alt+Enter coloca um acompanhamento na fila."
+  },
+  "shell_steer_hint_option": {
+    "message": "Envie uma mensagem para a tarefa em execução. Opção+Enter coloca um acompanhamento na fila."
+  },
+  "shell_steer_sent": {
+    "message": "Enviado para a tarefa em execução. Ela lê isto após a etapa atual."
+  },
+  "shell_followup_queued": {
+    "message": "Na fila. Será executado como a próxima tarefa quando esta terminar."
+  },
+  "shell_followup_returned": {
+    "message": "Seu acompanhamento na fila voltou para a caixa de mensagem."
+  },
   "shell_connecting": {
     "message": "Conectando à página..."
   },

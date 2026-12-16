@@ -308,6 +308,21 @@
   "shell_continuing": {
     "message": "Wird fortgesetzt..."
   },
+  "shell_steer_hint_alt": {
+    "message": "Schreib der laufenden Aufgabe. Alt+Enter stellt eine Folgeaufgabe in die Warteschlange."
+  },
+  "shell_steer_hint_option": {
+    "message": "Schreib der laufenden Aufgabe. Wahltaste+Enter stellt eine Folgeaufgabe in die Warteschlange."
+  },
+  "shell_steer_sent": {
+    "message": "An die laufende Aufgabe gesendet. Sie liest das nach ihrem aktuellen Schritt."
+  },
+  "shell_followup_queued": {
+    "message": "In der Warteschlange. Läuft als nächste Aufgabe, wenn diese endet."
+  },
+  "shell_followup_returned": {
+    "message": "Deine Folgeaufgabe aus der Warteschlange ist wieder im Eingabefeld."
+  },
   "shell_connecting": {
     "message": "Verbindung zur Seite wird hergestellt..."
   },

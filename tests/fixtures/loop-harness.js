@@ -299,8 +299,16 @@ function wirePiEvent(event) {
 // --------------------------------------------------------------------------
 // The world: clock, fake chrome, fake pages, scripted model, loaded loop code.
 // --------------------------------------------------------------------------
-function storageArea(seed) {
+// `changed` hears each write as chrome.storage.onChanged would: (changes, areaName).
+function storageArea(seed, areaName, changed) {
   const data = Object.assign({}, seed || {});
+  const tell = (keys, write) => {
+    const changes = {};
+    for (const k of keys) changes[k] = { oldValue: k in data ? clone(data[k]) : undefined };
+    write();
+    for (const k of keys) changes[k].newValue = k in data ? clone(data[k]) : undefined;
+    if (changed) changed(changes, areaName);
+  };
   const read = (keys) => {
     if (keys === null || keys === undefined) return clone(data);
     if (typeof keys === 'string') return keys in data ? { [keys]: clone(data[keys]) } : {};
@@ -314,8 +322,8 @@ function storageArea(seed) {
   return {
     data,
     get(keys, callback) { return typeof keys === 'function' ? answer(read(null), keys) : answer(read(keys), callback); },
-    set(items, callback) { Object.assign(data, clone(items)); return answer(undefined, callback); },
-    remove(keys, callback) { for (const k of [].concat(keys)) delete data[k]; return answer(undefined, callback); }
+    set(items, callback) { tell(Object.keys(items || {}), () => Object.assign(data, clone(items))); return answer(undefined, callback); },
+    remove(keys, callback) { tell([].concat(keys), () => { for (const k of [].concat(keys)) delete data[k]; }); return answer(undefined, callback); }
   };
 }
 
@@ -481,8 +489,9 @@ function createWorld(options) {
   }
 
   // ---- fake chrome -----------------------------------------------------
-  const local = storageArea(Object.assign({ modelProvider: opts.provider, modelName: opts.model, [KEY_FIELDS[opts.provider] || 'apiKey']: 'test-key' }, opts.local || {}));
-  const session = storageArea(opts.session || {});
+  const storageChanged = listeners();
+  const local = storageArea(Object.assign({ modelProvider: opts.provider, modelName: opts.model, [KEY_FIELDS[opts.provider] || 'apiKey']: 'test-key' }, opts.local || {}), 'local', storageChanged.fire);
+  const session = storageArea(opts.session || {}, 'session', storageChanged.fire);
   const chrome = world.chrome = {
     runtime: {
       id: 'fsb-harness', lastError: undefined, onMessage: listeners(),
@@ -529,7 +538,7 @@ function createWorld(options) {
         return [{ result: await handler(details.args || [], { tab, world }) }];
       }
     },
-    storage: { local, session },
+    storage: { local, session, onChanged: storageChanged },
     windows: { async update() {} }
   };
 

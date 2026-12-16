@@ -11,6 +11,10 @@
  * (dist/pi/agent.js) and in background.js are for tests/agent-loop-pi-e2e.test.js.
  * Faults in the offscreen host (dist/offscreen/pi-host.js) are for
  * tests/pi-bundles.test.mjs, which runs the real host against a local server.
+ * Faults in the saved histories (ai/loop-session-store.js) are for
+ * tests/loop-session-store.test.js, except the ones only a whole run can show.
+ * Faults in the side panel (ui/sidepanel.js) are for the pi e2e suite, which
+ * runs the side panel's half of "messages while it works" in a sandbox.
  * The bundles are what loads, so their anchors are esbuild's text of
  * pi/port-stream.js and offscreen/pi-host.js: rebuild before running this.
  * See loop-fault-runner.js for what counts as caught. FSB_LOADER picks the
@@ -24,6 +28,9 @@ const PORT = 'dist/pi/agent.js';
 const HOST = 'dist/offscreen/pi-host.js';
 const BACKGROUND = 'background.js';
 const BUNDLES = 'tests/pi-bundles.test.mjs';
+const STORE = 'ai/loop-session-store.js';
+const STORE_SUITE = 'tests/loop-session-store.test.js';
+const SIDE_PANEL = 'ui/sidepanel.js';
 
 const FAULTS = [
   // ---- limits --------------------------------------------------------------
@@ -104,6 +111,47 @@ const FAULTS = [
   { id: 'steer-takes-anything', file: CORE, find: 'if (!state || !state.agent || state.ended || state.stopped() || !words) return false;', replace: 'if (!state || !state.agent) return false;' },
   { id: 'hook-fault-read-as-provider', file: CORE, find: 'try { return await work(...args); } catch (error) { run.internal = run.internal || error; run.agent.abort(); return fallback; }', replace: 'return work(...args);' },
   { id: 'internal-error-not-raised', file: CORE, find: '    for (;;) {\n      if (run.internal) throw run.internal;\n', replace: '    for (;;) {\n' },
+  // ---- conversations that carry on, streaming -----------------------------------
+  { id: 'history-not-loaded', file: CORE, find: 'try { state.earlier = await Store.load(state.conversation); }', replace: 'try { state.earlier = null; }' },
+  { id: 'history-not-saved', file: CORE, find: 'await Promise.race([Store.save(run.conversation, run.agent.state.messages), sleep(LIMITS.saveMs)]);', replace: 'void 0;' },
+  { id: 'history-for-mcp', file: CORE, find: "conversation: session.conversationId && options.source !== 'mcp' ? session.conversationId : null,", replace: 'conversation: session.conversationId || null,' },
+  { id: 'summary-beside-history', file: CORE, find: "if (state.earlier) settings.earlier = '';", replace: 'void 0;' },
+  { id: 'history-not-fitted', file: CORE, find: 'if (run.earlier) fit(run, null, false);', replace: 'void 0;' },
+  { id: 'history-not-in-run', file: CORE, find: 'messages: run.earlier || [] },', replace: 'messages: [] },' },
+  { id: 'stream-for-mcp', file: CORE, find: "if (run.options.source === 'mcp') return;", replace: 'void 0;' },
+  { id: 'stream-whole-reply', file: CORE, find: ".filter(Boolean).pop() || '', LIMITS.streamChars);", replace: ".filter(Boolean).join(' ') || '', 100000);" },
+  { id: 'stream-not-final', file: CORE, find: '(!done && now - run.streamed.at < LIMITS.streamMs)', replace: '(now - run.streamed.at < LIMITS.streamMs)' },
+  { id: 'store-ignores-log', file: STORE, find: 'if (gone.length) drop(gone).catch(() => {});', replace: 'void 0;' },
+  { id: 'store-keeps-images', file: STORE, suite: STORE_SUITE, find: "if (!Array.isArray(m.content) || !m.content.some((b) => b && b.type === 'image')) return m;", replace: 'return m;' },
+  { id: 'store-keeps-failed-replies', file: STORE, suite: STORE_SUITE, find: ".filter((m) => m && m.role !== 'system' && !failed(m))", replace: ".filter((m) => m && m.role !== 'system')" },
+  { id: 'store-keeps-open-calls', file: STORE, suite: STORE_SUITE, find: 'if (pending.size === 0) end = i + 1;', replace: 'end = i + 1;' },
+  { id: 'store-no-size-cap', file: STORE, suite: STORE_SUITE, find: 'while (JSON.stringify(list).length > LIMITS.chars) {', replace: 'while (false) {' },
+  { id: 'store-no-count-cap', file: STORE, suite: STORE_SUITE, find: 'if (ids.length > LIMITS.conversations) await backend.remove(ids.slice(LIMITS.conversations));', replace: 'void 0;' },
+  { id: 'store-resave-not-newest', file: STORE, suite: STORE_SUITE, find: 'const ids = [conversationId].concat((await order()).filter((id) => id !== conversationId));', replace: 'const ids = (await order()).filter((id) => id !== conversationId).concat([conversationId]);' },
+  { id: 'store-reads-order-record', file: STORE, suite: STORE_SUITE, find: "const validId = (id) => typeof id === 'string' && id.length > 0 && id !== ORDER;", replace: "const validId = (id) => typeof id === 'string';" },
+  { id: 'store-empty-save-kept', file: STORE, suite: STORE_SUITE, find: 'if (!kept || kept.length === 0) { await dropNow([conversationId]); return false; }', replace: 'if (!kept) return false;' },
+  { id: 'store-log-other-area', file: STORE, suite: STORE_SUITE, find: "if (area !== 'local' || !changes || !changes[LOG_KEY]) return;", replace: 'if (!changes || !changes[LOG_KEY]) return;' },
+  { id: 'store-load-skips-queue', file: STORE, suite: STORE_SUITE, find: '    await queue;\n', replace: '' },
+  // ---- messages while it works: background.js and the side panel ------------------
+  { id: 'steer-from-content-script', file: BACKGROUND, find: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;', replace: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id;' },
+  { id: 'steer-from-any-extension', file: BACKGROUND, find: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;', replace: 'const fromExtensionPage = !!sender && !sender.tab;' },
+  { id: 'composer-never-live', file: BACKGROUND, find: 'steerable: loopEngine !== FsbLoop', replace: 'steerable: false' },
+  { id: 'composer-live-for-next-loop', file: SIDE_PANEL, find: "return isRunning === true && typeof currentSessionId === 'string' && _steerableSessions.has(currentSessionId)", replace: "return isRunning === true && typeof currentSessionId === 'string'" },
+  { id: 'composer-live-under-lock', file: SIDE_PANEL, find: '    && !_chatLockedByOwnerChip && !_delegationUiState.composerLocked;', replace: '    && !_chatLockedByOwnerChip;' },
+  { id: 'alt-enter-steers', file: SIDE_PANEL, find: '_sendWhileRunning(e.altKey === true)', replace: '_sendWhileRunning(false)' },
+  { id: 'refused-steer-shown-as-sent', file: SIDE_PANEL, find: '    if (taken) {\n      addMessage(text, \'user\');', replace: '    if (true) {\n      addMessage(text, \'user\');' },
+  { id: 'queue-keeps-last-only', file: SIDE_PANEL, find: "_queuedFollowUps.set(tabId, earlier ? earlier + '\\n' + text : text);", replace: '_queuedFollowUps.set(tabId, text);' },
+  { id: 'late-message-waits', file: SIDE_PANEL, find: '  if (!isRunning) _runQueuedFollowUp(tabId);\n', replace: '' },
+  { id: 'follow-up-on-other-tab', file: SIDE_PANEL, find: 'if (!text || isRunning || tabId !== _activeTabIdSnapshot) return;', replace: 'if (!text || isRunning) return;' },
+  { id: 'follow-up-during-run', file: SIDE_PANEL, find: 'if (!text || isRunning || tabId !== _activeTabIdSnapshot) return;', replace: 'if (!text || tabId !== _activeTabIdSnapshot) return;' },
+  { id: 'follow-up-runs-twice', file: SIDE_PANEL, find: '    if (!text || isRunning || tabId !== _activeTabIdSnapshot) return;\n    _queuedFollowUps.delete(tabId);\n', replace: '    if (!text || isRunning || tabId !== _activeTabIdSnapshot) return;\n' },
+  { id: 'follow-up-over-draft', file: SIDE_PANEL, find: '    if (chatInput.textContent.trim()) {\n      chatInput.textContent = text +', replace: '    if (false) {\n      chatInput.textContent = text +' },
+  { id: 'stop-keeps-queue', file: SIDE_PANEL, find: "if (typeof _returnQueuedFollowUp === 'function') _returnQueuedFollowUp(_activeTabIdSnapshot);", replace: 'void 0;' },
+  { id: 'idle-skips-queue', file: SIDE_PANEL, find: "if (typeof _runQueuedFollowUp === 'function') _runQueuedFollowUp(targetTabId);", replace: 'void 0;' },
+  { id: 'hint-not-translated', file: SIDE_PANEL, find: "if (key) chatInput.setAttribute('data-i18n-attr', 'data-placeholder:' + key);", replace: 'void 0;' },
+  { id: 'hint-for-every-run', file: SIDE_PANEL, find: "_setComposerHint(_steerableSessions.has(resolvedSessionId) ? _QUEUE_KEY_HINT : '');", replace: '_setComposerHint(_QUEUE_KEY_HINT);' },
+  { id: 'stream-other-session', file: SIDE_PANEL, find: "if (request.sessionId === currentSessionId && currentStatusMessage && typeof request.message === 'string') updateStatusMessage(request.message);", replace: "if (currentStatusMessage && typeof request.message === 'string') updateStatusMessage(request.message);" },
+  { id: 'stream-falls-through', file: SIDE_PANEL, find: 'updateStatusMessage(request.message);\n        break;\n      }', replace: 'updateStatusMessage(request.message);\n      }' },
   // ---- the worker half of the port (the bundle) ---------------------------------
   { id: 'port-drops-tool-choice', file: PORT, find: '    "identity",\n    "toolChoice"\n', replace: '    "identity"\n' },
   { id: 'port-skips-prepare', file: PORT, find: 'request = settings.prepare(request);', replace: 'void 0;' },
