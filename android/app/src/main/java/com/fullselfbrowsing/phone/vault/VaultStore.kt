@@ -150,9 +150,59 @@ internal object VaultStore {
                 .remove(VaultIndex.DENIED)
                 .remove(VaultIndex.AGENT_LOGINS)
                 .remove(VaultIndex.AGENT_CARDS)
+                .remove(VaultIndex.BACKUP_AT)
+                .remove(VaultIndex.BACKUP_CHANGES)
                 .commit()
 
             override fun replaceKey() = this@VaultStore.replaceKey(context)
+        }
+    }
+
+    /**
+     * Forgot PIN and Delete vault: deletes the vault file, its wrapped key, index, denied groups, switches and
+     * backup record, and every entry of the earlier vault (VaultRecovery.reset). It asks for no fingerprint and
+     * leaves the Keystore key alone. On the vault thread, so no operation overlaps it; done runs on main.
+     */
+    fun resetVault(context: Context, done: (Boolean) -> Unit) {
+        val app = context.applicationContext
+        executor.execute {
+            val wiped = try {
+                VaultRecovery.reset(wipePorts(app))
+            } catch (_: Exception) {
+                false
+            }
+            main.post { done(wiped) }
+        }
+    }
+
+    private fun wipePorts(context: Context): VaultRecovery.WipePorts {
+        val reset = resetPorts(context)
+        val prefs = prefs(context)
+        return object : VaultRecovery.WipePorts {
+            override fun deleteFile(): Boolean = reset.deleteFile()
+            override fun clearState(): Boolean = reset.clearState()
+
+            override fun removeLegacy(): Boolean {
+                val legacy = PhoneVault(context)
+                val removed = legacy.entries().map { legacy.remove(it.id) }.all { it }
+                return removed && prefs.edit().remove(VaultIndex.LEGACY_LOST).commit()
+            }
+        }
+    }
+
+    /** Stores the owner's two agent switches, on the vault thread; done runs on main. */
+    fun setSwitches(context: Context, switches: VaultSwitches, done: (Boolean) -> Unit) {
+        val app = context.applicationContext
+        executor.execute {
+            val saved = try {
+                prefs(app).edit()
+                    .putBoolean(VaultIndex.AGENT_LOGINS, switches.agentLogins)
+                    .putBoolean(VaultIndex.AGENT_CARDS, switches.agentCards)
+                    .commit()
+            } catch (_: Exception) {
+                false
+            }
+            main.post { done(saved) }
         }
     }
 

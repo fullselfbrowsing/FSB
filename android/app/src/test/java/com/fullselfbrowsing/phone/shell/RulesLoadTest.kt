@@ -19,16 +19,16 @@ class RulesLoadTest {
     }
 
     @Test
-    fun theServiceAndTheVaultScreenLoadTheStoreOffTheMainThread() {
+    fun theServiceLoadsTheStoreOffTheMainThreadAndTheVaultScreenNoLongerLoadsIt() {
         val service = file("$root/PhoneAccessibilityService.kt")
         val connected = service.substringAfter("override fun onServiceConnected() {").substringBefore("\n    }\n")
         assertTrue(connected.contains("AuditLog.install(filesDir).warm()"))
         assertTrue(connected.contains("observationHandler.post { AppAccess.install(this) }"))
         // The one call left on the main thread takes the store the post made, before any event is handled.
         assertTrue(connected.indexOf("observationHandler.post { AppAccess.install(this) }") < connected.indexOf("feedLaunchable()"))
+        // VaultActivity keeps only the agent's authorization, which saves nothing, so it no longer loads the store.
         val vault = file("$root/shell/VaultActivity.kt")
-        assertTrue(vault.contains("Thread({ AppAccess.install(app) }, \"fsb-access-load\").start()"))
-        assertFalse(vault.contains("AppAccess.install(this)"))
+        assertFalse(vault.contains("AppAccess.install("))
     }
 
     @Test

@@ -63,9 +63,11 @@ internal data class IndexEntry(
 
 /**
  * The plaintext index of the vault file, kept in prefs fsb-phone-vault and rebuilt on every save, so listing needs
- * no fingerprint. digest is the SHA-256 of the file it was built from; a different file means it is stale.
+ * no fingerprint. digest is the SHA-256 of the file it was built from; a different file means it is stale. total is
+ * the number of entries in the file whatever their kind, the Recycle Bin's and FSB's "other" entries included, as
+ * FSB's summarize counts them; 0 for an index written before it was kept.
  */
-internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>) {
+internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>, val total: Int = 0) {
     /** The entries the owner's list shows: every login and card but those in the Recycle Bin. */
     fun ownerEntries(): List<IndexEntry> = entries.filterNot { it.binned }
 
@@ -98,7 +100,7 @@ internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>
             }
             list.put(item)
         }
-        return JSONObject().put("v", VERSION).put("digest", digest).put("entries", list).toString()
+        return JSONObject().put("v", VERSION).put("digest", digest).put("total", total).put("entries", list).toString()
     }
 
     companion object {
@@ -110,13 +112,17 @@ internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>
         const val AGENT_CARDS = "vault.agent.cards"
         /** Set when the earlier vault's entries can never be decrypted: a new enrollment invalidated their key. */
         const val LEGACY_LOST = "vault.legacy.lost"
+        /** When the vault was last exported, in wall-clock milliseconds; absent before the first export. */
+        const val BACKUP_AT = "vault.backup.at"
+        /** How many changes the vault has had since its last export. */
+        const val BACKUP_CHANGES = "vault.backup.changes"
         private const val VERSION = 1
 
         val EMPTY = VaultIndex("", emptyList())
 
-        /** Logins and cards (FSB's "other" entries are left out), with or without an app. */
+        /** Logins and cards (FSB's "other" entries are left out), with or without an app; total counts every view. */
         fun build(views: List<EntryView>, digest: String): VaultIndex =
-            VaultIndex(digest, views.mapNotNull(::entryOf))
+            VaultIndex(digest, views.mapNotNull(::entryOf), views.size)
 
         private fun entryOf(view: EntryView): IndexEntry? {
             val kind = VaultModel.classify(view.fields, view.customData) ?: return null
@@ -156,7 +162,7 @@ internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>
                 if (root.getInt("v") != VERSION) return EMPTY
                 val list = root.getJSONArray("entries")
                 val entries = (0 until list.length()).map { readEntry(list.getJSONObject(it)) }
-                VaultIndex(root.getString("digest"), entries)
+                VaultIndex(root.getString("digest"), entries, root.optInt("total", 0).coerceAtLeast(0))
             } catch (error: Exception) {
                 EMPTY
             }

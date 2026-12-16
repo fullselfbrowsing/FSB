@@ -266,7 +266,7 @@ flowchart LR
 - **Snapshot.** The service reads the phone’s windows and writes them in FSB’s grammar: region headings, and one line with an `eN` ref per element. Password fields and one-time codes are masked from the first snapshot.
 - **Actions.** Taps, typing, scrolls, and Back are accessibility actions and gestures. Before one that sends, buys, deletes, installs, grants a permission, or changes an account, the phone asks you.
 - **Overlay.** While the agent works, the phone shows the extension’s status pill, edge glow, and action highlight.
-- **Vault.** Logins and cards are kept in one KeePass (.kdbx) file in FSB’s format, opened by one biometric each time it is used. The agent sees ids, titles and usernames, and a card’s brand, last four, holder and expiry. It never sees a password, card number or security code.
+- **Vault.** Logins and cards are kept in one KeePass (.kdbx) file in FSB’s format, managed from the control panel’s Vault tab. A 6 or 8 digit PIN locks the tab whenever you leave the app or the screen goes off; it never protects a key, and every value still needs one biometric each time it is read or saved. The agent sees ids, titles and usernames, and a card’s brand, last four, holder and expiry. It never sees a password, card number or security code.
 - **Recordings.** When “Record sessions” is on, the phone keeps stills and a timeline of each session for playback on the phone. Nothing in a recording leaves the phone.
 
 </details>
@@ -317,6 +317,10 @@ node --import tsx --test vendor/fsb/mcp/test/*.test.ts
 Before its tests, the Android build runs `android/check-forbidden.mjs`. It fails on any permission or API this app must not use, such as `QUERY_ALL_PACKAGES` and screen recording. The server tests use `node --test`.
 
 </details>
+
+## Credits
+
+Vault icon: Font Awesome Free 6.6.0 by Fonticons, Inc., CC BY 4.0 (https://fontawesome.com/license/free).
 
 ## Guides
 

@@ -121,22 +121,34 @@ class VaultRecoveryTest {
         assertEquals(VaultRecovery.Step.OfferNewVault, VaultRecovery.step(stuck.invalidated, stuck.key, stuck.file))
     }
 
-    @Test fun theWordsPointToANewVaultAndNeverToAnExport() {
+    @Test fun theWordsPointToANewVaultAndNeverToExportingNow() {
+        // The agent cannot export, so its words never mention one.
         val words = ResultWords.wordsFor("vault_key_invalidated")
         val text = words.why + " " + words.next
         assertTrue(text, text.contains("A new fingerprint enrollment locked the vault on this phone"))
         assertTrue(text, text.contains("start a new vault in the FSB app on the phone"))
-        val screen = source("shell/VaultActivity.kt")
-        for (said in listOf(text, screen)) {
-            assertFalse(said.contains("export"))
-            assertFalse(said.contains(".kdbx"))
-            assertFalse(said.contains("restore"))
-        }
-        // The screen offers the new vault only behind a confirm dialog that says the entries are deleted.
-        val dialog = screen.substringAfter("AlertDialog(").substringBefore("dismissButton")
-        assertTrue(dialog.contains("will be deleted"))
+        assertFalse(text.contains("export"))
+        assertFalse(text.contains(".kdbx"))
+        assertFalse(text.contains("restore"))
+        // The tab's new-vault panel may say to import an export saved earlier (binding answer 6), and nothing else
+        // about exports: the locked file cannot be read, so exporting it now is impossible.
+        val copy = source("shell/VaultCopy.kt")
+        val tab = source("shell/VaultTab.kt")
+        val recovery = copy.substringAfter("object Recovery {").substringBefore("\n    }\n") +
+            tab.substringAfter("private fun RecoveryPanel(").substringBefore("\n}\n")
+        val left = recovery.replace("then import a .kdbx file you exported earlier", "")
+        for (word in listOf("export", "Export", ".kdbx", "restore")) assertFalse(word, left.contains(word))
+        for (file in listOf(copy, tab)) assertFalse(Regex("(?i)export (it |your vault |the vault )?now").containsMatchIn(file))
+        // The tab offers the new vault only behind a confirm dialog that says the entries are deleted.
+        val panel = tab.substringAfter("private fun RecoveryPanel(").substringBefore("\n}\n")
+        val dialog = panel.substringAfter("AlertDialog(").substringBefore("dismissButton")
+        assertTrue(dialog.contains("VaultCopy.Recovery.NEW_VAULT_BODY"))
         assertTrue(dialog.contains("VaultStore.startNewVault("))
-        assertEquals(1, Regex("VaultStore\\.startNewVault\\(").findAll(screen).count())
+        assertTrue(com.fullselfbrowsing.phone.shell.VaultCopy.Recovery.NEW_VAULT_BODY.contains("will be deleted"))
+        val shell = File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/shell")
+        val calls = shell.listFiles { file -> file.name.endsWith(".kt") }!!
+            .sumOf { Regex("VaultStore\\.startNewVault\\(").findAll(it.readText()).count() }
+        assertEquals(1, calls)
     }
 
     @Test fun theStoreWiresTheRecoveryToTheKeystore() {
@@ -148,6 +160,10 @@ class VaultRecoveryTest {
         val reset = store.substringAfter("fun startNewVault(").substringBefore("\n    }\n")
         assertTrue(reset.contains("executor.execute"))
         assertTrue(reset.contains("VaultRecovery.startNew("))
+        // Forgot PIN and Delete vault run on the vault thread too, through the reset that is always allowed.
+        val wipe = store.substringAfter("fun resetVault(").substringBefore("\n    }\n")
+        assertTrue(wipe.contains("executor.execute"))
+        assertTrue(wipe.contains("VaultRecovery.reset("))
         val replace = store.substringAfter("private fun replaceKey(context: Context) {").substringBefore("\n    }\n")
         assertTrue(replace.indexOf("markLegacyLost(context)") in 0 until replace.indexOf("VaultKeyWrap.replaceKey()"))
         // The new key has the earlier key's spec: replaceKey makes it with key(create = true).

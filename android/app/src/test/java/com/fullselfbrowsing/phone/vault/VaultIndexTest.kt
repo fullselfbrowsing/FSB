@@ -78,10 +78,14 @@ class VaultIndexTest {
         assertTrue(hidden.id in owned)
         assertEquals(index.entries.filterNot { it.binned }, index.ownerEntries())
         assertEquals(listOf("Old login"), index.entries.filter { it.binned }.map { it.title })
-        val screen = java.io.File(System.getProperty("fsb.repo.root"),
-            "android/app/src/main/java/com/fullselfbrowsing/phone/shell/VaultActivity.kt").readText()
-        assertEquals(2, Regex("VaultStore\\.index\\(this@VaultActivity\\)\\.ownerEntries\\(\\)").findAll(screen).count())
-        assertFalse(Regex("VaultStore\\.index\\([^)]*\\)\\.entries").containsMatchIn(screen))
+        val shell = java.io.File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/shell")
+        val tab = java.io.File(shell, "VaultTab.kt").readText()
+        assertTrue(Regex("VaultStore\\.index\\(context\\)\\.ownerEntries\\(\\)").findAll(tab).count() >= 1)
+        val screens = shell.listFiles { file -> file.name.startsWith("Vault") && file.name.endsWith(".kt") }!!
+        assertTrue(screens.any { it.name == "VaultTab.kt" })
+        for (screen in screens) {
+            assertFalse(screen.name, Regex("VaultStore\\.index\\([^)]*\\)\\.entries").containsMatchIn(screen.readText()))
+        }
 
         val web = "7ac654b7615c525ba4bb8c563c3f43eb"
         val cards = "fcb45c3ee5cc5723a3f01dec6289706c"
@@ -170,28 +174,54 @@ class VaultIndexTest {
     @Test fun reservedPrefKeysCanNeverLookLikeALegacyEntry() {
         val legacyKey = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
         val reserved = listOf(VaultIndex.KEY, VaultIndex.INDEX, VaultIndex.DENIED, VaultIndex.AGENT_LOGINS, VaultIndex.AGENT_CARDS,
-            VaultIndex.LEGACY_LOST)
+            VaultIndex.LEGACY_LOST, VaultIndex.BACKUP_AT, VaultIndex.BACKUP_CHANGES)
         for (key in reserved) {
             assertTrue(key, key.contains('.'))
             assertFalse(key, key.contains('-'))
             assertFalse(key, legacyKey.matches(key))
         }
-        assertEquals(6, reserved.toSet().size)
+        assertEquals(8, reserved.toSet().size)
+    }
+
+    @Test fun theTotalCountsEveryEntryInTheFileAndReadsAsZeroWhenAbsent() {
+        // The fixture holds ten logins and cards, one in the Recycle Bin, and FSB's two "other" entries.
+        val views = VaultFile.views(keepassxcDatabase())
+        val index = VaultIndex.build(views, "digest-of-the-file")
+        assertEquals(views.size, index.total)
+        assertEquals(12, index.total)
+        assertEquals(10, index.entries.size)
+        assertTrue(views.any { it.inRecycleBin })
+        assertEquals(index, VaultIndex.fromJson(index.toJson()))
+        assertEquals(12, VaultIndex.fromJson(index.toJson()).total)
+        assertEquals(12, JSONObject(index.toJson()).getInt("total"))
+        // An index written before the total was kept reads as 0, and equals one built without it.
+        val older = VaultIndex.fromJson("{\"v\":1,\"digest\":\"d\",\"entries\":[]}")
+        assertEquals(0, older.total)
+        assertEquals(VaultIndex("d", emptyList()), older)
+        assertEquals(0, VaultIndex.EMPTY.total)
+        // Unclassified and binned views count; only logins and cards are listed.
+        val note = views.first { VaultModel.classify(it.fields, it.customData) == null }
+        val binned = views.first { it.inRecycleBin }
+        val small = VaultIndex.build(listOf(note, binned), "d")
+        assertEquals(2, small.total)
+        assertEquals(listOf(binned.id), small.entries.map { it.id })
+        assertEquals(emptyList<IndexEntry>(), small.ownerEntries())
     }
 
     // ---- Helpers ------------------------------------------------------------
 
     /** keepassxc-password.kdbx with the app added to every login and card but one of each. */
-    private fun keepassxcIndex(): VaultIndex {
+    private fun keepassxcIndex(): VaultIndex = VaultIndex.build(VaultFile.views(keepassxcDatabase()), "digest-of-the-file")
+
+    private fun keepassxcDatabase(): KeePassDatabase {
         val bytes = javaClass.getResourceAsStream("/kdbx/keepassxc/keepassxc-password.kdbx")!!.use { it.readBytes() }
-        val db: KeePassDatabase = VaultFile.decode(bytes, Credentials.from(EncryptedValue.fromString("fsb-fixture-password")), own = false)
+        return VaultFile.decode(bytes, Credentials.from(EncryptedValue.fromString("fsb-fixture-password")), own = false)
             .modifyEntries {
                 val text = VaultModel.textOf(fields)
                 val kind = VaultModel.classify(text, customData.mapValues { it.value.value })
                 if (kind == null || VaultModel.fieldText(text, "Title") in noApp) this
                 else copy(fields = VaultModel.withApp(fields, app))
             }
-        return VaultIndex.build(VaultFile.views(db), "digest-of-the-file")
     }
 
     private companion object {

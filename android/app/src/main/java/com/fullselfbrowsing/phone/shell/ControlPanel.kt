@@ -85,8 +85,10 @@ private val handledRulesRequests = WeakHashMap<Any, Int>()
  * there comes back to the panel and not to the pairing page (review WR-03).
  */
 @Composable
-internal fun ControlPanel(scan: () -> Unit, vault: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0, pairingStatus: String = "") {
+internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0, pairingStatus: String = "") {
     var tab by rememberSaveable { mutableStateOf("Overview") }
+    // The Overview's saved-logins row opens the Vault tab.
+    val openVault = { tab = "Vault" }
     val context = LocalContext.current
     val bound by HandsetState.bound.collectAsState()
     val paused by HandsetState.paused.collectAsState()
@@ -140,9 +142,10 @@ internal fun ControlPanel(scan: () -> Unit, vault: () -> Unit, stop: () -> Unit,
                 Hero("Control ", "panel")
                 when (tab) {
                     "Overview" -> Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, pairingStatus,
-                        serviceOn, binding, pairedButOff, now, scan, vault, stop)
+                        serviceOn, binding, pairedButOff, now, scan, openVault, stop)
                     "Sessions" -> Sessions { watching = it }
                     "Rules" -> Rules()
+                    "Vault" -> VaultTab()
                     else -> {
                         Panel {
                             Text("Theme")
@@ -173,8 +176,8 @@ internal fun ControlPanel(scan: () -> Unit, vault: () -> Unit, stop: () -> Unit,
                 Button({ draft.save(context); Toast.makeText(context, "Settings saved", Toast.LENGTH_SHORT).show() }) { Text("Save") }
             }
             NavigationBar(containerColor = colors.surface) {
-                listOf("Overview", "Sessions", "Rules", "Settings").forEachIndexed { i, name ->
-                    NavigationBarItem(tab == name, { tab = name }, icon = { Icon(painterResource(listOf(R.drawable.ic_overview, R.drawable.ic_sessions, R.drawable.ic_rules, R.drawable.ic_settings)[i]), null) },
+                listOf("Overview", "Sessions", "Rules", "Vault", "Settings").forEachIndexed { i, name ->
+                    NavigationBarItem(tab == name, { tab = name }, icon = { Icon(painterResource(listOf(R.drawable.ic_overview, R.drawable.ic_sessions, R.drawable.ic_rules, R.drawable.ic_vault, R.drawable.ic_settings)[i]), null) },
                         label = { Text(name) })
                 }
             }
@@ -190,7 +193,7 @@ internal fun ControlPanel(scan: () -> Unit, vault: () -> Unit, stop: () -> Unit,
 @Composable
 private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pairFailed: Boolean, unreachable: Boolean,
     agent: String, pairingStatus: String, serviceOn: Boolean, binding: Pair<Long?, Boolean>?, pairedButOff: Boolean,
-    now: Long, scan: () -> Unit, vault: () -> Unit, stop: () -> Unit) {
+    now: Long, scan: () -> Unit, openVault: () -> Unit, stop: () -> Unit) {
     val context = LocalContext.current
     Panel {
         if (bound) {
@@ -224,7 +227,7 @@ private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pai
     if (meter == null) Text("Loading usage.", color = colors.onSurfaceVariant)
     else AnalyticsCard(meter, range, binding, now)
     if (bound) Secondary("Pair a new terminal", onClick = scan) else Primary("Scan pairing QR", onClick = scan)
-    Secondary(OverviewCopy.SAVED_LOGINS, onClick = vault)
+    Secondary(OverviewCopy.SAVED_LOGINS, onClick = openVault)
     if (serviceOn) KillSwitchButton(stop)
     Facts("Kept from the agent" to blockedSummary)
 }

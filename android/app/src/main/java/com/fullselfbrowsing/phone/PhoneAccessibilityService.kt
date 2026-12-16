@@ -86,7 +86,7 @@ import com.fullselfbrowsing.phone.shell.ConfirmationActivity
 import com.fullselfbrowsing.phone.shell.ConsentActivity
 import com.fullselfbrowsing.phone.shell.PairScanActivity
 import com.fullselfbrowsing.phone.shell.ReplyGrantActivity
-import com.fullselfbrowsing.phone.shell.VaultActivity
+import com.fullselfbrowsing.phone.shell.VaultSurface
 import com.fullselfbrowsing.phone.trigger.LiveTriggers
 import com.fullselfbrowsing.phone.vault.VaultController
 import com.fullselfbrowsing.phone.vault.VaultForeground
@@ -597,7 +597,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val type = event?.eventType ?: return
         if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
             val app = foregroundInfo().packageName
-            val vaultApproval = vault.busy && (app == packageName || (VaultActivity.visible && app == "com.android.systemui"))
+            val vaultApproval = vault.busy && (app == packageName || (VaultSurface.visible && app == "com.android.systemui"))
             val localApproval = app == packageName &&
                 (gateVisible || ReplyGrantActivity.isShowing() || ConsentActivity.showing || PairScanActivity.showing)
             if (!vaultApproval && !localApproval) PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)
@@ -1179,7 +1179,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         stopSelf()
     }
 
-    private fun vaultSurfaceProtected(): Boolean = vault.busy || VaultActivity.visible
+    private fun vaultSurfaceProtected(): Boolean = vault.busy || VaultSurface.visible
 
     private fun deviceUiVisible(): Boolean =
         vaultSurfaceProtected() || ReplyGrantActivity.isShowing() || ConsentActivity.showing ||

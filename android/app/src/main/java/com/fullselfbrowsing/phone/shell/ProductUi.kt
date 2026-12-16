@@ -129,6 +129,11 @@ internal fun dangerHue(): Color =
 internal fun warningHue(): Color =
     FsbTokens.color(if (colors.background.luminance() < .5f) FsbTokens.darkWarning else FsbTokens.warning)
 
+/** The product success hue (decisions 0014 and 0015), softened on the dark background. */
+@Composable
+internal fun successHue(): Color =
+    FsbTokens.color(if (colors.background.luminance() < .5f) FsbTokens.darkSuccess else FsbTokens.success)
+
 /**
  * A status pill: the hue on the dot, the border and a 10% wash, and the label in the surface's ink, since amber
  * text fails contrast on white (decision 0014).

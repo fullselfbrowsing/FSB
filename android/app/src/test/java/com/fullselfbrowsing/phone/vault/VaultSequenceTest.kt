@@ -555,7 +555,8 @@ class VaultSequenceTest {
         val contains = commit.indexOf("contains(VaultIndex.KEY)")
         assertTrue(contains >= 0)
         assertTrue(contains < commit.indexOf("putString(VaultIndex.KEY"))
-        for (name in listOf("vault/VaultController.kt", "shell/VaultActivity.kt")) {
+        for (name in listOf("vault/VaultController.kt", "shell/VaultActivity.kt", "shell/VaultTab.kt", "shell/VaultScreenOps.kt",
+            "shell/PinBoxes.kt", "shell/VaultCopy.kt")) {
             val text = source(name)
             for (call in listOf("VaultFile.save(", "commitKeyIfAbsent(", "removeLegacy(", ".remove(")) {
                 assertFalse("$name calls $call", text.contains(call))

@@ -34,6 +34,7 @@ import com.fullselfbrowsing.phone.bridge.PairingPayload
 import com.fullselfbrowsing.phone.bridge.ParsedQr
 import com.fullselfbrowsing.phone.bridge.PendingPair
 import com.fullselfbrowsing.phone.safety.AppAccess
+import com.fullselfbrowsing.phone.vault.VaultLock
 import kotlinx.coroutines.delay
 
 internal class PairReviewModel : androidx.lifecycle.ViewModel() {
@@ -140,7 +141,6 @@ class ConsentActivity : ComponentActivity() {
         var panel by rememberSaveable { mutableStateOf(false) }
         val qr = scanned
         val scan = { openScanner.launch(Intent(this, PairScanActivity::class.java)) }
-        val vault = { startActivity(Intent(this, VaultActivity::class.java)) }
         val stop = { PhoneAccessibilityService.active?.stopAgent(); Unit }
         BackHandler(backReturns(qr != null, panel, bound)) { if (qr != null) scanned = null else panel = false }
         LaunchedEffect(rulesRequest) { if (rulesRequest > 0) panel = true }
@@ -161,7 +161,7 @@ class ConsentActivity : ComponentActivity() {
                 Primary("Pair again") { HandsetState.dismiss(this@ConsentActivity); panel = false; scan() }
                 Secondary("Done") { HandsetState.dismiss(this@ConsentActivity); finish() }
             }
-            ShellScreen.Panel -> ControlPanel(scan, vault, stop, rulesRequest, pairingStatus)
+            ShellScreen.Panel -> ControlPanel(scan, stop, rulesRequest, pairingStatus)
             ShellScreen.Review -> PairingPage(qr, pairFailed, scan) { panel = true }
             ShellScreen.Pairing -> {
                 AskForNotificationsOnce()
@@ -259,10 +259,14 @@ class ConsentActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         showing = true
+        // Back within a picker hold keeps the Vault tab unlocked; back after it, or with the clock gone back, locks it.
+        VaultLock.cameBack(SystemClock.elapsedRealtime())
     }
 
     override fun onStop() {
         showing = false
+        // Leaving the app locks the Vault tab, unless the tab just opened a file picker. Rotation does not count.
+        if (!isChangingConfigurations) VaultLock.leave(SystemClock.elapsedRealtime())
         super.onStop()
     }
 

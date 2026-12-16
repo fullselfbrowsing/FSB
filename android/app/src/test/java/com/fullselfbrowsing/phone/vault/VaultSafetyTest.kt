@@ -12,6 +12,7 @@ import com.fullselfbrowsing.phone.record.SessionRecorder
 import com.fullselfbrowsing.phone.safety.DataMark
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import com.fullselfbrowsing.phone.safety.TypedSecrets
+import com.fullselfbrowsing.phone.shell.VaultSurface
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -466,16 +467,69 @@ class VaultSafetyTest {
         assertTrue(PromptGap.ready(hasFocus = true, sinceSuccessMs = PromptGap.MIN_MS))
         assertTrue(PromptGap.POLL_MS in 1 until PromptGap.MIN_MS && PromptGap.MIN_MS < PromptGap.MAX_MS)
 
-        val screen = mainSource("shell/VaultActivity.kt")
-        val move = screen.substringAfter("private fun moveLegacy(").substringBefore("\n    }\n")
+        val screen = mainSource("shell/VaultScreenOps.kt")
+        val move = screen.substringAfter("fun moveLegacy(").substringBefore("\n    }\n")
         // The success callback never starts the next prompt on the next looper turn.
         assertFalse(move.contains("main.post { next("))
         assertTrue(move.contains("afterPromptCloses { next(index + 1) }"))
-        val wait = screen.substringAfter("private fun afterPromptCloses(").substringBefore("\n    }\n")
-        assertTrue(wait.contains("PromptGap.ready(hasWindowFocus(), since)"))
-        // A closing screen stops the move rather than waiting on it.
-        assertTrue(wait.contains("isFinishing || isDestroyed"))
+        val wait = screen.substringAfter("fun afterPromptCloses(").substringBefore("\n    }\n")
+        assertTrue(wait.contains("PromptGap.ready(activity.hasWindowFocus(), since)"))
+        // A tab that locked, or a closing screen, stops the move rather than waiting on it.
+        assertTrue(wait.contains("closed || activity.isFinishing || activity.isDestroyed"))
+        assertTrue(move.contains("closed || activity.isFinishing || activity.isDestroyed"))
         assertTrue(move.contains("return done(\"The screen closed, so nothing was moved.\")"))
+        // Closed operations start no prompt at all.
+        val operate = screen.substringAfter("fun <T : Any> operate(").substringBefore("\n    }\n")
+        assertTrue(operate.substringAfter(") {\n").trimStart().startsWith("if (closed) return done("))
+        assertTrue(operate.indexOf("if (closed) return done(") < operate.indexOf("VaultStore.operationCipher(activity, write)"))
+        val close = screen.substringAfter("fun close() {").substringBefore("\n    }\n")
+        assertTrue(close.contains("closed = true"))
+        assertTrue(close.contains("cancel?.cancel()"))
+    }
+
+    @Test
+    fun theServiceTreatsTheVaultTabAndAnOpenPickerAsAPrivateSurface() {
+        val service = mainSource("PhoneAccessibilityService.kt")
+        // The touch on a biometric prompt over a vault screen does not count as the owner taking over.
+        assertTrue(service.contains("VaultSurface.visible && app == \"com.android.systemui\""))
+        assertTrue(service.contains("private fun vaultSurfaceProtected(): Boolean = vault.busy || VaultSurface.visible"))
+        assertFalse(service.contains("VaultActivity.visible"))
+        val visible = service.substringAfter("private fun deviceUiVisible(): Boolean =").substringBefore("\n\n")
+        assertTrue(visible.contains("vaultSurfaceProtected()"))
+        val bridge = service.substringAfter("client.privateSurfaceVisible = {").substringBefore("}")
+        assertTrue(bridge.contains("deviceUiVisible()"))
+        val surface = mainSource("shell/VaultSurface.kt")
+        assertTrue(surface.contains("val visible: Boolean get() = count.get() > 0 || pickerOpen(clock())"))
+        assertTrue(surface.contains("internal var pickerOpen: (Long) -> Boolean = VaultLock::pickerOpen"))
+    }
+
+    @Test
+    fun theBridgeRefusesWhileTheVaultTabShowsAndWhileAVaultPickerIsOpen() {
+        val defaultClock = VaultSurface.clock
+        val defaultPicker = VaultSurface.pickerOpen
+        try {
+            VaultSurface.pickerOpen = { false }
+            val files = Files.createTempDirectory("vault-tab-surface").toFile()
+            val client = BridgeClient(TokenStore(files), SafetySupervisor())
+            client.privateSurfaceVisible = { VaultSurface.visible }
+            client.phoneToolHandler = { HandleResult(false, "vault_empty") }
+            client.snapshotProvider = { error("snapshot taken while the vault tab showed") }
+            client.actionHandler = { _, _ -> error("action crossed the vault tab") }
+            val guarded = listOf("mcp:get-page-snapshot", "mcp:capture-screenshot", "mcp:execute-action", "mcp:list-credentials")
+            VaultSurface.enter()
+            for (type in guarded) assertEquals(type, "confirmation_pending", client.handle(message(type)).errorCode)
+            assertTrue(client.handle(message("mcp:ping")).success)
+            VaultSurface.leave()
+            assertEquals("vault_empty", client.handle(message("mcp:list-credentials")).errorCode)
+            // A vault file picker the tab opened counts as the tab.
+            VaultSurface.pickerOpen = { true }
+            for (type in guarded) assertEquals(type, "confirmation_pending", client.handle(message(type)).errorCode)
+            assertTrue(client.handle(message("mcp:ping")).success)
+        } finally {
+            repeat(4) { VaultSurface.leave() }
+            VaultSurface.clock = defaultClock
+            VaultSurface.pickerOpen = defaultPicker
+        }
     }
 
     private fun mainSource(name: String): String =

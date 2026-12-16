@@ -89,7 +89,7 @@ class ShellScreenTest {
             "BackHandler(backReturns(qr != null, panel, bound))",
             "LaunchedEffect(rulesRequest) { if (rulesRequest > 0) panel = true }",
             // The pairing status goes to the panel too, which shows it while unpaired (review WR-03).
-            "ShellScreen.Panel -> ControlPanel(scan, vault, stop, rulesRequest, pairingStatus)",
+            "ShellScreen.Panel -> ControlPanel(scan, stop, rulesRequest, pairingStatus)",
             "ShellScreen.Review -> PairingPage(qr, pairFailed, scan) { panel = true }",
             "ShellScreen.Pairing ->",
             "Secondary(\"Control panel\", Modifier.weight(1f), openPanel)",
@@ -125,6 +125,9 @@ class ShellScreenTest {
             "val pairedButOff = OverviewCopy.pairedButOff(bound, serviceOn, binding?.first, binding?.second == true, now)",
             "Text(if (pairedButOff) OverviewCopy.PAIRED_BUT_OFF else OverviewCopy.NOT_PAIRED)",
             "OverviewCopy.SAVED_LOGINS",
+            // The saved-logins row switches to the Vault tab.
+            "Secondary(OverviewCopy.SAVED_LOGINS, onClick = openVault)",
+            "val openVault = { tab = \"Vault\" }",
             "\"Kept from the agent\" to blockedSummary",
             ".totals(range)",
             // A pairing started from the unpaired Overview reports back there (review WR-03).

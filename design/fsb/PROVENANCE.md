@@ -32,3 +32,12 @@ The phone's launch splash copies the showcase's Home logo, where "Full Self-Brow
 - `decisions/0023-home-brand-fold-and-agents-merge.md`, from `design-system/decisions/`. It records the fold and its one motion exception, the S's overshoot.
 
 The splash keeps every per-part timing and curve. It is not a copy of the site's clock. The site holds the whole name for 2.2 s before the fold. The splash fades the name in over 250 ms, holds it until 1.2 s, folds by 1.86 s, holds the mark, and fades out by 2.5 s.
+
+## Vault icon
+
+The control panel's Vault tab, and the box on the vault's status card, use the vault glyph FSB's own vault section shows (`fa-vault`).
+
+- Source: the npm package `@fortawesome/fontawesome-free` 6.6.0, file `svgs/solid/vault.svg`, code point U+E2C5.
+- Licence: Font Awesome Free. Its icons are under CC BY 4.0, by Fonticons, Inc. The licence file is copied byte for byte to `icons/fontawesome-LICENSE.txt`, and the README credits the icon.
+- SHA-256 of the SVG: `cb94e16cffaa5056f3ade1a72896735713bc7c6912e70773fabb6a8a480f1188`.
+- Edits: its one path is copied unchanged into the VectorDrawable `android/app/src/main/res/drawable/ic_vault.xml`, with the SVG's 576 by 512 viewBox as the viewport. The fill is set to white, and the size to 18 by 16 dp. The navigation bar tints it like the other tab icons, which are stroked rather than filled.
