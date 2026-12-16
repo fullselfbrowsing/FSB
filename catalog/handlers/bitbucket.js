@@ -219,12 +219,6 @@
     return encodeURIComponent(String(value));
   }
 
-  function encodePath(value) {
-    return String(value).split('/').map(function(part) {
-      return encodeURIComponent(part);
-    }).join('/');
-  }
-
   function buildQuery(pairs) {
     var parts = [];
     for (var i = 0; i < pairs.length; i++) {
@@ -564,9 +558,20 @@
     'bitbucket.get_commit': readHandler('bitbucket.get_commit', GET_COMMIT_PARAMS, function(a) {
       return repoPath(a) + '/commit/' + encodeSegment(a.commit_hash);
     }, guardObject),
-    'bitbucket.get_file_content': readHandler('bitbucket.get_file_content', GET_FILE_CONTENT_PARAMS, function(a) {
-      return repoPath(a) + '/src/' + encodePath(a.ref || 'HEAD') + '/' + encodePath(a.path);
-    }, guardRaw, true),
+    'bitbucket.get_file_content': {
+      tier: 'T1a',
+      origin: BITBUCKET_ORIGIN,
+      sideEffectClass: 'read',
+      params: GET_FILE_CONTENT_PARAMS,
+      async handle(args, ctx) {
+        if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
+          return fallback('bitbucket.get_file_content', 'bitbucket-page-read-primitive-unavailable');
+        }
+        return ctx.executeBoundPageRead({
+          origin: BITBUCKET_ORIGIN, namespace: 'bitbucket', action: 'get_file_content', args: args || {}
+        }, ctx.tabId);
+      }
+    },
     'bitbucket.get_pipeline': readHandler('bitbucket.get_pipeline', PIPELINE_PARAMS, function(a) {
       return repoPath(a) + '/pipelines/' + encodeSegment(a.pipeline_uuid);
     }, guardObject),

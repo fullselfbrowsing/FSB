@@ -239,6 +239,10 @@
     return encodeURIComponent(String(value));
   }
 
+  function isRetoolOrigin(origin) {
+    return typeof origin === 'string' && (origin === RETOOL_ORIGIN || RETOOL_TENANT_ORIGIN.test(origin));
+  }
+
   function buildGetSpec(origin, path, pairs, accept) {
     return {
       url: origin + '/api' + path + buildQuery(pairs || []),
@@ -346,7 +350,7 @@
           return fallback(slug, 'retool-execute-bound-spec-unavailable');
         }
         var origin = ctx.origin;
-        if (typeof origin !== 'string' || (origin !== RETOOL_ORIGIN && !RETOOL_TENANT_ORIGIN.test(origin))) {
+        if (!isRetoolOrigin(origin)) {
           return typedRecipeError('RECIPE_ORIGIN_MISMATCH', { slug: slug });
         }
         var a = args || {};
@@ -393,18 +397,69 @@
     };
   }
 
-  function findResource(data, a) {
-    var resources = data && Array.isArray(data.resources) ? data.resources : [];
-    for (var i = 0; i < resources.length; i++) {
-      if (Number(resources[i] && resources[i].id) === Number(a.resource_id)) {
-        return { resource: resources[i] };
-      }
+  function resourceMetadata(resource) {
+    if (!isPlainObject(resource)) { return null; }
+    var id = resource.id;
+    if (!(typeof id === 'number' || (typeof id === 'string' && /^\d+$/.test(id))) || !Number.isSafeInteger(Number(id))) {
+      return null;
     }
-    return { resource: null };
+    var metadata = { id: id };
+    ['uuid', 'type', 'name', 'displayName', 'accessLevel', 'editorType'].forEach(function(key) {
+      if (typeof resource[key] === 'string') { metadata[key] = resource[key]; }
+    });
+    ['protected', 'synced'].forEach(function(key) {
+      if (typeof resource[key] === 'boolean') { metadata[key] = resource[key]; }
+    });
+    if (isPlainObject(resource.production)) {
+      var timestamps = {};
+      ['createdAt', 'updatedAt'].forEach(function(key) {
+        if (typeof resource.production[key] === 'string') { timestamps[key] = resource.production[key]; }
+      });
+      if (Object.keys(timestamps).length) { metadata.production = timestamps; }
+    }
+    return metadata;
   }
 
-  function guardResourceList(data) {
-    return guardAnyArrayData(['resources'])(data);
+  function reviewedResourceRead(slug, byId) {
+    return {
+      tier: 'T1a',
+      origin: RETOOL_ORIGIN,
+      sideEffectClass: 'read',
+      params: byId ? RESOURCE_ID_PARAMS : EMPTY_PARAMS,
+      responseContract: {
+        kind: 'retool-page',
+        endpoint: '/api/resources',
+        accept: 'application/json',
+        responseParams: byId ? ['resource_id'] : [],
+        decode(result, args) {
+          var payload = result.data;
+          if (!guardObjectData(payload) || !Array.isArray(payload.resources) || payload.success === false) {
+            return fallback(slug, 'retool-resource-shape-mismatch');
+          }
+          var resources = payload.resources.map(resourceMetadata);
+          if (resources.some(function(resource) { return resource === null; })) {
+            return fallback(slug, 'retool-resource-shape-mismatch');
+          }
+          var data = byId
+            ? { resource: resources.find(function(resource) { return Number(resource.id) === args.resource_id; }) || null }
+            : { resources: resources };
+          return { success: true, status: result.status, finalUrl: result.finalUrl, data: data };
+        }
+      },
+      async handle(args, ctx) {
+        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
+          return fallback(slug, 'retool-execute-bound-spec-unavailable');
+        }
+        if (!isRetoolOrigin(ctx.origin)) {
+          return typedRecipeError('RECIPE_ORIGIN_MISMATCH', { slug: slug });
+        }
+        var spec = buildGetSpec(ctx.origin, '/resources');
+        spec.schemaVersion = 3;
+        delete spec.extract;
+        spec.reviewedDecoder = { kind: 'retool-page', id: slug, args: args || {} };
+        return ctx.executeBoundSpec(spec, ctx.tabId);
+      }
+    };
   }
 
   function componentsFromAppState(data) {
@@ -550,9 +605,7 @@
     'retool.list_playground_queries': readHandler('retool.list_playground_queries', EMPTY_PARAMS, function () {
       return { path: '/playground' };
     }, guardAnyArrayData(['userQueries', 'orgQueries'])),
-    'retool.list_resources': readHandler('retool.list_resources', EMPTY_PARAMS, function () {
-      return { path: '/resources' };
-    }, guardAnyArrayData(['resources'])),
+    'retool.list_resources': reviewedResourceRead('retool.list_resources', false),
     'retool.list_user_spaces': readHandler('retool.list_user_spaces', EMPTY_PARAMS, function () {
       return { path: '/organization/userSpaces' };
     }, guardAnyArrayData(['userSpaces'])),
@@ -567,9 +620,7 @@
     'retool.get_app_state': readHandler('retool.get_app_state', PAGE_UUID_PARAMS, pageUuidPath(''), function(data) {
       return guardObjectData(data) && data.page && data.page.data && typeof data.page.data.appState === 'string';
     }),
-    'retool.get_resource': readHandler('retool.get_resource', RESOURCE_ID_PARAMS, function () {
-      return { path: '/resources' };
-    }, guardResourceList, findResource),
+    'retool.get_resource': reviewedResourceRead('retool.get_resource', true),
     'retool.get_workflow': readHandler('retool.get_workflow', WORKFLOW_BRANCH_PARAMS, workflowPath, guardObjectData),
     'retool.get_workflow_releases': readHandler('retool.get_workflow_releases', WORKFLOW_ID_PARAMS, function(a) {
       return { path: '/workflow/' + encodeSegment(a.workflow_id) + '/releases' };

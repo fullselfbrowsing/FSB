@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 863 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 303 replacements across 68 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 865 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 301 replacements across 67 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 863 |
+| Recipe active with fixture parity | 865 |
 | Candidate needs response and vendor contract review | 14 |
-| Existing read needs a different recipe binding | 243 |
+| Existing read needs a different recipe binding | 241 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -125,6 +125,12 @@ Medium's reading list, followers, and following use a fixed viewer lookup follow
 Airtable's workspace list uses the account ID from the selected page for one same-origin GET. It rechecks the document and account before returning workspace and base metadata. Fixtures cover account switching, shared-page rejection, permission failures, and both execution paths. [Airtable account switching](https://support.airtable.com/articles/4491083270-adding-and-managing-airtable-account-details) · [Pinned workspace read](https://github.com/opentabs-dev/opentabs/blob/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/airtable/src/tools/list-workspaces.ts)
 
 The 863-contract build passed extension validation, archive integrity, and 137 focused Node 20.20.2 checks.
+
+Bitbucket's repository file read uses the selected tab's first-party session. Slash-named branches and tags resolve to a commit hash before the file request. The file response must be an attachment from the exact source URL. Fixtures cover empty, JSON and HTML files, directory listings, response limits, and Git LFS redirects. Both tiers use the same read. [Bitbucket source API](https://developer.atlassian.com/cloud/bitbucket/rest/api-group-source/#api-repositories-workspace-repo-slug-src-commit-path-get) · [Atlassian ref guidance](https://community.atlassian.com/forums/discussion/1899723/bitbucket-rest-api-reference-branches-with-forward-slash-in-name)
+
+Retool's resource lookup and list use the same tenant GET and return resource IDs, names, types, and other scalar metadata. The metadata projection excludes raw connection options in both tiers. The lookup returns a null resource for an absent ID. Retool now has recipe coverage for every read in the baseline. [Pinned resource lookup](https://github.com/opentabs-dev/opentabs/blob/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/retool/src/tools/get-resource.ts) · [Pinned resource list schema](https://github.com/opentabs-dev/opentabs/blob/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/retool/src/tools/schemas.ts#L184-L223)
+
+The 865-contract build passed extension validation, archive integrity, and 139 focused Node 20.20.2 checks.
 
 ## Final browser verification
 

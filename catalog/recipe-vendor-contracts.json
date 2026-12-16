@@ -111,6 +111,11 @@
       "path": "catalog/handlers/bitbucket.js",
       "note": "The reviewed same-origin browser request and response projection are pinned at dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426. Atlassian documents browser session cookies, URL-enforced workspace scope, repository permission checks, lexical input, and paired cursor pagination at https://developer.atlassian.com/cloud/bitbucket/rest/api-group-workspaces/#api-workspaces-workspace-codesearch-post."
     },
+    "bitbucket-browser-file": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/bitbucket.js",
+      "note": "The bundled handler and pinned OpenTabs file tool supply the same-origin /!api/2.0 repositories source path. Atlassian documents Content-Disposition attachment for file data and a separate redirect for Git LFS at https://developer.atlassian.com/cloud/bitbucket/rest/api-group-source/#api-repositories-workspace-repo-slug-src-commit-path-get. Slash-named refs use the exact name and target hash from the scoped refs route before reading the file. https://community.atlassian.com/forums/discussion/1899723/bitbucket-rest-api-reference-branches-with-forward-slash-in-name"
+    },
     "circleci": {
       "kind": "openapi",
       "url": "https://circleci.com/docs/api/v2/openapi.json",
@@ -335,6 +340,11 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/retool.js",
       "note": "Exact vendored browser request and response formats reviewed at OpenTabs commit 4b17021637d2cac12b8d84d21c40e765aa7b85e9, plugins/retool/src/retool-api.ts, tools/get-app-docs.ts, and tools/list-components.ts. The bundled handler pins the same-origin GETs, preserves plain-text or JSON docs, and decodes Transit app state into components. Retool documents classic app definitions at https://docs.retool.com/classic-apps/guides/app-management/import-export."
+    },
+    "retool-resource-metadata": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/retool.js",
+      "note": "OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9 pins the tenant GET and resource envelope in plugins/retool/src/tools/{get-resource,list-resources,schemas}.ts. The list and numeric ID lookup share a projection of the resource metadata documented in the vendored list schema. The projection excludes connection configuration and raw response data in both execution tiers."
     },
     "meticulous-web": {
       "kind": "reviewed-handler",
@@ -1681,6 +1691,17 @@
         "/repositories/{workspace}/{repo_slug}/commit/{commit}"
       ],
       "queryKeys": []
+    },
+    "bitbucket.get_file_content": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "bitbucket-browser-file",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "bitbucket",
+        "action": "get_file_content"
+      }
     },
     "bitbucket.get_pipeline": {
       "origin": "https://bitbucket.org",
@@ -9260,6 +9281,17 @@
       "csrf": "retool-cookie",
       "contentType": "application/json"
     },
+    "retool.get_resource": {
+      "origin": "https://retool.com",
+      "method": "GET",
+      "endpoint": "/api/resources",
+      "source": "retool-resource-metadata",
+      "queryKeys": [],
+      "tenantFamily": "retool.com",
+      "csrf": "retool-cookie",
+      "contentType": "application/json",
+      "responseDecoder": "retool-page"
+    },
     "retool.get_source_control_settings": {
       "origin": "https://retool.com",
       "method": "GET",
@@ -9449,11 +9481,12 @@
       "origin": "https://retool.com",
       "method": "GET",
       "endpoint": "/api/resources",
-      "source": "retool-web",
+      "source": "retool-resource-metadata",
       "queryKeys": [],
       "tenantFamily": "retool.com",
       "csrf": "retool-cookie",
-      "contentType": "application/json"
+      "contentType": "application/json",
+      "responseDecoder": "retool-page"
     },
     "retool.list_user_spaces": {
       "origin": "https://retool.com",

@@ -1590,6 +1590,10 @@
       if (pageRead.namespace === 'airtable' && (recipe.origin !== 'https://airtable.com' || pageRead.action !== 'list_workspaces')) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-airtable-page-read' });
       }
+      if (pageRead.namespace === 'bitbucket' && (recipe.origin !== 'https://bitbucket.org'
+          || recipe.endpoint !== '/' || pageRead.action !== 'get_file_content')) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-bitbucket-page-read' });
+      }
       if (pageRead.namespace === 'figma' && (recipe.origin !== 'https://www.figma.com'
           || !['get_current_user', 'get_team_info', 'list_files', 'list_recent_files', 'list_teams'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-figma-page-read' });

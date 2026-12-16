@@ -115,7 +115,8 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && recipe.tenantFamily === 'retool.com' && recipe.authStrategy === 'same-origin-cookie'
       && recipe.request?.csrf === 'retool-cookie'
       && (slug === 'retool.get_app_docs' && recipe.endpoint === '/api/pages/uuids/{{page_uuid}}/documentation'
-        || slug === 'retool.list_components' && recipe.endpoint === '/api/pages/uuids/{{page_uuid}}');
+        || slug === 'retool.list_components' && recipe.endpoint === '/api/pages/uuids/{{page_uuid}}'
+        || ['retool.get_resource', 'retool.list_resources'].includes(slug) && recipe.endpoint === '/api/resources');
     const vercelRead = recipe.responseDecoder === 'vercel-web';
     if (vercelRead) {
       const handler = evidence.path === 'catalog/handlers/vercel.js' && require('../' + evidence.path)[slug];

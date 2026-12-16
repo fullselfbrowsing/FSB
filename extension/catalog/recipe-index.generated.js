@@ -2215,6 +2215,45 @@
     },
     {
       "schemaVersion": 3,
+      "id": "bitbucket.get_file_content",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "repo_slug": {
+            "type": "string",
+            "description": "Repository slug"
+          },
+          "path": {
+            "type": "string",
+            "description": "File path relative to repository root"
+          },
+          "ref": {
+            "type": "string",
+            "description": "Branch name, tag, or commit SHA"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace",
+          "repo_slug",
+          "path"
+        ]
+      },
+      "pageRead": {
+        "namespace": "bitbucket",
+        "action": "get_file_content"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "bitbucket.get_pipeline",
       "origin": "https://bitbucket.org",
       "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pipelines/{{pipeline_uuid}}",
@@ -21911,6 +21950,37 @@
     },
     {
       "schemaVersion": 3,
+      "id": "retool.get_resource",
+      "origin": "https://retool.com",
+      "endpoint": "/api/resources",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "resource_id": {
+            "type": "number",
+            "description": "Resource ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "resource_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "tenantFamily": "retool.com",
+      "responseDecoder": "retool-page"
+    },
+    {
+      "schemaVersion": 3,
       "id": "retool.get_source_control_settings",
       "origin": "https://retool.com",
       "endpoint": "/api/sourceControl/settings",
@@ -22427,9 +22497,8 @@
         },
         "csrf": "retool-cookie"
       },
-      "extract": "@",
       "tenantFamily": "retool.com",
-      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(resources) == 'array')) || `null`"
+      "responseDecoder": "retool-page"
     },
     {
       "schemaVersion": 3,
@@ -100318,7 +100387,7 @@
         "get resource in retool",
         "get resource details by id in retool"
       ],
-      "description": "Get full details of a single resource (data source) by ID. Returns connection configuration, environment settings, and metadata. Use list_resources to find resource IDs.",
+      "description": "Get metadata for a Retool data source by numeric ID, including its name, type, and access level. Use list_resources to find resource IDs.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -134424,6 +134493,7 @@
         "enabled": true,
         "operations": [
           "bitbucket.get_commit",
+          "bitbucket.get_file_content",
           "bitbucket.get_pipeline",
           "bitbucket.get_pull_request",
           "bitbucket.get_repository",
@@ -134979,6 +135049,7 @@
           "retool.get_app_state",
           "retool.get_current_user",
           "retool.get_organization",
+          "retool.get_resource",
           "retool.get_source_control_settings",
           "retool.get_workflow",
           "retool.get_workflow_releases",

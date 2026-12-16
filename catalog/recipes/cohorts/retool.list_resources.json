@@ -18,7 +18,6 @@
     },
     "csrf": "retool-cookie"
   },
-  "extract": "@",
   "tenantFamily": "retool.com",
-  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(resources) == 'array')) || `null`"
+  "responseDecoder": "retool-page"
 }

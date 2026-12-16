@@ -251,6 +251,12 @@
         }
       }
     },
+    "retool.get_resource": {
+      "reason": "The tenant read returns the same metadata projection as the resource list.",
+      "changes": {
+        "description": "Get metadata for a Retool data source by numeric ID, including its name, type, and access level. Use list_resources to find resource IDs."
+      }
+    },
     "sentry.list_alerts": {
       "reason": "The replacement Sentry endpoint returns workflows.",
       "changes": {

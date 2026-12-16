@@ -161,6 +161,7 @@
       "enabled": true,
       "operations": [
         "bitbucket.get_commit",
+        "bitbucket.get_file_content",
         "bitbucket.get_pipeline",
         "bitbucket.get_pull_request",
         "bitbucket.get_repository",
@@ -716,6 +717,7 @@
         "retool.get_app_state",
         "retool.get_current_user",
         "retool.get_organization",
+        "retool.get_resource",
         "retool.get_source_control_settings",
         "retool.get_workflow",
         "retool.get_workflow_releases",

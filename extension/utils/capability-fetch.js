@@ -191,6 +191,103 @@
         return url;
       }
 
+      async function bitbucketFileRead(request) {
+        function failure(reason, code) {
+          code = code || 'RECIPE_DOM_FALLBACK_PENDING';
+          return { success: false, code: code, errorCode: code, error: code, reason: reason,
+            fellBackToDom: code === 'RECIPE_DOM_FALLBACK_PENDING' };
+        }
+
+        function filePart(value) {
+          return typeof value === 'string' && value.length > 0 && value !== '.' && value !== '..'
+            && !/[\/\\\x00-\x1f\x7f]|%(?:2f|5c)/i.test(value);
+        }
+
+        function get(url, accept) {
+          return fetch(url, { method: 'GET', credentials: 'include', mode: 'same-origin', redirect: 'manual',
+            cache: 'no-store', signal: controller.signal, headers: { Accept: accept } });
+        }
+
+        function responseFailure(response, url) {
+          var redirected = isRedirect(response);
+          if (!redirected && response.ok && response.url === url) { return null; }
+          if (response.body) { response.body.cancel().catch(function() {}); }
+          if (redirected || (response.url === url && response.status >= 400)) {
+            var result = { success: false, status: response.status, redirected: redirected };
+            var retryAfter = response.headers.get('retry-after');
+            if (retryAfter && retryAfter.length <= 128) { result.headers = { 'retry-after': retryAfter }; }
+            return result;
+          }
+          return failure('bitbucket-file-response-url');
+        }
+
+        var origin = 'https://bitbucket.org';
+        if (request.origin !== origin || globalThis.location?.origin !== origin) {
+          return failure('bitbucket-file-origin', 'RECIPE_ORIGIN_MISMATCH');
+        }
+        var args = request.args || {};
+        var path = typeof args.path === 'string' ? args.path.replace(/^\//, '').split('/') : [];
+        var ref = args.ref === undefined || args.ref === '' ? 'HEAD' : args.ref;
+        var refParts = typeof ref === 'string' ? ref.split('/') : [];
+        if (request.action !== 'get_file_content' || !filePart(args.workspace) || !filePart(args.repo_slug)
+            || !path.length || !path.every(filePart) || !refParts.length || !refParts.every(filePart)
+            || Object.keys(args).some(function(key) { return !['workspace', 'repo_slug', 'ref', 'path'].includes(key); })) {
+          return failure('invalid-bitbucket-file-arguments', 'RECIPE_SCHEMA_INVALID');
+        }
+
+        try {
+          var repo = origin + '/!api/2.0/repositories/' + encodeURIComponent(args.workspace)
+            + '/' + encodeURIComponent(args.repo_slug);
+          var sourcePath = path.map(encodeURIComponent).join('/');
+          var encodedRef = encodeURIComponent(ref);
+          if (repo.length + sourcePath.length + encodedRef.length > 16000) {
+            return failure('bitbucket-file-url-too-long', 'RECIPE_SCHEMA_INVALID');
+          }
+          controller = new AbortController();
+          timer = setTimeout(function() { controller.abort(); }, 15000);
+          var maxBytes = 4 * 1024 * 1024;
+          if (refParts.length > 1) {
+            // The source route treats a slash in the ref as part of the file path.
+            var refUrl = repo + '/refs/branches/' + encodedRef;
+            var refResponse = await get(refUrl, 'application/json');
+            var refFailure = responseFailure(refResponse, refUrl);
+            if (refFailure?.status === 404) {
+              refUrl = repo + '/refs/tags/' + encodedRef;
+              refResponse = await get(refUrl, 'application/json');
+              refFailure = responseFailure(refResponse, refUrl);
+            }
+            if (refFailure) { return refFailure; }
+            var refBody = await readBody(refResponse, maxBytes);
+            if (refBody.exceeded) { return failure('bitbucket-file-ref-limit', 'RECIPE_RESPONSE_TOO_LARGE'); }
+            var foundRef = JSON.parse(refBody.text);
+            var hash = foundRef?.target?.hash;
+            if (foundRef?.name !== ref || foundRef.type === 'error' || foundRef.error
+                || typeof hash !== 'string' || !/^[a-f0-9]{40}$/i.test(hash)) {
+              return failure('bitbucket-file-ref-mismatch');
+            }
+            encodedRef = hash;
+          }
+          var url = repo + '/src/' + encodedRef + '/' + sourcePath;
+          var response = await get(url, 'text/plain,*/*');
+          var failed = responseFailure(response, url);
+          if (failed) { return failed; }
+          if (!/^attachment(?:\s*;|\s*$)/i.test(response.headers.get('content-disposition') || '')) {
+            if (response.body) { response.body.cancel().catch(function() {}); }
+            return failure('bitbucket-file-attachment-missing');
+          }
+          var body = await readBody(response, maxBytes);
+          if (body.exceeded) { return failure('bitbucket-file-response-limit', 'RECIPE_RESPONSE_TOO_LARGE'); }
+          var data = null;
+          try { data = JSON.parse(body.text); } catch (_err) { /* Text files remain readable. */ }
+          var textLimit = 256 * 1024;
+          return { success: true, status: response.status, finalUrl: url, redirected: false, data: data,
+            text: body.text.slice(0, textLimit), truncated: body.text.length > textLimit };
+        } catch (_err) {
+          return controller?.signal.aborted
+            ? failure('bitbucket-file-timeout', 'RECIPE_TIMEOUT') : failure('bitbucket-file-read-failed');
+        }
+      }
+
       async function airtableWorkspaceRead(request) {
         function failure(reason, code) {
           code = code || 'RECIPE_DOM_FALLBACK_PENDING';
@@ -503,6 +600,7 @@
 
       try {
         if (spec?.namespace === 'airtable') { return await airtableWorkspaceRead(spec); }
+        if (spec?.namespace === 'bitbucket') { return await bitbucketFileRead(spec); }
         var headers = Object.assign({}, (spec && spec.headers) || {});
         var storageRead = spec && spec.storageRead;
         var storageNeed;
@@ -681,7 +779,8 @@
           var retoolXsrf = spec.csrfSource;
           if (typeof location === 'undefined' || location.origin !== spec.origin || retoolUrl.origin !== spec.origin
               || !/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)?retool\.com$/.test(spec.origin)
-              || !/^\/api\/pages\/uuids\/[^/]+(?:\/documentation)?$/.test(retoolUrl.pathname)
+              || (spec.retoolResource === true ? retoolUrl.pathname !== '/api/resources'
+                : !/^\/api\/pages\/uuids\/[^/]+(?:\/documentation)?$/.test(retoolUrl.pathname))
               || retoolUrl.username || retoolUrl.password || retoolUrl.search || retoolUrl.hash
               || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie' || spec.followRedirects
               || spec.authSource || spec._authNeed || !retoolXsrf || retoolXsrf.from !== 'cookie'
@@ -6880,7 +6979,10 @@
         || spec.circleciPipelineBranch) {
       fetchSpec = Object.assign({}, fetchSpec);
       delete fetchSpec.htmlDecode;
-      if (spec.reviewedDecoder && spec.reviewedDecoder.kind === 'retool-page') { fetchSpec.retoolPage = true; }
+      if (spec.reviewedDecoder && spec.reviewedDecoder.kind === 'retool-page') {
+        fetchSpec.retoolPage = true;
+        fetchSpec.retoolResource = ['retool.get_resource', 'retool.list_resources'].includes(spec.reviewedDecoder.id);
+      }
       delete fetchSpec.reviewedDecoder;
       delete fetchSpec.pinterestDecoder;
       delete fetchSpec.linearDecode;
@@ -7920,9 +8022,10 @@
       });
     }
 
-    var world = ['dockerhub', 'figma', 'gemini', 'temporal'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';
+    var world = ['bitbucket', 'dockerhub', 'figma', 'gemini', 'temporal'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';
     var pageReader = capabilityPageReadInPage;
     if (request.namespace === 'dockerhub') { pageReader = capabilityDockerhubReadInPage; }
+    if (request.namespace === 'bitbucket') { pageReader = capabilityFetchInPage; }
     if (request.namespace === 'airtable') {
       request = Object.assign({}, request, { tabUrl: ownedContextDocument(tab, tabOrigin) });
       pageReader = capabilityFetchInPage;

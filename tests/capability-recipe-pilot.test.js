@@ -180,14 +180,15 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       assert.deepEqual(requests[1], requests[0]);
       return { legacy, migrated, request: requests[1] };
     } else {
+      const retoolResources = recipe.responseDecoder === 'retool-page' && recipe.endpoint === '/api/resources';
       assert.deepEqual(worlds, [
-        requests[0]?.redirect === 'follow' ? 'ISOLATED' : 'MAIN',
-        (http.rollback || http.legacyActive) ? 'MAIN' : 'ISOLATED'
+        retoolResources || requests[0]?.redirect === 'follow' ? 'ISOLATED' : 'MAIN',
+        !retoolResources && (http.rollback || http.legacyActive) ? 'MAIN' : 'ISOLATED'
       ]);
     }
     // The v3 transport additionally pins the origin. The data sent to the
     // vendor and the existing cookie policy must otherwise match exactly.
-    assert.equal(requests.length, 2);
+    assert.equal(requests.length, 2, recipe.id + ' sends both requests');
     const [previous, current] = requests;
     const targetOrigin = recipe.request.publicAppView ? 'https://public.api.bsky.app'
       : linear ? linearApi : recipe.request.lucidHost ? 'https://' + recipe.request.lucidHost : recipe.request.storageRead === 'hack2hire' ? 'https://api.hack2hire.com' : origin;
@@ -847,7 +848,73 @@ test('Retool app documentation and components preserve their bundled read contra
     for (const entry of [docs, components]) {
       assert.equal(catalog.resolve(entry.recipe.id, tenant).tier, 'T1a');
     }
-    assert.equal(catalog.resolve('retool.get_resource', tenant).tier, 'T1a');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Retool resource list and lookup share the tenant metadata projection and rollback', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const handlers = require('../extension/catalog/handlers/retool.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const migration = structuredClone(bundle.migration);
+  const cohort = migration.cohorts.find(row => row.id === 'retool-reads');
+  const tenant = 'https://fixture-team.retool.com';
+  const metadata = { id: '72', uuid: 'resource-72', displayName: 'Fixture database', name: 'fixture',
+    accessLevel: 'use', type: 'postgresql', protected: true, editorType: 'sql',
+    production: { createdAt: '2025-04-12T10:26:00Z' } };
+  const payload = { resources: [{ id: 11, name: 'First resource' }, {
+    ...metadata, production: { ...metadata.production, password: 'fixture-private-resource' },
+    options: { password: 'fixture-private-resource' },
+    environments: { production: { host: 'fixture-private-host', options: { token: 'fixture-private-token' } } },
+    extra: 'fixture-private-field'
+  }], secret: 'fixture-private-envelope' };
+  const cases = [
+    ['retool.get_resource', { resource_id: 72 }, { resource: metadata }],
+    ['retool.get_resource', { resource_id: 0 }, { resource: null }],
+    ['retool.list_resources', {}, { resources: [payload.resources[0], metadata] }]
+  ];
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const enabled of [true, false]) {
+      cohort.enabled = enabled;
+      for (const [slug, args, expected] of cases) {
+        const recipe = bundle.recipes.find(row => row.id === slug);
+        const out = await replayPair(recipe, handlers[slug], args, payload, tenant, { invoke, rollback: !enabled });
+        assert.equal(out.migrated.tier, enabled ? 'T1b' : 'T1a');
+        assert.deepEqual(out.migrated.data, expected);
+        assert.equal(out.request.url, tenant + '/api/resources');
+        assert.equal(out.request.mode, 'same-origin');
+        assert.equal(out.request.redirect, 'manual');
+        assert.equal(out.request.method, 'GET');
+        assert.equal(out.request.headers['x-xsrf-token'], 'fixture-csrf');
+        for (const result of [out.legacy, out.migrated]) {
+          assert.equal(result.text, undefined);
+          assert.doesNotMatch(JSON.stringify(result), /fixture-private|fixture-csrf/);
+        }
+      }
+    }
+    cohort.enabled = true;
+    const slug = 'retool.list_resources';
+    const recipe = bundle.recipes.find(row => row.id === slug);
+    const empty = await replayPair(recipe, handlers[slug], {}, { resources: [] }, tenant, { invoke });
+    assert.deepEqual(empty.migrated.data, { resources: [] });
+    for (const reply of [
+      { payload: { ...payload, error: 'denied' }, http: { status: 403 } },
+      { payload: { ...payload, success: false } },
+      { payload: { resources: [{ id: null }] } },
+      { payload: null, http: { body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' } } },
+      { payload, http: { finalUrl: tenant + '/login' } }
+    ]) {
+      const denied = await replayPair(recipe, handlers[slug], {}, reply.payload, tenant, { invoke, ...reply.http });
+      assert.equal(denied.migrated.success, false);
+      assert.equal(denied.migrated.data, undefined);
+    }
   } finally {
     if (previous === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = previous;
@@ -906,6 +973,10 @@ test('Retool page reads deny a mismatched tab, a login response and CSRF echo', 
     ]) {
       assert.equal((await executeBoundSpec({ ...bound.spec, ...override }, 7)).failureKind, 'origin');
     }
+    const resources = require('../catalog/recipes/cohorts/retool.list_resources.json');
+    const resourceBound = interpretRecipe(resources, {}, options);
+    assert.equal(resourceBound.success, true);
+    assert.equal((await executeBoundSpec({ ...resourceBound.spec, url: bound.spec.url }, 7)).failureKind, 'origin');
     globalThis.location = { origin: 'https://other-fixture-team.retool.com' };
     assert.equal((await executeBoundSpec(bound.spec, 7)).failureKind, 'origin');
     globalThis.location = { origin: tenant };
@@ -4886,6 +4957,127 @@ test('Facebook Marketplace replays the pinned Relay listing document', async () 
     else globalThis.FsbConsentGate = originalGate;
     if (originalChrome === undefined) delete globalThis.chrome;
     else globalThis.chrome = originalChrome;
+  }
+});
+
+test('packaged Bitbucket file reads resolve slash refs and require a bounded attachment in both tiers', async () => {
+  await compiler;
+  const slug = 'bitbucket.get_file_content';
+  const origin = 'https://bitbucket.org';
+  const repo = origin + '/!api/2.0/repositories/team-fixture/repo-fixture';
+  const hash = 'f'.repeat(40);
+  const args = { workspace: 'team-fixture', repo_slug: 'repo-fixture', path: 'src/notes & café%.json' };
+  const sourcePath = '/src/notes%20%26%20caf%C3%A9%25.json';
+  const branch = repo + '/refs/branches/release%2Fstable';
+  const tag = repo + '/refs/tags/release%2Fstable';
+  const file = ref => repo + '/src/' + ref + sourcePath;
+  const attachment = { 'Content-Disposition': 'attachment; filename="fixture.json"' };
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  require('../extension/catalog/handlers/bitbucket.js');
+  const migration = structuredClone(bundle.migration);
+  const cohort = migration.cohorts.find(row => row.id === 'bitbucket-reads');
+  const names = ['fetch', 'chrome', 'location', 'FsbRecipeIndex', 'FsbConsentPolicyStore'];
+  const saved = Object.fromEntries(names.map(name => [name, globalThis[name]]));
+  const context = { origin, tabId: 7, url: origin + '/team-fixture/repo-fixture' };
+
+  async function run(input, replies, { pageOrigin = origin, tabOrigin = origin, consentMode = 'auto' } = {}) {
+    const requests = [];
+    globalThis.location = { origin: pageOrigin };
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode: consentMode })
+    };
+    globalThis.chrome = {
+      tabs: { get: async id => ({ id, url: tabOrigin + '/team-fixture/repo-fixture' }) },
+      scripting: { executeScript: async ({ target, world, func, args: scriptArgs }) => {
+        assert.deepEqual(target, { tabId: context.tabId });
+        assert.equal(world, 'ISOLATED');
+        return [{ result: await func(...structuredClone(scriptArgs)) }];
+      } }
+    };
+    globalThis.fetch = async (url, init) => {
+      const { method, mode, credentials, redirect, headers, body } = init;
+      requests.push({ url, accept: headers.Accept });
+      assert.deepEqual({ method, mode, credentials, redirect, body },
+        { method: 'GET', mode: 'same-origin', credentials: 'include', redirect: 'manual', body: undefined });
+      const entry = replies.get(url);
+      assert.ok(entry, url);
+      const response = new Response(entry.body, entry);
+      Object.defineProperty(response, 'url', { value: entry.url || url });
+      return response;
+    };
+    const result = await invoke(slug, input, context);
+    return { result, requests };
+  }
+
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const enabled of [true, false]) {
+      cohort.enabled = enabled;
+      const tier = enabled ? 'T1b' : 'T1a';
+      const rawJson = '{ "type": "error", "description": "literal file data" }';
+      const base = await run(args, new Map([[file('HEAD'), { body: rawJson, headers: attachment }]]));
+      assert.deepEqual(base.requests, [{ url: file('HEAD'), accept: 'text/plain,*/*' }]);
+      assert.equal(base.result.tier, tier);
+      assert.equal(base.result.text, rawJson);
+      assert.deepEqual(base.result.data, JSON.parse(rawJson));
+
+      const refArgs = { ...args, ref: 'release/stable' };
+      const resolved = { body: JSON.stringify({ name: 'release/stable', target: { hash } }) };
+      const emptyFile = { body: '', headers: attachment };
+      for (const refType of ['branch', 'tag']) {
+        const replies = new Map([
+          [branch, refType === 'branch' ? resolved : { status: 404, body: '' }],
+          [tag, resolved],
+          [file(hash), emptyFile]
+        ]);
+        const empty = await run(refArgs, replies);
+        assert.deepEqual(empty.requests.map(request => request.url),
+          refType === 'branch' ? [branch, file(hash)] : [branch, tag, file(hash)]);
+        assert.equal(empty.result.tier, tier);
+        assert.equal(empty.result.text, '');
+      }
+      const wrongRef = await run(refArgs, new Map([
+        [branch, { body: JSON.stringify({ name: 'other-ref', target: { hash } }) }]
+      ]));
+      assert.equal(wrongRef.result.code, 'RECIPE_DOM_FALLBACK_PENDING');
+      assert.equal(wrongRef.requests.length, 1);
+
+      for (const reply of [
+        { body: '{"values":[]}', headers: { 'Content-Type': 'application/json' } },
+        { body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' } },
+        { body: '', status: 301, headers: { Location: 'https://media.example/fixture' } },
+        { body: '{"error":"denied"}', status: 403 },
+        { ...emptyFile, url: origin + '/login' },
+        { ...emptyFile, body: 'a'.repeat(4 * 1024 * 1024 + 1) }
+      ]) {
+        const blocked = await run(args, new Map([[file('HEAD'), reply]]));
+        assert.equal(blocked.result.success, false);
+        assert.equal(blocked.result.text, undefined);
+        assert.equal(blocked.result.data, undefined);
+        assert.equal(blocked.requests.length, 1);
+      }
+      const html = await run(args, new Map([[file('HEAD'), {
+        body: '<html>Repository source</html>', headers: { ...attachment, 'Content-Type': 'text/html' }
+      }]]));
+      assert.equal(html.result.text, '<html>Repository source</html>');
+      const invalid = await run({ ...args, path: 'src/' }, new Map());
+      assert.equal(invalid.result.success, false);
+      assert.deepEqual(invalid.requests, []);
+      for (const options of [{ tabOrigin: 'https://unrelated.example' }, { pageOrigin: 'https://unrelated.example' },
+        { consentMode: 'off' }]) {
+        const denied = await run(args, new Map(), options);
+        assert.equal(denied.result.success, false);
+        assert.deepEqual(denied.requests, []);
+      }
+    }
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
   }
 });
 

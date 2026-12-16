@@ -335,6 +335,10 @@ const groups = {
       responseDecoder: 'retool-page',
       payloads: [{ page: { data: { appState: '{}' } } }]
     },
+    get_resource: {
+      responseDecoder: 'retool-page',
+      payloads: [{ resources: [{ id: 1, displayName: 'Fixture database' }] }]
+    },
     get_app: retoolObjectField('page'),
     get_app_state: {
       predicate: retoolObject + " && type(page.data.appState) == 'string'",
@@ -359,7 +363,10 @@ const groups = {
     list_page_names: retoolArrays('pageNames'),
     list_page_saves: retoolArrays('saves'),
     list_playground_queries: retoolArrays('userQueries', 'orgQueries'),
-    list_resources: retoolArrays('resources'),
+    list_resources: {
+      responseDecoder: 'retool-page',
+      payloads: [{ resources: [{ id: 1, displayName: 'Fixture database' }] }]
+    },
     list_user_spaces: retoolArrays('userSpaces'),
     list_workflow_triggers: retoolOptionalArrays('deployedTriggers', 'latestSavedTriggers'),
     list_workflows: retoolArrays('workflowsMetadata', 'workflowFolders')
@@ -1325,6 +1332,7 @@ export function pageReadCohortCases() {
     airbnb: ['get_listing_from_page', 'get_search_results'],
     airtable: ['list_workspaces'],
     azure: null,
+    bitbucket: ['get_file_content'],
     clickhouse: null,
     cockroachdb: null,
     dockerhub: null,

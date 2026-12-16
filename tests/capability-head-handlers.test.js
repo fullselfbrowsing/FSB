@@ -4602,8 +4602,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
     const bbReadCases = [
       ['bitbucket.get_commit', { workspace: 'team-test', repo_slug: 'fsb', commit_hash: 'abc123' },
         'https://bitbucket.org/!api/2.0/repositories/team-test/fsb/commit/abc123'],
-      ['bitbucket.get_file_content', { workspace: 'team-test', repo_slug: 'fsb', path: 'src/index.js', ref: 'main' },
-        'https://bitbucket.org/!api/2.0/repositories/team-test/fsb/src/main/src/index.js'],
       ['bitbucket.get_pipeline', { workspace: 'team-test', repo_slug: 'fsb', pipeline_uuid: 'pipe-uuid' },
         'https://bitbucket.org/!api/2.0/repositories/team-test/fsb/pipelines/pipe-uuid'],
       ['bitbucket.get_pull_request', { workspace: 'team-test', repo_slug: 'fsb', pull_request_id: 7 },
@@ -4683,6 +4681,20 @@ async function checkUnavailableCommerceReads(app, handlers) {
       check(out && out.success === true,
         row[0] + ' accepts a logged-in Bitbucket response shape');
     }
+
+    const bbFile = bb['bitbucket.get_file_content'];
+    const bbFileArgs = { workspace: 'team-test', repo_slug: 'fsb', path: 'src/index.js', ref: 'main' };
+    const bbFileResult = await bbFile.handle(bbFileArgs, {
+      tabId: 47,
+      async executeBoundPageRead(request, tabId) {
+        check(tabId === 47 && request.origin === 'https://bitbucket.org' && request.namespace === 'bitbucket'
+          && request.action === 'get_file_content' && request.args === bbFileArgs,
+          'bitbucket.get_file_content delegates only the pinned file read on the selected tab');
+        return { success: true, text: 'file content' };
+      }
+    });
+    check(bbFile.sideEffectClass === 'read' && bbFileResult.text === 'file content',
+      'bitbucket.get_file_content preserves the file read result');
 
     const bbWs = makeCtx('https://bitbucket.org', 47);
     const bbWsOut = await bb['bitbucket.list_workspaces'].handle({ page: 2, pagelen: 25 }, bbWs.ctx);
