@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.shell
 
 import android.content.Intent
 import android.content.res.Resources
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -12,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -19,7 +21,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,16 +70,26 @@ class ConsentActivity : ComponentActivity() {
         setContent {
             FsbProductTheme {
                 LaunchTheme()
+                // The window behind the screens follows the in-app appearance too, for the frames a resize shows it.
+                val background = colors.background
+                SideEffect { window.setBackgroundDrawable(ColorDrawable(background.toArgb())) }
                 // Not `showing`: ConsentActivity.showing is what PhoneAccessibilityService reads.
                 var splashing by remember { mutableStateOf(splash) }
                 val bound by HandsetState.bound.collectAsState()
                 Box(Modifier.fillMaxSize()) {
-                    Box(if (splashing) Modifier.clearAndSetSemantics { } else Modifier) { Shell() }
+                    Box(if (splashing) Modifier.underSplash() else Modifier) { Shell() }
                     if (splashing) BrandFoldSplash(bound) { splashing = false }
                 }
             }
         }
     }
+
+    /**
+     * The screen under the splash: hidden from accessibility services, and closed to keyboard focus, so a hardware
+     * keyboard cannot reach Pause or Stop through the splash. A touch never gets there: the splash takes every one.
+     */
+    private fun Modifier.underSplash(): Modifier =
+        clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
 
     /**
      * Android 12+ draws the next launch's system splash from the theme set here, so it matches the in-app appearance

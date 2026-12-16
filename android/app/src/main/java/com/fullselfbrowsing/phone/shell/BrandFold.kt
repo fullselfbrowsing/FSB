@@ -3,6 +3,9 @@ package com.fullselfbrowsing.phone.shell
 import com.fullselfbrowsing.phone.indicator.CssMotion
 import com.fullselfbrowsing.phone.indicator.CubicBezier
 import com.fullselfbrowsing.phone.indicator.Keyframes
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * The launch splash: the showcase's Home logo, where "Full Self-Browsing" folds into the FSB mark, played as the app
@@ -69,12 +72,15 @@ internal object BrandFold {
     const val GLOW_NEAR_PX = 6f
     const val GLOW_FAR_PX = 14f
 
-    /** `--primary-glow-strong`: the far glow is the brand orange at 40%. */
+    /** `--primary-glow-strong` (`--fsb-primary-glow-strong`): the far glow is the brand orange at 40%. */
     const val GLOW_FAR_ALPHA = .4f
 
-    /** `@keyframes fsbx-scan-o`: the scan line shows from 18% to 82% of its run. */
-    val SCAN_OFFSETS = floatArrayOf(0f, .18f, .82f, 1f)
-    val SCAN_VALUES = floatArrayOf(0f, 1f, 1f, 0f)
+    /** `--primary-gradient`: "Self" runs from the brand orange to its tint at this CSS angle. */
+    const val GRADIENT_DEG = 135f
+
+    /** `@keyframes fsbx-scan-o`: the scan line shows from 18% to 82% of its run. Read-only: the clock reads them. */
+    val SCAN_OFFSETS: List<Float> = listOf(0f, .18f, .82f, 1f)
+    val SCAN_VALUES: List<Float> = listOf(0f, 1f, 1f, 0f)
 
     /** Each tail letter starts this much after the one before it: `calc(var(--j) * 22ms)`. */
     const val STAGGER_MS = 22L
@@ -152,7 +158,7 @@ internal object BrandFold {
         track.delayMs + track.durationMs + stagger
     }
 
-    private val SCAN_KEYS = Keyframes(SCAN_OFFSETS, SCAN_VALUES, CubicBezier(0f, 0f, 1f, 1f))
+    private val SCAN_KEYS = Keyframes(SCAN_OFFSETS.toFloatArray(), SCAN_VALUES.toFloatArray(), CubicBezier(0f, 0f, 1f, 1f))
 
     /**
      * Everything the painter needs for one moment of the splash. Shares are 0 to 1. [tail] is the tails' open width
@@ -201,6 +207,13 @@ internal object BrandFold {
     fun tap(bound: Boolean, elapsedMs: Long, fadeFromMs: Long?): Long? =
         if (bound && fadeFromMs == null) elapsedMs else fadeFromMs
 
+    /** A pointer event on the splash: only a press is a tap. A move or a lift changes nothing. */
+    fun onPointer(press: Boolean, bound: Boolean, elapsedMs: Long, fadeFromMs: Long?): Long? =
+        if (press) tap(bound, elapsedMs, fadeFromMs) else fadeFromMs
+
+    /** Animations off (the animator duration scale at 0) is the site's `prefers-reduced-motion: reduce`. */
+    fun reducedMotion(animatorsEnabled: Boolean): Boolean = !animatorsEnabled
+
     /**
      * The whole splash's opacity: it fades out over [FADE_OUT_MS] from 2250 ms, or from a tap if that came first. The
      * lower of the two wins, so a late tap never brings the splash back. Reduced motion cuts instead of fading.
@@ -223,7 +236,9 @@ internal object BrandFold {
 
     /**
      * What the painter measures from the typefaces, in em: the name's initials and tail letters, the thin F and the
-     * heavy S of the mark (without the row's tracking), and each face's ascent and descent.
+     * heavy S of the mark (without the row's tracking), and the ascent and descent that set each line box. On the site
+     * the mark's line box comes from its first available font, system-ui: the wordmark faces cover only F and S, not
+     * the space, and Poppins is not loaded. So the painter passes the name's metrics for the mark too.
      */
     class Metrics(
         val initials: FloatArray,
@@ -299,11 +314,17 @@ internal object BrandFold {
 
     fun gradientWidth(m: Metrics): Float = m.initials[1] + (0 until WORDS[1].gradient).sumOf { m.tails[1][it].toDouble() }.toFloat()
 
-    /** The line of `linear-gradient(135deg, ...)` across a [w] by [h] box, from its top left: x0, y0, x1, y1. */
-    fun gradientLine(w: Float, h: Float): FloatArray {
-        val d = 0.70710677f
-        val half = (w + h) * d / 2f
-        return floatArrayOf(w / 2f - d * half, h / 2f - d * half, w / 2f + d * half, h / 2f + d * half)
+    /**
+     * The gradient line of `linear-gradient([deg]deg, ...)` across a [w] by [h] box, from its top left: x0, y0, x1, y1.
+     * As CSS draws it: through the centre, at the angle clockwise from up, long enough that the far corners get the
+     * end colours.
+     */
+    fun gradientLine(w: Float, h: Float, deg: Float = GRADIENT_DEG): FloatArray {
+        val rad = Math.toRadians(deg.toDouble())
+        val dx = sin(rad).toFloat()
+        val dy = -cos(rad).toFloat()
+        val half = (abs(w * dx) + abs(h * dy)) / 2f
+        return floatArrayOf(w / 2f - dx * half, h / 2f - dy * half, w / 2f + dx * half, h / 2f + dy * half)
     }
 
     /** The splash's type size in px, for a [widthPx] by [heightPx] screen, when the name is [nameEm] wide. */

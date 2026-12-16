@@ -49,7 +49,7 @@ internal class BrandFoldPainter(context: Context, private val ink: Int) {
     private val b: Path = PathParser.createPathFromPathData(BrandFold.B_PATH)
     private val bMeasure = PathMeasure(b, false)
     private val bLength = bMeasure.length
-    private val bTrace = Path()
+    private val traced = Path()
     private val blurs = HashMap<Int, BlurMaskFilter>()
 
     private var widthPx = -1f
@@ -205,7 +205,8 @@ internal class BrandFoldPainter(context: Context, private val ink: Int) {
     /**
      * The mark's B: the path in its viewBox (-3 -3 78 103), 0.74em tall with its bottom on the baseline, clipped to
      * that viewport as the svg is. Its outline is traced from the start (`stroke-dashoffset` over `pathLength="1"`),
-     * then it fills, then the outline fades.
+     * then it fills, then the outline fades. The trace is always an open segment, even when whole: a browser's dash
+     * over a closed path leaves butt ends at the start corner, not a join.
      */
     private fun mark(canvas: Canvas, frame: BrandFold.Frame, capLeft: Float, baseline: Float, alpha: Float) {
         val k = BrandFold.B_HEIGHT_EM * em / BrandFold.B_VIEW_H
@@ -221,13 +222,10 @@ internal class BrandFoldPainter(context: Context, private val ink: Int) {
                 drawPath(b, fill)
             }
             if (frame.bTrace > 0f && frame.bStroke > 0f) {
-                val outline = if (frame.bTrace >= 1f) b else {
-                    bTrace.rewind()
-                    bMeasure.getSegment(0f, bLength * frame.bTrace, bTrace, true)
-                    bTrace
-                }
+                traced.rewind()
+                bMeasure.getSegment(0f, bLength * minOf(frame.bTrace, 1f), traced, true)
                 stroke.color = CssMotion.fade(ink, a * frame.bStroke)
-                drawPath(outline, stroke)
+                drawPath(traced, stroke)
             }
         }
     }
@@ -286,9 +284,9 @@ internal class BrandFoldPainter(context: Context, private val ink: Int) {
         black.textSize = px
         val initials = FloatArray(3) { text.measureText(BrandFold.WORDS[it].initial.toString()) / px }
         val tails = BrandFold.WORDS.map { word -> FloatArray(word.tail.length) { j -> text.measureText(word.tail, j, j + 1) / px } }
+        // Poppins gives the mark's advances only. Its line box, like the name's, comes from the system sans
+        // (BrandFold.Metrics).
         val name = text.fontMetrics
-        // Poppins 100 and 900 share their vertical metrics; the heavier face stands for the mark's line box.
-        val poppins = black.fontMetrics
         return BrandFold.Metrics(
             initials = initials,
             tails = tails,
@@ -296,8 +294,8 @@ internal class BrandFoldPainter(context: Context, private val ink: Int) {
             markS = black.measureText("S") / px,
             nameAscent = -name.ascent / px,
             nameDescent = name.descent / px,
-            markAscent = -poppins.ascent / px,
-            markDescent = poppins.descent / px,
+            markAscent = -name.ascent / px,
+            markDescent = name.descent / px,
         )
     }
 

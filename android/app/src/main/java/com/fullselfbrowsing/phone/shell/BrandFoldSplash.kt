@@ -25,6 +25,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -35,12 +37,12 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * Only the canvas and the layer read the clock, so a frame redraws without recomposing. With animations off, the
  * splash shows the name, then the mark at the fold's start, and cuts away at 2.5 s, as the site's reduced-motion
- * rules trade the two at once.
+ * rules trade the two at once. Leaving the app ends it.
  */
 @Composable
 internal fun BrandFoldSplash(bound: Boolean, onDone: () -> Unit) {
     val context = LocalContext.current
-    val reduced = remember { !ValueAnimator.areAnimatorsEnabled() }
+    val reduced = remember { BrandFold.reducedMotion(ValueAnimator.areAnimatorsEnabled()) }
     val background = colors.background
     val ink = colors.onBackground.toArgb()
     val painter = remember(ink) { BrandFoldPainter(context, ink) }
@@ -48,6 +50,10 @@ internal fun BrandFoldSplash(bound: Boolean, onDone: () -> Unit) {
     var fadeFrom by remember { mutableStateOf<Long?>(null) }
     val agentBound by rememberUpdatedState(bound)
     val done by rememberUpdatedState(onDone)
+
+    // Leaving the app mid-splash ends it: coming back shows the screen, not a fold that jumped ahead while the frame
+    // clock was paused.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { done() }
 
     LaunchedEffect(Unit) {
         if (reduced) {
@@ -78,7 +84,7 @@ internal fun BrandFoldSplash(bound: Boolean, onDone: () -> Unit) {
                     while (true) {
                         val event = awaitPointerEvent()
                         event.changes.forEach { it.consume() }
-                        if (event.type == PointerEventType.Press) fadeFrom = BrandFold.tap(agentBound, elapsed, fadeFrom)
+                        fadeFrom = BrandFold.onPointer(event.type == PointerEventType.Press, agentBound, elapsed, fadeFrom)
                     }
                 }
             }
