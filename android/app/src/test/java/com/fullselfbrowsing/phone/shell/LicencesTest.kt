@@ -7,6 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.security.MessageDigest
+import java.util.TreeMap
+import java.util.zip.ZipFile
 
 /**
  * Quick task 261216-hhy, D-01 group 5, answers 3, 7 and 9, and amendment 18: the Open-source licences list against
@@ -18,6 +20,40 @@ class LicencesTest {
     private val shell = "android/app/src/main/java/com/fullselfbrowsing/phone/shell"
     private val vaultGlyph = "android/app/src/main/res/drawable/ic_vault.xml"
     private val mlKitSha256 = "e9b45ff61aa848676acbf17cc816b2bc3dbf9ae1b57b92ea4018bb0a44347614"
+    private val mplSha256 = "66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172"
+
+    /**
+     * The data files inside the dependency jars, outside `META-INF/`: each ships in the APK as a Java resource, and
+     * each has been checked against the list. The value names the entry that covers it.
+     */
+    private val reviewedJarData = mapOf(
+        "DebugProbesKt.bin" to "kotlinx.coroutines",
+        "kotlin/annotation/annotation.kotlin_builtins" to "Kotlin standard library",
+        "kotlin/collections/collections.kotlin_builtins" to "Kotlin standard library",
+        "kotlin/concurrent/atomics/atomics.kotlin_builtins" to "Kotlin standard library",
+        "kotlin/coroutines/coroutines.kotlin_builtins" to "Kotlin standard library",
+        "kotlin/internal/internal.kotlin_builtins" to "Kotlin standard library",
+        "kotlin/kotlin.kotlin_builtins" to "Kotlin standard library",
+        "kotlin/ranges/ranges.kotlin_builtins" to "Kotlin standard library",
+        "kotlin/reflect/reflect.kotlin_builtins" to "Kotlin standard library",
+        "barcode-scanning.properties" to "ML Kit barcode scanning",
+        "barcode-scanning-common.properties" to "ML Kit barcode scanning",
+        "common.properties" to "ML Kit barcode scanning",
+        "vision-common.properties" to "ML Kit barcode scanning",
+        "vision-interfaces.properties" to "ML Kit barcode scanning",
+        "play-services-mlkit-barcode-scanning.properties" to "ML Kit barcode scanning",
+        "play-services-base.properties" to "Google Play services libraries ML Kit uses",
+        "play-services-basement.properties" to "Google Play services libraries ML Kit uses",
+        "play-services-tasks.properties" to "Google Play services libraries ML Kit uses",
+        "image.properties" to "Google Play services libraries ML Kit uses",
+        "firebase-annotations.properties" to "Other libraries these use",
+        "firebase-components.properties" to "Other libraries these use",
+        "firebase-encoders.properties" to "Other libraries these use",
+        "firebase-encoders-json.properties" to "Other libraries these use",
+        "transport-api.properties" to "Other libraries these use",
+        "transport-backend-cct.properties" to "Other libraries these use",
+        "transport-runtime.properties" to "Other libraries these use",
+    )
 
     /** The coordinates on the build file's `implementation` lines. `testImplementation` lines are not shipped. */
     private fun shipped(): List<String> {
@@ -85,6 +121,47 @@ class LicencesTest {
         assertArrayEquals(repoFile("design/fsb/fonts/poppins-license.txt").readBytes(),
             repoFile("$assets/ofl-1.1-poppins.txt").readBytes())
         assertEquals(mlKitSha256, sha256(repoFile("$assets/mlkit-third-party-licenses.txt")))
+    }
+
+    @Test
+    fun okHttpsPublicSuffixListIsListedUnderTheMozillaPublicLicence() {
+        // Review B-WR-04: OkHttp ships the Public Suffix List as assets/PublicSuffixDatabase.list, and the list is
+        // MPL 2.0. An AAR's assets are not on the unit tests' classpath, so this entry is pinned by name.
+        val entries = OpenSourceLicences.all(false)
+        val okHttp = entries.single { it.name == "OkHttp" }
+        assertTrue(okHttp.notice, okHttp.notice.contains("Public Suffix List"))
+        val list = entries.single { it.name.startsWith("Public Suffix List") }
+        assertEquals(entries.indexOf(okHttp) + 1, entries.indexOf(list))
+        assertTrue(list.licence.startsWith("Mozilla Public License 2.0"))
+        assertTrue(list.notice.contains("PublicSuffixDatabase.list"))
+        assertTrue(list.notice.contains("https://publicsuffix.org/list/"))
+        assertEquals(listOf("mpl-2.0.txt"), list.textAssets)
+        val text = repoFile("$assets/mpl-2.0.txt")
+        assertEquals(mplSha256, sha256(text))
+        assertTrue(text.readText().startsWith("Mozilla Public License Version 2.0\n"))
+        assertTrue(repoFile("design/fsb/PROVENANCE.md").readText().contains("`publicsuffix/list` at commit"))
+    }
+
+    @Test
+    fun everyDataFileInsideADependencyJarHasHadItsLicenceChecked() {
+        // A Java resource a library carries ships in the APK beside its classes, and may come under a licence of
+        // its own. A new one fails here until it is checked against the list and added above.
+        val jars = dependencyJars()
+        assertTrue("the dependency jars are on the classpath: ${jars.size}", jars.size >= 50)
+        val found = TreeMap<String, String>()
+        for (jar in jars) ZipFile(jar).use { zip ->
+            for (entry in zip.entries()) {
+                val name = entry.name
+                if (!entry.isDirectory && !name.endsWith(".class") && !name.startsWith("META-INF/")) {
+                    found.putIfAbsent(name, jar.name)
+                }
+            }
+        }
+        val unseen = found.keys - reviewedJarData.keys
+        assertTrue("not yet checked for a licence: " + unseen.joinToString { "$it in ${found[it]}" }, unseen.isEmpty())
+        assertEquals("no longer shipped", emptySet<String>(), reviewedJarData.keys - found.keys)
+        val names = OpenSourceLicences.all(false).map { it.name }.toSet()
+        for ((file, entry) in reviewedJarData) assertTrue("$file is covered by $entry", entry in names)
     }
 
     @Test
@@ -190,6 +267,21 @@ class LicencesTest {
             from = open + 1
         }
         return found
+    }
+
+    /**
+     * The jars the app's dependencies put on the unit tests' classpath, from Gradle's cache and its transforms, less
+     * the test-only libraries and the platform's stub `android.jar`. AGP gives unit tests each AAR's `classes.jar`
+     * only, so an AAR's `assets/` is not here.
+     */
+    private fun dependencyJars(): List<File> {
+        val testOnly = Regex("""^(junit|hamcrest-core|json)-[\d.]+\.jar$""")
+        return System.getProperty("java.class.path").orEmpty().split(File.pathSeparator).map(::File)
+            .filter { jar ->
+                val path = jar.invariantSeparatorsPath
+                jar.isFile && jar.name.endsWith(".jar") && ("/files-2.1/" in path || "/transforms/" in path)
+            }
+            .filterNot { it.name == "android.jar" || testOnly.matches(it.name) }
     }
 
     private fun sha256(file: File): String =

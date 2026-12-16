@@ -18,10 +18,12 @@ internal data class Licence(
 )
 
 /**
- * Every component in the APK and the licence it comes under. `LicencesTest` checks this list against the
- * `implementation` lines of `android/app/build.gradle.kts`, and checks that every text named here is in
- * `assets/licenses/` and that every text there is named here. The indirect versions are the ones Gradle resolves
- * for the release build (`:app:dependencies --configuration releaseRuntimeClasspath`).
+ * Every component in the APK and the licence it comes under, data a library ships included: OkHttp's Public Suffix
+ * List is MPL 2.0, not Apache (review B-WR-04). `LicencesTest` checks this list against the `implementation` lines
+ * of `android/app/build.gradle.kts`, checks that every text named here is in `assets/licenses/` and that every text
+ * there is named here, and checks the data files inside the dependency jars against the ones already reviewed. The
+ * indirect versions are the ones Gradle resolves for the release build
+ * (`:app:dependencies --configuration releaseRuntimeClasspath`).
  */
 internal object OpenSourceLicences {
     const val TITLE = "Open-source licences"
@@ -31,6 +33,7 @@ internal object OpenSourceLicences {
 
     private const val APACHE = "Apache License 2.0"
     private const val APACHE_TEXT = "apache-2.0.txt"
+    private const val MPL_TEXT = "mpl-2.0.txt"
     private const val AOSP = "The Android Open Source Project"
 
     /** The list in the order the dialog shows it. Font Awesome is listed only when the app carries its vault glyph. */
@@ -48,8 +51,12 @@ internal object OpenSourceLicences {
             "$AOSP. Lifecycle 2.10.0, SavedState 1.5.0, Annotation 1.10.0, Collection 1.6.0, Media3 1.9.0, " +
                 "AppCompat 1.6.1, Fragment 1.3.6, Window 1.5.0, and the smaller AndroidX libraries these use.",
             listOf(APACHE_TEXT), emptyList()))
-        add(Licence("OkHttp", "5.5.1", APACHE, "Square, Inc.", listOf(APACHE_TEXT),
-            listOf("com.squareup.okhttp3:okhttp:5.5.1")))
+        add(Licence("OkHttp", "5.5.1", APACHE, "Square, Inc. It ships the Public Suffix List, listed next, which comes " +
+            "under the Mozilla Public License 2.0.", listOf(APACHE_TEXT), listOf("com.squareup.okhttp3:okhttp:5.5.1")))
+        add(Licence("Public Suffix List, in OkHttp", "", "Mozilla Public License 2.0, https://mozilla.org/MPL/2.0/",
+            "Mozilla Foundation and the list's contributors. OkHttp ships the list as PublicSuffixDatabase.list. Its " +
+                "source form is at https://publicsuffix.org/list/ and https://github.com/publicsuffix/list.",
+            listOf(MPL_TEXT), emptyList()))
         add(Licence("Okio", "3.18.1", APACHE, "Square, Inc.", listOf(APACHE_TEXT), emptyList()))
         add(Licence("Kotlin standard library", "2.2.21", APACHE,
             "JetBrains s.r.o. and Kotlin Programming Language contributors", listOf(APACHE_TEXT), emptyList()))
