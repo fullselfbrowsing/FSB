@@ -42,6 +42,36 @@
     },
     {
       "schemaVersion": 3,
+      "id": "amazon.get_product",
+      "origin": "https://www.amazon.com",
+      "endpoint": "/dp/{{product_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Amazon ASIN/product ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "product_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "storefront-get",
+      "maxBytes": 4194304
+    },
+    {
+      "schemaVersion": 3,
       "id": "amplitude.get_color_palettes",
       "origin": "https://app.amplitude.com",
       "endpoint": "/t/graphql/org/{{context_id}}",
@@ -4665,6 +4695,27 @@
     },
     {
       "schemaVersion": 3,
+      "id": "craigslist.get_saved_search_counts",
+      "origin": "https://accounts.craigslist.org",
+      "endpoint": "/savesearch/counts",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{searches: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}), @)}",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
       "id": "datadog.get_current_user",
       "origin": "https://app.datadoghq.com",
       "endpoint": "/api/v2/current_user",
@@ -5975,6 +6026,399 @@
     },
     {
       "schemaVersion": 3,
+      "id": "dominos.find_stores_by_address",
+      "origin": "https://www.dominos.com",
+      "endpoint": "/api/web-bff/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "place_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Google Place ID from search_address results"
+          },
+          "service_method": {
+            "type": "string",
+            "enum": [
+              "DELIVERY",
+              "CARRYOUT"
+            ],
+            "description": "Filter by service method"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "place_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "StoresByPlaceId",
+          "query": "query StoresByPlaceId($placeId: String, $serviceMethod: ServiceMethod) { storesByPlaceId(placeId: $placeId, serviceMethod: $serviceMethod) { customerLocation { streetAddress zipCode city state } stores { id storeName etaMinutes latitude longitude estimatedWaitMinutes address postalCode region street city distance isOpen openLabel allowCarsideDelivery allowDeliveryOrders phone } } }",
+          "variables": {
+            "placeId": "{{place_id}}",
+            "serviceMethod": "{{service_method?}}"
+          }
+        }
+      },
+      "responseDecoder": "dominos-graphql"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dominos.get_category_products",
+      "origin": "https://www.dominos.com",
+      "endpoint": "/api/web-bff/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "category_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Category ID"
+          },
+          "store_id": {
+            "type": "string",
+            "description": "Store ID for store-specific pricing and availability"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "category_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "Products",
+          "query": "query Products($categoryId: String!, $storeId: String) { category(categoryId: $categoryId, storeId: $storeId) { name products { description productType code price size id image isPopular name maxQuantity isBuildYourOwn } } }",
+          "variables": {
+            "categoryId": "{{category_id}}",
+            "storeId": "{{store_id?}}"
+          }
+        }
+      },
+      "responseDecoder": "dominos-graphql"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dominos.get_menu_categories",
+      "origin": "https://www.dominos.com",
+      "endpoint": "/api/web-bff/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "store_id": {
+            "type": "string",
+            "description": "Store ID to get store-specific menu categories"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "CategoryV2",
+          "query": "query CategoryV2($storeId: String) { categoriesV2(storeId: $storeId) { id image isNew name } }",
+          "variables": {
+            "storeId": "{{store_id?}}"
+          }
+        }
+      },
+      "responseDecoder": "dominos-graphql"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dominos.get_product",
+      "origin": "https://www.dominos.com",
+      "endpoint": "/api/web-bff/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "product_code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Product code/SKU"
+          },
+          "store_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Store ID for store-specific details"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "product_code",
+          "store_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "Product",
+          "query": "query Product($input: ProductBuilderInput!) { product(input: $input) { description name productType minQuantity maxQuantity selectedSize sizeLabel } }",
+          "variables": {
+            "input": {
+              "productCode": "{{product_code}}",
+              "storeId": "{{store_id}}"
+            }
+          }
+        }
+      },
+      "responseDecoder": "dominos-graphql"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dominos.search_address",
+      "origin": "https://www.dominos.com",
+      "endpoint": "/api/web-bff/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Address text to autocomplete"
+          },
+          "service_method": {
+            "type": "string",
+            "enum": [
+              "DELIVERY",
+              "CARRYOUT"
+            ],
+            "description": "Service method: DELIVERY or CARRYOUT"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "address",
+          "service_method"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "PlaceIdByAddress",
+          "query": "query PlaceIdByAddress($address: String!, $serviceMethod: ServiceMethod!) { getPlaceIdByAddress(address: $address, serviceMethod: $serviceMethod) { suggestions { placeId mainText secondaryText } } }",
+          "variables": {
+            "address": "{{address}}",
+            "serviceMethod": "{{service_method}}"
+          }
+        }
+      },
+      "responseDecoder": "dominos-graphql"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ebay.get_deals",
+      "origin": "https://www.ebay.com",
+      "endpoint": "/deals",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "storefront-get",
+      "maxBytes": 2097152
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ebay.get_seller_profile",
+      "origin": "https://www.ebay.com",
+      "endpoint": "/usr/{{seller_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "seller_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "eBay seller username"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "seller_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "storefront-get",
+      "maxBytes": 2097152
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ebay.get_watchlist",
+      "origin": "https://www.ebay.com",
+      "endpoint": "/mye/myebay/Watchlist",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "storefront-get",
+      "maxBytes": 2097152
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ebay.search_items",
+      "origin": "https://www.ebay.com",
+      "endpoint": "/sch/i.html",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search keywords"
+          },
+          "category": {
+            "type": "string",
+            "description": "Category ID filter"
+          },
+          "condition": {
+            "type": "string",
+            "enum": [
+              "new",
+              "used",
+              "refurbished"
+            ],
+            "description": "Item condition filter"
+          },
+          "min_price": {
+            "type": "number",
+            "description": "Minimum price"
+          },
+          "max_price": {
+            "type": "number",
+            "description": "Maximum price"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "best_match",
+              "price_asc",
+              "price_desc",
+              "ending_soonest",
+              "newly_listed"
+            ],
+            "description": "Sort order"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "_nkw": "{{query}}",
+          "_sacat": "{{category?}}",
+          "_sop": "{{sort?}}",
+          "_pgn": "{{page?}}",
+          "_udlo": "{{min_price?}}",
+          "_udhi": "{{max_price?}}",
+          "LH_ItemCondition": "{{condition?}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "storefront-get",
+      "maxBytes": 2097152,
+      "emptyAsMissing": [
+        "category"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ebay.search_suggestions",
+      "origin": "https://www.ebay.com",
+      "endpoint": "/sch/ajax/autocomplete",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Partial search text"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "kwd": "{{query}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "responseDecoder": "storefront-get",
+      "maxBytes": 262144
+    },
+    {
+      "schemaVersion": 3,
       "id": "figma.get_file_components",
       "origin": "https://www.figma.com",
       "endpoint": "/api/files/{{file_key}}/components",
@@ -6122,6 +6566,65 @@
       },
       "extract": "((type(@) == 'object' && contains(keys(@), 'meta') && [meta] || [@]) | [0]) | (not_null(@, `{}`) | {projects: map(&(not_null(@, `{}`) | {id: to_string(not_null(id, '')), name: to_string(not_null(name, ''))}), (type(projects) == 'array' && projects || `[]`))})",
       "responseShape": "(type(@) == 'array' || (type(@) == 'object' && error != `true` && type(message) != 'string' && type(errors) != 'array' && success != `false`))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "fiverr.list_conversations",
+      "origin": "https://www.fiverr.com",
+      "endpoint": "/inbox/contacts",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "responseDecoder": "storefront-get"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "fiverr.search_gigs",
+      "origin": "https://www.fiverr.com",
+      "endpoint": "/search/gigs",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search keywords (e.g., \"logo design\", \"wordpress developer\")"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number for pagination (default 1)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "query": "{{query}}",
+          "page": "{{page}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "storefront-get"
     },
     {
       "schemaVersion": 3,
@@ -8880,6 +9383,160 @@
         }
       },
       "responseDecoder": "hackernews-html"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "instacart.get_cart",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "cart_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Cart ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cart_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "operationName": "CartData",
+          "variables": "{{variables}}",
+          "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"febb10bfcc2ba31eec79ad3f2bd7ef1e1a7d2d893b4f212ff438188bb5c1d359\"}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "x-client-identifier": "web"
+        }
+      },
+      "responseDecoder": "storefront-get"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "instacart.get_current_user",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "operationName": "CurrentUser",
+          "variables": "{{variables}}",
+          "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"4dadd77c2be35e01a3e199e04f3ece27c9beedadb6495b87c7c814c5c176e05c\"}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "x-client-identifier": "web"
+        }
+      },
+      "responseDecoder": "storefront-get"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "instacart.list_active_carts",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "operationName": "PersonalActiveCarts",
+          "variables": "{{variables}}",
+          "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"eac9d17bd45b099fbbdabca2e111acaf2a4fa486f2ce5bc4e8acbab2f31fd8c0\"}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "x-client-identifier": "web"
+        }
+      },
+      "responseDecoder": "storefront-get"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "instacart.list_addresses",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "operationName": "UserAddresses",
+          "variables": "{{variables}}",
+          "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"22e6dfa5cb0c9e731bfb696f34f573c1c2e31b8191e96c2b14329c33400a0ddc\"}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "x-client-identifier": "web"
+        }
+      },
+      "responseDecoder": "storefront-get"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "instacart.list_orders",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "first": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Number of orders to return",
+            "default": 10
+          },
+          "after": {
+            "type": "string",
+            "description": "Pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "operationName": "OrderDeliveriesConnection",
+          "variables": "{{variables}}",
+          "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"3a607c6dd2f24ed259549a32fb83378178ad88625db1a25b8377e7ab14fdfcd1\"}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "x-client-identifier": "web"
+        }
+      },
+      "responseDecoder": "storefront-get",
+      "emptyAsMissing": [
+        "after"
+      ]
     },
     {
       "schemaVersion": 3,
@@ -21900,6 +22557,58 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(error) != 'object' && type(error) != 'array' && type(teams) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "walmart.search_products",
+      "origin": "https://www.walmart.com",
+      "endpoint": "/search",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search keywords"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "best_match",
+              "price_low",
+              "price_high",
+              "best_seller",
+              "new",
+              "rating_high"
+            ],
+            "description": "Sort order"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "q": "{{query}}",
+          "page": "{{page?}}",
+          "sort": "{{sort?}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "storefront-get",
+      "maxBytes": 4194304
     },
     {
       "schemaVersion": 3,
@@ -127914,6 +128623,13 @@
     "schemaVersion": 1,
     "cohorts": [
       {
+        "id": "amazon-product-read",
+        "enabled": true,
+        "operations": [
+          "amazon.get_product"
+        ]
+      },
+      {
         "id": "amplitude-reads",
         "enabled": true,
         "operations": [
@@ -127931,6 +128647,17 @@
           "amplitude.list_spaces",
           "amplitude.list_users",
           "amplitude.search_content"
+        ]
+      },
+      {
+        "id": "instacart-reads",
+        "enabled": true,
+        "operations": [
+          "instacart.get_cart",
+          "instacart.get_current_user",
+          "instacart.list_active_carts",
+          "instacart.list_addresses",
+          "instacart.list_orders"
         ]
       },
       {
@@ -128906,6 +129633,13 @@
         ]
       },
       {
+        "id": "craigslist-reads",
+        "enabled": true,
+        "operations": [
+          "craigslist.get_saved_search_counts"
+        ]
+      },
+      {
         "id": "todoist-reads",
         "enabled": true,
         "operations": [
@@ -128921,6 +129655,43 @@
           "todoist.list_sections",
           "todoist.list_shared_labels",
           "todoist.list_tasks"
+        ]
+      },
+      {
+        "id": "fiverr-reads",
+        "enabled": true,
+        "operations": [
+          "fiverr.list_conversations",
+          "fiverr.search_gigs"
+        ]
+      },
+      {
+        "id": "ebay-reads",
+        "enabled": true,
+        "operations": [
+          "ebay.get_deals",
+          "ebay.get_seller_profile",
+          "ebay.get_watchlist",
+          "ebay.search_items",
+          "ebay.search_suggestions"
+        ]
+      },
+      {
+        "id": "walmart-reads",
+        "enabled": true,
+        "operations": [
+          "walmart.search_products"
+        ]
+      },
+      {
+        "id": "dominos-reads",
+        "enabled": true,
+        "operations": [
+          "dominos.find_stores_by_address",
+          "dominos.get_category_products",
+          "dominos.get_menu_categories",
+          "dominos.get_product",
+          "dominos.search_address"
         ]
       }
     ]

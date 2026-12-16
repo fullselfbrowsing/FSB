@@ -1792,7 +1792,9 @@ function readWalmartRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
     && /var\s+WALMART_ORIGIN\s*=\s*['"]https:\/\/www\.walmart\.com['"]/.test(handlerText)
     && /headers\s*:\s*\{\s*['"]Accept['"]\s*:\s*['"]text\/html['"]\s*\}/.test(handlerText)
     && /authStrategy\s*:\s*['"]same-origin-cookie['"]/.test(handlerText)
-    && /htmlSpec\(\s*['"]\/search['"]/.test(handlerText)
+    // The reviewed storefront recipe and legacy search share this fixed endpoint.
+    && /var\s+SEARCH_ENDPOINT\s*=\s*['"]\/search['"]/.test(handlerText)
+    && /htmlSpec\(\s*SEARCH_ENDPOINT\s*,/.test(handlerText)
     && /htmlSpec\(\s*['"]\/ip\/item\/['"]/.test(handlerText)
     && /htmlSpec\(\s*['"]\/store\/['"]/.test(handlerText);
   const promotedOk = promotedSlugs.every(function(slug) { return handlerText.indexOf(slug) !== -1; });
@@ -2189,7 +2191,10 @@ function readDominosRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerText = readFileSync(handlerFile, 'utf8');
   const vendoredUsesRelativeGraphql = /const\s+GQL_ENDPOINT\s*=\s*['"]\/api\/web-bff\/graphql['"]/.test(apiText);
   const handlerPinsGraphql = /Domino's same-origin GraphQL READ head/.test(handlerText)
-    && /GQL_URL\s*=\s*DOMINOS_ORIGIN\s*\+\s*['"]\/api\/web-bff\/graphql['"]/.test(handlerText)
+    // The recipe schema and legacy request use the same pinned GraphQL path.
+    && /var\s+DOMINOS_ORIGIN\s*=\s*['"]https:\/\/www\.dominos\.com['"]/.test(handlerText)
+    && /var\s+GQL_ENDPOINT\s*=\s*['"]\/api\/web-bff\/graphql['"]/.test(handlerText)
+    && /GQL_URL\s*=\s*DOMINOS_ORIGIN\s*\+\s*GQL_ENDPOINT/.test(handlerText)
     && /dominos\.search_address/.test(handlerText)
     && /dominos\.get_menu_categories/.test(handlerText)
     && !/mutation\s+(?:AddDealToCart|QuickAddProductMenu|CreateCart|RemoveDeal|UpdateProductQuantity)/.test(handlerText)

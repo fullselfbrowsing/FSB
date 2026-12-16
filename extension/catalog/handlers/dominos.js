@@ -13,7 +13,15 @@
 
   var DOMINOS_ORIGIN = 'https://www.dominos.com';
   var DOMINOS_SERVICE = 'dominos.com';
-  var GQL_URL = DOMINOS_ORIGIN + '/api/web-bff/graphql';
+  var GQL_ENDPOINT = '/api/web-bff/graphql';
+  var GQL_URL = DOMINOS_ORIGIN + GQL_ENDPOINT;
+  var REVIEWED_QUERIES = Object.freeze({
+    'dominos.search_address': 'PlaceIdByAddress',
+    'dominos.find_stores_by_address': 'StoresByPlaceId',
+    'dominos.get_menu_categories': 'CategoryV2',
+    'dominos.get_category_products': 'Products',
+    'dominos.get_product': 'Product'
+  });
   var INT_LIMIT = 9007199254740991;
 
   var EMPTY_PARAMS = schema({});
@@ -108,7 +116,7 @@
     };
   }
 
-  function graphqlData(result, slug) {
+  function projectGraphqlResponse(result, slug, parser) {
     if (!result || result.success !== true) { return result; }
     if (result.redirected || result.status === 401 || result.status === 403 ||
         (typeof result.status === 'number' && result.status >= 500)) {
@@ -124,7 +132,12 @@
     if (!body.data || typeof body.data !== 'object' || Array.isArray(body.data)) {
       return fallback(slug, 'dominos-graphql-data-missing');
     }
-    return body.data;
+    if (body.success === false || body.data.success === false) {
+      return fallback(slug, 'dominos-graphql-shape-mismatch');
+    }
+    var parsed = parser(body.data);
+    if (!parsed) { return fallback(slug, 'dominos-graphql-shape-mismatch'); }
+    return { success: true, data: parsed };
   }
 
   function str(value) {
@@ -241,15 +254,11 @@
       return fallback(slug, 'dominos-execute-bound-spec-unavailable');
     }
     var res = await ctx.executeBoundSpec(gqlSpec(operationName, query, variables), ctx.tabId);
-    var data = graphqlData(res, slug);
-    if (!data || data.success === false) { return data; }
-    var parsed = parser(data);
-    if (!parsed) { return fallback(slug, 'dominos-graphql-shape-mismatch'); }
-    return { success: true, data: parsed };
+    return projectGraphqlResponse(res, slug, parser);
   }
 
   function readHandler(slug, operationName, query, variableFn, params, parser) {
-    return {
+    var handler = {
       tier: 'T1a',
       origin: DOMINOS_ORIGIN,
       sideEffectClass: 'read',
@@ -259,6 +268,69 @@
         return callGraphql(slug, operationName, query, variableFn ? variableFn(a) : {}, ctx, parser);
       }
     };
+    if (REVIEWED_QUERIES[slug] === operationName) {
+      handler.queryContract = reviewedQuery(slug, operationName, query, handler.params, variableFn, parser);
+    }
+    return handler;
+  }
+
+  function reviewedQuery(slug, operationName, query, params, bindVariables, parser) {
+    var markers = Object.fromEntries(Object.keys(params.properties).map(function (name) {
+      var optional = !(params.required || []).includes(name);
+      return [name, '{{' + name + (optional ? '?' : '') + '}}'];
+    }));
+    var template = bindVariables(markers);
+    function bind(args) { return gqlSpec(operationName, query, bindVariables(args)); }
+    return Object.freeze({
+      operationName: operationName,
+      query: query,
+      bind: bind,
+      decode: function (result) { return projectGraphqlResponse(result, slug, parser); },
+      matches: function (recipe) {
+        var request = recipe.request;
+        var graphql = request && request.graphql;
+        var header = request && request.header;
+        return recipe.id === slug && recipe.schemaVersion === 3 && recipe.origin === DOMINOS_ORIGIN
+          && recipe.endpoint === GQL_ENDPOINT && recipe.method === 'POST' && recipe.authStrategy === 'same-origin-cookie'
+          && recipe.responseDecoder === 'dominos-graphql'
+          && Object.keys(recipe).length === 9
+          && JSON.stringify(recipe.params) === JSON.stringify(params)
+          && request && Object.keys(request).length === 2
+          && header && Object.keys(header).length === 2 && header.Accept === 'application/json'
+          && header['Content-Type'] === 'application/json'
+          && graphql && Object.keys(graphql).length === 3 && graphql.operationName === operationName && graphql.query === query
+          && JSON.stringify(graphql.variables) === JSON.stringify(template);
+      },
+      matchesBound: function (spec) {
+        var decoder = spec.reviewedDecoder;
+        if (!decoder || decoder.id !== slug || !decoder.args || decoder.kind !== 'dominos-graphql'
+            || Object.keys(decoder).length !== 3 || spec.schemaVersion !== 3
+            || spec.origin !== DOMINOS_ORIGIN || spec.url !== GQL_URL || spec.method !== 'POST'
+            || spec.authStrategy !== 'same-origin-cookie' || spec.credentials !== 'include'
+            || !spec.headers || Object.keys(spec.headers).length !== 3
+            || spec.headers.Accept !== 'application/json' || spec.headers['Content-Type'] !== 'application/json'
+            || spec.headers['x-dpz-api'] !== operationName
+            || Object.keys(spec).some(function (key) {
+              return !['schemaVersion', 'url', 'origin', 'method', 'authStrategy', 'credentials', 'headers', 'body', 'reviewedDecoder'].includes(key);
+            })) {
+          return false;
+        }
+        var args = decoder.args;
+        if (typeof args !== 'object' || Array.isArray(args)
+            || (params.required || []).some(function (key) { return !Object.hasOwn(args, key); })
+            || Object.keys(args).some(function (key) {
+              if (!Object.hasOwn(params.properties, key)) { return true; }
+              var param = params.properties[key];
+              var value = args[key];
+              return typeof value !== 'string' || value.length < (param.minLength || 0)
+                || (param.enum && !param.enum.includes(value));
+            })) {
+          return false;
+        }
+        return typeof spec.body === 'string' && new TextEncoder().encode(spec.body).length <= 65536
+          && spec.body === bind(args).body;
+      }
+    });
   }
 
   var handlers = {
