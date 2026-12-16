@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.vault
 
 import app.keemobile.kotpass.database.KeePassDatabase
+import app.keemobile.kotpass.database.modifiers.modifyContent
 import app.keemobile.kotpass.database.modifiers.modifyGroup
 import app.keemobile.kotpass.database.modifiers.modifyMeta
 import app.keemobile.kotpass.database.modifiers.modifyParentGroup
@@ -141,6 +142,33 @@ class VaultEditTest {
         val stays = edited(vault.db, id, login = LoginInput(title = "Kept"), groupId = hex(vault.save))
         assertEquals(3, group(stays, vault.save).entries.size)
         assertNull(entry(stays, id).previousParentGroup)
+    }
+
+    @Test fun anEditAMoveAndAnAddLeaveEveryGroupsTimesAsTheyWere() {
+        val vault = vault()
+        // Every group last changed long ago, as a rename made in KeePassXC and then imported would leave it.
+        fun aged(group: Group): Group = group.copy(times = group.times?.copy(lastModificationTime = old, lastAccessTime = old),
+            groups = group.groups.map(::aged))
+        val db = vault.db.modifyContent { copy(group = aged(group)) }
+        fun times(next: KeePassDatabase) = listOf(next.content.group.uuid, vault.save, vault.work).associateWith {
+            if (it == next.content.group.uuid) next.content.group.times else group(next, it).times
+        }
+        val before = times(db)
+        assertTrue(before.values.all { it?.lastModificationTime == old })
+        // An edit in place.
+        assertEquals(before, times(edited(db, vault.logins[0], login = LoginInput(username = "ada2"))))
+        // A move: the entry's location changes, and neither group's, nor the root's, time does.
+        val moved = edited(db, vault.logins[1], login = LoginInput(title = "Moved"), groupId = hex(vault.work))
+        assertEquals(before, times(moved))
+        assertEquals(vault.save, entry(moved, vault.logins[1]).previousParentGroup)
+        // A new login in the save group, and a card in Work.
+        assertEquals(before, times(VaultModel.createLogin(db, LoginInput(title = "New", username = "new", password = "pw", app = app)).db))
+        assertEquals(before, times(VaultModel.createCard(db, CardInput(cardNumber = "4111 1111 1111 1111", expiryMonth = "01",
+            expiryYear = "2031"), group = vault.work).db))
+        // Every other group, and every entry the edit did not touch, is the same object as before.
+        val edited = edited(db, vault.logins[0], login = LoginInput(username = "ada3"))
+        assertTrue(group(edited, vault.work) === group(db, vault.work))
+        assertTrue(entry(edited, vault.logins[2]) === entry(db, vault.logins[2]))
     }
 
     @Test fun aStaleTimeOrAMissingGroupIsAConflictAndAnUnknownOrBinnedEntryIsGone() {

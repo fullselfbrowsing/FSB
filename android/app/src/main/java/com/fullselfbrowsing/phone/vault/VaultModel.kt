@@ -2,8 +2,7 @@ package com.fullselfbrowsing.phone.vault
 
 import app.keemobile.kotpass.cryptography.EncryptedValue
 import app.keemobile.kotpass.database.KeePassDatabase
-import app.keemobile.kotpass.database.modifiers.modifyGroup
-import app.keemobile.kotpass.database.modifiers.modifyParentGroup
+import app.keemobile.kotpass.database.modifiers.modifyContent
 import app.keemobile.kotpass.models.CustomDataValue
 import app.keemobile.kotpass.models.Entry
 import app.keemobile.kotpass.models.EntryFields
@@ -747,7 +746,8 @@ internal object VaultModel {
             name = SAVE_GROUP_NAME,
             customData = mapOf(CustomData.SAVE_GROUP to CustomDataValue("1")),
         )
-        return db.modifyParentGroup { copy(groups = groups + group) } to group.uuid
+        // Appended without restamping the root (GroupTree).
+        return GroupTree.rewrite(db, db.content.group.uuid) { it.copy(groups = it.groups + group) } to group.uuid
     }
 
     private fun containsGroup(db: KeePassDatabase, uuid: UUID): Boolean {
@@ -769,7 +769,8 @@ internal object VaultModel {
         if (group != null && !containsGroup(db, group)) throw VaultInvalid("group")
         val entry = write(Entry(uuid = UUID.randomUUID()))
         val (withGroup, parent) = if (group != null) db to group else saveGroup(db)
-        val next = withGroup.modifyGroup(parent) { copy(entries = entries + entry) }
+        // Added without restamping the group (GroupTree), as FSB adds an entry.
+        val next = GroupTree.rewrite(withGroup, parent) { it.copy(entries = it.entries + entry) }
         return Created(next, entry.uuid.toString())
     }
 
@@ -785,5 +786,55 @@ internal object VaultModel {
         if (input.cardNumber == null) throw VaultInvalid("cardNumber")
         if (!legacy && (input.expiryMonth == null || input.expiryYear == null)) throw VaultInvalid("expiry")
         return createWith(db, group) { writeCard(it, input, legacy) }
+    }
+}
+
+/**
+ * Tree edits that leave every group's times as they are (B-WR-03). kotpass's modifyGroup, modifyParentGroup and
+ * moveEntry stamp each group they rewrite with the time now. KeePassXC's merge, and ImportMerge here, take a group's
+ * name, notes and icon from whichever side has the newer group time, so a stamp from an entry edit would revert a
+ * rename made in KeePassXC since the last export. FSB (kdbxweb) touches no group's time when it adds, edits or moves
+ * an entry. modifyContent stamps nothing; these rebuild only the groups on the path to the one that changes.
+ */
+internal object GroupTree {
+    /** db with the group uuid replaced by change(it), and every other group as it was; db when there is none. */
+    fun rewrite(db: KeePassDatabase, uuid: UUID, change: (Group) -> Group): KeePassDatabase {
+        val chain = pathTo(db.content.group, uuid) ?: return db
+        var rebuilt = change(chain.last())
+        for (index in chain.size - 2 downTo 0) {
+            val parent = chain[index]
+            val child = chain[index + 1].uuid
+            val inner = rebuilt
+            rebuilt = parent.copy(groups = parent.groups.map { if (it.uuid == child) inner else it })
+        }
+        val root = rebuilt
+        return db.modifyContent { copy(group = root) }
+    }
+
+    /**
+     * Moves entry from the group from to the group to, as kotpass's moveEntry marks it (locationChanged now, and
+     * previousParentGroup from, which KeePassXC's merge reads), with neither group's times touched. db when the
+     * entry is not in from.
+     */
+    fun moveEntry(db: KeePassDatabase, from: UUID, entry: UUID, to: UUID): KeePassDatabase {
+        val source = pathTo(db.content.group, from)?.last() ?: return db
+        val moving = source.entries.firstOrNull { it.uuid == entry } ?: return db
+        val times = moving.times?.copy(locationChanged = Instant.now()) ?: TimeData.create()
+        val moved = moving.copy(times = times, previousParentGroup = from)
+        val removed = rewrite(db, from) { group -> group.copy(entries = group.entries.filterNot { it.uuid == entry }) }
+        return rewrite(removed, to) { it.copy(entries = it.entries + moved) }
+    }
+
+    /** The groups from the root down to uuid, found without recursion; null when no group has it. */
+    private fun pathTo(root: Group, uuid: UUID): List<Group>? {
+        val stack = ArrayDeque<List<Group>>()
+        stack.addLast(listOf(root))
+        while (stack.isNotEmpty()) {
+            val chain = stack.removeLast()
+            val last = chain.last()
+            if (last.uuid == uuid) return chain
+            for (child in last.groups) stack.addLast(chain + child)
+        }
+        return null
     }
 }

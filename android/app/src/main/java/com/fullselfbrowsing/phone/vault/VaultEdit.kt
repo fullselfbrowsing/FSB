@@ -1,8 +1,6 @@
 package com.fullselfbrowsing.phone.vault
 
 import app.keemobile.kotpass.database.KeePassDatabase
-import app.keemobile.kotpass.database.modifiers.modifyGroup
-import app.keemobile.kotpass.database.modifiers.moveEntry
 import app.keemobile.kotpass.models.Entry
 import app.keemobile.kotpass.models.Group
 import java.util.UUID
@@ -185,12 +183,14 @@ internal object VaultEdits {
         val written = if (login != null) VaultModel.writeLogin(found.entry, login) else VaultModel.writeCard(found.entry, checkNotNull(card))
         val updated = written.copy(history = history)
         val uuid = found.entry.uuid
-        // In place, so the entry keeps its position and the times the writer set. modifyGroup also moves the
-        // parent group's own modification time, which is harmless: KeePassXC merges a group's data by that time,
-        // and the group's data is unchanged.
-        var next = db.modifyGroup(parent.uuid) { copy(entries = entries.map { if (it.uuid == uuid) updated else it }) }
-        // kotpass sets locationChanged and previousParentGroup, which KeePassXC's merge reads.
-        if (target != null) next = next.moveEntry(uuid, target)
+        // In place, so the entry keeps its position and the times the writer set. No group's time moves (GroupTree):
+        // KeePassXC's merge takes a group's name from the side with the newer group time, so a stamp here would
+        // revert a rename made there. FSB's edit touches only the entry.
+        var next = GroupTree.rewrite(db, parent.uuid) { group ->
+            group.copy(entries = group.entries.map { if (it.uuid == uuid) updated else it })
+        }
+        // The entry's locationChanged and previousParentGroup are set, which KeePassXC's merge reads; no group's time.
+        if (target != null) next = GroupTree.moveEntry(next, parent.uuid, uuid, target)
         return EditResult.Updated to next
     }
 
