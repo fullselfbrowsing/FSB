@@ -32,6 +32,7 @@ import java.net.URI
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -203,6 +204,13 @@ internal class StreamGuard(
             byteArrayOf(0xFF.toByte(), 0xFE.toByte()),
         )
         private val UTF8_BOM = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
+        private val UTF16_BE = byteArrayOf(0xFE.toByte(), 0xFF.toByte())
+        private val UTF16_LE = byteArrayOf(0xFF.toByte(), 0xFE.toByte())
+        private val UTF32_MARKS = listOf(
+            byteArrayOf(0x00, 0x00, 0xFE.toByte(), 0xFF.toByte()),
+            byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x00, 0x00),
+        )
+        private const val HEX = "0123456789abcdefABCDEF"
 
         /**
          * The caps the vault's own file is opened with: min(128 MiB, maxMemory / 4) inflated, min(64 MiB,
@@ -228,18 +236,63 @@ internal class StreamGuard(
             StreamGuard(min(MAX_INFLATED, heap / 4), min(MAX_XML, heap / 32), onDecrypted, Preview.MAX_PREVIEW_IDS)
 
         /**
-         * A key file kotpass would parse as XML, checked as the database's XML is: kotpass reads one with the same
-         * unhardened reader, nesting included. A refusal is VaultUnreadable("key_file"). A 32-byte key, or a 64-byte
-         * one, is read as raw bytes or hex and never parsed, so it is not scanned. Nor is one whose first byte past
-         * an optional UTF-8 mark and white space is not `<`: a parser stops at that byte, before any DTD or element,
-         * and kotpass hashes the file, so the element scan never refuses a binary key file for a stray `<`.
+         * Refuses, as VaultUnreadable("key_file"), a key file the phone will not read: one a parser would read as
+         * XML in a text the scan cannot follow (UTF-32, UTF-16 starting with `<`, a wide start with no mark, or
+         * EBCDIC), and an XML key file that names another encoding or nests too deep. Any other file is a key file,
+         * as KeePass and FSB take any file: see keyFileMaterial.
          */
         fun scanKeyFile(bytes: ByteArray) {
             if (bytes.size == 32 || bytes.size == 64) return
-            if (WIDE_STARTS.any { startsWith(bytes, 0, it) }) throw VaultUnreadable("key_file")
-            if (!looksLikeXml(bytes)) return
-            checkXml(bytes, "key_file")
+            xmlKeyFile(bytes)
         }
+
+        /**
+         * What kotpass is handed for a key file, read as KeePass and FSB's kdbxweb read one: 32 bytes as they are; 64
+         * bytes as they are when they are hex (kotpass decodes them), else their SHA-256, where kotpass would fail;
+         * an XML key file that passed the scan as it is, for kotpass's reader; and anything else as its SHA-256,
+         * which is what kotpass would make of it after its XML reader failed, but without handing it to that
+         * reader. A file that looks like XML and carries a DTD is hashed too, never parsed, as KeePass hashes it
+         * after refusing the DTD. A new array the caller zeroes; a refusal is scanKeyFile's.
+         */
+        fun keyFileMaterial(bytes: ByteArray): ByteArray = when {
+            bytes.size == 32 -> bytes.copyOf()
+            bytes.size == 64 -> if (bytes.all { it.toInt().toChar() in HEX }) bytes.copyOf() else sha256(bytes)
+            xmlKeyFile(bytes) -> bytes.copyOf()
+            else -> sha256(bytes)
+        }
+
+        /** True for a key file kotpass should parse as XML, false for one it should hash; refusals as scanKeyFile. */
+        private fun xmlKeyFile(bytes: ByteArray): Boolean {
+            if (UTF32_MARKS.any { startsWith(bytes, 0, it) }) throw VaultUnreadable("key_file")
+            if (startsWith(bytes, 0, UTF16_BE) || startsWith(bytes, 0, UTF16_LE)) {
+                // UTF-16 text that opens with markup is XML the scan cannot read; anything else stops a parser at
+                // its first character, and is hashed.
+                if (firstWideUnit(bytes, bigEndian = startsWith(bytes, 0, UTF16_BE)) == '<'.code) {
+                    throw VaultUnreadable("key_file")
+                }
+                return false
+            }
+            if (WIDE_STARTS.any { startsWith(bytes, 0, it) }) throw VaultUnreadable("key_file")
+            if (!looksLikeXml(bytes)) return false
+            if (containsAscii(bytes, "<!DOCTYPE") || containsAscii(bytes, "<!ENTITY")) return false
+            checkXml(bytes, "key_file")
+            return true
+        }
+
+        /** The first UTF-16 unit after the mark that is not XML white space, or -1. */
+        private fun firstWideUnit(bytes: ByteArray, bigEndian: Boolean): Int {
+            var at = 2
+            while (at + 1 < bytes.size) {
+                val high = bytes[if (bigEndian) at else at + 1].toInt() and 0xFF
+                val low = bytes[if (bigEndian) at + 1 else at].toInt() and 0xFF
+                val unit = (high shl 8) or low
+                if (unit != 0x20 && unit != 0x09 && unit != 0x0D && unit != 0x0A) return unit
+                at += 2
+            }
+            return -1
+        }
+
+        private fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
 
         /** Whether the first byte past an optional UTF-8 byte-order mark and XML white space is `<`. */
         private fun looksLikeXml(bytes: ByteArray): Boolean {
@@ -854,13 +907,14 @@ internal object ImportRunner {
     /**
      * The file under the job's credentials, as FSB's openFile tries them: with a key file and no password, the key
      * file alone and then with an empty password, since KeePass tells the two apart. Each try gets its own copy of
-     * the key file, because kotpass keeps and masks a 32-byte key in place, and each copy is zeroed after it.
+     * the key file as kotpass is to read it (StreamGuard.keyFileMaterial), because kotpass keeps and masks a
+     * 32-byte key in place, and each copy is zeroed after it.
      */
     private fun openWith(job: Job, guard: StreamGuard): KeePassDatabase {
         val key = job.keyFile
         if (key != null && job.password.isEmpty()) {
             try {
-                return withKey(key) { copy -> VaultFile.decodeGuarded(job.bytes, credentials { Credentials.from(copy) }, guard) }
+                return withKey(key) { material -> VaultFile.decodeGuarded(job.bytes, credentials { Credentials.from(material) }, guard) }
             } catch (refused: VaultUnreadable) {
                 if (refused.reason != "bad_key") throw refused
             }
@@ -869,7 +923,7 @@ internal object ImportRunner {
             if (key == null) {
                 VaultFile.decodeGuarded(job.bytes, Credentials.from(typed), guard)
             } else {
-                withKey(key) { copy -> VaultFile.decodeGuarded(job.bytes, credentials { Credentials.from(typed, copy) }, guard) }
+                withKey(key) { material -> VaultFile.decodeGuarded(job.bytes, credentials { Credentials.from(typed, material) }, guard) }
             }
         }
     }
@@ -883,12 +937,13 @@ internal object ImportRunner {
         throw VaultUnreadable("key_file")
     }
 
+    /** block with the key file as kotpass is to read it (StreamGuard.keyFileMaterial), a new array zeroed after. */
     private fun <T> withKey(key: ByteArray, block: (ByteArray) -> T): T {
-        val copy = key.copyOf()
+        val material = StreamGuard.keyFileMaterial(key)
         try {
-            return block(copy)
+            return block(material)
         } finally {
-            copy.fill(0)
+            material.fill(0)
         }
     }
 

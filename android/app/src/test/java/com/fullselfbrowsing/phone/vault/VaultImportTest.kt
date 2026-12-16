@@ -118,14 +118,18 @@ class VaultImportTest {
         }
     }
 
-    @Test fun aKeyFileWithADtdIsRefusedBeforeTheTimingSample() {
-        ImportRunner.sampler = { fail("the timing sample ran"); FAST }
+    @Test fun aKeyFileWithADtdIsHashedAndNeverParsed() {
+        // KeePass refuses a DTD in a key file and hashes the file; the phone hashes it without handing it to a
+        // parser, so the DTD is never read. A database keyed with that hash opens with the file.
         val dtd = "<?xml version=\"1.0\"?><!DOCTYPE KeyFile [<!ENTITY k \"x\">]><KeyFile><Key><Data>&k;</Data></Key></KeyFile>"
         val key = dtd.toByteArray()
-        ImportRunner.open(resource(KEYFILE_DB), KEYFILE_PASSWORD.toCharArray(), key) { EMPTY_OWN }
-        assertEquals(ImportStage.Failed, ImportRunner.stage.value)
-        assertEquals("key_file", ImportRunner.failure)
-        assertTrue(key.all { it == 0.toByte() })
+        assertArrayEquals(sha256(key), StreamGuard.keyFileMaterial(key))
+        val html = "<!DOCTYPE html><html><body>a page used as a key file</body></html>".toByteArray()
+        assertArrayEquals(sha256(html), StreamGuard.keyFileMaterial(html))
+        val file = keyedWith(sha256(html))
+        ImportRunner.open(file, "pw".toCharArray(), html.copyOf()) { EMPTY_OWN }
+        assertEquals(ImportStage.Preview, ImportRunner.stage.value)
+        ImportRunner.finish()
 
         assertUnreadable("key_file") { StreamGuard.scanKeyFile("<?xml version=\"1.0\" encoding=\"UTF-16\"?><KeyFile/>".toByteArray()) }
         assertUnreadable("key_file") { StreamGuard.scanKeyFile(byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + "<KeyFile/>".toByteArray(Charsets.UTF_16LE)) }
@@ -135,6 +139,37 @@ class VaultImportTest {
         StreamGuard.scanKeyFile(resource("/kdbx/keepassxc/keepassxc-keyfile.keyx"))
         StreamGuard.scanKeyFile(resource("/kdbx/kdbxweb/demo.key"))
         StreamGuard.scanKeyFile(resource("/kdbx/kdbxweb/KeyV2.keyx"))
+    }
+
+    @Test fun anyOtherFileIsAKeyFileAsKeePassAndFsbReadIt() {
+        // An XML key file goes to kotpass's reader as it is; 32 bytes are raw, 64 hex bytes are hex.
+        val xml = resource("/kdbx/kdbxweb/KeyV2.keyx")
+        assertArrayEquals(xml, StreamGuard.keyFileMaterial(xml))
+        val raw = ByteArray(32) { it.toByte() }
+        assertArrayEquals(raw, StreamGuard.keyFileMaterial(raw))
+        val hex = "0123456789abcdefABCDEF0123456789abcdef0123456789abcdef0123456789".toByteArray()
+        assertEquals(64, hex.size)
+        assertArrayEquals(hex, StreamGuard.keyFileMaterial(hex))
+        // 64 bytes that are not hex, which kotpass would refuse: their SHA-256, as KeePass and kdbxweb hash them.
+        val notHex = ByteArray(64) { (it * 7 + 200).toByte() }
+        assertArrayEquals(sha256(notHex), StreamGuard.keyFileMaterial(notHex))
+        // Binary that starts with a UTF-16 mark but no markup is opaque, and hashed.
+        for (mark in listOf(byteArrayOf(0xFE.toByte(), 0xFF.toByte()), byteArrayOf(0xFF.toByte(), 0xFE.toByte()))) {
+            val binary = mark + ByteArray(300) { (it * 13 + 1).toByte() }
+            StreamGuard.scanKeyFile(binary)
+            assertArrayEquals(sha256(binary), StreamGuard.keyFileMaterial(binary))
+        }
+        // UTF-16 that opens with markup, after white space, and UTF-32 are refused: the scan cannot read them.
+        assertUnreadable("key_file") { StreamGuard.scanKeyFile(byteArrayOf(0xFE.toByte(), 0xFF.toByte()) + "  \n<KeyFile/>".toByteArray(Charsets.UTF_16BE)) }
+        assertUnreadable("key_file") { StreamGuard.scanKeyFile(byteArrayOf(0x00, 0x00, 0xFE.toByte(), 0xFF.toByte()) + ByteArray(40)) }
+        assertUnreadable("key_file") { StreamGuard.scanKeyFile(byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x00, 0x00) + ByteArray(40)) }
+
+        // Through the runner: a 64-byte key file that is not hex opens the database keyed with its hash.
+        val file = keyedWith(sha256(notHex))
+        val key = notHex.copyOf()
+        ImportRunner.open(file, "pw".toCharArray(), key) { EMPTY_OWN }
+        assertEquals(ImportRunner.failure, ImportStage.Preview, ImportRunner.stage.value)
+        assertTrue(key.all { it == 0.toByte() })
     }
 
     // ---- The XML guard ----------------------------------------------------------------
@@ -1265,6 +1300,15 @@ class VaultImportTest {
 
     private fun String.toUuid(): String =
         "${substring(0, 8)}-${substring(8, 12)}-${substring(12, 16)}-${substring(16, 20)}-${substring(20)}"
+
+    private fun sha256(bytes: ByteArray): ByteArray = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+
+    /** A database with one login, keyed with the password "pw" and a 32-byte key file component. */
+    private fun keyedWith(keyFile: ByteArray): ByteArray {
+        val base = VaultModel.createLogin(VaultFile.create(newKey(), KeyCopies()), LoginInput(title = "K", username = "u", password = "p", app = APP)).db
+        val credentials = Credentials.from(EncryptedValue.fromString("pw"), keyFile.copyOf())
+        return VaultFile.encode((base as KeePassDatabase.Ver4x).copy(credentials = credentials))
+    }
 
     /** The runner's held file, read without opened(), which checks the lock on its own. */
     private fun heldFile(): Any? =
