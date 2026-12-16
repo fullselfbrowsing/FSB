@@ -401,13 +401,13 @@
     return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, spec, recipe) };
   }
 
-  function storefrontReadContract(id, origin) {
+  function storefrontReadHandler(id, origin) {
     if (typeof id !== 'string') { return null; }
     var candidates = origin === 'https://www.ebay.com' && id.startsWith('ebay.') ? global.FsbHandlerEbay
       : origin === 'https://www.fiverr.com' && id.startsWith('fiverr.') ? global.FsbHandlerFiverr : null;
     var handler = candidates && owns(candidates, id) && candidates[id];
     return handler && handler.sideEffectClass === 'read' && handler.origin === origin
-      ? handler.storefrontRead : null;
+      ? handler : null;
   }
 
   function matchStorefrontFields(left, right) {
@@ -441,11 +441,12 @@
   }
 
   function bindStorefrontGet(recipe, args, authMod, opts, request) {
-    var contract = storefrontReadContract(recipe.id, recipe.origin);
+    var handler = storefrontReadHandler(recipe.id, recipe.origin);
+    var contract = handler && handler.storefrontRead;
     if (!contract || opts.tabOrigin !== recipe.origin || recipe.tenantFamily || recipe.sessionContext
         || recipe.dashboardRead || recipe.emptyAsMissing || recipe.method !== 'GET'
         || recipe.authStrategy !== 'same-origin-cookie' || recipe.endpoint !== contract.endpoint
-        || recipe.maxBytes !== contract.maxBytes || recipe.timeoutMs !== undefined
+        || JSON.stringify(recipe.params) !== JSON.stringify(handler.params) || recipe.maxBytes !== contract.maxBytes || recipe.timeoutMs !== undefined
         || Object.keys(request).length !== 2 || !matchStorefrontFields(request.header, contract.headers)
         || !matchStorefrontFields(request.query, contract.query)) {
       throw new Error('invalid-storefront-read-contract');
@@ -463,7 +464,8 @@
 
   function validateStorefrontGetSpec(spec) {
     var decoder = spec.reviewedDecoder;
-    var contract = storefrontReadContract(decoder.id, spec.origin);
+    var handler = storefrontReadHandler(decoder.id, spec.origin);
+    var contract = handler && handler.storefrontRead;
     try {
       var bound = contract && storefrontBoundRequest(contract, spec.origin, decoder.args);
       if (bound && spec.schemaVersion === 3 && spec.method === 'GET' && spec.url === bound.url
