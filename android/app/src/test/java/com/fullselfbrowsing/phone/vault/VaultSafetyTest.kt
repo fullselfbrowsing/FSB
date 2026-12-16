@@ -65,4 +65,19 @@ class VaultSafetyTest {
     }
 
     private fun message(type: String) = """{"id":"test","type":"$type","payload":{}}"""
+    @Test
+    fun nothingSavedIsAnEmptyListAndAFillStillFails() {
+        val source = java.io.File(
+            System.getProperty("fsb.repo.root"),
+            "android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultController.kt",
+        ).readText()
+        val handle = source.substringAfter("fun handle(raw: String): HandleResult? {").substringBefore("\n    }\n")
+        val list = handle.indexOf("if (type.startsWith(\"mcp:list-\"))")
+        val empty = handle.indexOf("if (choices.isEmpty()) return HandleResult(true, null, mapOf(key to emptyList<Any>(), \"status\" to EMPTY_STATUS))")
+        val fillFails = handle.indexOf("if (choices.isEmpty()) return failure(\"vault_empty\")")
+        assertTrue(list in 0 until empty)
+        // The fill path keeps its typed error, after the list has answered.
+        assertTrue(empty < fillFails)
+        assertTrue(handle.indexOf("if (blocked(target)) return failure(\"vault_unavailable\")") in 0 until list)
+    }
 }

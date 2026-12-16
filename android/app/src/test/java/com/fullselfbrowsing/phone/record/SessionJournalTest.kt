@@ -139,6 +139,61 @@ class SessionJournalTest {
         assertNull(tools.handle("""{"id":"4","type":"mcp:get-session-replay","payload":{"sessionId":"$id"}}"""))
     }
 
+    @Test fun theSessionInProgressIsListedAsRunningAndIsNotFinal() {
+        var time = 500L
+        val journal = SessionJournal(File(tmp.root, "sessions")) { time }
+        journal.record("com.android.settings", "click", Effect.Ordinary, null)
+        val saved = journal.finish("completed")!!
+        time = 900L
+        val open = journal.session()
+        assertTrue(journal.list(5).none { it["status"] == SessionJournal.RUNNING })
+        journal.record("com.android.chrome", "click", Effect.Ordinary, null)
+        journal.record("com.android.chrome", "back", Effect.Ordinary, null)
+        val rows = journal.list(5)
+        assertEquals(listOf(open, saved), rows.map { it["sessionId"] })
+        assertEquals(mapOf("sessionId" to open, "recordedAt" to 900L, "status" to "running", "actionCount" to 2), rows.first())
+        assertEquals(listOf(open), journal.list(1).map { it["sessionId"] })
+        val tools = RecordingTools(journal, com.fullselfbrowsing.phone.safety.ConfirmationGate(), { false }) { emptyMap() }
+        val running = tools.handle("""{"id":"1","type":"mcp:get-session","payload":{"sessionId":"$open"}}""")!!
+        assertEquals(false, running.payload["final"])
+        assertEquals("running", ((running.payload["session"] as Map<*, *>)["outcome"] as Map<*, *>)["status"])
+        assertEquals(2, journal.logs(open, 10)!!.size)
+        assertEquals(3, journal.logs(null, 10)!!.size)
+        val done = tools.handle("""{"id":"2","type":"mcp:get-session","payload":{"sessionId":"$saved"}}""")!!
+        assertEquals(true, done.payload["final"])
+        // Once it ends it is a saved row like any other, and no longer running.
+        assertEquals(open, journal.finish("partial"))
+        assertTrue(journal.list(5).none { it["status"] == "running" })
+        assertEquals(true, tools.handle("""{"id":"3","type":"mcp:get-session","payload":{"sessionId":"$open"}}""")!!.payload["final"])
+    }
+
+    @Test fun aDroppedSocketWaitsAndANewRunEndsTheSession() {
+        val service = File(
+            System.getProperty("fsb.repo.root"),
+            "android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt",
+        ).readText()
+        val dropped = service.substringAfter("client.onDisconnected = {").substringBefore("client.onConfirmation")
+        assertTrue(dropped.contains("if (client.isShutDown || !::observationHandler.isInitialized) closeSession()"))
+        assertTrue(dropped.contains("observationHandler.postDelayed(closeAfterDrop, SESSION_GRACE_MS)"))
+        assertFalse(dropped.contains("recorder.close("))
+        val opened = service.substringAfter("client.onAuthSocketOpened = {").substringBefore("client.onDisconnected")
+        assertTrue(opened.contains("observationHandler.removeCallbacks(closeAfterDrop)"))
+        assertTrue(service.contains("private const val SESSION_GRACE_MS = 60_000L"))
+        val action = service.substringAfter("private fun dispatchAction(").substringBefore("\n    }\n")
+        assertTrue(action.trimStart().lines()[1].contains("followRun(EnvelopeCodec.field(raw, \"recordingRunId\"))"))
+        val close = service.substringAfter("private fun closeSession() {").substringBefore("\n    }\n")
+        assertTrue(close.contains("recorder.close(\"partial_task\")"))
+        assertTrue(close.contains("memory.finish(null, \"partial\")"))
+        val stop = service.substringAfter("internal fun stopAgent(").substringBefore("\n    }\n")
+        // A stop ends the session at once: shutDown marks the bridge before it reports the drop.
+        assertTrue(stop.contains("bridge.shutDown()"))
+        val bridge = File(
+            System.getProperty("fsb.repo.root"),
+            "android/app/src/main/java/com/fullselfbrowsing/phone/bridge/BridgeClient.kt",
+        ).readText().substringAfter("fun shutDown() {").substringBefore("\n    }\n")
+        assertTrue(bridge.indexOf("terminated = true") < bridge.indexOf("endSession()"))
+    }
+
     @Test fun anUnreadableFileIsAnEmptyJournal() {
         val file = File(tmp.root, "sessions")
         file.writeText("not json")

@@ -29,6 +29,35 @@ class PackageMemoryTest {
         assertEquals(2, restored.stats("com.example.clock")["totalCount"])
     }
 
+    @Test fun withNoAppNamedEveryAppIsSearchedTheOneInFrontFirst() {
+        var time = 1_000L
+        val memory = PackageMemory(File(tmp.root, "memory")) { time }
+        memory.observed("com.example.notes", "type")
+        memory.finish(null, "completed")
+        memory.observed("com.example.mail", "type")
+        memory.finish(null, "completed")
+        val everywhere = memory.search(null, "entered text", 5)
+        assertEquals(2, everywhere.size)
+        val preferred = memory.search(null, "entered text", 5, prefer = "com.example.notes")
+        assertEquals("com.example.notes", preferred.first()["package"])
+        // Being in front never makes an entry match a query it does not.
+        assertTrue(memory.search(null, "scrolled", 5, prefer = "com.example.notes").isEmpty())
+        assertEquals(2, memory.stats(null)["totalCount"])
+        assertEquals(1, memory.stats("com.example.mail")["totalCount"])
+    }
+
+    @Test fun theToolsThePhoneRunsAreRemembered() {
+        val memory = PackageMemory(File(tmp.root, "memory"))
+        for (tool in listOf("switch_tab", "open_tab", "keyPress", "cdpScrollAt", "scrollToBottom", "toggleCheckbox")) {
+            memory.observed("com.example.app", tool)
+        }
+        memory.finish(null, "partial")
+        val text = memory.search("com.example.app", "partial", 1).single()["text"].toString()
+        for (words in listOf("switched app", "opened app", "pressed a key", "scrolled", "toggled control")) {
+            assertTrue(words, text.contains(words))
+        }
+    }
+
     @Test fun disconnectClosesOnlyObservedPackages() {
         val memory = PackageMemory(File(tmp.root, "memory"))
         memory.observed("com.example.clock", "click")

@@ -423,6 +423,8 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
       for (const word of ['open_tab', 'go_back', 'TOOL_NOT_ON_PHONE', 'app://', 'list_tabs', 'switch_tab', 'press_key', 'close_tab', 'search_capabilities', 'invoke_capability']) {
         assert.ok(String(entry.usage).includes(word), `the usage note names ${word}`);
       }
+      // The phone has no share capability, so the note does not offer one.
+      assert.equal(/\bshare\b/i.test(String(entry.usage)), false);
 
       // A phone is never where an unnamed call goes.
       assert.notEqual(result.default, key);
