@@ -3761,6 +3761,62 @@ async function runInstallIdentification(WebSocketBridge) {
   });
 }
 
+// A Safari worker that has just been started can take longer than Chromium's
+// allowance to say which install it is (safari-legacy on 2026-12-14), so a
+// Safari socket gets an allowance of its own. Here Chromium has 150ms and
+// Safari 1000ms.
+async function runSafariIsGivenLongerToIdentify(WebSocketBridge) {
+  await withTempHome('bridge-safari-identify', async () => {
+    const shipped = new WebSocketBridge({ extensionIdentifyTimeoutMs: undefined });
+    assertEqual(shipped.extensionIdentifyTimeoutMs, 4000, 'chromium is given 4s by default');
+    assertEqual(shipped.safariIdentifyTimeoutMs, 30000, 'safari is given 30s, past its first 25s keepalive');
+    const atOnce = new WebSocketBridge({ extensionIdentifyTimeoutMs: 0 });
+    assertEqual(atOnce.safariIdentifyTimeoutMs, 0, 'an allowance given for every socket covers safari too');
+
+    const port = await getFreePort();
+    const hub = new WebSocketBridge({
+      port,
+      host: '127.0.0.1',
+      instanceId: 'safari-identify-hub',
+      handshakeTimeoutMs: 100,
+      extensionIdentifyTimeoutMs: 150,
+      safariIdentifyTimeoutMs: 1000,
+    });
+    const resources = { sockets: [], bridges: [hub] };
+    const safariId = 'com.fullselfbrowsing.fsb.Extension (36L722DZ7X)';
+    const safariInstall = 'c0ffee00-1234-4abc-8def-001122334455';
+    try {
+      await hub.connect();
+      const chromium = await attachBrowser(port, PROFILE_ORIGIN);
+      const late = await attachBrowser(port, MULTI_SAFARI_ORIGIN);
+      resources.sockets.push(chromium.socket, late.socket);
+      await waitFor(() => browserKeys(hub) === 'chrome-legacy-abcdefgh', 'a silent chromium socket is attached when its 150ms are up');
+      await sleep(200);
+      assertEqual(hub.pendingExtensions.size, 1, 'the safari socket is still given time');
+      late.socket.send(installState(safariInstall, { extensionId: safariId, extensionVersion: '1.0.0' }));
+      await waitFor(
+        () => browserKeys(hub) === 'chrome-legacy-abcdefgh,safari-c0ffee00',
+        'a safari state frame later than chromium\'s allowance still names its install',
+      );
+      assertEqual(hub.topology.browsers.find((entry) => entry.kind === 'safari').extensionVersion, '1.0.0', 'with what it says about itself');
+
+      late.socket.close();
+      await waitFor(() => browserKeys(hub) === 'chrome-legacy-abcdefgh', 'that safari goes away');
+      const silent = await attachBrowser(port, WAITING_SAFARI_ORIGIN);
+      resources.sockets.push(silent.socket);
+      await sleep(300);
+      assertEqual(browserKeys(hub), 'chrome-legacy-abcdefgh', 'a safari socket that says nothing is not listed while it has time');
+      await waitFor(
+        () => browserKeys(hub) === `chrome-legacy-abcdefgh,${SAFARI_KEY}`,
+        'and is attached as safari-legacy once its own allowance is up',
+        1500,
+      );
+    } finally {
+      await cleanup(resources);
+    }
+  });
+}
+
 async function runInstallKeysStayApart(WebSocketBridge) {
   await withTempHome('bridge-install-keys', async () => {
     const port = await getFreePort();
@@ -5315,6 +5371,7 @@ async function run() {
   await runCase('a promoted relay starts with no roster', () => runPromotedRelayStartsWithNoRoster(WebSocketBridge));
   await runCase('two profiles of one extension share one hub', () => runTwoProfilesOfOneExtension(WebSocketBridge));
   await runCase('a socket is a browser once it says which install it is', () => runInstallIdentification(WebSocketBridge));
+  await runCase('safari is given longer to say which install it is', () => runSafariIsGivenLongerToIdentify(WebSocketBridge));
   await runCase('install keys stay apart', () => runInstallKeysStayApart(WebSocketBridge));
   await runCase('a paired socket replaces only its own install', () => runPairedSocketReplacesItsOwnInstall(WebSocketBridge, auth));
   await runCase('a reverse-channel request carries its browser', () => runExtRequestCarriesItsBrowser(WebSocketBridge, auth));

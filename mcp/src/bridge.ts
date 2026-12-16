@@ -119,6 +119,13 @@ const LEGACY_RELAY_BINDING_GRACE_MS = 60_000;
 // (a current build attached under the wrong name until it reconnects) and
 // being slow is not: only those older builds ever wait it out.
 const EXTENSION_IDENTIFY_TIMEOUT_MS = 4_000;
+// Safari is given longer. On 2026-12-14 a Safari 1.0.0 worker that had just
+// been started sent its state frame more than 4s after the upgrade, twice, so
+// it was attached as safari-legacy and kept that name until it reconnected.
+// No Safari build predates the frame, and each one sends it again with every
+// 25s keepalive, so the wait runs past the first keepalive. A socket waits
+// here only while it has not said which install it is.
+const SAFARI_IDENTIFY_TIMEOUT_MS = 30_000;
 // A browser that comes back this soon after going away is the one that was
 // here before (a worker restart, an extension reload), and keeps its place in
 // the order the default is chosen by.
@@ -424,6 +431,7 @@ export class WebSocketBridge {
   private maxReconnectDelayMs: number;
   private legacyRelayBindingGraceMs: number;
   private extensionIdentifyTimeoutMs: number;
+  private safariIdentifyTimeoutMs: number;
   private browserRefusalTtlMs: number;
   private allowedBrowserOrigins: string[];
   private capabilities: Set<BridgeCapability>;
@@ -524,11 +532,16 @@ export class WebSocketBridge {
     this.promotionJitterMs = options.promotionJitterMs ?? 500;
     this.maxReconnectDelayMs = options.maxReconnectDelayMs ?? 30_000;
     this.legacyRelayBindingGraceMs = options.legacyRelayBindingGraceMs ?? LEGACY_RELAY_BINDING_GRACE_MS;
+    const validWait = (value: unknown): value is number => typeof value === 'number'
+      && Number.isFinite(value) && value >= 0;
     const identifyTimeout = options.extensionIdentifyTimeoutMs;
-    this.extensionIdentifyTimeoutMs = typeof identifyTimeout === 'number'
-      && Number.isFinite(identifyTimeout) && identifyTimeout >= 0
+    this.extensionIdentifyTimeoutMs = validWait(identifyTimeout)
       ? identifyTimeout
       : EXTENSION_IDENTIFY_TIMEOUT_MS;
+    const safariTimeout = options.safariIdentifyTimeoutMs;
+    this.safariIdentifyTimeoutMs = validWait(safariTimeout)
+      ? safariTimeout
+      : validWait(identifyTimeout) ? identifyTimeout : SAFARI_IDENTIFY_TIMEOUT_MS;
     const refusalTtl = options.browserRefusalTtlMs;
     this.browserRefusalTtlMs = typeof refusalTtl === 'number'
       && Number.isFinite(refusalTtl) && refusalTtl >= 0
@@ -1452,7 +1465,10 @@ export class WebSocketBridge {
       this._abortRoutesForOrigin(ws);
     });
 
-    if (this.extensionIdentifyTimeoutMs <= 0) {
+    const identifyTimeout = browserKindOf(origin) === 'safari'
+      ? this.safariIdentifyTimeoutMs
+      : this.extensionIdentifyTimeoutMs;
+    if (identifyTimeout <= 0) {
       this._attachExtension(ws, origin, null);
       return;
     }
@@ -1461,7 +1477,7 @@ export class WebSocketBridge {
       if (!waiting) return;
       waiting.timer = null;
       this._attachExtension(ws, origin, null);
-    }, this.extensionIdentifyTimeoutMs);
+    }, identifyTimeout);
     timer.unref?.();
     this.pendingExtensions.set(ws, { origin, timer });
   }

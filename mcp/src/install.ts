@@ -17,6 +17,7 @@ import {
 import type { ConfigResult, FsbClientFinding, FsbConfigurationScan } from './config-writer.js';
 import { FSB_MCP_VERSION, FSB_SERVER_NAME } from './version.js';
 import { claudeBundleInUse, claudeCodeDetected, configureClaudeSkill } from './claude-skill.js';
+import type { ClaudeOutcome } from './claude-skill.js';
 import { receiptName, syncAgentSkill } from './skill-files.js';
 import { spawn } from 'node:child_process';
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
@@ -1597,7 +1598,7 @@ function printDryRunPreview(target: PlatformTarget, entry: Record<string, unknow
   }
 }
 
-function configureClaude(action: 'install' | 'uninstall', flags: InstallFlags): boolean {
+function configureClaude(action: 'install' | 'uninstall', flags: InstallFlags): ClaudeOutcome {
   try {
     return configureClaudeSkill(action, flags['dry-run'] === true, flags['no-skill'] === true);
   } catch (error) {
@@ -1822,7 +1823,7 @@ export async function runInstall(
 
   if (flags['claude-code'] === true) {
     totalCount++;
-    if (configureClaude('install', flags)) {
+    if (configureClaude('install', flags) === true) {
       successCount++;
       readyCount++;
       if (!isSweep && !dryRun) console.log('  Next step: ' + getInstallNextStep('claude-code'));
@@ -2024,8 +2025,11 @@ export async function runUninstall(
 
   if (flags['claude-code'] === true) {
     totalCount++;
-    if (configureClaude('uninstall', flags)) successCount++;
-    else if (!isAll) process.exitCode = 1;
+    // A registration it kept, or nothing to remove, is not a removal and not
+    // a failure either.
+    const removal = configureClaude('uninstall', flags);
+    if (removal === true) successCount++;
+    else if (removal === false && !isAll) process.exitCode = 1;
   }
 
   // Instructions-only platforms: print manual removal message

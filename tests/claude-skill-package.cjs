@@ -83,17 +83,36 @@ else process.exit(1);
   const custom = JSON.stringify({ mcpServers: { fsb: { command: 'my-fsb' } } });
   fs.writeFileSync(globalConfig, custom);
   assert.match(cli('install'), /claude mcp remove --scope user fsb/);
-  cli('uninstall');
+  // Uninstall leaves a registration install does not add, and says so.
+  assert.match(cli('uninstall'),
+    /Kept the fsb registration \(user\), which is not the one install adds\. To remove it, run claude mcp remove --scope user fsb\./);
   assert.equal(fs.readFileSync(globalConfig, 'utf8'), custom);
+  // uninstall --all counts Claude Code only when its registration goes.
+  function previewAll() {
+    const result = spawnSync(process.execPath, [path.join(pkg, 'build/index.js'), 'uninstall', '--all', '--dry-run'],
+      { cwd: fixture, env: { ...env, USERPROFILE: fixture }, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const count = /Would remove from (\d+) of \d+ platforms/.exec(result.stdout);
+    assert.ok(count, result.stdout);
+    return { output: result.stdout, removed: Number(count[1]) };
+  }
+  const keptAll = previewAll();
+  assert.match(keptAll.output, /Would keep the fsb registration \(user\)/);
+  fs.writeFileSync(globalConfig, standalone);
+  const removedAll = previewAll();
+  assert.match(removedAll.output, /Would run claude mcp remove --scope user fsb/);
+  assert.equal(removedAll.removed, keptAll.removed + 1, 'a kept registration is not counted as removed');
+  assert.equal(fs.readFileSync(globalConfig, 'utf8'), standalone, 'a preview changes nothing');
 
   const alias = JSON.stringify({ mcpServers: { browser: { command: 'npx', args: ['-y', 'fsb-mcp-server@latest'] } } });
   fs.writeFileSync(globalConfig, alias);
   assert.match(cli('install'), /claude mcp remove --scope user browser/);
   assert.equal(fs.existsSync(path.join(target, '.mcp.json')), false);
-  cli('uninstall');
+  assert.match(cli('uninstall'), /Kept the browser registration \(user\).*claude mcp remove --scope user browser\./);
   assert.equal(fs.readFileSync(globalConfig, 'utf8'), alias);
 
   fs.writeFileSync(globalConfig, '{}');
+  assert.match(cli('uninstall'), /FSB not configured in Claude Code/);
   // The marketplace plugin (fullselfbrowsing/fsb-claude-plugin) keeps its skill under skills/fsb.
   const installPath = path.join(fixture, 'marketplace-plugin');
   for (const name of [...docs.map(doc => 'skills/fsb/' + doc), ...manifests]) {

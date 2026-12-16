@@ -184,8 +184,10 @@ for (const [english, key] of Object.entries(locale.exact)) {
 // (PR #178) added the message's hub-only `browser` field, the browser roster
 // and refusal types, and its bridge options. Both changes are additive.
 // Task accounting adds the client completion notification's bridge message.
+// Re-pinned when the hub gained safariIdentifyTimeoutMs, an optional bridge
+// option that gives Safari its own identify allowance. Also additive.
 check(
-  sha256('mcp/src/types.ts') === 'e7855e38dea917050d6ad6c69c795c61ade65736fee400db7178a67756eaed26',
+  sha256('mcp/src/types.ts') === '8c83cca630e3d5801080b6a48e0f8653f3e9dbb61c92e42c4758c42f50eadb7e',
   'mcp/src/types.ts is byte-stable'
 );
 // Rolled when AUTOPILOT_VAULT_TOOLS (autopilot's list_payment_methods and
