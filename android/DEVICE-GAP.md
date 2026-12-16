@@ -225,3 +225,24 @@ The checks to make by hand, after installing a debug APK built from this source:
 17. Install a new app from Play while the agent is paired, with the default set to Off. Bring it to the front: it is refused `app_off` without opening the Rules tab first.
 18. A Grant from the notification on a request that already expired shows "Request no longer pending" and clears the notification.
 19. A held send left unanswered for a minute writes `timeout`, and one held when the connection drops writes `cancelled`, in the exported audit log, never `declined`.
+
+On 2026-12-16, quick task 261216-9nc made the app open on the control panel's Overview whenever the phone is bound. With no pairing it opens on the pairing page, whose second button is now Control panel, so the panel and its Rules tab open without a pairing; the Bound page is gone. The Overview estimates the agent's usage on the phone, at the bridge: text at 4 characters per token, screenshots by Anthropic's resize rule for the priced model, and cost at FSB's list prices for the agent's default model, which the hub now stamps on each frame as the client name. It shows that usage for today, 7 days or 30 days, the binding's time left, and a red Kill Switch while the accessibility service runs. The foreground notification is red, reads "<state>. Kill stops the agent and turns FSB off.", has a Kill action, asks Android 12 and later to show it at once, and is posted again when the owner swipes it away. The app asks for the notification permission once, from the pairing page, and only while FSB is off in Accessibility, because that dialog is a blocked screen that would stop the agent. The version under Settings is centred. No phone or emulator was used, and `adb` was not run. The JVM tests cover the routing, the meter's arithmetic and prices, the Overview's copy, the notification's text and source, and when the permission is asked.
+
+Not checked:
+
+- Whether One UI colours the `connectedDevice` foreground notification red with `setColorized` (RESEARCH assumption A2). If it does not, the notification is plain and still says Kill.
+- Whether the swipe's delete intent reaches the bound service through `PendingIntent.getService`, and whether `startForeground` from it brings the notification back as the ongoing foreground one rather than a plain one that can be swiped again (RESEARCH assumption A1).
+- How close the estimate comes to the agent's own usage report. It counts the whole frame in both directions, text at 4 characters per token whatever the tokenizer, and a result once OkHttp queues it.
+- On Android 13 and later with the notification permission denied, the notification and its Kill action show only in the Task Manager. Volume down three times and the Kill Switch in the app still stop the agent.
+
+The checks to make by hand, after installing a debug APK built from this source:
+
+1. With the phone bound, open the app from the launcher: the brand fold plays, then the control panel's Overview shows. With no pairing it opens on the pairing page, whose row reads Accessibility settings and Control panel. Control panel opens the panel unpaired, the Rules tab included, and Back returns to the pairing page. While bound, Back from the panel leaves the app.
+2. The usage card is a 135 degree orange gradient in light mode and flat orange in dark mode, with white text. After a short agent session its tokens, requests and cost are close to the agent's own usage report for that session, and the Today, 7 days and 30 days chips change the numbers and the labels.
+3. The Kill Switch shows only while FSB is on in Accessibility. Tapping it stops the agent, removes the pairing and turns FSB off in Accessibility.
+4. The notification is red on One UI and on a Pixel (RESEARCH assumption A2), reads "Bound. Kill stops the agent and turns FSB off." while bound, and its Kill action does what the Kill Switch does.
+5. On Android 14 and later, swipe the notification away. It comes back at once, red and ongoing, as the foreground notification (RESEARCH assumption A1). After a kill, nothing comes back.
+6. The notification shows at once when FSB is turned on in Accessibility, with no delay of several seconds.
+7. On a fresh install on Android 13 or later, the first open with FSB off in Accessibility asks for the notification permission once, after the splash, and never again whatever the answer. With FSB on in Accessibility, including on a cold start before the service connects, the dialog never shows and the agent is not stopped.
+8. The version at the bottom of Settings is centred.
+9. A Claude Code session is stamped `Claude` by the hub, and the Overview's footnote prices it at Claude Opus 4.7's list price.
