@@ -1017,6 +1017,14 @@
         "todoist.list_shared_labels",
         "todoist.list_tasks"
       ]
+    },
+    {
+      "id": "fiverr-reads",
+      "enabled": true,
+      "operations": [
+        "fiverr.list_conversations",
+        "fiverr.search_gigs"
+      ]
     }
   ]
 }

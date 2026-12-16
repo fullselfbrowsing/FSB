@@ -1332,6 +1332,102 @@ test('Hacker News recipes parse the same documents and preserve page and usernam
   }
 });
 
+test('Fiverr reads retain the selected session, inbox projection and storefront pagination', async () => {
+  const { compileStorefrontReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  require('../extension/catalog/handlers/fiverr.js');
+  const origin = 'https://www.fiverr.com';
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    catalog.seedHeadHandlers();
+    const bundle = require('../extension/catalog/recipe-index.generated.js');
+    globalThis.FsbRecipeIndex = bundle;
+    const inbox = catalog.resolve('fiverr.list_conversations', origin);
+    const search = catalog.resolve('fiverr.search_gigs', origin);
+    for (const entry of [inbox, search]) {
+      const { recipe, legacyHandler } = entry;
+      assert.equal(entry.tier, 'T1b');
+      assert.ok(legacyHandler);
+      assert.deepEqual((await compileStorefrontReadCandidate(recipe.id, legacyHandler.handler)).recipe, recipe);
+      const consent = await FsbConsentGate.evaluate({ slug: recipe.id, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read');
+      assert.equal(consent.method, 'GET');
+      const args = entry === search ? { query: 'fixture' } : {};
+      const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+      assert.equal(interpretRecipe(recipe, args, opts).success, true);
+      for (const tabOrigin of ['https://fiverr.com', 'https://www.fiverr.com.example.test']) {
+        assert.equal(interpretRecipe(recipe, args, { ...opts, tabOrigin }).success, false);
+      }
+      assert.equal(interpretRecipe(recipe, args, { ...opts, trustedProvenance: 'learned' }).success, false);
+      assert.equal(interpretRecipe({ ...recipe, endpoint: '/inbox/conversations/messages' }, args, opts).success, false);
+      const denied = await replayPair(recipe, legacyHandler.handler, args, { message: 'denied fixture' }, origin, {
+        invoke, status: 403
+      });
+      assert.equal(denied.migrated.success, false);
+      assert.equal(denied.migrated.data, undefined);
+      assert.equal(denied.migrated.text, undefined);
+    }
+
+    const inboxPayload = [{
+      username: 'fixture-contact', conversationId: 'fixture-thread', unreadCount: 2, starred: true,
+      internal: 'fixture-unused'
+    }];
+    const contact = await replayPair(inbox.recipe, inbox.legacyHandler.handler, {}, inboxPayload, origin, { invoke });
+    assert.equal(contact.request.url, origin + '/inbox/contacts');
+    assert.equal(contact.request.redirect, 'manual');
+    assert.deepEqual(contact.request.headers, { accept: 'application/json', 'x-requested-with': 'XMLHttpRequest' });
+    assert.deepEqual(contact.migrated.data, { conversations: [{
+      username: 'fixture-contact', display_name: 'fixture-contact', user_id: 0, conversation_id: 'fixture-thread',
+      unread_count: 2, excerpt: '', recent_message_date: '', online: false, archived: false, starred: true
+    }] });
+    const empty = await replayPair(inbox.recipe, inbox.legacyHandler.handler, {}, [], origin, { invoke });
+    assert.deepEqual(empty.migrated.data, { conversations: [] });
+    const badInbox = await replayPair(inbox.recipe, inbox.legacyHandler.handler, {}, { error: 'fixture' }, origin, { invoke });
+    assert.equal(badInbox.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+
+    for (const page of [1, 2]) {
+      const query = 'logo & print';
+      const args = page === 1 ? { query: '  ' + query + '  ' } : { query, page };
+      const props = {
+        listings: [{ gigs: [{ gigId: page, title: 'Fixture ' + page, gig_url: '/fixture/gig' }] }],
+        rawListingData: { num_found: 2, has_more: page === 1 },
+        internal: 'fixture-unused'
+      };
+      const html = '<script id="perseus-initial-props" type="application/json">' + JSON.stringify(props) + '</script>';
+      const result = await replayPair(search.recipe, search.legacyHandler.handler, args, null, origin, {
+        invoke, body: html, headers: { 'Content-Type': 'text/html' }
+      });
+      assert.equal(result.request.url, origin + '/search/gigs?query=logo%20%26%20print&page=' + page);
+      assert.equal(result.migrated.data.page, page);
+      assert.equal(result.migrated.data.has_more, page === 1);
+      assert.equal(result.migrated.data.gigs[0].gig_id, page);
+      assert.equal(result.migrated.data.gigs[0].currency, 'USD');
+      assert.equal(result.migrated.text, undefined);
+    }
+
+    const invalidHtml = await replayPair(search.recipe, search.legacyHandler.handler, { query: 'fixture' }, null, origin, {
+      invoke, body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' }
+    });
+    assert.equal(invalidHtml.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    assert.equal(interpretRecipe(search.recipe, { query: '  ' }, {
+      trustedProvenance: 'bundled', tabOrigin: origin
+    }).success, false);
+
+    const migration = structuredClone(bundle.migration);
+    migration.cohorts.find(cohort => cohort.id === 'fiverr-reads').enabled = false;
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    for (const { recipe, legacyHandler } of [inbox, search]) {
+      const rolledBack = catalog.resolve(recipe.id, origin);
+      assert.equal(rolledBack.tier, 'T1a');
+      assert.equal(rolledBack.handler, legacyHandler.handler);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
 test('Zendesk recipes bind to the selected tenant origin and reject unrelated tab origins', async () => {
   await compiler;
   const recipe = require('../catalog/recipes/cohorts/zendesk.get_ticket.json');

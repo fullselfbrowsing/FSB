@@ -258,6 +258,11 @@
       "path": "catalog/handlers/redfin.js",
       "note": "The same-origin Stingray GET routes, query selectors, and anti-XSSI envelope are pinned to the vendored OpenTabs Redfin tool sources at 4b17021637d2cac12b8d84d21c40e765aa7b85e9 and exercised with synthetic data."
     },
+    "fiverr-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/fiverr.js",
+      "note": "OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/fiverr/src/fiverr-api.ts and tools/list-conversations.ts, tools/search-gigs.ts, and tools/schemas.ts pin the selected-session inbox GET, storefront HTML query, and response projections. The public OAuth inbox API uses a different host, path, and response envelope: https://www.fiverr.com/docs/inbox/list-conversations."
+    },
     "starbucks-storefront": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/starbucks.js",
@@ -2885,6 +2890,31 @@
       "endpoint": "/api/teams/{{team_id}}/projects",
       "source": "figma-web",
       "queryKeys": []
+    },
+    "fiverr.list_conversations": {
+      "origin": "https://www.fiverr.com",
+      "method": "GET",
+      "endpoint": "/inbox/contacts",
+      "source": "fiverr-web",
+      "queryKeys": [],
+      "accept": "application/json",
+      "responseDecoder": "storefront-get"
+    },
+    "fiverr.search_gigs": {
+      "origin": "https://www.fiverr.com",
+      "method": "GET",
+      "endpoint": "/search/gigs",
+      "source": "fiverr-web",
+      "queryKeys": [
+        "query",
+        "page"
+      ],
+      "requiredQuery": [
+        "query",
+        "page"
+      ],
+      "accept": "text/html",
+      "responseDecoder": "storefront-get"
     },
     "gcal.get_calendar": {
       "origin": "https://calendar.google.com",
