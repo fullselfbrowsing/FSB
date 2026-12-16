@@ -1025,11 +1025,13 @@ export async function compileStorefrontReadCandidate(slug, handler) {
 export async function compileHtmlReadCandidate(slug, handler) {
   try {
     const atlasProfile = slug === 'mongodb.get_current_user' && handler.origin === atlasContextOrigin;
+    const tiktokProfile = slug === 'tiktok.get_user_profile' && handler.origin === 'https://www.tiktok.com'
+      && handler.responseContract?.kind === 'tiktok-profile-html';
     const facebookMarketplace = slug === 'facebook.search_marketplace' && handler.origin === 'https://www.facebook.com';
-    const contract = atlasProfile ? { endpoint: '/', query: {} } : handler.htmlContract;
+    const contract = atlasProfile ? { endpoint: '/', query: {} } : tiktokProfile ? handler.responseContract : handler.htmlContract;
     const reviewedDocument = typeof contract?.buildPath === 'function';
     if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false || !contract
-        || (!atlasProfile && !facebookMarketplace && !reviewedDocument && !slug.startsWith('hackernews.'))) {
+        || (!atlasProfile && !tiktokProfile && !facebookMarketplace && !reviewedDocument && !slug.startsWith('hackernews.'))) {
       reject('unsupported-document-contract');
     }
     const origin = handler.origin;
@@ -1042,16 +1044,17 @@ export async function compileHtmlReadCandidate(slug, handler) {
         query: { ...contract.query },
         header: { Accept: atlasProfile ? atlasContextAccept : reviewedDocument ? contract.accept : 'text/html' }
       },
-      responseDecoder: atlasProfile ? 'mongodb-current-user' : facebookMarketplace ? 'facebook-marketplace-html' : reviewedDocument ? 'reviewed-document' : 'hackernews-html'
+      responseDecoder: atlasProfile ? 'mongodb-current-user' : tiktokProfile ? contract.kind : facebookMarketplace ? 'facebook-marketplace-html' : reviewedDocument ? 'reviewed-document' : 'hackernews-html'
     };
     const samples = reviewedDocument ? sampleReadArguments(recipe.params, { emptyAsMissing })
       : sampleHtmlReadArguments(recipe.params);
+    if (tiktokProfile) samples.push({ username: '@@/fixture.name/' });
     for (const args of samples) {
       const captured = await probeRequest(handler, args, origin);
       const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
       if (!bound.success || !captured || captured.url !== bound.spec.url || captured.origin !== origin
           || captured.method !== 'GET' || captured.authStrategy !== recipe.authStrategy
-          || captured.body != null || (atlasProfile || facebookMarketplace || reviewedDocument ? captured.extract !== '@' : captured.extract != null)
+          || captured.body != null || (atlasProfile || tiktokProfile || facebookMarketplace || reviewedDocument ? captured.extract !== '@' : captured.extract != null)
           || (captured.followRedirects === true) !== (bound.spec.followRedirects === true)
           || captured.csrfSource || captured._authNeed || captured.authSource
           || captured.query && Object.keys(captured.query).length

@@ -1286,6 +1286,13 @@
         "steam.get_user_data",
         "steam.search_store"
       ]
+    },
+    {
+      "id": "tiktok-profile-document",
+      "enabled": true,
+      "operations": [
+        "tiktok.get_user_profile"
+      ]
     }
   ]
 }

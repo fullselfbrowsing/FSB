@@ -881,7 +881,8 @@
       var yelpRead = recipe.responseDecoder === 'yelp-read';
       var pandaOlo = recipe.responseDecoder === 'pandaexpress-olo';
       var mastodonStatus = recipe.responseDecoder === 'mastodon-status';
-      var reviewedDecoder = mastodonStatus || starbucksOrchestra || yelpRead || pandaOlo
+      var tiktokProfile = recipe.responseDecoder === 'tiktok-profile-html';
+      var reviewedDecoder = tiktokProfile || mastodonStatus || starbucksOrchestra || yelpRead || pandaOlo
         || ['redfin-stingray', 'starbucks-html', 'starbucks-json', 'steam-store', 'webflow-dashboard', 'datadog-web']
           .includes(recipe.responseDecoder);
       if (reviewedDecoder) {
@@ -889,6 +890,7 @@
         var starbucksHtml = recipe.responseDecoder === 'starbucks-html';
         var steamStore = recipe.responseDecoder === 'steam-store';
         var reviewedHandlers = mastodonStatus ? global.FsbHandlerMastodon
+          : tiktokProfile ? global.FsbHandlerTiktok
           : redfin ? global.FsbHandlerRedfin
           : yelpRead ? global.FsbHandlerYelp
           : pandaOlo ? global.FsbHandlerPandaexpress
@@ -904,9 +906,12 @@
             || recipe.authStrategy !== (pandaOlo ? 'none' : 'same-origin-cookie') || !request.header
             || Object.keys(request.header).length !== (starbucksOrchestra ? 2 : 1)
             || request.header.Accept !== (yelpRead ? reviewedContract.accept
+              : tiktokProfile ? 'text/html'
               : starbucksHtml ? 'text/html,application/json'
               : steamStore ? 'application/json, text/plain, */*' : 'application/json')
             || (starbucksHtml && (Object.keys(properties).length || Object.keys(request.query || {}).length))
+            || (tiktokProfile && (recipe.sessionContext || Object.keys(request.query || {}).length
+              || Object.keys(request).some(function(key) { return key !== 'header' && key !== 'query'; })))
             || Object.keys(request).some(function(key) {
               return !['query', 'header', 'csrf', 'omitEmptyQuery', 'orchestra'].includes(key);
             })) {
@@ -1035,6 +1040,10 @@
         if (mastodonStatus) {
           value = value.trim();
           if (!/^\d+$/.test(value)) { throw new Error('invalid-mastodon-status-id'); }
+        }
+        if (tiktokProfile) {
+          value = reviewedContract.normalizeUsername(value);
+          if (!value) { throw new Error('empty-tiktok-username'); }
         }
         if (request.storageRead && /[\\/]|%[a-f0-9]{2}/i.test(value)) { throw new Error('invalid-storage-read-id'); }
         if (yelpRead && name === 'alias' && /[\\/]|%[a-f0-9]{2}/i.test(value)) {

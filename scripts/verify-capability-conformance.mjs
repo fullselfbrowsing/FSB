@@ -56,6 +56,12 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     }
     const atlasProfile = recipe.responseDecoder === 'mongodb-current-user'
       && slug === 'mongodb.get_current_user' && recipe.origin === 'https://cloud.mongodb.com';
+    const tiktokDecoder = recipe.responseDecoder === 'tiktok-profile-html';
+    const tiktokProfile = tiktokDecoder && slug === 'tiktok.get_user_profile'
+      && recipe.origin === 'https://www.tiktok.com' && recipe.endpoint === '/@{{username}}'
+      && recipe.authStrategy === 'same-origin-cookie' && !recipe.tenantFamily && !recipe.sessionContext
+      && Object.keys(recipe.request || {}).every(key => ['query', 'header'].includes(key))
+      && Object.keys(recipe.request?.query || {}).length === 0;
     const lucidHost = recipe.request?.lucidHost;
     const lucidRead = reviewedException && slug.startsWith('lucid.') && recipe.origin === 'https://lucid.app'
       && recipe.method === 'GET' && recipe.authStrategy === 'same-origin-cookie'
@@ -116,7 +122,7 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       : recipe.responseDecoder === 'lucid-role' && lucidRead && slug === 'lucid.get_document_role'
         ? 'text/html,application/json,text/plain,*/*'
       : ['facebook-marketplace-html', 'hackernews-html'].includes(recipe.responseDecoder)
-        || (yelpRead && slug !== 'yelp.autocomplete') ? 'text/html'
+        || tiktokProfile || (yelpRead && slug !== 'yelp.autocomplete') ? 'text/html'
       : recipe.responseDecoder === 'steam-store' && slug.startsWith('steam.')
         && recipe.origin === 'https://store.steampowered.com' ? 'application/json, text/plain, */*'
       : recipe.responseDecoder === 'webflow-dashboard'
@@ -159,7 +165,7 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const pinnedAirbnbRead = slug.startsWith('airbnb.') && recipe.origin === 'https://www.airbnb.com'
       && isDeepStrictEqual(recipe.request, {}) && recipe.authStrategy === 'same-origin-cookie'
       && evidence.path === 'catalog/handlers/airbnb.js' && /^\/api\/v3\/[A-Za-z][A-Za-z0-9]+\/[0-9a-f]{64}$/.test(recipe.endpoint);
-    if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
+    if ((tiktokDecoder && !tiktokProfile) || recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
       && (!reviewedException || (recipe.responseDecoder === 'retool-page' && !retoolPage)
         || (recipe.responseDecoder === 'bitbucket-code-search' && !bitbucketSearch)
         || (recipe.responseDecoder === 'storefront-get' && !storefrontRead)

@@ -40,7 +40,8 @@ function bySlug(rows, slug) {
   const observedAt = '2026-01-01T12:00:00.000Z';
   const baselineRecord = {
     operation: directRead, source: 'chrome', route: 'mcp:capabilities-invoke',
-    outcome: 'pass', tier: 'T1a', build: 'b'.repeat(64), runtimeBuild: build, observedAt
+    // The Hacker News reads below now resolve through their bundled T1b recipes.
+    outcome: 'pass', tier: 'T1b', build: 'b'.repeat(64), runtimeBuild: build, observedAt
   };
   const verification = metadata.selectReadVerification([
     baselineRecord,

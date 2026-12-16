@@ -24382,6 +24382,35 @@
     },
     {
       "schemaVersion": 3,
+      "id": "tiktok.get_user_profile",
+      "origin": "https://www.tiktok.com",
+      "endpoint": "/@{{username}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "description": "TikTok username without @"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "tiktok-profile-html"
+    },
+    {
+      "schemaVersion": 3,
       "id": "todoist.get_comment",
       "origin": "https://app.todoist.com",
       "endpoint": "/api/v1/comments/{{comment_id}}",
@@ -133677,6 +133706,13 @@
           "steam.get_popular_tags",
           "steam.get_user_data",
           "steam.search_store"
+        ]
+      },
+      {
+        "id": "tiktok-profile-document",
+        "enabled": true,
+        "operations": [
+          "tiktok.get_user_profile"
         ]
       }
     ]

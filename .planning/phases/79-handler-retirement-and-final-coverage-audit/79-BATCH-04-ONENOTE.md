@@ -1,0 +1,34 @@
+# Batch 04 OneNote review
+
+At `dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426`, the audit reports eight open OneNote baseline reads. The compiler reports `unsupported-request` for each. All eight remain on their existing T1a handlers and awaiting authorized browser verification. The review activated zero recipes.
+
+## Authorization evidence
+
+The reviewed request and response contract is [the OneNote handler at the batch base](https://github.com/fullselfbrowsing/FSB/blob/dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426/catalog/handlers/onenote.js). Each descriptor pins OpenTabs commit `4b17021637d2cac12b8d84d21c40e765aa7b85e9` and its corresponding `plugins/onenote/src/tools/` source. The vendored `onenote-api.ts` selects the first matching MSAL cache entry. The existing `findOneNoteGraphToken` runtime also picks the first eligible cached entry, with fallback searches, and `onenoteRead` passes the credential through `auth_context` to the legacy handler. Its tab and origin checks establish where the lookup runs. They do not identify the selected user's active Microsoft account and tenant or pin the token to the required delegated permission. The prior readiness review and the Graph origin gate document this specific legacy path. [Prior OneNote readiness review](../../quick/260701-2lo-make-onenote-t1-ready/260701-2lo-SUMMARY.md)
+
+Microsoft Graph resolves `/me` against the user represented by the delegated token. MSAL documents that the app decides which account is active. The reviewed OneNote sources provide no active-account and tenant binding for its selected tab, and sharing the legacy Outlook or Teams token discovery does not supply it. The batch therefore has no approved Graph transport for OneNote. The notebook-scoped routes would also need to preserve the notebook identity in the authenticated user's authorized OneNote scope. [Graph delegated access](https://learn.microsoft.com/en-us/graph/auth-v2-user) · [MSAL active accounts](https://learn.microsoft.com/en-us/entra/msal/javascript/browser/accounts) · [OneNote delegated access and scope](https://learn.microsoft.com/en-us/graph/api/resources/onenote-api-overview?view=graph-rest-1.0)
+
+## Held operations
+
+All paths below are GETs under `https://graph.microsoft.com/v1.0`. The result columns give the normalized legacy keys. The account and tenant hold applies to every row.
+
+| Slug | Legacy request and result | Required binding and reviewed evidence |
+|---|---|---|
+| `onenote.get_current_user` | `/me` with a fixed profile `$select`. Returns `user`. | The profile must be for the selected account and tenant with delegated `User.Read` or a documented equivalent. [Get user](https://learn.microsoft.com/en-us/graph/api/user-get?view=graph-rest-1.0) |
+| `onenote.get_notebook` | `/me/onenote/notebooks/{notebook_id}` with one encoded ID. Returns `notebook`. | The notebook ID must resolve in that account's delegated OneNote scope. [Get notebook](https://learn.microsoft.com/en-us/graph/api/notebook-get?view=graph-rest-1.0) |
+| `onenote.get_recent_notebooks` | `/me/onenote/notebooks/getRecentNotebooks(includePersonalNotebooks=…)`, with `include_personal` defaulting to true. Returns `notebooks`. | Recents must be for the user encoded in the delegated token, including user-owned notebooks only when the existing boolean requests them. [Get recent notebooks](https://learn.microsoft.com/en-us/graph/api/notebook-getrecentnotebooks?view=graph-rest-1.0) |
+| `onenote.get_section` | `/me/onenote/sections/{section_id}` with one encoded ID. Returns `section` and its parent notebook metadata. | Resolve the section only in the selected user's delegated notebook scope. [Get section](https://learn.microsoft.com/en-us/graph/api/onenotesection-get?view=graph-rest-1.0) |
+| `onenote.get_section_group` | `/me/onenote/sectionGroups/{section_group_id}` with one encoded ID. Returns `section_group` and its parent notebook metadata. | Resolve the section group only in the selected user's delegated notebook scope. [Get section group](https://learn.microsoft.com/en-us/graph/api/sectiongroup-get?view=graph-rest-1.0) |
+| `onenote.list_notebooks` | `/me/onenote/notebooks` with `$top` defaulting to 20 and caller-defined `$orderby` defaulting to `lastModifiedDateTime desc`. Returns `notebooks`. | The collection must belong to the selected account. Preserve the caller's sort expression only as the documented OData sort value on this collection. [List notebooks](https://learn.microsoft.com/en-us/graph/api/onenote-list-notebooks?view=graph-rest-1.0) · [OneNote OData options](https://learn.microsoft.com/en-us/graph/onenote-get-content#supported-odata-query-string-options) |
+| `onenote.list_section_groups` | `/me/onenote/sectionGroups` or `/me/onenote/notebooks/{notebook_id}/sectionGroups`, with `$top` defaulting to 20. Returns `section_groups`. | Preserve the distinction between the user-wide collection and the selected account's notebook-specific collection. [OneNote section group collections](https://learn.microsoft.com/en-us/graph/onenote-get-content#sectiongroup-collection) · [List a notebook's section groups](https://learn.microsoft.com/en-us/graph/api/notebook-list-sectiongroups?view=graph-rest-1.0) |
+| `onenote.list_sections` | `/me/onenote/sections` or `/me/onenote/notebooks/{notebook_id}/sections`, with `$top` defaulting to 20. Returns `sections`. | Preserve the distinction between the user-wide collection and the selected account's notebook-specific collection. [List sections](https://learn.microsoft.com/en-us/graph/api/onenote-list-sections?view=graph-rest-1.0) · [List a notebook's sections](https://learn.microsoft.com/en-us/graph/api/notebook-list-sections?view=graph-rest-1.0) |
+
+The legacy list arguments have no cursor or offset, and their result mapping projects only the returned collection. Microsoft Graph may supply an `@odata.nextLink`. Following it would add a request outside the current operation contract. Any future pagination change needs its own argument, response, and scope review. [Graph paging](https://learn.microsoft.com/en-us/graph/paging)
+
+## Offline verification
+
+- Node 20.20.2 ran the migration audit and the compiler for these eight slugs. The audit retained 1,166 baseline reads and 686 active recipes with fixture parity at the batch base. The eight OneNote rows retained their T1a handlers and `needs-recipe-binding` status.
+- `node tests/capability-head-handlers.test.js` passed 1,977 checks, including the OneNote request, result, error-envelope, and missing-auth fixtures.
+- `node tests/verify-origin-classification.test.js` passed 222 checks, including the legacy OneNote origin accommodation and its denial for a different tab origin.
+- `npm run build --prefix mcp` passed. With the MCP output present, `node tests/capability-fetch.test.js` passed 92 checks.
+- Recipe parity, live browser evidence, and handler retirement remain pending.

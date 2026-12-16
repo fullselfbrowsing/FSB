@@ -1694,10 +1694,12 @@ async function main(write) {
   const orchestra = starbucksOrchestraCohortCases();
   const atlasProfile = 'mongodb.get_current_user';
   const marketplace = 'facebook.search_marketplace';
+  const tiktokProfile = 'tiktok.get_user_profile';
   const htmlReads = [
     ...htmlReadCohortCases(), ...reviewedHtmlCohortCases(),
     { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] },
-    { slug: marketplace, handler: require('../catalog/handlers/facebook.js')[marketplace] }
+    { slug: marketplace, handler: require('../catalog/handlers/facebook.js')[marketplace] },
+    { slug: tiktokProfile, handler: require('../catalog/handlers/tiktok.js')[tiktokProfile] }
   ];
   const documentReads = reviewedDocumentCohortCases();
   const pinterestReads = pinterestReadCohortCases();

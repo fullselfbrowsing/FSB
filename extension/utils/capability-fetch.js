@@ -6888,6 +6888,7 @@
         : decoder.kind === 'steam-store' ? global.FsbHandlerSteam
         : decoder.kind === 'webflow-dashboard' ? global.FsbHandlerWebflow
         : decoder.kind === 'datadog-web' ? global.FsbHandlerDatadog
+        : decoder.kind === 'tiktok-profile-html' ? global.FsbHandlerTiktok
         : (starbucksOrchestra || decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;
       var candidate = candidates && Object.prototype.hasOwnProperty.call(candidates, decoder.id) && candidates[decoder.id];
       var decoderContract = candidate && candidate.responseContract;
@@ -6907,7 +6908,7 @@
           response.truncated = false;
           if (r.headers) { response.headers = r.headers; }
         }
-        if (decoder.kind === 'mastodon-status') {
+        if (decoder.kind === 'mastodon-status' || decoder.kind === 'tiktok-profile-html') {
           response.finalUrl = r.finalUrl;
           response.redirected = r.redirected;
         }
