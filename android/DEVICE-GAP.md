@@ -297,3 +297,13 @@ The checks to make by hand, after installing a debug APK built from this source:
 8. Forgot PIN and Delete vault leave a Not set up tab, with no entries and no row for the earlier vault's entries.
 9. Moving the earlier vault's entries still works from the tab, one prompt per entry and one to save.
 10. After a new fingerprint enrollment, the tab shows the new-vault panel, and Start a new vault works from it.
+
+Task 2 of the same quick task added FSB's login and card forms, the credential rows, Show, Edit and "Groups agents can use" to the tab. The forms follow FSB's saveLoginModal and saveCardModal, with an app picker first: a new login or card needs an app. Show reads one value behind one biometric and displays it for 10 seconds. Edit reads the entry behind one biometric and saves it behind another, in place, with the old copy in its history. The groups screen ticks groups in a tree with FSB's root exception and stores the unticked ones. No phone or emulator was used, and `adb` was not run. The JVM tests cover the form rules, the edit and its history, the group ticks, the index's group tree, and the sources' wiring.
+
+11. Add a login and a card with every field filled. An agent's `list_credentials` and `list_payment_methods` show their metadata only: title, username, app, group; brand, last four, holder and expiry. Never a password, number or code.
+12. Show password and Show card number each ask for one biometric and display the value for 10 seconds. It clears sooner on leaving the tab, on Lock Vault and on a screen-off, and it cannot be selected or copied.
+13. Edit asks for a biometric to open the form and another to save. The entry keeps its place in the list, and in KeePassXC after an export, with the old copy in its history.
+14. The app picker lists launcher apps with their icons, searches by name and shows 30 at a time. A no-go app left Off is missing from it. Login and card rows show the app's icon, or a letter tile for an entry with no app.
+15. Unticking a group in Groups agents can use hides its entries, and those of every group inside it, from `list_credentials` and `list_payment_methods`. Unticking "Not in a group" hides only the entries in no group. Their rows say "Hidden from agents".
+16. The group and month dropdowns, and the app picker, are black in a screenshot.
+17. On a vault saved before this task, Groups agents can use shows Load groups, which asks for one biometric and then lists the groups.
