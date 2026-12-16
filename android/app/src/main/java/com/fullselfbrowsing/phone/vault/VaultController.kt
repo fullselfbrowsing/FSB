@@ -9,6 +9,7 @@ import android.os.SystemClock
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.bridge.HandleResult
+import com.fullselfbrowsing.phone.indicator.VisualSession
 import com.fullselfbrowsing.phone.project.LiveTree
 import com.fullselfbrowsing.phone.project.VaultField
 import com.fullselfbrowsing.phone.project.WindowFilter
@@ -227,7 +228,8 @@ internal class VaultController(
             val result = if (error == null) {
                 HandleResult(true, null, mapOf("filled" to true))
             } else failure(error)
-            service.badge.finish(if (error == null) "Saved field filled" else "Vault fill stopped", error == null)
+            if (error == null) service.badge.finish(VisualSession.Result.DONE)
+            else service.badge.finish(VisualSession.Result.STOPPED, "Vault fill stopped")
             service.bridge.sendResult(fill.replyId, result, fill.generation)
         }
     }

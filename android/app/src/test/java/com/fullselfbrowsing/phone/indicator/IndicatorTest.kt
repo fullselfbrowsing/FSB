@@ -54,6 +54,35 @@ class IndicatorTest {
     }
 
     @Test
+    fun overlayFollowsTheVisualSessionAndDrawsNothingBetweenSessions() {
+        val badge = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/OverlayBadge.kt").readText()
+        // The old pill ran a Chronometer from service start and showed whenever the phone was bound.
+        assertFalse(badge.contains("Chronometer"))
+        assertFalse(badge.contains("HandsetState.bound"))
+        assertFalse(badge.contains("Ready for the next action"))
+        assertTrue(badge.contains("VisualSession"))
+        // No Stop on the pill, as on the extension's MCP pill, and taps pass through it.
+        assertFalse(badge.contains("KillSwitch.ACTION"))
+        assertFalse(badge.contains("FLAG_NOT_TOUCH_MODAL"))
+        // The glow's frame loop stops with the glow: onDraw returns before posting a frame when nothing is drawn.
+        val draw = badge.substringAfter("private class FeedbackView").substringAfter("override fun onDraw(canvas: Canvas) {")
+        assertTrue(draw.trimStart().startsWith("val current = drawn ?: return"))
+        assertTrue(draw.contains("postInvalidateOnAnimation()"))
+        val executor = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/act/ActionExecutor.kt").readText()
+        assertTrue(executor.contains("VisualCall.of(raw)"))
+        assertTrue(executor.contains("badge.clearActing(final = call?.isFinal == true)"))
+    }
+
+    @Test
+    fun anActionWithoutASidecarLeavesNoSessionBehind() {
+        val badge = OverlayBadge()
+        badge.setActing()
+        assertEquals("ff6600", badge.currentHex())
+        badge.clearActing(final = true)
+        assertEquals(FsbTokens.overlayAccent, badge.currentHex())
+    }
+
+    @Test
     fun revokeDeletesTheSharedSecretAndDoesNotGesture() {
         val dir = Files.createTempDirectory("fsb-kill").toFile()
         val session = File(dir, "fsb-device-session")

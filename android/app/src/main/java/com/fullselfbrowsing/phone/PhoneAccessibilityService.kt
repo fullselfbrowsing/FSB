@@ -34,6 +34,7 @@ import com.fullselfbrowsing.phone.capability.ReplyGrant
 import com.fullselfbrowsing.phone.indicator.AgentNotifier
 import com.fullselfbrowsing.phone.indicator.KillSwitch
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
+import com.fullselfbrowsing.phone.indicator.VisualSession
 import com.fullselfbrowsing.phone.indicator.VolumeChord
 import com.fullselfbrowsing.phone.project.Fixture
 import com.fullselfbrowsing.phone.project.LiveTree
@@ -609,9 +610,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             result.status?.let {
                 memory.finish(foregroundInfo().packageName, it)
                 when (it) {
-                    "completed" -> badge.finish("Task complete", true)
-                    "partial" -> badge.finish("Task partially completed", false)
-                    "failed" -> badge.finish("Task stopped", false)
+                    "completed" -> badge.finish(VisualSession.Result.DONE)
+                    "partial" -> badge.finish(VisualSession.Result.PARTIAL, "Task partially completed")
+                    "failed" -> badge.finish(VisualSession.Result.ERROR, "Task failed")
                 }
             }
         }
@@ -795,7 +796,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         bridge.shutDown()
         vault.disconnect()
         capabilities.disconnect()
-        badge.clearActing()
+        badge.endSession()
         badge.hide()
         KillSwitch.revoke(filesDir) { disableSelf() }
         stopForeground(STOP_FOREGROUND_REMOVE)

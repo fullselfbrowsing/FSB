@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.act
 
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
+import com.fullselfbrowsing.phone.indicator.VisualCall
 import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.safety.EffectClassifier
 import com.fullselfbrowsing.phone.safety.Effect
@@ -38,15 +39,33 @@ class ActionExecutor(
     private var watch = StuckWatch()
     private var lastTool = ""
 
+    /**
+     * Runs one action. A call that carries visual_reason and client ticks the overlay's visual
+     * session first, as the extension does once its ownership gate passes. The overlay shows the
+     * action while it runs, and a call marked is_final ends the session once the action is over.
+     */
     fun execute(
         raw: String,
         onDispatched: (ActionResult) -> Unit = {},
         whileConnected: (() -> ActionResult) -> ActionResult? = { it() },
     ): ActionResult {
+        val call = VisualCall.of(raw)
+        if (call != null) badge.tick(call)
+        try {
+            return run(raw, onDispatched, whileConnected)
+        } finally {
+            badge.clearActing(final = call?.isFinal == true)
+        }
+    }
+
+    private fun run(
+        raw: String,
+        onDispatched: (ActionResult) -> Unit,
+        whileConnected: (() -> ActionResult) -> ActionResult?,
+    ): ActionResult {
         val tool = EnvelopeCodec.field(raw, "tool") ?: ""
         val ref = EnvelopeCodec.field(raw, "ref")
         if (needsRef(tool) && refs.resolve(ref ?: "") == "refStale") {
-            badge.clearActing()
             return ActionResult(success = false, errorCode = "refStale", tool = tool)
         }
         val looked = when (tool) {
@@ -76,7 +95,6 @@ class ActionExecutor(
             ActionResult(decision.success, if (decision.success) null else decision.code, tool)
         } ?: disconnected
         if (!permission.success) {
-            badge.clearActing()
             return permission
         }
         val watchKey = tool + "|" + (EnvelopeCodec.field(raw, "url") ?: "")
@@ -86,7 +104,6 @@ class ActionExecutor(
         }
         val stuck = watch.note(tree())
         if (stuck == "force-stop" || stuck == "stuck") {
-            badge.clearActing()
             return ActionResult(success = false, errorCode = stuck, tool = tool)
         }
         badge.setActing()
@@ -95,12 +112,8 @@ class ActionExecutor(
             sink.arm(ref, coordinateValue(raw, "x"), coordinateValue(raw, "y"))
             dispatch(tool, raw).also(onDispatched)
         }
-        if (dispatched == null) {
-            badge.clearActing()
-            return disconnected
-        }
+        if (dispatched == null) return disconnected
         val after = SettledWait(tree, clock).await(before)
-        badge.clearActing()
         val report = Verifier.diff(before, after)
         logSink.append("tool=").append(tool)
         return dispatched.copy(
