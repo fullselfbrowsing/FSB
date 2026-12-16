@@ -158,14 +158,13 @@ internal fun EntryList(
             val value = found?.value
             when {
                 stop != null -> say(stop)
-                value == null -> {
-                    say(VaultCopy.GONE)
-                    reload()
-                }
+                value == null -> say(VaultCopy.GONE)
                 // The tab locked, or locked and opened again, while the value was read: it is dropped unseen.
                 ops.closed || VaultLock.generation != generation || VaultLock.state.value != LockState.Unlocked -> Unit
                 else -> shown = entry.id to value
             }
+            // A read can rebuild a stale index, so the list follows the file.
+            reload()
         }
     }
 
@@ -177,6 +176,7 @@ internal fun EntryList(
         val prompt = if (entry.kind == VaultKind.Login) VaultCopy.EDIT_LOGIN else VaultCopy.EDIT_CARD
         ops.operate(prompt, entry.title, "opened", write = false, op = VaultOps.draft(entry.id)) { found, stop ->
             val draft = found?.value
+            reload()
             when {
                 stop != null -> {
                     settle()
@@ -185,7 +185,6 @@ internal fun EntryList(
                 draft == null -> {
                     settle()
                     say(VaultCopy.GONE)
-                    reload()
                 }
                 else -> {
                     cooling = true
