@@ -431,19 +431,22 @@
     throw new Error('invalid-confluence-route');
   }
 
-  function bindRedditRead(recipe, args, authMod, opts) {
-    var origin = 'https://www.reddit.com';
+  function bindReviewedJsonRead(recipe, args, authMod, opts) {
+    var kind = recipe.responseDecoder;
+    var airtable = kind === 'airtable-json';
+    var origin = airtable ? 'https://airtable.com' : 'https://www.reddit.com';
     if (opts.tabOrigin !== origin) { return createRecipeError('RECIPE_ORIGIN_MISMATCH'); }
-    var handlers = global.FsbHandlerReddit;
+    var handlers = airtable ? global.FsbHandlerAirtable : global.FsbHandlerReddit;
     var handler = handlers && owns(handlers, recipe.id) && handlers[recipe.id];
     var contract = handler && handler.responseContract;
-    var request = recipe.request;
+    var request = recipe.request || {};
     var headers = request.header || {};
-    if (!contract || contract.kind !== 'reddit-json' || recipe.endpoint !== contract.endpoint
-        || recipe.origin !== origin || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
-        || recipe.tenantFamily || recipe.sessionContext
+    if (!contract || contract.kind !== kind || handler.sideEffectClass !== 'read'
+        || recipe.endpoint !== contract.endpoint || recipe.origin !== origin
+        || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+        || recipe.tenantFamily || recipe.sessionContext || recipe.dashboardRead || recipe.pageRead
         || Object.keys(request).length !== 1 || Object.keys(headers).length !== 1 || headers.Accept !== 'application/json') {
-      throw new Error('invalid-reddit-read-contract');
+      throw new Error('invalid-reviewed-json-read');
     }
     var bound = contract.bind(args);
     if (bound.url.length > 16384) { throw new Error('request-url-size'); }
@@ -455,7 +458,7 @@
       authStrategy: 'same-origin-cookie',
       headers: bound.headers,
       body: null,
-      reviewedDecoder: { kind: 'reddit-json', id: recipe.id, args: args }
+      reviewedDecoder: { kind: kind, id: recipe.id, args: args }
     };
     if (recipe.maxBytes !== undefined) { spec.maxBytes = recipe.maxBytes; }
     if (recipe.timeoutMs !== undefined) { spec.timeoutMs = recipe.timeoutMs; }
@@ -491,8 +494,8 @@
         return bindPinterestResource(recipe, args, authMod, opts, bindings, request);
       }
       if (request.pinterestResource) { throw new Error('missing-pinterest-response-decoder'); }
-      if (recipe.responseDecoder === 'reddit-json') {
-        return bindRedditRead(recipe, args, authMod, opts);
+      if (recipe.responseDecoder === 'airtable-json' || recipe.responseDecoder === 'reddit-json') {
+        return bindReviewedJsonRead(recipe, args, authMod, opts);
       }
       if (recipe.dashboardRead) {
         var dashboard = {

@@ -196,6 +196,13 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     if (recipe.request.csrf === 'redfin-cookie') assert.equal(current.headers['x-rf-secure'], 'fixture-csrf');
     if (recipe.request.csrf === 'retool-cookie') assert.equal(current.headers['x-xsrf-token'], 'fixture-csrf');
     const oldUrl = new URL(previous.url);
+    if (recipe.responseDecoder === 'airtable-json') {
+      const currentRequestId = new URL(current.url).searchParams.get('requestId');
+      const requestId = /^req[a-z0-9]{0,8}$/;
+      assert.match(oldUrl.searchParams.get('requestId'), requestId);
+      assert.match(currentRequestId, requestId);
+      oldUrl.search = oldUrl.search.replace(/requestId=req[a-z0-9]*$/, 'requestId=' + currentRequestId);
+    }
     if (recipe.request.publicAppView) assert.equal(oldUrl.origin, 'https://api.bsky.app');
     if (recipe.sessionContext === 'posthog-project') oldUrl.pathname = oldUrl.pathname.replace(/^\/api\/environments\//, '/api/projects/');
     if (accountLookup) oldUrl.pathname = '/api/organizations/' + posthogOrganization + '/';
@@ -226,6 +233,124 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     }
   }
 }
+
+test('packed Airtable reads keep scope headers, projections and legacy rollback', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const handlers = require('../extension/catalog/handlers/airtable.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const previousChrome = globalThis.chrome;
+  const origin = 'https://airtable.com';
+  const base_id = 'appFixture';
+  const table_id = 'tblFixture';
+  const record_id = 'recFixture';
+  const field_id = 'fldFixture';
+  const cellValues = { [field_id]: 'Fixture' };
+  const schema = {
+    tableSchemas: [{ id: table_id, name: 'Fixture table', columns: [{
+      id: field_id, name: 'Choice', type: 'select', typeOptions: { choices: { selFixture: { name: 'Blue' } } }
+    }] }]
+  };
+  const records = { tableDatas: [
+    { tableId: table_id, rows: [{ id: record_id, cellValuesByColumnId: cellValues }, { id: 'recOther' }] },
+    { tableId: 'tblOther', rows: [{ id: 'recUnreturned' }] }
+  ] };
+  const record = { id: record_id, created_time: '', cell_values_by_field_id: cellValues };
+  const activity = {
+    orderedActivityAndCommentIds: ['actFixture', 'comFixture'],
+    rowActivityInfoById: { actFixture: { groupType: 'cellUpdate', originatingUserId: 'usrFixture', diffRowHtml: '<p>Edited</p>' } },
+    rowActivityOrCommentUserObjById: { usrFixture: { name: 'Fixture user', email: 'unreturned@example.test' } },
+    commentsById: { comFixture: { userId: 'usrFixture', text: 'Comment' } }
+  };
+  const cases = [
+    ['get_base_schema', { base_id }, schema, { tables: [{
+      id: table_id, name: 'Fixture table', fields: [{ id: field_id, name: 'Choice', type: 'select', description: '' }], views: []
+    }] }],
+    ['get_field_choices', { base_id, table_id, field_id }, schema, { choices: [{ id: '', name: 'Blue', color: '' }] }],
+    ['get_record', { base_id, table_id, record_id }, records, { record }],
+    ['list_records', { base_id, table_id }, records, { records: [record, { id: 'recOther', created_time: '', cell_values_by_field_id: {} }] }],
+    ['get_record_activity', { base_id, table_id, record_id }, activity, {
+      activities: [{ id: 'actFixture', type: 'cellUpdate', user_id: 'usrFixture', user_name: 'Fixture user', timestamp: '', description: 'Edited' }],
+      comments: [{ id: 'comFixture', author_name: 'Fixture user', text: 'Comment', created_time: '' }]
+    }]
+  ];
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const http = { invoke, tabPath: '/' + base_id + '/' + table_id };
+    for (const [action, args, payload, expected] of cases) {
+      const slug = 'airtable.' + action;
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b');
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read');
+      assert.equal(consent.method, 'GET');
+      const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, { data: payload }, origin, http);
+      assert.equal(migrated.tier, 'T1b');
+      assert.deepEqual(migrated.data, expected);
+      assert.equal(request.method, 'GET');
+      assert.equal(request.redirect, 'manual');
+      assert.equal(request.credentials, 'include');
+      assert.equal(request.body, undefined);
+      assert.deepEqual(request.headers, {
+        accept: 'application/json', 'x-airtable-inter-service-client': 'webClient',
+        'x-requested-with': 'XMLHttpRequest', 'x-airtable-application-id': base_id,
+        'x-time-zone': Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+      });
+      const url = new URL(request.url);
+      const activityRead = action === 'get_record_activity';
+      assert.equal(url.pathname, activityRead
+        ? '/v0.3/row/' + record_id + '/readRowActivitiesAndComments' : '/v0.3/application/' + base_id + '/read');
+      assert.deepEqual([...url.searchParams.keys()], ['stringifiedObjectParams', 'requestId']);
+      const tableData = action === 'get_record' || action === 'list_records';
+      assert.deepEqual(JSON.parse(url.searchParams.get('stringifiedObjectParams')), activityRead ? { tableId: table_id } : {
+        includeDataForTableIds: tableData ? [table_id] : [], shouldIncludeSchemaChecksum: false,
+        mayOnlyIncludeRowAndCellDataForIncludedViews: !tableData, allowMsgpackOfResult: false
+      });
+      assert.equal((await replayPair(entry.recipe, handlers[slug], args, { error: { type: 'INVALID_PERMISSIONS' } },
+        origin, { ...http, status: 403 })).migrated.code, 'RECIPE_FORBIDDEN');
+      assert.equal((await replayPair(entry.recipe, handlers[slug], args, { data: { error: 'Fixture denied' } },
+        origin, http)).migrated.success, false);
+    }
+    const { recipe, legacyHandler } = catalog.resolve('airtable.list_records', origin);
+    const { migrated } = await replayPair(recipe, legacyHandler.handler, { base_id, table_id }, {}, origin, http);
+    assert.deepEqual(migrated.data, { records: [] });
+
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    assert.equal(interpretRecipe(recipe, { base_id, table_id }, { ...opts, tabOrigin: 'https://airtable.com.example.test' }).code,
+      'RECIPE_ORIGIN_MISMATCH');
+    for (const invalidBase of ['..', 'appOther/appFixture', 'appOther%2FappFixture', 'appFixture\r\nX-Loc: somewhere']) {
+      assert.equal(interpretRecipe(recipe, { base_id: invalidBase, table_id }, opts).success, false);
+    }
+    const activityRecipe = catalog.resolve('airtable.get_record_activity', origin).recipe;
+    assert.equal(interpretRecipe(activityRecipe, { base_id, table_id, record_id: '../recFixture' }, opts).success, false);
+    const forged = { ...recipe, request: { header: { Accept: 'application/json', 'x-airtable-application-id': 'appOther' } } };
+    assert.equal(interpretRecipe(forged, { base_id, table_id }, opts).success, false);
+    const bound = interpretRecipe(recipe, { base_id, table_id }, opts);
+    globalThis.chrome = {
+      tabs: { get: async () => ({ url: 'https://other.example.test/' }) },
+      scripting: { executeScript: async () => assert.fail('A changed tab must not receive the request') }
+    };
+    assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+
+    migration.cohorts.find(cohort => cohort.id === 'airtable-reads').enabled = false;
+    for (const [action] of cases) {
+      const slug = 'airtable.' + action;
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1a');
+      assert.equal(entry.handler, handlers[slug]);
+    }
+    assert.equal(catalog.resolve('airtable.list_workspaces', origin).tier, 'T1a');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+    if (previousChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = previousChrome;
+  }
+});
 
 test('both checked-in pilot recipes can be reproduced from the shipped handlers', async () => {
   const { compileReadCandidate } = await compiler;

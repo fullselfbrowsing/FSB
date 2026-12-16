@@ -314,6 +314,39 @@ function addDefault(params, name, value) {
   property.default = sample;
 }
 
+async function compileAirtableRead(slug, handler) {
+  const origin = 'https://airtable.com';
+  const contract = handler.responseContract;
+  if (handler.origin !== origin || !slug.startsWith('airtable.') || contract?.kind !== 'airtable-json') {
+    reject('unsupported-airtable-contract');
+  }
+  const recipe = {
+    schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET', authStrategy: 'same-origin-cookie',
+    params: structuredClone(handler.params),
+    request: { header: { Accept: 'application/json' } }, responseDecoder: contract.kind
+  };
+  const prefixes = { base_id: 'app', table_id: 'tbl', record_id: 'rec', field_id: 'fld' };
+  for (const variant of [1, 2]) {
+    const args = Object.fromEntries(Object.keys(recipe.params.properties).map(key => [key, prefixes[key] + 'Fixture' + variant]));
+    const legacy = await probeRequest(handler, args, origin);
+    const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+    if (!bound.success || !legacy || legacy.origin !== origin || legacy.method !== 'GET'
+        || legacy.authStrategy !== recipe.authStrategy || legacy.body != null || legacy.followRedirects
+        || legacy.csrfSource || legacy.authSource || legacy._authNeed || Object.keys(legacy.query || {}).length
+        || !isDeepStrictEqual(legacy.headers, bound.spec.headers)) {
+      reject('airtable-request-parity');
+    }
+    const before = new URL(legacy.url);
+    const after = new URL(bound.spec.url);
+    for (const url of [before, after]) {
+      if (!/^req[a-z0-9]{0,8}$/.test(url.searchParams.get('requestId') || '')) reject('airtable-request-id');
+      url.searchParams.delete('requestId');
+    }
+    if (before.href !== after.href) reject('airtable-request-parity');
+  }
+  return { slug, status: 'candidate', recipe };
+}
+
 async function compileConfluenceRoute(slug, handler, options) {
   const { endpoint, query, defaults = {} } = options.confluenceRoute;
   const origin = 'https://example.atlassian.net';
@@ -353,6 +386,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
   try {
     if (handler.sideEffectClass !== 'read') reject('operation-is-not-a-read');
     if (handler.executionAvailable === false) reject('handler-unavailable');
+    if (options.airtableRead) return await compileAirtableRead(slug, handler);
     if (options.confluenceRoute) return await compileConfluenceRoute(slug, handler, options);
     const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination,
       emptyAsMissing, npmPackageName, circleciProjectSlug, redditPath, omitEmptyQuery, csrf, publicAppView, repeatQuery,

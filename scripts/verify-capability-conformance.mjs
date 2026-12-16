@@ -80,6 +80,17 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
           : recipe.request?.header?.Accept !== decoderAccept)))) {
       failures.push(slug + ': read differs from the reviewed decoder');
     }
+    if (recipe.responseDecoder === 'airtable-json') {
+      const endpoint = slug === 'airtable.get_record_activity'
+        ? '/v0.3/row/{{record_id}}/readRowActivitiesAndComments' : '/v0.3/application/{{base_id}}/read';
+      if (evidence.path !== 'catalog/handlers/airtable.js' || !slug.startsWith('airtable.')
+          || recipe.origin !== 'https://airtable.com' || recipe.endpoint !== endpoint || recipe.method !== 'GET'
+          || recipe.authStrategy !== 'same-origin-cookie'
+          || !isDeepStrictEqual(contract.queryKeys, ['stringifiedObjectParams', 'requestId'])
+          || !isDeepStrictEqual(recipe.request, { header: { Accept: 'application/json' } })) {
+        failures.push(slug + ': Airtable read differs from the reviewed base and record transport');
+      }
+    }
     const tumblrRead = recipe.dashboardRead === 'tumblr';
     const dashboardEvidence = tumblrRead
       ? reviewedException && recipe.origin === 'https://www.tumblr.com' && recipe.endpoint.startsWith('/api/v2/')

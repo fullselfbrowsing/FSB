@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 3,
+  "id": "airtable.get_field_choices",
+  "origin": "https://airtable.com",
+  "endpoint": "/v0.3/application/{{base_id}}/read",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "base_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Base ID (app prefix)"
+      },
+      "table_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Table ID (tbl prefix)"
+      },
+      "field_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Field/column ID (fld prefix)"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "base_id",
+      "table_id",
+      "field_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "responseDecoder": "airtable-json"
+}

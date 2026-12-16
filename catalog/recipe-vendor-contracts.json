@@ -1,6 +1,11 @@
 {
   "schemaVersion": 1,
   "sources": {
+    "airtable-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/airtable.js",
+      "note": "Exact private GET routes and header and response contracts are reviewed against OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/airtable/src/airtable-api.ts and src/tools/{get-base-schema,get-field-choices,get-record,get-record-activity,list-records}.ts. The GET transport uses Airtable-origin HttpOnly cookies with no CSRF field, and the operation passes only its selected base ID as the application header. The public token API is separate: https://airtable.com/developers/web/api/authentication."
+    },
     "amplitude-web": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/amplitude.js",
@@ -350,6 +355,61 @@
     }
   },
   "contracts": {
+    "airtable.get_base_schema": {
+      "origin": "https://airtable.com",
+      "method": "GET",
+      "endpoint": "/v0.3/application/{{base_id}}/read",
+      "source": "airtable-web",
+      "queryKeys": [
+        "stringifiedObjectParams",
+        "requestId"
+      ],
+      "responseDecoder": "airtable-json"
+    },
+    "airtable.get_field_choices": {
+      "origin": "https://airtable.com",
+      "method": "GET",
+      "endpoint": "/v0.3/application/{{base_id}}/read",
+      "source": "airtable-web",
+      "queryKeys": [
+        "stringifiedObjectParams",
+        "requestId"
+      ],
+      "responseDecoder": "airtable-json"
+    },
+    "airtable.get_record": {
+      "origin": "https://airtable.com",
+      "method": "GET",
+      "endpoint": "/v0.3/application/{{base_id}}/read",
+      "source": "airtable-web",
+      "queryKeys": [
+        "stringifiedObjectParams",
+        "requestId"
+      ],
+      "responseDecoder": "airtable-json"
+    },
+    "airtable.get_record_activity": {
+      "origin": "https://airtable.com",
+      "method": "GET",
+      "endpoint": "/v0.3/row/{{record_id}}/readRowActivitiesAndComments",
+      "source": "airtable-web",
+      "queryKeys": [
+        "stringifiedObjectParams",
+        "requestId"
+      ],
+      "responseDecoder": "airtable-json"
+    },
+    "airtable.list_records": {
+      "origin": "https://airtable.com",
+      "method": "GET",
+      "endpoint": "/v0.3/application/{{base_id}}/read",
+      "source": "airtable-web",
+      "queryKeys": [
+        "stringifiedObjectParams",
+        "requestId"
+      ],
+      "responseDecoder": "airtable-json"
+    },
     "airbnb.get_listing_from_page": {
       "origin": "https://www.airbnb.com",
       "method": "GET",

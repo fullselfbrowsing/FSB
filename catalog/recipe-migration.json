@@ -2,6 +2,17 @@
   "schemaVersion": 1,
   "cohorts": [
     {
+      "id": "airtable-reads",
+      "enabled": true,
+      "operations": [
+        "airtable.get_base_schema",
+        "airtable.get_field_choices",
+        "airtable.get_record",
+        "airtable.get_record_activity",
+        "airtable.list_records"
+      ]
+    },
+    {
       "id": "amplitude-reads",
       "enabled": true,
       "operations": [

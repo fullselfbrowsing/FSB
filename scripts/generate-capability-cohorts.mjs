@@ -1297,6 +1297,14 @@ export function todoistCohortCases() {
   });
 }
 
+function airtableReadCohortCases() {
+  const handlers = require('../catalog/handlers/airtable.js');
+  return ['get_base_schema', 'get_field_choices', 'get_record', 'get_record_activity', 'list_records'].map(action => {
+    const slug = 'airtable.' + action;
+    return { slug, handler: handlers[slug], options: { airtableRead: true } };
+  });
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1307,7 +1315,7 @@ function writeOrCheck(slug, recipe, write) {
 async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
   const requests = [
-    ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
+    ...cohortCases(), ...airtableReadCohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
     ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases()
   ];
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases()];
