@@ -171,6 +171,7 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 | 261215-wu5 | Make the phone overlay behave like the Chrome extension | 2026-12-15 | f9e7221 | [261215-wu5-make-the-phone-overlay-behave-like-the-c](./quick/261215-wu5-make-the-phone-overlay-behave-like-the-c/) |
 | 261216-0bo | Allow regular screenshots inside the phone app, except the vault | 2026-12-16 | 9d6e103, 841aca5 | [261216-0bo-allow-regular-screenshots-inside-the-pho](./quick/261216-0bo-allow-regular-screenshots-inside-the-pho/) |
 | 261216-0kd | Make a phone on this Mac reachable from every agent: the phone listeners belong to the hub | 2026-12-16 | 9c9191b, 28a8391 | [261216-0kd-make-a-phone-on-this-mac-reachable-from-](./quick/261216-0kd-make-a-phone-on-this-mac-reachable-from-/) |
+| 261216-27v | Write a README drafted like FSB's main README | 2026-12-16 | 3fe49bb | [261216-27v-write-a-readme-in-the-style-of-fsb-s-mai](./quick/261216-27v-write-a-readme-in-the-style-of-fsb-s-mai/) |
 
 ## Deferred Items
 
