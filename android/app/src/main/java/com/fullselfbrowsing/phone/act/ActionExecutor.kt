@@ -38,6 +38,11 @@ class ActionExecutor(
     private val targetLookup: (String) -> OverlayBadge.Target? = { null },
     /** The packages that would open a web address (UrlHandlers.of on the phone); none in a JVM test. */
     private val urlHandlers: (String) -> List<String> = { emptyList() },
+    /**
+     * The app of the window a touch at a point reaches, or null when no window there can be read. The coordinate
+     * tools are checked against it, not only against the app in front (review CR-01 of quick task 261216-600).
+     */
+    private val windowPackageAt: (Int, Int) -> String? = { _, _ -> null },
 ) {
     val logSink = StringBuilder()
     private var watch = StuckWatch()
@@ -101,7 +106,8 @@ class ActionExecutor(
                     ),
                 ),
             )
-            ActionResult(decision.success, if (decision.success) null else decision.code, tool)
+            if (!decision.success) ActionResult(false, decision.code, tool)
+            else pointRefusal(tool, raw, looked) ?: ActionResult(true, null, tool)
         } ?: disconnected
         if (!permission.success) {
             return permission
@@ -227,6 +233,31 @@ class ActionExecutor(
             "close_tab" -> acted(tool, status = "went home") { sink.home() }
             else -> ActionResult(success = false, errorCode = "not-ready", tool = tool, status = "not-ready")
         }
+    }
+
+    /**
+     * A coordinate tool whose point, or a drag's start or end, lands in a window of an app that is not Auto: split
+     * screen, a pop-up window or picture in picture. It is refused with that app's code, which is noted as any
+     * refusal is, and it never stops the agent. Null when every point may be touched.
+     */
+    private fun pointRefusal(tool: String, raw: String, looked: MaskNode?): ActionResult? {
+        val (pkg, code) = points(tool, raw).firstNotNullOfOrNull { (x, y) ->
+            windowPackageAt(x, y)?.let { pkg -> AppAccess.answer(pkg)?.let { code -> pkg to code } }
+        } ?: return null
+        val effect = EffectClassifier.classify(looked?.text?.ifBlank { looked.contentDescription }, tool)
+        AppAccess.noteRefusal(pkg, tool, code, effect.name.lowercase())
+        return ActionResult(false, code, tool)
+    }
+
+    /** The screen points a coordinate tool touches: its point, or a drag's start and end. None for any other tool. */
+    private fun points(tool: String, raw: String): List<Pair<Int, Int>> = when (tool) {
+        "cdpClickAt", "cdpDoubleClickAt", "cdpClickAndHold", "cdpScrollAt" ->
+            listOf(coordinateValue(raw, "x") to coordinateValue(raw, "y"))
+        "cdpDrag", "cdpDragVariableSpeed" -> listOf(
+            coordinateValue(raw, "startX") to coordinateValue(raw, "startY"),
+            coordinateValue(raw, "endX") to coordinateValue(raw, "endY"),
+        )
+        else -> emptyList()
     }
 
     /**

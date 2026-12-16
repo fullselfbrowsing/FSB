@@ -34,6 +34,11 @@ class Perception(
     var beforeCapture: () -> Unit = {}
     var sheetVisible: () -> Boolean = { false }
     var screenGuard: (Fixture) -> String? = { null }
+    /**
+     * Why the windows on screen besides the one in front refuse a screenshot, as an access code or capture_refused,
+     * or null when the capture may go ahead with those windows painted black (review CR-01 of quick task 261216-600).
+     */
+    var windowsRefusal: () -> String? = { null }
 
     fun handle(raw: String): PerceptionResult {
         val type = EnvelopeCodec.field(raw, "type") ?: ""
@@ -111,6 +116,7 @@ class Perception(
         if (secure || passwordVisible || AppAccess.answer(packageName) != null) {
             return PerceptionResult(success = false, errorCode = "capture_refused", text = "")
         }
+        windowsRefusal()?.let { return PerceptionResult(success = false, errorCode = it, text = "") }
         val explicit = raw.contains("mcp:capture-screenshot") || raw.contains("capture_screenshot")
         if (!ScreenshotPolicy.shouldCapture(interactive = 0, expectedAbsent = false, unchanged = false, explicit = explicit)) {
             return PerceptionResult(success = false, errorCode = "capture_refused", text = "")

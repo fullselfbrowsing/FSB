@@ -2,12 +2,17 @@ package com.fullselfbrowsing.phone.act
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Base64
 import android.view.Display
 import androidx.core.graphics.scale
+import com.fullselfbrowsing.phone.project.CaptureMask
+import com.fullselfbrowsing.phone.project.ShownWindows
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
@@ -21,10 +26,17 @@ object ScreenshotGrab {
     /**
      * The agent's capture. It waits out the system's screenshot interval, so a recorded still never costs it one.
      * With [quietly], the request runs on the main thread with FSB's overlay cleared, the way the extension hides
-     * its overlays unless the agent asks for them.
+     * its overlays unless the agent asks for them. [mask] is read before the request and again once the picture is
+     * back: every window either read names is painted black before the picture is encoded, and a refusal from either
+     * read means no picture.
      */
-    fun grab(service: AccessibilityService, quietly: (((resume: () -> Unit) -> Unit) -> Unit)? = null): String? {
+    fun grab(
+        service: AccessibilityService,
+        quietly: (((resume: () -> Unit) -> Unit) -> Unit)? = null,
+        mask: () -> CaptureMask = { CaptureMask.NONE },
+    ): String? {
         if (Looper.myLooper() == Looper.getMainLooper()) return null
+        val before = mask() as? CaptureMask.Paint ?: return null
         var shot = Shot.NONE
         for (attempt in 0 until 3) {
             gate.acquire()
@@ -45,7 +57,7 @@ object ScreenshotGrab {
             if (!shot.tooSoon) break
             if (attempt == 1) gate.widen()
         }
-        val bitmap = shot.bitmap ?: return null
+        val bitmap = masked(shot, before, mask()) ?: return null
         val stream = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.JPEG, 70, stream)
         bitmap.recycle()
@@ -55,14 +67,17 @@ object ScreenshotGrab {
     /**
      * The session recorder's capture. It gives way to the agent: inside the system's interval it takes nothing.
      * [quietly] runs the request on the main thread with the live overlay cleared. [taken] is called as soon as
-     * the screen has been read, before the picture is encoded.
+     * the screen has been read, before the picture is encoded. [mask] is read as for [grab]; a refusal fails the still.
      */
     internal fun still(
         service: AccessibilityService,
         quietly: ((resume: () -> Unit) -> Unit) -> Unit,
         taken: () -> Unit = {},
+        mask: () -> CaptureMask = { CaptureMask.NONE },
     ): StillResult {
-        if (Looper.myLooper() == Looper.getMainLooper() || !gate.tryAcquire()) return StillResult.Skipped
+        if (Looper.myLooper() == Looper.getMainLooper()) return StillResult.Skipped
+        val before = mask() as? CaptureMask.Paint ?: return StillResult.Failed
+        if (!gate.tryAcquire()) return StillResult.Skipped
         val pending = Pending()
         quietly { resume ->
             gate.stamp()
@@ -77,11 +92,37 @@ object ScreenshotGrab {
             gate.widen()
             return StillResult.Skipped
         }
-        val bitmap = shot.bitmap ?: return StillResult.Failed
+        val bitmap = masked(shot, before, mask()) ?: return StillResult.Failed
         val stream = ByteArrayOutputStream()
         val encoded = bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, STILL_QUALITY, stream)
         bitmap.recycle()
         return if (encoded) StillResult.Shot(stream.toByteArray(), shot.width, shot.height) else StillResult.Failed
+    }
+
+    /**
+     * The picture with every window [before] and [after] name painted black, or null, with the picture recycled, when
+     * [after] refuses or the rectangles cannot be placed on it. Review CR-01 of quick task 261216-600.
+     */
+    private fun masked(shot: Shot, before: CaptureMask.Paint, after: CaptureMask): Bitmap? {
+        val bitmap = shot.bitmap ?: return null
+        val rects = (after as? CaptureMask.Paint)?.let { painted ->
+            ShownWindows.pixels((before + painted).rects, shot.width, shot.height, bitmap.width, bitmap.height)
+        }
+        if (rects == null) {
+            bitmap.recycle()
+            return null
+        }
+        if (rects.isEmpty()) return bitmap
+        val target = if (bitmap.isMutable) bitmap else bitmap.copy(Bitmap.Config.ARGB_8888, true)
+        if (target !== bitmap) bitmap.recycle()
+        if (target == null) return null
+        val canvas = Canvas(target)
+        val black = Paint().apply {
+            color = Color.BLACK
+            style = Paint.Style.FILL
+        }
+        rects.forEach { canvas.drawRect(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat(), black) }
+        return target
     }
 
     private fun send(service: AccessibilityService, executor: Executor, deliver: (Shot) -> Unit) {

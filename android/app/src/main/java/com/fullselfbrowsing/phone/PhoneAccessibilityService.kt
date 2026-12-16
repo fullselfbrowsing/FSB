@@ -44,9 +44,13 @@ import com.fullselfbrowsing.phone.indicator.OverlayBadge
 import com.fullselfbrowsing.phone.indicator.RequestNotifier
 import com.fullselfbrowsing.phone.indicator.VisualSession
 import com.fullselfbrowsing.phone.indicator.VolumeChord
+import com.fullselfbrowsing.phone.project.Bounds
+import com.fullselfbrowsing.phone.project.CaptureMask
 import com.fullselfbrowsing.phone.project.Fixture
 import com.fullselfbrowsing.phone.project.LiveTree
 import com.fullselfbrowsing.phone.project.Projector
+import com.fullselfbrowsing.phone.project.ShownWindow
+import com.fullselfbrowsing.phone.project.ShownWindows
 import com.fullselfbrowsing.phone.project.UiNode
 import com.fullselfbrowsing.phone.project.WindowMapper
 import com.fullselfbrowsing.phone.record.PackageGuides
@@ -114,7 +118,9 @@ class PhoneAccessibilityService : AccessibilityService() {
         val handler = Handler(stillThread.looper)
         SessionRecording(
             store = recordings,
-            capture = { taken -> ScreenshotGrab.still(this, { request -> mainExecutor.execute { badge.quietly(request) } }, taken) },
+            capture = { taken ->
+                ScreenshotGrab.still(this, { request -> mainExecutor.execute { badge.quietly(request) } }, taken, ::captureMask)
+            },
             refusal = ::stillRefusal,
             display = { resources.displayMetrics.let { DisplayInfo(it.widthPixels, it.heightPixels, it.density) } },
             worker = object : StillWorker {
@@ -288,6 +294,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             clock = RealSettle(),
             targetLookup = { ref -> liveTree.highlight(ref)?.let { (bounds, editable) -> OverlayBadge.Target(bounds, editable) } },
             urlHandlers = { UrlHandlers.of(packageManager, it) },
+            windowPackageAt = { x, y -> ShownWindows.at(shownWindows(), x, y)?.pkg },
         )
     }
 
@@ -323,6 +330,9 @@ class PhoneAccessibilityService : AccessibilityService() {
         platformSink.surfaceProtected = {
             supervisor.selfDisabled || deviceUiVisible()
         }
+        platformSink.pointRefused = { x, y ->
+            ShownWindows.at(shownWindows(), x, y)?.pkg?.let(AppAccess::answer) != null
+        }
         perception.screenGuard = { fixture -> screenRefusal(fixture.nodes) }
         platformSink.feedback = { bounds, x, y, tapped ->
             // The highlight follows the action (setActing); a tap adds the phone's ripple.
@@ -344,12 +354,13 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (deviceUiVisible() || vault.containsFilledSecrets) null else {
                 // The extension hides its overlays unless include_fsb_overlays is set, so the phone does too.
                 val quiet: ((resume: () -> Unit) -> Unit) -> Unit = { request -> mainExecutor.execute { badge.quietly(request) } }
-                ScreenshotGrab.grab(this, if (overlays) null else quiet).takeUnless {
+                ScreenshotGrab.grab(this, if (overlays) null else quiet, ::captureMask).takeUnless {
                     deviceUiVisible() || vault.containsFilledSecrets || screenRefusal(readWindows()) != null
                 }
             }
         }
         perception.sheetVisible = { gateVisible || deviceUiVisible() }
+        perception.windowsRefusal = { (captureMask() as? CaptureMask.Refuse)?.code }
         perception.beforeCapture = {
             val info = foregroundInfo()
             perception.packageName = info.packageName
@@ -787,7 +798,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (pauseLatch.paused) return RecordingTimeline.PAUSED
         val pkg = foregroundInfo().packageName
         return when {
-            AppAccess.answer(pkg) != null -> RecordingTimeline.BLOCKED_APP
+            AppAccess.answer(pkg) != null || captureMask() is CaptureMask.Refuse -> RecordingTimeline.BLOCKED_APP
             pkg == packageName || gateVisible || deviceUiVisible() || capabilities.busy || approvedAction != null ||
                 ConfirmationActivity.isShowing() -> RecordingTimeline.FSB
             vault.containsFilledSecrets || liveTree.hasSecret() -> RecordingTimeline.SECRET
@@ -877,6 +888,58 @@ class PhoneAccessibilityService : AccessibilityService() {
                 windowCount = appWindows().size,
             ),
         )
+    }
+
+    /**
+     * Every window on screen, as the snapshot projector reads them, with its app and its bounds. With [overview], an
+     * application window also says whether it is the home app showing Recents, whose cards are other apps' pictures.
+     */
+    private fun shownWindows(overview: Boolean = false): List<ShownWindow> {
+        val windows = getWindows() ?: return emptyList()
+        return try {
+            windows.map { window ->
+                val root = window.root
+                val pkg = root?.packageName?.toString()?.takeIf { it.isNotEmpty() }
+                val recents = try {
+                    overview && pkg != null && window.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
+                        showsOverview(root, pkg)
+                } finally {
+                    root?.recycle()
+                }
+                val bounds = runCatching { android.graphics.Rect().also(window::getBoundsInScreen) }.getOrNull()
+                ShownWindow(pkg, window.type, window.layer, bounds?.let { Bounds(it.left, it.top, it.right, it.bottom) }, recents)
+            }
+        } finally {
+            windows.forEach { it.recycle() }
+        }
+    }
+
+    /** Launcher3's Recents panel, which the Pixel launcher and One UI Home both show, visible in this window. */
+    private fun showsOverview(root: android.view.accessibility.AccessibilityNodeInfo, pkg: String): Boolean {
+        val found = runCatching { root.findAccessibilityNodeInfosByViewId("$pkg:id/overview_panel") }.getOrNull().orEmpty()
+        return try {
+            found.any { it.isVisibleToUser }
+        } finally {
+            found.forEach { it.recycle() }
+        }
+    }
+
+    /**
+     * What a screenshot or a still must paint black, or why it may not be taken: every window on screen is checked,
+     * not only the one in front (review CR-01). A window whose tree is not there yet, right after a launch, is waited
+     * for briefly off the main thread, as [settledForeground] does.
+     */
+    private fun captureMask(): CaptureMask {
+        var mask = ShownWindows.mask(shownWindows(overview = true), AppAccess::answer)
+        var tries = 0
+        while (mask == CaptureMask.Refuse(ShownWindows.UNREADABLE) && tries < ROOTLESS_RETRIES &&
+            Looper.myLooper() != Looper.getMainLooper()
+        ) {
+            SystemClock.sleep(ROOTLESS_WAIT_MS)
+            mask = ShownWindows.mask(shownWindows(overview = true), AppAccess::answer)
+            tries += 1
+        }
+        return mask
     }
 
     private fun packageForWindow(id: Int): String? {

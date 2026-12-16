@@ -37,6 +37,12 @@ class PlatformGestureSink(
      */
     var inputStart: (android.graphics.Rect?) -> Unit = {}
     var inputDone: () -> Unit = {}
+    /**
+     * True when a touch starting at this point would reach a window of an app that is not Auto. No tap or stroke
+     * starts there, whatever asked for it: a ref's fallback tap or a swipe through the middle of the screen
+     * included (review CR-01 of quick task 261216-600).
+     */
+    var pointRefused: (Int, Int) -> Boolean = { _, _ -> false }
     private val held = java.util.concurrent.ConcurrentHashMap.newKeySet<Runnable>()
     private var armedRef: String? = null
     private var armedX = 0
@@ -584,7 +590,7 @@ class PlatformGestureSink(
     }
 
     private fun dispatchTap(x: Int, y: Int, durationMs: Long): Boolean {
-        if (durationMs <= 0 || durationMs > 60_000L) return false
+        if (durationMs <= 0 || durationMs > 60_000L || pointRefused(x, y)) return false
         val path = Path()
         path.moveTo(x.toFloat(), y.toFloat())
         val stroke = strokeOf(path, 0, durationMs) ?: return false
@@ -594,6 +600,7 @@ class PlatformGestureSink(
     }
 
     private fun dispatchDoubleTap(x: Int, y: Int): Boolean {
+        if (pointRefused(x, y)) return false
         val path = Path()
         path.moveTo(x.toFloat(), y.toFloat())
         val first = strokeOf(path, 0, TAP_MS) ?: return false
@@ -611,7 +618,8 @@ class PlatformGestureSink(
      * read it as a tap on whatever is under it.
      */
     private fun dragPath(path: DragPath, moveMs: Long): Boolean {
-        if (!path.travels(minTravel())) return false
+        // The window under the start takes every touch of the stroke.
+        if (!path.travels(minTravel()) || pointRefused(path.fromX, path.fromY)) return false
         val line = Path()
         line.moveTo(path.fromX.toFloat(), path.fromY.toFloat())
         line.lineTo(path.toX.toFloat(), path.toY.toFloat())

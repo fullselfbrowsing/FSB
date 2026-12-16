@@ -44,6 +44,16 @@ class AppAccessActionsTest {
             }
         },
         urlHandlers = { handlers },
+        // Split screen: the Auto app on top, an Off app below a divider at 1200, and an Ask app's
+        // picture-in-picture window at the bottom right.
+        windowPackageAt = { x, y ->
+            when {
+                x >= 700 && y >= 2000 -> "com.example.ask"
+                y < 1180 -> "com.example.mail"
+                y >= 1200 -> "com.example.off"
+                else -> null
+            }
+        },
     )
 
     @Before
@@ -125,6 +135,39 @@ class AppAccessActionsTest {
     }
 
     @Test
+    fun aTouchInAWindowThatIsNotAutoIsRefusedWithItsCode() {
+        // Review CR-01: the app in front is Auto, and the point is in another app's window.
+        assertEquals("app_off", run("cdpClickAt", """{"x":500,"y":1500}""").errorCode)
+        assertEquals("app_off", run("cdpDoubleClickAt", """{"x":500,"y":1500}""").errorCode)
+        assertEquals("app_off", run("cdpClickAndHold", """{"x":500,"y":1500}""").errorCode)
+        assertEquals("app_off", run("cdpScrollAt", """{"x":500,"y":1500,"deltaY":300}""").errorCode)
+        assertEquals("app_ask", run("cdpClickAt", """{"x":800,"y":2100}""").errorCode)
+        assertEquals(0, sink.strokes)
+        assertEquals(listOf("com.example.ask"), asked)
+        assertFalse(supervisor.selfDisabled)
+        // In the app in front, and in the gap at the divider, the touch goes ahead.
+        assertTrue(run("cdpClickAt", """{"x":500,"y":600}""").success)
+        assertTrue(run("cdpClickAt", """{"x":500,"y":1190}""").success)
+        assertEquals(2, sink.strokes)
+    }
+
+    @Test
+    fun aDragIsCheckedAtItsStartAndItsEnd() {
+        assertEquals("app_off", run("cdpDrag", """{"startX":500,"startY":600,"endX":500,"endY":1500}""").errorCode)
+        assertEquals("app_ask", run("cdpDragVariableSpeed", """{"startX":800,"startY":2100,"endX":500,"endY":600,"steps":5}""").errorCode)
+        assertEquals(0, sink.drags)
+        assertTrue(run("cdpDrag", """{"startX":500,"startY":600,"endX":500,"endY":900}""").success)
+        assertEquals(1, sink.drags)
+    }
+
+    @Test
+    fun aRefTapIsNotHitTestedByTheExecutor() {
+        // A ref names a node in the filtered tree; the sink's own backstop checks where its fallback tap lands.
+        refs.assign(UiNode(windowId = 1, resourceId = "a", className = "android.widget.Button", text = "A"))
+        assertTrue(run("click", """{"ref":"e1","x":500,"y":1500}""").success)
+    }
+
+    @Test
     fun theDefaultHandlerAloneOpensAnAddressUnlessTheSystemWouldAsk() {
         val a = "com.example.browser"
         val b = "com.example.other"
@@ -144,6 +187,8 @@ class AccessSink : GestureSink {
     var urls = 0
     var homes = 0
     var backs = 0
+    var strokes = 0
+    var drags = 0
 
     override fun click() = Unit
     override fun longClick() = Unit
@@ -159,6 +204,26 @@ class AccessSink : GestureSink {
 
     override fun globalBack() {
         backs += 1
+    }
+
+    override fun stroke(x: Int, y: Int, durationMs: Long) {
+        strokes += 1
+    }
+
+    override fun doubleTapAt(x: Int, y: Int) {
+        strokes += 1
+    }
+
+    override fun scrollAt(x: Int, y: Int, deltaX: Int, deltaY: Int) {
+        strokes += 1
+    }
+
+    override fun drag(startX: Int, startY: Int, endX: Int, endY: Int) {
+        drags += 1
+    }
+
+    override fun continueStroke(steps: Int) {
+        drags += 1
     }
 
     override fun home() {

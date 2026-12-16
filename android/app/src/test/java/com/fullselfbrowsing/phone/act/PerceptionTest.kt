@@ -67,6 +67,25 @@ class PerceptionTest {
     }
 
     @Test
+    fun aWindowBesideTheAppInFrontThatCannotBePaintedOutRefusesWithItsCode() {
+        // Review CR-01 of quick task 261216-600: the app in front is Auto, and another window is not.
+        val perception = perception()
+        var grabbed = 0
+        perception.captureSink = {
+            grabbed += 1
+            "jpeg"
+        }
+        perception.windowsRefusal = { "app_off" }
+        val refused = perception.handle(frame("mcp:capture-screenshot", "capture_screenshot", "{}"))
+        assertEquals("app_off", refused.errorCode)
+        assertFalse(refused.success)
+        assertEquals(0, grabbed)
+        perception.windowsRefusal = { null }
+        assertTrue(perception.handle(frame("mcp:capture-screenshot", "capture_screenshot", "{}")).success)
+        assertEquals(1, grabbed)
+    }
+
+    @Test
     fun theAgentsScreenshotHidesTheOverlayUnlessAskedToKeepIt() {
         // Review WR-15 of quick task 261216-0s3: the flag reaches the capture, as the extension reads it.
         val perception = perception()
