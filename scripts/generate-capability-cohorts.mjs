@@ -509,14 +509,24 @@ const groups = {
   },
   gitlab: {
     get_file_content: objectWith(object, ['file_path', 'content'], { file_path: 'docs/README.md', content: 'Zml4dHVyZQ==' }),
+    get_issue: { predicate: object + ' && (contains(keys(@), \'id\') || contains(keys(@), \'iid\'))', payloads: [objectFixture] },
     get_merge_request: { predicate: object + ' && (contains(keys(@), \'id\') || contains(keys(@), \'iid\'))', payloads: [objectFixture] },
+    get_merge_request_diff: {
+      predicate: object + ' && ' + knownKeys(['changes']),
+      payloads: [
+        { iid: 7, changes: [{ old_path: 'docs/a.md', new_path: 'docs/b.md', diff: '@@ -1 +1 @@', renamed_file: true }], overflow: false },
+        { changes: [] }
+      ]
+    },
     get_project: { predicate: object + ' && (contains(keys(@), \'id\') || contains(keys(@), \'iid\'))', payloads: [objectFixture] },
     list_branches: list,
     list_commits: list,
     list_issues: list,
+    list_merge_requests: list,
     list_notes: list,
     list_pipeline_jobs: list,
     list_pipelines: list,
+    list_projects: { ...list, alternateBooleans: true },
     search_projects: list
   },
   jira: {
@@ -792,6 +802,7 @@ export function cohortCases() {
           publicAppView: app === 'bsky' ? true : undefined,
           repeatQuery: contract.repeatQuery,
           sampleStringArrays: !!contract.repeatQuery,
+          alternateBooleans: contract.alternateBooleans,
           omitEmptyQuery: contract.omitEmptyQuery,
           extract: contract.extract,
           pagination: contract.pagination,

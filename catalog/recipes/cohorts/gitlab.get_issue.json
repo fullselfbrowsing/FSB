@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 3,
+  "id": "gitlab.get_issue",
+  "origin": "https://gitlab.com",
+  "endpoint": "/api/v4/projects/{{project}}/issues/{{issue_iid}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string",
+        "minLength": 1
+      },
+      "issue_iid": {
+        "type": [
+          "integer",
+          "string"
+        ]
+      }
+    },
+    "required": [
+      "project",
+      "issue_iid"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'id') || contains(keys(@), 'iid'))) || `null`"
+}

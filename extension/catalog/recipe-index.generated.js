@@ -7333,6 +7333,77 @@
     },
     {
       "schemaVersion": 3,
+      "id": "gitlab.get_issue",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}/issues/{{issue_iid}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "issue_iid": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "project",
+          "issue_iid"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'id') || contains(keys(@), 'iid'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gitlab.get_merge_request_diff",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}/merge_requests/{{merge_request_iid}}/changes",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "merge_request_iid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project",
+          "merge_request_iid"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'changes'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "gitlab.get_merge_request",
       "origin": "https://gitlab.com",
       "endpoint": "/api/v4/projects/{{project}}/merge_requests/{{merge_request_iid}}",
@@ -7579,6 +7650,97 @@
     },
     {
       "schemaVersion": 3,
+      "id": "gitlab.list_merge_requests",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}/merge_requests",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "opened",
+              "closed",
+              "locked",
+              "merged",
+              "all"
+            ]
+          },
+          "labels": {
+            "type": "string"
+          },
+          "author_username": {
+            "type": "string"
+          },
+          "assignee_id": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "source_branch": {
+            "type": "string"
+          },
+          "target_branch": {
+            "type": "string"
+          },
+          "search": {
+            "type": "string"
+          },
+          "order_by": {
+            "type": "string"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "state": "{{state?}}",
+          "labels": "{{labels?}}",
+          "author_username": "{{author_username?}}",
+          "assignee_id": "{{assignee_id?}}",
+          "source_branch": "{{source_branch?}}",
+          "target_branch": "{{target_branch?}}",
+          "search": "{{search?}}",
+          "order_by": "{{order_by?}}",
+          "sort": "{{sort?}}",
+          "per_page": "{{per_page?}}",
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "gitlab.list_notes",
       "origin": "https://gitlab.com",
       "endpoint": "/api/v4/projects/{{project}}/{{noteable_type}}/{{noteable_iid}}/notes",
@@ -7768,6 +7930,81 @@
           "status": "{{status?}}",
           "ref": "{{ref?}}",
           "source": "{{source?}}",
+          "order_by": "{{order_by?}}",
+          "sort": "{{sort?}}",
+          "per_page": "{{per_page?}}",
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gitlab.list_projects",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "membership": {
+            "type": "boolean"
+          },
+          "owned": {
+            "type": "boolean"
+          },
+          "search": {
+            "type": "string"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "internal",
+              "private"
+            ]
+          },
+          "order_by": {
+            "type": "string",
+            "enum": [
+              "id",
+              "name",
+              "path",
+              "created_at",
+              "updated_at",
+              "last_activity_at"
+            ]
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "membership": "{{membership?}}",
+          "owned": "{{owned?}}",
+          "search": "{{search?}}",
+          "visibility": "{{visibility?}}",
           "order_by": "{{order_by?}}",
           "sort": "{{sort?}}",
           "per_page": "{{per_page?}}",
@@ -128316,14 +128553,18 @@
         "enabled": true,
         "operations": [
           "gitlab.get_file_content",
+          "gitlab.get_issue",
           "gitlab.get_merge_request",
+          "gitlab.get_merge_request_diff",
           "gitlab.get_project",
           "gitlab.list_branches",
           "gitlab.list_commits",
           "gitlab.list_issues",
+          "gitlab.list_merge_requests",
           "gitlab.list_notes",
           "gitlab.list_pipeline_jobs",
           "gitlab.list_pipelines",
+          "gitlab.list_projects",
           "gitlab.search_projects"
         ]
       },

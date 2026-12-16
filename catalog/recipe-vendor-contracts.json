@@ -3347,6 +3347,16 @@
         "ref"
       ]
     },
+    "gitlab.get_issue": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}/issues/{{issue_iid}}",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects/{id}/issues/{issue_iid}"
+      ],
+      "queryKeys": []
+    },
     "gitlab.get_merge_request": {
       "origin": "https://gitlab.com",
       "method": "GET",
@@ -3360,6 +3370,19 @@
         "include_rebase_in_progress",
         "render_html"
       ]
+    },
+    "gitlab.get_merge_request_diff": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}/merge_requests/{{merge_request_iid}}/changes",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects/{id}/merge_requests/{merge_request_iid}/changes"
+      ],
+      "queryKeys": [
+        "unidiff"
+      ],
+      "note": "GitLab deprecated this route in 15.7 and schedules its removal for API v5. The pinned specification and the merge requests API reference still document it with the changes array the handler checks. The /diffs replacement returns a paginated array with a different contract. https://docs.gitlab.com/api/merge_requests/#retrieve-merge-request-changes"
     },
     "gitlab.get_project": {
       "origin": "https://gitlab.com",
@@ -3474,6 +3497,67 @@
         "with_labels_details"
       ]
     },
+    "gitlab.list_merge_requests": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}/merge_requests",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects/{id}/merge_requests"
+      ],
+      "queryKeys": [
+        "approved_by_ids",
+        "approved_by_usernames",
+        "approver_ids",
+        "assignee_id",
+        "assignee_username",
+        "author_id",
+        "author_username",
+        "created_after",
+        "created_before",
+        "deployed_after",
+        "deployed_before",
+        "draft",
+        "environment",
+        "iids",
+        "in",
+        "labels",
+        "merge_user_id",
+        "merge_user_username",
+        "merged_after",
+        "merged_before",
+        "milestone",
+        "my_reaction_emoji",
+        "not",
+        "not[assignee_id]",
+        "not[assignee_username]",
+        "not[author_id]",
+        "not[author_username]",
+        "not[labels]",
+        "not[milestone]",
+        "not[my_reaction_emoji]",
+        "not[reviewer_id]",
+        "not[reviewer_username]",
+        "order_by",
+        "page",
+        "per_page",
+        "reviewer_id",
+        "reviewer_username",
+        "scope",
+        "search",
+        "sort",
+        "source_branch",
+        "source_project_id",
+        "state",
+        "target_branch",
+        "updated_after",
+        "updated_before",
+        "view",
+        "wip",
+        "with_labels_details",
+        "with_merge_status_recheck"
+      ]
+    },
     "gitlab.list_notes": {
       "origin": "https://gitlab.com",
       "method": "GET",
@@ -3539,6 +3623,52 @@
         "updated_before",
         "username",
         "yaml_errors"
+      ]
+    },
+    "gitlab.list_projects": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects"
+      ],
+      "queryKeys": [
+        "active",
+        "archived",
+        "custom_attributes",
+        "id_after",
+        "id_before",
+        "imported",
+        "include_hidden",
+        "include_pending_delete",
+        "last_activity_after",
+        "last_activity_before",
+        "marked_for_deletion_on",
+        "membership",
+        "min_access_level",
+        "order_by",
+        "owned",
+        "page",
+        "per_page",
+        "repository_checksum_failed",
+        "repository_storage",
+        "search",
+        "search_namespaces",
+        "simple",
+        "sort",
+        "starred",
+        "statistics",
+        "topic",
+        "topic_id",
+        "updated_after",
+        "updated_before",
+        "visibility",
+        "wiki_checksum_failed",
+        "with_custom_attributes",
+        "with_issues_enabled",
+        "with_merge_requests_enabled",
+        "with_programming_language"
       ]
     },
     "gitlab.search_projects": {

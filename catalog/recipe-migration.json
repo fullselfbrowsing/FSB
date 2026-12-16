@@ -78,14 +78,18 @@
       "enabled": true,
       "operations": [
         "gitlab.get_file_content",
+        "gitlab.get_issue",
         "gitlab.get_merge_request",
+        "gitlab.get_merge_request_diff",
         "gitlab.get_project",
         "gitlab.list_branches",
         "gitlab.list_commits",
         "gitlab.list_issues",
+        "gitlab.list_merge_requests",
         "gitlab.list_notes",
         "gitlab.list_pipeline_jobs",
         "gitlab.list_pipelines",
+        "gitlab.list_projects",
         "gitlab.search_projects"
       ]
     },

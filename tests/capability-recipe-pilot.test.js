@@ -2652,3 +2652,260 @@ test('packaged Carta reads keep the dashboard request, handler projection and ro
     else globalThis.FsbRecipeIndex = previous;
   }
 });
+
+const gitlabOrigin = 'https://gitlab.com';
+const gitlabProjects = gitlabOrigin + '/api/v4/projects';
+const gitlabIssue = { id: 101, iid: 42, title: 'Fixture issue', description: null, labels: [] };
+const gitlabDiff = {
+  id: 501, iid: 7, overflow: false,
+  changes: [{ old_path: 'docs/a.md', new_path: 'docs/b.md', diff: '@@ -1 +1 @@\n-a\n+b', renamed_file: true }, { new_path: 'docs/c.md' }]
+};
+const gitlabMergeRequests = [{ id: 501, iid: 7, title: 'Fixture merge request', assignee: null }, { id: 502, iid: 8 }];
+const gitlabProjectList = [{ id: 11, path_with_namespace: 'group/sub/project', description: null }];
+
+async function withGitlabTab(response, run, tabOrigin = gitlabOrigin) {
+  const tabUrl = tabOrigin + '/group/sub/project';
+  const requests = [];
+  const saved = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location };
+  globalThis.location = { origin: tabOrigin, href: tabUrl };
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url, method: init.method, headers: init.headers, credentials: init.credentials, redirect: init.redirect });
+    const reply = new Response(response.body ?? JSON.stringify(response.payload), {
+      status: response.status, headers: { 'Content-Type': 'application/json', ...response.headers }
+    });
+    Object.defineProperty(reply, 'url', { value: new URL(url).href });
+    return reply;
+  };
+  globalThis.chrome = {
+    tabs: { get: async id => ({ id, url: tabUrl }) },
+    scripting: { executeScript: async ({ func, args }) => [{ result: await func(...args) }] }
+  };
+  try {
+    return { out: await run({ origin: tabOrigin, tabId: 7, url: tabUrl }), requests };
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+}
+
+test('packaged GitLab reads keep encoded project paths, string IDs, filters and page numbers', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  require('../catalog/handlers/gitlab.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const mergeRequestFilters = {
+    project: 'group/project', state: 'merged', labels: 'bug,ui', author_username: 'fixture-user', assignee_id: 'None',
+    source_branch: 'feature/a&b', target_branch: 'main', search: 'a & b', order_by: 'updated_at', sort: 'asc',
+    per_page: 20, page: 2
+  };
+  const cases = [
+    ['gitlab.get_issue', { project: 'group/sub/project', issue_iid: 42 },
+      '/group%2Fsub%2Fproject/issues/42', [gitlabIssue, { iid: 42 }]],
+    ['gitlab.get_issue', { project: '12345', issue_iid: '42' }, '/12345/issues/42', [gitlabIssue]],
+    ['gitlab.get_issue', { project: 'fixture &é% group/project', issue_iid: 'a/b c' },
+      '/fixture%20%26%C3%A9%25%20group%2Fproject/issues/a%2Fb%20c', [gitlabIssue]],
+    ['gitlab.get_merge_request_diff', { project: 'group/sub/project', merge_request_iid: 7 },
+      '/group%2Fsub%2Fproject/merge_requests/7/changes', [gitlabDiff, { changes: [] }]],
+    ['gitlab.get_merge_request_diff', { project: '12345', merge_request_iid: 9007199254740991 },
+      '/12345/merge_requests/9007199254740991/changes', [gitlabDiff]],
+    ['gitlab.list_merge_requests', { project: 'group/sub/project' },
+      '/group%2Fsub%2Fproject/merge_requests', [gitlabMergeRequests, []]],
+    ['gitlab.list_merge_requests', mergeRequestFilters, '/group%2Fproject/merge_requests?state=merged&labels=bug%2Cui'
+      + '&author_username=fixture-user&assignee_id=None&source_branch=feature%2Fa%26b&target_branch=main'
+      + '&search=a%20%26%20b&order_by=updated_at&sort=asc&per_page=20&page=2', [gitlabMergeRequests, []]],
+    ['gitlab.list_merge_requests', { project: '12345', assignee_id: 99, page: 3 },
+      '/12345/merge_requests?assignee_id=99&page=3', [[]]],
+    ['gitlab.list_projects', {}, '', [gitlabProjectList, []]],
+    ['gitlab.list_projects', { membership: true, owned: true, search: 'fixture &é%', visibility: 'private',
+      order_by: 'last_activity_at', sort: 'desc', per_page: 50, page: 2 }, '?membership=true&owned=true'
+      + '&search=fixture%20%26%C3%A9%25&visibility=private&order_by=last_activity_at&sort=desc&per_page=50&page=2',
+    [gitlabProjectList, []]],
+    ['gitlab.list_projects', { membership: false, owned: false, page: 2 }, '?membership=false&owned=false&page=2', [[]]],
+    ['gitlab.list_projects', { owned: true, per_page: 100 }, '?owned=true&per_page=100', [gitlabProjectList]]
+  ];
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration: structuredClone(bundle.migration) };
+    catalog.seedHeadHandlers();
+    for (const [slug, args, suffix, payloads] of cases) {
+      const entry = catalog.resolve(slug, gitlabOrigin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.handler.sideEffectClass, 'read');
+      for (const payload of payloads) {
+        // The page-number headers are not part of either result; callers pass the next page.
+        const { request, legacy, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, payload,
+          gitlabOrigin, { invoke, headers: { 'X-Next-Page': '3', Link: '<' + gitlabProjects + '?page=3>; rel="next"' } });
+        assert.equal(request.url, gitlabProjects + suffix, slug);
+        assert.equal(request.method, 'GET');
+        assert.equal(request.credentials, 'include');
+        assert.equal(request.redirect, 'manual');
+        assert.equal(request.headers.accept, 'application/json');
+        assert.equal(migrated.tier, 'T1b', slug);
+        assert.equal(migrated.headers, undefined);
+        assert.deepEqual(migrated.data, payload);
+        assert.deepEqual(migrated.data, legacy.data);
+      }
+    }
+    const consent = await FsbConsentGate.evaluate({ slug: 'gitlab.list_projects', origin: gitlabOrigin,
+      entry: catalog.resolve('gitlab.list_projects', gitlabOrigin) });
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal(consent.method, 'GET');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('GitLab recipes match the handler for blank filters and reorder only the query keys of unordered input', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const handlers = require('../catalog/handlers/gitlab.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const blank = [
+    ['gitlab.list_merge_requests', { project: 'group/project', labels: '', search: '' }, gitlabMergeRequests],
+    ['gitlab.list_projects', { membership: true, search: '' }, gitlabProjectList]
+  ];
+  try {
+    globalThis.FsbRecipeIndex = bundle;
+    catalog.seedHeadHandlers();
+    for (const [slug, args, payload] of blank) {
+      const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
+      const { request, migrated } = await replayPair(recipe, handlers[slug], args, payload);
+      assert.match(request.url, /search=$/);
+      assert.deepEqual(migrated.data, payload);
+      // The router keeps the legacy request for blank input the recipe does not normalize.
+      const routed = await withGitlabTab({ payload }, ctx => invoke(slug, args, ctx));
+      assert.equal(routed.out.tier, 'T1a');
+      assert.deepEqual(routed.out.data, payload);
+      assert.equal(routed.requests[0].url, request.url);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+  const recipe = require('../catalog/recipes/cohorts/gitlab.list_merge_requests.json');
+  const args = { page: 2, project: 'group/project', state: 'opened' };
+  const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: gitlabOrigin });
+  let legacyUrl;
+  await handlers[recipe.id].handle(args, { executeBoundSpec: async spec => {
+    legacyUrl = spec.url;
+    return { success: true, data: [] };
+  } });
+  const pairs = url => [...new URL(url).searchParams].map(pair => pair.join('=')).sort();
+  assert.equal(new URL(bound.spec.url).pathname, new URL(legacyUrl).pathname);
+  assert.deepEqual(pairs(bound.spec.url), pairs(legacyUrl));
+  assert.equal(new URL(bound.spec.url).search, '?state=opened&page=2');
+});
+
+test('GitLab recipes and the legacy rollback fail closed on error envelopes, denied scope and other origins', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const handlers = require('../catalog/handlers/gitlab.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const reads = [
+    ['gitlab.get_issue', { project: 'group/sub/project', issue_iid: 42 }, gitlabIssue],
+    ['gitlab.get_merge_request_diff', { project: 'group/sub/project', merge_request_iid: 7 }, gitlabDiff],
+    ['gitlab.list_merge_requests', { project: 'group/sub/project', page: 2 }, gitlabMergeRequests],
+    ['gitlab.list_projects', { membership: true, page: 2 }, gitlabProjectList]
+  ];
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const [slug, args, valid] of reads) {
+      const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
+      const envelopes = Array.isArray(valid)
+        ? [{ message: '401 Unauthorized' }, { error: 'invalid_token' }, { ...valid }]
+        : [{ ...valid, message: '404 Not found' }, { ...valid, error: 'invalid_token' }, valid.changes ? { iid: 7 } : { title: 'no id' },
+          [valid]];
+      for (const payload of envelopes) {
+        const { legacy, migrated } = await replayPair(recipe, handlers[slug], args, payload);
+        assert.equal(legacy.success, false, slug + ' ' + JSON.stringify(payload));
+        assert.equal(classifyRecipeBroken(migrated, recipe).code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug);
+      }
+      const html = await replayPair(recipe, handlers[slug], args, null, gitlabOrigin, { body: '<!DOCTYPE html><html>Sign in</html>' });
+      assert.equal(html.legacy.success, false, slug);
+      assert.equal(classifyRecipeBroken(html.migrated, recipe).code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug);
+
+      const denied = [
+        [{ status: 401, payload: { message: '401 Unauthorized' } }, 'RECIPE_LOGGED_OUT'],
+        [{ status: 403, payload: { message: '403 Forbidden' } }, 'RECIPE_FORBIDDEN'],
+        [{ status: 302, body: '', headers: { Location: 'https://elsewhere.example/users/sign_in' } }, 'RECIPE_LOGGED_OUT']
+      ];
+      for (const [response, code] of denied) {
+        migration.cohorts.find(cohort => cohort.id === 'gitlab-reads').enabled = true;
+        assert.equal(catalog.resolve(slug, gitlabOrigin).tier, 'T1b');
+        const current = await withGitlabTab(response, ctx => invoke(slug, args, ctx));
+        migration.cohorts.find(cohort => cohort.id === 'gitlab-reads').enabled = false;
+        assert.equal(catalog.resolve(slug, gitlabOrigin).tier, 'T1a');
+        const rollback = await withGitlabTab(response, ctx => invoke(slug, args, ctx));
+        assert.equal(current.out.code, code, slug);
+        assert.equal(rollback.out.code, code, slug);
+        assert.equal(current.out.data, undefined);
+        assert.equal(current.requests.length, 1);
+        assert.equal(rollback.requests.length, 1);
+        assert.equal(current.requests[0].url, rollback.requests[0].url);
+        assert.equal(current.requests[0].redirect, 'manual');
+        assert.doesNotMatch(JSON.stringify(current.out), /elsewhere\.example/);
+      }
+      migration.cohorts.find(cohort => cohort.id === 'gitlab-reads').enabled = false;
+      assert.equal(catalog.resolve(slug, gitlabOrigin).tier, 'T1a');
+      const rolledBack = await withGitlabTab({ payload: valid }, ctx => invoke(slug, args, ctx));
+      assert.equal(rolledBack.out.tier, 'T1a');
+      assert.deepEqual(rolledBack.out.data, valid);
+      migration.cohorts.find(cohort => cohort.id === 'gitlab-reads').enabled = true;
+
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: gitlabOrigin });
+      const other = await withGitlabTab({ payload: valid }, ctx => executeBoundSpec(bound.spec, ctx.tabId),
+        'https://gitlab.example.test');
+      assert.equal(other.out.code, 'RECIPE_ORIGIN_MISMATCH');
+      assert.equal(other.requests.length, 0);
+    }
+    const recipe = require('../catalog/recipes/cohorts/gitlab.get_issue.json');
+    for (const args of [{ project: '..', issue_iid: 1 }, { project: 'group', issue_iid: '..' }, { project: 'group', issue_iid: true },
+      { project: 'group', issue_iid: 1, extra: 'x' }, { project: '', issue_iid: 1 }]) {
+      assert.equal(interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: gitlabOrigin }).success, false,
+        JSON.stringify(args));
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('GitLab reads that switch routes or return plain text stay on the legacy handler', async () => {
+  const { compileReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const handlers = require('../catalog/handlers/gitlab.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    globalThis.FsbRecipeIndex = bundle;
+    catalog.seedHeadHandlers();
+    const reasons = { 'gitlab.get_user_profile': 'transformed-path', 'gitlab.get_job_log': 'requires-non-json-response-adapter' };
+    for (const [slug, reason] of Object.entries(reasons)) {
+      assert.equal((await compileReadCandidate(slug, handlers[slug])).reason, reason);
+      assert.equal(bundle.recipes.some(recipe => recipe.id === slug), false);
+      assert.equal(catalog.resolve(slug, gitlabOrigin).tier, 'T1a');
+    }
+    const urls = [];
+    for (const args of [{ username: 'fixture-user' }, {}, { username: '' }]) {
+      await handlers['gitlab.get_user_profile'].handle(args, { executeBoundSpec: async spec => {
+        urls.push(spec.url);
+        return { success: true, data: {} };
+      } });
+    }
+    assert.deepEqual(urls, [gitlabOrigin + '/api/v4/users?username=fixture-user', gitlabOrigin + '/api/v4/user',
+      gitlabOrigin + '/api/v4/user']);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
