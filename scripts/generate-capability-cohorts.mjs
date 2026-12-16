@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import {
-  compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate
+  compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate, compileStorefrontReadCandidate
 } from './capability-recipe-compile.mjs';
 
 const require = createRequire(import.meta.url);
@@ -1262,6 +1262,12 @@ export function todoistCohortCases() {
   });
 }
 
+export function storefrontReadCohortCases() {
+  return ['ebay', 'fiverr'].flatMap(app => Object.entries(require('../catalog/handlers/' + app + '.js'))
+    .filter(([, handler]) => handler.storefrontRead)
+    .map(([slug, handler]) => ({ slug, handler })));
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1282,6 +1288,7 @@ async function main(write) {
   const pinterestReads = pinterestReadCohortCases();
   const pageReads = pageReadCohortCases();
   const linearReads = linearReadCohortCases();
+  const storefrontReads = storefrontReadCohortCases();
   for (const item of requests) {
     const { slug, status, recipe, reason } = await compileReadCandidate(item.slug, item.handler, item.options);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
@@ -1317,7 +1324,12 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
-  console.log('Checked ' + (requests.length + graphql.length + orchestra.length + htmlReads.length + pageReads.length + pinterestReads.length + linearReads.length) + ' reviewed read recipes.');
+  for (const item of storefrontReads) {
+    const { slug, status, recipe, reason } = await compileStorefrontReadCandidate(item.slug, item.handler);
+    if (status !== 'candidate') throw new Error(slug + ': ' + reason);
+    writeOrCheck(slug, recipe, write);
+  }
+  console.log('Checked ' + (storefrontReads.length + requests.length + graphql.length + orchestra.length + htmlReads.length + pageReads.length + pinterestReads.length + linearReads.length) + ' reviewed read recipes.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

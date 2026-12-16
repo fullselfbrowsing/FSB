@@ -192,7 +192,7 @@ export function sampleReadArguments(params, { npmPackageName, circleciProjectSlu
   return [...variants, minimal, escaped, ...alternate, ...empty, ...mixedBooleans, ...repeated, ...prefixed];
 }
 
-async function probeRequest(handler, args, origin, sessionContext, { contextUrl, dashboard } = {}) {
+async function probeRequest(handler, args, origin, sessionContext, { contextUrl, dashboard, allowNoRequest } = {}) {
   const requests = [];
   const pageUrl = contextUrl || origin + (dashboard?.page || '/');
   await handler.handle(args, {
@@ -252,6 +252,7 @@ async function probeRequest(handler, args, origin, sessionContext, { contextUrl,
     }
     return api;
   }
+  if (allowNoRequest && !requests.length) return null;
   if (requests.length !== 1) reject('requires-one-request');
   return requests[0];
 }
@@ -714,6 +715,50 @@ export function sampleHtmlReadArguments(params) {
   const samples = sampleReadArguments(params);
   if (params.properties.username) samples.push({ username: '  fixture &é  ' });
   return samples;
+}
+
+export function sampleStorefrontReadArguments(params) {
+  const samples = sampleReadArguments(params);
+  for (const name of ['query', 'seller_id']) {
+    if (params.properties[name]) {
+      samples.push({ ...samples[2], [name]: '  fixture_1  ' }, { ...samples[2], [name]: '   ' });
+    }
+  }
+  return samples;
+}
+
+export async function compileStorefrontReadCandidate(slug, handler) {
+  try {
+    const contract = handler.storefrontRead;
+    if (!contract || handler.sideEffectClass !== 'read' || handler.executionAvailable === false) {
+      reject('unsupported-storefront-read');
+    }
+    const { endpoint, headers, query, maxBytes } = contract;
+    const recipe = {
+      schemaVersion: 3, id: slug, origin: handler.origin, endpoint, method: 'GET',
+      authStrategy: 'same-origin-cookie', params: structuredClone(handler.params),
+      request: { query: { ...query }, header: { ...headers } },
+      responseDecoder: 'storefront-get', ...(maxBytes === undefined ? {} : { maxBytes })
+    };
+    let validRequests = 0;
+    for (const args of sampleStorefrontReadArguments(recipe.params)) {
+      const captured = await probeRequest(handler, args, recipe.origin, null, { allowNoRequest: true });
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: recipe.origin });
+      if (!captured && !bound.success) continue;
+      if (!captured || !bound.success || captured.url !== bound.spec.url || captured.origin !== recipe.origin
+          || captured.method !== 'GET' || captured.authStrategy !== recipe.authStrategy
+          || captured.body != null || captured.followRedirects || captured.csrfSource || captured._authNeed
+          || captured.authSource || Object.keys(captured.query || {}).length
+          || !isDeepStrictEqual(captured.headers, bound.spec.headers)) {
+        reject('storefront-request-parity');
+      }
+      validRequests++;
+    }
+    if (!validRequests) reject('no-valid-storefront-requests');
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
 }
 
 export async function compileHtmlReadCandidate(slug, handler) {
