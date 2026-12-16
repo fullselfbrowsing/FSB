@@ -79,7 +79,10 @@ class SettingsWiringTest {
         assertTrue(changed.contains("PhoneSettings.VOLUME_KILL ->"))
         assertTrue(changed.contains("if (active === this && !supervisor.selfDisabled) volumeKill.apply(PhoneSettings.read(this).volumeKill)"))
         assertTrue(changed.contains("PhoneSettings.RETENTION_DAYS, PhoneSettings.STORAGE_MB -> stills.sweep { recorder.journal?.ids().orEmpty() }"))
-        assertTrue(changed.contains("PhoneSettings.RECONNECT -> if (PhoneSettings.read(this).reconnect && HandsetState.waiting.value) reconnectNow()"))
+        val reconnect = changed.substringAfter("PhoneSettings.RECONNECT ->")
+        assertTrue(reconnect.contains("if (PhoneSettings.read(this).reconnect) {\n                    if (HandsetState.waiting.value) reconnectNow()"))
+        // Review A-IN-05: turned off, a retry already queued is cancelled, off the main thread.
+        assertTrue(reconnect.contains("observationHandler.post { bridge.cancelRetry() }"))
     }
 
     @Test

@@ -413,6 +413,12 @@ class BridgeClient(
         reconnectTask = scheduler.schedule({
             synchronized(this) {
                 if (generation != connectionGeneration || terminated || !reconnectAuth().ok) return@schedule
+                // Turned off while this retry waited: the binding waits for the Reconnect button instead (review
+                // A-IN-05). cancelRetry usually got here first; the hook is safe to run twice.
+                if (!autoReconnect()) {
+                    runCatching { onReconnectSkipped() }
+                    return@schedule
+                }
                 val deviceId = store.readDeviceId() ?: return@schedule
                 val secret = store.readSecret() ?: return@schedule
                 // After a failed pairing the stored binding is the one being resumed.
@@ -433,6 +439,18 @@ class BridgeClient(
     private fun endSession() {
         dropped = true
         onDisconnected()
+    }
+
+    /**
+     * Reconnect automatically was turned off in Settings: a retry already waiting is cancelled, and a dropped binding
+     * waits for the Reconnect button at once, as after a skipped retry (review A-IN-05). A live socket is left alone.
+     */
+    @Synchronized
+    fun cancelRetry() {
+        if (!reconnectScheduled) return
+        reconnectTask?.cancel(false)
+        reconnectTask = null
+        if (dropped && !terminated && reconnectAuth().ok) runCatching { onReconnectSkipped() }
     }
 
     /**

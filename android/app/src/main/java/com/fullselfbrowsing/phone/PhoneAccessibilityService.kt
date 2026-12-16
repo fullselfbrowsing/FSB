@@ -931,15 +931,23 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     /**
      * A Settings choice changed, on the main thread. Volume down x3 attaches or releases the chord's MediaSession, a
-     * retention or storage change sweeps the recordings at once, and Reconnect automatically turned back on while
-     * the binding waits dials it. It never touches the pairing, the vault, the recordings' rows or app memory.
+     * retention or storage change sweeps the recordings at once. Reconnect automatically turned back on while the
+     * binding waits dials it, and turned off cancels a retry already queued. It never touches the pairing, the vault,
+     * the recordings' rows or app memory.
      */
     private fun settingChanged(key: String?) {
         when (key) {
             PhoneSettings.VOLUME_KILL ->
                 if (active === this && !supervisor.selfDisabled) volumeKill.apply(PhoneSettings.read(this).volumeKill)
             PhoneSettings.RETENTION_DAYS, PhoneSettings.STORAGE_MB -> stills.sweep { recorder.journal?.ids().orEmpty() }
-            PhoneSettings.RECONNECT -> if (PhoneSettings.read(this).reconnect && HandsetState.waiting.value) reconnectNow()
+            PhoneSettings.RECONNECT ->
+                if (PhoneSettings.read(this).reconnect) {
+                    if (HandsetState.waiting.value) reconnectNow()
+                } else if (::observationHandler.isInitialized) {
+                    // Turned off: a retry already queued does not dial, and the binding waits for Reconnect at once
+                    // (review A-IN-05). Off the main thread, as the bridge's lock may be held by a frame.
+                    observationHandler.post { bridge.cancelRetry() }
+                }
         }
     }
 

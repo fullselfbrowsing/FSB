@@ -561,6 +561,72 @@ class BridgeClientTest {
         assertFalse(client.reconnectScheduled)
     }
 
+    @Test fun turningReconnectOffCancelsARetryAlreadyQueued() {
+        // Review A-IN-05: a retry scheduled before the switch went off does not dial, and the owner is told at once.
+        val sockets = RecordingSockets()
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-cancel-retry")), SafetySupervisor(), sockets)
+        var on = true
+        var skipped = 0
+        client.autoReconnect = { on }
+        client.onReconnectSkipped = { skipped++ }
+        try {
+            val socket = client.openAuth("device-1", "stored-secret")!!
+            sockets.at(0).events.onOpen(socket)
+            sockets.at(0).events.onClosed(socket)
+            assertTrue(client.reconnectScheduled)
+            on = false
+            client.cancelRetry()
+            assertFalse(client.reconnectScheduled)
+            assertEquals(1, skipped)
+            // Nothing queued any more: a second call tells no one again.
+            client.cancelRetry()
+            assertEquals(1, skipped)
+            assertEquals(1, sockets.count())
+            assertFalse(client.isShutDown)
+        } finally {
+            client.shutDown()
+        }
+    }
+
+    @Test fun aRetryWhoseTimeComesAfterTheSwitchWentOffDoesNotDial() {
+        // The same, when the retry was already on its way: it reads the switch again before it dials.
+        val sockets = RecordingSockets()
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-late-retry")), SafetySupervisor(), sockets)
+        val on = java.util.concurrent.atomic.AtomicBoolean(true)
+        val skipped = java.util.concurrent.atomic.AtomicInteger()
+        client.autoReconnect = { on.get() }
+        client.onReconnectSkipped = { skipped.incrementAndGet() }
+        try {
+            val socket = client.openAuth("device-1", "stored-secret")!!
+            sockets.at(0).events.onClosed(socket)
+            assertTrue(client.reconnectScheduled)
+            on.set(false)
+            val deadline = System.currentTimeMillis() + 6_000L
+            while (skipped.get() == 0 && System.currentTimeMillis() < deadline) Thread.sleep(25)
+            assertEquals(1, skipped.get())
+            assertEquals(1, sockets.count())
+        } finally {
+            client.shutDown()
+        }
+    }
+
+    @Test fun aLiveSocketIsLeftAloneWhenTheSwitchGoesOff() {
+        val sockets = RecordingSockets()
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-live-off")), SafetySupervisor(), sockets)
+        var skipped = 0
+        client.onReconnectSkipped = { skipped++ }
+        try {
+            val socket = client.openAuth("device-1", "stored-secret")!!
+            sockets.at(0).events.onOpen(socket)
+            client.autoReconnect = { false }
+            client.cancelRetry()
+            assertEquals(0, skipped)
+            assertFalse(client.dropped)
+        } finally {
+            client.shutDown()
+        }
+    }
+
     @Test fun aFailedPairingWithReconnectOffHasNoBindingToWaitFor() {
         val sockets = RecordingSockets()
         val client = wifiClient(sockets)
