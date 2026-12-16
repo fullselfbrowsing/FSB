@@ -116,7 +116,7 @@ class Projector(
         var hidden = 0
         var keyboard = roots.any { it.windowType == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         var focus = "none"
-        var scroller: UiNode? = null
+        val scrollers = ArrayList<UiNode>()
 
         fun emit(source: UiNode, element: () -> Element) {
             if (elements.size >= cap) {
@@ -145,7 +145,7 @@ class Projector(
             val otp = otpContext || PasswordMask.matchesOtp(MaskNode(node.text, node.hint, node.contentDescription)) ||
                 node.children.any { child -> PasswordMask.matchesOtp(MaskNode(child.text, child.hint, child.contentDescription)) }
             val region = regionOf(node) ?: inherited
-            if (scrolls(node) && node.visible && area(node) > (scroller?.let(::area) ?: -1L)) scroller = node
+            if (scrolls(node) && node.visible && !node.horizontalOnly) scrollers.add(node)
             var childrenConsumed = consumed
             if (node.visible) {
                 when {
@@ -235,7 +235,7 @@ class Projector(
         }
 
         shown.forEach { walk(it, emptyList(), "Main Content", consumed = false, otpContext = false, windowArea = area(it)) }
-        val scroll = scroller?.let { main ->
+        val scroll = mainScroller(scrollers)?.let { main ->
             when {
                 main.canScrollForward && !main.canScrollBackward -> "scrollable | atTop"
                 main.canScrollBackward && !main.canScrollForward -> "scrollable | atBottom"
@@ -429,6 +429,18 @@ class Projector(
     private fun isKeyboard(node: UiNode): Boolean {
         val blob = node.className.lowercase()
         return blob.contains("keyboard") || blob.contains("inputmethod")
+    }
+
+    /**
+     * The list the header describes, which is the one a plain scroll moves. Sideways pagers are already left
+     * out. Of the lists at least half the size of the biggest, the last in the walk is taken: the innermost,
+     * so a list wins over the scroller wrapped around it. Samsung puts each settings list inside a
+     * full-screen coordinator that reports only a backward scroll, and reading that one put "atBottom" on a
+     * page that had just opened at the top.
+     */
+    private fun mainScroller(found: List<UiNode>): UiNode? {
+        val biggest = found.maxOfOrNull(::area) ?: return null
+        return found.lastOrNull { area(it) * 2 >= biggest }
     }
 
     private fun area(node: UiNode): Long {
