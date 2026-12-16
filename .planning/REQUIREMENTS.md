@@ -56,7 +56,7 @@ This milestone is the whole architecture except the remote phone and the task ru
 - [x] **TS-PAUSE**: A user touch cancels the in-flight gesture and does not auto-resume.
 - [x] **TS-GATES**: Sends, purchases, deletions, account and security changes, installs, and permission grants require an on-phone prompt. While a gate is open, every action is refused, including click_at. There is no confirmed argument the model can set.
 - [x] **TS-OTP**: The agent never reads or fills an OTP. The human types it. There is no SMS permission, notification listener, or clipboard tool.
-- [x] **TS-INDICATOR**: A persistent foreground notification, an overlay badge while bound, and a distinct agent-acting state are visible whenever the service is on. The overlay uses the PR #173 overlay palette.
+- [x] **TS-INDICATOR**: A persistent foreground notification is visible whenever the service is on and bound. The overlay pill and viewport glow follow the Chrome extension's MCP visual session: they show while an agent works, with a distinct agent-acting state, and nothing is drawn between sessions. The overlay uses the PR #173 overlay palette. (Changed 2026-12-15 at the owner's request, quick task 261215-wu5: the pill used to show whenever the phone was bound.)
 - [x] **TS-KILL**: A volume chord and a notification action each unbind the service and revoke the session token.
 - [x] **TS-CONSENT**: The consent screen names what will run, the task, allowed packages, and duration.
   - 2026-12-15 note (quick 261215-v1r): the sentence that the remote phase names the remote agent on the same screen went with the remote phone. Every pairing names a nearby terminal.
