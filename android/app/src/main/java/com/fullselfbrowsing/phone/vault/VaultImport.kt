@@ -1234,16 +1234,23 @@ internal fun deniedAfter(
 /**
  * The preview's choices, stored by the import's own run (VaultSequence): denied is the whole denied set after the
  * import (deniedAfter). turnOn is null from the preview; the import's op fills it in from the file it wrote
- * (TurnOnOnce.of), so no switch is set from a snapshot the preview took.
+ * (TurnOnOnce.of), so no switch is set from a snapshot the preview took. stored is the denied set as the preview
+ * read it, for refusal only.
  */
-internal data class ImportChoices(val denied: Set<String>, val turnOn: TurnOnOnce? = null) {
+internal data class ImportChoices(
+    val denied: Set<String>,
+    val turnOn: TurnOnOnce? = null,
+    val stored: Set<String> = emptySet(),
+) {
     /**
      * FSB's group-choices limit (`groupChoicesOf`), checked before anything runs: null when the choices fit, or
-     * FSB's tooManyGroupsOff when more than VaultStore.MAX_DENIED groups would be off.
+     * FSB's tooManyGroupsOff when more than VaultStore.MAX_DENIED groups would be off. The run first stores the
+     * stricter union of the stored set and the new one, so that union is what must fit; one that does not is the
+     * groups sentence here, not a failure of the run.
      */
-    fun refusal(): String? = if (denied.size > VaultStore.MAX_DENIED) VaultCopy.TOO_MANY_GROUPS_OFF else null
+    fun refusal(): String? = if ((stored + denied).size > VaultStore.MAX_DENIED) VaultCopy.TOO_MANY_GROUPS_OFF else null
 
-    override fun toString(): String = "ImportChoices(denied=${denied.size}, turnOn=$turnOn)"
+    override fun toString(): String = "ImportChoices(denied=${denied.size}, stored=${stored.size}, turnOn=$turnOn)"
 }
 
 /**

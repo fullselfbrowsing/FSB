@@ -552,6 +552,7 @@ class VaultTabSourceTest {
         val preview = transfer.substringAfter("private fun ImportPreview(").substringBefore("\n}\n")
         val refusal = preview.indexOf("choices.refusal()")
         assertTrue(refusal in 0 until preview.indexOf("ops.operate(VaultCopy.IMPORT_PROMPT"))
+        assertTrue(preview.contains("stored = status.denied,"))
         assertTrue(preview.contains("if (mode == ImportMode.Replace) confirmReplace = true else runImport()"))
         assertTrue(preview.contains("write = true"))
     }

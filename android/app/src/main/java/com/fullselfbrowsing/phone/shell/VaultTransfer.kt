@@ -429,6 +429,7 @@ private fun ImportPreview(
         // The switches are not set from here: the import's run turns one on, once per vault, from what it wrote.
         val choices = ImportChoices(
             deniedAfter(mode, status.denied, shown, unticked, current.preview.fileRootId, current.preview.ownRootId),
+            stored = status.denied,
         )
         choices.refusal()?.let {
             error = it

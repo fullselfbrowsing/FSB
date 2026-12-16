@@ -990,7 +990,13 @@ class VaultImportTest {
         val choices = ImportChoices(tooMany, null)
         assertEquals(VaultCopy.TOO_MANY_GROUPS_OFF, choices.refusal())
         assertNull(ImportChoices(tooMany.drop(1).toSet(), null).refusal())
-        assertEquals("ImportChoices(denied=10001, turnOn=null)", choices.toString())
+        assertEquals("ImportChoices(denied=10001, stored=0, turnOn=null)", choices.toString())
+        // The run stores the union with the groups off now first, so that union must fit too.
+        val half = tooMany.take(6_000).toSet()
+        val otherHalf = (20_000..25_000).map { "%032x".format(it) }.toSet()
+        assertNull(ImportChoices(half).refusal())
+        assertEquals(VaultCopy.TOO_MANY_GROUPS_OFF, ImportChoices(half, stored = otherHalf).refusal())
+        assertNull(ImportChoices(half, stored = half).refusal())
 
         val ports = ChoicePorts(temp.newFolder())
         val outcome = VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap(), choices))
