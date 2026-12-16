@@ -11660,6 +11660,35 @@
     },
     {
       "schemaVersion": 3,
+      "id": "mastodon.get_status",
+      "origin": "https://mastodon.social",
+      "endpoint": "/api/v1/statuses/{{status_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "status_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Status ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "status_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "mastodon-status"
+    },
+    {
+      "schemaVersion": 3,
       "id": "medium.get_collection",
       "origin": "https://medium.com",
       "endpoint": "/_/graphql",
@@ -22758,6 +22787,64 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.categorymembers) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.get_featured_content",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/api/rest_v1/feed/featured/{{date}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Date in YYYY/MM/DD format"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json"
+        },
+        "wikipediaRest": true
+      },
+      "extract": "@",
+      "emptyAsMissing": [
+        "date"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (contains(keys(@), 'tfa') || contains(keys(@), 'mostread') || contains(keys(@), 'onthisday'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "wikipedia.get_page_summary",
+      "origin": "https://en.wikipedia.org",
+      "endpoint": "/api/rest_v1/page/summary/{{title}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Wikipedia article title"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json"
+        },
+        "wikipediaRest": true
+      },
+      "extract": "@",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && (type(title) == 'string' || type(extract) == 'string' || type(pageid) == 'number')"
     },
     {
       "schemaVersion": 3,
@@ -128012,6 +128099,8 @@
           "wikipedia.get_article_links",
           "wikipedia.get_backlinks",
           "wikipedia.get_category_members",
+          "wikipedia.get_featured_content",
+          "wikipedia.get_page_summary",
           "wikipedia.get_random_articles",
           "wikipedia.get_recent_changes",
           "wikipedia.get_revisions",
@@ -128883,6 +128972,13 @@
           "tumblr.get_user_likes",
           "tumblr.get_user_limits",
           "tumblr.search_tagged"
+        ]
+      },
+      {
+        "id": "mastodon-reads",
+        "enabled": true,
+        "operations": [
+          "mastodon.get_status"
         ]
       },
       {
