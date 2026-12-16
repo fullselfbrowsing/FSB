@@ -663,7 +663,7 @@
       if (recipe.responseDecoder === 'pinterest-resource') {
         return bindPinterestResource(recipe, args, authMod, opts, bindings, request);
       }
-      if (recipe.responseDecoder === 'reviewed-document') {
+      if (recipe.responseDecoder === 'reviewed-document' && reviewedDocumentHandler(recipe.id)) {
         return bindReviewedDocument(recipe, args, authMod, opts, request);
       }
       if (request.pinterestResource) { throw new Error('missing-pinterest-response-decoder'); }
@@ -711,18 +711,28 @@
       if (recipe.responseDecoder === 'airtable-json' || recipe.responseDecoder === 'reddit-json') {
         return bindReviewedJsonRead(recipe, args, authMod, opts);
       }
+      var calendlyHandler;
       if (recipe.dashboardRead) {
+        var calendly = recipe.dashboardRead === 'calendly';
+        if (calendly) {
+          var calendlyHandlers = global.FsbHandlerCalendly;
+          calendlyHandler = calendlyHandlers && owns(calendlyHandlers, recipe.id) && calendlyHandlers[recipe.id];
+          if (!calendlyHandler || calendlyHandler.sideEffectClass !== 'read' || !calendlyHandler.matchesReadRequest) {
+            throw new Error('invalid-calendly-read-contract');
+          }
+        }
         var dashboard = {
           stripe: ['https://dashboard.stripe.com', '/v1/', 'application/json'],
           cloudflare: ['https://dash.cloudflare.com', '/api/v4/', 'application/json'],
-          tumblr: ['https://www.tumblr.com', '/api/v2/', 'application/json;format=camelcase']
+          tumblr: ['https://www.tumblr.com', '/api/v2/', 'application/json;format=camelcase'],
+          calendly: ['https://calendly.com', '/api/', 'application/json']
         }[recipe.dashboardRead];
         var dashboardOrigin = dashboard[0];
         if (recipe.origin !== dashboardOrigin || opts.tabOrigin !== dashboardOrigin || recipe.tenantFamily
             || !recipe.id.startsWith(recipe.dashboardRead + '.') || !recipe.endpoint.startsWith(dashboard[1])
-            || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie' || !recipe.responseShape
-            || recipe.sessionContext || recipe.pageRead || recipe.responseDecoder
-            || Object.keys(request).some(function (key) { return key !== 'header' && key !== 'query'; })
+            || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+            || (!calendly && !recipe.responseShape) || recipe.sessionContext || recipe.pageRead || recipe.responseDecoder
+            || Object.keys(request).some(function (key) { return key !== 'header' && key !== 'query' && !(calendly && key === 'omitEmptyQuery'); })
             || Object.keys(request.header || {}).length !== 1 || request.header.Accept !== dashboard[2]) {
           throw new Error('invalid-dashboard-read');
         }
@@ -847,6 +857,21 @@
             || Object.keys(request.query || {}).length
             || Object.keys(request).some(function(key) { return !['header', 'query', 'csrf'].includes(key); })) {
           throw new Error('invalid-retool-page-read');
+        }
+      }
+      var documentContract = null;
+      if (recipe.responseDecoder === 'reviewed-document') {
+        var documentHandler = reviewedHtmlHandler(recipe.id, origin);
+        documentContract = documentHandler && documentHandler.htmlContract;
+        if (!documentContract || opts.tabOrigin !== origin || recipe.tenantFamily || recipe.sessionContext
+            || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+            || recipe.endpoint !== documentContract.endpoint
+            || Object.keys(request).length !== 2 || !request.query || Object.keys(request.query).length
+            || !request.header || Object.keys(request.header).length !== 1 || request.header.Accept !== documentContract.accept
+            || JSON.stringify(recipe.emptyAsMissing) !== JSON.stringify(documentContract.emptyAsMissing)
+            || recipe.maxBytes !== undefined || recipe.extract || recipe.expectedShape || recipe.responseShape || recipe.pagination
+            || JSON.stringify(recipe.params) !== JSON.stringify(documentHandler.params)) {
+          throw new Error('invalid-reviewed-document-request');
         }
       }
       var starbucksOrchestra = recipe.responseDecoder === 'starbucks-orchestra';
@@ -989,7 +1014,12 @@
         endpoint = reviewedContract.alternateEndpoint;
       }
       var pathLength = endpoint.length;
-      var path = wikipediaRest ? wikipediaRest.bindPath(args) : endpoint.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, function(match, name) {
+      var reviewedPath = documentContract ? documentContract.buildPath(args) : null;
+      if (documentContract && (typeof reviewedPath !== 'string' || !reviewedPath.startsWith('/')
+          || /[#\\]/.test(reviewedPath) || reviewedPath.length > 16384)) {
+        throw new Error('invalid-reviewed-document-path');
+      }
+      var path = documentContract ? reviewedPath.split('?', 1)[0] : wikipediaRest ? wikipediaRest.bindPath(args) : endpoint.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, function(match, name) {
         if (recipe.sessionContext && name === 'context_id') { return contextId || '0'; }
         if (!owns(args, name) || (typeof args[name] !== 'string' && typeof args[name] !== 'number')) {
           throw new Error('invalid-endpoint-param');
@@ -1071,9 +1101,13 @@
         }
         queryPairs.push(encodeURIComponent(name) + '=' + encodeURIComponent(String(value)));
       }
-      var requestUrl = yelpRead ? new URL(url.href + reviewedContract.bindQuery(args)).href
+      var requestUrl = documentContract ? targetOrigin + reviewedPath
+        : yelpRead ? new URL(url.href + reviewedContract.bindQuery(args)).href
         : url.href + (queryPairs.length ? '?' + queryPairs.join('&') : '');
       if (requestUrl.length > 16384) { throw new Error('request-url-size'); }
+      if (calendlyHandler && !calendlyHandler.matchesReadRequest(args, requestUrl)) {
+        throw new Error('invalid-calendly-read-contract');
+      }
 
       var payload = null;
       var headers = Object.assign({}, request.header);
@@ -1131,6 +1165,7 @@
       if (recipe.responseShape !== undefined) { spec.responseShape = recipe.responseShape; }
       if (mine && query.branch) { spec.circleciPipelineBranch = query.branch; }
       if (recipe.dashboardRead) { spec.dashboardRead = recipe.dashboardRead; }
+      if (calendlyHandler) { spec.calendlyDecoder = recipe.id; }
       if (recipe.responseDecoder === 'mongodb-current-user') { spec.mongodbProfile = true; }
       if (request.lucidHost) { spec.lucidHost = request.lucidHost; }
       if (recipe.responseDecoder === 'lucid-role') { spec.lucidRole = true; }
@@ -1141,8 +1176,12 @@
       if (recipe.responseDecoder === 'hackernews-html' || facebookMarketplace) {
         spec.htmlDecode = { kind: recipe.responseDecoder, id: recipe.id, args: args };
       }
-      if (reviewedDecoder || retoolPage) {
+      if (reviewedDecoder || documentContract || retoolPage) {
         spec.reviewedDecoder = { kind: recipe.responseDecoder, id: recipe.id, args: args };
+      }
+      if (documentContract && recipe.id === 'stackoverflow.get_answer'
+          && typeof documentContract.matchesFinalUrl === 'function') {
+        spec.followRedirects = true;
       }
       if (request.publicAppView) { spec.publicAppView = true; }
       if (request.storageRead) { spec.storageRead = recipe.id; }
@@ -1555,6 +1594,20 @@
     return { success: true, spec: shaped };
   }
 
+  function reviewedHtmlHandler(slug, origin) {
+    if (typeof slug !== 'string') { return null; }
+    var handlers = null;
+    if (slug.startsWith('ticketmaster.') && origin === 'https://www.ticketmaster.com') {
+      handlers = global.FsbHandlerTicketmaster;
+    } else if (slug.startsWith('stackoverflow.') && origin === 'https://stackoverflow.com') {
+      handlers = global.FsbHandlerStackoverflow;
+    }
+    var handler = handlers && owns(handlers, slug) && handlers[slug];
+    return handler && handler.origin === origin && handler.sideEffectClass === 'read'
+      && handler.executionAvailable !== false && typeof handler.htmlContract?.buildPath === 'function'
+      && typeof handler.htmlContract?.decode === 'function' ? handler : null;
+  }
+
   // ---- Export shape (mirror value-extractor.js:218-229) -------------------
 
   var exportsObj = {
@@ -1563,7 +1616,8 @@
     validateStorefrontGetSpec: validateStorefrontGetSpec,
     getFSBJmespath: getFSBJmespath,
     reviewedDocumentHandler: reviewedDocumentHandler,
-    reviewedDocumentUrl: reviewedDocumentUrl
+    reviewedDocumentUrl: reviewedDocumentUrl,
+    reviewedHtmlHandler: reviewedHtmlHandler
   };
 
   global.FsbCapabilityInterpreter = exportsObj;   // SW importScripts consumer reads this global

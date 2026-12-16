@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 768 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 398 replacements across 85 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 787 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 379 replacements across 83 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 768 |
-| Candidate needs response and vendor contract review | 40 |
-| Existing read needs a different recipe binding | 312 |
+| Recipe active with fixture parity | 787 |
+| Candidate needs response and vendor contract review | 39 |
+| Existing read needs a different recipe binding | 294 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.

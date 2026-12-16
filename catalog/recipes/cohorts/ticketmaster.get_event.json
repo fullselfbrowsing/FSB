@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "ticketmaster.get_event",
+  "origin": "https://www.ticketmaster.com",
+  "endpoint": "/event/{{event_id}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The event ID to fetch"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "event_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "text/html,application/json"
+    }
+  },
+  "responseDecoder": "reviewed-document"
+}

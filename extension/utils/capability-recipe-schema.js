@@ -199,7 +199,7 @@
       },
       method: { enum: ['GET', 'POST'] },
       authStrategy: { enum: ['none', 'same-origin-cookie'] },
-      dashboardRead: { enum: ['stripe', 'cloudflare', 'tumblr'] },
+      dashboardRead: { enum: ['stripe', 'cloudflare', 'tumblr', 'calendly'] },
       sessionContext: { enum: [
         'amplitude-organization', 'posthog-project', 'posthog-organization', 'posthog-account-organization', 'mongodb-project', 'mongodb-organization',
         'lucid-account', 'lucid-user'
@@ -348,8 +348,13 @@
       {
         if: { required: ['dashboardRead'] },
         then: {
-          required: ['request', 'responseShape'],
+          required: ['request'],
           properties: { method: { const: 'GET' }, authStrategy: { const: 'same-origin-cookie' } },
+          if: { properties: { dashboardRead: { const: 'calendly' } } },
+          then: { not: { anyOf: ['extract', 'responseShape', 'expectedShape', 'pagination'].map(function (key) {
+            return { required: [key] };
+          }) } },
+          else: { required: ['responseShape'] },
           not: { anyOf: ['pageRead', 'sessionContext', 'responseDecoder', 'tenantFamily'].map(function (key) { return { required: [key] }; }) }
         }
       },

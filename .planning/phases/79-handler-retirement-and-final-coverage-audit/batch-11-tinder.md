@@ -1,0 +1,18 @@
+# Batch 11 Tinder disposition
+
+All six baseline reads remain pending. Each legacy handler uses GET from the selected signed-in `https://www.tinder.com` tab to `https://api.gotinder.com`. The transport depends on the tab's private web-session token and device context. Tinder requires its written permission for third-party integration with its service or member content and for use of its API. The reviewed sources supply no Tinder grant to FSB or delegated scopes that cover these reads. FSB consent and selection of a signed-in tab establish which account the caller wants to use. [Tinder Terms of Use, effective March 5, 2026, §2c(22)–(23)](https://policies.tinder.com/terms/intl/en/)
+
+The shipped handler at `dac6fe0b7`, the six descriptors and the vendored client and tools define the local contract. The vendored files are pinned to OpenTabs commit `4b17021637d2cac12b8d84d21c40e765aa7b85e9`. The local compiler reports `unsupported-request` for every row. [Shipped handler](../../../catalog/handlers/tinder.js) · [Descriptors](../../../catalog/descriptors/) · [Vendored Tinder client and tools](../../../vendor/opentabs-snapshot/plugins/tinder/src/)
+
+| Pending slug | Legacy request and caller scope that needs vendor authorization |
+| --- | --- |
+| `tinder.get_current_user` | `GET /v2/profile?include=user` with no caller arguments projects the selected account's profile. Tinder's documented personal data export is an asynchronous download and has a different response contract. |
+| `tinder.get_fast_match_count` | `GET /v2/fast-match/count` with no caller arguments returns that account's inbound-like count. Third-party read scope and applicable feature entitlement need evidence. |
+| `tinder.get_fast_match_preview` | `GET /v2/fast-match/teaser` with no caller arguments returns that account's inbound-like previews. The vendored contract does not establish which images an integration can access at each entitlement level. |
+| `tinder.get_recommendations` | `GET /v2/recs/core?locale=en` with no caller arguments returns that account's personalized recommendation batch. The official feature description gives no authorized third-party data scope or guarantee that GET leaves recommendation state unchanged. |
+| `tinder.get_user` | `GET /user/{user_id}` takes a caller-defined ID and returns another member's profile. The reviewed implementation binds the session but has no documented scope restricting the requested ID to profiles the caller can see. |
+| `tinder.list_matches` | `GET /v2/matches` returns the selected account's matches and may include messages. A delegated scope would need to cover that response and bind `page_token` to that account. The descriptor and vendored implementation default the count to 20, while the shipped handler defaults to 25. |
+
+Tinder's support material describes account data exports, plan-based access to Likes and blurred previews, and personalized recommendations. These sources do not document equivalent third-party API reads. [Personal data requests](https://www.help.tinder.com/hc/en-us/articles/115005626726-Requesting-a-copy-of-your-personal-data) · [Likes](https://www.help.tinder.com/hc/en-us/articles/115005246123-Likes) · [Recently Active and blurred photos](https://www.help.tinder.com/hc/en-us/articles/360040914992-Recently-Active) · [Privacy FAQs](https://www.help.tinder.com/hc/en-us/articles/5349453268877-Privacy-FAQs)
+
+Node 20.20.2 audit confirmed all six rows match the pinned handoff, with T1a handlers and zero active Tinder recipes. The release-audit suite passed all seven tests. At the same base, `tests/t1-readiness-report.test.js` passed 42 assertions and failed its matching Chrome runtime-stamp assertion. This record required no transport or fixture changes.

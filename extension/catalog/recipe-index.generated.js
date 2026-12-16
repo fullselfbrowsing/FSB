@@ -3539,6 +3539,247 @@
     },
     {
       "schemaVersion": 3,
+      "id": "calendly.get_current_user",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/user",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.get_event_type",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/users/me/event_types/{{event_type_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "event_type_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Event type numeric ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "event_type_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.get_organization_statistics",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/organization/statistics",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.get_organization",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/organization",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.get_user_busy_times",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/user_busy_times",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "start_time": {
+            "type": "string",
+            "description": "Start of the time range in ISO 8601 format"
+          },
+          "end_time": {
+            "type": "string",
+            "description": "End of the time range in ISO 8601 format"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "start_time",
+          "end_time"
+        ]
+      },
+      "request": {
+        "query": {
+          "start_time": "{{start_time}}",
+          "end_time": "{{end_time}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "omitEmptyQuery": [
+          "start_time",
+          "end_time"
+        ]
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.get_user_permissions",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/policy",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.list_calendar_accounts",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/calendar_accounts",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.list_event_types",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/users/me/event_types",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "scope": "my_calendly",
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.list_scheduled_events",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/scheduled_events/events",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "upcoming",
+              "past",
+              "canceled",
+              "completed",
+              "pending"
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "status": "{{status?}}",
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
       "id": "circleci.get_context",
       "origin": "https://app.circleci.com",
       "endpoint": "/api/v2/context/{{context_id}}",
@@ -20265,6 +20506,245 @@
     },
     {
       "schemaVersion": 3,
+      "id": "stackoverflow.get_answer",
+      "origin": "https://stackoverflow.com",
+      "endpoint": "/a/{{answer_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "answer_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Answer ID"
+          }
+        },
+        "required": [
+          "answer_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stackoverflow.get_tag_info",
+      "origin": "https://stackoverflow.com",
+      "endpoint": "/questions/tagged/{{tag}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Tag name"
+          }
+        },
+        "required": [
+          "tag"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stackoverflow.list_questions",
+      "origin": "https://stackoverflow.com",
+      "endpoint": "/questions",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "sort": {
+            "description": "Sort order (default: activity)",
+            "type": "string",
+            "enum": [
+              "activity",
+              "creation",
+              "votes",
+              "hot",
+              "week",
+              "month"
+            ]
+          },
+          "order": {
+            "description": "Sort direction (default: desc)",
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "tagged": {
+            "description": "Semicolon-delimited tags to filter by",
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (HTML page size is site-controlled)"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "emptyAsMissing": [
+        "tagged"
+      ],
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stackoverflow.list_tags",
+      "origin": "https://stackoverflow.com",
+      "endpoint": "/tags",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "inname": {
+            "description": "Filter tags containing this string",
+            "type": "string"
+          },
+          "sort": {
+            "description": "Sort order (default: popular)",
+            "type": "string",
+            "enum": [
+              "popular",
+              "activity",
+              "name"
+            ]
+          },
+          "order": {
+            "description": "Sort direction (default: desc)",
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (HTML page size is site-controlled)"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "emptyAsMissing": [
+        "inname"
+      ],
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stackoverflow.list_unanswered_questions",
+      "origin": "https://stackoverflow.com",
+      "endpoint": "/unanswered",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "sort": {
+            "description": "Sort order (default: activity)",
+            "type": "string",
+            "enum": [
+              "activity",
+              "creation",
+              "votes",
+              "hot",
+              "week",
+              "month"
+            ]
+          },
+          "order": {
+            "description": "Sort direction (default: desc)",
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "tagged": {
+            "description": "Semicolon-delimited tags to filter by",
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (HTML page size is site-controlled)"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "emptyAsMissing": [
+        "tagged"
+      ],
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
       "id": "starbucks.find_stores",
       "origin": "https://www.starbucks.com",
       "endpoint": "/apiproxy/v1/locations",
@@ -23046,6 +23526,76 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ticketmaster.get_event",
+      "origin": "https://www.ticketmaster.com",
+      "endpoint": "/event/{{event_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The event ID to fetch"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "event_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html,application/json"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ticketmaster.search_events",
+      "origin": "https://www.ticketmaster.com",
+      "endpoint": "/search",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Artist, team, event, or venue to search for"
+          },
+          "city": {
+            "type": "string",
+            "description": "City to filter events by"
+          },
+          "start_date": {
+            "type": "string",
+            "description": "Earliest event date (YYYY-MM-DD)"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Latest event date (YYYY-MM-DD)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "keyword"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html,application/json"
+        }
+      },
+      "responseDecoder": "reviewed-document"
     },
     {
       "schemaVersion": 3,
@@ -132211,6 +132761,40 @@
           "booking.get_property_reviews",
           "booking.search_destinations",
           "booking.search_properties"
+        ]
+      },
+      {
+        "id": "stackoverflow-document-reads",
+        "enabled": true,
+        "operations": [
+          "stackoverflow.get_answer",
+          "stackoverflow.get_tag_info",
+          "stackoverflow.list_questions",
+          "stackoverflow.list_tags",
+          "stackoverflow.list_unanswered_questions"
+        ]
+      },
+      {
+        "id": "ticketmaster-documents",
+        "enabled": true,
+        "operations": [
+          "ticketmaster.get_event",
+          "ticketmaster.search_events"
+        ]
+      },
+      {
+        "id": "calendly-reads",
+        "enabled": true,
+        "operations": [
+          "calendly.get_current_user",
+          "calendly.get_event_type",
+          "calendly.get_organization",
+          "calendly.get_organization_statistics",
+          "calendly.get_user_busy_times",
+          "calendly.get_user_permissions",
+          "calendly.list_calendar_accounts",
+          "calendly.list_event_types",
+          "calendly.list_scheduled_events"
         ]
       }
     ]

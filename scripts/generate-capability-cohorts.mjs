@@ -924,6 +924,13 @@ export function htmlReadCohortCases() {
   return Object.entries(require('../catalog/handlers/hackernews.js')).map(([slug, handler]) => ({ slug, handler }));
 }
 
+export function reviewedHtmlCohortCases() {
+  return ['stackoverflow', 'ticketmaster'].flatMap(app =>
+    Object.entries(require('../catalog/handlers/' + app + '.js'))
+      .filter(([, handler]) => handler.htmlContract)
+      .map(([slug, handler]) => ({ slug, handler })));
+}
+
 export function mongodbSessionCohortCases() {
   const handlers = require('../catalog/handlers/mongodb.js');
   return Object.entries(handlers).filter(([, handler]) => handler.sessionContext).map(([slug, handler]) => ({
@@ -1412,6 +1419,41 @@ export function reviewedDocumentCohortCases() {
     .map(([slug, handler]) => ({ slug, handler })));
 }
 
+export function calendlyCohortCases() {
+  const handlers = require('../catalog/handlers/calendly.js');
+  const eventType = { id: 37, name: 'Fixture meeting', duration: 20, profile: { name: 'Fixture host' },
+    location_configurations: [{ kind: 'zoom', position: 1 }], custom_fields: [{ id: '8', required: true }] };
+  const event = { id: 52, name: 'Fixture event', cancelled: false, event_type: { id: '37' },
+    invitee: { name: 'Fixture guest', email: 'guest@example.invalid' } };
+  const firstPage = { total_count: 2, current_page: 1, total_pages: 2, next_page: 2 };
+  const secondPage = { ...firstPage, current_page: 2, next_page: null };
+  const fixtures = {
+    get_current_user: [{ id: '7', name: 'Fixture user', email: 'user@example.invalid', is_branded: true }, {}],
+    get_event_type: [eventType, {}],
+    get_organization: [{ id: 15, tier: 'teams', owner: { name: 'Fixture owner', email: 'owner@example.invalid' } }, {}],
+    get_organization_statistics: [{ available_seats: '8', users: 12, occupancy_ratio: 0.6, occupancy_capacity: 20 }, {}],
+    get_user_busy_times: [[{ type: 'event', start_time: '2026-06-01T18:00:00Z', end_time: '2026-06-01T18:20:00Z' }], []],
+    get_user_permissions: [{ can_list_teams: true, can_manage_workflows: false }, {}],
+    list_calendar_accounts: [[{ uuid: 'fixture-calendar', pull_enabled: true, calendars: [{ id: 3, write_access: true }] }], []],
+    list_event_types: [
+      { results: [{ event_types: [eventType] }], pagination: firstPage },
+      { results: [{ event_types: [{ ...eventType, id: 38 }] }], pagination: secondPage },
+      {}
+    ],
+    list_scheduled_events: [
+      { results: [{ events: [event] }], pagination: firstPage },
+      { results: [{ events: [{ ...event, id: 53 }] }], pagination: secondPage },
+      {}
+    ]
+  };
+  return Object.entries(fixtures).map(([action, payloads]) => {
+    const slug = 'calendly.' + action;
+    const options = { dashboardRead: 'calendly' };
+    if (action === 'get_user_busy_times') options.omitEmptyQuery = ['start_time', 'end_time'];
+    return { slug, handler: handlers[slug], options, payloads };
+  });
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1423,7 +1465,7 @@ async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
   const requests = [
     ...cohortCases(), ...airtableReadCohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
-    ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases(),
+    ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases(), ...calendlyCohortCases(),
     craigslistReadCohortCase(),
     ...pandaExpressCohortCases()
   ];
@@ -1432,7 +1474,7 @@ async function main(write) {
   const atlasProfile = 'mongodb.get_current_user';
   const marketplace = 'facebook.search_marketplace';
   const htmlReads = [
-    ...htmlReadCohortCases(),
+    ...htmlReadCohortCases(), ...reviewedHtmlCohortCases(),
     { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] },
     { slug: marketplace, handler: require('../catalog/handlers/facebook.js')[marketplace] }
   ];

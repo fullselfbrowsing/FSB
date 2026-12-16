@@ -32,7 +32,7 @@ Plan: 79-01
 Status: Offline migration and coverage audit in progress. Browser tests deferred by request.
 Last activity: 2026-12-16. Batch 09 added 23 developer-platform and analytics reads.
 
-The migration audit reports 768 fixture-parity routes among 1,166 baseline reads. The remaining 398 reads span 85 apps. It identifies 40 candidates needing contract review, 312 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
+The migration audit reports 787 fixture-parity routes among 1,166 baseline reads. The remaining 379 reads span 83 apps. It identifies 39 candidates needing contract review, 294 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
 
 ## Milestone Continuity
 
@@ -423,7 +423,7 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 ## Session Continuity
 
 Last session: 2026-12-16
-Stopped at: Phase 79 audit with 768 reads migrated toward full coverage and the final browser pass deferred
+Stopped at: Phase 79 audit with 787 reads migrated toward full coverage and the final browser pass deferred
 Resume file: None
 
 ## Next Actions

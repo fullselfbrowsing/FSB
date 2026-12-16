@@ -29,7 +29,10 @@ const posthogContextHtml = '<script>' + JSON.stringify({
   current_project: { organization_id: posthogOrganization },
   other_account_metadata: 'internal fixture data'
 }) + '</script>';
+const calendlyCsrf = 'fixture-calendly-csrf-in-page';
+const calendlyBootstrap = '<meta content="' + calendlyCsrf + '" name="csrf-token">';
 const dashboardFixtures = {
+  calendly: { path: '/app/scheduled_events', bootstrapPath: '/', html: calendlyBootstrap },
   stripe: {
     path: '/acct_FixtureMerchant/test/payments',
     document: { session_api_key: 'fixture-stripe-session', csrf_token: 'fixture-stripe-csrf',
@@ -59,7 +62,7 @@ const linearStorage = {
 
 function dashboardFixtureHtml(dashboard) {
   const attributes = dashboard.scriptId ? ' id="' + dashboard.scriptId + '"' : '';
-  return '<script' + attributes + '>' + JSON.stringify(dashboard.document) + '</script>';
+  return dashboard.html ?? '<script' + attributes + '>' + JSON.stringify(dashboard.document) + '</script>';
 }
 const storageCarrier = 'fixture-bearer-only-in-page';
 const storageUser = 'fixture-signed-in-user';
@@ -73,7 +76,8 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
   const tabId = 7;
   const dashboard = dashboardFixtures[recipe.dashboardRead];
   const tabUrl = origin + (http.tabPath || http.dashboardPath || dashboard?.path || '/current-tab');
-  const bootstrapUrl = http.bootstrapPath ? origin + http.bootstrapPath : tabUrl;
+  const bootstrapPath = http.bootstrapPath || dashboard?.bootstrapPath;
+  const bootstrapUrl = bootstrapPath ? origin + bootstrapPath : tabUrl;
   const accountLookup = recipe.sessionContext === 'posthog-account-organization';
   const requests = [];
   const worlds = [];
@@ -107,7 +111,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       : new Response(http.body ?? JSON.stringify(payload), {
         status: http.status, headers: { 'Content-Type': 'application/json', ...http.headers }
       });
-    Object.defineProperty(response, 'url', { value: new URL(url).href });
+    Object.defineProperty(response, 'url', { value: http.finalUrl ?? new URL(url).href });
     return response;
   };
   globalThis.chrome = {
@@ -118,7 +122,12 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     scripting: { executeScript: async ({ world, target, func, args: scriptArgs }) => {
       assert.equal(target.tabId, tabId);
       worlds.push(world);
-      return [{ result: await func(...scriptArgs) }];
+      const result = await func(...scriptArgs);
+      if (world === 'ISOLATED' && recipe.dashboardRead === 'calendly') {
+        assert.doesNotMatch(JSON.stringify(scriptArgs), new RegExp(calendlyCsrf));
+        assert.doesNotMatch(JSON.stringify(result), new RegExp(calendlyCsrf + '|<meta'));
+      }
+      return [{ result }];
     } }
   };
   try {
@@ -165,7 +174,10 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       assert.deepEqual(requests[1], requests[0]);
       return { legacy, migrated, request: requests[1] };
     } else {
-      assert.deepEqual(worlds, (http.rollback || http.legacyActive) ? ['MAIN', 'MAIN'] : ['MAIN', 'ISOLATED']);
+      assert.deepEqual(worlds, [
+        requests[0]?.redirect === 'follow' ? 'ISOLATED' : 'MAIN',
+        (http.rollback || http.legacyActive) ? 'MAIN' : 'ISOLATED'
+      ]);
     }
     // The v3 transport additionally pins the origin. The data sent to the
     // vendor and the existing cookie policy must otherwise match exactly.
@@ -223,7 +235,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     assert.equal(migrated.success === true && !verdict.code, legacy.success, recipe.id + ' response parity for ' + JSON.stringify(payload)
       + ' (' + (legacy.reason || legacy.code || 'legacy success') + ', ' + (verdict.code || 'recipe success') + ')');
     if (legacy.success) {
-      if (Object.hasOwn(legacy, 'finalUrl')) assert.equal(migrated.finalUrl, expectedUrl);
+      if (Object.hasOwn(legacy, 'finalUrl')) assert.equal(migrated.finalUrl, http.finalUrl ?? expectedUrl);
       if (Object.hasOwn(legacy, 'status')) assert.equal(migrated.status, legacy.status);
       assert.deepEqual(migrated.data, legacy.data);
     }
@@ -1188,6 +1200,141 @@ test('dashboard bootstrap fails closed on unsafe destinations, account changes, 
       if (row.code) assert.equal(classifyRecipeBroken({ ...outcome, success: false }, recipe).code, row.code);
       assert.doesNotMatch(JSON.stringify(outcome), /fixture-(?:stripe-session|stripe-csrf|cloudflare-atok)/);
     }
+  } finally {
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
+test('Calendly recipes preserve the browser GETs, grouped responses, and legacy rollback', async () => {
+  const { compileReadCandidate, sampleReadArguments } = await compiler;
+  const { calendlyCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const index = require('../extension/catalog/recipe-index.generated.js');
+  const origin = 'https://calendly.com';
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = index;
+    for (const { slug, handler, options, payloads } of calendlyCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.tier, 'T1a', slug);
+      assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe, slug);
+      const samples = sampleReadArguments(handler.params, options);
+      if (slug === 'calendly.get_event_type') samples.push({ event_type_id: 0 });
+      if (slug === 'calendly.get_user_busy_times') samples.push({ start_time: '', end_time: '2026-06-01T12:00:00-05:00' });
+      for (const args of samples) {
+        for (const data of payloads) {
+          const { migrated, request } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, data, origin, { invoke });
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(migrated.text, undefined, slug);
+          assert.equal(request.headers['x-csrf-token'], calendlyCsrf);
+          assert.equal(request.headers['x-requested-with'], 'XMLHttpRequest');
+        }
+      }
+      const denied = await replayPair(entry.recipe, entry.legacyHandler.handler, samples[0],
+        { error: 'fixture permission denied' }, origin, { status: 403 });
+      assert.equal(denied.migrated.success, false);
+      assert.equal(denied.migrated.status, 403);
+      assert.equal(denied.migrated.data, undefined);
+      const malformed = await replayPair(entry.recipe, entry.legacyHandler.handler, samples[0],
+        { error: 'fixture API error' }, origin);
+      assert.equal(malformed.migrated.responseShapeMismatch, true);
+      assert.equal(malformed.migrated.data, undefined);
+      if (slug.startsWith('calendly.list_') && payloads[0].pagination) {
+        const filters = slug === 'calendly.list_scheduled_events' ? { status: 'upcoming' } : {};
+        const first = await replayPair(entry.recipe, entry.legacyHandler.handler, filters, payloads[0], origin, { invoke });
+        assert.equal(new URL(first.request.url).searchParams.get('page'), null);
+        assert.equal(first.migrated.data.pagination.has_next_page, true);
+        const page = first.migrated.data.pagination.current_page + 1;
+        const second = await replayPair(entry.recipe, entry.legacyHandler.handler, { ...filters, page }, payloads[1], origin, { invoke });
+        assert.equal(new URL(second.request.url).searchParams.get('page'), '2');
+        assert.equal(second.migrated.data.pagination.current_page, 2);
+        assert.equal(second.migrated.data.pagination.has_next_page, false);
+      }
+    }
+    globalThis.FsbRecipeIndex = { ...index, migration: {
+      ...index.migration, cohorts: index.migration.cohorts.map(cohort =>
+        cohort.id === 'calendly-reads' ? { ...cohort, enabled: false } : cohort)
+    } };
+    assert.equal(catalog.resolve('calendly.get_current_user', origin).tier, 'T1a');
+    assert.equal(catalog.resolve('calendly.list_scheduled_events', origin).tier, 'T1a');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Calendly binds the selected tab and hides CSRF across errors, redirects, and response echoes', async () => {
+  await compiler;
+  require('../extension/catalog/handlers/calendly.js');
+  const recipe = require('../catalog/recipes/cohorts/calendly.list_event_types.json');
+  const origin = recipe.origin;
+  const page = origin + '/app/scheduling';
+  const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const { success, spec } = interpretRecipe(recipe, {}, opts);
+  assert.equal(success, true);
+  for (const altered of [
+    { ...recipe, endpoint: '/api/organization' },
+    { ...recipe, request: { ...recipe.request, query: { scope: 'all' } } },
+    { ...recipe, request: { ...recipe.request, query: { scope: 'my_calendly', organization_id: 'fixture-other' } } }
+  ]) assert.equal(interpretRecipe(altered, {}, opts).success, false);
+  assert.equal(interpretRecipe(recipe, {}, { ...opts, tabOrigin: 'https://other.invalid' }).success, false);
+
+  const original = { chrome: globalThis.chrome, location: globalThis.location, fetch: globalThis.fetch };
+  const rows = [
+    { page: 'https://other.invalid/app/scheduling', calls: 0, failure: 'origin' },
+    { selectedPage: origin + '/changed', calls: 0, failure: 'origin' },
+    { url: origin + '/api/users/me/event_types?scope=all', calls: 0, failure: 'origin' },
+    { url: origin + '/api/users/me/event_types?scope=my_calendly&account=another', calls: 0, failure: 'origin' },
+    { url: origin + '/api/users/me/event_types?scope=my_calendly&scope=other', calls: 0, failure: 'origin' },
+    { url: origin + '/api/users/me/event_types/7/activate', calls: 0, failure: 'origin' },
+    { method: 'POST', calls: 0, failure: 'origin' },
+    { html: '<html>Sign in</html>', calls: 1, failure: 'auth' },
+    { endUrl: origin + '/login', calls: 1, redirected: true },
+    { status: 302, calls: 1, redirected: true },
+    { movedOn: 1, calls: 1, failure: 'origin' },
+    { movedOn: 2, calls: 2, failure: 'origin' },
+    { status: 302, redirectOn: 2, calls: 2, redirected: true },
+    { echo: true, calls: 2, failure: 'network' }
+  ];
+  try {
+    for (const row of rows) {
+      let calls = 0;
+      globalThis.location = { origin: row.page ? new URL(row.page).origin : origin, href: row.page || page };
+      globalThis.fetch = async (url, init) => {
+        calls++;
+        assert.equal(init.method, 'GET');
+        assert.equal(init.redirect, 'manual');
+        assert.equal(init.mode, 'same-origin');
+        assert.equal(init.credentials, 'include');
+        assert.equal(init.headers['X-CSRF-Token'], calls === 1 ? undefined : calendlyCsrf);
+        if (calls === 1) assert.equal(url, origin + '/');
+        if (row.movedOn === calls) globalThis.location.href = origin + '/app/other-page';
+        const body = calls === 1 ? row.html ?? calendlyBootstrap
+          : JSON.stringify({ results: [], private: row.echo ? calendlyCsrf : 'unreturned' });
+        const response = new Response(body, { status: calls === (row.redirectOn || 1) ? row.status || 200 : 200 });
+        Object.defineProperty(response, 'url', { value: calls === 1 ? row.endUrl || url : url });
+        return response;
+      };
+      const result = await capabilityFetchInPage({ ...spec, dashboardPageUrl: row.selectedPage || page,
+        url: row.url || spec.url, method: row.method || spec.method });
+      assert.equal(calls, row.calls);
+      assert.equal(result.failureKind, row.failure);
+      if (row.redirected) assert.equal(result.redirected, true);
+      assert.doesNotMatch(JSON.stringify(result), new RegExp(calendlyCsrf + '|<meta'));
+    }
+
+    globalThis.chrome = {
+      tabs: { get: async () => ({ id: 7, url: 'https://other.invalid/' }) },
+      scripting: { executeScript: async () => assert.fail('the unapproved tab must never execute') }
+    };
+    const denied = await executeBoundSpec(spec, 7);
+    assert.equal(denied.code, 'RECIPE_ORIGIN_MISMATCH');
   } finally {
     for (const [name, value] of Object.entries(original)) {
       if (value === undefined) delete globalThis[name];
@@ -5495,5 +5642,231 @@ test('Yelp recipes require consent and the selected Yelp tab before dispatch', a
       if (value === undefined) delete globalThis[key];
       else globalThis[key] = value;
     }
+  }
+});
+
+test('Stack Overflow recipes preserve public document reads, page binding and legacy rollback', async () => {
+  const { compileHtmlReadCandidate } = await compiler;
+  const handlers = require('../catalog/handlers/stackoverflow.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const index = require('../extension/catalog/recipe-index.generated.js');
+  const origin = 'https://stackoverflow.com';
+  const answers = '<div id="answer-143" data-parentid="123" data-score="7" class="accepted-answer">'
+    + '<div class="js-post-body"><p>Fixture &amp; answer</p></div></div>';
+  const answerPage = origin + '/questions/123/fixture-question/143';
+  const tags = name => '<div class="js-tag-cell"><a rel="tag">' + name + '</a><span>1,234 questions</span></div>';
+  const questions = id => '<div id="question-summary-' + id + '">'
+    + '<h3 class="s-post-summary--content-title"><a href="/questions/' + id + '">Fixture &amp; question</a></h3>'
+    + '<div class="s-post-summary--content-excerpt">Fixture excerpt</div></div>';
+  const next = '<a rel="next">Next</a>';
+  const headers = { 'Content-Type': 'text/html' };
+  const cases = [
+    {
+      action: 'get_answer', args: { answer_id: 143 }, path: '/a/143',
+      body: answers, finalUrl: answerPage, field: 'answer.answer_id', value: 143
+    },
+    {
+      action: 'get_tag_info', args: { tag: '@c++ ' }, path: '/questions/tagged/c%2B%2B',
+      body: '<meta property="og:title" content="Questions tagged c++"><meta name="description" content="Fixture &amp; tag">',
+      field: 'tag.excerpt', value: 'Fixture & tag'
+    },
+    {
+      action: 'list_questions', args: {}, path: '/questions?tab=Active',
+      body: questions(123) + next, field: 'questions.0.question_id', value: 123,
+      second: { args: { sort: 'creation', tagged: '@c++; node.js', page: 2, pagesize: 5, order: 'asc' },
+        path: '/questions/tagged/c%2B%2B+node.js?tab=Newest&page=2', body: questions(124), value: 124 }
+    },
+    {
+      action: 'list_unanswered_questions', args: { tagged: '   ;' }, path: '/unanswered?tab=Active',
+      body: questions(123) + next, field: 'questions.0.question_id', value: 123,
+      second: { args: { sort: 'votes', tagged: 'c#; node.js', page: 2 },
+        path: '/unanswered/tagged/c%23+node.js?tab=Votes&page=2', body: questions(124), value: 124 }
+    },
+    {
+      action: 'list_tags', args: { inname: '' }, path: '/tags?tab=popular',
+      body: tags('c++') + next, field: 'tags.0.name', value: 'c++',
+      second: { args: { inname: 'c++ & é', sort: 'activity', page: 2, pagesize: 1 },
+        path: '/tags?tab=new&filter=c%2B%2B%20%26%20%C3%A9&page=2', body: tags('c#'), value: 'c#' }
+    }
+  ];
+  const previous = { FsbRecipeIndex: globalThis.FsbRecipeIndex, chrome: globalThis.chrome };
+  const options = { trustedProvenance: 'bundled', tabOrigin: origin };
+  try {
+    catalog.seedHeadHandlers();
+    const migration = structuredClone(index.migration);
+    globalThis.FsbRecipeIndex = { ...index, migration };
+    for (const fixture of cases) {
+      const slug = 'stackoverflow.' + fixture.action;
+      const handler = handlers[slug];
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      const compiled = await compileHtmlReadCandidate(slug, handler);
+      assert.deepEqual(entry.recipe, compiled.recipe, slug);
+
+      const replay = async ({ args, path, body, finalUrl, value }, hasMore) => {
+        const { migrated, request } = await replayPair(entry.recipe, handler, args, null, origin, { body, headers, finalUrl, invoke });
+        assert.equal(request.url, origin + path);
+        assert.equal(request.redirect, finalUrl ? 'follow' : 'manual');
+        assert.equal(migrated.tier, 'T1b');
+        assert.equal(migrated.text, undefined);
+        assert.equal(fixture.field.split('.').reduce((value, key) => value[key], migrated.data), value);
+        if (hasMore !== undefined) assert.equal(migrated.data.has_more, hasMore);
+      };
+      await replay(fixture, fixture.second && true);
+      if (fixture.second) await replay(fixture.second, false);
+
+      const error = await replayPair(entry.recipe, handler, fixture.args, null, origin, { status: 403, body: '<html>Denied</html>', headers });
+      assert.equal(error.migrated.success, false, slug);
+      assert.equal(error.migrated.text, undefined, slug);
+      const invalid = await replayPair(entry.recipe, handler, fixture.args, null, origin, {
+        body: '<html>Human verification</html>', headers, finalUrl: fixture.finalUrl
+      });
+      assert.equal(invalid.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING', slug);
+      assert.equal(invalid.migrated.text, undefined, slug);
+      assert.equal(interpretRecipe(entry.recipe, fixture.args, { ...options, tabOrigin: 'https://example.test' }).success, false);
+      assert.equal(interpretRecipe(entry.recipe, fixture.args, { ...options, trustedProvenance: 'learned' }).success, false);
+      assert.equal(interpretRecipe({ ...entry.recipe, endpoint: '/users/current' }, fixture.args, options).success, false);
+    }
+
+    const answerRecipe = catalog.resolve('stackoverflow.get_answer', origin).recipe;
+    const answerSpec = interpretRecipe(answerRecipe, { answer_id: 143 }, options).spec;
+    let injections = 0;
+    globalThis.chrome = {
+      tabs: { get: async () => ({ url: 'https://other.example/questions' }) },
+      scripting: { executeScript: async () => { injections++; } }
+    };
+    assert.equal((await executeBoundSpec(answerSpec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal(injections, 0);
+    globalThis.chrome.tabs.get = async () => ({ url: origin + '/questions' });
+    for (const altered of [
+      { url: origin + '/a/144' }, { url: origin + '/users/logout' }, { followRedirects: false },
+      { credentials: 'omit' }, { headers: { Accept: 'text/html', 'X-Custom': 'fixture' } },
+      { body: '{}' }, { mode: 'cors' }
+    ]) {
+      assert.equal((await executeBoundSpec({ ...answerSpec, ...altered }, 7)).code, 'RECIPE_SCHEMA_INVALID');
+    }
+    assert.equal(injections, 0);
+    assert.equal(interpretRecipe(answerRecipe, { answer_id: 0 }, options).success, false);
+    for (const finalUrl of [origin + '/users/login', origin + '/questions/123/fixture-question/144', 'https://other.example/questions/123/name']) {
+      globalThis.chrome.scripting.executeScript = async () => [{ result: { status: 200, finalUrl, redirected: false, text: answers } }];
+      const denied = await executeBoundSpec(answerSpec, 7);
+      assert.equal(denied.code, 'RECIPE_DOM_FALLBACK_PENDING');
+      assert.equal(denied.finalUrl, undefined);
+    }
+    const tagRecipe = catalog.resolve('stackoverflow.get_tag_info', origin).recipe;
+    assert.equal(interpretRecipe(tagRecipe, { tag: '..' }, options).success, false);
+    migration.cohorts.find(cohort => cohort.id === 'stackoverflow-document-reads').enabled = false;
+    for (const { action } of cases) {
+      const slug = 'stackoverflow.' + action;
+      const rolledBack = catalog.resolve(slug, origin);
+      assert.equal(rolledBack.tier, 'T1a', slug);
+      assert.equal(rolledBack.handler, handlers[slug], slug);
+    }
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
+test('packaged Ticketmaster document reads preserve the legacy requests and projections', async () => {
+  const { compileHtmlReadCandidate } = await compiler;
+  const handlers = require('../extension/catalog/handlers/ticketmaster.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const origin = 'https://www.ticketmaster.com';
+  const headers = { 'Content-Type': 'text/html' };
+  const searchDocument = '<script id="__NEXT_DATA__">' + JSON.stringify({
+    props: {
+      pageProps: {
+        events: [
+          { eventId: 'fixture-id', title: 'Fixture Event', private_field: 'unreturned' },
+          { id: 'fixture-id', name: 'Duplicate' }
+        ],
+        initialState: { events: [{ event_id: 'other-id', title: 'Second Fixture' }] }
+      }
+    }
+  }) + '</script>';
+  const detailDocument = '<title>Fixture &amp; Friend Tickets | Ticketmaster</title>';
+  const index = require('../extension/catalog/recipe-index.generated.js');
+  const previousIndex = globalThis.FsbRecipeIndex;
+  const previousChrome = globalThis.chrome;
+  globalThis.FsbRecipeIndex = index;
+  catalog.seedHeadHandlers();
+
+  try {
+    const rows = [
+      ['ticketmaster.get_event', { event_id: 'fixture / event' }, detailDocument, '/event/fixture%20%2F%20event',
+        url => ({ event: { id: 'fixture / event', name: 'Fixture & Friend', event_url: url } })],
+      ['ticketmaster.search_events', { keyword: 'Fixture & friends', city: 'New York', start_date: '2027-01-02', end_date: '2027-02-02' },
+        searchDocument, '/search?q=Fixture%20%26%20friends&city=New%20York&startDateTime=2027-01-02&endDateTime=2027-02-02',
+        url => ({ search_url: url, events: [{ id: 'fixture-id', name: 'Fixture Event' }, { id: 'other-id', name: 'Second Fixture' }], navigated: false })]
+    ];
+    for (const [slug, args, body, path, expected] of rows) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b');
+      assert.equal(entry.migrationCohort, 'ticketmaster-documents');
+      assert.equal(entry.legacyHandler.tier, 'T1a');
+      assert.deepEqual((await compileHtmlReadCandidate(slug, handlers[slug])).recipe, entry.recipe);
+      const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+      const bound = interpretRecipe(entry.recipe, args, opts);
+      assert.equal(bound.spec.url, origin + path);
+      assert.equal(interpretRecipe(entry.recipe, args, { ...opts, tabOrigin: 'https://example.test' }).success, false);
+      assert.equal(interpretRecipe(entry.recipe, args, { ...opts, trustedProvenance: 'learned' }).success, false);
+      assert.equal(interpretRecipe({ ...entry.recipe, endpoint: '/my-tickets' }, args, opts).success, false);
+      assert.equal(interpretRecipe({ ...entry.recipe, request: { ...entry.recipe.request, query: { status: 'upcoming' } } }, args, opts).success, false);
+
+      globalThis.chrome = {
+        tabs: { get: async () => ({ url: 'https://example.test/' }) },
+        scripting: { executeScript: () => assert.fail('Wrong tab origin reached the transport') }
+      };
+      assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+
+      const { migrated, request } = await replayPair(entry.recipe, handlers[slug], args, null, origin, { invoke, body, headers });
+      assert.equal(migrated.tier, 'T1b');
+      assert.deepEqual(migrated.data, expected(origin + path));
+      assert.equal(migrated.text, undefined);
+      assert.equal(request.redirect, 'manual');
+      const badBody = await replayPair(entry.recipe, handlers[slug], args, null, origin, { body: '<html>Sign in</html>', headers });
+      assert.equal(badBody.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+      const throttled = await replayPair(entry.recipe, handlers[slug], args, null, origin, { invoke, status: 429, headers: { 'Retry-After': '2' } });
+      assert.equal(throttled.migrated.code, 'RECIPE_RATE_LIMITED');
+      assert.equal(throttled.migrated.retryAfterMs, 2000);
+    }
+
+    const search = catalog.resolve('ticketmaster.search_events', origin);
+    const defaultArgs = { keyword: 'fixture' };
+    const defaultResult = await replayPair(search.recipe, handlers[search.recipe.id], defaultArgs, null, origin, {
+      invoke, body: searchDocument, headers
+    });
+    assert.equal(defaultResult.request.url, origin + '/search?q=fixture');
+    const blankFilters = await replayPair(search.recipe, handlers[search.recipe.id], {
+      ...defaultArgs, city: '', start_date: '', end_date: ''
+    }, null, origin, { body: searchDocument, headers });
+    assert.equal(blankFilters.request.url, defaultResult.request.url);
+
+    const oversized = await replayPair(search.recipe, handlers[search.recipe.id], defaultArgs, null, origin, {
+      body: ' '.repeat(256 * 1024) + searchDocument, headers
+    });
+    assert.equal(classifyRecipeBroken(oversized.migrated, search.recipe).code, 'RECIPE_RESPONSE_TOO_LARGE');
+    const redirected = await replayPair(search.recipe, handlers[search.recipe.id], defaultArgs, null, origin, {
+      body: '<html>Redirect</html>', status: 302, headers: { ...headers, Location: '/signin' }
+    });
+    assert.equal(redirected.migrated.redirected, true);
+
+    globalThis.FsbRecipeIndex = { ...index, migration: {
+      ...index.migration, cohorts: index.migration.cohorts.map(cohort =>
+        cohort.id === 'ticketmaster-documents' ? { ...cohort, enabled: false } : cohort)
+    } };
+    const rollback = catalog.resolve(search.recipe.id, origin);
+    assert.equal(rollback.tier, 'T1a');
+    assert.equal(rollback.handler, search.legacyHandler.handler);
+  } finally {
+    if (previousIndex === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previousIndex;
+    if (previousChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = previousChrome;
   }
 });

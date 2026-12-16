@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 3,
+  "id": "calendly.list_scheduled_events",
+  "origin": "https://calendly.com",
+  "endpoint": "/api/scheduled_events/events",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "status": {
+        "type": "string",
+        "enum": [
+          "active",
+          "upcoming",
+          "past",
+          "canceled",
+          "completed",
+          "pending"
+        ]
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "status": "{{status?}}",
+      "page": "{{page?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "dashboardRead": "calendly"
+}

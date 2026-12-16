@@ -70,6 +70,13 @@ const atlasContextFixture = '<script>var PARAMS = ' + JSON.stringify({
   appUser: { id: 'fixture-user', firstName: 'Fixture', lastName: 'Atlas' }
 }) + ';</script>';
 const dashboardFixtures = new Map([
+  ['calendly', {
+    origin: 'https://calendly.com',
+    bootstrapUrl: 'https://calendly.com/',
+    accept: 'text/html',
+    bootstrapHtml: '<meta name="csrf-token" content="fixture-calendly-csrf">',
+    headers: { Accept: 'application/json', 'X-CSRF-Token': 'fixture-calendly-csrf', 'X-Requested-With': 'XMLHttpRequest' }
+  }],
   ['stripe', {
     origin: 'https://dashboard.stripe.com',
     page: '/acct_FixtureMerchant/test/payments',
@@ -209,7 +216,7 @@ async function probeRequest(handler, args, origin, sessionContext, { contextUrl,
       requests.push(spec);
       if (dashboard && requests.length === 1) {
         const attributes = dashboard.scriptId ? ' id="' + dashboard.scriptId + '"' : '';
-        return { success: true, status: 200, text: '<script' + attributes + '>' + JSON.stringify(dashboard.document) + '</script>' };
+        return { success: true, status: 200, text: dashboard.bootstrapHtml ?? '<script' + attributes + '>' + JSON.stringify(dashboard.document) + '</script>' };
       }
       if (atlasContextFixtures.has(sessionContext) && requests.length === 1) {
         return { success: true, status: 200, text: atlasContextFixture };
@@ -236,7 +243,7 @@ async function probeRequest(handler, args, origin, sessionContext, { contextUrl,
   });
   if (dashboard) {
     const [bootstrap, api] = requests;
-    if (requests.length !== 2 || bootstrap?.url !== pageUrl || bootstrap.origin !== origin
+    if (requests.length !== 2 || bootstrap?.url !== (dashboard.bootstrapUrl || pageUrl) || bootstrap.origin !== origin
         || bootstrap.method !== 'GET' || bootstrap.authStrategy !== 'same-origin-cookie' || bootstrap.body != null
         || bootstrap.followRedirects || bootstrap.csrfSource || bootstrap.authSource || bootstrap._authNeed
         || !isDeepStrictEqual(bootstrap.headers, { Accept: dashboard.accept })
@@ -529,7 +536,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       params,
       request: { query, header: first.headers }
     };
-    if (!responseDecoder) recipe.extract = extract;
+    if (!responseDecoder && dashboardRead !== 'calendly') recipe.extract = extract;
     if (tenantFamily) recipe.tenantFamily = tenantFamily;
     if (dashboardRead) recipe.dashboardRead = dashboardRead;
     if (storageRead) {
@@ -1013,24 +1020,32 @@ export async function compileHtmlReadCandidate(slug, handler) {
     const atlasProfile = slug === 'mongodb.get_current_user' && handler.origin === atlasContextOrigin;
     const facebookMarketplace = slug === 'facebook.search_marketplace' && handler.origin === 'https://www.facebook.com';
     const contract = atlasProfile ? { endpoint: '/', query: {} } : handler.htmlContract;
+    const reviewedDocument = typeof contract?.buildPath === 'function';
     if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false || !contract
-        || (!atlasProfile && !facebookMarketplace && !slug.startsWith('hackernews.'))) {
+        || (!atlasProfile && !facebookMarketplace && !reviewedDocument && !slug.startsWith('hackernews.'))) {
       reject('unsupported-document-contract');
     }
     const origin = handler.origin;
+    const emptyAsMissing = reviewedDocument ? contract.emptyAsMissing : undefined;
     const recipe = {
       schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET', authStrategy: 'same-origin-cookie',
       params: structuredClone(handler.params),
-      request: { query: { ...contract.query }, header: { Accept: atlasProfile ? atlasContextAccept : 'text/html' } },
-      responseDecoder: atlasProfile ? 'mongodb-current-user' : facebookMarketplace ? 'facebook-marketplace-html' : 'hackernews-html'
+      ...(emptyAsMissing ? { emptyAsMissing: [...emptyAsMissing] } : {}),
+      request: {
+        query: { ...contract.query },
+        header: { Accept: atlasProfile ? atlasContextAccept : reviewedDocument ? contract.accept : 'text/html' }
+      },
+      responseDecoder: atlasProfile ? 'mongodb-current-user' : facebookMarketplace ? 'facebook-marketplace-html' : reviewedDocument ? 'reviewed-document' : 'hackernews-html'
     };
-    for (const args of sampleHtmlReadArguments(recipe.params)) {
+    const samples = reviewedDocument ? sampleReadArguments(recipe.params, { emptyAsMissing })
+      : sampleHtmlReadArguments(recipe.params);
+    for (const args of samples) {
       const captured = await probeRequest(handler, args, origin);
       const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
       if (!bound.success || !captured || captured.url !== bound.spec.url || captured.origin !== origin
           || captured.method !== 'GET' || captured.authStrategy !== recipe.authStrategy
-          || captured.body != null || (atlasProfile || facebookMarketplace ? captured.extract !== '@' : captured.extract != null)
-          || captured.followRedirects
+          || captured.body != null || (atlasProfile || facebookMarketplace || reviewedDocument ? captured.extract !== '@' : captured.extract != null)
+          || (captured.followRedirects === true) !== (bound.spec.followRedirects === true)
           || captured.csrfSource || captured._authNeed || captured.authSource
           || captured.query && Object.keys(captured.query).length
           || !isDeepStrictEqual(captured.headers, bound.spec.headers)) {

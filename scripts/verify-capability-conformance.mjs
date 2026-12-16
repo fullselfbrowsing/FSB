@@ -87,16 +87,20 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const documentPath = `catalog/handlers/${app}.js`;
     const reviewedDocument = recipe.responseDecoder === 'reviewed-document';
     const documentHandler = reviewedDocument && reviewedException && evidence.path === documentPath
-      && ['booking', 'gmaps'].includes(app) && require('../' + documentPath)[slug];
-    const documentRead = documentHandler?.documentRead;
+      && ['booking', 'gmaps', 'stackoverflow', 'ticketmaster'].includes(app) && require('../' + documentPath)[slug];
+    const htmlContract = documentHandler?.htmlContract;
+    const documentRead = documentHandler?.documentRead || htmlContract;
     if (reviewedDocument && (!documentRead || documentHandler.sideEffectClass !== 'read'
       || recipe.origin !== documentHandler.origin || recipe.endpoint !== documentRead.endpoint
       || recipe.authStrategy !== 'same-origin-cookie'
       || ['tenantFamily', 'sessionContext', 'dashboardRead', 'pageRead', 'extract', 'responseShape', 'expectedShape',
-        'pagination', 'maxBytes', 'timeoutMs', 'emptyAsMissing'].some(key => Object.hasOwn(recipe, key))
+        'pagination', 'maxBytes', 'timeoutMs'].some(key => Object.hasOwn(recipe, key))
+      || !isDeepStrictEqual(recipe.emptyAsMissing, htmlContract?.emptyAsMissing)
       || !isDeepStrictEqual(recipe.params, documentHandler.params)
-      || !isDeepStrictEqual(recipe.request, { header: { Accept: documentRead.accept } })
-      || !isDeepStrictEqual(contract.queryKeys, documentRead.queryKeys))) {
+      || !isDeepStrictEqual(recipe.request, {
+        ...(htmlContract ? { query: {} } : {}), header: { Accept: documentRead.accept }
+      })
+      || (htmlContract ? contract.accept !== htmlContract.accept : !isDeepStrictEqual(contract.queryKeys, documentRead.queryKeys)))) {
       failures.push(slug + ': document request differs from the reviewed binding');
     }
     const retoolPage = reviewedException && recipe.responseDecoder === 'retool-page'
@@ -172,13 +176,15 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       }
     }
     const tumblrRead = recipe.dashboardRead === 'tumblr';
+    const calendlyRead = recipe.dashboardRead === 'calendly';
     const dashboardEvidence = tumblrRead
       ? reviewedException && recipe.origin === 'https://www.tumblr.com' && recipe.endpoint.startsWith('/api/v2/')
-      : pinnedSpec;
+      : calendlyRead ? reviewedException && evidence.path === 'catalog/handlers/calendly.js'
+        && recipe.origin === 'https://calendly.com' && recipe.endpoint.startsWith('/api/') : pinnedSpec;
     const dashboardAccept = tumblrRead ? 'application/json;format=camelcase' : 'application/json';
     if (recipe.dashboardRead !== contract.dashboardRead || (recipe.dashboardRead
       && (!dashboardEvidence || !slug.startsWith(recipe.dashboardRead + '.') || recipe.method !== 'GET'
-        || recipe.authStrategy !== 'same-origin-cookie' || !recipe.responseShape
+        || recipe.authStrategy !== 'same-origin-cookie' || (!calendlyRead && !recipe.responseShape)
         || !isDeepStrictEqual(recipe.request?.header, { Accept: dashboardAccept })))) {
       failures.push(slug + ': dashboard read differs from the reviewed transport');
     }

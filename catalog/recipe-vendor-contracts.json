@@ -461,6 +461,22 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/booking.js",
       "note": "Pinned to the shipped Booking handler at dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426 and the OpenTabs snapshot at 4b17021637d2cac12b8d84d21c40e765aa7b85e9. vendor/opentabs-snapshot/plugins/booking/src/booking-api.ts and src/tools/{search-properties,search-destinations,get-property,get-property-reviews,schemas}.ts pin the search document and Apollo projections. The shipped handler pins default query encoding, fallback behavior, and result fields."
+    },
+    "ticketmaster-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/ticketmaster.js",
+      "reviewedSnapshot": "dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426",
+      "note": "The checked-in handler pins the HTML argument bindings and result projection. Ticketmaster publishes web search at https://www.ticketmaster.com/search?q=event and event URL examples at https://developer.ticketmaster.com/products-and-docs/apis/dc-dataFeeds/. The separate key-based Discovery API at https://developer.ticketmaster.com/products-and-docs/apis/discovery-api/v2/ uses a different host and JSON result."
+    },
+    "stackoverflow-public-html": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/stackoverflow.js",
+      "note": "The public HTML GET routes and response projections match the exact reviewed handler at dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426 (SHA-256 401dd8b9df323cfdf132698525caf1e1d3f1c7f3b4080450a8d91f73cc3396fa). The question feeds include the existing optional /tagged/{tags} route. Stack Overflow documents public tags at https://stackoverflow.com/help/tagging and the answer share-link destination at https://meta.stackoverflow.com/questions/251505/how-do-you-deep-link-to-an-answer. Only the reviewed /a/{answer_id} route follows same-origin redirects to a question document containing the requested answer."
+    },
+    "calendly-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/calendly.js",
+      "note": "The existing browser contract is pinned to OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9 at vendor/opentabs-snapshot/plugins/calendly/src/calendly-api.ts and src/tools/. The selected Calendly origin authorizes the fixed GET routes with its first-party cookies and CSRF meta header. The public API uses OAuth or a personal access token. https://developer.calendly.com/docs/authentication/overview"
     }
   },
   "contracts": {
@@ -10037,7 +10053,9 @@
       "authStrategy": "same-origin-cookie",
       "queryKeys": [],
       "wikipediaRest": true,
-      "emptyAsMissing": ["date"]
+      "emptyAsMissing": [
+        "date"
+      ]
     },
     "wikipedia.get_page_summary": {
       "origin": "https://en.wikipedia.org",
@@ -10872,6 +10890,185 @@
         "offset"
       ],
       "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.get_answer": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/a/{{answer_id}}",
+      "source": "stackoverflow-public-html",
+      "queryKeys": [],
+      "accept": "text/html",
+      "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.get_tag_info": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/questions/tagged/{{tag}}",
+      "source": "stackoverflow-public-html",
+      "queryKeys": [],
+      "accept": "text/html",
+      "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.list_questions": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/questions",
+      "source": "stackoverflow-public-html",
+      "queryKeys": [
+        "tab",
+        "page"
+      ],
+      "accept": "text/html",
+      "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.list_tags": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/tags",
+      "source": "stackoverflow-public-html",
+      "queryKeys": [
+        "tab",
+        "filter",
+        "page"
+      ],
+      "accept": "text/html",
+      "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.list_unanswered_questions": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/unanswered",
+      "source": "stackoverflow-public-html",
+      "queryKeys": [
+        "tab",
+        "page"
+      ],
+      "accept": "text/html",
+      "responseDecoder": "reviewed-document"
+    },
+    "ticketmaster.get_event": {
+      "origin": "https://www.ticketmaster.com",
+      "method": "GET",
+      "endpoint": "/event/{{event_id}}",
+      "source": "ticketmaster-web",
+      "queryKeys": [],
+      "accept": "text/html,application/json",
+      "responseDecoder": "reviewed-document"
+    },
+    "ticketmaster.search_events": {
+      "origin": "https://www.ticketmaster.com",
+      "method": "GET",
+      "endpoint": "/search",
+      "source": "ticketmaster-web",
+      "queryKeys": [
+        "q",
+        "city",
+        "startDateTime",
+        "endDateTime"
+      ],
+      "accept": "text/html,application/json",
+      "responseDecoder": "reviewed-document"
+    },
+    "calendly.get_current_user": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/user",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-current-user.ts",
+      "queryKeys": []
+    },
+    "calendly.get_event_type": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/users/me/event_types/{{event_type_id}}",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-event-type.ts",
+      "queryKeys": []
+    },
+    "calendly.get_organization": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/organization",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-organization.ts",
+      "queryKeys": []
+    },
+    "calendly.get_organization_statistics": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/organization/statistics",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-organization-statistics.ts",
+      "queryKeys": []
+    },
+    "calendly.get_user_busy_times": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/user_busy_times",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-user-busy-times.ts",
+      "queryKeys": [
+        "start_time",
+        "end_time"
+      ],
+      "omitEmptyQuery": [
+        "start_time",
+        "end_time"
+      ],
+      "requiredQuery": [
+        "start_time",
+        "end_time"
+      ]
+    },
+    "calendly.get_user_permissions": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/policy",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-user-permissions.ts",
+      "queryKeys": []
+    },
+    "calendly.list_calendar_accounts": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/calendar_accounts",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/list-calendar-accounts.ts",
+      "queryKeys": []
+    },
+    "calendly.list_event_types": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/users/me/event_types",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/list-event-types.ts",
+      "queryKeys": [
+        "scope",
+        "page"
+      ],
+      "fixedQuery": {
+        "scope": "my_calendly"
+      }
+    },
+    "calendly.list_scheduled_events": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/scheduled_events/events",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/list-scheduled-events.ts",
+      "queryKeys": [
+        "status",
+        "page"
+      ]
     }
   }
 }
