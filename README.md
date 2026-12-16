@@ -274,7 +274,7 @@ flowchart LR
 <summary><strong>Settings</strong> · appearance, connection, storage, safety, and about</summary>
 
 - **Appearance.** Theme, where the status pill docks, animated action highlights and tap ripples.
-- **Connection.** The name the terminal lists this phone under, its address, when the binding expires, Reconnect automatically, and Unpair this phone. Unpair keeps FSB on in Accessibility and keeps the recordings, saved logins and app memory. Remove the phone on the terminal with `pair --phone --forget`.
+- **Connection.** The name the terminal lists this phone under, its address, when the binding expires, Reconnect automatically, and Unpair this phone. Unpair never turns FSB on or off in Accessibility, and keeps the recordings, saved logins and app memory. Remove the phone on the terminal with `pair --phone --forget`.
 - **Sessions and storage.** Record sessions, keep recordings for 7, 30 or 90 days, a 128, 256 or 512 MB limit, Delete all recordings, and Clear app memory.
 - **Agent and safety.** Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Standard (720 px) or Sharper (1080 px) agent screenshots, measured on the short edge, and the model usage is priced as.
 - **Data and about.** Reset usage metrics, notifications, Accessibility settings, open-source licences and the version.

@@ -51,17 +51,27 @@ internal object SettingsCopy {
     const val UNPAIR_CONFIRM = "Unpair"
     const val UNPAIRED = "Phone unpaired"
 
-    private const val UNPAIR_BODY = "This phone forgets its pairing and disconnects from the terminal. Accessibility stays " +
-        "on. Your recordings, saved logins and app memory stay on this phone. To use the agent again, scan a new code."
+    private const val UNPAIR_DISCONNECTS = "This phone forgets its pairing and disconnects from the terminal."
+    private const val UNPAIR_NOT_CONNECTED = "This phone forgets its stored pairing. It is not connected to the terminal now."
+    private const val UNPAIR_FSB_ON = "FSB stays on in Accessibility."
+    private const val UNPAIR_FSB_OFF = "FSB stays off in Accessibility."
+    private const val UNPAIR_KEEPS = "Your recordings, saved logins and app memory stay on this phone."
+    private const val UNPAIR_AGAIN = "To use the agent again, scan a new code."
+    private const val UNPAIR_AGAIN_FSB_OFF = "To use the agent again, turn FSB on and scan a new code."
 
     /**
-     * The Unpair confirm. With the name the terminal lists this phone under, it also says how to remove the phone
-     * there: the terminal keeps the binding until it is told to forget it (answer 4).
+     * The Unpair confirm, for the case it is in (D-04, review B-WR-03). Only with FSB on in Accessibility
+     * ([serviceOn]) and the phone [bound] is there a connection to close; with FSB off, Unpair works on the stored
+     * pairing alone, and FSB stays off. Every case names the terminal's forget command with the name the terminal
+     * lists this phone under, since the terminal keeps the binding until it is told to forget it (answer 4).
      */
-    fun unpairBody(name: String?): String =
-        if (name == null) UNPAIR_BODY
-        else "$UNPAIR_BODY The terminal lists this phone as $name, or a longer form of it, until you run " +
-            "pair --phone --forget $name there."
+    fun unpairBody(name: String, serviceOn: Boolean, bound: Boolean): String = listOf(
+        if (serviceOn && bound) UNPAIR_DISCONNECTS else UNPAIR_NOT_CONNECTED,
+        if (serviceOn) UNPAIR_FSB_ON else UNPAIR_FSB_OFF,
+        UNPAIR_KEEPS,
+        if (serviceOn) UNPAIR_AGAIN else UNPAIR_AGAIN_FSB_OFF,
+        "The terminal lists this phone as $name, or a longer form of it, until you run pair --phone --forget $name there.",
+    ).joinToString(" ")
 
     // Sessions and storage.
     const val RECORD = "Record sessions"

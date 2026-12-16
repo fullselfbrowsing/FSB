@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.bridge.TokenStore
 import com.fullselfbrowsing.phone.indicator.AgentNotifier
 import com.fullselfbrowsing.phone.record.UsageMeter
@@ -154,6 +155,9 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
         Group(SettingsCopy.CONNECTION) {
             val paired = binding?.second == true
             val name = stored?.let { SettingsCopy.terminalName(it.second) }
+            // What Unpair will do: with FSB off in Accessibility there is no connection to close (review B-WR-03).
+            val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null
+            val bound by HandsetState.bound.collectAsState()
             if (paired) {
                 stored?.let { (dial, id) ->
                     ConnectionRow(SettingsCopy.LISTED_AS, SettingsCopy.terminalName(id), monospace = true)
@@ -167,8 +171,9 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
             }
             Toggle(SettingsCopy.RECONNECT, draft.phone.reconnect) { setPhone(draft.phone.copy(reconnect = it)) }
             Hint(SettingsCopy.RECONNECT_HINT)
-            if (paired) {
-                DangerAction(SettingsCopy.UNPAIR, SettingsCopy.UNPAIR_TITLE, SettingsCopy.unpairBody(name),
+            // Offered once the binding's record is read, so the confirm always names the terminal's forget command.
+            if (paired && name != null) {
+                DangerAction(SettingsCopy.UNPAIR, SettingsCopy.UNPAIR_TITLE, SettingsCopy.unpairBody(name, serviceOn, bound),
                     SettingsCopy.UNPAIR_CONFIRM) {
                     // On the main thread. The shell then lands on the pairing page through HandsetState.unpairs.
                     SettingsActions.unpair(context)

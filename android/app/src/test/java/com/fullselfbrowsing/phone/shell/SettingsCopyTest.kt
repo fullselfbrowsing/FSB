@@ -113,8 +113,8 @@ class SettingsCopyTest {
             assertTrue(field.name, text.first().isUpperCase())
             assertFalse(field.name, hasEmoji(text))
         }
-        for (text in listOf(SettingsCopy.unpairBody(null), SettingsCopy.unpairBody("android-3f2a9c1d"),
-            SettingsCopy.deletedRecordings(2), OverviewCopy.DISCONNECTED, OverviewCopy.RECONNECT,
+        val unpairs = listOf(true, false).flatMap { on -> listOf(true, false).map { SettingsCopy.unpairBody("android-3f2a9c1d", on, it) } }
+        for (text in unpairs + listOf(SettingsCopy.deletedRecordings(2), OverviewCopy.DISCONNECTED, OverviewCopy.RECONNECT,
             OverviewCopy.KILL_SWITCH_CAPTION_NO_CHORD, PlaybackCopy.kept(7))) {
             assertFalse(text, text.contains("!"))
             assertTrue(text, text.first().isUpperCase())
@@ -191,16 +191,31 @@ class SettingsCopyTest {
 
     @Test
     fun eachConfirmSaysWhatGoesAndWhatStays() {
-        val plain = SettingsCopy.unpairBody(null)
-        assertTrue(plain.contains("Accessibility stays on"))
-        assertTrue(plain.contains("Your recordings, saved logins and app memory stay on this phone."))
-        assertFalse(plain.contains("pair --phone --forget"))
+        // Review B-WR-03: Unpair's confirm says what happens in the case it is in.
         val name = "android-3f2a9c1d"
-        val named = SettingsCopy.unpairBody(name)
-        assertTrue(named.startsWith(plain))
-        assertTrue(named.contains("Accessibility stays on"))
-        assertTrue(named.contains("pair --phone --forget $name"))
-        assertTrue(named.contains("or a longer form of it"))
+        // FSB on in Accessibility and bound: the connection closes, and FSB stays on.
+        val live = SettingsCopy.unpairBody(name, serviceOn = true, bound = true)
+        assertTrue(live.startsWith("This phone forgets its pairing and disconnects from the terminal. FSB stays on in Accessibility."))
+        assertTrue(live.contains("To use the agent again, scan a new code."))
+        // FSB on, not bound: no connection is claimed.
+        val idle = SettingsCopy.unpairBody(name, serviceOn = true, bound = false)
+        assertTrue(idle.startsWith("This phone forgets its stored pairing. It is not connected to the terminal now. FSB stays on in Accessibility."))
+        // FSB off in Accessibility, the case amendment 16 names: nothing is connected, and nothing is said to be on.
+        for (bound in listOf(true, false)) {
+            val off = SettingsCopy.unpairBody(name, serviceOn = false, bound = bound)
+            assertFalse(off, off.contains("disconnects"))
+            assertFalse(off, off.contains("stays on in Accessibility"))
+            assertFalse(off, off.contains("Accessibility stays on"))
+            assertTrue(off, off.contains("It is not connected to the terminal now."))
+            assertTrue(off, off.contains("FSB stays off in Accessibility."))
+            assertTrue(off, off.contains("To use the agent again, turn FSB on and scan a new code."))
+        }
+        // Every case says what stays, and names the terminal's forget command (answer 4).
+        for (on in listOf(true, false)) for (bound in listOf(true, false)) {
+            val body = SettingsCopy.unpairBody(name, on, bound)
+            assertTrue(body, body.contains("Your recordings, saved logins and app memory stay on this phone."))
+            assertTrue(body, body.endsWith(" The terminal lists this phone as $name, or a longer form of it, until you run pair --phone --forget $name there."))
+        }
         assertTrue(SettingsCopy.DELETE_ALL_BODY.contains("A session being recorded right now, your pairing, saved logins and app memory stay."))
         assertTrue(SettingsCopy.CLEAR_MEMORY_BODY.contains("Your recordings, pairing and saved logins stay."))
         assertTrue(SettingsCopy.RESET_BODY.contains("Price as, recordings and app memory stay."))
@@ -248,6 +263,12 @@ class SettingsCopyTest {
         }
         // Unpair runs on the main thread; the other three off it, each called once.
         assertTrue(tab.contains("SettingsActions.unpair(context)"))
+        // Review B-WR-03: Unpair is offered once the binding's record is read, so its confirm always has the name,
+        // and the confirm follows whether FSB is on and bound.
+        assertTrue(tab.contains("if (paired && name != null) {"))
+        assertTrue(tab.contains("SettingsCopy.unpairBody(name, serviceOn, bound)"))
+        assertTrue(tab.contains("val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null"))
+        assertTrue(tab.contains("val bound by HandsetState.bound.collectAsState()"))
         for (call in listOf("SettingsActions.deleteAllRecordings(context)", "SettingsActions.clearAppMemory(context)",
             "SettingsActions.resetUsage(context)")) {
             assertEquals(call, 1, Regex(Regex.escape(call)).findAll(tab).count())
