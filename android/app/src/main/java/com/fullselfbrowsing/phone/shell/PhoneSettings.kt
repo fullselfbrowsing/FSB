@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalContext
  * same draft and Save bar. The file names this phone's own choices, so it is excluded from cloud backup and from
  * phone-to-phone transfer: a new phone starts from the defaults.
  *
- * A stored value outside the offered choices, or a missing key, reads as the default.
+ * A stored value outside the offered choices, a value of another type, or a missing key, reads as the default.
  */
 internal data class PhoneSettings(
     /** After a drop, dial the binding again with backoff. The first connect when the service starts always happens. */
@@ -65,18 +65,34 @@ internal data class PhoneSettings(
 
         fun prefs(context: Context): SharedPreferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-        /** The stored choices. A value outside its choices, a hand edit or an older build's, reads as the default. */
+        /**
+         * The stored choices. A value outside its choices, a hand edit or an older build's, reads as the default, and
+         * so does a value stored as another type: Android's prefs throw ClassCastException for one, and the service
+         * reads these on its start path and in the socket's close callback (review A-WR-03).
+         */
         fun read(context: Context): PhoneSettings = with(prefs(context)) {
             val d = PhoneSettings()
             PhoneSettings(
-                reconnect = getBoolean(RECONNECT, d.reconnect),
-                retentionDays = getInt(RETENTION_DAYS, d.retentionDays).takeIf { it in RETENTION_CHOICES } ?: d.retentionDays,
-                storageMb = getInt(STORAGE_MB, d.storageMb).takeIf { it in STORAGE_CHOICES } ?: d.storageMb,
-                volumeKill = getBoolean(VOLUME_KILL, d.volumeKill),
-                approvalSeconds = getInt(APPROVAL_SECONDS, d.approvalSeconds).takeIf { it in APPROVAL_CHOICES } ?: d.approvalSeconds,
-                screenshotPx = getInt(SCREENSHOT_PX, d.screenshotPx).takeIf { it in SCREENSHOT_CHOICES } ?: d.screenshotPx,
+                reconnect = orDefault(d.reconnect) { getBoolean(RECONNECT, d.reconnect) },
+                retentionDays = orDefault(d.retentionDays) { getInt(RETENTION_DAYS, d.retentionDays) }
+                    .takeIf { it in RETENTION_CHOICES } ?: d.retentionDays,
+                storageMb = orDefault(d.storageMb) { getInt(STORAGE_MB, d.storageMb) }
+                    .takeIf { it in STORAGE_CHOICES } ?: d.storageMb,
+                volumeKill = orDefault(d.volumeKill) { getBoolean(VOLUME_KILL, d.volumeKill) },
+                approvalSeconds = orDefault(d.approvalSeconds) { getInt(APPROVAL_SECONDS, d.approvalSeconds) }
+                    .takeIf { it in APPROVAL_CHOICES } ?: d.approvalSeconds,
+                screenshotPx = orDefault(d.screenshotPx) { getInt(SCREENSHOT_PX, d.screenshotPx) }
+                    .takeIf { it in SCREENSHOT_CHOICES } ?: d.screenshotPx,
             )
         }
+
+        /** One typed read, or [fallback] when it throws, as a value of another type makes it. */
+        private inline fun <T> orDefault(fallback: T, read: () -> T): T =
+            try {
+                read()
+            } catch (_: RuntimeException) {
+                fallback
+            }
     }
 }
 

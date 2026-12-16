@@ -71,6 +71,59 @@ class PhoneSettingsTest {
         assertEquals(PhoneSettings(reconnect = false), PhoneSettings.read(context))
     }
 
+    @Test fun aStoredValueOfAnotherTypeReadsAsTheDefaultForEveryKey() {
+        // Review A-WR-03: Android's prefs cast the stored object, so a string where an int belongs throws. Each key
+        // is checked on its own, with every other key holding a valid non-default choice that must survive.
+        val strict = StrictPrefs()
+        val strictContext = object : ContextWrapper(null) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = strict
+        }
+        val chosen = PhoneSettings(
+            reconnect = false, retentionDays = 7, storageMb = 512,
+            volumeKill = false, approvalSeconds = 10, screenshotPx = 1080,
+        )
+        val wrong = mapOf<String, (SharedPreferences.Editor) -> Unit>(
+            PhoneSettings.RECONNECT to { it.putInt(PhoneSettings.RECONNECT, 1) },
+            PhoneSettings.RETENTION_DAYS to { it.putString(PhoneSettings.RETENTION_DAYS, "7") },
+            PhoneSettings.STORAGE_MB to { it.putBoolean(PhoneSettings.STORAGE_MB, true) },
+            PhoneSettings.VOLUME_KILL to { it.putString(PhoneSettings.VOLUME_KILL, "false") },
+            PhoneSettings.APPROVAL_SECONDS to { it.putString(PhoneSettings.APPROVAL_SECONDS, "20") },
+            PhoneSettings.SCREENSHOT_PX to { it.putLong(PhoneSettings.SCREENSHOT_PX, 1080L) },
+        )
+        assertEquals(
+            setOf(
+                PhoneSettings.RECONNECT, PhoneSettings.RETENTION_DAYS, PhoneSettings.STORAGE_MB,
+                PhoneSettings.VOLUME_KILL, PhoneSettings.APPROVAL_SECONDS, PhoneSettings.SCREENSHOT_PX,
+            ),
+            wrong.keys,
+        )
+        val d = PhoneSettings()
+        for ((key, store) in wrong) {
+            chosen.save(strictContext)
+            val editor = strict.edit()
+            store(editor)
+            editor.apply()
+            // The strict store does throw for this key's own typed read, so the value below is the fallback.
+            val switch = key == PhoneSettings.RECONNECT || key == PhoneSettings.VOLUME_KILL
+            val thrown = runCatching { if (switch) strict.getBoolean(key, false) else strict.getInt(key, 0) }.exceptionOrNull()
+            assertTrue(key, thrown is ClassCastException)
+            val expected = when (key) {
+                PhoneSettings.RECONNECT -> chosen.copy(reconnect = d.reconnect)
+                PhoneSettings.RETENTION_DAYS -> chosen.copy(retentionDays = d.retentionDays)
+                PhoneSettings.STORAGE_MB -> chosen.copy(storageMb = d.storageMb)
+                PhoneSettings.VOLUME_KILL -> chosen.copy(volumeKill = d.volumeKill)
+                PhoneSettings.APPROVAL_SECONDS -> chosen.copy(approvalSeconds = d.approvalSeconds)
+                else -> chosen.copy(screenshotPx = d.screenshotPx)
+            }
+            assertEquals(key, expected, PhoneSettings.read(strictContext))
+        }
+        // Every key wrong at once reads as the defaults.
+        val all = strict.edit()
+        wrong.values.forEach { it(all) }
+        all.apply()
+        assertEquals(PhoneSettings(), PhoneSettings.read(strictContext))
+    }
+
     @Test fun everyDefaultIsOneOfItsChoices() {
         val d = PhoneSettings()
         assertTrue(d.retentionDays in PhoneSettings.RETENTION_CHOICES)
@@ -101,5 +154,16 @@ class PhoneSettingsTest {
     private fun repoFile(relative: String): File {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(root, relative)
+    }
+
+    /**
+     * Reads as Android's SharedPreferencesImpl does, `(Integer) mMap.get(key)`: a stored value of another type throws
+     * ClassCastException. MemoryPrefs casts leniently and would hide the bug.
+     */
+    private class StrictPrefs(private val inner: MemoryPrefs = MemoryPrefs()) : SharedPreferences by inner {
+        override fun getInt(key: String?, defValue: Int): Int = (inner.all[key] as Int?) ?: defValue
+        override fun getLong(key: String?, defValue: Long): Long = (inner.all[key] as Long?) ?: defValue
+        override fun getBoolean(key: String?, defValue: Boolean): Boolean = (inner.all[key] as Boolean?) ?: defValue
+        override fun getString(key: String?, defValue: String?): String? = (inner.all[key] as String?) ?: defValue
     }
 }
