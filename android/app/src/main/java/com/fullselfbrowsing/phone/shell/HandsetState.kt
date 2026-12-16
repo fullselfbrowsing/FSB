@@ -18,6 +18,13 @@ internal object HandsetState {
      * re-pair while bound leaves [bound] true, which alone would not say the binding changed (review WR-05).
      */
     val bindingVersion = MutableStateFlow(0L)
+    /** The binding dropped while Reconnect automatically is off; no retry is scheduled. */
+    val waiting = MutableStateFlow(false)
+    /**
+     * Moves on by one at every Unpair, so the shell leaves the control panel for the pairing page even when [bound]
+     * was already false or a Rules request opened the panel (amendment 16).
+     */
+    val unpairs = MutableStateFlow(0L)
 
     private fun state(c: Context) = c.getSharedPreferences("handset", Context.MODE_PRIVATE)
 
@@ -32,6 +39,7 @@ internal object HandsetState {
         stopped.value = ""
         pairFailed.value = false
         unreachable.value = false
+        waiting.value = false
         bound.value = true
         bindingVersion.value = bindingVersion.value + 1
     }
@@ -41,7 +49,22 @@ internal object HandsetState {
         stopped.value = reason
         pairFailed.value = false
         unreachable.value = false
+        waiting.value = false
         bound.value = false
+    }
+
+    /**
+     * The owner unpaired this phone. Only the in-memory state changes: nothing is written, and the reason a stop
+     * left in [stopped] and the agent's name stay as they are.
+     */
+    fun unpaired() {
+        bound.value = false
+        reconnecting.value = false
+        unreachable.value = false
+        pairFailed.value = false
+        waiting.value = false
+        bindingVersion.value = bindingVersion.value + 1
+        unpairs.value = unpairs.value + 1
     }
 
     fun dismiss(c: Context) {

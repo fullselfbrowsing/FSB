@@ -26,6 +26,8 @@ class PhoneDesignTest {
     @Test fun appearanceStartsWithTheSystemThemeAndThePillAtTheTop() {
         // A phone docks the pill at its top or its bottom, centred; the top is the default.
         assertEquals(PhoneAppearance("System", "top", true, true, true), PhoneAppearance())
+        // Reconnect on, 30 days, 256 MB, Volume down x3 on, 20 s approvals, 720 px screenshots.
+        assertEquals(PhoneSettings(true, 30, 256, true, 20, 720), PhoneSettings())
     }
 
     @Test fun playIconIsAnOpaqueSquareSrgbPng() {

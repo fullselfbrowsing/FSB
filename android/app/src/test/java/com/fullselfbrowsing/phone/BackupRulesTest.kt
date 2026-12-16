@@ -26,6 +26,7 @@ class BackupRulesTest {
         "file" to VaultFile.TEMP_NAME,
         "file" to AuditLog.FILE,
         "file" to AuditLog.TEMP,
+        "sharedpref" to com.fullselfbrowsing.phone.shell.PhoneSettings.PREFS + ".xml",
     ).map { (domain, name) -> "<exclude domain=\"$domain\" path=\"$name\" />" }
 
     @Test fun theManifestDisablesBackupAndNamesBothRuleFiles() {

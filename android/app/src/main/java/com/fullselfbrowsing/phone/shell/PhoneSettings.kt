@@ -1,0 +1,94 @@
+package com.fullselfbrowsing.phone.shell
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+
+/**
+ * The choices the phone makes for the agent, set in the control panel's Settings tab. They are plain choices,
+ * kept in their own `phone-settings` prefs file beside the unchanged `phone-appearance` one, and saved through the
+ * same draft and Save bar. The file names this phone's own choices, so it is excluded from cloud backup and from
+ * phone-to-phone transfer: a new phone starts from the defaults.
+ *
+ * A stored value outside the offered choices, or a missing key, reads as the default.
+ */
+internal data class PhoneSettings(
+    /** After a drop, dial the binding again with backoff. The first connect when the service starts always happens. */
+    val reconnect: Boolean = true,
+    /** How long a session recording is kept. 30 days is [com.fullselfbrowsing.phone.record.RecordingStore.MAX_AGE_MS]. */
+    val retentionDays: Int = 30,
+    /** The size every recording together may take. 256 MB is the store's MAX_TOTAL_BYTES. */
+    val storageMb: Int = 256,
+    /** Volume down three times stops the agent. Off, the service holds no media session. */
+    val volumeKill: Boolean = true,
+    /** How long an approval prompt waits for the owner. Never longer than the server waits for a held action. */
+    val approvalSeconds: Int = 20,
+    /** The short edge of the agent's screenshot, in pixels. A smaller screen is never scaled up. */
+    val screenshotPx: Int = 720,
+) {
+    /** [retentionDays] in milliseconds. */
+    val retentionMs: Long get() = retentionDays * DAY_MS
+
+    /** [storageMb] in bytes, a MB here being 1024 x 1024 bytes as in the store's limits. */
+    val storageBytes: Long get() = storageMb * 1024L * 1024L
+
+    /** [approvalSeconds] in milliseconds. */
+    val approvalMs: Long get() = approvalSeconds * 1000L
+
+    fun save(context: Context) {
+        prefs(context).edit()
+            .putBoolean(RECONNECT, reconnect)
+            .putInt(RETENTION_DAYS, retentionDays)
+            .putInt(STORAGE_MB, storageMb)
+            .putBoolean(VOLUME_KILL, volumeKill)
+            .putInt(APPROVAL_SECONDS, approvalSeconds)
+            .putInt(SCREENSHOT_PX, screenshotPx)
+            .apply()
+    }
+
+    companion object {
+        const val PREFS = "phone-settings"
+        const val RECONNECT = "reconnect"
+        const val RETENTION_DAYS = "retentionDays"
+        const val STORAGE_MB = "storageMb"
+        const val VOLUME_KILL = "volumeKill"
+        const val APPROVAL_SECONDS = "approvalSeconds"
+        const val SCREENSHOT_PX = "screenshotPx"
+
+        val RETENTION_CHOICES = listOf(7, 30, 90)
+        val STORAGE_CHOICES = listOf(128, 256, 512)
+        val APPROVAL_CHOICES = listOf(10, 15, 20)
+        val SCREENSHOT_CHOICES = listOf(720, 1080)
+
+        private const val DAY_MS = 24L * 60 * 60 * 1000
+
+        fun prefs(context: Context): SharedPreferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+        /** The stored choices. A value outside its choices, a hand edit or an older build's, reads as the default. */
+        fun read(context: Context): PhoneSettings = with(prefs(context)) {
+            val d = PhoneSettings()
+            PhoneSettings(
+                reconnect = getBoolean(RECONNECT, d.reconnect),
+                retentionDays = getInt(RETENTION_DAYS, d.retentionDays).takeIf { it in RETENTION_CHOICES } ?: d.retentionDays,
+                storageMb = getInt(STORAGE_MB, d.storageMb).takeIf { it in STORAGE_CHOICES } ?: d.storageMb,
+                volumeKill = getBoolean(VOLUME_KILL, d.volumeKill),
+                approvalSeconds = getInt(APPROVAL_SECONDS, d.approvalSeconds).takeIf { it in APPROVAL_CHOICES } ?: d.approvalSeconds,
+                screenshotPx = getInt(SCREENSHOT_PX, d.screenshotPx).takeIf { it in SCREENSHOT_CHOICES } ?: d.screenshotPx,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun phoneSettings(): PhoneSettings {
+    val context = LocalContext.current
+    var value by remember { mutableStateOf(PhoneSettings.read(context)) }
+    DisposableEffect(context) {
+        val prefs = PhoneSettings.prefs(context)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> value = PhoneSettings.read(context) }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return value
+}
