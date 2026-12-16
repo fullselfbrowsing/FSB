@@ -93,6 +93,12 @@ export interface BridgeOptions {
   // How long a relay that names no browser keeps the one it was given after
   // that browser goes away. Tests shorten it.
   legacyRelayBindingGraceMs?: number;
+  // How long a hub waits for a relay that went away to come back before it
+  // releases the agents that relay registered. Tests shorten it.
+  relayAgentReleaseGraceMs?: number;
+  // How long after a browser attaches the hub sends it the releases it was
+  // holding for it, so the extension has its registry ready. Tests shorten it.
+  agentReleaseFlushDelayMs?: number;
   // How long an extension socket may take to say which install it is before
   // it is attached as a build that never does. 0 attaches every socket at once
   // under that name, which is how the hub behaved before it kept one browser

@@ -99,6 +99,8 @@ interface ExtensionStateReport {
 interface MessageRoute {
   origin: string; // a relay's instanceId, or 'local'
   browser: string;
+  // A relay's agent:register: its answer names the agent the relay now holds.
+  registers?: boolean;
 }
 
 export interface BrowserNotConnectedError extends Error {
@@ -130,6 +132,16 @@ const SAFARI_IDENTIFY_TIMEOUT_MS = 30_000;
 // here before (a worker restart, an extension reload), and keeps its place in
 // the order the default is chosen by.
 const BROWSER_SENIORITY_GRACE_MS = 60_000;
+// A relay that crashed or was killed never releases its agents, so the tabs
+// they opened would stay theirs. The hub releases them for it once the relay
+// has been gone this long without coming back.
+const RELAY_AGENT_RELEASE_GRACE_MS = 30_000;
+// Releases held for a browser that was asleep go out this long after it
+// attaches, once its extension can act on them.
+const AGENT_RELEASE_FLUSH_DELAY_MS = 2_000;
+const AGENT_RELEASE_ATTEMPTS = 3;
+const RELAY_AGENT_LIMIT = 64;
+const QUEUED_AGENT_RELEASE_LIMIT = 128;
 const MAX_BROWSER_SLOTS = 16;
 const MAX_BROWSER_REFUSALS = 8;
 const MAX_REMEMBERED_IDENTITIES = 256;
@@ -430,6 +442,8 @@ export class WebSocketBridge {
   private promotionJitterMs: number;
   private maxReconnectDelayMs: number;
   private legacyRelayBindingGraceMs: number;
+  private relayAgentReleaseGraceMs: number;
+  private agentReleaseFlushDelayMs: number;
   private extensionIdentifyTimeoutMs: number;
   private safariIdentifyTimeoutMs: number;
   private browserRefusalTtlMs: number;
@@ -462,6 +476,16 @@ export class WebSocketBridge {
   private slotGoneAt = new Map<string, number>(); // browser key -> when its slot last closed
   private browserRefusals = new Map<string, BrowserRefusal>(); // Origin -> why it was turned away
   private lastFocusedAt = new Map<string, number>(); // browser key -> last reported focus, kept across a reconnect
+  // The agents each relay holds, by browser, learned from the frames this hub
+  // forwards for it. A relay that goes away and does not come back within
+  // relayAgentReleaseGraceMs has them released here, so the tabs they opened
+  // become orphans other agents may close.
+  private relayAgents = new Map<string, Map<string, string>>(); // relay instanceId -> agentId -> browser key
+  private relayAgentReleaseTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  // Releases due in a browser that was not attached (Safari asleep), with the
+  // attempts made so far. Sent once it attaches again.
+  private queuedAgentReleases = new Map<string, Map<string, number>>(); // browser key -> agentId -> attempts
+  private agentReleaseFlushTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   // Relay mode state
   private hubConnection: WebSocket | null = null;
@@ -542,6 +566,12 @@ export class WebSocketBridge {
     this.safariIdentifyTimeoutMs = validWait(safariTimeout)
       ? safariTimeout
       : validWait(identifyTimeout) ? identifyTimeout : SAFARI_IDENTIFY_TIMEOUT_MS;
+    this.relayAgentReleaseGraceMs = validWait(options.relayAgentReleaseGraceMs)
+      ? options.relayAgentReleaseGraceMs
+      : RELAY_AGENT_RELEASE_GRACE_MS;
+    this.agentReleaseFlushDelayMs = validWait(options.agentReleaseFlushDelayMs)
+      ? options.agentReleaseFlushDelayMs
+      : AGENT_RELEASE_FLUSH_DELAY_MS;
     const refusalTtl = options.browserRefusalTtlMs;
     this.browserRefusalTtlMs = typeof refusalTtl === 'number'
       && Number.isFinite(refusalTtl) && refusalTtl >= 0
@@ -1140,6 +1170,7 @@ export class WebSocketBridge {
   /** Close every socket and server this process holds as hub. */
   private _closeHubSockets(): void {
     this._clearHubHandoff();
+    this._clearAgentReleases();
     for (const [id, ws] of this.relayClients) {
       ws.close();
       this.relayClients.delete(id);
@@ -1631,6 +1662,8 @@ export class WebSocketBridge {
     if (metadata?.extAuthorized) this._closeSlotsOutsidePin(slot);
     this._broadcastRelayState();
     this._startExtensionLiveness(slot);
+    // Releases that fell due while this browser was away.
+    this._scheduleAgentReleaseFlush(key);
 
     ws.on('close', (code: number) => {
       if (this.slots.get(key) !== slot) {
@@ -1806,6 +1839,8 @@ export class WebSocketBridge {
 
   private _registerRelayClient(ws: WsWebSocket, hello: RelayHello): void {
     const clientId = hello.instanceId;
+    // Back in time: its agents carry on.
+    this._cancelRelayAgentRelease(clientId);
     const capabilities = new Set<BridgeCapability>(
       Array.isArray(hello.capabilities) && hello.capabilities.includes('agent-spawn')
         ? ['agent-spawn']
@@ -1839,11 +1874,14 @@ export class WebSocketBridge {
 
     ws.on('close', () => {
       console.error(`[FSB Bridge ${this.instanceId}] Relay client ${clientId} disconnected`);
+      // The successor taking the hub over keeps its agents.
+      const handingOver = this.hubHandoff?.socket === ws;
       if (this.relayClients.get(clientId) === ws) {
         this.relayClients.delete(clientId);
         this.relayCapabilities.delete(clientId);
         this.legacyRelayBrowsers.delete(clientId);
         this._settleRoutesForRelay(clientId);
+        if (!handingOver) this._scheduleRelayAgentRelease(clientId);
       }
       if (this.hubHandoff?.socket === ws) this._onHandoffSuccessorClosed(this.hubHandoff);
 
@@ -2101,12 +2139,127 @@ export class WebSocketBridge {
       }
     } else {
       // Forward to relay client
+      if (route?.registers === true && resp.payload?.success === true) {
+        this._noteRelayAgent(origin, resp.payload.agentId, route.browser);
+      }
       const relayWs = this.relayClients.get(origin);
       if (relayWs) {
         relayWs.send(raw);
       }
       this.messageOrigin.delete(resp.id);
     }
+  }
+
+  // --------------------------------------------------------------------------
+  // Releasing a departed relay's agents
+  // --------------------------------------------------------------------------
+
+  /** Remember that a relay holds an agent in a browser. */
+  private _noteRelayAgent(relayId: string, agentId: unknown, browser: string): void {
+    if (typeof agentId !== 'string'
+      || agentId.length === 0
+      || agentId.length > 128
+      || agentId.startsWith('legacy:')) return;
+    let agents = this.relayAgents.get(relayId);
+    if (!agents) {
+      agents = new Map();
+      this.relayAgents.set(relayId, agents);
+    }
+    if (!agents.has(agentId) && agents.size >= RELAY_AGENT_LIMIT) {
+      const oldest = agents.keys().next().value;
+      if (oldest !== undefined) agents.delete(oldest);
+    }
+    agents.set(agentId, browser);
+  }
+
+  /** The relay released this agent itself. */
+  private _forgetRelayAgent(relayId: string, agentId: unknown): void {
+    if (typeof agentId !== 'string') return;
+    const agents = this.relayAgents.get(relayId);
+    if (!agents) return;
+    agents.delete(agentId);
+    if (agents.size === 0) this.relayAgents.delete(relayId);
+  }
+
+  private _cancelRelayAgentRelease(relayId: string): void {
+    const timer = this.relayAgentReleaseTimers.get(relayId);
+    if (timer) clearTimeout(timer);
+    this.relayAgentReleaseTimers.delete(relayId);
+  }
+
+  /** A relay went away. Unless it comes back in time, release its agents. */
+  private _scheduleRelayAgentRelease(relayId: string): void {
+    this._cancelRelayAgentRelease(relayId);
+    if (!this.relayAgents.has(relayId)) return;
+    const timer = setTimeout(() => {
+      this.relayAgentReleaseTimers.delete(relayId);
+      const agents = this.relayAgents.get(relayId);
+      this.relayAgents.delete(relayId);
+      if (!agents) return;
+      console.error(`[FSB Bridge ${this.instanceId}] Relay ${relayId} did not come back; releasing ${agents.size} agent(s)`);
+      for (const [agentId, browser] of agents) this._releaseAgentIn(browser, agentId, 0);
+    }, this.relayAgentReleaseGraceMs);
+    timer.unref?.();
+    this.relayAgentReleaseTimers.set(relayId, timer);
+  }
+
+  /**
+   * Release one agent in one browser. A browser that is not attached gets the
+   * release when it attaches again; a failed release is tried again then, up
+   * to AGENT_RELEASE_ATTEMPTS in all.
+   */
+  private _releaseAgentIn(browser: string, agentId: string, attempts: number): void {
+    if (!this.slots.has(browser)) {
+      this._queueAgentRelease(browser, agentId, attempts);
+      return;
+    }
+    const retry = (): void => {
+      if (attempts + 1 >= AGENT_RELEASE_ATTEMPTS) return;
+      this._queueAgentRelease(browser, agentId, attempts + 1);
+      if (this.slots.has(browser)) this._scheduleAgentReleaseFlush(browser);
+    };
+    this.sendAndWait(
+      { type: 'agent:release', payload: { agentId, reason: 'relay-disconnected' }, browser },
+      { timeout: 10_000 },
+    ).then((result) => {
+      if (!result || result.success !== true) retry();
+    }, retry);
+  }
+
+  private _queueAgentRelease(browser: string, agentId: string, attempts: number): void {
+    let queued = this.queuedAgentReleases.get(browser);
+    if (!queued) {
+      queued = new Map();
+      this.queuedAgentReleases.set(browser, queued);
+    }
+    if (!queued.has(agentId) && queued.size >= QUEUED_AGENT_RELEASE_LIMIT) {
+      const oldest = queued.keys().next().value;
+      if (oldest !== undefined) queued.delete(oldest);
+    }
+    queued.set(agentId, attempts);
+  }
+
+  /** Send the releases held for a browser, shortly after it attaches. */
+  private _scheduleAgentReleaseFlush(browser: string): void {
+    if (!this.queuedAgentReleases.has(browser) || this.agentReleaseFlushTimers.has(browser)) return;
+    const timer = setTimeout(() => {
+      this.agentReleaseFlushTimers.delete(browser);
+      const queued = this.queuedAgentReleases.get(browser);
+      if (!queued || !this.slots.has(browser)) return;
+      this.queuedAgentReleases.delete(browser);
+      for (const [agentId, attempts] of queued) this._releaseAgentIn(browser, agentId, attempts);
+    }, this.agentReleaseFlushDelayMs);
+    timer.unref?.();
+    this.agentReleaseFlushTimers.set(browser, timer);
+  }
+
+  private _clearAgentReleases(): void {
+    for (const timer of this.relayAgentReleaseTimers.values()) clearTimeout(timer);
+    for (const timer of this.agentReleaseFlushTimers.values()) clearTimeout(timer);
+    this.relayAgentReleaseTimers.clear();
+    this.agentReleaseFlushTimers.clear();
+    this.relayAgents.clear();
+    this.queuedAgentReleases.clear();
   }
 
   private _parseHeartbeatPing(
@@ -2444,7 +2597,16 @@ export class WebSocketBridge {
     }
 
     // Track origin so we can route the response back
-    this.messageOrigin.set(msg.id, { origin: clientId, browser: target.slot.key });
+    this.messageOrigin.set(msg.id, {
+      origin: clientId,
+      browser: target.slot.key,
+      ...(msg.type === 'agent:register' ? { registers: true } : {}),
+    });
+    const frameAgentId = msg.payload && typeof msg.payload === 'object'
+      ? (msg.payload as { agentId?: unknown }).agentId
+      : undefined;
+    if (msg.type === 'agent:release') this._forgetRelayAgent(clientId, frameAgentId);
+    else this._noteRelayAgent(clientId, frameAgentId, target.slot.key);
 
     // Forward to the browser. `browser` is this hub's own routing: an
     // extension is sent the frame without it.

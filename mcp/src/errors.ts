@@ -478,7 +478,7 @@ function buildLayeredDetail(
         why: agentId
           ? `Agent ${agentId} does not currently own any tabs.`
           : 'The calling agent does not currently own any tabs.',
-        nextAction: 'Use open_tab to create and claim a new tab, or switch_tab/navigate to claim an unowned normal browser tab.',
+        nextAction: 'Use open_tab to create and claim a new tab, or switch_tab/navigate to claim an unowned normal browser tab. Tabs an agent opened and then left are listed under orphanTabs in list_tabs: switch_tab takes one over, close_tab closes it.',
       };
     case 'AMBIGUOUS_TAB':
       return {
@@ -502,7 +502,7 @@ function buildLayeredDetail(
         why: ownerAgentId
           ? `Tab ${requestedTabId ?? 'the requested tab'} is owned by ${ownerAgentId}, not the calling agent.`
           : `Tab ${requestedTabId ?? 'the requested tab'} is not owned by the calling agent.`,
-        nextAction: 'Use a tab owned by this agent, open_tab to create a new owned tab, or list_tabs to inspect available tab ids.',
+        nextAction: 'Use a tab owned by this agent, open_tab to create a new owned tab, or list_tabs to inspect available tab ids. A tab under orphanTabs in list_tabs was left by an agent that ended: switch_tab takes it over, close_tab closes it.',
       };
     case 'TAB_INCOGNITO_NOT_SUPPORTED':
       return {

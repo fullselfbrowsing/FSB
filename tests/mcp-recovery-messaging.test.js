@@ -116,6 +116,7 @@ async function run() {
       checks(text) {
         assert(text.includes('Agent scope'), 'NO_OWNED_TAB fixture names Agent scope layer');
         assert(text.includes('open_tab'), 'NO_OWNED_TAB fixture suggests open_tab');
+        assert(text.includes('orphanTabs') && text.includes('switch_tab') && text.includes('close_tab'), 'NO_OWNED_TAB fixture points at tabs another agent opened and left');
         assert(!text.includes('Page navigation') && !text.includes('Detected: Page state'), 'NO_OWNED_TAB fixture does NOT use Page navigation layer');
       },
     },
@@ -146,6 +147,7 @@ async function run() {
       checks(text) {
         assert(text.includes('Tab ownership'), 'TAB_NOT_OWNED fixture names Tab ownership layer');
         assert(text.includes('agent_owner'), 'TAB_NOT_OWNED fixture mentions owner');
+        assert(text.includes('orphanTabs') && text.includes('close_tab'), 'TAB_NOT_OWNED fixture says an orphan tab may be closed or taken over');
         assert(!text.includes('Page navigation') && !text.includes('Detected: Page state'), 'TAB_NOT_OWNED fixture does NOT use Page navigation layer');
       },
     },

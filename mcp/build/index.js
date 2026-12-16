@@ -364,10 +364,25 @@ async function runStdioServer() {
     setImmediate(() => {
         startNativeHostAutoRefresh({ entryPath: fileURLToPath(import.meta.url) });
     });
+    // Runs once. The client's agents are released first, so the tabs it opened
+    // become orphans another agent may close; releaseAll is capped and never
+    // throws, so a stalled bridge cannot keep the process alive.
+    let shuttingDown = null;
     const shutdown = () => {
+        if (shuttingDown)
+            return shuttingDown;
         console.error('[FSB MCP] Shutting down...');
-        runtime.bridge.disconnect();
-        process.exit(0);
+        shuttingDown = (async () => {
+            try {
+                await runtime.agentScope.releaseAll(runtime.bridge, 'mcp-client-exited');
+            }
+            catch {
+                // best-effort: the extension's own disconnect grace still applies
+            }
+            runtime.bridge.disconnect();
+            process.exit(0);
+        })();
+        return shuttingDown;
     };
     process.on('SIGTERM', shutdown);
     process.on('SIGINT', shutdown);

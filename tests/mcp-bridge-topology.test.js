@@ -2109,6 +2109,13 @@ async function runStdinShutdownHelper() {
     /shutdownWhenStdinEnds\(process\.stdin,[\s\S]*?shutdown\(\);/.test(stdioSource),
     'the stdio server shuts down when the host closes stdin',
   );
+  // The client's agents are released before the bridge is left, so the tabs
+  // they opened become orphans another agent may close.
+  assert(
+    /await runtime\.agentScope\.releaseAll\(runtime\.bridge, 'mcp-client-exited'\);[\s\S]*?runtime\.bridge\.disconnect\(\);[\s\S]*?process\.exit\(0\);/.test(stdioSource),
+    'the stdio server releases its agents before it leaves the bridge and exits',
+  );
+  assert(/if \(shuttingDown\) return shuttingDown;/.test(stdioSource), 'and shuts down once, however many signals arrive');
 }
 
 async function runAuthStatusProbe(WebSocketBridge, auth) {
@@ -4093,6 +4100,240 @@ async function runBrowserLimit(WebSocketBridge) {
 // background.js's getMcpAttachmentMetadata, run once per profile. Two profiles
 // are two storage areas under one extension id, which is exactly what the hub
 // has to tell apart.
+// ---------------------------------------------------------------------------
+// A relay that goes away without releasing its agents
+//
+// A relay whose MCP client crashed or was killed never sends agent:release,
+// so the tabs its agents opened would stay theirs and no other agent could
+// close them. The hub learns which agents each relay holds from the frames it
+// forwards, and releases them once the relay has been gone for the grace,
+// unless it comes back first.
+// ---------------------------------------------------------------------------
+
+function releasesIn(browser) {
+  return browser.requests().filter((frame) => frame.type === 'agent:release');
+}
+
+async function runDepartedRelayAgentsAreReleased(WebSocketBridge) {
+  await withTempHome('bridge-relay-agent-release', async () => {
+    const port = await getFreePort();
+    const hub = new WebSocketBridge({
+      port,
+      host: '127.0.0.1',
+      instanceId: 'release-hub',
+      handshakeTimeoutMs: 25,
+      relayAgentReleaseGraceMs: 150,
+    });
+    const relay = new WebSocketBridge({
+      port,
+      host: '127.0.0.1',
+      instanceId: 'release-relay',
+      handshakeTimeoutMs: 25,
+      promotionJitterMs: 1,
+      maxReconnectDelayMs: 100,
+    });
+    const resources = { sockets: [], bridges: [hub, relay] };
+    const relayed = async (message, answer, label) => {
+      const before = chrome.requests().length;
+      const call = relay.sendAndWait({ ...message, browser: CHROME_KEY });
+      await waitFor(() => chrome.requests().length === before + 1, label);
+      chrome.answer(chrome.requests()[before].id, answer);
+      return call;
+    };
+    let chrome;
+    try {
+      await hub.connect();
+      await relay.connect();
+      chrome = await attachBrowser(port, MULTI_CHROME_ORIGIN);
+      resources.sockets.push(chrome.socket);
+      await waitFor(
+        () => browserKeys(hub) === CHROME_KEY && browserKeys(relay) === CHROME_KEY,
+        'chrome reaches the hub and the relay',
+      );
+
+      await relayed(
+        { type: 'agent:register', payload: {} },
+        { success: true, agentId: 'agent_registered' },
+        'the relay registers an agent',
+      );
+      await relayed(
+        { type: 'mcp:get-tabs', payload: { agentId: 'agent_working' } },
+        { success: true },
+        'a call names another of its agents',
+      );
+      await relayed(
+        { type: 'mcp:get-tabs', payload: { agentId: 'legacy:popup' } },
+        { success: true },
+        'a call names a legacy surface',
+      );
+      await relayed(
+        { type: 'agent:release', payload: { agentId: 'agent_working', reason: 'mcp-client-exited' } },
+        { success: true, released: true },
+        'the relay releases one agent itself',
+      );
+      assertEqual(releasesIn(chrome).length, 1, 'only the relay\'s own release has been sent so far');
+
+      relay.disconnect();
+      await waitFor(() => !hub.relayClients.has('release-relay'), 'the hub sees the relay go');
+      await sleep(50);
+      assertEqual(releasesIn(chrome).length, 1, 'nothing is released inside the grace');
+
+      await waitFor(() => releasesIn(chrome).length === 2, 'once the grace has passed, its agent is released', 1500);
+      const release = releasesIn(chrome)[1];
+      assertEqual(release.payload.agentId, 'agent_registered', 'the agent the relay registered is the one released');
+      assertEqual(release.payload.reason, 'relay-disconnected', 'with the reason saying why');
+      assertEqual('browser' in release, false, 'the routing field is removed before the release reaches the extension');
+      chrome.answer(release.id, { success: true, released: true });
+      await sleep(300);
+      assertEqual(
+        releasesIn(chrome).length,
+        2,
+        'it is released once, and neither the agent the relay released itself nor a legacy surface is released for it',
+      );
+      assertEqual(hub.relayAgents.size, 0, 'the hub forgets the relay');
+    } finally {
+      await cleanup(resources);
+    }
+  });
+}
+
+async function runReturningRelayKeepsItsAgents(WebSocketBridge) {
+  await withTempHome('bridge-relay-agent-return', async () => {
+    const port = await getFreePort();
+    const hub = new WebSocketBridge({
+      port,
+      host: '127.0.0.1',
+      instanceId: 'return-hub',
+      handshakeTimeoutMs: 100,
+      relayAgentReleaseGraceMs: 200,
+    });
+    const resources = { sockets: [], bridges: [hub] };
+    try {
+      await hub.connect();
+      const chrome = await attachBrowser(port, MULTI_CHROME_ORIGIN);
+      resources.sockets.push(chrome.socket);
+      await waitFor(() => browserKeys(hub) === CHROME_KEY, 'chrome attaches');
+
+      let relay = await createLegacyRelay(port, 'returning-relay');
+      resources.sockets.push(relay.socket);
+      relay.send('register-1', 'agent:register');
+      await waitFor(() => chrome.requests().length === 1, 'the register reaches chrome');
+      chrome.answer('register-1', { success: true, agentId: 'agent_returning' });
+      await waitFor(() => relay.reply('register-1') !== null, 'the relay hears its agent');
+
+      relay.socket.close();
+      await waitFor(() => !hub.relayClients.has('returning-relay'), 'the relay drops');
+      relay = await createLegacyRelay(port, 'returning-relay');
+      resources.sockets.push(relay.socket);
+      await sleep(400);
+      assertEqual(releasesIn(chrome).length, 0, 'a relay that comes back inside the grace keeps its agents');
+
+      relay.socket.close();
+      await waitFor(() => releasesIn(chrome).length === 1, 'once it goes for good, its agent is released', 1500);
+      assertEqual(releasesIn(chrome)[0].payload.agentId, 'agent_returning', 'the agent it registered before it came back');
+    } finally {
+      await cleanup(resources);
+    }
+  });
+}
+
+async function runHandoverKeepsTheSuccessorsAgents(WebSocketBridge) {
+  await withTempHome('bridge-relay-agent-handover', async () => {
+    const port = await getFreePort();
+    const hub = new WebSocketBridge({
+      port,
+      host: '127.0.0.1',
+      instanceId: 'handover-release-hub',
+      handshakeTimeoutMs: 100,
+      relayAgentReleaseGraceMs: 50,
+    });
+    const resources = { sockets: [], bridges: [hub] };
+    try {
+      await hub.connect();
+      const chrome = await attachBrowser(port, MULTI_CHROME_ORIGIN);
+      resources.sockets.push(chrome.socket);
+      await waitFor(() => browserKeys(hub) === CHROME_KEY, 'chrome attaches');
+
+      const successor = await createLegacyRelay(port, 'successor-relay');
+      resources.sockets.push(successor.socket);
+      successor.send('register-2', 'agent:register');
+      await waitFor(() => chrome.requests().length === 1, 'the register reaches chrome');
+      chrome.answer('register-2', { success: true, agentId: 'agent_successor' });
+      await waitFor(() => successor.reply('register-2') !== null, 'the successor hears its agent');
+
+      // The local service asked for the port and the hub is handing it over
+      // when the service's socket closes. Its agents are not the hub's to end.
+      hub.hubHandoff = {
+        successorId: 'successor-relay',
+        socket: hub.relayClients.get('successor-relay'),
+        phase: 'waiting',
+        timer: null,
+        drainDeadline: null,
+      };
+      successor.socket.close();
+      await waitFor(() => !hub.relayClients.has('successor-relay'), 'the successor\'s socket closes');
+      assertEqual(hub.hubHandoff, null, 'the handover is dropped');
+      await sleep(250);
+      assertEqual(releasesIn(chrome).length, 0, 'the successor\'s agents are not released');
+    } finally {
+      await cleanup(resources);
+    }
+  });
+}
+
+async function runReleaseWaitsForASleepingBrowser(WebSocketBridge) {
+  await withTempHome('bridge-relay-agent-sleeping', async () => {
+    const port = await getFreePort();
+    const hub = new WebSocketBridge({
+      port,
+      host: '127.0.0.1',
+      instanceId: 'sleeping-release-hub',
+      handshakeTimeoutMs: 100,
+      relayAgentReleaseGraceMs: 50,
+      agentReleaseFlushDelayMs: 250,
+    });
+    const resources = { sockets: [], bridges: [hub] };
+    try {
+      await hub.connect();
+      let safari = await attachBrowser(port, MULTI_SAFARI_ORIGIN);
+      resources.sockets.push(safari.socket);
+      await waitFor(() => browserKeys(hub) === SAFARI_KEY, 'safari attaches');
+
+      const relay = await createLegacyRelay(port, 'sleepy-relay');
+      resources.sockets.push(relay.socket);
+      relay.send('register-3', 'agent:register');
+      await waitFor(() => safari.requests().length === 1, 'the register reaches safari');
+      safari.answer('register-3', { success: true, agentId: 'agent_sleepy' });
+      await waitFor(() => relay.reply('register-3') !== null, 'the relay hears its agent');
+
+      safari.socket.close();
+      await waitFor(() => browserKeys(hub) === '', 'safari goes to sleep');
+      relay.socket.close();
+      await waitFor(() => !hub.relayClients.has('sleepy-relay'), 'the relay goes');
+      await sleep(200);
+      assertEqual(hub.queuedAgentReleases.get(SAFARI_KEY)?.has('agent_sleepy'), true, 'the release is held for safari');
+
+      safari = await attachBrowser(port, MULTI_SAFARI_ORIGIN);
+      resources.sockets.push(safari.socket);
+      await waitFor(() => browserKeys(hub) === SAFARI_KEY, 'safari wakes');
+      assertEqual(releasesIn(safari).length, 0, 'the release waits a moment after safari attaches');
+      await waitFor(() => releasesIn(safari).length === 1, 'then it goes out', 1500);
+      assertEqual(releasesIn(safari)[0].payload.agentId, 'agent_sleepy', 'for the agent the relay left');
+
+      safari.answer(releasesIn(safari)[0].id, { success: false, error: 'registry_busy' });
+      await waitFor(() => releasesIn(safari).length === 2, 'a release that failed is tried again', 1500);
+      safari.answer(releasesIn(safari)[1].id, { success: false, error: 'registry_busy' });
+      await waitFor(() => releasesIn(safari).length === 3, 'and once more', 1500);
+      safari.answer(releasesIn(safari)[2].id, { success: false, error: 'registry_busy' });
+      await sleep(600);
+      assertEqual(releasesIn(safari).length, 3, 'but no more than three times in all');
+      assertEqual(hub.queuedAgentReleases.size, 0, 'and nothing is left held');
+    } finally {
+      await cleanup(resources);
+    }
+  });
+}
+
 function startRealExtension(port, profileStorage, label) {
   const background = fs.readFileSync(path.join(repoRoot, 'extension', 'background.js'), 'utf8');
   const start = background.indexOf('let mcpInstallInstanceIdPromise = null;');
@@ -5381,6 +5622,10 @@ async function run() {
   await runCase('one extension id at a time', () => runOneExtensionAtATime(WebSocketBridge, auth));
   await runCase('a refusal ends when its browser stops trying', () => runRefusalEndsWhenItsBrowserStopsTrying(WebSocketBridge, auth));
   await runCase('a browser key is never given to another install', () => runBrowserKeysAreNeverReassigned(WebSocketBridge));
+  await runCase('a departed relay\'s agents are released after the grace', () => runDepartedRelayAgentsAreReleased(WebSocketBridge));
+  await runCase('a relay that comes back keeps its agents', () => runReturningRelayKeepsItsAgents(WebSocketBridge));
+  await runCase('a hub handing over keeps its successor\'s agents', () => runHandoverKeepsTheSuccessorsAgents(WebSocketBridge));
+  await runCase('a release waits for a sleeping browser', () => runReleaseWaitsForASleepingBrowser(WebSocketBridge));
   await runCase('hub-exit-promotion', () => runHubExitPromotion(WebSocketBridge));
   await runCase('daemon health probe accepts only the FSB service', () => runDaemonHealthProbe(daemonHealthModule, httpModule, WebSocketBridge));
   await runCase('stdio defers to a running daemon', () => runStdioDefersToReadyDaemon(WebSocketBridge, httpModule));
