@@ -260,3 +260,19 @@ The code review's fixes, made the same day, add these checks. None was run on a 
 17. While paired, turn FSB off in Accessibility, not with the Kill Switch, and open the control panel. The header reads FSB off, and the Overview says the phone is paired but FSB is off.
 18. Leave the Overview open across midnight. Within a minute, the Today figures start again from the new day.
 19. On Android 14 and later, swipe the notification away several times. Note whether each re-post sounds or vibrates (review IN-08, under Not checked above).
+
+On 2026-12-16, quick task 261216-fhw fixed the app's own screens to portrait with `android:screenOrientation="portrait"`: the pairing page and control panel, the phone vault, the pairing QR scan and the reply-sharing screen. Turning the phone no longer rotates or recreates them. The approval sheet is left free, because it is shown over the app the agent drives, and fixing its orientation would rotate that app mid-action, change its layout and invalidate the agent's refs. The code does not handle a rotation itself: dark mode, font size, language and split-screen resizing still recreate these screens as before, and a fold still recreates the control panel mid-splash, so check 5 under 261216-302 now applies to a fold only. No phone or emulator was used, and `adb` was not run.
+
+Not checked:
+
+- Any phone. The S24 Ultra, a Pixel and a Samsung were not used.
+- Large screens, which are out of scope. On Android 16 and later, an app that targets SDK 36 has its orientation ignored on a display whose smallest width is at least 600 dp, such as a tablet or the inner screen of a foldable, so these screens rotate there. The temporary opt-out property goes away with API 37, so it was not added.
+- Split screen and pop-up view, where Android ignores a fixed orientation and these screens resize as before.
+- The camera preview on the QR scan screen held in portrait while the phone is turned, and a code scanned with the phone on its side.
+
+The checks to make by hand, after installing a debug APK built from this source, with auto-rotate on:
+
+1. Open the app on the pairing page and turn the phone to landscape. The page stays portrait. Do the same on each of the control panel's tabs, the phone vault, the pairing QR scan and the reply-sharing screen. Each stays portrait, and a half-typed field keeps its text.
+2. Open an app that shows landscape, such as a video player, and have the agent start an action that asks for approval. The approval sheet shows over it, and the app behind stays in landscape. Approve or deny, and the app is still in landscape with its layout unchanged.
+
+`ScreenOrientationTest` checks that every screen in the manifest but the approval sheet declares portrait, that the approval sheet declares none and stays translucent, that a screen added later without portrait fails, and that no activity declares `configChanges` and no source sets `requestedOrientation`.

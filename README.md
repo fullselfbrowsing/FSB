@@ -130,6 +130,8 @@ On the phone, open FSB for Android and choose **Scan pairing QR**. The review sc
 
 A pairing lasts 60 days, or until you stop the agent or remove the pairing.
 
+The app’s own screens are portrait only and stay upright when you turn the phone. The approval sheet shown over another app leaves that app’s orientation alone.
+
 <details>
 <summary><strong>Pair over Wi-Fi</strong> · the default for a phone</summary>
 
