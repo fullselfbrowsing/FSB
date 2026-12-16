@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.os.Bundle
+import android.util.Log
+import android.util.Size
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,6 +16,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.*
@@ -31,18 +36,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.fullselfbrowsing.phone.bridge.PairingPayload
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 
 class PairScanActivity : ComponentActivity() {
     private val analyzerExecutor = Executors.newSingleThreadExecutor()
-    private val scannerDelegate = lazy { BarcodeScanning.getClient() }
+    // The pairing code is the only symbol this screen reads.
+    private val scannerDelegate = lazy {
+        BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
+    }
     private val scanner by scannerDelegate
     private var cameraProvider: ProcessCameraProvider? = null
     private var cameraGranted by mutableStateOf(false)
     private var scanStatus by mutableStateOf("")
     private var finishedScan = false
+    /** Frames ML Kit failed on in a row. Touched only on the main thread, where its listeners run. */
+    private var failedFrames = 0
     private var permissionResultReceived by mutableStateOf(false)
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         permissionResultReceived = true
@@ -137,7 +149,15 @@ class PairScanActivity : ComponentActivity() {
                 val camera = provider.get()
                 cameraProvider = camera
                 val preview = Preview.Builder().build().apply { surfaceProvider = view.surfaceProvider }
+                // The Wi-Fi code is a version 10 QR, 57 modules wide, read off a computer screen. CameraX's
+                // default 640 x 480 leaves too few pixels per module unless the phone is closer than its
+                // camera can focus, so the analyzer asks for 1080p.
                 val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .setResolutionSelector(ResolutionSelector.Builder()
+                        .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+                        .setResolutionStrategy(ResolutionStrategy(ANALYSIS_SIZE,
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
+                        .build())
                     .build()
                 analysis.setAnalyzer(analyzerExecutor) { image ->
                     val media = image.image
@@ -146,8 +166,10 @@ class PairScanActivity : ComponentActivity() {
                     } else {
                         scanner.process(InputImage.fromMediaImage(media, image.imageInfo.rotationDegrees))
                             .addOnSuccessListener { codes ->
+                                frameRead()
                                 codes.firstNotNullOfOrNull { it.rawValue }?.let(::accept)
                             }
+                            .addOnFailureListener(::frameFailed)
                             .addOnCompleteListener { image.close() }
                     }
                 }
@@ -169,6 +191,18 @@ class PairScanActivity : ComponentActivity() {
     override fun onStop() {
         showing = false
         super.onStop()
+    }
+
+    private fun frameRead() {
+        failedFrames = 0
+        if (scanStatus == CAMERA_UNREADABLE) scanStatus = ""
+    }
+
+    /** A scanner that fails on every frame says so, instead of looking like it is still searching. */
+    private fun frameFailed(error: Exception) {
+        failedFrames++
+        if (failedFrames == 1 || failedFrames == FAILED_FRAMES_SHOWN) Log.w(TAG, "Frame not read: ${error.javaClass.simpleName}")
+        if (failedFrames >= FAILED_FRAMES_SHOWN && !finishedScan) scanStatus = CAMERA_UNREADABLE
     }
 
     private fun accept(raw: String) {
@@ -197,6 +231,10 @@ class PairScanActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val TAG = "FsbPairScan"
+        private val ANALYSIS_SIZE = Size(1920, 1080)
+        private const val FAILED_FRAMES_SHOWN = 30
+        private const val CAMERA_UNREADABLE = "The scanner could not read the camera. Close this screen and try again."
         private const val CAMERA_RESULT = "camera-permission-result"
         private const val CAMERA_REQUEST = "requesting-camera"
         const val RESULT_QR = "fsb-pairing-code"
