@@ -5,7 +5,7 @@ milestone_name: Whole architecture
 current_phase: 10
 current_phase_name: One server
 status: verifying
-stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r; pairing scanner fixed for the Wi-Fi QR by quick task 261215-vs5 and paired on the owner's phone; overlay made to follow the extension's visual session by quick task 261215-wu5, device check pending a new pairing
+stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r; pairing scanner fixed for the Wi-Fi QR by quick task 261215-vs5 and paired on the owner's phone; overlay made to follow the extension's visual session by quick task 261215-wu5 and checked on the owner's phone
 last_updated: "2026-12-16T06:05:00.000Z"
 last_activity: 2026-12-15 -- Quick task 261215-wu5 made the phone overlay behave like the Chrome extension
 progress:
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 Phase: 10 (One server) — VERIFYING
 Plan: 7 of 7
 Status: Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves. Phase 9 and Phase 10 were built at the same time in two workspaces and merged by quick task 261212-li5. The milestone stays open on the audit gaps.
-Last activity: 2026-12-15 - Completed quick task 261215-wu5: made the phone overlay behave like the Chrome extension (device check pending a new pairing)
+Last activity: 2026-12-15 - Completed quick task 261215-wu5: made the phone overlay behave like the Chrome extension (checked on the owner's phone)
 Progress: [█████████░] 90%
 
 **Current Phase:** 10
@@ -179,5 +179,5 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 ## Session Continuity
 
 Last session: 2026-12-16T06:05:00.000Z
-Stopped at: Quick task 261215-wu5 made the phone overlay behave like the Chrome extension, device check pending a new pairing; Phase 10 verification human_needed
+Stopped at: Quick task 261215-wu5 made the phone overlay behave like the Chrome extension, checked on the owner's phone; Phase 10 verification human_needed
 Resume file: None

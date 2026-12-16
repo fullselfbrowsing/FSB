@@ -4,7 +4,7 @@ status: complete
 date: 2026-12-15
 commits:
   - f9e7221
-device_check: pending a new pairing
+device_check: passed
 ---
 
 # Quick Task 261215-wu5: Make the phone overlay behave like the Chrome extension
@@ -51,13 +51,20 @@ device_check: pending a new pairing
   - Lint has no finding in a changed file; the rest are older warnings.
 - Installed on the owner's Galaxy S24 Ultra over Wireless debugging with `adb install -r`: Success.
 
-## Device check: pending
+## Device check: passed
 
-The phone's pairing had already been revoked by the accidental Stop above, three minutes before the install. The accessibility service turned itself off as designed, and `fsb-device-session` has no secret.
+The owner's Galaxy S24 Ultra was checked on 2026-12-15 after a new Wi-Fi pairing (`android-lwgpmyes`), with screenshots taken through `adb exec-out screencap`.
 
-Once the owner turns the service on and pairs again, check:
+The phone's earlier pairing had been revoked by the accidental Stop above, three minutes before the first install. The accessibility service had turned itself off as designed. The owner turned it back on and paired again.
 
-- idle: no pill and no glow;
-- an action with `visual_reason` and `client`: the pill shows the client, the reason and a timer from 0:00, with the glow;
-- 2.6 s later: the pill folds to its top line;
-- an action with `is_final`, or 60 s with no action: the pill and glow leave.
+- **Idle**, on the home screen with no agent working: no pill and no glow. Two frames 2 s apart differ only in a home-screen widget's own clock.
+- **`open_tab app://com.sec.android.app.popupcalculator`** with `visual_reason` "Opening the calculator to check the overlay" and `client` "Claude":
+  - right after it, the pill showed the wordmark, "CLAUDE", "0:01" and the reason on two lines, below the status bar;
+  - the edge glow was up with its bead at the top left.
+- **4 s later:** the pill had folded to its top line at "0:06", and the bead had moved down the left edge.
+- **`press_key home` with `is_final: true`:**
+  - 1 s later the pill and glow were gone;
+  - 4 s later the frame was identical to the 1 s one outside the widget's clock, with no orange on the edge;
+  - nothing is drawn between sessions.
+
+The 60 s end with no final call, a task result's "Done" hold, and pause were not checked on the device. The unit tests cover them.
