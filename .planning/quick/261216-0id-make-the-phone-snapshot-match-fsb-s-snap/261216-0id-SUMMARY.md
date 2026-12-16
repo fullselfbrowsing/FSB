@@ -7,7 +7,7 @@ commits:
   - d081c26
   - 648d22b
   - 999066d
-device_check: pending
+device_check: passed with one fix (scroll header); WR-08 shade check not run
 ---
 
 # Quick Task 261216-0id: Make the phone snapshot match FSB's snapshot grammar
@@ -90,4 +90,12 @@ Not changed:
 ## Verification
 
 - `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintRelease`: 261 tests, 0 failures, 1 skipped. The forbidden scan is clean, and lint finds nothing new in the changed files.
-- **Device check: pending.** The first install on the S24 Ultra reached the phone while it was locked. The app's lock stop then revoked the pairing and turned accessibility off, as designed. The check runs with Tasks B and C once the owner has unlocked the phone, turned FSB's accessibility back on and paired again. The One UI notification panel's `isActive` (WR-08) is part of that check.
+- **Device check: passed, with one fix, on 2026-12-16.** It ran with Tasks A, B and C stacked, on the owner's Galaxy S24 Ultra (Android 17, One UI), paired over Wi-Fi as `android-qzflok6h`. The first install reached the phone while it was locked. The app's lock stop then revoked the pairing and turned accessibility off, as designed, and the owner turned it back on and paired again.
+  - **Settings > Display reads cleanly.** There is no `text "text"`, no repeated ref and no status bar. The header carries `Viewport: 1080x2340` and `Focus`.
+  - **State shows.** `radio "Dark" [checked]`, `slider "Brightness" = "35%"` and `switch "Eye comfort shield" [checked]` appear.
+  - **Roles.** Home screen icons are buttons with their labels, for example `button "Settings"` and `button "WhatsApp"`.
+  - **Chrome.** `textbox "Search Google or type URL" [selected] = "example.com"` reads correctly.
+  - **A stale ref says so.** `get_text e29` on a page that had changed answered "That element ref is stale. The screen has changed since the snapshot that named it", with get_page_snapshot as the next action.
+  - **Fixed after the check (`fix` and `test` commits after the review).** Display opened at the top and the header said `Scroll: scrollable | atBottom`. A uiautomator dump showed why: Samsung puts the settings list (RecyclerView, 0,801 to 1080,2340) inside a full-screen coordinator ScrollView that reports only a backward scroll, and the header read the largest scroller. The header now takes the innermost list at least half the size of the biggest, with sideways pagers left out, the way `Scrollers` picks the list a scroll moves. After a reinstall, the page opened with `scrollable | atTop`.
+  - **Not run:** the One UI notification panel's `isActive` (WR-08). Another agent began driving the phone over adb during the check (an `am start` of the FSB app from the shell at 01:40:55), so the check stopped there.
+  - **Seen, not changed here:** home screen widgets give unnamed buttons, and a widget whose text ticks (`"4:37:09 ago"`) gets a new ref on every read, so even pressing Home on the home screen reports `hadEffect: true`.
