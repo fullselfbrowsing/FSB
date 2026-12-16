@@ -447,19 +447,88 @@ class VaultImportTest {
         assertNull(ImportRunner.failure)
     }
 
-    @Test fun aLockedTabDropsTheOpenedFile() {
+    @Test fun aLockDropsTheImportAtOnceAndZeroesWhatItHolds() {
+        // The real lock: VaultLock calls the runner from every lock, whatever the screen is doing.
+        ImportRunner.lockGeneration = { VaultLock.generation }
+
+        // At the preview, the lock itself drops the decrypted file: nothing waits for a later look at it.
         ImportRunner.open(resource(PASSWORD_DB), PASSWORD.toCharArray(), null) { EMPTY_OWN }
-        assertNotNull(ImportRunner.opened())
-        lock += 1
-        assertNull(ImportRunner.opened())
+        assertEquals(ImportStage.Preview, ImportRunner.stage.value)
+        assertNotNull(heldFile())
+        VaultLock.lock()
+        assertEquals(ImportStage.Idle, ImportRunner.stage.value)
+        assertNull(heldFile())
+
+        // At the consent question, a screen-off zeroes the waiting file, password and key file.
+        ImportRunner.sampler = { KdfSample(aesPairNanos = 1_000_000.0, argon2MsPerMiB = 1.0) }
+        ImportRunner.forgetSample()
+        val waiting = resource(KEYFILE_DB)
+        val waitingPassword = KEYFILE_PASSWORD.toCharArray()
+        val waitingKey = resource(KEYFILE_KEY)
+        ImportRunner.open(waiting, waitingPassword, waitingKey) { EMPTY_OWN }
+        assertEquals(ImportStage.NeedsConsent, ImportRunner.stage.value)
+        assertFalse(waitingPassword.all { it == '\u0000' })
+        VaultLock.screenOff()
+        assertEquals(ImportStage.Idle, ImportRunner.stage.value)
+        assertTrue(waiting.all { it == 0.toByte() })
+        assertTrue(waitingPassword.all { it == '\u0000' })
+        assertTrue(waitingKey.all { it == 0.toByte() })
+        ImportRunner.proceed()
         assertEquals(ImportStage.Idle, ImportRunner.stage.value)
 
-        // The tab locks while the file opens: nothing is kept, and nothing is said.
+        // While the key derivation runs, the lock zeroes the running job's arrays then and there, and what the
+        // derivation opens is dropped without a word.
+        ImportRunner.sampler = { FAST }
+        ImportRunner.forgetSample()
+        val running = resource(PASSWORD_DB)
+        val typed = PASSWORD.toCharArray()
+        var zeroedAtTheLock = false
+        ImportRunner.guardOf = { decrypted ->
+            StreamGuard.standard {
+                decrypted()
+                VaultLock.lock()
+                zeroedAtTheLock = running.all { it == 0.toByte() } && typed.all { it == '\u0000' }
+            }
+        }
+        ImportRunner.open(running, typed, null) { fail("a locked import read the vault"); EMPTY_OWN }
+        assertTrue(zeroedAtTheLock)
+        assertEquals(ImportStage.Idle, ImportRunner.stage.value)
+        assertNull(ImportRunner.failure)
+        assertNull(heldFile())
+
+        // A lock the runner was not told of still keeps the file from being handed out, or kept.
+        ImportRunner.guardOf = { StreamGuard.standard(it) }
+        ImportRunner.lockGeneration = { lock }
+        ImportRunner.open(resource(PASSWORD_DB), PASSWORD.toCharArray(), null) { EMPTY_OWN }
+        lock += 1
+        assertNull(ImportRunner.opened())
         ImportRunner.guardOf = { decrypted -> StreamGuard.standard { decrypted(); lock += 1 } }
         ImportRunner.open(resource(PASSWORD_DB), PASSWORD.toCharArray(), null) { EMPTY_OWN }
         assertEquals(ImportStage.Idle, ImportRunner.stage.value)
         assertNull(ImportRunner.failure)
-        assertNull(ImportRunner.opened())
+        assertNull(heldFile())
+    }
+
+    @Test fun aNewerOpenOrACancelZeroesAJobStillQueuedBehindAKeyDerivation() {
+        val queue = ArrayList<Runnable>()
+        ImportRunner.execute = { queue += it }
+        val first = resource(PASSWORD_DB)
+        val firstPassword = PASSWORD.toCharArray()
+        ImportRunner.open(first, firstPassword, null) { EMPTY_OWN }
+        // The first job has not had its turn; the newer open zeroes it at once.
+        ImportRunner.open(resource(PASSWORD_DB), PASSWORD.toCharArray(), null) { EMPTY_OWN }
+        assertTrue(first.all { it == 0.toByte() })
+        assertTrue(firstPassword.all { it == '\u0000' })
+        val second = resource(PASSWORD_DB)
+        val secondPassword = PASSWORD.toCharArray()
+        ImportRunner.open(second, secondPassword, null) { EMPTY_OWN }
+        ImportRunner.cancel()
+        assertTrue(second.all { it == 0.toByte() })
+        assertTrue(secondPassword.all { it == '\u0000' })
+        // Each dropped job then does nothing on its turn.
+        queue.forEach { it.run() }
+        assertEquals(ImportStage.Idle, ImportRunner.stage.value)
+        assertNull(heldFile())
     }
 
     @Test fun runningOutOfHeapIsTheKdfBeforeDecryptionAndTheContentAfter() {
@@ -940,6 +1009,10 @@ class VaultImportTest {
 
     private fun String.toUuid(): String =
         "${substring(0, 8)}-${substring(8, 12)}-${substring(12, 16)}-${substring(16, 20)}-${substring(20)}"
+
+    /** The runner's held file, read without opened(), which checks the lock on its own. */
+    private fun heldFile(): Any? =
+        ImportRunner::class.java.getDeclaredField("held").apply { isAccessible = true }.get(ImportRunner)
 
     /** Waits, on the test thread, for the runner on its own thread to leave Checking, Opening and Reading. */
     private fun awaitSettled() {

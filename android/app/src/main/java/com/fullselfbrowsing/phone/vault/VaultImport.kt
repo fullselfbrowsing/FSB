@@ -493,10 +493,13 @@ internal data class OwnVault(
  * timing sample, once per process; the estimate, with the owner asked above KDF_BUDGET_MS; the guarded decode; the
  * preview.
  *
- * kotpass's key derivation cannot be stopped. cancel() moves the generation on, so whatever the running job finds
+ * kotpass's key derivation cannot be stopped. cancel() moves the generation on and zeroes the file, the password
+ * and the key file of the job waiting for consent and of the job on the thread, so whatever the running job finds
  * is dropped when it finishes, and the next job waits its turn on the thread. The opened file lives in a
- * process-level holder, so a recreated screen finds it again (Pitfall 2), and goes on cancel, failure, finish, or
- * when the Vault tab locks (VaultLock.generation moves).
+ * process-level holder, not in the screen, and goes on cancel, failure, finish, or the moment the Vault tab locks:
+ * VaultLock calls cancel() from every lock, a screen-off included, while the app's screens are stopped. A screen
+ * that is recreated does not find it again: the import screen's session cancels the import whenever it leaves,
+ * a configuration change included (the app's screens are portrait only, so that is rare).
  *
  * failure is a VaultUnreadable reason (too_large, not_kdbx, version, corrupt, cipher, kdf, kdf_limits, kdf_lanes,
  * argon2_version, bad_key, key_file), TOO_MANY_ITEMS, or FAILED for anything else.
@@ -528,6 +531,12 @@ internal object ImportRunner {
 
     @Volatile private var held: Opened? = null
     private var pending: Job? = null
+
+    /**
+     * The jobs handed to the import thread and not yet over, queued or running: a cancel or a newer open zeroes what
+     * they hold at once, not when a key derivation ahead of them ends. Under lock.
+     */
+    private val live = ArrayList<Job>()
     @Volatile private var sample: KdfSample? = null
 
     /** Tests only: where jobs run, what times the KDF, the guard to open with, and the lock's generation. */
@@ -535,6 +544,11 @@ internal object ImportRunner {
     @Volatile internal var sampler: () -> KdfSample = ::measureKdfSample
     @Volatile internal var guardOf: (() -> Unit) -> StreamGuard = { StreamGuard.standard(it) }
     @Volatile internal var lockGeneration: () -> Int = { VaultLock.generation }
+
+    init {
+        // Every lock drops the import at once: the opened file, a job waiting for consent, and a running job's arrays.
+        VaultLock.onLock(::cancel)
+    }
 
     /** Tests only: forgets the measured sample, so the next open measures again. */
     internal fun forgetSample() {
@@ -570,6 +584,7 @@ internal object ImportRunner {
         val job = synchronized(lock) {
             pending?.wipe()
             pending = null
+            wipeLive()
             held = null
             failure = null
             estimate = 0L
@@ -594,12 +609,16 @@ internal object ImportRunner {
         submit(job) { openJob(job) }
     }
 
-    /** Drops the import, whatever its stage. A key derivation already running finishes and is then discarded. */
+    /**
+     * Drops the import, whatever its stage, and zeroes the arrays of the job waiting and of the job running. A key
+     * derivation already running finishes and is then discarded.
+     */
     fun cancel() {
         synchronized(lock) {
             generation.incrementAndGet()
             pending?.wipe()
             pending = null
+            wipeLive()
             held = null
             failure = null
             estimate = 0L
@@ -610,22 +629,43 @@ internal object ImportRunner {
     /** The import is done: the opened file is dropped, as on cancel. */
     fun finish() = cancel()
 
-    /** The opened file and its preview, or null. A tab that locked since the file opened drops it. */
+    /**
+     * The opened file and its preview, or null. Reads only: a lock drops the file through cancel() when it happens,
+     * and a file from before a lock is never handed out, so this is safe to call during composition.
+     */
     fun opened(): Opened? {
         val now = held ?: return null
-        if (now.lockGeneration != lockGeneration()) {
-            cancel()
-            return null
-        }
-        return now
+        return if (now.lockGeneration == lockGeneration()) now else null
     }
 
     private fun submit(job: Job, work: () -> Unit) {
+        synchronized(lock) { live += job }
         try {
-            execute(Runnable(work))
+            execute(Runnable { runLive(job, work) })
         } catch (_: RejectedExecutionException) {
+            synchronized(lock) { live.remove(job) }
             endWith(job, FAILED)
         }
+    }
+
+    /** work for job, which stays live until it ends; a job dropped before its turn is zeroed and does not run. */
+    private fun runLive(job: Job, work: () -> Unit) {
+        try {
+            synchronized(lock) {
+                if (generation.get() != job.generation) {
+                    job.wipe()
+                    return
+                }
+            }
+            work()
+        } finally {
+            synchronized(lock) { live.remove(job) }
+        }
+    }
+
+    /** Zeroes every live job's arrays. A running job then fails, or finds its generation gone; either way it is dropped. */
+    private fun wipeLive() {
+        for (job in live) job.wipe()
     }
 
     private fun current(job: Job): Boolean =

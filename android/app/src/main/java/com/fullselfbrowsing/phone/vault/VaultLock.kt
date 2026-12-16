@@ -672,10 +672,19 @@ internal object VaultLock {
         random,
     )
 
+    /** Called on every lock and forget, after generation moves, on the locking thread. */
+    private val lockListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+    /** Runs listener on every later lock, so work the tab started can drop what it holds at once. Added once. */
+    fun onLock(listener: () -> Unit) {
+        lockListeners.addIfAbsent(listener)
+    }
+
     @Synchronized
     private fun lockNow() {
         generation++
         if (mutableState.value == LockState.Unlocked) moveTo(null, LockState.Locked)
+        for (listener in lockListeners) runCatching { listener() }
     }
 
     /** Moves the state, with the screen-off receiver registered exactly while it is Unlocked. */
