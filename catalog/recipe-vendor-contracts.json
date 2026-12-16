@@ -160,6 +160,11 @@
       "path": "catalog/handlers/steam.js",
       "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
     },
+    "steam-store": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/steam.js",
+      "note": "Valve does not document these store.steampowered.com JSON routes. The same-origin cookie GET paths, fixed query selectors and Accept header match the vendored OpenTabs Steam tools at 4b17021637d2cac12b8d84d21c40e765aa7b85e9 (vendor/opentabs-snapshot/plugins/steam/src/steam-api.ts and src/tools/). The shipped handler projection decodes each recipe response, including the app-ID keyed envelopes and the result-only search count. Browser validation is deferred."
+    },
     "twitch-page-read": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/twitch.js",
@@ -7581,6 +7586,32 @@
         }
       }
     },
+    "steam.get_app_details": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/api/appdetails",
+      "source": "steam-store",
+      "queryKeys": [
+        "appids"
+      ],
+      "requiredQuery": [
+        "appids"
+      ],
+      "responseDecoder": "steam-store"
+    },
+    "steam.get_app_user_details": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/api/appuserdetails/",
+      "source": "steam-store",
+      "queryKeys": [
+        "appids"
+      ],
+      "requiredQuery": [
+        "appids"
+      ],
+      "responseDecoder": "steam-store"
+    },
     "steam.get_current_user": {
       "origin": "https://store.steampowered.com",
       "method": "GET",
@@ -7591,6 +7622,57 @@
         "namespace": "steam",
         "action": "get_current_user"
       }
+    },
+    "steam.get_featured": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/api/featured/",
+      "source": "steam-store",
+      "queryKeys": [],
+      "responseDecoder": "steam-store"
+    },
+    "steam.get_featured_categories": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/api/featuredcategories/",
+      "source": "steam-store",
+      "queryKeys": [],
+      "responseDecoder": "steam-store"
+    },
+    "steam.get_popular_tags": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/tagdata/populartags/english",
+      "source": "steam-store",
+      "queryKeys": [],
+      "responseDecoder": "steam-store"
+    },
+    "steam.get_user_data": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/dynamicstore/userdata/",
+      "source": "steam-store",
+      "queryKeys": [],
+      "responseDecoder": "steam-store"
+    },
+    "steam.search_store": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/api/storesearch/",
+      "source": "steam-store",
+      "queryKeys": [
+        "term",
+        "l",
+        "cc"
+      ],
+      "requiredQuery": [
+        "term"
+      ],
+      "fixedQuery": {
+        "l": "english",
+        "cc": "US"
+      },
+      "responseDecoder": "steam-store"
     },
     "stripe.get_account": {
       "origin": "https://dashboard.stripe.com",

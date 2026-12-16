@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 3,
+  "id": "steam.get_popular_tags",
+  "origin": "https://store.steampowered.com",
+  "endpoint": "/tagdata/populartags/english",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json, text/plain, */*"
+    }
+  },
+  "responseDecoder": "steam-store"
+}

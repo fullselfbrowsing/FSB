@@ -18478,6 +18478,70 @@
     },
     {
       "schemaVersion": 3,
+      "id": "steam.get_app_details",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/api/appdetails",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "appid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Steam app ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "appid"
+        ]
+      },
+      "request": {
+        "query": {
+          "appids": "{{appid}}"
+        },
+        "header": {
+          "Accept": "application/json, text/plain, */*"
+        }
+      },
+      "responseDecoder": "steam-store"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "steam.get_app_user_details",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/api/appuserdetails/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "appid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Steam app ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "appid"
+        ]
+      },
+      "request": {
+        "query": {
+          "appids": "{{appid}}"
+        },
+        "header": {
+          "Accept": "application/json, text/plain, */*"
+        }
+      },
+      "responseDecoder": "steam-store"
+    },
+    {
+      "schemaVersion": 3,
       "id": "steam.get_current_user",
       "origin": "https://store.steampowered.com",
       "endpoint": "/",
@@ -18492,6 +18556,125 @@
         "namespace": "steam",
         "action": "get_current_user"
       }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "steam.get_featured_categories",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/api/featuredcategories/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json, text/plain, */*"
+        }
+      },
+      "responseDecoder": "steam-store"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "steam.get_featured",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/api/featured/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json, text/plain, */*"
+        }
+      },
+      "responseDecoder": "steam-store"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "steam.get_popular_tags",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/tagdata/populartags/english",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json, text/plain, */*"
+        }
+      },
+      "responseDecoder": "steam-store"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "steam.get_user_data",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/dynamicstore/userdata/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json, text/plain, */*"
+        }
+      },
+      "responseDecoder": "steam-store"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "steam.search_store",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/api/storesearch/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Maximum number of results to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "term"
+        ]
+      },
+      "request": {
+        "query": {
+          "term": "{{term}}",
+          "l": "english",
+          "cc": "US"
+        },
+        "header": {
+          "Accept": "application/json, text/plain, */*"
+        }
+      },
+      "responseDecoder": "steam-store"
     },
     {
       "schemaVersion": 3,
@@ -129511,6 +129694,19 @@
           "carta.get_inbox_count",
           "carta.get_tasks",
           "carta.list_accounts"
+        ]
+      },
+      {
+        "id": "steam-store-reads",
+        "enabled": true,
+        "operations": [
+          "steam.get_app_details",
+          "steam.get_app_user_details",
+          "steam.get_featured",
+          "steam.get_featured_categories",
+          "steam.get_popular_tags",
+          "steam.get_user_data",
+          "steam.search_store"
         ]
       }
     ]

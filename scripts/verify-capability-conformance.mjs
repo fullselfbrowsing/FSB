@@ -62,6 +62,8 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       : recipe.responseDecoder === 'lucid-role' && lucidRead && slug === 'lucid.get_document_role'
         ? 'text/html,application/json,text/plain,*/*'
       : recipe.responseDecoder === 'hackernews-html' ? 'text/html'
+      : recipe.responseDecoder === 'steam-store' && slug.startsWith('steam.')
+        && recipe.origin === 'https://store.steampowered.com' ? 'application/json, text/plain, */*'
       : recipe.responseDecoder === 'starbucks-html' ? 'text/html,application/json' : 'application/json';
     const orchestraRead = reviewedException && recipe.responseDecoder === 'starbucks-orchestra'
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'

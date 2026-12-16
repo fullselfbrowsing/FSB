@@ -554,11 +554,12 @@
       if ((request.orchestra || starbucksOrchestra) && (!global.FsbStarbucksOrchestra || !global.FsbStarbucksOrchestra.matches(recipe))) {
         throw new Error('invalid-starbucks-orchestra-read');
       }
-      var reviewedDecoder = starbucksOrchestra || ['redfin-stingray', 'starbucks-html', 'starbucks-json'].includes(recipe.responseDecoder);
+      var reviewedDecoder = starbucksOrchestra || ['redfin-stingray', 'starbucks-html', 'starbucks-json', 'steam-store'].includes(recipe.responseDecoder);
       if (reviewedDecoder) {
         var redfin = recipe.responseDecoder === 'redfin-stingray';
         var starbucksHtml = recipe.responseDecoder === 'starbucks-html';
-        var reviewedHandlers = redfin ? global.FsbHandlerRedfin : global.FsbHandlerStarbucks;
+        var steamStore = recipe.responseDecoder === 'steam-store';
+        var reviewedHandlers = redfin ? global.FsbHandlerRedfin : steamStore ? global.FsbHandlerSteam : global.FsbHandlerStarbucks;
         var reviewedHandler = reviewedHandlers && owns(reviewedHandlers, recipe.id) && reviewedHandlers[recipe.id];
         var reviewedContract = reviewedHandler && reviewedHandler.responseContract;
         if (!reviewedContract || reviewedHandler.origin !== origin || reviewedHandler.sideEffectClass !== 'read'
@@ -567,7 +568,8 @@
             || opts.tabOrigin !== origin || recipe.tenantFamily || recipe.method !== (starbucksOrchestra ? 'POST' : 'GET')
             || recipe.authStrategy !== 'same-origin-cookie' || !request.header
             || Object.keys(request.header).length !== (starbucksOrchestra ? 2 : 1)
-            || request.header.Accept !== (starbucksHtml ? 'text/html,application/json' : 'application/json')
+            || request.header.Accept !== (starbucksHtml ? 'text/html,application/json'
+              : steamStore ? 'application/json, text/plain, */*' : 'application/json')
             || (starbucksHtml && (Object.keys(properties).length || Object.keys(request.query || {}).length))
             || Object.keys(request).some(function(key) {
               return !['query', 'header', 'csrf', 'omitEmptyQuery', 'orchestra'].includes(key);

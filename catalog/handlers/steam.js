@@ -142,13 +142,6 @@
     return { error: fallback(slug, prefix + '-empty') };
   }
 
-  async function readJson(slug, spec, ctx, prefix) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return { error: fallback(slug, 'steam-execute-bound-spec-unavailable') };
-    }
-    return resultData(await ctx.executeBoundSpec(spec, ctx.tabId), slug, prefix || 'steam');
-  }
-
   function mapPrice(raw) {
     if (!isObject(raw)) { return null; }
     return {
@@ -261,8 +254,18 @@
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   }
 
-  function readHandler(slug, params, pathForArgs, mapData, prefix) {
-    return {
+  // A reviewed read also exposes its projection as a response decoder, so a
+  // bundled recipe for the same endpoint returns exactly what this handler
+  // returns. responseParams names arguments that shape only the result.
+  function readHandler(slug, params, pathForArgs, mapData, prefix, reviewed) {
+    function decode(result, args) {
+      var out = resultData(result, slug, prefix);
+      if (out.error) { return out.error; }
+      var mapped = mapData(out.data, args || {});
+      if (mapped && mapped.success === false) { return mapped; }
+      return { success: true, status: 200, data: mapped };
+    }
+    var handler = {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
@@ -270,13 +273,21 @@
       async handle(args, ctx) {
         var spec = pathForArgs(args || {});
         if (!spec) { return fallback(slug, prefix + '-invalid-args'); }
-        var out = await readJson(slug, spec, ctx, prefix);
-        if (out.error) { return out.error; }
-        var mapped = mapData(out.data, args || {});
-        if (mapped && mapped.success === false) { return mapped; }
-        return { success: true, status: 200, data: mapped };
+        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
+          return fallback(slug, 'steam-execute-bound-spec-unavailable');
+        }
+        return decode(await ctx.executeBoundSpec(spec, ctx.tabId), args || {});
       }
     };
+    if (reviewed) {
+      handler.responseContract = Object.freeze({
+        kind: 'steam-store',
+        endpoint: reviewed.endpoint,
+        responseParams: Object.freeze(reviewed.responseParams || []),
+        decode: decode
+      });
+    }
+    return handler;
   }
 
   function pageReadHandler(slug, params, action) {
@@ -329,7 +340,8 @@
           items: list(data && data.items).slice(0, count).map(mapSearchItem)
         };
       },
-      'steam-search'
+      'steam-search',
+      { endpoint: '/api/storesearch/', responseParams: ['count'] }
     ),
     'steam.get_app_details': readHandler(
       'steam.get_app_details',
@@ -346,7 +358,8 @@
         }
         return { app: mapAppDetails(entry.data) };
       },
-      'steam-app-details'
+      'steam-app-details',
+      { endpoint: '/api/appdetails' }
     ),
     'steam.get_featured': readHandler(
       'steam.get_featured',
@@ -360,7 +373,8 @@
           featured_linux: list(data && data.featured_linux).map(mapFeaturedGame)
         };
       },
-      'steam-featured'
+      'steam-featured',
+      { endpoint: '/api/featured/' }
     ),
     'steam.get_featured_categories': readHandler(
       'steam.get_featured_categories',
@@ -374,7 +388,8 @@
           coming_soon: mapCategory(data && data.coming_soon)
         };
       },
-      'steam-featured-categories'
+      'steam-featured-categories',
+      { endpoint: '/api/featuredcategories/' }
     ),
     'steam.get_app_reviews': readHandler(
       'steam.get_app_reviews',
@@ -410,7 +425,8 @@
       EMPTY_PARAMS,
       function () { return jsonSpec('/tagdata/populartags/english', []); },
       function (data) { return { tags: list(data).map(mapTag) }; },
-      'steam-popular-tags'
+      'steam-popular-tags',
+      { endpoint: '/tagdata/populartags/english' }
     ),
     'steam.get_user_data': readHandler(
       'steam.get_user_data',
@@ -430,7 +446,8 @@
           }
         };
       },
-      'steam-user-data'
+      'steam-user-data',
+      { endpoint: '/dynamicstore/userdata/' }
     ),
     'steam.get_app_user_details': readHandler(
       'steam.get_app_user_details',
@@ -460,7 +477,8 @@
           }
         };
       },
-      'steam-app-user-details'
+      'steam-app-user-details',
+      { endpoint: '/api/appuserdetails/' }
     ),
     'steam.get_current_user': pageReadHandler('steam.get_current_user', EMPTY_PARAMS, 'get_current_user'),
 

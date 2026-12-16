@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 3,
+  "id": "steam.get_user_data",
+  "origin": "https://store.steampowered.com",
+  "endpoint": "/dynamicstore/userdata/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json, text/plain, */*"
+    }
+  },
+  "responseDecoder": "steam-store"
+}

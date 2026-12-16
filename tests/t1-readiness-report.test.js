@@ -1260,8 +1260,19 @@ function bySlug(rows, slug) {
   };
   const steamGuardedRows = steamRows.filter(function(row) { return steamGuardedSlugs[row.slug]; });
   const steamReadyRows = steamRows.filter(function(row) { return !steamGuardedSlugs[row.slug]; });
+  // Store reviews stay on the handler; the other reads resolve to bundled recipes.
+  const steamRecipeSlugs = {
+    'steam.get_app_details': true,
+    'steam.get_app_user_details': true,
+    'steam.get_current_user': true,
+    'steam.get_featured': true,
+    'steam.get_featured_categories': true,
+    'steam.get_popular_tags': true,
+    'steam.get_user_data': true,
+    'steam.search_store': true,
+  };
   const steamStatusOffenders = steamRows.filter(function(row) {
-    const recipe = row.slug === 'steam.get_current_user';
+    const recipe = !!steamRecipeSlugs[row.slug];
     const expectedReadiness = steamGuardedSlugs[row.slug] ? 't1-guarded-fail-closed' : 't1-ready';
     const expectedAction = steamGuardedSlugs[row.slug]
       ? (row.sideEffectClass === 'read' ? 'live request-shape proof' : 'live mutation-body UAT')

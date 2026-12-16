@@ -2909,3 +2909,121 @@ test('GitLab reads that switch routes or return plain text stay on the legacy ha
     else globalThis.FsbRecipeIndex = previous;
   }
 });
+
+test('Steam store reads keep fixed first-party GETs and the handler projections through the packaged router', async () => {
+  const { compileReadCandidate, sampleReadArguments } = await compiler;
+  const { steamCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const origin = 'https://store.steampowered.com';
+  const accept = 'application/json, text/plain, */*';
+  const trusted = { trustedProvenance: 'bundled', tabOrigin: origin };
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const { slug, handler, options, payloads } of steamCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.handler.sideEffectClass, 'read', slug);
+      assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe, slug);
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read', slug);
+      assert.equal(consent.method, 'GET', slug);
+      const samples = sampleReadArguments(handler.params, options);
+      for (const args of samples) {
+        for (const fixture of payloads) {
+          const payload = typeof fixture === 'function' ? fixture(args) : fixture;
+          const { legacy, migrated, request } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, payload,
+            origin, { invoke });
+          assert.equal(legacy.success, true, slug);
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(request.method, 'GET', slug);
+          assert.equal(request.body, undefined, slug);
+          assert.equal(request.credentials, 'include', slug);
+          assert.equal(request.redirect, 'manual', slug);
+          assert.deepEqual(request.headers, { accept }, slug);
+          assert.equal(migrated.text, undefined, slug);
+          assert.equal(migrated.headers, undefined, slug);
+          assert.equal(JSON.stringify(migrated).includes('unreturned'), false, slug);
+        }
+        // Signed-out redirects, denied scope and non-JSON bodies fail closed on both routes.
+        for (const http of [
+          { status: 401 }, { status: 403 }, { status: 302, headers: { Location: origin + '/login/' } },
+          { body: 'null' }, { body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' } }
+        ]) {
+          const failed = await replayPair(entry.recipe, entry.legacyHandler.handler, args, null, origin, { invoke, ...http });
+          assert.equal(failed.legacy.success, false, slug);
+          assert.equal(failed.migrated.success, false, slug);
+          assert.equal(failed.migrated.data, undefined, slug);
+        }
+      }
+      const args = samples[0];
+      assert.equal(interpretRecipe(entry.recipe, args, trusted).success, true, slug);
+      for (const tabOrigin of ['https://steamcommunity.com', 'https://store.steampowered.com.example.test']) {
+        assert.equal(interpretRecipe(entry.recipe, args, { ...trusted, tabOrigin }).success, false, slug);
+      }
+      for (const altered of [
+        { ...entry.recipe, endpoint: '/api/unreviewed/' },
+        { ...entry.recipe, id: 'steam.get_app_reviews' },
+        { ...entry.recipe, id: 'redfin.get_favorites' },
+        { ...entry.recipe, responseDecoder: 'starbucks-json' },
+        { ...entry.recipe, authStrategy: 'none' },
+        { ...entry.recipe, request: { ...entry.recipe.request, header: { Accept: 'application/json' } } }
+      ]) {
+        assert.equal(interpretRecipe(altered, args, trusted).success, false, slug);
+      }
+    }
+
+    // App-keyed envelopes return the requested entry only.
+    for (const slug of ['steam.get_app_details', 'steam.get_app_user_details']) {
+      const entry = catalog.resolve(slug, origin);
+      for (const payload of [
+        { 620: { success: false } }, { 620: { success: true } }, { 621: { success: true, data: { name: 'Other app' } } }, {}, []
+      ]) {
+        const out = await replayPair(entry.recipe, entry.legacyHandler.handler, { appid: 620 }, payload, origin, { invoke });
+        assert.equal(out.legacy.success, false, slug);
+        assert.equal(out.migrated.success, false, slug);
+        assert.equal(out.migrated.data, undefined, slug);
+      }
+      const both = await replayPair(entry.recipe, entry.legacyHandler.handler, { appid: 620 }, {
+        621: { success: true, data: { name: 'Other app', is_owned: true } },
+        620: { success: true, data: { name: 'Fixture Game', steam_appid: 620 } }
+      }, origin, { invoke });
+      assert.equal(JSON.stringify(both.migrated.data).includes('Other app'), false, slug);
+    }
+
+    // The search count limits returned items without changing the request.
+    const search = catalog.resolve('steam.search_store', origin);
+    const items = Array.from({ length: 30 }, (_, i) => ({ id: 1000 + i, name: 'Fixture ' + i, type: 'app' }));
+    for (const [count, expected] of [[undefined, 10], [1, 1], [25, 25]]) {
+      const args = { term: 'fixture & co/op é+', ...(count === undefined ? {} : { count }) };
+      const { request, migrated } = await replayPair(search.recipe, search.legacyHandler.handler, args,
+        { total: 30, items }, origin, { invoke });
+      const url = new URL(request.url);
+      assert.equal(url.pathname, '/api/storesearch/');
+      assert.deepEqual([...url.searchParams], [['term', args.term], ['l', 'english'], ['cc', 'US']]);
+      assert.equal(migrated.data.total, 30);
+      assert.deepEqual(migrated.data.items.map(item => item.id), items.slice(0, expected).map(item => item.id));
+    }
+    const fetchBefore = globalThis.fetch;
+    globalThis.fetch = async () => assert.fail('A blank search term must not reach Steam');
+    try {
+      const blank = await invoke('steam.search_store', { term: '' }, { origin, tabId: 7, url: origin + '/' });
+      assert.equal(blank.success, false);
+    } finally {
+      globalThis.fetch = fetchBefore;
+    }
+
+    migration.cohorts.find(cohort => cohort.id === 'steam-store-reads').enabled = false;
+    const rolledBack = catalog.resolve('steam.get_featured', origin);
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.equal(typeof rolledBack.handler.handle, 'function');
+    assert.equal(catalog.resolve('steam.get_app_reviews', origin).tier, 'T1a');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});

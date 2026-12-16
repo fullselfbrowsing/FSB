@@ -1037,6 +1037,19 @@
         "carta.get_tasks",
         "carta.list_accounts"
       ]
+    },
+    {
+      "id": "steam-store-reads",
+      "enabled": true,
+      "operations": [
+        "steam.get_app_details",
+        "steam.get_app_user_details",
+        "steam.get_featured",
+        "steam.get_featured_categories",
+        "steam.get_popular_tags",
+        "steam.get_user_data",
+        "steam.search_store"
+      ]
     }
   ]
 }

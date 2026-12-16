@@ -1375,6 +1375,61 @@ function pricelineReads() {
   };
 }
 
+export function steamCohortCases() {
+  const handlers = require('../catalog/handlers/steam.js');
+  const price = { currency: 'USD', initial: 1999, final: 999, discount_percent: 50, final_formatted: '$9.99' };
+  const game = {
+    id: 620, name: 'Fixture Game', discount_percent: 50, original_price: 1999, final_price: 999, currency: 'USD',
+    windows_available: true, mac_available: false, linux_available: 1, header_image: 'https://example.test/header.jpg',
+    controller_support: 'full'
+  };
+  const category = items => ({ id: 'cat_fixture', name: 'Fixture category', items });
+  const app = {
+    steam_appid: 620, name: 'Fixture Game', type: 'game', short_description: 'Fixture summary',
+    detailed_description: '<p>Fixture</p>', header_image: 'https://example.test/header.jpg', website: null,
+    price_overview: price, is_free: false, platforms: { windows: true, mac: false, linux: true },
+    genres: [{ id: '1', description: 'Action' }], categories: [{ id: 2, description: 'Single-player' }, null],
+    release_date: { coming_soon: false, date: '1 Jan, 2026' }, metacritic: { score: 90, url: 'https://example.test/review' },
+    pc_requirements: { minimum: 'fixture-unreturned' }
+  };
+  // Store responses are keyed by the requested app ID.
+  const keyed = data => args => ({ [args.appid]: { success: true, data } });
+  const payloads = {
+    get_app_details: [keyed(app), keyed({ name: 'Fixture minimal app' })],
+    get_app_user_details: [
+      keyed({ is_owned: true, added_to_wishlist: false, sessionid: 'fixture-unreturned', friendsown: [
+        { steamid: 'fixture-friend', persona_name: 'Fixture Friend', playtime_total: 120, playtime_twoweeks: 5 },
+        { steamid: 'fixture-other', persona: 'Fixture Persona' }, null
+      ] }),
+      keyed({})
+    ],
+    get_featured: [{ large_capsules: [game], featured_win: [game, null], featured_mac: [], featured_linux: [], status: 1 }, {}],
+    get_featured_categories: [{
+      0: category([]), specials: category([game]), top_sellers: category([]), new_releases: category([game]),
+      coming_soon: { name: 'Fixture upcoming' }, status: 1
+    }, {}],
+    get_popular_tags: [[{ tagid: 492, name: 'Indie' }, { tagid: '19', name: 'Action' }, null], []],
+    get_user_data: [
+      { rgWishlist: [620], rgOwnedApps: [400, '10'], rgOwnedPackages: [1], rgFollowedApps: [620], rgIgnoredApps: { 730: 0 },
+        rgRecommendedTags: [{ tagid: 19, name: 'Action' }], nCartLineItemCount: 2, webapi_token: 'fixture-unreturned' },
+      { rgWishlist: [], rgOwnedApps: [], rgOwnedPackages: [], rgFollowedApps: [], rgIgnoredApps: [], rgRecommendedTags: [],
+        nCartLineItemCount: 0 },
+      {}
+    ],
+    search_store: [
+      { total: 2, items: [
+        { id: 620, name: 'Fixture Game', type: 'app', price, tiny_image: 'https://example.test/tiny.jpg', metascore: '95' },
+        { id: '621', name: 'Fixture DLC', type: 'dlc', metascore: '' }, null
+      ] },
+      { total: 0, items: [] },
+      {}
+    ]
+  };
+  return Object.entries(payloads).map(([action, values]) => ({
+    slug: 'steam.' + action, handler: handlers['steam.' + action], options: { responseDecoder: 'steam-store' }, payloads: values
+  }));
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1386,7 +1441,8 @@ async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
   const requests = [
     ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
-    ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases()
+    ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases(),
+    ...steamCohortCases()
   ];
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases()];
   const orchestra = starbucksOrchestraCohortCases();
