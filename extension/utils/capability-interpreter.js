@@ -469,7 +469,10 @@
       if (bound && spec.schemaVersion === 3 && spec.method === 'GET' && spec.url === bound.url
           && spec.authStrategy === bound.authStrategy && spec.credentials === 'include'
           && spec.maxBytes === contract.maxBytes && spec.body == null && !spec.followRedirects
-          && !spec.csrfSource && !spec._authNeed && !spec.authSource
+          && Object.keys(spec).every(function (name) {
+            return ['schemaVersion', 'url', 'origin', 'method', 'authStrategy', 'headers', 'body', 'maxBytes',
+              'reviewedDecoder', 'credentials'].includes(name);
+          })
           && matchStorefrontFields(spec.headers, bound.headers)) { return contract; }
     } catch (_err) {
       return null;
