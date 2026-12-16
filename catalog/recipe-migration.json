@@ -1010,6 +1010,21 @@
         "todoist.list_shared_labels",
         "todoist.list_tasks"
       ]
+    },
+    {
+      "id": "calendly-reads",
+      "enabled": true,
+      "operations": [
+        "calendly.get_current_user",
+        "calendly.get_event_type",
+        "calendly.get_organization",
+        "calendly.get_organization_statistics",
+        "calendly.get_user_busy_times",
+        "calendly.get_user_permissions",
+        "calendly.list_calendar_accounts",
+        "calendly.list_event_types",
+        "calendly.list_scheduled_events"
+      ]
     }
   ]
 }

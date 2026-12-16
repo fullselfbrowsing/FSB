@@ -184,6 +184,10 @@
     var auth = await bootstrap(slug, ctx);
     if (auth.error) { return auth.error; }
     var res = await ctx.executeBoundSpec(apiSpec(endpoint, query, auth.csrf), ctx.tabId);
+    return decodeReadResponse(res, slug, mapper);
+  }
+
+  function decodeReadResponse(res, slug, mapper) {
     var guarded = guardData(res, slug);
     if (!guarded || guarded.success !== true) { return guarded; }
     try {
@@ -389,15 +393,25 @@
     return { events: out, pagination: mapPagination(data.pagination) };
   }
 
-  function readHandler(slug, params, endpoint, queryForArgs, mapper) {
+  function readHandler(slug, params, endpoint, queryForArgs, mapper, responseKind) {
+    function query(input) { return queryForArgs ? queryForArgs(input) : {}; }
     return {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      matchesReadRequest(args, url) {
+        return url === apiSpec(endpoint(args), query(args), '').url;
+      },
+      decodeReadResponse(result) {
+        if (responseKind === 'array' ? !Array.isArray(result.data) : !isObject(result.data)) {
+          return fallback(slug, 'calendly-api-shape-mismatch');
+        }
+        return decodeReadResponse(result, slug, mapper);
+      },
       async handle(args, ctx) {
         var input = args || {};
-        return readApi(slug, endpoint(input), queryForArgs ? queryForArgs(input) : {}, mapper, ctx);
+        return readApi(slug, endpoint(input), query(input), mapper, ctx);
       }
     };
   }
@@ -424,17 +438,17 @@
     'calendly.get_user_permissions': readHandler('calendly.get_user_permissions', EMPTY_PARAMS,
       function() { return '/policy'; }, null, function(data) { return { permissions: mapPermissions(data) }; }),
     'calendly.list_calendar_accounts': readHandler('calendly.list_calendar_accounts', EMPTY_PARAMS,
-      function() { return '/calendar_accounts'; }, null, function(data) { return { accounts: list(data).map(mapCalendarAccount) }; }),
+      function() { return '/calendar_accounts'; }, null, function(data) { return { accounts: list(data).map(mapCalendarAccount) }; }, 'array'),
     'calendly.get_user_busy_times': readHandler('calendly.get_user_busy_times', BUSY_TIMES_PARAMS,
       function() { return '/user_busy_times'; },
       function(args) { return { start_time: args.start_time, end_time: args.end_time }; },
-      function(data) { return { busy_times: list(data).map(mapBusyTime) }; }),
+      function(data) { return { busy_times: list(data).map(mapBusyTime) }; }, 'array'),
     'calendly.list_event_types': readHandler('calendly.list_event_types', LIST_EVENT_TYPES_PARAMS,
       function() { return '/users/me/event_types'; },
       function(args) { return { scope: 'my_calendly', page: args.page }; },
       flattenEventTypes),
     'calendly.get_event_type': readHandler('calendly.get_event_type', EVENT_TYPE_ID_PARAMS,
-      function(args) { return '/users/me/event_types/' + encodeURIComponent(String(args.event_type_id || '')); },
+      function(args) { return '/users/me/event_types/' + encodeURIComponent(String(args.event_type_id ?? '')); },
       null, function(data) { return { event_type: mapEventType(data) }; }),
     'calendly.list_scheduled_events': readHandler('calendly.list_scheduled_events', LIST_EVENTS_PARAMS,
       function() { return '/scheduled_events/events'; },

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 3,
+  "id": "calendly.list_calendar_accounts",
+  "origin": "https://calendly.com",
+  "endpoint": "/api/calendar_accounts",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "dashboardRead": "calendly"
+}

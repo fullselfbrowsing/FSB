@@ -794,7 +794,12 @@
     // run on every invoke, even one that will ultimately miss the catalog.
     var entry = (catalog && typeof catalog.resolve === 'function') ? catalog.resolve(slug, c.origin) : null;
     if (entry && entry.legacyHandler && !entry.recipe?.request?.linearGraphql && Object.entries(args || {}).some(function(pair) {
-      return pair[1] === '' && !entry.recipe?.emptyAsMissing?.includes(pair[0]);
+      if (pair[1] !== '' || entry.recipe?.emptyAsMissing?.includes(pair[0])) { return false; }
+      if (entry.recipe?.dashboardRead !== 'calendly') { return true; }
+      var request = entry.recipe.request;
+      return !request?.omitEmptyQuery?.some(function (name) {
+        return request.query?.[name] === '{{' + pair[0] + '}}';
+      });
     })) {
       // Preserve the legacy omission for parameters the recipe doesn't normalize.
       entry = entry.legacyHandler;

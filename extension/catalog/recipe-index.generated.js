@@ -2861,6 +2861,247 @@
     },
     {
       "schemaVersion": 3,
+      "id": "calendly.get_current_user",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/user",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.get_event_type",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/users/me/event_types/{{event_type_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "event_type_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Event type numeric ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "event_type_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.get_organization_statistics",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/organization/statistics",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.get_organization",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/organization",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.get_user_busy_times",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/user_busy_times",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "start_time": {
+            "type": "string",
+            "description": "Start of the time range in ISO 8601 format"
+          },
+          "end_time": {
+            "type": "string",
+            "description": "End of the time range in ISO 8601 format"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "start_time",
+          "end_time"
+        ]
+      },
+      "request": {
+        "query": {
+          "start_time": "{{start_time}}",
+          "end_time": "{{end_time}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "omitEmptyQuery": [
+          "start_time",
+          "end_time"
+        ]
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.get_user_permissions",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/policy",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.list_calendar_accounts",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/calendar_accounts",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.list_event_types",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/users/me/event_types",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "scope": "my_calendly",
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "calendly.list_scheduled_events",
+      "origin": "https://calendly.com",
+      "endpoint": "/api/scheduled_events/events",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "upcoming",
+              "past",
+              "canceled",
+              "completed",
+              "pending"
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "status": "{{status?}}",
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "dashboardRead": "calendly"
+    },
+    {
+      "schemaVersion": 3,
       "id": "circleci.get_context",
       "origin": "https://app.circleci.com",
       "endpoint": "/api/v2/context/{{context_id}}",
@@ -128921,6 +129162,21 @@
           "todoist.list_sections",
           "todoist.list_shared_labels",
           "todoist.list_tasks"
+        ]
+      },
+      {
+        "id": "calendly-reads",
+        "enabled": true,
+        "operations": [
+          "calendly.get_current_user",
+          "calendly.get_event_type",
+          "calendly.get_organization",
+          "calendly.get_organization_statistics",
+          "calendly.get_user_busy_times",
+          "calendly.get_user_permissions",
+          "calendly.list_calendar_accounts",
+          "calendly.list_event_types",
+          "calendly.list_scheduled_events"
         ]
       }
     ]

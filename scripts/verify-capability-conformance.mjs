@@ -79,13 +79,15 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       failures.push(slug + ': read differs from the reviewed decoder');
     }
     const tumblrRead = recipe.dashboardRead === 'tumblr';
+    const calendlyRead = recipe.dashboardRead === 'calendly';
     const dashboardEvidence = tumblrRead
       ? reviewedException && recipe.origin === 'https://www.tumblr.com' && recipe.endpoint.startsWith('/api/v2/')
-      : pinnedSpec;
+      : calendlyRead ? reviewedException && evidence.path === 'catalog/handlers/calendly.js'
+        && recipe.origin === 'https://calendly.com' && recipe.endpoint.startsWith('/api/') : pinnedSpec;
     const dashboardAccept = tumblrRead ? 'application/json;format=camelcase' : 'application/json';
     if (recipe.dashboardRead !== contract.dashboardRead || (recipe.dashboardRead
       && (!dashboardEvidence || !slug.startsWith(recipe.dashboardRead + '.') || recipe.method !== 'GET'
-        || recipe.authStrategy !== 'same-origin-cookie' || !recipe.responseShape
+        || recipe.authStrategy !== 'same-origin-cookie' || (!calendlyRead && !recipe.responseShape)
         || !isDeepStrictEqual(recipe.request?.header, { Accept: dashboardAccept })))) {
       failures.push(slug + ': dashboard read differs from the reviewed transport');
     }

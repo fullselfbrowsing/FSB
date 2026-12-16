@@ -430,18 +430,28 @@
         return bindPinterestResource(recipe, args, authMod, opts, bindings, request);
       }
       if (request.pinterestResource) { throw new Error('missing-pinterest-response-decoder'); }
+      var calendlyHandler;
       if (recipe.dashboardRead) {
+        var calendly = recipe.dashboardRead === 'calendly';
+        if (calendly) {
+          var calendlyHandlers = global.FsbHandlerCalendly;
+          calendlyHandler = calendlyHandlers && owns(calendlyHandlers, recipe.id) && calendlyHandlers[recipe.id];
+          if (!calendlyHandler || calendlyHandler.sideEffectClass !== 'read' || !calendlyHandler.matchesReadRequest) {
+            throw new Error('invalid-calendly-read-contract');
+          }
+        }
         var dashboard = {
           stripe: ['https://dashboard.stripe.com', '/v1/', 'application/json'],
           cloudflare: ['https://dash.cloudflare.com', '/api/v4/', 'application/json'],
-          tumblr: ['https://www.tumblr.com', '/api/v2/', 'application/json;format=camelcase']
+          tumblr: ['https://www.tumblr.com', '/api/v2/', 'application/json;format=camelcase'],
+          calendly: ['https://calendly.com', '/api/', 'application/json']
         }[recipe.dashboardRead];
         var dashboardOrigin = dashboard[0];
         if (recipe.origin !== dashboardOrigin || opts.tabOrigin !== dashboardOrigin || recipe.tenantFamily
             || !recipe.id.startsWith(recipe.dashboardRead + '.') || !recipe.endpoint.startsWith(dashboard[1])
-            || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie' || !recipe.responseShape
-            || recipe.sessionContext || recipe.pageRead || recipe.responseDecoder
-            || Object.keys(request).some(function (key) { return key !== 'header' && key !== 'query'; })
+            || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+            || (!calendly && !recipe.responseShape) || recipe.sessionContext || recipe.pageRead || recipe.responseDecoder
+            || Object.keys(request).some(function (key) { return key !== 'header' && key !== 'query' && !(calendly && key === 'omitEmptyQuery'); })
             || Object.keys(request.header || {}).length !== 1 || request.header.Accept !== dashboard[2]) {
           throw new Error('invalid-dashboard-read');
         }
@@ -707,6 +717,9 @@
       }
       var requestUrl = documentContract ? targetOrigin + reviewedPath : url.href + (queryPairs.length ? '?' + queryPairs.join('&') : '');
       if (requestUrl.length > 16384) { throw new Error('request-url-size'); }
+      if (calendlyHandler && !calendlyHandler.matchesReadRequest(args, requestUrl)) {
+        throw new Error('invalid-calendly-read-contract');
+      }
 
       var payload = null;
       var headers = Object.assign({}, request.header);
@@ -763,6 +776,7 @@
       };
       if (recipe.responseShape !== undefined) { spec.responseShape = recipe.responseShape; }
       if (recipe.dashboardRead) { spec.dashboardRead = recipe.dashboardRead; }
+      if (calendlyHandler) { spec.calendlyDecoder = recipe.id; }
       if (recipe.responseDecoder === 'mongodb-current-user') { spec.mongodbProfile = true; }
       if (request.lucidHost) { spec.lucidHost = request.lucidHost; }
       if (recipe.responseDecoder === 'lucid-role') { spec.lucidRole = true; }

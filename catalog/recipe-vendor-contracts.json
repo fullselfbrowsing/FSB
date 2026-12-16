@@ -323,6 +323,11 @@
       "sha256": "7423572f69edfd40710bd7037a149443cd894e144c9d80b7791be9399238000e",
       "reviewedSnapshot": "fetched 2026-12-16",
       "note": "The public spec documents paths, queries and envelopes on api.todoist.com. The same-origin app.todoist.com browser transport and selected-session bearer match pinned OpenTabs 4b17021637d2 and the existing handler. Browser alias behavior remains unverified."
+    },
+    "calendly-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/calendly.js",
+      "note": "The existing browser contract is pinned to OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9 at vendor/opentabs-snapshot/plugins/calendly/src/calendly-api.ts and src/tools/. The selected Calendly origin authorizes the fixed GET routes with its first-party cookies and CSRF meta header. The public API uses OAuth or a personal access token. https://developer.calendly.com/docs/authentication/overview"
     }
   },
   "contracts": {
@@ -9545,6 +9550,107 @@
         "per_page": "The shared offset pagination contract applies to this route. https://developer.zendesk.com/api-reference/introduction/pagination/"
       },
       "tenantFamily": "zendesk.com"
+    },
+    "calendly.get_current_user": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/user",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-current-user.ts",
+      "queryKeys": []
+    },
+    "calendly.get_event_type": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/users/me/event_types/{{event_type_id}}",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-event-type.ts",
+      "queryKeys": []
+    },
+    "calendly.get_organization": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/organization",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-organization.ts",
+      "queryKeys": []
+    },
+    "calendly.get_organization_statistics": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/organization/statistics",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-organization-statistics.ts",
+      "queryKeys": []
+    },
+    "calendly.get_user_busy_times": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/user_busy_times",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-user-busy-times.ts",
+      "queryKeys": [
+        "start_time",
+        "end_time"
+      ],
+      "omitEmptyQuery": [
+        "start_time",
+        "end_time"
+      ],
+      "requiredQuery": [
+        "start_time",
+        "end_time"
+      ]
+    },
+    "calendly.get_user_permissions": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/policy",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-user-permissions.ts",
+      "queryKeys": []
+    },
+    "calendly.list_calendar_accounts": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/calendar_accounts",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/list-calendar-accounts.ts",
+      "queryKeys": []
+    },
+    "calendly.list_event_types": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/users/me/event_types",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/list-event-types.ts",
+      "queryKeys": [
+        "scope",
+        "page"
+      ],
+      "fixedQuery": {
+        "scope": "my_calendly"
+      }
+    },
+    "calendly.list_scheduled_events": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/scheduled_events/events",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/list-scheduled-events.ts",
+      "queryKeys": [
+        "status",
+        "page"
+      ]
     }
   }
 }
