@@ -57,6 +57,7 @@ import com.fullselfbrowsing.phone.vault.LockState
 import com.fullselfbrowsing.phone.vault.PhoneVault
 import com.fullselfbrowsing.phone.vault.PinResult
 import com.fullselfbrowsing.phone.vault.PromptGap
+import com.fullselfbrowsing.phone.vault.VaultFile
 import com.fullselfbrowsing.phone.vault.VaultIndex
 import com.fullselfbrowsing.phone.vault.VaultKind
 import com.fullselfbrowsing.phone.vault.VaultLock
@@ -74,6 +75,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import javax.crypto.Cipher
@@ -100,6 +102,12 @@ internal data class VaultStatus(
     val backupChanges: Int = 0,
     /** A reader failed, so part of this status is the last one's, or a default. The tab says so. */
     val unreadable: Boolean = false,
+    /**
+     * total cannot be trusted: the index is missing while the vault file is there (an index commit that failed after
+     * a write, rebuilt only by the next operation), or it could not be read at all. The delete confirms then say
+     * every saved entry rather than a count of 0.
+     */
+    val countUnknown: Boolean = false,
 )
 
 /**
@@ -118,6 +126,7 @@ internal interface StatusReaders {
     fun pinLength(): Int
     fun biometric(): Boolean
     fun biometricAvailable(): Boolean
+    fun hasFile(): Boolean
 }
 
 /** The phone's readers: the plaintext index and the prefs, the earlier vault, and the two Keystore keys. */
@@ -133,6 +142,7 @@ internal fun statusReaders(context: Context): StatusReaders = object : StatusRea
     override fun pinLength(): Int = VaultLock.pinLength(context)
     override fun biometric(): Boolean = VaultLock.biometricOn(context)
     override fun biometricAvailable(): Boolean = VaultTabKey.available(context)
+    override fun hasFile(): Boolean = File(context.filesDir, VaultFile.NAME).exists()
 }
 
 /**
@@ -167,6 +177,13 @@ internal fun loadVaultStatus(readers: StatusReaders, last: VaultStatus?): VaultS
         biometric = read(last?.biometric ?: false) { readers.biometric() },
         biometricAvailable = read(last?.biometricAvailable ?: false) { readers.biometricAvailable() },
         backupChanges = read(last?.backupChanges ?: 0) { readers.backupChanges() },
+        // An index never written (EMPTY has no digest) beside a file that exists counts nothing, and neither does an
+        // index that could not be read with no last status to go on.
+        countUnknown = when {
+            index == null -> last?.countUnknown ?: true
+            index.digest.isNotEmpty() -> false
+            else -> read(last?.countUnknown ?: true) { readers.hasFile() }
+        },
         unreadable = failed,
     )
 }
@@ -438,7 +455,7 @@ private fun LockedState(status: VaultStatus, say: (String) -> Unit, reload: () -
         AlertDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text(VaultCopy.RESET_TITLE) },
-            text = { Text(VaultCopy.resetBody(status.total + status.legacy)) },
+            text = { Text(VaultCopy.resetBody((status.total + status.legacy).takeUnless { status.countUnknown })) },
             confirmButton = {
                 TextButton({
                     confirmReset = false
@@ -730,7 +747,7 @@ private fun UnlockedState(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(VaultCopy.DELETE_VAULT) },
-            text = { Text(VaultCopy.deleteVaultBody(status.total + status.legacy)) },
+            text = { Text(VaultCopy.deleteVaultBody((status.total + status.legacy).takeUnless { status.countUnknown })) },
             confirmButton = {
                 TextButton({
                     confirmDelete = false

@@ -23,7 +23,11 @@ class VaultStatusTest {
     private val group = IndexGroup("r".repeat(32), "Root", null, 0, binned = false, save = false, entries = 1)
 
     /** Readers that answer, except the ones named in failing, which throw. */
-    private class Readers(private val failing: Set<String> = emptySet(), private val index: VaultIndex) : StatusReaders {
+    private class Readers(
+        private val failing: Set<String> = emptySet(),
+        private val index: VaultIndex,
+        private val file: Boolean = true,
+    ) : StatusReaders {
         private fun <T> answer(name: String, value: T): T {
             if (name in failing) {
                 // The keystore's answer for a key it will not hand out, as A-CR-01 found it.
@@ -44,10 +48,11 @@ class VaultStatusTest {
         override fun pinLength() = answer("pinLength", 6)
         override fun biometric() = answer("biometric", true)
         override fun biometricAvailable() = answer("biometricAvailable", true)
+        override fun hasFile() = answer("hasFile", file)
     }
 
     private val everything = setOf("index", "legacy", "recovery", "legacyLost", "switches", "denied", "backupAt",
-        "backupChanges", "pinLength", "biometric", "biometricAvailable")
+        "backupChanges", "pinLength", "biometric", "biometricAvailable", "hasFile")
 
     private fun fullIndex() = VaultIndex("digest", listOf(entry), total = 3, groups = listOf(group))
 
@@ -70,7 +75,8 @@ class VaultStatusTest {
 
     @Test fun aThrowingReaderNeverEscapesAndWithNoLastStatusTheWayOutStaysInReach() {
         for (name in everything) {
-            val status = loadVaultStatus(Readers(setOf(name), fullIndex()), last = null)
+            // The file is asked about only when the index has never been written.
+            val status = loadVaultStatus(Readers(setOf(name), if (name == "hasFile") VaultIndex.EMPTY else fullIndex()), last = null)
             assertTrue(name, status.unreadable)
         }
         // Everything failing at once, the Keystore included: a status still comes back, whose defaults keep Forgot
@@ -80,6 +86,8 @@ class VaultStatusTest {
         assertEquals(VaultRecovery.Step.None, status.recovery)
         assertEquals(emptyList<IndexEntry>(), status.entries)
         assertEquals(0, status.total)
+        // With nothing to count from, the delete confirms say every saved entry, not 0.
+        assertTrue(status.countUnknown)
         assertEquals(VaultSwitches(agentLogins = true, agentCards = true), status.switches)
         assertFalse(status.biometric)
     }
@@ -94,6 +102,28 @@ class VaultStatusTest {
         assertEquals(VaultRecovery.Step.OfferNewVault, emptied.recovery)
         assertEquals(emptyList<IndexEntry>(), emptied.entries)
         assertEquals(0, emptied.total)
+    }
+
+    @Test fun aMissingIndexBesideTheFileCountsNothingSoTheConfirmsSayEverySavedEntry() {
+        // The index from the file: its count stands, and the file is not even asked about.
+        val counted = loadVaultStatus(Readers(setOf("hasFile"), fullIndex()), last = null)
+        assertFalse(counted.countUnknown)
+        assertEquals(3, counted.total)
+        // No index while the file is there: an index commit failed after a write.
+        val missing = loadVaultStatus(Readers(index = VaultIndex.EMPTY, file = true), last = null)
+        assertTrue(missing.countUnknown)
+        assertFalse(missing.unreadable)
+        // No index and no file: there is nothing to delete, and 0 is right.
+        val none = loadVaultStatus(Readers(index = VaultIndex.EMPTY, file = false), last = null)
+        assertFalse(none.countUnknown)
+        assertEquals(0, none.total)
+        // The confirms' copy.
+        assertTrue(VaultCopy.resetBody(null).contains("Entries that will be deleted from this phone: all saved entries."))
+        assertTrue(VaultCopy.deleteVaultBody(null).contains("Entries that will be deleted from this phone: all saved entries."))
+        assertTrue(VaultCopy.deleteVaultBody(4).contains("Entries that will be deleted from this phone: 4."))
+        val tab = source("shell/VaultTab.kt")
+        assertTrue(tab.contains("VaultCopy.resetBody((status.total + status.legacy).takeUnless { status.countUnknown })"))
+        assertTrue(tab.contains("VaultCopy.deleteVaultBody((status.total + status.legacy).takeUnless { status.countUnknown })"))
     }
 
     @Test fun theTabLoadsThroughTheTotalLoaderAndTheVaultKeyProbeNeverThrows() {

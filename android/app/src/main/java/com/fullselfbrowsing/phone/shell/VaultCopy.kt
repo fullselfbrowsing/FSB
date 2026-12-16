@@ -51,9 +51,10 @@ internal object VaultCopy {
     const val RESET_CONFIRM = "Delete everything and reset"
     const val VAULT_RESET = "Vault reset"
 
-    fun resetBody(count: Int): String =
+    /** count is null when the tab cannot count the vault's entries (VaultStatus.countUnknown). */
+    fun resetBody(count: Int?): String =
         "FSB can't recover a forgotten PIN. Resetting deletes every login and card in this vault. Entries that will " +
-            "be deleted from this phone: $count. If you exported a .kdbx file, you can import it afterwards."
+            "be deleted from this phone: ${count ?: ALL_SAVED_ENTRIES}. If you exported a .kdbx file, you can import it afterwards."
 
     // Unlocked.
     const val UNLOCKED_HELPER = "FSB asks for your PIN again after you leave the app, or press Lock."
@@ -82,9 +83,13 @@ internal object VaultCopy {
     const val BIOMETRIC_CHANGED = "Your fingerprints changed. Enter your PIN, then turn on fingerprint unlock again."
     const val BIOMETRIC_NOT_NOW = "Fingerprint unlock is not available right now. Enter your PIN."
 
-    fun deleteVaultBody(count: Int): String =
-        "Delete your vault? Entries that will be deleted from this phone: $count. Export a .kdbx file first if you " +
-            "want to keep them."
+    /** count is null when the tab cannot count the vault's entries (VaultStatus.countUnknown). */
+    fun deleteVaultBody(count: Int?): String =
+        "Delete your vault? Entries that will be deleted from this phone: ${count ?: ALL_SAVED_ENTRIES}. Export a " +
+            ".kdbx file first if you want to keep them."
+
+    /** Where a delete confirm's count goes when the index cannot give one. */
+    const val ALL_SAVED_ENTRIES = "all saved entries"
 
     const val LAST_BACKUP = "Last backup: "
     const val NO_BACKUP = "No backup yet"
