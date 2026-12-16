@@ -100,17 +100,19 @@ internal object VaultFile {
     }
 
     /**
-     * Opens a KDBX file with credentials. The header is checked first (own: the vault's own-file rules too), and a
-     * refused header never reaches decoder, so no key derivation runs for it. The default decoder reads through
-     * StreamGuard.standard(), so the vault's own file is held to the import's XML and inflate limits too.
+     * Opens a KDBX file with credentials. The header is checked first (own: the vault's own-file rules too; an
+     * Argon2 memory over maxArgon2Bytes is kdf_limits), and a refused header never reaches decoder, so no key
+     * derivation runs for it. The default decoder reads through StreamGuard.standard(), so the vault's own file is
+     * held to XML and inflate limits too.
      */
     fun decode(
         bytes: ByteArray,
         credentials: Credentials,
         own: Boolean,
+        maxArgon2Bytes: Long = KdbxHeaderCheck.argon2Allowance(bytes.size),
         decoder: (ByteArray, Credentials) -> KeePassDatabase = { b, c -> kotpassDecode(b, c, StreamGuard.standard()) },
     ): KeePassDatabase {
-        when (val verdict = KdbxHeaderCheck.check(bytes, own)) {
+        when (val verdict = KdbxHeaderCheck.check(bytes, own, maxArgon2Bytes)) {
             is KdbxHeaderCheck.Verdict.Refused -> throw VaultUnreadable(verdict.reason)
             is KdbxHeaderCheck.Verdict.Ok -> Unit
         }

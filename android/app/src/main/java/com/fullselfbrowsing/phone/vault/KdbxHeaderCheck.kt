@@ -101,9 +101,10 @@ internal object KdbxHeaderCheck {
      * Ok with what the header says, or Refused with FSB's reason: too_large, not_kdbx, version, corrupt, cipher,
      * kdf, kdf_limits, kdf_lanes or argon2_version. own adds FSB's checkInternalHeader (KDBX 4, AES-KDF at 1 to
      * 1000 rounds, AES or ChaCha20), refused as unexpected_header. A file whose Argon2 memory is over
-     * maxArgon2Bytes, this device's share of the heap, is refused as kdf_limits after FSB's own limits pass.
+     * maxArgon2Bytes, this device's share of the heap (argon2Allowance: what is left of half of it once the file and
+     * kotpass's copies of it are held), is refused as kdf_limits after FSB's own limits pass.
      */
-    fun check(bytes: ByteArray, own: Boolean, maxArgon2Bytes: Long = Runtime.getRuntime().maxMemory() / 2): Verdict =
+    fun check(bytes: ByteArray, own: Boolean, maxArgon2Bytes: Long = argon2Allowance(bytes.size)): Verdict =
         try {
             if (bytes.size > Limits.MAX_FILE_BYTES) reject("too_large")
             val info = inspect(bytes)
@@ -117,6 +118,14 @@ internal object KdbxHeaderCheck {
         } catch (refusal: HeaderRefusal) {
             Verdict.Refused(refusal.reason)
         }
+
+    /**
+     * The Argon2 memory a file of fileBytes may ask for on a heap of maxMemory bytes: half of the heap, less three
+     * times the file, which is held while the key derivation runs (the file itself, kotpass's copy of it, and the
+     * payload it reads from that copy). Never below 0.
+     */
+    fun argon2Allowance(fileBytes: Int, maxMemory: Long = Runtime.getRuntime().maxMemory()): Long =
+        (maxMemory / 2 - 3L * fileBytes).coerceAtLeast(0L)
 
     private class HeaderRefusal(val reason: String) : Exception(reason, null, false, false)
 

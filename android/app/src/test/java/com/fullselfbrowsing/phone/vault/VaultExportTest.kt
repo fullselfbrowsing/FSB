@@ -183,6 +183,26 @@ class VaultExportTest {
     }
 
     /**
+     * The export's own check opens the file it just wrote with the export's Argon2 memory as the allowance, not the
+     * heap's share, so a phone whose heap is under 128 MiB does not refuse its own export as kdf_limits.
+     */
+    @Test fun theExportsOwnCheckAllowsTheMemoryItsEncodeJustUsed() {
+        val source = File(repoRoot(), "android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultExport.kt").readText()
+        val verify = source.substringAfter("private fun verify(").substringBefore("\n    }\n")
+        assertTrue(verify.contains("KdbxHeaderCheck.check(bytes, own = false, ExportKdf.MEMORY_BYTES)"))
+        assertTrue(verify.contains("own = false, ExportKdf.MEMORY_BYTES)"))
+        assertEquals(2, Regex("ExportKdf\\.MEMORY_BYTES").findAll(verify).count())
+        // The export's file is refused under a smaller allowance, and opens at its own.
+        val key = newKey()
+        val file = VaultExport.write(VaultFile.create(key, KeyCopies()), PASSWORD, 2, random)
+        val small = KdbxHeaderCheck.check(file.bytes, own = false, maxArgon2Bytes = ExportKdf.MEMORY_BYTES - 1)
+        assertEquals("kdf_limits", (small as KdbxHeaderCheck.Verdict.Refused).reason)
+        VaultFile.decode(file.bytes, Credentials.from(EncryptedValue.fromString(PASSWORD)), own = false, ExportKdf.MEMORY_BYTES)
+        file.wipe()
+        key.fill(0)
+    }
+
+    /**
      * The engine check's input (step 7): a vault the phone's export wrote, one login with an app and one card, for
      * FSB's own engine to open with read-export.cjs.
      */

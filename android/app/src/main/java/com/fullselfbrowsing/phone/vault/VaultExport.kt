@@ -175,14 +175,18 @@ internal object VaultExport {
         return ExportFile(bytes, expected.first.size)
     }
 
-    /** FSB's check after the save: the export opens with its password and holds what the vault holds. */
+    /**
+     * FSB's check after the save: the export opens with its password and holds what the vault holds. The Argon2
+     * memory allowed is the export's own, since the encode just ran it, so a phone with a small heap does not refuse
+     * its own file as kdf_limits.
+     */
     private fun verify(bytes: ByteArray, password: String, expected: Pair<List<String>, List<String>>) {
-        val info = when (val verdict = KdbxHeaderCheck.check(bytes, own = false)) {
+        val info = when (val verdict = KdbxHeaderCheck.check(bytes, own = false, ExportKdf.MEMORY_BYTES)) {
             is KdbxHeaderCheck.Verdict.Ok -> verdict.info
             is KdbxHeaderCheck.Verdict.Refused -> throw VaultUnreadable("verify")
         }
         val reopened = try {
-            VaultFile.decode(bytes, Credentials.from(EncryptedValue.fromString(password)), own = false)
+            VaultFile.decode(bytes, Credentials.from(EncryptedValue.fromString(password)), own = false, ExportKdf.MEMORY_BYTES)
         } catch (_: VaultUnreadable) {
             throw VaultUnreadable("verify")
         }

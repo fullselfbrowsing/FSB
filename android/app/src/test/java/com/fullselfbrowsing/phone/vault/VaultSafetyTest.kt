@@ -259,11 +259,13 @@ class VaultSafetyTest {
     fun theVaultFileIsDecodedOnlyAfterItsHeaderIsChecked() {
         val source = mainSource("vault/VaultFile.kt")
         val decode = source.substringAfter("fun decode(").substringBefore("\n    }\n")
-        val check = decode.indexOf("KdbxHeaderCheck.check(bytes, own)")
+        val check = decode.indexOf("KdbxHeaderCheck.check(bytes, own, maxArgon2Bytes)")
         assertTrue(check >= 0)
         assertTrue(check < decode.indexOf("decoder(bytes, credentials)"))
         val open = source.substringAfter("fun open(bytes: ByteArray, key: ByteArray, copies: KeyCopies): KeePassDatabase {").substringBefore("\n    }\n")
         assertTrue(open.contains("decode(bytes, Credentials.from(copy), own = true)"))
+        // The Argon2 allowance counts the file against half the heap, unless a caller names its own.
+        assertTrue(decode.contains("maxArgon2Bytes: Long = KdbxHeaderCheck.argon2Allowance(bytes.size),"))
         // kotpass's decode is called in one place, the decoder that decode hands checked bytes to.
         val main = java.io.File(System.getProperty("fsb.repo.root"), "android/app/src/main/java")
         val callers = main.walkTopDown().filter { it.isFile && it.extension == "kt" }
@@ -296,7 +298,7 @@ class VaultSafetyTest {
         assertEquals(3, catches.findAll(mainSource("vault/VaultSequence.kt")).count())
         // checkXml, which the database's XML and every XML key file pass through, ends with the nesting scan.
         val check = mainSource("vault/VaultImport.kt").substringAfter("internal fun checkXml(").substringBefore("\n        }\n")
-        assertTrue(check.trimEnd().endsWith("scanElements(bytes, reason)"))
+        assertTrue(check.trimEnd().endsWith("scanElements(bytes, reason, maxItems)"))
     }
 
     // ---- A card's other fields ---------------------------------------------

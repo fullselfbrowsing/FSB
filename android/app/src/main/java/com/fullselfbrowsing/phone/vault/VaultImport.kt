@@ -94,7 +94,13 @@ internal fun readCapped(stream: InputStream, max: Long): ByteArray {
  * before kotpass sees the bytes. onDecrypted runs once the cipher has decrypted the payload, which means the key
  * derivation is over: the import's stage moves from opening to reading there.
  */
-internal class StreamGuard(val maxInflated: Long, val maxXml: Long, val onDecrypted: () -> Unit = {}) {
+internal class StreamGuard(
+    val maxInflated: Long,
+    val maxXml: Long,
+    val onDecrypted: () -> Unit = {},
+    /** The most groups, and the most entries outside a history, the XML may hold; more is TOO_MANY_ITEMS. */
+    val maxItems: Int = Int.MAX_VALUE,
+) {
     /** kotpass's own parser, behind the checks. */
     fun parser(): XmlContentParser = Parser()
 
@@ -110,7 +116,7 @@ internal class StreamGuard(val maxInflated: Long, val maxXml: Long, val onDecryp
     private inner class Parser : XmlContentParser {
         override fun unmarshalContent(xmlData: ByteArray, contextBlock: (Meta) -> XmlContext.Decode): DatabaseContent {
             if (xmlData.size > maxXml) throw VaultUnreadable("too_large")
-            checkXml(xmlData, "corrupt")
+            checkXml(xmlData, "corrupt", maxItems)
             return DefaultXmlContentParser.unmarshalContent(xmlData, contextBlock)
         }
 
@@ -140,7 +146,7 @@ internal class StreamGuard(val maxInflated: Long, val maxXml: Long, val onDecryp
         override fun toString(): String = "Guarded(${delegate.uuid})"
     }
 
-    override fun toString(): String = "StreamGuard(maxInflated=$maxInflated, maxXml=$maxXml)"
+    override fun toString(): String = "StreamGuard(maxInflated=$maxInflated, maxXml=$maxXml, maxItems=$maxItems)"
 
     companion object {
         private const val MAX_INFLATED = 128 * MIB
@@ -183,11 +189,28 @@ internal class StreamGuard(val maxInflated: Long, val maxXml: Long, val onDecryp
         )
         private val UTF8_BOM = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
 
-        /** The caps the phone opens files with: min(128 MiB, maxMemory / 4) inflated, min(64 MiB, maxMemory / 8) XML. */
-        fun standard(onDecrypted: () -> Unit = {}): StreamGuard {
-            val heap = Runtime.getRuntime().maxMemory()
-            return StreamGuard(min(MAX_INFLATED, heap / 4), min(MAX_XML, heap / 8), onDecrypted)
-        }
+        /**
+         * The caps the vault's own file is opened with: min(128 MiB, maxMemory / 4) inflated, min(64 MiB,
+         * maxMemory / 8) XML, and no item cap, so a vault that opened before still opens.
+         */
+        fun standard(onDecrypted: () -> Unit = {}): StreamGuard = standard(Runtime.getRuntime().maxMemory(), onDecrypted)
+
+        /** standard() for a heap of heap bytes. */
+        fun standard(heap: Long, onDecrypted: () -> Unit = {}): StreamGuard =
+            StreamGuard(min(MAX_INFLATED, heap / 4), min(MAX_XML, heap / 8), onDecrypted)
+
+        /**
+         * The caps a file from outside the phone is opened with, before any parser builds a tree from its XML:
+         * min(128 MiB, maxMemory / 4) inflated; min(64 MiB, maxMemory / 32) XML, since the DOM, its copy and
+         * kotpass's model together take many times the text; and at most Preview.MAX_PREVIEW_IDS groups or
+         * entries, FSB's limit, counted in the XML instead of after the parse. Running out of heap anyway is still
+         * caught, as a last resort.
+         */
+        fun forImport(onDecrypted: () -> Unit = {}): StreamGuard = forImport(Runtime.getRuntime().maxMemory(), onDecrypted)
+
+        /** forImport() for a heap of heap bytes. */
+        fun forImport(heap: Long, onDecrypted: () -> Unit = {}): StreamGuard =
+            StreamGuard(min(MAX_INFLATED, heap / 4), min(MAX_XML, heap / 32), onDecrypted, Preview.MAX_PREVIEW_IDS)
 
         /**
          * A key file kotpass would parse as XML, checked as the database's XML is: kotpass reads one with the same
@@ -215,9 +238,10 @@ internal class StreamGuard(val maxInflated: Long, val maxXml: Long, val onDecryp
          * declaration (the text from `<?xml` up to the first `?>`) that names an encoding other than UTF-8;
          * `<!DOCTYPE` or `<!ENTITY` anywhere, in any case; and elements nested deeper than MAX_DEPTH. Only the
          * declaration is read for the encoding, so a value that mentions one, such as a note, is left alone. KeePass
-         * escapes `<` inside values.
+         * escapes `<` inside values. More than maxItems Group elements, or Entry elements outside a History, is
+         * VaultUnreadable(ImportRunner.TOO_MANY_ITEMS), as Preview.of would count them after the parse.
          */
-        internal fun checkXml(bytes: ByteArray, reason: String) {
+        internal fun checkXml(bytes: ByteArray, reason: String, maxItems: Int = Int.MAX_VALUE) {
             if (WIDE_STARTS.any { startsWith(bytes, 0, it) }) throw VaultUnreadable(reason)
             val start = if (startsWith(bytes, 0, UTF8_BOM)) UTF8_BOM.size else 0
             if (asciiAt(bytes, start, "<?xml")) {
@@ -228,7 +252,7 @@ internal class StreamGuard(val maxInflated: Long, val maxXml: Long, val onDecryp
                 if (encoding != null && !encoding.equals("utf-8", ignoreCase = true)) throw VaultUnreadable(reason)
             }
             if (containsAscii(bytes, "<!DOCTYPE") || containsAscii(bytes, "<!ENTITY")) throw VaultUnreadable(reason)
-            scanElements(bytes, reason)
+            scanElements(bytes, reason, maxItems)
         }
 
         /**
@@ -240,8 +264,12 @@ internal class StreamGuard(val maxInflated: Long, val maxXml: Long, val onDecryp
          * refuse before it nests anything deeper (an unclosed tag or section, an end tag with no start, or another
          * `<!` declaration) is refused here too.
          */
-        private fun scanElements(bytes: ByteArray, reason: String) {
+        private fun scanElements(bytes: ByteArray, reason: String, maxItems: Int) {
             var depth = 0
+            var groups = 0
+            var entries = 0
+            // The depth of the History element the scan is in, or -1: entries inside one are copies, not items.
+            var history = -1
             var at = indexOfByte(bytes, LT, 0)
             while (at >= 0) {
                 val next = when {
@@ -252,14 +280,19 @@ internal class StreamGuard(val maxInflated: Long, val maxXml: Long, val onDecryp
                     exactAt(bytes, at, "</") -> {
                         depth -= 1
                         if (depth < 0) throw VaultUnreadable(reason)
+                        if (depth < history) history = -1
                         after(bytes, at + 2, ">", reason)
                     }
                     else -> {
                         val close = tagEnd(bytes, at + 1)
                         if (close < 0) throw VaultUnreadable(reason)
+                        if (nameAt(bytes, at + 1, "Group")) groups += 1
+                        if (history < 0 && nameAt(bytes, at + 1, "Entry")) entries += 1
+                        if (groups > maxItems || entries > maxItems) throw VaultUnreadable(ImportRunner.TOO_MANY_ITEMS)
                         if (bytes[close - 1] != SLASH) {
                             depth += 1
                             if (depth > MAX_DEPTH) throw VaultUnreadable(reason)
+                            if (history < 0 && nameAt(bytes, at + 1, "History")) history = depth
                         }
                         close + 1
                     }
@@ -290,6 +323,13 @@ internal class StreamGuard(val maxInflated: Long, val maxXml: Long, val onDecryp
                 if (exactAt(bytes, i, text)) return i + text.length
             }
             throw VaultUnreadable(reason)
+        }
+
+        /** Whether the element name at from is name exactly: name, then white space, `/` or `>`. */
+        private fun nameAt(bytes: ByteArray, from: Int, name: String): Boolean {
+            if (!exactAt(bytes, from, name)) return false
+            val next = from + name.length
+            return next < bytes.size && (bytes[next] in XML_SPACE || bytes[next] == SLASH || bytes[next] == GT)
         }
 
         private fun exactAt(bytes: ByteArray, at: Int, text: String): Boolean {
@@ -559,7 +599,7 @@ internal object ImportRunner {
     /** Tests only: where jobs run, what times the KDF, the guard to open with, and the lock's generation. */
     @Volatile internal var execute: (Runnable) -> Unit = { executor.execute(it) }
     @Volatile internal var sampler: () -> KdfSample = ::measureKdfSample
-    @Volatile internal var guardOf: (() -> Unit) -> StreamGuard = { StreamGuard.standard(it) }
+    @Volatile internal var guardOf: (() -> Unit) -> StreamGuard = { StreamGuard.forImport(it) }
     @Volatile internal var lockGeneration: () -> Int = { VaultLock.generation }
 
     init {

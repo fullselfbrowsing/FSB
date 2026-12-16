@@ -142,6 +142,21 @@ class KdbxHeaderCheckTest {
         assertRefused("AES", null, KdbxHeaderCheck.check(header(kdf = aesKdf(1000)), own = false, maxArgon2Bytes = 1))
     }
 
+    @Test fun theArgon2AllowanceIsHalfTheHeapLessThreeTimesTheFile() {
+        val mib = 1024L * 1024
+        assertEquals(256 * mib - 75 * mib, KdbxHeaderCheck.argon2Allowance((25 * mib).toInt(), maxMemory = 512 * mib))
+        assertEquals(64 * mib, KdbxHeaderCheck.argon2Allowance(0, maxMemory = 128 * mib))
+        assertEquals(0L, KdbxHeaderCheck.argon2Allowance(Int.MAX_VALUE, maxMemory = 64 * mib))
+        // The default is the allowance for the file's own size on this heap.
+        val sixtyFour = header(kdf = argon2(memory = 64 * mib))
+        val fits = KdbxHeaderCheck.argon2Allowance(sixtyFour.size, maxMemory = 128 * mib + 6L * sixtyFour.size)
+        assertEquals(64 * mib, fits)
+        assertRefused("fits", null, KdbxHeaderCheck.check(sixtyFour, own = false, maxArgon2Bytes = fits))
+        assertRefused("one byte short", "kdf_limits", KdbxHeaderCheck.check(sixtyFour, own = false, maxArgon2Bytes = fits - 1))
+        val heap = Runtime.getRuntime().maxMemory()
+        assertEquals(heap / 2 - 3L * sixtyFour.size, KdbxHeaderCheck.argon2Allowance(sixtyFour.size))
+    }
+
     @Test fun aRefusedHeaderNeverReachesTheDecoder() {
         var calls = 0
         val decoder = { _: ByteArray, _: Credentials -> calls += 1; error("the KDF ran") }

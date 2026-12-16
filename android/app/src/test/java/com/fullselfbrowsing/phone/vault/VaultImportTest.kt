@@ -57,7 +57,7 @@ class VaultImportTest {
     @Before fun quietRunner() {
         ImportRunner.execute = { it.run() }
         ImportRunner.sampler = { FAST }
-        ImportRunner.guardOf = { StreamGuard.standard(it) }
+        ImportRunner.guardOf = { StreamGuard.forImport(it) }
         ImportRunner.lockGeneration = { lock }
         ImportRunner.forgetSample()
         ImportRunner.cancel()
@@ -204,6 +204,56 @@ class VaultImportTest {
         }
         val opened = VaultFile.decodeGuarded(encoded, Credentials.from(key.copyOf()), StreamGuard(maxInflated = 8L * MIB, maxXml = 64L * MIB))
         assertEquals(4 * MIB.toInt(), opened.binaries.getValue(zeros.hash).getContent().size)
+    }
+
+    // ---- Items and caps before the parse -------------------------------------------------
+
+    @Test fun theXmlScanCountsGroupsAndEntriesButNotHistoryCopies() {
+        fun scan(text: String, max: Int) = StreamGuard.checkXml(text.toByteArray(), "corrupt", max)
+        val xml = "<KeePassFile><Root><Group a=\"b\"><Entry><History><Entry/><Entry>x</Entry><Entry/></History></Entry>" +
+            "<Entry/><Group/></Group></Root></KeePassFile>"
+        scan(xml, 2)
+        assertUnreadable(ImportRunner.TOO_MANY_ITEMS) { scan(xml.replace("<Group/>", "<Group/><Group>\n</Group>"), 2) }
+        assertUnreadable(ImportRunner.TOO_MANY_ITEMS) { scan(xml.replace("<Entry/><Group/>", "<Entry/><Entry\t/><Group/>"), 2) }
+        // After its History closes, the entry's siblings count again.
+        assertUnreadable(ImportRunner.TOO_MANY_ITEMS) { scan(xml, 1) }
+        // Names that only start with Group or Entry are other elements.
+        scan("<Root><GroupX/><EntryTemplatesGroup>x</EntryTemplatesGroup><LastTopVisibleGroup>y</LastTopVisibleGroup></Root>", 0)
+        // Without a cap, nothing is counted against.
+        StreamGuard.checkXml(("<Root>" + "<Entry/>".repeat(1000) + "</Root>").toByteArray(), "corrupt")
+    }
+
+    @Test fun tooManyItemsIsRefusedBeforeTheParseAndThePreview() {
+        // The KeePassXC fixture holds 5 groups, its Recycle Bin and root included, and 12 entries.
+        val bytes = resource(PASSWORD_DB)
+        fun guard(items: Int) = StreamGuard(128L * MIB, 64L * MIB, maxItems = items)
+        VaultFile.decodeGuarded(bytes.copyOf(), passwordCredentials(), guard(12))
+        assertUnreadable(ImportRunner.TOO_MANY_ITEMS) { VaultFile.decodeGuarded(bytes.copyOf(), passwordCredentials(), guard(11)) }
+        assertUnreadable(ImportRunner.TOO_MANY_ITEMS) { VaultFile.decodeGuarded(bytes.copyOf(), passwordCredentials(), guard(4)) }
+
+        ImportRunner.guardOf = { decrypted -> StreamGuard(128L * MIB, 64L * MIB, decrypted, maxItems = 4) }
+        ImportRunner.open(resource(PASSWORD_DB), PASSWORD.toCharArray(), null) { fail("the preview read the vault"); EMPTY_OWN }
+        assertEquals(ImportStage.Failed, ImportRunner.stage.value)
+        assertEquals(ImportRunner.TOO_MANY_ITEMS, ImportRunner.failure)
+    }
+
+    @Test fun theImportGuardIsTighterThanTheOwnFilesOnTheSameHeap() {
+        val imported = StreamGuard.forImport(512L * MIB)
+        assertEquals(128L * MIB, imported.maxInflated)
+        assertEquals(16L * MIB, imported.maxXml)
+        assertEquals(Preview.MAX_PREVIEW_IDS, imported.maxItems)
+        val own = StreamGuard.standard(512L * MIB)
+        assertEquals(128L * MIB, own.maxInflated)
+        assertEquals(64L * MIB, own.maxXml)
+        assertEquals(Int.MAX_VALUE, own.maxItems)
+        val small = StreamGuard.forImport(64L * MIB)
+        assertEquals(16L * MIB, small.maxInflated)
+        assertEquals(2L * MIB, small.maxXml)
+        // The defaults read this heap, and the runner opens through the import guard.
+        val heap = Runtime.getRuntime().maxMemory()
+        assertEquals(minOf(64L * MIB, heap / 32), StreamGuard.forImport().maxXml)
+        assertEquals(minOf(64L * MIB, heap / 8), StreamGuard.standard().maxXml)
+        assertEquals(Preview.MAX_PREVIEW_IDS, GUARD_OF {}.maxItems)
     }
 
     // ---- Nesting --------------------------------------------------------------------
