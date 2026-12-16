@@ -562,6 +562,111 @@ class BridgeClientTest {
         }
     }
 
+    @Test
+    fun aResultIsMeteredOnlyWhenTheSocketTookItAtBothResultSites() {
+        for (accepts in listOf(false, true)) {
+            metered(accepts) { client, socket, events, inbound, results ->
+                events.onMessage(socket, """{"id":"d1","type":"mcp:get-diagnostics","payload":{}}""")
+                client.sendResult("r1", HandleResult(true, null), client.connectionGeneration)
+                assertEquals(1, inbound.size)
+                if (accepts) {
+                    assertEquals(listOf("d1", "r1"), results.map { it.first })
+                    // The JSON the meter is given is the text the socket was handed.
+                    for ((_, json) in results) assertTrue(json, socket.sent.contains(json))
+                    assertTrue(results[0].second.contains("\"ok\":true"))
+                } else {
+                    assertTrue("a refused send is not metered: $results", results.isEmpty())
+                    assertTrue(socket.sent.any { it.contains("\"d1\"") })
+                }
+            }
+        }
+    }
+
+    @Test
+    fun onlyAgentRequestsAreMeteredInbound() {
+        metered(true) { _, socket, events, inbound, results ->
+            events.onMessage(socket, """{"id":"p1","type":"mcp:ping","payload":{}}""")
+            events.onMessage(socket, """{"id":"p2","type":"mcp:pong","payload":{}}""")
+            events.onMessage(
+                socket,
+                """{"id":"x","type":"device:paired","payload":{"deviceId":"other","secret":"t","expiresAt":9}}""",
+            )
+            assertTrue("$inbound", inbound.isEmpty())
+            // The ping's pong went out and is not a result of the agent's.
+            assertTrue(socket.sent.any { it.contains("\"p1\"") && it.contains("\"pong\":true") })
+            assertTrue("$results", results.isEmpty())
+
+            val frame = """{"id":"d1","type":"mcp:get-diagnostics","client":"Claude","payload":{}}"""
+            events.onMessage(socket, frame)
+            assertEquals(listOf(Inbound("d1", "mcp:get-diagnostics", frame.length, "Claude")), inbound)
+            assertEquals(listOf("d1"), results.map { it.first })
+        }
+    }
+
+    @Test
+    fun theClientIsReadAtTheTopLevelThenFromTheVisualSessionAndNeverFromParams() {
+        metered(true) { _, socket, events, inbound, _ ->
+            events.onMessage(
+                socket,
+                """{"id":"a","type":"mcp:get-diagnostics","payload":{"client":"Codex","params":{"client":"Codex"}}}""",
+            )
+            events.onMessage(
+                socket,
+                """{"id":"b","type":"mcp:get-diagnostics","payload":{"visualSession":{"visualReason":"look","client":"Cursor"}}}""",
+            )
+            events.onMessage(socket, """{"id":"c","type":"mcp:get-diagnostics","client":"   ","payload":{}}""")
+            events.onMessage(socket, """{"id":"d","type":"mcp:get-diagnostics","client":"${"C".repeat(80)}","payload":{}}""")
+            events.onMessage(socket, """{"id":"e","type":"mcp:get-diagnostics","client":42,"payload":{}}""")
+            assertEquals(listOf(null, "Cursor", null, "C".repeat(64), null), inbound.map { it.client })
+            assertEquals(listOf("a", "b", "c", "d", "e"), inbound.map { it.id })
+        }
+    }
+
+    private data class Inbound(val id: String?, val type: String, val chars: Int, val client: String?)
+
+    /** A bound client on a socket whose sends succeed only when [accepts], with its two meter hooks recorded. */
+    private fun metered(
+        accepts: Boolean,
+        block: (BridgeClient, GatedSocket, SocketEvents, MutableList<Inbound>, MutableList<Pair<String, String>>) -> Unit,
+    ) {
+        val dir = Files.createTempDirectory("fsb-meter").toFile()
+        val store = TokenStore(dir)
+        store.write("s", "dev", Long.MAX_VALUE)
+        val socket = GatedSocket(accepts)
+        var captured: SocketEvents? = null
+        val fake = object : DeviceSocket {
+            override fun open(url: String, origin: String?, firstFrame: String, events: SocketEvents, pin: String?): WebSocket {
+                captured = events
+                return socket
+            }
+        }
+        val client = BridgeClient(store, SafetySupervisor(), fake)
+        client.diagnosticsHandler = { HandleResult(true, null, mapOf("ok" to true)) }
+        val inbound = mutableListOf<Inbound>()
+        val results = mutableListOf<Pair<String, String>>()
+        client.onInbound = { id, type, chars, label -> inbound += Inbound(id, type, chars, label) }
+        client.onResultSent = { id, _, json -> results += id to json }
+        try {
+            assertTrue(client.openAuth("dev", "s") === socket)
+            block(client, socket, captured!!, inbound, results)
+        } finally {
+            client.shutDown()
+        }
+    }
+
+    private class GatedSocket(private val accepts: Boolean) : WebSocket {
+        val sent = mutableListOf<String>()
+        override fun request(): Request = Request.Builder().url("ws://127.0.0.1:7225").build()
+        override fun queueSize(): Long = 0
+        override fun send(text: String): Boolean {
+            sent += text
+            return accepts
+        }
+        override fun send(bytes: ByteString): Boolean = accepts
+        override fun close(code: Int, reason: String?): Boolean = true
+        override fun cancel() = Unit
+    }
+
     private fun qr(exp: Long, dial: String, purpose: String, name: String = ""): String {
         return """{"v":1,"purpose":"$purpose","token":"tok-$exp","exp":$exp,"dial":"$dial","name":"$name"}"""
     }

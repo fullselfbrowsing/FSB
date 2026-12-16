@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.bridge
 import com.fullselfbrowsing.phone.Diagnostics
 import com.fullselfbrowsing.phone.act.ResultWords
 import com.fullselfbrowsing.phone.indicator.IconActivity
+import com.fullselfbrowsing.phone.indicator.VisualCall
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import okhttp3.OkHttpClient
@@ -52,6 +53,10 @@ class BridgeClient(
      * instead of the reason.
      */
     var onRefusal: ((String) -> Unit)? = null
+    /** An agent request frame received: its id, type, length in characters, and the client the hub named. */
+    var onInbound: ((id: String?, type: String, chars: Int, client: String?) -> Unit)? = null
+    /** A result written to the socket: only when [WebSocket.send] enqueued it, with the JSON that was sent. */
+    var onResultSent: ((id: String, result: HandleResult, json: String) -> Unit)? = null
     /** Set while [accept] handles a frame, under its lock: the refusals that wait for the frame's reply. */
     private var refusalsAfterReply: MutableList<String>? = null
     /** What kind of work a frame starts, for the pill's motion (`_noteIconActivity`). Never gates the frame. */
@@ -202,7 +207,8 @@ class BridgeClient(
     fun sendResult(id: String, result: HandleResult, generation: Long = connectionGeneration) {
         if (dropped || generation != connectionGeneration || (supervisor.selfDisabled && result.success)) return
         val open = socket ?: return
-        open.send(resultJson(id, result))
+        val json = resultJson(id, result)
+        if (open.send(json)) runCatching { onResultSent?.invoke(id, result, json) }
     }
 
     /** Returns null when the dial is a Wi-Fi address and there is no fingerprint to pin. */
@@ -306,6 +312,8 @@ class BridgeClient(
             return
         }
         if (pairingPurpose != null || type == "mcp:pong") return
+        val metered = type.startsWith("mcp:") && type != "mcp:ping"
+        if (metered) runCatching { onInbound?.invoke(EnvelopeCodec.field(text, "id"), type, text.length, clientOf(text)) }
         val refusals = mutableListOf<String>()
         val result = serializeRequest {
             if (webSocket !== socket || terminated || dropped) return@serializeRequest null
@@ -322,11 +330,21 @@ class BridgeClient(
         try {
             if (result == null || result.hold || webSocket !== socket || dropped || (supervisor.selfDisabled && result.success)) return
             val id = EnvelopeCodec.field(text, "id") ?: return
-            webSocket.send(resultJson(id, result))
+            val json = resultJson(id, result)
+            if (webSocket.send(json) && metered) runCatching { onResultSent?.invoke(id, result, json) }
         } finally {
             refusals.forEach { code -> onRefusal?.invoke(code) }
         }
     }
+
+    /**
+     * The client the hub named on a frame, read at the top level only: `payload.params` is the agent's own text.
+     * Without one, the visual-session sidecar's client, which the server allowlists. Null when neither is there.
+     */
+    private fun clientOf(text: String): String? = runCatching {
+        val stamped = (org.json.JSONObject(text).opt("client") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+        stamped?.take(VisualCall.MAX_CLIENT) ?: VisualCall.of(text)?.client
+    }.getOrNull()
 
     private fun startPing(webSocket: WebSocket) {
         pingTask = scheduler.scheduleAtFixedRate({

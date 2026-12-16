@@ -68,6 +68,7 @@ import com.fullselfbrowsing.phone.record.SessionGrace
 import com.fullselfbrowsing.phone.record.SessionRecording
 import com.fullselfbrowsing.phone.record.SessionRecorder
 import com.fullselfbrowsing.phone.record.StillWorker
+import com.fullselfbrowsing.phone.record.UsageMeter
 import com.fullselfbrowsing.phone.safety.AdvancedProtectionProbe
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AdvancedProtectionQueryFailed
@@ -271,6 +272,11 @@ class PhoneAccessibilityService : AccessibilityService() {
                 showGate()
             }
             client.onActivity = { form -> badge.noteActivity(form) }
+            // The usage meter: counts characters and screenshot sizes only, never what a request or result says.
+            client.onInbound = { id, type, chars, label -> UsageMeter.current?.inbound(id, type, chars, label) }
+            client.onResultSent = { id, result, json ->
+                UsageMeter.current?.resultSent(id, result.success, json, result.payload["image"] as? String)
+            }
             client.onRefusal = { code ->
                 if (code == "locked" || code == "pairing_lost" || code == "no_go" || code == "advanced_protection") {
                     stopAgent(when (code) {
@@ -338,6 +344,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         // The access prefs load off the main thread. feedLaunchable below takes the same store, waiting only if the
         // load is still running, so it is in place before any event or agent call is handled (review IN-02).
         observationHandler.post { AppAccess.install(this) }
+        observationHandler.post { UsageMeter.install(this) }
         runCatching {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_PACKAGE_ADDED)
