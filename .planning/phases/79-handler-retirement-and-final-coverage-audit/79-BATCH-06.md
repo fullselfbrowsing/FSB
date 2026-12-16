@@ -41,3 +41,7 @@ The regenerated audit confirms 15 new active baseline recipes with fixture parit
 Node 20.20.2 checked 698 generated recipe definitions, packaged 707 bundled recipes and 2,319 descriptors, validated the extension, and passed all 65 focused tests. Conformance checked 701 recipe contracts and 35 descriptor overrides. The focused suites covered runtime fetch, interpretation, recipe schema, routing, replay parity, release audit, legacy handlers, and the Maps, Lyft, and OpenTable readiness checks.
 
 The KAYAK owner's optional readiness report reproduced the base's existing Hacker News assertion. The fixture provides a T1a observation for the active T1b route. [KAYAK verification detail](79-BATCH-06-KAYAK.md)
+
+The full `npm test` suite exited 0 on Node 20.20.2 at batch commit `5d629e6b7`. The run held the shared full-suite locks and started with port 7226 free.
+
+The serialized local milestone merge is `b6462ea97`. The combined branch passed cohort generation, packaging, extension validation, and all 84 focused tests on Node 20.20.2. Its audit rose from 730 to 745 active baseline recipes with fixture parity. All 15 Batch 06 additions retained legacy rollback.
