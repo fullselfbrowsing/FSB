@@ -730,6 +730,9 @@ internal class PillView(context: Context) : View(context) {
             val shift = if (sweep) sweepX(now) / 100f * span else 0f
             val x0 = px(left + shift)
             val x1 = px(left + shift + span)
+            // A shader draws at the paint's alpha. Left at the track's 10% white, it dimmed `.pl-fill`'s
+            // solid #ff8c00 to #ff6600 to a tenth (seen on the S24, 2026-12-16); the fade is in the stops.
+            fill.color = 0xff000000.toInt()
             fill.shader = LinearGradient(x0, 0f, x1, 0f, CssMotion.fade(SWEEP_FROM, a), CssMotion.fade(SWEEP_TO, a), Shader.TileMode.CLAMP)
             canvas.drawRoundRect(RectF(x0, px(top), x1, px(bottom)), px(1f), px(1f), fill)
             fill.shader = null
