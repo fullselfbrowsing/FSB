@@ -17,15 +17,12 @@ object PairingPayload {
         val fingerprint = if (purpose == LAN) {
             EnvelopeCodec.field(text, "fp")?.takeIf { fingerprintAllowed(it) } ?: return ParsedQr(false)
         } else ""
-        val displayName = EnvelopeCodec.field(text, "name").orEmpty()
-            .filterNot { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }.take(120)
         return ParsedQr(
             ok = true,
             token = token,
             purpose = purpose,
             dial = dial,
             exp = exp,
-            displayName = displayName,
             fingerprint = fingerprint,
         )
     }
@@ -33,20 +30,14 @@ object PairingPayload {
     /** base64url SHA-256, unpadded: 43 characters. */
     fun fingerprintAllowed(value: String): Boolean = fingerprintPattern.matches(value)
 
-    fun dialAllowed(purpose: String, dial: String): Boolean {
-        if (purpose == PURPOSE) return dial == LOOPBACK || dial == LOCALHOST
-        if (purpose == LAN) return lanHost(dial) != null
-        if (purpose != RELAY) return false
-        if (dial == FLY_WSS || dial == SITE_WSS) return true
-        return loopbackDevice(dial)
-    }
-
-    private fun loopbackDevice(dial: String): Boolean {
-        val prefix = if (dial.startsWith("ws://127.0.0.1:")) "ws://127.0.0.1:" else if (dial.startsWith("ws://localhost:")) "ws://localhost:" else return false
-        val rest = dial.removePrefix(prefix)
-        val port = rest.substringBefore("/device")
-        if (rest != "$port/device") return false
-        return port.toIntOrNull()?.let { it in 1..65535 } == true
+    /**
+     * The cable or the same Wi-Fi, nothing else. There is no remote phone, so any
+     * other purpose, and any address on the internet, is refused.
+     */
+    fun dialAllowed(purpose: String, dial: String): Boolean = when (purpose) {
+        PURPOSE -> dial == LOOPBACK || dial == LOCALHOST
+        LAN -> lanHost(dial) != null
+        else -> false
     }
 
     /**
@@ -87,13 +78,10 @@ object PairingPayload {
     fun consume(token: String): Boolean = used.add(token)
 
     const val PURPOSE = "fsb-device-pair"
-    const val RELAY = "fsb-device-relay"
     const val LAN = "fsb-device-lan"
     private const val LAN_SCHEME = "wss://"
     const val LOOPBACK = "ws://127.0.0.1:7225"
     const val LOCALHOST = "ws://localhost:7225"
-    const val FLY_WSS = "wss://fsb-server.fly.dev/device"
-    const val SITE_WSS = "wss://full-selfbrowsing.com/device"
 }
 
 class ParsedQr(
@@ -102,7 +90,6 @@ class ParsedQr(
     val purpose: String = "",
     val dial: String = "",
     val exp: Long = 0L,
-    val displayName: String = "",
     /** The server certificate's fingerprint. Set for a Wi-Fi code only. */
     val fingerprint: String = "",
 )

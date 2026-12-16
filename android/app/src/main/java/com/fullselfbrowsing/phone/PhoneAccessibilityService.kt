@@ -78,7 +78,6 @@ import java.io.File
 
 class PhoneAccessibilityService : AccessibilityService() {
     val badge = OverlayBadge()
-    private var pairingLabel = ConsentCopy.agentLabel
     val pauseLatch = PauseLatch {
         HandsetState.paused.value = it
         badge.setPaused(it)
@@ -164,7 +163,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
             client.screenGuard = { screenRefusal(readWindows()) }
             client.onPairFailed = {
-                // The sentence is about Wi-Fi. The cable and the relay keep their own status.
+                // The sentence is about Wi-Fi. The cable keeps its own status.
                 if (client.sessionPurpose == com.fullselfbrowsing.phone.bridge.PairingPayload.LAN) {
                     HandsetState.pairFailed.value = true
                 }
@@ -175,7 +174,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 }
             }
             client.onPaired = {
-                HandsetState.paired(this, pairingLabel)
+                HandsetState.paired(this, ConsentCopy.agentLabel)
                 badge.refresh()
                 refreshNotification()
             }
@@ -358,9 +357,12 @@ class PhoneAccessibilityService : AccessibilityService() {
         val chord = VolumeChord { stopAgent() }
         mediaSession = chord.attach(this)
         val client = bridge
+        // A saved binding this build does not dial, such as one an earlier build made with
+        // the relay, is deleted before anything reads it.
+        TokenStore(filesDir).forgetDisallowed()
         val pending = PendingPair.take(filesDir)
         if (pending != null) {
-            beginPair(pending.token, pending.dial, pending.purpose, pending.displayName, pending.fingerprint)
+            beginPair(pending.token, pending.dial, pending.purpose, pending.fingerprint)
         } else if (client.reconnectAuth().ok) {
             val store = TokenStore(filesDir)
             val id = store.readDeviceId()
@@ -384,12 +386,10 @@ class PhoneAccessibilityService : AccessibilityService() {
         token: String,
         dial: String = com.fullselfbrowsing.phone.bridge.PairingPayload.LOOPBACK,
         purpose: String = com.fullselfbrowsing.phone.bridge.PairingPayload.PURPOSE,
-        displayName: String = "",
         fingerprint: String = "",
     ) {
         if (!com.fullselfbrowsing.phone.bridge.PairingPayload.dialAllowed(purpose, dial)) return
         if (!com.fullselfbrowsing.phone.bridge.PairingPayload.consume(token)) return
-        pairingLabel = ConsentCopy.labelFor(purpose, displayName)
         HandsetState.pairFailed.value = false
         bridge.pendingDial = dial
         bridge.sessionPurpose = purpose

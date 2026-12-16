@@ -127,7 +127,7 @@ class ConsentActivity : ComponentActivity() {
                 StopButton(stop)
             }
         } else Page {
-            val label = qr?.let { ConsentCopy.labelFor(it.purpose, it.displayName) } ?: ConsentCopy.agentLabel
+            val label = ConsentCopy.agentLabel
             Header(if (qr == null) "Not paired" else "Review pairing")
             Badge(if (qr == null) label else "Code scanned")
             if (qr == null) Hero("Give your agent a real ", "phone.") else Hero("Pair with ", label)
@@ -140,7 +140,7 @@ class ConsentActivity : ComponentActivity() {
             }
             if (qr != null) Text("Code expires in %d:%02d".format(remaining / 60, remaining % 60), fontFamily = mono)
             Facts("What will run" to ConsentCopy.whatWillRun,
-                "Task" to ConsentCopy.taskFor(label, qr?.purpose.orEmpty(), qr?.dial.orEmpty()),
+                "Task" to ConsentCopy.taskFor(qr?.purpose.orEmpty(), qr?.dial.orEmpty()),
                 "Allowed packages" to ConsentCopy.allowedPackages, "Duration" to ConsentCopy.duration)
             val status = ConsentCopy.pairingStatus(pairingStatus, pairFailed && qr == null)
             if (status.isNotBlank()) Text(status)
@@ -180,12 +180,12 @@ class ConsentActivity : ComponentActivity() {
         }
         val service = PhoneAccessibilityService.active
         if (service == null) {
-            PendingPair.save(filesDir, qr.token, qr.dial, qr.purpose, qr.displayName, qr.exp, qr.fingerprint)
+            PendingPair.save(filesDir, qr.token, qr.dial, qr.purpose, qr.exp, qr.fingerprint)
             pairingStatus = "Enable Full Self Browsing in Accessibility before the code expires."
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } else {
             service.pauseLatch.clearFromResumeControl()
-            service.beginPair(qr.token, qr.dial, qr.purpose, qr.displayName, qr.fingerprint)
+            service.beginPair(qr.token, qr.dial, qr.purpose, qr.fingerprint)
             pairingStatus = "Pairing request sent."
         }
     }

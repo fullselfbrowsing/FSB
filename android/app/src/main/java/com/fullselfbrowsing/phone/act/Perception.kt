@@ -40,7 +40,7 @@ class Perception(
         if (type == "mcp:start-visual-session" || type == "mcp:end-visual-session") {
             return PerceptionResult(success = false, errorCode = "TOOL_REMOVED", text = "")
         }
-        if (tool == "get_task_status" || tool in SafetySupervisor.ABSENT_TOOLS) {
+        if (tool in SafetySupervisor.ABSENT_TOOLS) {
             return PerceptionResult(success = false, errorCode = "TOOL_ABSENT", text = "")
         }
         if (type == "mcp:task-status") {

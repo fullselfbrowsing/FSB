@@ -32,6 +32,22 @@ class TokenStore(private val filesDir: File) {
     /** The certificate fingerprint of the computer a Wi-Fi binding trusts. */
     fun readFingerprint(): String? = readField("fp")
 
+    /**
+     * Deletes a saved binding this build would not dial: one whose purpose and address
+     * [PairingPayload.dialAllowed] refuses, such as a binding an earlier build made with
+     * the relay. The missing fields fall back to what [write] defaults to. True when one
+     * was deleted.
+     */
+    fun forgetDisallowed(): Boolean {
+        val file = File(filesDir, KillSwitch.SESSION_FILE)
+        if (!file.isFile) return false
+        val purpose = readPurpose() ?: PairingPayload.PURPOSE
+        val dial = readDial() ?: PairingPayload.LOOPBACK
+        if (PairingPayload.dialAllowed(purpose, dial)) return false
+        file.delete()
+        return true
+    }
+
     private fun readField(key: String): String? {
         val file = File(filesDir, KillSwitch.SESSION_FILE)
         if (!file.isFile) return null

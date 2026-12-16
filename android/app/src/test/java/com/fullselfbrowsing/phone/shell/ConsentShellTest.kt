@@ -21,35 +21,29 @@ class ConsentShellTest {
     }
 
     @Test
-    fun relayConsentNamesTheClientAndNearbyStaysNearby() {
-        assertEquals("Nearby terminal", ConsentCopy.labelFor("fsb-device-pair", "agent.example"))
-        assertEquals("agent.example", ConsentCopy.labelFor("fsb-device-relay", "agent.example"))
+    fun everyPairingIsWithANearbyTerminal() {
+        assertEquals("Nearby terminal", ConsentCopy.agentLabel)
     }
 
     @Test
     fun wifiConsentNamesTheComputersAddress() {
-        val label = ConsentCopy.labelFor("fsb-device-lan", "")
-        assertEquals("Nearby terminal", label)
-        // A Wi-Fi code cannot rename the agent. Only the relay carries a client name.
-        assertEquals("Nearby terminal", ConsentCopy.labelFor("fsb-device-lan", "agent.example"))
         assertEquals(
             "A nearby coding agent over Wi-Fi at 192.168.1.23.",
-            ConsentCopy.taskFor(label, "fsb-device-lan", "wss://192.168.1.23:7227"),
+            ConsentCopy.taskFor("fsb-device-lan", "wss://192.168.1.23:7227"),
         )
         // A dial the allowlist refuses is never echoed into the consent text.
-        assertEquals(ConsentCopy.task, ConsentCopy.taskFor(label, "fsb-device-lan", "wss://evil.example:7227"))
+        assertEquals(ConsentCopy.task, ConsentCopy.taskFor("fsb-device-lan", "wss://evil.example:7227"))
     }
 
     @Test
     fun theOtherTransportsKeepTheirTaskWording() {
-        assertEquals(ConsentCopy.task, ConsentCopy.taskFor("Nearby terminal"))
-        assertEquals(ConsentCopy.task, ConsentCopy.taskFor("Nearby terminal", "fsb-device-pair", "ws://127.0.0.1:7225"))
-        assertEquals(
-            "A remote coding agent over the relay.",
-            ConsentCopy.taskFor("agent.example", "fsb-device-relay", "wss://fsb-server.fly.dev/device"),
-        )
+        assertEquals(ConsentCopy.task, ConsentCopy.taskFor())
+        assertEquals(ConsentCopy.task, ConsentCopy.taskFor("fsb-device-pair", "ws://127.0.0.1:7225"))
+        // There is no remote wording: the relay's purpose gets the nearby sentence like any other.
+        assertEquals(ConsentCopy.task, ConsentCopy.taskFor("fsb-device-relay", "wss://fsb-server.fly.dev/device"))
+        assertFalse(ConsentCopy.taskFor("fsb-device-relay", "wss://fsb-server.fly.dev/device").contains("remote"))
         // The cable code cannot borrow the Wi-Fi wording by naming a Wi-Fi dial.
-        assertEquals(ConsentCopy.task, ConsentCopy.taskFor("Nearby terminal", "fsb-device-pair", "wss://192.168.1.23:7227"))
+        assertEquals(ConsentCopy.task, ConsentCopy.taskFor("fsb-device-pair", "wss://192.168.1.23:7227"))
     }
 
     @Test

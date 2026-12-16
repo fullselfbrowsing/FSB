@@ -108,28 +108,45 @@ class PairingPayloadTest {
     fun theOtherPurposesKeepTheirOwnDials() {
         val wifi = "wss://192.168.1.23:7227"
         assertFalse(PairingPayload.parse(qr(wifi, PairingPayload.PURPOSE), now).ok)
-        assertFalse(PairingPayload.parse(qr(wifi, PairingPayload.RELAY), now).ok)
         assertFalse(PairingPayload.dialAllowed(PairingPayload.PURPOSE, wifi))
-        assertFalse(PairingPayload.dialAllowed(PairingPayload.RELAY, wifi))
-        // A Wi-Fi code cannot name the loopback hub or the relay.
+        // A Wi-Fi code cannot name the loopback hub.
         assertFalse(PairingPayload.parse(qr(PairingPayload.LOOPBACK, PairingPayload.LAN), now).ok)
-        assertFalse(PairingPayload.parse(qr(PairingPayload.FLY_WSS, PairingPayload.LAN), now).ok)
 
         val usb = PairingPayload.parse(qr(PairingPayload.LOOPBACK, PairingPayload.PURPOSE, fingerprint = null), now)
         assertTrue(usb.ok)
         assertEquals("", usb.fingerprint)
-        val relay = PairingPayload.parse(qr(PairingPayload.FLY_WSS, PairingPayload.RELAY, fingerprint = null), now)
-        assertTrue(relay.ok)
-        assertEquals("", relay.fingerprint)
         // A fingerprint on a code that does not use one is ignored, not stored.
         assertEquals("", PairingPayload.parse(qr(PairingPayload.LOOPBACK, PairingPayload.PURPOSE), now).fingerprint)
+    }
+
+    @Test
+    fun thereIsNoRemotePhone() {
+        // The purpose an earlier build gave relay codes pairs with no address, and the
+        // addresses that relay used pair under no purpose.
+        val relay = "fsb-device-relay"
+        val internet = listOf(
+            "wss://fsb-server.fly.dev/device",
+            "wss://full-selfbrowsing.com/device",
+            "ws://127.0.0.1:3847/device",
+        )
+        for (dial in internet + listOf(PairingPayload.LOOPBACK, "wss://192.168.1.23:7227")) {
+            assertFalse(dial, PairingPayload.parse(qr(dial, relay), now).ok)
+            assertFalse(dial, PairingPayload.parse(qr(dial, relay, fingerprint = null), now).ok)
+            assertFalse(dial, PairingPayload.dialAllowed(relay, dial))
+        }
+        for (dial in internet) {
+            for (purpose in listOf(PairingPayload.PURPOSE, PairingPayload.LAN)) {
+                assertFalse("$purpose $dial", PairingPayload.parse(qr(dial, purpose), now).ok)
+                assertFalse("$purpose $dial", PairingPayload.dialAllowed(purpose, dial))
+            }
+        }
     }
 
     @Test
     fun aPendingWifiPairKeepsTheFingerprint() {
         val dir = Files.createTempDirectory("fsb-pending-lan").toFile()
         val dial = "wss://192.168.1.23:7227"
-        PendingPair.save(dir, "token-1", dial, PairingPayload.LAN, "", fingerprint = fp)
+        PendingPair.save(dir, "token-1", dial, PairingPayload.LAN, fingerprint = fp)
         val taken = PendingPair.take(dir)
         assertEquals(dial, taken?.dial)
         assertEquals(PairingPayload.LAN, taken?.purpose)
@@ -141,9 +158,9 @@ class PairingPayloadTest {
     fun aPendingWifiPairWithoutAFingerprintIsDropped() {
         val dir = Files.createTempDirectory("fsb-pending-nofp").toFile()
         val dial = "wss://192.168.1.23:7227"
-        PendingPair.save(dir, "token-2", dial, PairingPayload.LAN, "")
+        PendingPair.save(dir, "token-2", dial, PairingPayload.LAN)
         assertFalse(File(dir, "fsb-pending-pair").exists())
-        PendingPair.save(dir, "token-2", dial, PairingPayload.LAN, "", fingerprint = "short")
+        PendingPair.save(dir, "token-2", dial, PairingPayload.LAN, fingerprint = "short")
         assertFalse(File(dir, "fsb-pending-pair").exists())
 
         File(dir, "fsb-pending-pair").writeText("token=token-3\ndial=$dial\npurpose=${PairingPayload.LAN}\ndisplayName=\nexp=\n")
@@ -152,10 +169,28 @@ class PairingPayloadTest {
         assertNull(PendingPair.take(dir))
 
         // The cable code carries no fingerprint and still round-trips.
-        PendingPair.save(dir, "token-5", PairingPayload.LOOPBACK, PairingPayload.PURPOSE, "", fingerprint = fp)
+        PendingPair.save(dir, "token-5", PairingPayload.LOOPBACK, PairingPayload.PURPOSE, fingerprint = fp)
         val usb = PendingPair.take(dir)
         assertEquals(PairingPayload.LOOPBACK, usb?.dial)
         assertEquals("", usb?.fingerprint)
+    }
+
+    @Test
+    fun aPendingPairFromAnEarlierBuildLoadsOnlyForTheCableOrWifi() {
+        val dir = Files.createTempDirectory("fsb-pending-old").toFile()
+        val file = File(dir, "fsb-pending-pair")
+        // A relay code an earlier build kept while a permission was granted is dropped, not dialled.
+        file.writeText("token=token-6\ndial=wss://fsb-server.fly.dev/device\npurpose=fsb-device-relay\ndisplayName=agent.example\nexp=\nfp=\n")
+        assertNull(PendingPair.take(dir))
+        assertFalse(file.exists())
+        // A cable code from that build still loads. Its displayName line is ignored.
+        file.writeText("token=token-7\ndial=${PairingPayload.LOOPBACK}\npurpose=${PairingPayload.PURPOSE}\ndisplayName=agent.example\nexp=\nfp=\n")
+        val usb = PendingPair.take(dir)
+        assertEquals(PairingPayload.LOOPBACK, usb?.dial)
+        assertEquals(PairingPayload.PURPOSE, usb?.purpose)
+        // And nothing saves a relay code now.
+        PendingPair.save(dir, "token-8", "wss://fsb-server.fly.dev/device", "fsb-device-relay")
+        assertFalse(file.exists())
     }
 
     @Test

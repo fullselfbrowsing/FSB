@@ -34,30 +34,18 @@ class BridgeClientTest {
         assertFalse(PairingPayload.parse(qr(now + 1_000L, "ws://192.168.1.8:7225", "fsb-device-pair"), now).ok)
         assertFalse(PairingPayload.parse(qr(now + 1_000L, "ws://127.0.0.1:7225", "adb-pair"), now).ok)
         assertTrue(PairingPayload.parse(qr(now + 1_000L, "ws://localhost:7225", "fsb-device-pair"), now).ok)
-        val relay = PairingPayload.parse(qr(now + 1_000L, "wss://fsb-server.fly.dev/device", "fsb-device-relay", "agent.example"), now)
-        assertTrue(relay.ok)
-        assertEquals("agent.example", relay.displayName)
+        // There is no remote phone: a relay code does not parse, whatever it names.
+        assertFalse(PairingPayload.parse(qr(now + 1_000L, "wss://fsb-server.fly.dev/device", "fsb-device-relay", "agent.example"), now).ok)
         assertFalse(PairingPayload.parse(qr(now + 1_000L, "ws://fsb-server.fly.dev/device", "fsb-device-relay"), now).ok)
         assertFalse(PairingPayload.parse(qr(now + 1_000L, "wss://fsb-server.fly.dev/device", "fsb-device-pair"), now).ok)
         assertFalse(PairingPayload.parse(qr(now + 1_000L, "ws://127.0.0.1:7225", "fsb-device-relay"), now).ok)
-        assertTrue(PairingPayload.parse(qr(now + 1_000L, "ws://127.0.0.1:3847/device", "fsb-device-relay"), now).ok)
-    }
-
-    @Test
-    fun aPendingRelayPairKeepsTheDial() {
-        val dir = Files.createTempDirectory("fsb-pending").toFile()
-        PendingPair.save(dir, "token-1", "wss://fsb-server.fly.dev/device", "fsb-device-relay", "agent.example")
-        val taken = PendingPair.take(dir)
-        assertEquals("wss://fsb-server.fly.dev/device", taken?.dial)
-        assertEquals("fsb-device-relay", taken?.purpose)
-        assertEquals("agent.example", taken?.displayName)
-        assertEquals(null, PendingPair.take(dir))
+        assertFalse(PairingPayload.parse(qr(now + 1_000L, "ws://127.0.0.1:3847/device", "fsb-device-relay"), now).ok)
     }
 
     @Test
     fun pendingConsentIsDiscardedAfterExpiration() {
         val dir = Files.createTempDirectory("fsb-expired-pair").toFile()
-        PendingPair.save(dir, "token-2", PairingPayload.LOOPBACK, PairingPayload.PURPOSE, "", exp = 100)
+        PendingPair.save(dir, "token-2", PairingPayload.LOOPBACK, PairingPayload.PURPOSE, exp = 100)
         assertEquals(null, PendingPair.take(dir, now = 101))
         assertEquals(null, PendingPair.take(dir, now = 99))
     }
@@ -77,17 +65,18 @@ class BridgeClientTest {
             }
         }
         val client = BridgeClient(store, SafetySupervisor(), fake)
-        client.pendingDial = PairingPayload.FLY_WSS
-        client.sessionPurpose = PairingPayload.RELAY
+        client.pendingDial = wifiDial
+        client.sessionPurpose = PairingPayload.LAN
+        client.pendingFingerprint = wifiPin
         try {
             val pairing = client.openPair("fresh-token")!!
             listeners.single().onMessage(
                 pairing,
                 """{"id":"pair","type":"device:paired","payload":{"deviceId":"new-device","secret":"new-secret","expiresAt":90000}}""",
             )
-            assertEquals(listOf(PairingPayload.FLY_WSS, PairingPayload.FLY_WSS), dials)
-            assertEquals(PairingPayload.FLY_WSS, store.readDial())
-            assertEquals(PairingPayload.RELAY, store.readPurpose())
+            assertEquals(listOf(wifiDial, wifiDial), dials)
+            assertEquals(wifiDial, store.readDial())
+            assertEquals(PairingPayload.LAN, store.readPurpose())
         } finally {
             client.shutDown()
         }
@@ -133,26 +122,25 @@ class BridgeClientTest {
         assertEquals("TOOL_ABSENT", missing.errorCode)
         val run = client.handle("""{"id":"t3","type":"mcp:execute-action","payload":{"tool":"run_task"}}""")
         assertEquals("TOOL_ABSENT", run.errorCode)
-        val relay = BridgeClient(TokenStore(Files.createTempDirectory("fsb-relay").toFile()), SafetySupervisor())
-        var gestured = false
-        relay.actionHandler = { _, _ ->
-            gestured = true
-            HandleResult(success = true, errorCode = null)
+        // There is no task runner on the phone, however it was paired. A session an earlier
+        // build opened with the relay gets no placeholder handle either.
+        for (purpose in listOf(PairingPayload.PURPOSE, PairingPayload.LAN, "fsb-device-relay")) {
+            val paired = BridgeClient(TokenStore(Files.createTempDirectory("fsb-no-runner").toFile()), SafetySupervisor())
+            var gestured = false
+            paired.actionHandler = { _, _ ->
+                gestured = true
+                HandleResult(success = true, errorCode = null)
+            }
+            paired.sessionPurpose = purpose
+            for (tool in listOf("run_task", "stop_task", "get_task_status")) {
+                val refused = paired.handle("""{"id":"r1","type":"mcp:execute-action","payload":{"tool":"$tool","handle":"task-1"}}""")
+                assertEquals("$purpose $tool", "TOOL_ABSENT", refused.errorCode)
+            }
+            val started = paired.handle("""{"id":"r2","type":"mcp:start-task","payload":{"handle":"task-1"}}""")
+            assertFalse(purpose, started.success)
+            assertFalse(purpose, started.payload.containsKey("handle"))
+            assertFalse(purpose, gestured)
         }
-        relay.sessionPurpose = PairingPayload.RELAY
-        val started = relay.handle("""{"id":"r1","type":"mcp:start-task","payload":{"handle":"task-1"}}""")
-        assertNotEquals("TOOL_ABSENT", started.errorCode)
-        assertEquals("needs_provider", started.payload["status"])
-        assertFalse(started.payload.values.any { it.toString().contains("completed") })
-        val status = relay.handle("""{"id":"r2","type":"mcp:execute-action","payload":{"tool":"get_task_status","handle":"task-1"}}""")
-        assertEquals("needs_provider", status.payload["status"])
-        val stopped = relay.handle("""{"id":"r3","type":"mcp:execute-action","payload":{"tool":"stop_task","handle":"task-1"}}""")
-        assertNotEquals("TOOL_ABSENT", stopped.errorCode)
-        assertEquals("stopped", stopped.payload["status"])
-        assertEquals("handle_not_found", relay.handle(
-            """{"id":"r4","type":"mcp:execute-action","payload":{"tool":"stop_task","handle":"missing"}}""",
-        ).errorCode)
-        assertFalse(gestured)
         for (type in listOf("mcp:read-page", "mcp:get-dom", "mcp:get-tabs", "mcp:capture-screenshot")) {
             val result = client.handle("""{"id":"r","type":"$type","payload":{}}""")
             assertNotEquals("TOOL_ABSENT", result.errorCode)
@@ -373,25 +361,22 @@ class BridgeClientTest {
         }
     }
 
-    @Test fun theCableAndTheRelayAreNeverPinned() {
+    @Test fun theCableIsNeverPinned() {
         val sockets = RecordingSockets()
         val client = BridgeClient(TokenStore(Files.createTempDirectory("fsb-nopin").toFile()), SafetySupervisor(), sockets)
-        // A fingerprint left over from an earlier Wi-Fi scan must not reach another transport.
+        // A fingerprint left over from an earlier Wi-Fi scan must not reach the cable.
         client.pendingFingerprint = wifiPin
         try {
-            client.openPair("usb-token")
+            val pairing = client.openPair("usb-token")!!
             assertEquals(PairingPayload.LOOPBACK, sockets.at(0).url)
             assertEquals(null, sockets.at(0).pin)
-            client.pendingDial = PairingPayload.FLY_WSS
-            client.sessionPurpose = PairingPayload.RELAY
-            val relay = client.openPair("relay-token")!!
-            assertEquals(null, sockets.at(1).pin)
-            sockets.at(1).events.onMessage(
-                relay,
-                """{"id":"pair","type":"device:paired","payload":{"deviceId":"relay-device","secret":"relay-secret","expiresAt":90000}}""",
+            sockets.at(0).events.onMessage(
+                pairing,
+                """{"id":"pair","type":"device:paired","payload":{"deviceId":"usb-device","secret":"usb-secret","expiresAt":90000}}""",
             )
             assertEquals(null, client.store.readFingerprint())
-            assertEquals(null, sockets.at(2).pin)
+            assertEquals(PairingPayload.LOOPBACK, sockets.at(1).url)
+            assertEquals(null, sockets.at(1).pin)
         } finally {
             client.shutDown()
         }
@@ -428,7 +413,7 @@ class BridgeClientTest {
     @Test fun aFailedWifiPairResumesTheOlderBindingWithItsOwnPurpose() {
         val sockets = RecordingSockets()
         val dir = Files.createTempDirectory("fsb-wifi-older").toFile()
-        TokenStore(dir).write("relay-secret", "relay-device", Long.MAX_VALUE, PairingPayload.FLY_WSS, PairingPayload.RELAY)
+        TokenStore(dir).write("usb-secret", "usb-device", Long.MAX_VALUE, PairingPayload.LOOPBACK, PairingPayload.PURPOSE)
         val client = wifiClient(sockets, dir)
         try {
             val pairing = client.openPair("wifi-token")!!
@@ -436,12 +421,65 @@ class BridgeClientTest {
             val deadline = System.currentTimeMillis() + 6_000L
             while (sockets.count() < 2 && System.currentTimeMillis() < deadline) Thread.sleep(25)
             assertEquals(2, sockets.count())
-            assertEquals(PairingPayload.FLY_WSS, sockets.at(1).url)
+            assertEquals(PairingPayload.LOOPBACK, sockets.at(1).url)
             assertEquals(null, sockets.at(1).pin)
-            assertEquals(PairingPayload.RELAY, client.sessionPurpose)
+            assertEquals(PairingPayload.PURPOSE, client.sessionPurpose)
         } finally {
             client.shutDown()
         }
+    }
+
+    @Test fun aSavedRelayBindingIsDeletedAndNeverDialled() {
+        val sockets = RecordingSockets()
+        val dir = Files.createTempDirectory("fsb-old-relay").toFile()
+        // What an earlier build saved after pairing with the relay.
+        TokenStore(dir).write("relay-secret", "relay-device", Long.MAX_VALUE, "wss://fsb-server.fly.dev/device", "fsb-device-relay")
+        val client = BridgeClient(TokenStore(dir), SafetySupervisor(), sockets)
+        try {
+            assertEquals(null, client.openAuth("relay-device", "relay-secret"))
+            assertEquals(0, sockets.count())
+            assertFalse(File(dir, KillSwitch.SESSION_FILE).exists())
+            assertFalse(client.reconnectAuth().ok)
+        } finally {
+            client.shutDown()
+        }
+    }
+
+    @Test fun aFailedWifiPairDoesNotResumeASavedRelayBinding() {
+        val sockets = RecordingSockets()
+        val dir = Files.createTempDirectory("fsb-wifi-old-relay").toFile()
+        val saved = File(dir, KillSwitch.SESSION_FILE)
+        TokenStore(dir).write("relay-secret", "relay-device", Long.MAX_VALUE, "wss://fsb-server.fly.dev/device", "fsb-device-relay")
+        val client = wifiClient(sockets, dir)
+        try {
+            val pairing = client.openPair("wifi-token")!!
+            sockets.at(0).events.onClosed(pairing)
+            // The resume that follows finds the relay binding, deletes it and dials nothing.
+            val deadline = System.currentTimeMillis() + 6_000L
+            while (saved.exists() && System.currentTimeMillis() < deadline) Thread.sleep(25)
+            assertFalse(saved.exists())
+            assertEquals(1, sockets.count())
+        } finally {
+            client.shutDown()
+        }
+    }
+
+    @Test fun onlyABindingThisBuildWouldNotDialIsForgotten() {
+        val store = TokenStore(Files.createTempDirectory("fsb-forget").toFile())
+        assertFalse(store.forgetDisallowed())
+        store.write("usb-secret", "usb-device", Long.MAX_VALUE)
+        assertFalse(store.forgetDisallowed())
+        assertEquals("usb-secret", store.readSecret())
+        store.write("wifi-secret", "wifi-device", Long.MAX_VALUE, wifiDial, PairingPayload.LAN, wifiPin)
+        assertFalse(store.forgetDisallowed())
+        assertEquals("wifi-secret", store.readSecret())
+        // A cable binding cannot carry an internet address, and a Wi-Fi one cannot carry the hub's.
+        store.write("odd-secret", "odd-device", Long.MAX_VALUE, "wss://fsb-server.fly.dev/device", PairingPayload.PURPOSE)
+        assertTrue(store.forgetDisallowed())
+        assertEquals(null, store.readSecret())
+        store.write("odd-secret", "odd-device", Long.MAX_VALUE, PairingPayload.LOOPBACK, PairingPayload.LAN, wifiPin)
+        assertTrue(store.forgetDisallowed())
+        assertEquals(null, store.readDeviceId())
     }
 
     @Test fun aBindingThatKeepsFailingToReconnectReportsAStallOnce() {

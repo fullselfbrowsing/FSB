@@ -27,7 +27,6 @@ class BridgeClient(
     private val sockets: DeviceSocket = OkHttpDeviceSocket(),
 ) {
     private val incomingFrames = Any()
-    private val taskHandles = LinkedHashMap<String, String>()
     var supervisorSawActionBeforeResult: Boolean = false
         private set
     var snapshotProvider: (() -> HandleResult)? = null
@@ -102,10 +101,7 @@ class BridgeClient(
         }
         screenGuard()?.let { return HandleResult(false, it) }
         withSession(generation) { phoneToolHandler?.invoke(raw) }?.let { return it }
-        if (sessionPurpose == PairingPayload.RELAY && (type == "mcp:start-task" || tool == "stop_task" || tool == "get_task_status")) {
-            return withSession(generation) { remoteTask(type, tool, EnvelopeCodec.field(raw, "handle")) }
-                ?: HandleResult(false, "device_disconnected")
-        }
+        // There is no task runner on the phone: run_task, stop_task and get_task_status are among these.
         if (tool in SafetySupervisor.ABSENT_TOOLS) return HandleResult(false, "TOOL_ABSENT")
         if (type == "mcp:execute-action") return handleAction(raw, tool, generation)
         if (type == "mcp:get-page-snapshot" || type == "mcp:read-page" || type == "mcp:get-dom" || type == "mcp:capture-screenshot") {
@@ -162,19 +158,6 @@ class BridgeClient(
         } ?: disconnected
     }
 
-    @Synchronized
-    private fun remoteTask(type: String, tool: String?, handle: String?): HandleResult {
-        if (handle.isNullOrBlank() || handle.length > 100) return HandleResult(false, "handle_required")
-        if (type == "mcp:start-task" && handle !in taskHandles) {
-            if (taskHandles.size >= 64) taskHandles.remove(taskHandles.keys.first())
-            taskHandles[handle] = "needs_provider"
-        }
-        val current = taskHandles[handle] ?: return HandleResult(false, "handle_not_found")
-        val status = if (tool == "stop_task") "stopped" else current
-        taskHandles[handle] = status
-        return HandleResult(true, null, mapOf("handle" to handle, "status" to status))
-    }
-
     private fun guardRead(raw: String, type: String): HandleResult? {
         val context = contextProvider(raw)
         val decision = supervisor.decide(
@@ -209,8 +192,12 @@ class BridgeClient(
         return connect(dial, origin = null, firstFrame = frame.json, pin = pinFor(dial, pendingFingerprint), pairingPurpose = sessionPurpose)
     }
 
-    /** Returns null when the stored dial is a Wi-Fi address and its fingerprint is missing. */
+    /**
+     * Returns null when the stored dial is a Wi-Fi address and its fingerprint is missing,
+     * and when the stored binding is one this build does not dial. That binding is deleted.
+     */
     fun openAuth(deviceId: String, secret: String): WebSocket? {
+        if (store.forgetDisallowed()) return null
         val frame = authFrame(deviceId, secret)
         val dial = activeDial()
         return connect(dial, origin = frame.origin, firstFrame = frame.json, pin = pinFor(dial, store.readFingerprint()))
@@ -218,7 +205,7 @@ class BridgeClient(
 
     private fun activeDial(): String = store.readDial() ?: pendingDial
 
-    /** Only a Wi-Fi dial is pinned. The relay keeps the system trust store and loopback has no TLS. */
+    /** Only a Wi-Fi dial is pinned. The cable dials loopback, which has no TLS. */
     private fun pinFor(dial: String, fingerprint: String?): String? {
         return if (PairingPayload.lanHost(dial) != null) fingerprint.orEmpty() else null
     }
@@ -242,7 +229,6 @@ class BridgeClient(
         if (pairingPurpose != null) failedReconnects = 0
         connectionGeneration += 1
         val generation = connectionGeneration
-        taskHandles.clear()
         val previous = socket
         val events = object : SocketEvents {
             override fun onOpen(webSocket: WebSocket) {
@@ -375,7 +361,6 @@ class BridgeClient(
         dropped = true
         reconnectTask?.cancel(false)
         stopPing()
-        taskHandles.clear()
         socket?.let {
             socket = null
             it.cancel()

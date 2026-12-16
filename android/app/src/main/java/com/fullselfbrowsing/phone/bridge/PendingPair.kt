@@ -6,7 +6,6 @@ class PendingPairRecord(
     val token: String,
     val dial: String,
     val purpose: String,
-    val displayName: String,
     val fingerprint: String = "",
 )
 
@@ -19,7 +18,6 @@ object PendingPair {
         token: String,
         dial: String,
         purpose: String,
-        displayName: String,
         exp: Long? = null,
         fingerprint: String = "",
     ) {
@@ -27,7 +25,7 @@ object PendingPair {
         val lan = purpose == PairingPayload.LAN
         if (lan && !PairingPayload.fingerprintAllowed(fingerprint)) return
         File(filesDir, FILE).writeText(
-            "token=$token\ndial=$dial\npurpose=$purpose\ndisplayName=$displayName\nexp=${exp ?: ""}\n" +
+            "token=$token\ndial=$dial\npurpose=$purpose\nexp=${exp ?: ""}\n" +
                 "fp=${if (lan) fingerprint else ""}\n",
         )
     }
@@ -53,7 +51,6 @@ object PendingPair {
             token = token,
             dial = dial,
             purpose = purpose,
-            displayName = fields["displayName"].orEmpty(),
             fingerprint = fingerprint,
         )
     }

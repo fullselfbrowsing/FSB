@@ -3,22 +3,19 @@ package com.fullselfbrowsing.phone.shell
 import com.fullselfbrowsing.phone.bridge.PairingPayload
 
 object ConsentCopy {
+    /** Every pairing is with a nearby terminal: over the cable or on the same Wi-Fi. */
     const val agentLabel = "Nearby terminal"
-
-    fun labelFor(purpose: String, displayName: String): String {
-        return if (purpose == "fsb-device-relay" && displayName.isNotBlank()) displayName else agentLabel
-    }
 
     const val whatWillRun = "An accessibility service a coding agent drives."
 
     const val task = "A nearby coding agent over stdio."
 
     /** The Wi-Fi wording names the address so the person can check it against the terminal. */
-    fun taskFor(label: String, purpose: String = "", dial: String = ""): String {
+    fun taskFor(purpose: String = "", dial: String = ""): String {
         if (purpose == PairingPayload.LAN) {
             PairingPayload.lanHost(dial)?.let { return "A nearby coding agent over Wi-Fi at $it." }
         }
-        return if (label == agentLabel) task else "A remote coding agent over the relay."
+        return task
     }
 
     const val pairFailed = "Could not reach the computer on this Wi-Fi. Scan a fresh code."

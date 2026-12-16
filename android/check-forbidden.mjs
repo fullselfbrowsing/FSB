@@ -17,6 +17,9 @@ const needles = [
   'FLAG_' + 'REQUEST_' + 'FILTER_' + 'KEY_' + 'EVENTS',
   // Screen recording asks the person for consent every time. Session stills must never need that.
   'Media' + 'Projection',
+  // There is no remote phone. The app never dials the relay hosts it once allowed.
+  'fsb-server' + '.fly' + '.dev',
+  'full-selfbrowsing' + '.com/' + 'device',
 ];
 
 function walk(dir, files = []) {
