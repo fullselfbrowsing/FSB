@@ -71,85 +71,74 @@ class LiveTree(
     }
 
     /**
-     * Runs [action] on the container a scroll should move. With a ref, that is the ref's nearest
-     * scrollable ancestor, or the ref itself. Without one, it is the largest visible list in an app window
-     * that can still move that way, so a plain scroll moves the page the person is looking at.
+     * What a scroll moves. With a ref, the nearest list around it (Scrollers.around). Without one, or when
+     * nothing around the ref scrolls, the list the person is looking at in the window in front: the active
+     * window, which is the dialog or the open notification shade when one shows, as the snapshot does. Only
+     * when that window has no list at all are the other app windows tried.
      */
-    fun scroll(ref: String?, forward: Boolean, action: (AccessibilityNodeInfo) -> Boolean): Boolean {
+    fun scrollTarget(ref: String?, forward: Boolean): ScrollChoice {
         if (!ref.isNullOrBlank()) {
-            val key = refs.keyFor(ref) ?: return false
-            return withRoots { root, windowId, windowType ->
-                val node = find(root, windowId, windowType, key) ?: return@withRoots false
-                val climbed = ArrayList<AccessibilityNodeInfo>()
-                var target = node
-                while (!target.isScrollable) {
-                    val parent = target.parent ?: break
-                    climbed.add(parent)
-                    target = parent
-                }
-                if (!target.isScrollable) target = node
-                try {
-                    action(target)
-                } finally {
-                    climbed.forEach { it.recycle() }
-                    if (node !== root) node.recycle()
-                }
+            val key = refs.keyFor(ref) ?: return ScrollChoice.Missing
+            var seen = false
+            var around: ScrollChoice? = null
+            withRoots { root, windowId, windowType ->
+                if (!key.startsWith("uid:") && !key.startsWith("$windowId|")) return@withRoots false
+                val tree = capture(root, windowId, windowType) ?: return@withRoots false
+                val path = refs.pathTo(tree, key) ?: return@withRoots false
+                seen = true
+                around = Scrollers.around(tree, path, forward, windowId)
+                true
             }
+            if (!seen) return ScrollChoice.Missing
+            around?.let { return it }
         }
-        var best: Triple<Int, List<Int>, Long>? = null
-        withRoots { root, windowId, windowType ->
-            if (windowType != AccessibilityWindowInfo.TYPE_APPLICATION) return@withRoots false
-            val tree = try {
-                WindowMapper.tree(root, windowId, windowType)
-            } catch (_: WindowMapper.CaptureLimit) {
-                return@withRoots false
-            }
-            largestScroller(tree, forward)?.let { (path, area) ->
-                if (area > (best?.third ?: -1L)) best = Triple(windowId, path, area)
-            }
-            false
-        }
-        val chosen = best ?: return false
-        return withRoots { root, windowId, _ ->
-            if (windowId != chosen.first) return@withRoots false
-            val node = descend(root, chosen.second) ?: return@withRoots false
+        return frontScroller(forward)
+    }
+
+    /**
+     * Runs [action] on a scroll target, after checking that the node at its path is still the same list,
+     * so a list that rebinds between the choice and the action is not mistaken for another.
+     */
+    fun scrollWith(target: ScrollChoice.Target, action: (AccessibilityNodeInfo) -> Boolean): Boolean {
+        return withRoots { root, windowId, windowType ->
+            if (windowId != target.windowId) return@withRoots false
+            val node = descend(root, target.path) ?: return@withRoots false
             try {
-                node.isScrollable && action(node)
+                node.isScrollable && same(node, windowId, windowType, target.node) && action(node)
             } finally {
                 if (node !== root) node.recycle()
             }
         }
     }
 
-    /** Where a scroll would land, for a swipe when the container takes no scroll action. */
-    fun scrollArea(ref: String?, forward: Boolean): Rect? {
-        var area: Rect? = null
-        scroll(ref, forward) { node ->
-            area = Rect().also(node::getBoundsInScreen)
-            true
+    private fun frontScroller(forward: Boolean): ScrollChoice {
+        val windows = service.getWindows() ?: return ScrollChoice.NoScroller
+        try {
+            val front = windows.firstOrNull {
+                it.isActive && it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+                    it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD
+            }
+            val order = listOfNotNull(front) +
+                windows.filter { it !== front && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            for (window in order) {
+                val root = window.root ?: continue
+                val choice = try {
+                    capture(root, window.id, window.type)?.let { Scrollers.largest(it, forward, window.id) }
+                } finally {
+                    root.recycle()
+                }
+                if (choice != null && choice != ScrollChoice.NoScroller) return choice
+            }
+            return ScrollChoice.NoScroller
+        } finally {
+            windows.forEach { window -> window.recycle() }
         }
-        return area ?: ref?.takeIf { it.isNotBlank() }?.let(::bounds)
     }
 
-    /** The largest visible scrollable node in a window that can move [forward], and its path. */
-    private fun largestScroller(tree: UiNode, forward: Boolean): Pair<List<Int>, Long>? {
-        var best: Pair<List<Int>, Long>? = null
-        val path = ArrayList<Int>()
-        fun visit(node: UiNode) {
-            val can = if (forward) node.canScrollForward else node.canScrollBackward
-            if (node.scrollable && node.visible && can) {
-                val width = (node.bounds.right - node.bounds.left).coerceAtLeast(0).toLong()
-                val height = (node.bounds.bottom - node.bounds.top).coerceAtLeast(0).toLong()
-                if (width * height > (best?.second ?: -1L)) best = path.toList() to width * height
-            }
-            for (child in node.children) {
-                path.add(child.index)
-                visit(child)
-                path.removeAt(path.size - 1)
-            }
-        }
-        visit(tree)
-        return best
+    private fun capture(root: AccessibilityNodeInfo, windowId: Int, windowType: Int): UiNode? = try {
+        WindowMapper.tree(root, windowId, windowType)
+    } catch (_: WindowMapper.CaptureLimit) {
+        null
     }
 
     fun focusedMask(): MaskNode? = copyMask { root, _, _ -> focusedEditable(root) }

@@ -11,10 +11,20 @@ object Verifier {
         val was = Screen.parse(before)
         val now = Screen.parse(after)
         val urlChanged = was.url != now.url
-        val added = now.lines.keys.filter { it !in was.lines }.map { now.lines.getValue(it) }
-        val removed = was.lines.keys.filter { it !in now.lines }.map { was.lines.getValue(it) }
+        val added = now.lines.keys.filter { it !in was.lines }.map { now.lines.getValue(it) }.toMutableList()
+        val removed = was.lines.keys.filter { it !in now.lines }.map { was.lines.getValue(it) }.toMutableList()
         val attrs = ArrayList<Map<String, Any?>>()
         val inputs = LinkedHashMap<String, Map<String, String>>()
+        // A text field can come back under a new ref once its text changes. The same box (role, name and
+        // region) that went away and came back is the same field, reported as an input change.
+        for (old in removed.filter { it.role == "textbox" }) {
+            val same = added.firstOrNull { it.role == "textbox" && it.name == old.name && it.region == old.region } ?: continue
+            added.remove(same)
+            removed.remove(old)
+            if (old.value != same.value) {
+                inputs[same.ref] = mapOf("before" to (old.value ?: ""), "after" to (same.value ?: ""))
+            }
+        }
         for ((ref, line) in now.lines) {
             val old = was.lines[ref] ?: continue
             if (line.role == "textbox" && old.value != line.value) {
@@ -28,6 +38,8 @@ object Verifier {
             }
             if (old.value != line.value) attrs.add(attr(ref, "value", old.value, line.value))
             if (old.name != line.name) attrs.add(attr(ref, "name", old.name, line.name))
+            if (old.role != line.role) attrs.add(attr(ref, "role", old.role, line.role))
+            if (old.region != line.region) attrs.add(attr(ref, "region", old.region, line.region))
         }
         val dialogs = added.filter { it.region == "Dialog" }
         val focus = if (was.focus != now.focus) mapOf("from" to was.focus, "to" to now.focus) else null
@@ -35,9 +47,10 @@ object Verifier {
             attrs.size > CAP_ATTRS
         // A sample that is not a snapshot (none parsed on either side) still counts when its text changed.
         val unparsed = was.url == null && now.url == null && was.lines.isEmpty() && now.lines.isEmpty()
+        // Lines past the caps are not compared one by one, so a change in how many there are counts too.
         val hadEffect = urlChanged || added.isNotEmpty() || removed.isNotEmpty() || attrs.isNotEmpty() ||
             inputs.isNotEmpty() || focus != null || was.keyboard != now.keyboard || was.scroll != now.scroll ||
-            (unparsed && before != after)
+            was.viewport != now.viewport || was.markers != now.markers || (unparsed && before != after)
         return ChangeReport(
             hadEffect = hadEffect,
             fields = linkedMapOf(
@@ -90,13 +103,20 @@ internal class Screen(
     val keyboard: Boolean,
     val scroll: String?,
     val lines: Map<String, Line>,
+    val viewport: String? = null,
+    /** The "[N more elements not shown]" and "[truncated]" lines, which stand for lines past the caps. */
+    val markers: List<String> = emptyList(),
 ) {
     companion object {
         private val lineShape = Regex("^`(e\\d+): (\\S+)(?: \"([^\"]*)\")?((?: \\[[^\\]]+])*)(?: = \"([^\"]*)\")?`$")
         private val flagShape = Regex("\\[[^\\]]+]")
-        private val appShape = Regex("^> App: (\\S+) .*\\| Activity: (\\S+)")
-        private val focusShape = Regex("\\| Focus: (\\S+)")
-        private val scrollShape = Regex("\\| Scroll: (.+?) \\| Keyboard: ")
+        private val packageShape = Regex("^> App: (\\S+) ")
+        // Everything from the last " | Activity: " on is written by the projector. The app's label comes
+        // before it, so a label that copies these fields cannot set them.
+        private val tailShape = Regex(
+            "^Activity: (\\S+) \\| Scroll: (.+) \\| Keyboard: (\\S+) \\| Viewport: (\\S+) \\| Focus: (\\S+)$",
+        )
+        private val markerShape = Regex("^\\[(\\d+ more elements not shown|truncated)]$")
 
         fun parse(snapshot: String): Screen {
             var url: String? = null
@@ -104,19 +124,28 @@ internal class Screen(
             var focus: String? = null
             var keyboard = false
             var scroll: String? = null
+            var viewport: String? = null
             var region = ""
             val lines = LinkedHashMap<String, Line>()
+            val markers = ArrayList<String>()
             for (raw in snapshot.lineSequence()) {
                 val text = raw.removePrefix("<<untrusted-content>>").removeSuffix("<</untrusted-content>>")
                 when {
                     text.startsWith("# ") && title == null -> title = text.removePrefix("# ")
-                    text.startsWith("> App: ") -> {
-                        appShape.find(text)?.let { url = "app://${it.groupValues[1]}/${it.groupValues[2]}" }
-                        focus = focusShape.find(text)?.groupValues?.get(1)?.takeIf { it != "none" }
-                        keyboard = text.contains("| Keyboard: visible")
-                        scroll = scrollShape.find(text)?.groupValues?.get(1)
+                    // Only before the first region: a label with a line break in it comes before the real
+                    // header line, which is the last one read.
+                    text.startsWith("> App: ") && region.isEmpty() -> {
+                        val at = text.lastIndexOf(" | Activity: ")
+                        val tail = if (at < 0) null else tailShape.find(text.substring(at + 3))
+                        val pkg = packageShape.find(text)?.groupValues?.get(1)
+                        url = if (pkg != null && tail != null) "app://$pkg/${tail.groupValues[1]}" else null
+                        scroll = tail?.groupValues?.get(2)
+                        keyboard = tail?.groupValues?.get(3) == "visible"
+                        viewport = tail?.groupValues?.get(4)
+                        focus = tail?.groupValues?.get(5)?.takeIf { it != "none" }
                     }
                     text.startsWith("## ") -> region = text.removePrefix("## ")
+                    markerShape.matches(text) -> markers.add(text)
                     else -> lineShape.find(text)?.let { match ->
                         val ref = match.groupValues[1]
                         lines[ref] = Line(
@@ -130,7 +159,7 @@ internal class Screen(
                     }
                 }
             }
-            return Screen(url, title, focus, keyboard, scroll, lines)
+            return Screen(url, title, focus, keyboard, scroll, lines, viewport, markers)
         }
     }
 }

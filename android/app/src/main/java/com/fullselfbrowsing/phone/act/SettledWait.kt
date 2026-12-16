@@ -20,7 +20,8 @@ class RealSettle : SettleClock() {
         if (ms > 0) Thread.sleep(ms)
     }
 
-    override fun now(): Long = System.currentTimeMillis()
+    // A clock that never jumps, so a change of the wall clock cannot cut a wait short or stretch it.
+    override fun now(): Long = System.nanoTime() / 1_000_000L
 }
 
 /**
@@ -35,27 +36,29 @@ class SettledWait(
     fun await(before: String, firstChangeMs: Long = FIRST_CHANGE_MS): String {
         val start = clock.now()
         var last = sample()
+        // The last sample that was a screen. A failed read (empty) is never the answer, and never hides a
+        // change already seen behind the screen from before the action.
+        var lastGood = last.takeIf { it.isNotEmpty() }
         var changed = last.isNotEmpty() && last != before
         var quietSince = clock.now()
         // Bounded by samples as well as by time, so a clock that never moves cannot hold an action.
         repeat((MAX_MS / SAMPLE_MS).toInt() + 1) {
             val elapsed = clock.now() - start
-            if (elapsed >= MAX_MS) return settled(last, before)
-            if (!changed && elapsed >= firstChangeMs) return settled(last, before)
+            if (elapsed >= MAX_MS) return lastGood ?: before
+            if (!changed && elapsed >= firstChangeMs) return lastGood ?: before
             clock.sleep(minOf(SAMPLE_MS, MAX_MS - elapsed))
             val next = sample()
+            if (next.isNotEmpty()) lastGood = next
             if (next != last) {
                 last = next
                 quietSince = clock.now()
                 if (next.isNotEmpty() && next != before) changed = true
             } else if (changed && clock.now() - quietSince >= QUIET_MS) {
-                return settled(last, before)
+                return lastGood ?: before
             }
         }
-        return settled(last, before)
+        return lastGood ?: before
     }
-
-    private fun settled(last: String, before: String): String = if (last.isEmpty()) before else last
 
     companion object {
         const val FIRST_CHANGE_MS = 1_000L

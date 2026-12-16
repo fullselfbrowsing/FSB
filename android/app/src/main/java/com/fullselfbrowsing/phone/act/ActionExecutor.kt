@@ -67,8 +67,7 @@ class ActionExecutor(
     ): ActionResult {
         val tool = EnvelopeCodec.field(raw, "tool") ?: ""
         val ref = EnvelopeCodec.field(raw, "ref")
-        // Without a ref there is nothing to bring on screen, and the phone has no CSS selectors to read.
-        if (tool == "scrollToElement" && ref.isNullOrBlank()) {
+        if (invalidArguments(tool, ref, raw)) {
             return ActionResult(success = false, errorCode = "invalid_arguments", tool = tool)
         }
         if (needsRef(tool) && refs.resolve(ref ?: "") == "refStale") {
@@ -76,6 +75,8 @@ class ActionExecutor(
         }
         val looked = when (tool) {
             "cdpClickAt", "cdpDoubleClickAt", "cdpClickAndHold", "cdpScrollAt" -> nodeAt(coordinateValue(raw, "x"), coordinateValue(raw, "y"))
+            // A drag presses where it starts, so what is there is what the confirmation gate reads.
+            "cdpDrag", "cdpDragVariableSpeed" -> nodeAt(coordinateValue(raw, "startX"), coordinateValue(raw, "startY"))
             "pressEnter", "cdpInsertText" -> if (ref.isNullOrBlank()) focusedNode() else nodeLookup(ref)
             else -> nodeLookup(ref)
         }
@@ -120,6 +121,8 @@ class ActionExecutor(
             dispatch(tool, raw).also(onDispatched)
         }
         if (dispatched == null) return disconnected
+        // Nothing was sent, so there is nothing to wait for: a refusal, a sheet to confirm, or a list at its end.
+        if (!dispatched.success || sink.atEdge()) return dispatched
         val after = SettledWait(tree, clock).await(before, SettledWait.firstChangeFor(tool, EnvelopeCodec.field(raw, "key")))
         val report = Verifier.diff(before, after)
         logSink.append("tool=").append(tool)
@@ -133,30 +136,27 @@ class ActionExecutor(
         val text = EnvelopeCodec.field(raw, "text") ?: ""
         return when (tool) {
             "click", "toggleCheckbox" -> acted(tool) { sink.click() }
-            "doubleClick" -> {
-                sink.tapCentre()
-                if (!sink.performed()) return ActionResult(success = false, errorCode = "not-ready", tool = tool)
-                acted(tool) { sink.tapCentre() }
+            "doubleClick" -> acted(tool) { sink.doubleTap() }
+            // A press at the point asked for, never the focused field, held for holdMs within a long press's range.
+            "cdpClickAndHold" -> {
+                val holdMs = (EnvelopeCodec.field(raw, "holdMs")?.toDoubleOrNull()?.toLong() ?: DEFAULT_HOLD_MS)
+                    .coerceIn(MIN_HOLD_MS, MAX_HOLD_MS)
+                coordinate(tool, raw, keyModifiers = true) {
+                    sink.stroke(coordinateValue(raw, "x"), coordinateValue(raw, "y"), holdMs)
+                }
             }
-            "cdpClickAndHold" -> acted(tool) { sink.longClick() }
             "type", "clearInput", "cdpInsertText" -> writeText(tool, if (tool == "clearInput") "" else text)
-            "pressEnter" -> {
-                sink.editorAction()
-                ok(tool)
-            }
-            "focus" -> {
-                sink.focus()
-                ok(tool)
-            }
+            "pressEnter" -> acted(tool) { sink.editorAction() }
+            "focus" -> acted(tool) { sink.focus() }
             "selectTextRange" -> {
                 val start = EnvelopeCodec.field(raw, "startOffset")?.toIntOrNull() ?: 0
                 val end = EnvelopeCodec.field(raw, "endOffset")?.toIntOrNull() ?: 0
-                sink.setSelection(start, end)
-                ok(tool)
+                acted(tool) { sink.setSelection(start, end) }
             }
             "scroll" -> {
-                val amount = EnvelopeCodec.field(raw, "amount")?.toDoubleOrNull()?.toInt()?.coerceIn(0, MAX_SCROLL_PX) ?: 0
-                acted(tool) { sink.scrollBy(EnvelopeCodec.field(raw, "direction") != "up", amount) }
+                val forward = EnvelopeCodec.field(raw, "direction") != "up"
+                val amount = scrollAmount(raw).coerceIn(0.0, MAX_SCROLL_PX.toDouble()).toInt()
+                acted(tool, edgeStatus = edgeStatus(forward)) { sink.scrollBy(forward, amount) }
             }
             "back" -> acted(tool, status = "sent") { sink.globalBack() }
             "go_back" -> acted(tool, status = "navigated") { sink.globalBack() }
@@ -164,7 +164,7 @@ class ActionExecutor(
                 sink.stroke(coordinateValue(raw, "x"), coordinateValue(raw, "y"), 50)
             }
             "cdpDoubleClickAt" -> coordinate(tool, raw, keyModifiers = false) {
-                sink.stroke(coordinateValue(raw, "x"), coordinateValue(raw, "y"), 40)
+                sink.doubleTapAt(coordinateValue(raw, "x"), coordinateValue(raw, "y"))
             }
             "cdpDrag" -> coordinate(tool, raw, keyModifiers = true) {
                 sink.drag(coordinateValue(raw, "startX"), coordinateValue(raw, "startY"), coordinateValue(raw, "endX"), coordinateValue(raw, "endY"))
@@ -173,7 +173,7 @@ class ActionExecutor(
                 sink.scrollAt(coordinateValue(raw, "x"), coordinateValue(raw, "y"), coordinateValue(raw, "deltaX"), coordinateValue(raw, "deltaY"))
             }
             "cdpDragVariableSpeed" -> {
-                val steps = number(raw, "steps")
+                val steps = variableSteps(raw)
                 val delay = number(raw, "maxDelayMs").toLong()
                 if (steps > 20 || delay > 60_000L) {
                     return ActionResult(success = false, errorCode = "stroke_cap", tool = tool)
@@ -185,9 +185,7 @@ class ActionExecutor(
                     coordinateValue(raw, "endY"),
                     steps,
                 )
-                sink.continueStroke(steps)
-                if (!sink.performed()) return ActionResult(success = false, errorCode = "not-ready", tool = tool)
-                ok(tool)
+                acted(tool) { sink.continueStroke(steps) }
             }
             "dragdrop" -> {
                 val source = EnvelopeCodec.field(raw, "sourceRef") ?: ""
@@ -207,11 +205,11 @@ class ActionExecutor(
                 }
                 ok(tool, status = name)
             }
-            "rightClick", "selectOption" -> {
-                sink.click()
-                ok(tool)
+            "rightClick", "selectOption" -> acted(tool) { sink.click() }
+            "scrollToTop", "scrollToBottom" -> {
+                val forward = tool == "scrollToBottom"
+                acted(tool, edgeStatus = edgeStatus(forward)) { sink.scrollToEdge(forward) }
             }
-            "scrollToTop", "scrollToBottom" -> acted(tool) { sink.scrollToEdge(tool == "scrollToBottom") }
             "scrollToElement" -> acted(tool) { sink.showOnScreen() }
             "navigate", "open_tab" -> launch(tool, raw)
             "switch_tab" -> {
@@ -221,21 +219,36 @@ class ActionExecutor(
                 if (NoGoList.refuses(pkg)) return ActionResult(false, "no_go", tool)
                 acted(tool, status = tab.toString()) { sink.launch(pkg) }
             }
-            "close_tab" -> {
-                sink.home()
-                ok(tool, status = "went home")
-            }
+            "close_tab" -> acted(tool, status = "went home") { sink.home() }
             else -> ActionResult(success = false, errorCode = "not-ready", tool = tool, status = "not-ready")
         }
     }
 
+    /**
+     * Arguments the phone cannot act on, refused before anything else so they never count as a stuck repeat:
+     * a scroll that is not up or down, or by a negative or unreadable amount; a variable-speed drag of fewer
+     * than two steps, which would be a tap; and scroll_to_element without a ref, since there is nothing to
+     * bring on screen and the phone has no CSS selectors to read.
+     */
+    private fun invalidArguments(tool: String, ref: String?, raw: String): Boolean = when (tool) {
+        "scroll" -> EnvelopeCodec.field(raw, "direction").let { it != null && it != "up" && it != "down" } ||
+            scrollAmount(raw) < 0.0
+        "cdpDragVariableSpeed" -> variableSteps(raw) < 2
+        "scrollToElement" -> ref.isNullOrBlank()
+        else -> false
+    }
+
+    /** The scroll amount in pixels: 0 when none was given (one page), -1 when it cannot be read. */
+    private fun scrollAmount(raw: String): Double =
+        EnvelopeCodec.field(raw, "amount")?.let { it.toDoubleOrNull() ?: -1.0 } ?: 0.0
+
+    private fun variableSteps(raw: String): Int =
+        EnvelopeCodec.field(raw, "steps")?.toDoubleOrNull()?.toInt() ?: DEFAULT_VARIABLE_STEPS
+
     private fun writeText(tool: String, text: String): ActionResult {
         secrets.remember(text)
         if (sink.setText(text)) return ok(tool)
-        if (sdk >= 33) {
-            sink.imeCommit(text)
-            return ok(tool)
-        }
+        if (sdk >= 33) return acted(tool) { sink.imeCommit(text) }
         return ActionResult(success = false, errorCode = "ime_unavailable", tool = tool)
     }
 
@@ -266,11 +279,24 @@ class ActionExecutor(
         return ok(tool)
     }
 
-    private fun acted(tool: String, status: String = "ok", block: () -> Unit): ActionResult {
+    private fun acted(tool: String, status: String = "ok", edgeStatus: String? = null, block: () -> Unit): ActionResult {
         block()
-        if (!sink.performed()) return ActionResult(success = false, errorCode = "not-ready", tool = tool)
-        return ok(tool, status = status)
+        return outcome(tool, status, edgeStatus)
     }
+
+    /**
+     * What the sink did, as a result. A list already at its end is a scroll that had nothing to do, which the
+     * browser reports as done. A gesture the platform never confirmed may have run, so it gets its own code
+     * and words, and the agent reads the screen before sending it again.
+     */
+    private fun outcome(tool: String, status: String = "ok", edgeStatus: String? = null): ActionResult {
+        if (sink.performed()) return ok(tool, status = sink.note() ?: status)
+        if (edgeStatus != null && sink.atEdge()) return ok(tool, status = edgeStatus)
+        if (sink.unconfirmed()) return ActionResult(success = false, errorCode = ResultWords.GESTURE_UNCONFIRMED, tool = tool)
+        return ActionResult(success = false, errorCode = "not-ready", tool = tool)
+    }
+
+    private fun edgeStatus(forward: Boolean): String = if (forward) AT_BOTTOM else AT_TOP
 
     private fun coordinate(tool: String, raw: String, keyModifiers: Boolean, action: () -> Unit): ActionResult {
         val dropped = if (keyModifiers) {
@@ -280,8 +306,7 @@ class ActionExecutor(
         }
         if (dropped) return ActionResult(success = false, errorCode = "dropped_modifier", tool = tool)
         action()
-        if (!sink.performed()) return ActionResult(success = false, errorCode = "not-ready", tool = tool)
-        return ok(tool)
+        return outcome(tool)
     }
 
     private fun flag(raw: String, name: String): Boolean {
@@ -315,6 +340,15 @@ class ActionExecutor(
             "scrollToElement",
         )
         private const val MAX_SCROLL_PX = 10_000
+        // upstream's drag_variable_speed default
+        private const val DEFAULT_VARIABLE_STEPS = 20
+        // A long press on a phone. The browser's 5 s default would start drag modes on a phone, so a call
+        // without holdMs gets one second, and any holdMs is kept within a long press and ten seconds.
+        private const val DEFAULT_HOLD_MS = 1_000L
+        private const val MIN_HOLD_MS = 600L
+        private const val MAX_HOLD_MS = 10_000L
+        const val AT_TOP = "already at the top"
+        const val AT_BOTTOM = "already at the bottom"
     }
 }
 

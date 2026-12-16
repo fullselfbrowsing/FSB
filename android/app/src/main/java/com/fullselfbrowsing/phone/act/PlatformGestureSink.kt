@@ -11,11 +11,12 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.ViewConfiguration
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
+import com.fullselfbrowsing.phone.project.ScrollChoice
 import com.fullselfbrowsing.phone.safety.NoGoList
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 class PlatformGestureSink(
     private val service: AccessibilityService,
@@ -23,9 +24,9 @@ class PlatformGestureSink(
     var feedback: (android.graphics.Rect?, Int, Int, Boolean) -> Unit = { _, _, _, _ -> }
     var performOn: (String?, (AccessibilityNodeInfo) -> Boolean) -> Boolean = { _, _ -> false }
     var boundsOf: (String) -> android.graphics.Rect? = { null }
-    // The container a scroll moves (LiveTree.scroll) and its bounds, for the swipe fallback.
-    var scrollOn: (String?, Boolean, (AccessibilityNodeInfo) -> Boolean) -> Boolean = { _, _, _ -> false }
-    var scrollAreaOf: (String?, Boolean) -> android.graphics.Rect? = { _, _ -> null }
+    // The list a scroll moves (LiveTree.scrollTarget), and running a scroll action on it (LiveTree.scrollWith).
+    var scrollTargetOf: (String?, Boolean) -> ScrollChoice = { _, _ -> ScrollChoice.NoScroller }
+    var scrollWith: (ScrollChoice.Target, (AccessibilityNodeInfo) -> Boolean) -> Boolean = { _, _ -> false }
     var surfaceProtected: () -> Boolean = { false }
     // The platform's global actions (Back, Home, Recents). A seam, so which action each key name
     // asks for can be checked on the JVM without a running service.
@@ -45,15 +46,36 @@ class PlatformGestureSink(
     private var dragEndX = 0
     private var dragEndY = 0
     private var dragSteps = 1
+    // Written by a stop or a touch on the main thread and read by the thread that runs the action.
+    @Volatile
     private var didPerform = false
+    @Volatile
     private var generation = 0
+    @Volatile
+    private var inFlight: GestureWait? = null
+    @Volatile
+    private var edge = false
+    @Volatile
+    private var unsure = false
+    @Volatile
+    private var shortNote: String? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun arm(ref: String?, x: Int, y: Int) {
         armedRef = ref
         armedX = x
         armedY = y
+        didPerform = false
+        edge = false
+        unsure = false
+        shortNote = null
     }
+
+    override fun atEdge(): Boolean = edge
+
+    override fun unconfirmed(): Boolean = unsure
+
+    override fun note(): String? = shortNote
 
     override fun armDrag(startX: Int, startY: Int, endX: Int, endY: Int, steps: Int) {
         dragStartX = startX
@@ -90,6 +112,22 @@ class PlatformGestureSink(
         if (!didPerform && (armedX != 0 || armedY != 0)) {
             didPerform = dispatchTap(armedX, armedY, 40)
         }
+    }
+
+    /** Both taps go in one gesture on one point, so the app reads a double tap and not two single taps. */
+    override fun doubleTap() {
+        didPerform = performOn(armedRef) { node ->
+            val rect = android.graphics.Rect()
+            node.getBoundsInScreen(rect)
+            rect.width() > 0 && rect.height() > 0 && dispatchDoubleTap(rect.centerX(), rect.centerY())
+        }
+        if (!didPerform && armedRef.isNullOrBlank() && (armedX != 0 || armedY != 0)) {
+            didPerform = dispatchDoubleTap(armedX, armedY)
+        }
+    }
+
+    override fun doubleTapAt(x: Int, y: Int) {
+        didPerform = dispatchDoubleTap(x, y)
     }
 
     override fun setText(text: String): Boolean {
@@ -137,67 +175,176 @@ class PlatformGestureSink(
         }
     }
 
-    override fun scroll(forward: Boolean) {
-        didPerform = scrollStep(forward, 0)
-    }
+    override fun scroll(forward: Boolean) = scrollBy(forward, 0)
 
     override fun scrollBy(forward: Boolean, amount: Int) {
-        didPerform = scrollStep(forward, amount)
+        didPerform = !surfaceProtected() && scrollOnce(forward, amount, scrollTargetOf(armedRef, forward))
     }
 
+    /**
+     * Scrolls one list until it can move no further that way. The list is chosen once, so a list that
+     * reaches its end does not hand over to a smaller one. A list already at that end is left alone and
+     * reported as there. The loop stops when the person touches the screen or the agent is stopped.
+     */
     override fun scrollToEdge(forward: Boolean) {
-        var moved = false
-        var steps = 0
-        while (steps < EDGE_STEPS && !surfaceProtected() &&
-            scrollOn(armedRef, forward) { node -> node.performAction(scrollAction(forward)) }
-        ) {
-            moved = true
-            steps += 1
-            if (Looper.myLooper() == Looper.getMainLooper()) break
-            SystemClock.sleep(EDGE_PAUSE_MS)
+        if (surfaceProtected()) {
+            didPerform = false
+            return
         }
-        didPerform = moved || scrollStep(forward, 0)
+        val target = when (val choice = scrollTargetOf(armedRef, forward)) {
+            is ScrollChoice.Target -> choice
+            ScrollChoice.AtEdge -> {
+                edge = true
+                didPerform = false
+                return
+            }
+            ScrollChoice.NoScroller -> {
+                didPerform = swipeThrough(safeArea(), forward, 0, null)
+                return
+            }
+            ScrollChoice.Missing -> {
+                didPerform = false
+                return
+            }
+        }
+        val seen = generation
+        var swiping = false
+        val moves = EdgeLoop.run(
+            maxSteps = EDGE_STEPS,
+            stillOurs = { seen == generation && !surfaceProtected() },
+            step = {
+                if (!swiping && scrollWith(target) { node -> node.performAction(scrollAction(forward)) }) {
+                    true
+                } else {
+                    // The list refused its scroll action. A swipe moves it, while it says it can still move.
+                    swiping = true
+                    val again = scrollTargetOf(armedRef, forward)
+                    again is ScrollChoice.Target && swipeThrough(areaOf(again.node), forward, 0, null)
+                }
+            },
+            pause = {
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    false
+                } else {
+                    SystemClock.sleep(EDGE_PAUSE_MS)
+                    true
+                }
+            },
+        )
+        didPerform = moves > 0 && seen == generation
     }
 
+    /**
+     * Brings the armed ref fully into view. The list moves only as far as it needs to, and a node that is
+     * already whole on screen does not move it, as the browser's scrollIntoView does.
+     */
     override fun showOnScreen() {
         didPerform = performOn(armedRef) { node ->
-            node.isVisibleToUser ||
-                node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
+            node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id) ||
+                node.isVisibleToUser
         }
     }
 
     /**
-     * One scroll: the list's own scroll action when it takes one, otherwise a swipe through the middle of
-     * the list (or the screen). A swipe of [amount] pixels when the caller asked for a distance.
+     * One scroll: the list's own scroll action when it takes one, otherwise swipes through the middle of the
+     * list, or of the screen when nothing on it scrolls. Swipes of [amount] pixels when the caller asked for
+     * a distance. A list already at its end that way is not swiped: that would pull to refresh, or open the
+     * notification shade or the app drawer.
      */
-    private fun scrollStep(forward: Boolean, amount: Int): Boolean {
-        if (surfaceProtected()) return false
-        if (amount <= 0 && scrollOn(armedRef, forward) { node -> node.performAction(scrollAction(forward)) }) return true
-        val area = scrollAreaOf(armedRef, forward)?.takeIf { it.height() > 0 } ?: screen()
-        val path = ScrollPaths.swipe(area.centerX(), area.centerY(), area.height(), forward, amount) ?: return false
-        return dragBetween(path.fromX, path.fromY, path.toX, path.toY)
+    private fun scrollOnce(forward: Boolean, amount: Int, choice: ScrollChoice): Boolean {
+        return when (choice) {
+            is ScrollChoice.Target -> {
+                (amount <= 0 && scrollWith(choice) { node -> node.performAction(scrollAction(forward)) }) ||
+                    swipeThrough(areaOf(choice.node), forward, amount, choice)
+            }
+            ScrollChoice.AtEdge -> {
+                edge = true
+                false
+            }
+            ScrollChoice.NoScroller -> swipeThrough(safeArea(), forward, amount, null)
+            ScrollChoice.Missing -> false
+        }
+    }
+
+    /**
+     * Swipes through [area]. Each swipe after the first runs only while the list still says it can move that
+     * way. A long amount cut short by the swipe cap says how far it went.
+     */
+    private fun swipeThrough(area: Area, forward: Boolean, amount: Int, list: ScrollChoice.Target?): Boolean {
+        val inside = area.inside(safeArea()) ?: return false
+        val plan = ScrollPaths.swipes(inside, forward, amount, minTravel())
+        if (plan.paths.isEmpty()) return false
+        val seen = generation
+        var done = 0
+        for ((index, path) in plan.paths.withIndex()) {
+            if (seen != generation) return false
+            if (index > 0 && list != null && scrollTargetOf(armedRef, forward) !is ScrollChoice.Target) break
+            if (!dragPath(path, DRAG_MS)) return done > 0
+            done += 1
+        }
+        if (amount > 0 && (done < plan.paths.size || plan.moved < amount)) {
+            shortNote = "moved about ${plan.moved * done / plan.paths.size} of $amount px"
+        }
+        return true
     }
 
     private fun scrollAction(forward: Boolean): Int =
         if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
 
-    /** The whole screen in real pixels, the space every coordinate tool uses. */
-    private fun screen(): android.graphics.Rect {
+    private fun areaOf(node: com.fullselfbrowsing.phone.project.UiNode): Area =
+        Area(node.bounds.left, node.bounds.top, node.bounds.right, node.bounds.bottom)
+
+    /**
+     * The screen in real pixels, the space every coordinate tool uses, without the edges where a swipe is a
+     * system gesture: the status bar and shade at the top, Home at the bottom, Back at the sides. The edges
+     * are at least a floor wide, for phones that report no gesture insets.
+     */
+    private fun safeArea(): Area {
+        val density = service.resources?.displayMetrics?.density?.takeIf { it > 0f } ?: 1f
+        val floorY = (EDGE_FLOOR_Y_DP * density).toInt()
+        val floorX = (EDGE_FLOOR_X_DP * density).toInt()
         return try {
-            android.graphics.Rect(service.getSystemService(WindowManager::class.java).currentWindowMetrics.bounds)
+            val metrics = service.getSystemService(WindowManager::class.java).currentWindowMetrics
+            val bounds = metrics.bounds
+            val insets = metrics.windowInsets.getInsets(
+                WindowInsets.Type.systemGestures() or WindowInsets.Type.mandatorySystemGestures() or
+                    WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars(),
+            )
+            Area(
+                bounds.left + maxOf(insets.left, floorX),
+                bounds.top + maxOf(insets.top, floorY),
+                bounds.right - maxOf(insets.right, floorX),
+                bounds.bottom - maxOf(insets.bottom, floorY),
+            )
         } catch (_: RuntimeException) {
             val metrics = service.resources.displayMetrics
-            android.graphics.Rect(0, 0, metrics.widthPixels, metrics.heightPixels)
+            Area(floorX, floorY, metrics.widthPixels - floorX, metrics.heightPixels - floorY)
         }
+    }
+
+    /** Twice the touch slop: a finger that moves less than the slop is a tap to Android. */
+    private fun minTravel(): Int {
+        val slop = try {
+            ViewConfiguration.get(service)?.scaledTouchSlop ?: 0
+        } catch (_: RuntimeException) {
+            0
+        }
+        val fallback = ((service.resources?.displayMetrics?.density ?: 1f) * DEFAULT_SLOP_DP).toInt()
+        return 2 * (if (slop > 0) slop else fallback).coerceAtLeast(1)
     }
 
     override fun globalBack() {
         didPerform = !surfaceProtected() && globalAction(AccessibilityService.GLOBAL_ACTION_BACK)
     }
 
+    /**
+     * Stops the gesture in flight. Its wait ends at once, so a stop on the main thread does not sit out the
+     * gesture's time while the action thread holds the session.
+     */
     override fun cancelInFlight() {
         generation += 1
         didPerform = false
+        inFlight?.abandon()
         mainHandler.removeCallbacksAndMessages(null)
         // A result callback cleared above would never end its hold on the overlay.
         held.toList().forEach { it.run() }
@@ -208,47 +355,29 @@ class PlatformGestureSink(
     }
 
     override fun drag(startX: Int, startY: Int, endX: Int, endY: Int) {
-        didPerform = dragBetween(startX, startY, endX, endY)
+        didPerform = dragPath(DragPath(startX, startY, endX, endY), DRAG_MS)
     }
 
     /**
      * A wheel scroll, as the browser reads it: a positive deltaY scrolls down, so the finger moves up.
-     * Both ends are kept on the screen.
+     * Both ends stay inside the safe area, and a delta too small to be more than a tap is not sent.
      */
     override fun scrollAt(x: Int, y: Int, deltaX: Int, deltaY: Int) {
-        val area = screen()
-        val path = ScrollPaths.wheel(x, y, deltaX, deltaY, area.left, area.top, area.right, area.bottom)
-        didPerform = path != null && dragBetween(path.fromX, path.fromY, path.toX, path.toY)
+        val path = ScrollPaths.wheel(x, y, deltaX, deltaY, safeArea(), minTravel())
+        didPerform = path != null && dragPath(path, DRAG_MS)
     }
 
+    /**
+     * drag_variable_speed: one stroke from the armed start to the armed end over [steps] slices. The browser
+     * moves the mouse in steps with pauses between them; a phone stroke moves at one speed, so the steps set
+     * how long the drag takes.
+     */
     override fun continueStroke(steps: Int) {
-        if (steps <= 0 || steps > 20) {
+        if (steps < 2 || steps > 20) {
             didPerform = false
             return
         }
-        val seen = generation
-        val slice = 50L
-        val duration = slice * steps
-        if (duration > 60_000L) {
-            didPerform = false
-            return
-        }
-        val first = Path()
-        first.moveTo(dragStartX.toFloat(), dragStartY.toFloat())
-        var stroke = GestureDescription.StrokeDescription(first, 0, slice, steps > 1)
-        for (step in 1 until steps) {
-            if (seen != generation) {
-                didPerform = false
-                return
-            }
-            val x = dragStartX + (dragEndX - dragStartX) * step / steps
-            val y = dragStartY + (dragEndY - dragStartY) * step / steps
-            val next = Path()
-            next.moveTo(x.toFloat(), y.toFloat())
-            stroke = continued(stroke, next, slice)
-        }
-        val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        didPerform = dispatch(gesture, steps, duration)
+        didPerform = dragPath(DragPath(dragStartX, dragStartY, dragEndX, dragEndY), STEP_MS * steps)
     }
 
     override fun home() {
@@ -296,7 +425,7 @@ class PlatformGestureSink(
             didPerform = false
             return
         }
-        didPerform = dragBetween(from.centerX(), from.centerY(), to.centerX(), to.centerY())
+        didPerform = dragPath(DragPath(from.centerX(), from.centerY(), to.centerX(), to.centerY()), DRAG_MS)
     }
 
     override fun key(name: String): Boolean {
@@ -318,10 +447,8 @@ class PlatformGestureSink(
                 recents()
                 didPerform
             }
-            "dpad_down", "dpad_right" -> !surfaceProtected() &&
-                scrollOn(armedRef, true) { node -> node.performAction(scrollAction(true)) }
-            "dpad_up", "dpad_left" -> !surfaceProtected() &&
-                scrollOn(armedRef, false) { node -> node.performAction(scrollAction(false)) }
+            "dpad_down", "dpad_right" -> !surfaceProtected() && scrollKey(true)
+            "dpad_up", "dpad_left" -> !surfaceProtected() && scrollKey(false)
             else -> {
                 val code = keyCode(normalized) ?: return false
                 sendKey(code)
@@ -330,34 +457,39 @@ class PlatformGestureSink(
         return didPerform
     }
 
+    /** A direction key moves the list one step with its own action. A list already at that end takes the key and does not move. */
+    private fun scrollKey(forward: Boolean): Boolean {
+        return when (val choice = scrollTargetOf(armedRef, forward)) {
+            is ScrollChoice.Target -> scrollWith(choice) { node -> node.performAction(scrollAction(forward)) }
+            ScrollChoice.AtEdge -> true
+            else -> false
+        }
+    }
+
     /**
      * Sends a gesture and, off the main thread, waits until the platform says it finished, so the result
      * is known before the screen is compared. A gesture that was cancelled, or that outlived the stop of
-     * the agent, did not happen. Sending another gesture while one runs cancels the first, which is why
-     * two taps of a double tap must not overlap.
+     * the agent, did not happen. One the platform took and never confirmed is marked unconfirmed: it may
+     * have run, and the agent is told so instead of being invited to send it again.
      */
     fun dispatch(gesture: GestureDescription, strokes: Int, durationMs: Long): Boolean {
         if (surfaceProtected() || strokes <= 0 || strokes > 20 || durationMs > 60_000L) return false
         val seen = generation
         val release = hold(gesture, durationMs)
-        val finished = CountDownLatch(1)
-        var completed = false
+        val wait = GestureWait()
+        inFlight = wait
         val sent = try {
             service.dispatchGesture(
                 gesture,
                 object : AccessibilityService.GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
-                        completed = seen == generation
-                        if (!completed) didPerform = false
                         release.run()
-                        finished.countDown()
+                        if (seen == generation) wait.completed() else wait.cancelled()
                     }
 
                     override fun onCancelled(gestureDescription: GestureDescription?) {
-                        completed = false
-                        if (seen == generation) didPerform = false
                         release.run()
-                        finished.countDown()
+                        wait.cancelled()
                     }
                 },
                 mainHandler,
@@ -367,10 +499,14 @@ class PlatformGestureSink(
         }
         if (!sent) {
             release.run()
+            if (inFlight === wait) inFlight = null
             return false
         }
         if (Looper.myLooper() == Looper.getMainLooper()) return true
-        return finished.await(durationMs + GESTURE_GRACE_MS, TimeUnit.MILLISECONDS) && completed
+        val end = wait.await(durationMs + GESTURE_GRACE_MS)
+        if (inFlight === wait) inFlight = null
+        if (end == GestureEnd.UNCONFIRMED) unsure = true
+        return end == GestureEnd.DONE && seen == generation
     }
 
     /**
@@ -415,21 +551,17 @@ class PlatformGestureSink(
     }
 
     /** A stroke, or null when the platform refuses its path (negative coordinates, for one). */
-    private fun strokeOf(path: Path, durationMs: Long): GestureDescription.StrokeDescription? {
+    private fun strokeOf(
+        path: Path,
+        startMs: Long,
+        durationMs: Long,
+        willContinue: Boolean = false,
+    ): GestureDescription.StrokeDescription? {
         return try {
-            GestureDescription.StrokeDescription(path, 0, durationMs)
+            GestureDescription.StrokeDescription(path, startMs, durationMs, willContinue)
         } catch (_: IllegalArgumentException) {
             null
         }
-    }
-
-    fun continued(
-        first: GestureDescription.StrokeDescription,
-        next: Path,
-        durationMs: Long,
-    ): GestureDescription.StrokeDescription {
-        if (durationMs > 60_000L) return first
-        return first.continueStroke(next, 0, durationMs, false)
     }
 
     private fun tap(node: AccessibilityNodeInfo): Boolean {
@@ -450,18 +582,47 @@ class PlatformGestureSink(
         if (durationMs <= 0 || durationMs > 60_000L) return false
         val path = Path()
         path.moveTo(x.toFloat(), y.toFloat())
-        val stroke = strokeOf(path, durationMs) ?: return false
+        val stroke = strokeOf(path, 0, durationMs) ?: return false
         return dispatch(GestureDescription.Builder().addStroke(stroke).build(), 1, durationMs).also { hit ->
             if (hit) feedback(armedRef?.let(boundsOf), x, y, true)
         }
     }
 
-    private fun dragBetween(startX: Int, startY: Int, endX: Int, endY: Int): Boolean {
+    private fun dispatchDoubleTap(x: Int, y: Int): Boolean {
         val path = Path()
-        path.moveTo(startX.toFloat(), startY.toFloat())
-        path.lineTo(endX.toFloat(), endY.toFloat())
-        val stroke = strokeOf(path, 300) ?: return false
-        return dispatch(GestureDescription.Builder().addStroke(stroke).build(), 1, 300)
+        path.moveTo(x.toFloat(), y.toFloat())
+        val first = strokeOf(path, 0, TAP_MS) ?: return false
+        val second = strokeOf(path, TAP_MS + DOUBLE_TAP_GAP_MS, TAP_MS) ?: return false
+        val gesture = GestureDescription.Builder().addStroke(first).addStroke(second).build()
+        return dispatch(gesture, 2, 2 * TAP_MS + DOUBLE_TAP_GAP_MS).also { hit ->
+            if (hit) feedback(armedRef?.let(boundsOf), x, y, true)
+        }
+    }
+
+    /**
+     * Drags along [path] over [moveMs], then holds still at the end before lifting. A finger that lifts while
+     * still moving flings the list on past where the drag ended; one that has stopped does not, so a scroll
+     * moves the distance it was given. A path shorter than twice the touch slop is not sent: Android would
+     * read it as a tap on whatever is under it.
+     */
+    private fun dragPath(path: DragPath, moveMs: Long): Boolean {
+        if (!path.travels(minTravel())) return false
+        val line = Path()
+        line.moveTo(path.fromX.toFloat(), path.fromY.toFloat())
+        line.lineTo(path.toX.toFloat(), path.toY.toFloat())
+        // The main thread cannot wait for the move to end, and a hold sent while it runs would cancel it.
+        val onMain = Looper.myLooper() == Looper.getMainLooper()
+        val move = strokeOf(line, 0, moveMs, willContinue = !onMain) ?: return false
+        if (!dispatch(GestureDescription.Builder().addStroke(move).build(), 1, moveMs)) return false
+        if (onMain) return true
+        val still = Path()
+        still.moveTo(path.toX.toFloat(), path.toY.toFloat())
+        val tail = try {
+            move.continueStroke(still, 0, HOLD_MS, false)
+        } catch (_: RuntimeException) {
+            null
+        } ?: return false
+        return dispatch(GestureDescription.Builder().addStroke(tail).build(), 1, HOLD_MS)
     }
 
     private fun commitIme(text: String): Boolean {
@@ -494,6 +655,16 @@ class PlatformGestureSink(
         const val EDGE_STEPS = 20
         const val EDGE_PAUSE_MS = 150L
         const val GESTURE_GRACE_MS = 500L
+        const val DRAG_MS = 300L
+        const val STEP_MS = 50L
+        // Long enough that Android reads the finger as stopped (40 ms), so it lifts without a fling.
+        const val HOLD_MS = 120L
+        const val TAP_MS = 40L
+        // Well inside the 300 ms double-tap window, and longer than its 40 ms minimum.
+        const val DOUBLE_TAP_GAP_MS = 100L
+        const val DEFAULT_SLOP_DP = 8f
+        const val EDGE_FLOOR_Y_DP = 56f
+        const val EDGE_FLOOR_X_DP = 32f
     }
 }
 

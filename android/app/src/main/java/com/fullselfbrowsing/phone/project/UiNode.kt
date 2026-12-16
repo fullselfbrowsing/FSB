@@ -46,6 +46,8 @@ data class UiNode(
     val range: RangeValue? = null,
     val canScrollForward: Boolean = false,
     val canScrollBackward: Boolean = false,
+    /** A pager or carousel: it scrolls sideways and never up or down, so a plain scroll leaves it alone. */
+    val horizontalOnly: Boolean = false,
     /** Chromium's role for web content, from the node's extras, such as "link". */
     val webRole: String = "",
     /** The node's child index in its live parent, so a ref can be walked back to the live node. */

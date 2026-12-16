@@ -66,8 +66,40 @@ object WindowMapper {
             canScrollForward = actions.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD },
             canScrollBackward = actions.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD },
             webRole = webRole(node),
+            horizontalOnly = node.isScrollable && horizontalOnly(
+                node.className?.toString().orEmpty(),
+                node.collectionInfo?.let { it.rowCount to it.columnCount },
+                actions.map { it.id },
+            ),
         )
     }
+
+    /**
+     * Whether a scroller only moves sideways: a pager (ViewPager, ViewPager2's page list), a carousel or a
+     * horizontal list. A list that names up or down moves vertically; one that names only left, right or
+     * the sideways pages does not; a one-row collection with several columns is a row; and the pager
+     * classes say so in their name.
+     */
+    internal fun horizontalOnly(className: String, collection: Pair<Int, Int>?, actionIds: List<Int>): Boolean {
+        if (actionIds.any { it in VERTICAL_ACTIONS }) return false
+        if (actionIds.any { it in SIDEWAYS_ACTIONS }) return true
+        if (collection != null && collection.first <= 1 && collection.second > 1) return true
+        return className.endsWith("ViewPager") || className.endsWith("ViewPager2") ||
+            className.endsWith("HorizontalScrollView")
+    }
+
+    private val VERTICAL_ACTIONS = setOf(
+        android.R.id.accessibilityActionScrollUp,
+        android.R.id.accessibilityActionScrollDown,
+        android.R.id.accessibilityActionPageUp,
+        android.R.id.accessibilityActionPageDown,
+    )
+    private val SIDEWAYS_ACTIONS = setOf(
+        android.R.id.accessibilityActionScrollLeft,
+        android.R.id.accessibilityActionScrollRight,
+        android.R.id.accessibilityActionPageLeft,
+        android.R.id.accessibilityActionPageRight,
+    )
 
     /** Chromium puts a web node's role in its extras; other frameworks leave it out. */
     private fun webRole(node: AccessibilityNodeInfo): String {

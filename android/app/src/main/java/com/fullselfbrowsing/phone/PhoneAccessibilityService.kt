@@ -15,6 +15,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
+import com.fullselfbrowsing.phone.act.ResultWords
 import com.fullselfbrowsing.phone.act.StaleRef
 import com.fullselfbrowsing.phone.act.ActionEnvironment
 import com.fullselfbrowsing.phone.act.ActionExecutor
@@ -291,10 +292,10 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         stills.sweep { recorder.journal?.ids().orEmpty() }
         platformSink.boundsOf = { ref -> liveTree.bounds(ref) }
-        platformSink.scrollOn = { ref, forward, action ->
-            !platformSink.surfaceProtected() && liveTree.scroll(ref, forward, action)
+        platformSink.scrollTargetOf = { ref, forward -> liveTree.scrollTarget(ref, forward) }
+        platformSink.scrollWith = { target, action ->
+            !platformSink.surfaceProtected() && liveTree.scrollWith(target, action)
         }
-        platformSink.scrollAreaOf = { ref, forward -> liveTree.scrollArea(ref, forward) }
         perception.captureSink = { overlays ->
             if (deviceUiVisible() || vault.containsFilledSecrets) null else {
                 // The extension hides its overlays unless include_fsb_overlays is set, so the phone does too.
@@ -934,7 +935,7 @@ private fun ActionResult.toHandle(): HandleResult {
             "hadEffect" to hadEffect,
             "errorCode" to errorCode,
             "change_report" to changeReport,
-        ) + StaleRef.fields(errorCode),
+        ) + ResultWords.fields(errorCode),
     )
 }
 

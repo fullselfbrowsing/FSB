@@ -1,39 +1,82 @@
 package com.fullselfbrowsing.phone.act
 
-/** A finger path in screen pixels. */
-internal data class DragPath(val fromX: Int, val fromY: Int, val toX: Int, val toY: Int)
+import kotlin.math.abs
 
-/** Where a scroll's finger goes. Kept apart from the gesture code so the direction can be tested. */
+/** A finger path in screen pixels. */
+internal data class DragPath(val fromX: Int, val fromY: Int, val toX: Int, val toY: Int) {
+    /** Whether the finger moves far enough that Android reads a drag and not a tap. */
+    fun travels(minTravel: Int): Boolean = abs(toX - fromX) >= minTravel || abs(toY - fromY) >= minTravel
+}
+
+/** The swipes for one scroll, and how far they move the content. */
+internal class SwipePlan(val paths: List<DragPath>, val moved: Int)
+
+/** A rectangle in screen pixels, [left, top, right, bottom). */
+internal data class Area(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    val height: Int get() = bottom - top
+    val centerX: Int get() = left + (right - left) / 2
+    val centerY: Int get() = top + (bottom - top) / 2
+
+    /** The part of this area inside [other], or null when they do not overlap. */
+    fun inside(other: Area): Area? {
+        val l = maxOf(left, other.left)
+        val t = maxOf(top, other.top)
+        val r = minOf(right, other.right)
+        val b = minOf(bottom, other.bottom)
+        return if (r > l && b > t) Area(l, t, r, b) else null
+    }
+}
+
+/**
+ * Where a scroll's finger goes. Kept apart from the gesture code so the direction can be tested.
+ *
+ * Android reads a press that moves less than the touch slop as a tap, so no path here is shorter than
+ * [minTravel] (twice the slop is passed in): a scroll that would be shorter is not sent at all. Every end
+ * stays inside the safe area, the screen without its system gesture edges, so a swipe never turns into
+ * Home, Back or the notification shade.
+ */
 internal object ScrollPaths {
     /**
      * A wheel scroll, as the browser reads it: a positive deltaY scrolls down, so the finger moves up, and a
-     * positive deltaX scrolls right, so the finger moves left. Both ends are kept inside the screen
-     * [left, top, right, bottom). Null when nothing would move, so a scroll is never sent as a tap.
+     * positive deltaX scrolls right, so the finger moves left. Null when the clamped path is too short.
      */
-    fun wheel(x: Int, y: Int, deltaX: Int, deltaY: Int, left: Int, top: Int, right: Int, bottom: Int): DragPath? {
+    fun wheel(x: Int, y: Int, deltaX: Int, deltaY: Int, safe: Area, minTravel: Int): DragPath? {
         if (deltaX == 0 && deltaY == 0) return null
-        val lastX = (right - 1).coerceAtLeast(left)
-        val lastY = (bottom - 1).coerceAtLeast(top)
-        val fromX = x.coerceIn(left, lastX)
-        val fromY = y.coerceIn(top, lastY)
-        val toX = (fromX.toLong() - deltaX).coerceIn(left.toLong(), lastX.toLong()).toInt()
-        val toY = (fromY.toLong() - deltaY).coerceIn(top.toLong(), lastY.toLong()).toInt()
-        if (toX == fromX && toY == fromY) return null
-        return DragPath(fromX, fromY, toX, toY)
+        val lastX = (safe.right - 1).coerceAtLeast(safe.left)
+        val lastY = (safe.bottom - 1).coerceAtLeast(safe.top)
+        val fromX = x.coerceIn(safe.left, lastX)
+        val fromY = y.coerceIn(safe.top, lastY)
+        val toX = (fromX.toLong() - deltaX).coerceIn(safe.left.toLong(), lastX.toLong()).toInt()
+        val toY = (fromY.toLong() - deltaY).coerceIn(safe.top.toLong(), lastY.toLong()).toInt()
+        return DragPath(fromX, fromY, toX, toY).takeIf { it.travels(minTravel) }
     }
 
     /**
-     * A swipe through the middle of an area of [height] pixels centred on ([centerX], [centerY]). Forward
-     * moves the content up, so the finger moves up. [amount] pixels when given, else three fifths of the
-     * area, and never more than nine tenths of it. Null when the area has no room.
+     * Swipes through the middle of [area] that move the content by [amount] pixels, or by one page (three
+     * fifths of the area) when no amount is given. Forward moves the content up, so the finger moves up.
+     * A list starts to move only once the finger has passed the touch slop (half of [minTravel]), so each
+     * swipe travels that much further than the content should move. One swipe covers at most nine tenths of
+     * the area, so a larger amount is split into several, up to [maxSwipes]. An amount smaller than one
+     * short swipe moves that short swipe. Empty when the area has no room.
      */
-    fun swipe(centerX: Int, centerY: Int, height: Int, forward: Boolean, amount: Int): DragPath? {
-        val travel = (if (amount > 0) amount else height * 3 / 5).coerceAtMost(height * 9 / 10)
-        if (travel <= 0) return null
-        val half = travel / 2
-        val from = centerY + if (forward) half else -half
-        val to = centerY + if (forward) -half else half
-        if (from == to) return null
-        return DragPath(centerX, from, centerX, to)
+    fun swipes(area: Area, forward: Boolean, amount: Int, minTravel: Int, maxSwipes: Int = MAX_SWIPES): SwipePlan {
+        val reach = area.height * 9 / 10
+        if (reach <= 0 || reach < minTravel) return SwipePlan(emptyList(), 0)
+        val slop = minTravel / 2
+        var left = if (amount > 0) amount else area.height * 3 / 5
+        var moved = 0
+        val paths = ArrayList<DragPath>()
+        while (left > 0 && paths.size < maxSwipes) {
+            val travel = (left + slop).coerceIn(minTravel, reach)
+            val half = travel / 2
+            val from = area.centerY + if (forward) half else -half
+            val to = area.centerY + if (forward) -(travel - half) else travel - half
+            paths.add(DragPath(area.centerX, from, area.centerX, to))
+            left -= travel - slop
+            moved += travel - slop
+        }
+        return SwipePlan(paths, moved)
     }
+
+    const val MAX_SWIPES = 10
 }

@@ -4,6 +4,13 @@ interface GestureSink {
     fun click()
     fun longClick()
     fun tapCentre()
+    /** A double tap on the armed ref, or at the armed point. The platform sink sends both taps as one gesture. */
+    fun doubleTap() {
+        tapCentre()
+        tapCentre()
+    }
+    /** A double tap at a screen point. */
+    fun doubleTapAt(x: Int, y: Int) = stroke(x, y, 40)
     fun setText(text: String): Boolean
     fun imeCommit(text: String)
     fun editorAction()
@@ -15,7 +22,7 @@ interface GestureSink {
     fun scrollBy(forward: Boolean, amount: Int) = scroll(forward)
     /** Scrolls until the container can move no further that way. */
     fun scrollToEdge(forward: Boolean) = scroll(forward)
-    /** Brings the armed ref into view. */
+    /** Brings the armed ref fully into view. */
     fun showOnScreen() = Unit
     fun globalBack()
     fun cancelInFlight()
@@ -31,4 +38,10 @@ interface GestureSink {
     fun armDrag(startX: Int, startY: Int, endX: Int, endY: Int, steps: Int) = Unit
     fun key(name: String): Boolean = true
     fun performed(): Boolean = true
+    /** Whether the last scroll found its list already at the end that way, so nothing was sent. */
+    fun atEdge(): Boolean = false
+    /** Whether the last gesture was taken by the platform and never confirmed. It may have run. */
+    fun unconfirmed(): Boolean = false
+    /** What the last action did when it did less than it was asked, such as a long scroll cut short. */
+    fun note(): String? = null
 }
