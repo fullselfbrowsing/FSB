@@ -2478,3 +2478,139 @@ test('eBay storefront recipes reject unreviewed routes, forged transports and de
     }
   }
 });
+
+test('Instacart recipes preserve the pinned account and cart reads on the selected tab', async () => {
+  const { compileStorefrontReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const { readFileSync } = require('node:fs');
+  const { join } = require('node:path');
+  require('../extension/catalog/handlers/instacart.js');
+  const vendoredApi = readFileSync(join(__dirname,
+    '../vendor/opentabs-snapshot/plugins/instacart/src/instacart-api.ts'), 'utf8');
+  const pinnedHashes = new Map(Array.from(vendoredApi.matchAll(/  (\w+): '([a-f0-9]{64})',/g), match => match.slice(1)));
+  const origin = 'https://www.instacart.com';
+  const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = { index: globalThis.FsbRecipeIndex, chrome: globalThis.chrome, store: globalThis.FsbConsentPolicyStore };
+  const cursor = 'fixture +/=& page 2';
+  const order = { id: 'fixture-order', status: 'delivered', retailer: { name: 'Fixture Store' },
+    viewSection: { totalString: '$13.50', itemCountString: '2 items' } };
+  const cart = { id: 'fixture/cart&2', itemCount: '2', retailer: { id: 'fixture-retailer', name: 'Fixture Store' } };
+  const orderPayload = { orderDeliveriesConnection: { nodes: [order], pageInfo: { hasNextPage: true, endCursor: cursor } } };
+  const fixtures = [
+    { action: 'get_current_user', operation: 'CurrentUser', args: {}, variables: {}, field: 'user',
+      data: { currentUser: { id: 'fixture-user', firstName: 'Fixture', internal: 'unreturned' } },
+      expected: { id: 'fixture-user', email: '', first_name: 'Fixture', last_name: '', full_name: '',
+        guest: false, orders_count: 0, avatar_url: '', customer_since: '' } },
+    { action: 'list_addresses', operation: 'UserAddresses', args: {}, variables: {}, field: 'addresses',
+      data: { userAddresses: [{ id: 'fixture-address', viewSection: { lineOneString: 'Fixture Street' } }] },
+      expected: [{ id: 'fixture-address', street_address: 'Fixture Street', apartment_number: '',
+        city_state: '', postal_code: '', latitude: 0, longitude: 0, instructions: '' }] },
+    { action: 'list_active_carts', operation: 'PersonalActiveCarts', args: {}, variables: {}, field: 'carts',
+      data: { userCarts: { carts: [cart] } }, expected: [{ id: cart.id, item_count: 2,
+        retailer_name: 'Fixture Store', retailer_id: 'fixture-retailer', shop_id: '' }] },
+    { action: 'get_cart', operation: 'CartData', args: { cart_id: cart.id }, variables: { id: cart.id }, field: 'cart',
+      data: { userCart: { ...cart, cartItemCollection: { cartItems: [{ id: 'fixture-item', quantity: '2',
+        basketProduct: { name: 'Fixture Product', v4ItemId: 'fixture-product' } }] } } },
+      expected: { id: cart.id, item_count: 2, retailer_name: 'Fixture Store', retailer_id: 'fixture-retailer',
+        shop_id: '', cart_type: '', updated_at: '', items: [{ id: 'fixture-item', item_id: 'fixture-product',
+          product_id: '', name: 'Fixture Product', quantity: 2, quantity_type: 'each', image_url: '' }] } },
+    { action: 'list_orders', operation: 'OrderDeliveriesConnection', args: {}, variables: { first: 10, after: null },
+      field: 'orders', data: orderPayload, expected: [{ id: 'fixture-order', status: 'delivered',
+        retailer_name: 'Fixture Store', created_at: '', total: '$13.50', item_count: 2 }] }
+  ];
+  try {
+    globalThis.FsbRecipeIndex = bundle;
+    catalog.seedHeadHandlers();
+    for (const fixture of fixtures) {
+      const slug = 'instacart.' + fixture.action;
+      const entry = catalog.resolve(slug, origin);
+      const { recipe, legacyHandler } = entry;
+      assert.equal(entry.tier, 'T1b');
+      assert.ok(legacyHandler);
+      assert.deepEqual((await compileStorefrontReadCandidate(slug, legacyHandler.handler)).recipe, recipe);
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read');
+      assert.equal(consent.method, 'GET');
+
+      const result = await replayPair(recipe, legacyHandler.handler, fixture.args, { data: fixture.data }, origin, { invoke });
+      const url = new URL(result.request.url);
+      assert.equal(url.pathname, '/graphql');
+      assert.deepEqual([...url.searchParams.keys()], ['operationName', 'variables', 'extensions']);
+      assert.equal(url.searchParams.get('operationName'), fixture.operation);
+      assert.deepEqual(JSON.parse(url.searchParams.get('variables')), fixture.variables);
+      assert.deepEqual(JSON.parse(url.searchParams.get('extensions')), {
+        persistedQuery: { version: 1, sha256Hash: pinnedHashes.get(fixture.operation) }
+      });
+      assert.equal(result.request.method, 'GET');
+      assert.equal(result.request.body, undefined);
+      assert.equal(result.request.redirect, 'manual');
+      assert.deepEqual(result.request.headers, {
+        accept: 'application/json', 'content-type': 'application/json', 'x-client-identifier': 'web'
+      });
+      assert.deepEqual(result.migrated.data[fixture.field], fixture.expected);
+      assert.equal(result.migrated.text, undefined);
+
+      for (const response of [200, 302, 403]) {
+        const failure = await replayPair(recipe, legacyHandler.handler, fixture.args, {
+          errors: [{ message: 'fixture denied' }]
+        }, origin, { invoke, status: response });
+        assert.equal(failure.migrated.success, false);
+        assert.equal(failure.migrated.data, undefined);
+        assert.equal(failure.migrated.text, undefined);
+      }
+      assert.equal(interpretRecipe(recipe, fixture.args, { ...opts, tabOrigin: 'https://instacart.com' }).success, false);
+      assert.equal(interpretRecipe(recipe, fixture.args, { ...opts, trustedProvenance: 'learned' }).success, false);
+    }
+
+    const { recipe, legacyHandler } = catalog.resolve('instacart.list_orders', origin);
+    const first = await replayPair(recipe, legacyHandler.handler, { after: '' }, { data: orderPayload }, origin, { invoke });
+    assert.deepEqual(JSON.parse(new URL(first.request.url).searchParams.get('variables')), { first: 10, after: null });
+    assert.equal(first.migrated.data.has_next_page, true);
+    const args = { first: 3, after: first.migrated.data.end_cursor };
+    const secondPage = { orderDeliveriesConnection: { nodes: [], pageInfo: { hasNextPage: false } } };
+    const second = await replayPair(recipe, legacyHandler.handler, args, { data: secondPage }, origin, { invoke });
+    assert.deepEqual(JSON.parse(new URL(second.request.url).searchParams.get('variables')), { first: 3, after: cursor });
+    assert.deepEqual(second.migrated.data, { orders: [], has_next_page: false, end_cursor: '' });
+
+    const selectedUrl = origin + '/store';
+    globalThis.chrome = {
+      tabs: { get: async () => ({ url: selectedUrl }) },
+      scripting: { executeScript: async () => assert.fail('Invalid binding must not inject') }
+    };
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}),
+      getConsentForOrigin: () => ({ mode: 'off', mutating: false })
+    };
+    assert.equal((await invoke(recipe.id, args, { tabId: 7, origin, url: selectedUrl })).code, 'RECIPE_CONSENT_REQUIRED');
+    const bound = interpretRecipe(recipe, args, opts).spec;
+    const mutated = structuredClone(recipe);
+    mutated.request.query.operationName = 'UpdateCartItemsMutation';
+    assert.equal(interpretRecipe(mutated, args, opts).success, false);
+    const forgedHash = new URL(bound.url);
+    forgedHash.searchParams.set('extensions', 'wrong fixture hash');
+    assert.equal((await executeBoundSpec({ ...bound, url: forgedHash.href }, 7)).code, 'RECIPE_SCHEMA_INVALID');
+    globalThis.chrome.tabs.get = async () => ({ url: 'https://other.example/store' });
+    assert.equal((await executeBoundSpec(bound, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+    for (const action of ['get_order', 'delete_cart', 'update_cart_items', 'navigate_to_checkout']) {
+      assert.equal(catalog.resolve('instacart.' + action, origin)?.recipe, undefined);
+    }
+
+    const migration = structuredClone(bundle.migration);
+    migration.cohorts.find(cohort => cohort.id === 'instacart-reads').enabled = false;
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    for (const fixture of fixtures) {
+      const rollback = catalog.resolve('instacart.' + fixture.action, origin);
+      assert.equal(rollback.tier, 'T1a');
+      assert.equal(typeof rollback.handler.handle, 'function');
+    }
+  } finally {
+    for (const [name, before] of [
+      ['FsbRecipeIndex', previous.index], ['chrome', previous.chrome], ['FsbConsentPolicyStore', previous.store]
+    ]) {
+      if (before === undefined) delete globalThis[name];
+      else globalThis[name] = before;
+    }
+  }
+});

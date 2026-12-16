@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "instacart.get_current_user",
+  "origin": "https://www.instacart.com",
+  "endpoint": "/graphql",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "operationName": "CurrentUser",
+      "variables": "{{variables}}",
+      "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"4dadd77c2be35e01a3e199e04f3ece27c9beedadb6495b87c7c814c5c176e05c\"}}"
+    },
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "x-client-identifier": "web"
+    }
+  },
+  "responseDecoder": "storefront-get"
+}

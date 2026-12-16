@@ -6,6 +6,11 @@
       "path": "catalog/handlers/amplitude.js",
       "note": "The reviewed browser route, operation selector, organization header, and GraphQL documents are replayed against synthetic fixtures. OpenTabs source is pinned at 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/amplitude/src/amplitude-api.ts and src/tools/. Amplitude’s public API directory at https://amplitude.com/docs/apis documents the public API hosts."
     },
+    "instacart-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/instacart.js",
+      "note": "OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/instacart/src/instacart-api.ts and tools/get-cart.ts, tools/get-current-user.ts, tools/list-active-carts.ts, tools/list-addresses.ts, tools/list-orders.ts, tools/schemas.ts. The fixed browser fallback hashes use the persisted-query GET path with first-party session cookies. CartData and PersonalActiveCarts fetch cart data; UpdateCartItemsMutation and DeleteCart are distinct POST operations. Do not substitute the partner OAuth API at https://docs.instacart.com/connect/api/."
+    },
     "asana": {
       "kind": "openapi",
       "url": "https://raw.githubusercontent.com/Asana/openapi/6289dbf7ddfb99f1eb1fe21013c0824021200168/defs/asana_oas.yaml",
@@ -341,6 +346,124 @@
     }
   },
   "contracts": {
+    "instacart.get_cart": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "CartData",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"febb10bfcc2ba31eec79ad3f2bd7ef1e1a7d2d893b4f212ff438188bb5c1d359\"}}"
+      }
+    },
+    "instacart.get_current_user": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "CurrentUser",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"4dadd77c2be35e01a3e199e04f3ece27c9beedadb6495b87c7c814c5c176e05c\"}}"
+      }
+    },
+    "instacart.list_active_carts": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "PersonalActiveCarts",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"eac9d17bd45b099fbbdabca2e111acaf2a4fa486f2ce5bc4e8acbab2f31fd8c0\"}}"
+      }
+    },
+    "instacart.list_addresses": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "UserAddresses",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"22e6dfa5cb0c9e731bfb696f34f573c1c2e31b8191e96c2b14329c33400a0ddc\"}}"
+      }
+    },
+    "instacart.list_orders": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "OrderDeliveriesConnection",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"3a607c6dd2f24ed259549a32fb83378178ad88625db1a25b8377e7ab14fdfcd1\"}}"
+      },
+      "emptyAsMissing": [
+        "after"
+      ]
+    },
     "airbnb.get_listing_from_page": {
       "origin": "https://www.airbnb.com",
       "method": "GET",

@@ -404,7 +404,8 @@
   function storefrontReadHandler(id, origin) {
     if (typeof id !== 'string') { return null; }
     var candidates = origin === 'https://www.ebay.com' && id.startsWith('ebay.') ? global.FsbHandlerEbay
-      : origin === 'https://www.fiverr.com' && id.startsWith('fiverr.') ? global.FsbHandlerFiverr : null;
+      : origin === 'https://www.fiverr.com' && id.startsWith('fiverr.') ? global.FsbHandlerFiverr
+      : origin === 'https://www.instacart.com' && id.startsWith('instacart.') ? global.FsbHandlerInstacart : null;
     var handler = candidates && owns(candidates, id) && candidates[id];
     return handler && handler.sideEffectClass === 'read' && handler.origin === origin
       ? handler : null;
@@ -430,6 +431,10 @@
     } else if (url.pathname !== endpoint) {
       return null;
     }
+    if (origin === 'https://www.instacart.com' && (url.pathname !== '/graphql'
+        || url.searchParams.get('operationName') !== contract.query.operationName
+        || url.searchParams.get('extensions') !== contract.query.extensions
+        || !url.searchParams.has('variables'))) { return null; }
     if (spec.url.length > 16384 || url.origin !== origin || url.username || url.password || url.hash
         || spec.origin !== origin || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie'
         || spec.body != null || spec.followRedirects || spec.authSource || spec._authNeed || spec.csrfSource
@@ -515,6 +520,7 @@
       if (recipe.responseDecoder === 'storefront-get') {
         return bindStorefrontGet(recipe, args, authMod, opts, request);
       }
+      if (owns(request.header || {}, 'x-client-identifier')) { throw new Error('unreviewed-instacart-client-header'); }
       if (recipe.dashboardRead) {
         var dashboard = {
           stripe: ['https://dashboard.stripe.com', '/v1/', 'application/json'],

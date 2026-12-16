@@ -262,6 +262,7 @@
               'Content-Type': { enum: ['application/json', 'application/json; charset=utf-8', 'application/vnd.api+json'] },
               'newrelic-requesting-services': { const: 'platform|nr1-ui' },
               'x-spiferack': { const: '1' },
+              'x-client-identifier': { const: 'web' },
               'X-Requested-With': headerValue
             }
           },

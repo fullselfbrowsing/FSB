@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 3,
+  "id": "instacart.get_cart",
+  "origin": "https://www.instacart.com",
+  "endpoint": "/graphql",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "cart_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Cart ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "cart_id"
+    ]
+  },
+  "request": {
+    "query": {
+      "operationName": "CartData",
+      "variables": "{{variables}}",
+      "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"febb10bfcc2ba31eec79ad3f2bd7ef1e1a7d2d893b4f212ff438188bb5c1d359\"}}"
+    },
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "x-client-identifier": "web"
+    }
+  },
+  "responseDecoder": "storefront-get"
+}

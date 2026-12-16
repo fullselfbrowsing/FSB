@@ -58,9 +58,18 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const lucidRead = reviewedException && slug.startsWith('lucid.') && recipe.origin === 'https://lucid.app'
       && recipe.method === 'GET' && recipe.authStrategy === 'same-origin-cookie'
       && ['users.lucid.app', 'documents.lucid.app', 'userdocslist.lucid.app'].includes(lucidHost);
+    const instacartRead = slug.startsWith('instacart.') && recipe.origin === 'https://www.instacart.com'
+      && evidence.path === 'catalog/handlers/instacart.js' && recipe.endpoint === '/graphql'
+      && isDeepStrictEqual(recipe.request?.header, {
+        Accept: 'application/json', 'Content-Type': 'application/json', 'x-client-identifier': 'web'
+      })
+      && recipe.request?.query?.variables === '{{variables}}'
+      && /^[A-Za-z_][A-Za-z0-9_]*$/.test(contract.fixedQuery?.operationName || '')
+      && /^\{"persistedQuery":\{"version":1,"sha256Hash":"[a-f0-9]{64}"\}\}$/.test(contract.fixedQuery?.extensions || '');
     const storefrontRead = reviewedException && recipe.responseDecoder === 'storefront-get'
       && ((slug.startsWith('ebay.') && recipe.origin === 'https://www.ebay.com' && evidence.path === 'catalog/handlers/ebay.js')
-        || (slug.startsWith('fiverr.') && recipe.origin === 'https://www.fiverr.com' && evidence.path === 'catalog/handlers/fiverr.js'))
+        || (slug.startsWith('fiverr.') && recipe.origin === 'https://www.fiverr.com' && evidence.path === 'catalog/handlers/fiverr.js')
+        || instacartRead)
       && recipe.authStrategy === 'same-origin-cookie'
       && ['text/html', 'application/json'].includes(contract.accept)
       && recipe.maxBytes === contract.maxBytes
@@ -121,7 +130,8 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         || !recipe.id.startsWith(storageRead + '.') || request.header?.Accept !== 'application/json'))) {
       failures.push(slug + ': storage read differs from the reviewed transport');
     }
-    if (request.header?.['x-spiferack'] !== contract.spiferack
+    if ((Object.hasOwn(request.header || {}, 'x-client-identifier') && (!instacartRead || !storefrontRead))
+      || request.header?.['x-spiferack'] !== contract.spiferack
       || request.npmPackageName !== contract.npmPackageName
       || request.redditPath !== contract.redditPath
       || request.circleciProjectSlug !== contract.circleciProjectSlug

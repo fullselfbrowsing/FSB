@@ -22,6 +22,17 @@
       ]
     },
     {
+      "id": "instacart-reads",
+      "enabled": true,
+      "operations": [
+        "instacart.get_cart",
+        "instacart.get_current_user",
+        "instacart.list_active_carts",
+        "instacart.list_addresses",
+        "instacart.list_orders"
+      ]
+    },
+    {
       "id": "pilot",
       "enabled": true,
       "operations": [
