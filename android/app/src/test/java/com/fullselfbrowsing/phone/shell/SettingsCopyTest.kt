@@ -79,6 +79,8 @@ class SettingsCopyTest {
     @Test
     fun deleteAllSaysHowManySavedSessionsWent() {
         assertEquals("Nothing to delete", SettingsCopy.deletedRecordings(0))
+        // -1: the journal could not be written, and the rows and their recordings were kept.
+        assertEquals("Could not delete the recordings", SettingsCopy.deletedRecordings(-1))
         assertEquals("Deleted 1 saved session", SettingsCopy.deletedRecordings(1))
         assertEquals("Deleted 3 saved sessions", SettingsCopy.deletedRecordings(3))
     }

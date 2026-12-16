@@ -91,6 +91,7 @@ internal object SettingsCopy {
         "recorded right now, your pairing, saved logins and app memory stay. This cannot be undone."
     const val DELETE_ALL_CONFIRM = "Delete all"
     const val NOTHING_TO_DELETE = "Nothing to delete"
+    const val DELETE_FAILED = "Could not delete the recordings"
     const val CLEAR_MEMORY = "Clear app memory"
     const val CLEAR_MEMORY_TITLE = "Clear app memory?"
     const val CLEAR_MEMORY_BODY = "The agent forgets what it learned about apps on this phone. Your recordings, pairing " +
@@ -100,7 +101,8 @@ internal object SettingsCopy {
 
     /** Delete all recordings' outcome: how many saved sessions went. */
     fun deletedRecordings(n: Int): String = when {
-        n <= 0 -> NOTHING_TO_DELETE
+        n < 0 -> DELETE_FAILED
+        n == 0 -> NOTHING_TO_DELETE
         n == 1 -> "Deleted 1 saved session"
         else -> "Deleted $n saved sessions"
     }
