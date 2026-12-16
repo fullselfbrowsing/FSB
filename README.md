@@ -271,6 +271,18 @@ flowchart LR
 
 </details>
 <details>
+<summary><strong>Settings</strong> · appearance, connection, storage, safety, and about</summary>
+
+- **Appearance.** Theme, where the status pill docks, animated action highlights and tap ripples.
+- **Connection.** The name the terminal lists this phone under, its address, when the binding expires, Reconnect automatically, and Unpair this phone. Unpair keeps FSB on in Accessibility and keeps the recordings, saved logins and app memory. Remove the phone on the terminal with `pair --phone --forget`.
+- **Sessions and storage.** Record sessions, keep recordings for 7, 30 or 90 days, a 128, 256 or 512 MB limit, Delete all recordings, and Clear app memory.
+- **Agent and safety.** Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Standard (720 px) or Sharper (1080 px) agent screenshots, measured on the short edge, and the model usage is priced as.
+- **Data and about.** Reset usage metrics, notifications, Accessibility settings, open-source licences and the version.
+
+Choices wait for Save. Unpair, Delete all recordings, Clear app memory and Reset usage metrics ask once, then run at once.
+
+</details>
+<details>
 <summary><strong>Follow a call through the server</strong> · ports, sessions, and several agents</summary>
 
 The server uses four ports on this computer:
@@ -292,7 +304,7 @@ The phone is yours, so the guardrails run on the phone, where a misled model can
 - **Your rules for each app:** under Rules in the app, each app is Auto, Ask or Off, and an app you have not set follows a default you choose. Ask holds the agent’s request until you tap Grant under Rules or in its notification. Tapping Grant in the notification also pauses the agent until you resume it; if FSB cannot tell that you tapped it, Grant opens Rules instead, so only you can grant. Banking, payments, authenticators, SMS, email, password managers, health and children’s apps start Off, and one that comes to the front while Off stops the agent. The permission screen and the package installer are always blocked. A log of the agent’s access stays on the phone, and you can export or clear it.
 - **You stay in charge:** a touch on the screen pauses the agent until you choose **Resume agent**. Sends, purchases, deletions, installs, permission grants, and account changes wait for your approval on the phone.
 - **Codes are yours to type:** the agent cannot fill a one-time code. Saved logins and cards never cross the connection.
-- **Kill switch:** press volume down three times fast, tap **Kill Switch** in the control panel, or tap **Kill** in the red notification. Each removes the pairing and turns the accessibility service off.
+- **Kill switch:** press volume down three times fast (unless that is turned off in Settings), tap **Kill Switch** in the control panel, or tap **Kill** in the red notification. Each removes the pairing and turns the accessibility service off.
 - **Lock means stop:** a call that arrives while the phone is locked stops the agent the same way. Unlock the phone before you hand the agent a task. Android Advanced Protection also stops it.
 - **Screen text is data:** text from apps reaches the model inside untrusted-content markers.
 

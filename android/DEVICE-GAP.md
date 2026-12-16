@@ -345,3 +345,58 @@ The review fixes of the same quick task keep every shown secret out of the acces
 44. A second file opened behind a slow one shows "Waiting for the previous file to finish opening...".
 45. A database nested 244 levels deep opens on the phone.
 46. The export's two timing runs, and the key-derivation iterations they give, on the phone.
+
+On 2026-12-16, quick task 261216-hhy expanded the Settings tab of the control panel from five controls to five groups: Appearance, Connection, Sessions and storage, Agent and safety, and Data and about, with the version line last. The new choices are kept in a `phone-settings` prefs file, excluded from backup and transfer, and go through the same draft and Save bar. Reconnect automatically off stops the retries after a drop, and the header, the notification and the Overview then say Disconnected, with a Reconnect button. Unpair strips only the stored secret and a pending pair, closes the socket without stopping the service, ends the open session as partial, and always lands on the pairing page. Retention (7, 30 or 90 days) and the storage limit (128, 256 or 512 MB, counted in MiB) reach the recorder at every sweep. Volume down ×3 off releases the media session. Ordinary approval prompts close at 10, 15 or 20 s, never later than 20 s, where they stayed open 60 s before, past the server's 30 s wait; card-payment and capability prompts keep a 40 s deadline that their own timers beat. Screenshot detail sets the agent capture's short edge to 720 or 1080 px with no upscale, so a landscape capture at Standard is now 1560 x 720 rather than 720 x 332. Price as, Delete all recordings, Clear app memory, Reset usage metrics, a Notifications switch, an Accessibility settings button and Open-source licences were added. No phone or emulator was used, and `adb` was not run.
+
+Not checked:
+
+- Any phone. The S24 Ultra, a Pixel and a Samsung were not used.
+- No emulator.
+- `adb` was not run.
+
+The checks to make by hand, after installing a debug APK built from this source:
+
+1. The five groups appear in order, with the version line last, inside Data and about. A change shows the Save bar, and Discard puts each choice back. The two Screenshot detail chips, "Standard (720 px)" and "Sharper (1080 px)", fit on one row on a phone about 360 dp wide.
+2. Turn Reconnect automatically off and save, then stop the terminal's server or pull the cable.
+   - The header reads Disconnected, with a grey dot.
+   - The notification reads "Disconnected. Kill stops the agent and turns FSB off.".
+   - Nothing retries. Overview says "Disconnected. Reconnect automatically is off." and shows Reconnect. Start the server and tap Reconnect, and the header reads Bound.
+   - Turning the switch on while disconnected reconnects by itself.
+3. Unpair lands on the pairing page in each of three cases:
+   - while bound, from the Settings tab;
+   - after opening Rules from an app-access request notification and then going to Settings;
+   - with FSB turned off in Accessibility and a binding still stored, from the control panel opened on the pairing page.
+
+   In each case:
+   - FSB's Accessibility state is unchanged;
+   - Sessions still lists the recordings;
+   - the vault still opens;
+   - the terminal's `list_browsers` shows the phone under `otherDevices` until `pair --phone --forget`;
+   - the same terminal pairs again with a new code, without restarting the service.
+
+   Unpair once more while an agent session is live: the socket closes, and the session's row is kept as partial.
+4. Keep recordings for 7 days: a recording older than 7 days goes at once on Save, and the Rules tab's Session playback line says 7 days. Storage limit 128 MB with more than 128 MiB kept: the oldest recordings go at once on Save.
+5. Delete all recordings during a live session asks once and shows its toast. The live session keeps recording and appears afterwards.
+6. Clear app memory asks once and shows its toast. The agent's memory search on the phone returns nothing, and the vault and recordings stay.
+7. Volume down ×3 off and saved:
+   - a triple press does nothing, and no FSB media session shows in the system media controls or in `dumpsys media_session`;
+   - the Kill Switch caption drops its volume sentence;
+   - the Kill Switch and the notification's Kill still stop the agent;
+   - turn it on again, and the triple press stops the agent without restarting the service.
+8. Approval timeout 10 s:
+   - an ordinary held action's sheet closes after 10 s, and the agent receives the refusal before its 30 s wait;
+   - a card payment's sheet left unanswered still ends as `vault_timed_out` at about 40 s.
+9. Screenshot detail:
+   - Sharper: an agent screenshot is 1080 px on its short edge in portrait, and 2340 x 1080 in landscape on an FHD+ screen;
+   - Standard in landscape: the screenshot is 1560 x 720, and in portrait it stays 720 px wide;
+   - recording stills stay 720 px wide at either setting;
+   - Overview's screenshot tokens change accordingly.
+10. Price as a model: the dialog lists each agent's default first, then the priced models, and a saved choice shows on the row with its id in monospace. New calls are priced at it, and earlier days are unchanged.
+11. Reset usage metrics asks once and shows its toast. Overview reads zero, and Price as stays.
+12. Notifications, on Android 13 or later:
+    - never asked, with FSB on: the system dialog shows, the agent is not stopped, and agent requests are refused while it shows;
+    - afterwards the switch opens the app's notification settings, and it reads right on return.
+13. Open-source licences: the list opens, each text opens full screen, and the ML Kit text scrolls to its end.
+14. Accessibility settings opens Android's Accessibility settings.
+
+The JVM tests cover the settings store and its defaults, the bridge's skipped retries and `unbind()`, the gate's clamp and its two own deadlines against the server's waits, the screenshot sizes, the media session holder, the clears and the reset, the Settings words and wiring from their sources, and the licence list against `android/app/build.gradle.kts` (`LicencesTest`).
