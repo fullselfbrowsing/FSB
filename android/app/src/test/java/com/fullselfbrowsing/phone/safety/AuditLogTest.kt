@@ -58,6 +58,41 @@ class AuditLogTest {
     }
 
     @Test
+    fun aPlantedValueOfLettersOnlyNeverReachesTheFileOrTheExport() {
+        // Review WR-07: the tool field takes only a known phone tool, or a capability's slug on a capability row.
+        val log = log()
+        log.record("com.example.mail", "hunterpassword", "send", "approved", "confirmation_denied")
+        now += 1
+        log.record("com.example.mail", "hunterpassword", "unsure", "approved", "ok", capability = true)
+        now += 1
+        log.record("com.example.mail", "hunter", "ordinary", "auto", "ok")
+        assertEquals(listOf("other", "other", "other"), log.entries().map { it.tool })
+        for (text in listOf(file.readText(), log.exportJson(now))) {
+            assertFalse(text.contains("hunter"))
+        }
+        // A planted row read back from the file is checked the same way.
+        file.writeText(
+            """[{"time":1,"package":"com.example.mail","tool":"hunterpassword","effect":"ordinary","consent":"auto","outcome":"ok"},""" +
+                """{"time":2,"package":"com.example.mail","tool":"click","effect":"ordinary","consent":"auto","outcome":"ok"},""" +
+                """{"time":3,"package":"com.example.mail","tool":"android.settings.wifi","effect":"unsure","consent":"auto","outcome":"ok"}]""",
+        )
+        assertEquals(listOf("other", "click", "android.settings.wifi"), log(tmp.root).entries().map { it.tool })
+    }
+
+    @Test
+    fun everyToolTheExecutorHandlesIsAKnownTool() {
+        val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
+        val executor = File(root, "android/app/src/main/java/com/fullselfbrowsing/phone/act/ActionExecutor.kt").readText()
+            .substringAfter("private fun dispatch(tool: String, raw: String): ActionResult {")
+            .substringBefore("\n    }\n")
+        val arms = Regex("""^\s+((?:"\w+"(?:, )?)+) ->""", RegexOption.MULTILINE).findAll(executor)
+            .flatMap { arm -> Regex(""""(\w+)"""").findAll(arm.groupValues[1]).map { it.groupValues[1] } }
+            .toSet()
+        assertTrue(arms.size > 25)
+        assertEquals(emptySet<String>(), arms - AuditLog.TOOLS)
+    }
+
+    @Test
     fun aCapabilityKeepsItsStaticSlugAndNothingOfAShortcutOrAReply() {
         val log = log()
         log.record("com.android.settings", "android.settings.wifi", "unsure", "approved", "ok", capability = true)

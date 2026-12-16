@@ -50,8 +50,8 @@ class AuditLog(
     private val lastWritten = HashMap<List<String>, Long>()
 
     /**
-     * Keeps one row. [capability] lets the tool be a capability slug reduced by [capabilityTool]; anything else
-     * must be a plain tool name.
+     * Keeps one row. [capability] lets the tool be a capability slug reduced by [capabilityTool]; anything else must
+     * be one of [TOOLS], or it is kept as "other".
      */
     @Synchronized
     fun record(pkg: String, tool: String, effect: String, consent: String, outcome: String, capability: Boolean = false) {
@@ -108,8 +108,9 @@ class AuditLog(
             val time = item.opt("time") as? Number ?: continue
             val values = KEYS.drop(1).map { item.opt(it) as? String }
             if (values.any { it == null }) continue
-            // A row was checked when it was written. It is checked again, as a capability row may be.
-            rows += sanitized(time.toLong(), values[0]!!, values[1]!!, values[2]!!, values[3]!!, values[4]!!, true)
+            // A row was checked when it was written. It is checked again: a known tool, or else a capability's.
+            val tool = values[1]!!
+            rows += sanitized(time.toLong(), values[0]!!, tool, values[2]!!, values[3]!!, values[4]!!, tool !in TOOLS)
         }
         while (rows.size > MAX_ENTRIES) rows.removeAt(0)
         return rows
@@ -155,9 +156,32 @@ class AuditLog(
         /** The six keys of a row, in the file and in the export. */
         internal val KEYS = listOf("time", "package", "tool", "effect", "consent", "outcome")
 
+        /**
+         * The tool names a row may carry: the tools the phone handles, named as the phone receives them (review
+         * WR-07). A value that is not one of these, such as text an agent put in the tool field, is kept as "other".
+         */
+        val TOOLS: Set<String> = setOf(
+            // ActionExecutor's tools.
+            "click", "toggleCheckbox", "doubleClick", "cdpClickAndHold", "type", "clearInput", "cdpInsertText",
+            "pressEnter", "focus", "selectTextRange", "scroll", "back", "go_back", "cdpClickAt", "cdpDoubleClickAt",
+            "cdpDrag", "cdpScrollAt", "cdpDragVariableSpeed", "dragdrop", "keyPress", "rightClick", "selectOption",
+            "scrollToTop", "scrollToBottom", "scrollToElement", "navigate", "open_tab", "switch_tab", "close_tab",
+            // The names SafetySupervisor reads as typing.
+            "type_text", "insert_text", "ime_commit",
+            // Reads.
+            "getText", "getAttribute", "get_text", "get_attribute", "capture_screenshot", "get_page_snapshot",
+            "read_page", "get_dom_snapshot", "list_tabs",
+            // The vault, capabilities, triggers, and the owner's Grant and Deny.
+            "list_credentials", "fill_credential", "list_payments", "use_payment_method", "invoke_capability",
+            "trigger", "grant", "deny",
+        )
+
         private const val MAX_PACKAGE = 255
-        private val plainTool = Regex("[A-Za-z_]{1,40}")
-        private val slugTool = Regex("[a-zA-Z0-9_.-]{1,180}")
+
+        /** A capability row's tool: a shortcut or a reply as its kind only, or a static slug, which is dotted. */
+        private val capabilityKinds = setOf("shortcut", "remote-input")
+        private val slugTool = Regex("[a-zA-Z0-9_-]+(\\.[a-zA-Z0-9_-]+)+")
+        private const val MAX_SLUG = 180
         private val effects = Effect.entries.map { it.name.lowercase() }.toSet() + "read"
 
         /**
@@ -180,7 +204,9 @@ class AuditLog(
         ): Entry = Entry(
             time = time,
             pkg = pkg.takeIf { it.length <= MAX_PACKAGE && PackageMemory.packagePattern.matches(it) } ?: "",
-            tool = tool.takeIf { (if (capability) slugTool else plainTool).matches(it) } ?: "other",
+            tool = tool.takeIf {
+                if (capability) it in capabilityKinds || (it.length <= MAX_SLUG && slugTool.matches(it)) else it in TOOLS
+            } ?: "other",
             effect = effect.takeIf { it in effects } ?: "unsure",
             consent = consent.takeIf { it in CONSENTS } ?: "other",
             outcome = outcome.takeIf { it == "ok" || it in ResultWords.codes } ?: "error",
