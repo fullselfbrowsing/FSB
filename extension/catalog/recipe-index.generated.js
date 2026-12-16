@@ -23062,6 +23062,135 @@
     },
     {
       "schemaVersion": 3,
+      "id": "yelp.autocomplete",
+      "origin": "https://www.yelp.com",
+      "endpoint": "/search_suggest/v2/prefetch",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search text prefix"
+          },
+          "location": {
+            "type": "string",
+            "description": "Location context for suggestions"
+          }
+        },
+        "required": [
+          "prefix",
+          "location"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "prefix": "{{prefix}}",
+          "loc": "{{location}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "yelp-read"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "yelp.get_business",
+      "origin": "https://www.yelp.com",
+      "endpoint": "/biz/{{alias}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Business URL alias from /biz/{alias}"
+          }
+        },
+        "required": [
+          "alias"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "yelp-read"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "yelp.search_businesses",
+      "origin": "https://www.yelp.com",
+      "endpoint": "/search",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search keywords"
+          },
+          "location": {
+            "type": "string",
+            "description": "Location to search near"
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Result offset for pagination"
+          },
+          "sort_by": {
+            "type": "string",
+            "enum": [
+              "recommended",
+              "rating",
+              "review_count"
+            ],
+            "description": "Sort order"
+          },
+          "price": {
+            "type": "string",
+            "description": "Comma-separated Yelp price levels, e.g. 1,2"
+          },
+          "open_now": {
+            "type": "boolean",
+            "description": "Filter to currently open businesses"
+          }
+        },
+        "required": [
+          "query",
+          "location"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "find_desc": "{{query}}",
+          "find_loc": "{{location}}",
+          "start": "{{start?}}",
+          "sortby": "{{sort_by?}}",
+          "attrs": "{{price?}}",
+          "open_now": "{{open_now?}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "yelp-read"
+    },
+    {
+      "schemaVersion": 3,
       "id": "zendesk.get_current_user",
       "origin": "https://zendesk.com",
       "endpoint": "/api/v2/users/me.json",
@@ -128921,6 +129050,15 @@
           "todoist.list_sections",
           "todoist.list_shared_labels",
           "todoist.list_tasks"
+        ]
+      },
+      {
+        "id": "yelp-web-reads",
+        "enabled": true,
+        "operations": [
+          "yelp.autocomplete",
+          "yelp.get_business",
+          "yelp.search_businesses"
         ]
       }
     ]

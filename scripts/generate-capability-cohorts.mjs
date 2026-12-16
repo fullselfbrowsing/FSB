@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import {
-  compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate
+  compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate, compileYelpReadCandidate
 } from './capability-recipe-compile.mjs';
 
 const require = createRequire(import.meta.url);
@@ -1282,6 +1282,7 @@ async function main(write) {
   const pinterestReads = pinterestReadCohortCases();
   const pageReads = pageReadCohortCases();
   const linearReads = linearReadCohortCases();
+  const yelpReads = Object.entries(require('../catalog/handlers/yelp.js'));
   for (const item of requests) {
     const { slug, status, recipe, reason } = await compileReadCandidate(item.slug, item.handler, item.options);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
@@ -1314,6 +1315,11 @@ async function main(write) {
   }
   for (const item of linearReads) {
     const { slug, status, recipe, reason } = await compileLinearReadCandidate(item.slug, item.handler);
+    if (status !== 'candidate') throw new Error(slug + ': ' + reason);
+    writeOrCheck(slug, recipe, write);
+  }
+  for (const [slug, handler] of yelpReads) {
+    const { status, recipe, reason } = await compileYelpReadCandidate(slug, handler);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }

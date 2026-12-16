@@ -1010,6 +1010,15 @@
         "todoist.list_shared_labels",
         "todoist.list_tasks"
       ]
+    },
+    {
+      "id": "yelp-web-reads",
+      "enabled": true,
+      "operations": [
+        "yelp.autocomplete",
+        "yelp.get_business",
+        "yelp.search_businesses"
+      ]
     }
   ]
 }

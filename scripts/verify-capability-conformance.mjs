@@ -58,17 +58,21 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const lucidRead = reviewedException && slug.startsWith('lucid.') && recipe.origin === 'https://lucid.app'
       && recipe.method === 'GET' && recipe.authStrategy === 'same-origin-cookie'
       && ['users.lucid.app', 'documents.lucid.app', 'userdocslist.lucid.app'].includes(lucidHost);
+    const yelpRead = recipe.responseDecoder === 'yelp-read' && reviewedException
+      && evidence.path === 'catalog/handlers/yelp.js' && slug.startsWith('yelp.') && recipe.origin === 'https://www.yelp.com'
+      && recipe.authStrategy === 'same-origin-cookie';
     const decoderAccept = atlasProfile ? 'text/html,application/xhtml+xml'
       : recipe.responseDecoder === 'lucid-role' && lucidRead && slug === 'lucid.get_document_role'
         ? 'text/html,application/json,text/plain,*/*'
-      : recipe.responseDecoder === 'hackernews-html' ? 'text/html'
+      : recipe.responseDecoder === 'hackernews-html' || (yelpRead && slug !== 'yelp.autocomplete') ? 'text/html'
       : recipe.responseDecoder === 'starbucks-html' ? 'text/html,application/json' : 'application/json';
     const orchestraRead = reviewedException && recipe.responseDecoder === 'starbucks-orchestra'
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'
       && recipe.method === 'POST' && recipe.endpoint === '/apiproxy/v1/orchestra/' + contract.orchestra?.operationId;
     const pinterestRead = recipe.responseDecoder === 'pinterest-resource';
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
-      && (!reviewedException || (recipe.method !== 'GET' && !orchestraRead)
+      && (!reviewedException || (recipe.responseDecoder === 'yelp-read' && !yelpRead)
+        || (recipe.method !== 'GET' && !orchestraRead)
         || (pinterestRead
           ? recipe.origin !== 'https://www.pinterest.com' || !recipe.request?.pinterestResource
           : recipe.request?.header?.Accept !== decoderAccept)))) {

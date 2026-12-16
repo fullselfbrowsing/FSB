@@ -323,6 +323,11 @@
       "sha256": "7423572f69edfd40710bd7037a149443cd894e144c9d80b7791be9399238000e",
       "reviewedSnapshot": "fetched 2026-12-16",
       "note": "The public spec documents paths, queries and envelopes on api.todoist.com. The same-origin app.todoist.com browser transport and selected-session bearer match pinned OpenTabs 4b17021637d2 and the existing handler. Browser alias behavior remains unverified."
+    },
+    "yelp-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/yelp.js",
+      "note": "The first-party GETs use vendor/opentabs-snapshot/plugins/yelp/src/yelp-api.ts and src/tools/{autocomplete,get-business,search-businesses,schemas}.ts from OpenTabs commit 4b17021637d2cac12b8d84d21c40e765aa7b85e9. The checked-in handler defines FSB request defaults and projections, including thumbnail and price_range. The HTML reads parse the server-rendered react_root_props data without evaluating the returned script or navigating the tab."
     }
   },
   "contracts": {
@@ -9545,6 +9550,53 @@
         "per_page": "The shared offset pagination contract applies to this route. https://developer.zendesk.com/api-reference/introduction/pagination/"
       },
       "tenantFamily": "zendesk.com"
+    },
+    "yelp.autocomplete": {
+      "origin": "https://www.yelp.com",
+      "method": "GET",
+      "endpoint": "/search_suggest/v2/prefetch",
+      "source": "yelp-web",
+      "queryKeys": [
+        "prefix",
+        "loc"
+      ],
+      "requiredQuery": [
+        "prefix",
+        "loc"
+      ],
+      "responseDecoder": "yelp-read"
+    },
+    "yelp.get_business": {
+      "origin": "https://www.yelp.com",
+      "method": "GET",
+      "endpoint": "/biz/{{alias}}",
+      "source": "yelp-web",
+      "queryKeys": [],
+      "requiredQuery": [],
+      "responseDecoder": "yelp-read"
+    },
+    "yelp.search_businesses": {
+      "origin": "https://www.yelp.com",
+      "method": "GET",
+      "endpoint": "/search",
+      "source": "yelp-web",
+      "queryKeys": [
+        "find_desc",
+        "find_loc",
+        "start",
+        "sortby",
+        "attrs",
+        "open_now"
+      ],
+      "requiredQuery": [
+        "find_desc",
+        "find_loc",
+        "start",
+        "sortby",
+        "attrs",
+        "open_now"
+      ],
+      "responseDecoder": "yelp-read"
     }
   }
 }
