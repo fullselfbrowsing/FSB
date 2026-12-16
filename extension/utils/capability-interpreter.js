@@ -338,6 +338,30 @@
     } catch (err) { return false; }
   }
 
+  function bindAirbnbPersistedRead(recipe, args, authMod, opts) {
+    var origin = 'https://www.airbnb.com';
+    if (opts.tabOrigin !== origin) {
+      return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'airbnb-origin' });
+    }
+    var handlers = global.FsbHandlerAirbnb;
+    var handler = handlers && owns(handlers, recipe.id) && handlers[recipe.id];
+    var contract = handler && handler.persistedRead;
+    if (!contract || recipe.origin !== origin || handler.origin !== origin || handler.sideEffectClass !== 'read'
+        || recipe.endpoint !== contract.endpoint || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+        || Object.keys(recipe.request).length || recipe.tenantFamily || recipe.sessionContext || recipe.dashboardRead
+        || recipe.emptyAsMissing || recipe.pagination || recipe.extract || recipe.responseShape || recipe.expectedShape
+        || JSON.stringify(recipe.params) !== JSON.stringify(handler.params)) {
+      throw new Error('invalid-airbnb-persisted-read');
+    }
+    var spec = contract.bind(args);
+    if (spec.url.length > 16384) { throw new Error('request-url-size'); }
+    spec.schemaVersion = 3;
+    spec.reviewedDecoder = { kind: 'airbnb-persisted', id: recipe.id, args: args };
+    if (recipe.maxBytes !== undefined) { spec.maxBytes = recipe.maxBytes; }
+    if (recipe.timeoutMs !== undefined) { spec.timeoutMs = recipe.timeoutMs; }
+    return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, spec, recipe) };
+  }
+
   function bindPinterestResource(recipe, args, authMod, opts, bindings, request) {
     var origin = 'https://www.pinterest.com';
     var handlers = global.FsbHandlerPinterest;
@@ -479,6 +503,9 @@
       var bindings = { properties: properties, args: args, optional: new Set() };
       var request = recipe.request || {};
       var targetOrigin = origin;
+      if (recipe.responseDecoder === 'airbnb-persisted') {
+        return bindAirbnbPersistedRead(recipe, args, authMod, opts);
+      }
       if (recipe.responseDecoder === 'pinterest-resource') {
         return bindPinterestResource(recipe, args, authMod, opts, bindings, request);
       }

@@ -86,11 +86,15 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'
       && recipe.method === 'POST' && recipe.endpoint === '/apiproxy/v1/orchestra/' + contract.orchestra?.operationId;
     const pinterestRead = recipe.responseDecoder === 'pinterest-resource';
+    const airbnbRead = recipe.responseDecoder === 'airbnb-persisted';
+    const pinnedAirbnbRead = slug.startsWith('airbnb.') && recipe.origin === 'https://www.airbnb.com'
+      && isDeepStrictEqual(recipe.request, {}) && recipe.authStrategy === 'same-origin-cookie'
+      && evidence.path === 'catalog/handlers/airbnb.js' && /^\/api\/v3\/[A-Za-z][A-Za-z0-9]+\/[0-9a-f]{64}$/.test(recipe.endpoint);
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
       && (!reviewedException || (recipe.method !== 'GET' && !orchestraRead)
         || (pinterestRead
           ? recipe.origin !== 'https://www.pinterest.com' || !recipe.request?.pinterestResource
-          : recipe.request?.header?.Accept !== decoderAccept)))) {
+          : airbnbRead ? !pinnedAirbnbRead : recipe.request?.header?.Accept !== decoderAccept)))) {
       failures.push(slug + ': read differs from the reviewed decoder');
     }
     const tumblrRead = recipe.dashboardRead === 'tumblr';

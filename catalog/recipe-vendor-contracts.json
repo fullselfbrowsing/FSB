@@ -129,6 +129,11 @@
       "path": "catalog/handlers/telegram.js",
       "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
     },
+    "airbnb-persisted-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/airbnb.js",
+      "note": "OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/airbnb/src/airbnb-api.ts and src/tools/. The reviewed handler pins each persisted GET name and hash, variable shape and response projection. The web-client application key and platform headers are fixed at the selected first-party origin. The handler uses en and USD and relies on the selected browser session for authorization."
+    },
     "airbnb-page-read": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/airbnb.js",
@@ -331,6 +336,146 @@
     }
   },
   "contracts": {
+    "airbnb.get_current_user": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/api/v3/Header/bb590cf8c21b62e4b5122e1cd19969f1f1df72832040a335fd45af52597440e4",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
+        "operationName",
+        "locale",
+        "currency",
+        "variables",
+        "extensions"
+      ],
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.get_header_info": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/api/v3/Header/bb590cf8c21b62e4b5122e1cd19969f1f1df72832040a335fd45af52597440e4",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
+        "operationName",
+        "locale",
+        "currency",
+        "variables",
+        "extensions"
+      ],
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.get_inbox_filters": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/api/v3/FetchInboxFiltersConfig/5c1689bbbba34a5d01635a50d4a57827d840985612adcd7be7a3dbb6e7ede536",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
+        "operationName",
+        "locale",
+        "currency",
+        "variables",
+        "extensions"
+      ],
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.get_map_viewport_info": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/api/v3/MapViewportInfoQuery/aae2b4447f90adfd800a006f1afc80e2df9f98ddc8cd932628da179ebae10c79",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
+        "operationName",
+        "locale",
+        "currency",
+        "variables",
+        "extensions"
+      ],
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.get_message_thread": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/api/v3/ViaductGetThreadAndDataQuery/dcb6744db9acb399e8da07cc518b8004d618a5bd96371e40820b034a40dae35f",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
+        "operationName",
+        "locale",
+        "currency",
+        "variables",
+        "extensions"
+      ],
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.get_user_thumbnail": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/api/v3/GetThumbnailPicQuery/c580fd640ccff52e5410e321af202495da29d3438f16fb78ca4ca129119563e7",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
+        "operationName",
+        "locale",
+        "currency",
+        "variables",
+        "extensions"
+      ],
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.get_wishlist_items": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/api/v3/WishlistItemsAsyncQuery/c0f9d9474bb20eb7af2f94f8e022750a5ed9b7437613e1d9aa91aadea87e4467",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
+        "operationName",
+        "locale",
+        "currency",
+        "variables",
+        "extensions"
+      ],
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.is_host": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/api/v3/IsHostQuery/9c7b90a451bf2e27619bd48bdc0ef878f34121a07358db917978368dd4e162a7",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
+        "operationName",
+        "locale",
+        "currency",
+        "variables",
+        "extensions"
+      ],
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.list_wishlists": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/api/v3/WishlistIndexPageQuery/b8b421d802c399b55fb6ac1111014807a454184ad38f198365beb7836c018c18",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
+        "operationName",
+        "locale",
+        "currency",
+        "variables",
+        "extensions"
+      ],
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.search_suggestions": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/api/v3/AutoSuggestionsQuery/840ae28ff24af2a4729bd74fb5b98eadcd3412e3a28fea5c9ae18e5a216e6aca",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
+        "operationName",
+        "locale",
+        "currency",
+        "variables",
+        "extensions"
+      ],
+      "responseDecoder": "airbnb-persisted"
+    },
     "airbnb.get_listing_from_page": {
       "origin": "https://www.airbnb.com",
       "method": "GET",

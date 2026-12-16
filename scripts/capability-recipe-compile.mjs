@@ -631,6 +631,33 @@ export async function compileStarbucksOrchestraCandidate(slug, handler) {
   }
 }
 
+export async function compileAirbnbReadCandidate(slug, handler) {
+  try {
+    const origin = 'https://www.airbnb.com';
+    const contract = handler.persistedRead;
+    if (!slug.startsWith('airbnb.') || handler.origin !== origin || handler.sideEffectClass !== 'read' || !contract) {
+      reject('unsupported-airbnb-persisted-read');
+    }
+    const recipe = {
+      schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET',
+      authStrategy: 'same-origin-cookie', params: structuredClone(handler.params), request: {}, responseDecoder: 'airbnb-persisted'
+    };
+    for (const args of sampleReadArguments(handler.params, { sampleStringArrays: true })) {
+      const legacy = await probeRequest(handler, args, origin);
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      if (!bound.success || legacy.url !== bound.spec.url || legacy.method !== 'GET' || legacy.origin !== origin
+          || legacy.authStrategy !== recipe.authStrategy || legacy.body != null || legacy.followRedirects
+          || legacy.authSource || legacy.csrfSource || legacy._authNeed || Object.keys(legacy.query || {}).length
+          || !isDeepStrictEqual(legacy.headers, bound.spec.headers)) {
+        reject('airbnb-persisted-request-parity');
+      }
+    }
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
+}
+
 export async function compilePinterestReadCandidate(slug, handler, resource) {
   try {
     const origin = 'https://www.pinterest.com';

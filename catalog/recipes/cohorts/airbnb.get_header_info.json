@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 3,
+  "id": "airbnb.get_header_info",
+  "origin": "https://www.airbnb.com",
+  "endpoint": "/api/v3/Header/bb590cf8c21b62e4b5122e1cd19969f1f1df72832040a335fd45af52597440e4",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {},
+  "responseDecoder": "airbnb-persisted"
+}

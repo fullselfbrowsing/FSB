@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import {
-  compileDocumentReadCandidate, compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate
+  compileAirbnbReadCandidate, compileDocumentReadCandidate, compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate
 } from './capability-recipe-compile.mjs';
 
 const require = createRequire(import.meta.url);
@@ -1287,6 +1287,8 @@ async function main(write) {
   const htmlReads = [...htmlReadCohortCases(), { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] }];
   const documentReads = reviewedDocumentCohortCases();
   const pinterestReads = pinterestReadCohortCases();
+  const airbnbCohort = require('../catalog/recipe-migration.json').cohorts.find(cohort => cohort.id === 'airbnb-persisted-reads');
+  const airbnbHandlers = require('../catalog/handlers/airbnb.js');
   const pageReads = pageReadCohortCases();
   const linearReads = linearReadCohortCases();
   for (const item of requests) {
@@ -1301,6 +1303,11 @@ async function main(write) {
   }
   for (const item of orchestra) {
     const { slug, status, recipe, reason } = await compileStarbucksOrchestraCandidate(item.slug, item.handler);
+    if (status !== 'candidate') throw new Error(slug + ': ' + reason);
+    writeOrCheck(slug, recipe, write);
+  }
+  for (const slug of airbnbCohort.operations) {
+    const { status, recipe, reason } = await compileAirbnbReadCandidate(slug, airbnbHandlers[slug]);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
@@ -1329,7 +1336,7 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
-  console.log('Checked ' + (requests.length + graphql.length + orchestra.length + htmlReads.length + documentReads.length + pageReads.length + pinterestReads.length + linearReads.length) + ' reviewed read recipes.');
+  console.log('Checked ' + (requests.length + graphql.length + orchestra.length + htmlReads.length + documentReads.length + airbnbCohort.operations.length + pageReads.length + pinterestReads.length + linearReads.length) + ' reviewed read recipes.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

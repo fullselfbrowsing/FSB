@@ -411,6 +411,22 @@
       ]
     },
     {
+      "id": "airbnb-persisted-reads",
+      "enabled": true,
+      "operations": [
+        "airbnb.get_current_user",
+        "airbnb.get_header_info",
+        "airbnb.get_inbox_filters",
+        "airbnb.get_map_viewport_info",
+        "airbnb.get_message_thread",
+        "airbnb.get_user_thumbnail",
+        "airbnb.get_wishlist_items",
+        "airbnb.is_host",
+        "airbnb.list_wishlists",
+        "airbnb.search_suggestions"
+      ]
+    },
+    {
       "id": "airbnb-page-reads",
       "enabled": true,
       "operations": [

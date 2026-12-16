@@ -137,6 +137,8 @@
       var dashboardRead = spec && spec.dashboardRead;
       var pinterestRead = spec && spec.pinterestRead === true;
       var documentRead = spec && spec.schemaVersion === 3 && spec.documentRead === true;
+      var airbnbRead = spec && spec.schemaVersion === 3 && spec.airbnbRead === true;
+      var pinnedRead = documentRead || airbnbRead;
 
       async function readBody(response, maxBytes) {
         var text = '';
@@ -707,7 +709,7 @@
         // Defensive body read (Pitfall 5): read status + url FIRST so the
         // 200-vs-302 signal is never lost to a parse throw on an HTML body.
         var status = resp.status;
-        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead || documentRead;
+        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead || pinnedRead;
         var expectedFinalUrl = pinnedResponse ? new URL(requestUrl).href : null;
         var finalUrl = documentRead ? resp.url : expectedFinalUrl || (dashboardRead ? requestUrl : resp.url);
         // IN-01: in the default redirect:'manual' mode (init above) a 3xx is surfaced
@@ -716,7 +718,8 @@
         // numeric (status >= 300 && status < 400) range is kept as a
         // belt-and-suspenders guard so any response that still carries a live 3xx
         // status is reported as redirected too.
-        var redirected = dashboardRead || pinterestRead || storageRead || documentRead ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
+        var redirected = dashboardRead || pinterestRead || storageRead
+          || pinnedRead ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
         if (storageRead && !redirected && finalUrl !== storageUrl.href) {
           if (resp.body) { resp.body.cancel().catch(function () {}); }
           return { error: 'request-origin-mismatch', failureKind: 'origin' };
@@ -745,15 +748,17 @@
           ? Math.min(PARSE_LIMIT, Math.max(1024, spec.maxBytes))
           : PARSE_LIMIT;
         var payload = { text: '', exceeded: false };
-        if ((!storageRead && !documentRead) || (!redirected && resp.ok)) {
+        if ((!storageRead && !pinnedRead) || (!redirected && resp.ok)) {
           payload = await readBody(resp, maxBytes);
         } else if (resp.body) {
           resp.body.cancel().catch(function () {});
         }
         var text = payload.text;
         var bodyLimitExceeded = payload.exceeded;
-        var protectedAuth = dashboardAuth || (pinterestRead && token ? { carriers: [token] } : null);
-        var rejectedResponse = dashboardRead ? 'dashboard-response-rejected' : 'pinterest-response-rejected';
+        var protectedAuth = dashboardAuth || (pinterestRead && token ? { carriers: [token] } : null)
+          || (airbnbRead ? { carriers: [headers['X-Airbnb-API-Key']] } : null);
+        var rejectedResponse = dashboardRead ? 'dashboard-response-rejected'
+          : airbnbRead ? 'airbnb-response-rejected' : 'pinterest-response-rejected';
         if (containsDashboardCarrier(text, protectedAuth)) {
           return { error: rejectedResponse, failureKind: 'network' };
         }
@@ -784,12 +789,13 @@
           finalUrl: finalUrl,
           redirected: redirected,
           json: json,
-          text: json || dashboardRead || pinterestRead || linearWebRead ? null : text,
+          text: json || dashboardRead || pinterestRead || linearWebRead || airbnbRead ? null : text,
           truncated: truncated
         };
         if (bodyLimitExceeded) { result.bodyLimitExceeded = true; }
         if (resp.headers && typeof resp.headers.get === 'function') {
-          var link = dashboardRead || pinterestRead || linearWebRead || storageRead || documentRead ? null : resp.headers.get('link');
+          var link = dashboardRead || pinterestRead || linearWebRead || storageRead
+            || pinnedRead ? null : resp.headers.get('link');
           var retryAfter = resp.headers.get('retry-after');
           if (retryAfter && containsDashboardCarrier(retryAfter, protectedAuth)) { retryAfter = null; }
           if ((link && link.length <= 8192) || (retryAfter && retryAfter.length <= 128)) {
@@ -812,7 +818,7 @@
           return { error: 'request-timeout', failureKind: 'timeout' };
         }
         var errorMessage = dashboardRead ? 'dashboard-request-failed' : pinterestRead ? 'pinterest-request-failed'
-          : linearWebRead ? 'linear-request-failed' : storageRead || documentRead ? 'request-failed'
+          : linearWebRead ? 'linear-request-failed' : storageRead || pinnedRead ? 'request-failed'
           : ((err && err.message) ? err.message : String(err));
         return { error: errorMessage, failureKind: 'network' };
       } finally {
@@ -6286,6 +6292,22 @@
       }
     }
 
+    var airbnbDecoder = spec.reviewedDecoder && spec.reviewedDecoder.kind === 'airbnb-persisted' && spec.reviewedDecoder;
+    var airbnbContract;
+    var airbnbSpec;
+    if (airbnbDecoder) {
+      var airbnbHandlers = global.FsbHandlerAirbnb;
+      var airbnbHandler = airbnbHandlers && Object.hasOwn(airbnbHandlers, airbnbDecoder.id) && airbnbHandlers[airbnbDecoder.id];
+      airbnbContract = airbnbHandler && airbnbHandler.sideEffectClass === 'read' && airbnbHandler.persistedRead;
+      if (airbnbContract) {
+        try { airbnbSpec = airbnbContract.bind(airbnbDecoder.args); } catch (_err) { /* Invalid input. */ }
+      }
+      if (!airbnbSpec || spec.schemaVersion !== 3 || spec.url !== airbnbSpec.url || spec.origin !== airbnbSpec.origin
+          || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie' || spec.followRedirects) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-airbnb-persisted-request' });
+      }
+    }
+
     var mongoProfile = spec.schemaVersion === 3 && spec.mongodbProfile === true;
     var profileUrl = mongoProfile ? ownedContextDocument(tab, 'https://cloud.mongodb.com') : '';
     if (mongoProfile && (!profileUrl || spec.method !== 'GET' || spec.followRedirects
@@ -6346,6 +6368,11 @@
         headers: { Accept: documentHandler.documentRead.accept }
       };
     }
+    if (airbnbSpec) {
+      fetchSpec = Object.assign(airbnbSpec, {
+        schemaVersion: 3, airbnbRead: true, maxBytes: spec.maxBytes, timeoutMs: spec.timeoutMs
+      });
+    }
     try {
       results = await c.scripting.executeScript({
         target: { tabId: tabId },
@@ -6365,7 +6392,7 @@
       await _deleteSnapshotBestEffort(store, taskId);
       return {
         success: false,
-        error: documentHandler ? 'request-failed'
+        error: documentHandler || airbnbDecoder ? 'request-failed'
           : 'executeScript failed: ' + (execErr && execErr.message ? execErr.message : String(execErr)),
         failureKind: 'network'
       };
@@ -6446,6 +6473,17 @@
       var profile = atlasContext && atlasContext.currentUser({ data: r.json, text: r.text });
       return profile ? { success: true, data: profile }
         : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'mongodb-user-context-unavailable', fellBackToDom: true });
+    }
+
+    if (airbnbContract) {
+      if (r.redirected || r.ok !== true || !Number.isInteger(r.status) || r.status < 200 || r.status >= 300 || r.truncated) {
+        return contextReadFailure(r);
+      }
+      try {
+        return airbnbContract.decode({ success: true, status: r.status, data: r.json }, airbnbDecoder.args);
+      } catch (_err) {
+        return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-airbnb-response-envelope' });
+      }
     }
 
     if (spec.schemaVersion === 3 && spec.reviewedDecoder) {
