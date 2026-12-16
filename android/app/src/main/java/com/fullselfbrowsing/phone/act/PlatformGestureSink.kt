@@ -16,7 +16,7 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import com.fullselfbrowsing.phone.project.ScrollChoice
-import com.fullselfbrowsing.phone.safety.NoGoList
+import com.fullselfbrowsing.phone.safety.AppAccess
 
 class PlatformGestureSink(
     private val service: AccessibilityService,
@@ -398,13 +398,18 @@ class PlatformGestureSink(
             didPerform = false
             return
         }
-        val intent = Intent(Intent.ACTION_VIEW, parsed).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        service.startActivity(intent)
+        // The backstop: no app to open it, or one the owner set to Off or Ask, and nothing opens.
+        val handlers = UrlHandlers.of(service.packageManager, url)
+        if (handlers.isEmpty() || AppAccess.refusingHandler(handlers) != null) {
+            didPerform = false
+            return
+        }
+        service.startActivity(UrlHandlers.viewIntent(parsed))
         didPerform = true
     }
 
     override fun launch(packageName: String) {
-        if (surfaceProtected() || NoGoList.refuses(packageName)) {
+        if (surfaceProtected() || AppAccess.answerTarget(packageName) != null) {
             didPerform = false
             return
         }

@@ -3,7 +3,6 @@ package com.fullselfbrowsing.phone.bridge
 import com.fullselfbrowsing.phone.Diagnostics
 import com.fullselfbrowsing.phone.act.ResultWords
 import com.fullselfbrowsing.phone.indicator.IconActivity
-import com.fullselfbrowsing.phone.safety.NoGoList
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import okhttp3.OkHttpClient
@@ -195,9 +194,6 @@ class BridgeClient(
         if (!decision.success) {
             refused(decision.code)
             return HandleResult(success = false, errorCode = decision.code)
-        }
-        if (context.packageName != null && NoGoList.refuses(context.packageName)) {
-            return HandleResult(success = false, errorCode = "no_go")
         }
         return null
     }

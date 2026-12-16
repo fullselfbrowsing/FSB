@@ -21,6 +21,8 @@ import com.fullselfbrowsing.phone.act.ActionEnvironment
 import com.fullselfbrowsing.phone.act.ActionExecutor
 import com.fullselfbrowsing.phone.act.ActionResult
 import com.fullselfbrowsing.phone.act.AppCatalog
+import com.fullselfbrowsing.phone.act.Launchable
+import com.fullselfbrowsing.phone.act.UrlHandlers
 import com.fullselfbrowsing.phone.act.RecentApps
 import com.fullselfbrowsing.phone.act.GestureSink
 import com.fullselfbrowsing.phone.act.Perception
@@ -59,6 +61,7 @@ import com.fullselfbrowsing.phone.record.SessionRecording
 import com.fullselfbrowsing.phone.record.SessionRecorder
 import com.fullselfbrowsing.phone.record.StillWorker
 import com.fullselfbrowsing.phone.safety.AdvancedProtectionProbe
+import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AdvancedProtectionQueryFailed
 import com.fullselfbrowsing.phone.safety.ConfirmationGate
 import com.fullselfbrowsing.phone.safety.DataMark
@@ -66,7 +69,6 @@ import com.fullselfbrowsing.phone.safety.Effect
 import com.fullselfbrowsing.phone.safety.EffectClassifier
 import com.fullselfbrowsing.phone.safety.InjectionHook
 import com.fullselfbrowsing.phone.safety.HookResult
-import com.fullselfbrowsing.phone.safety.NoGoList
 import com.fullselfbrowsing.phone.safety.PauseLatch
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import com.fullselfbrowsing.phone.safety.TypedSecrets
@@ -274,6 +276,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             secrets = secrets,
             clock = RealSettle(),
             targetLookup = { ref -> liveTree.highlight(ref)?.let { (bounds, editable) -> OverlayBadge.Target(bounds, editable) } },
+            urlHandlers = { UrlHandlers.of(packageManager, it) },
         )
     }
 
@@ -292,6 +295,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         active = this
+        AppAccess.install(this)
         HandsetState.restore(this)
         HandsetState.paused.value = false
         if (!observationThread.isAlive) observationThread.start()
@@ -390,6 +394,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
         }
         catalog.refresh(packageManager, SystemClock.elapsedRealtime())
+        feedLaunchable()
         try {
             if (AdvancedProtectionProbe.enabled(this) == true) {
                 stopAgent("Advanced Protection is enabled.")
@@ -467,7 +472,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             val pkg = foregroundInfo().packageName
             badge.suppress(pkg == packageName || gateVisible || ConfirmationActivity.isShowing() || locked())
             if (PairScanActivity.awaitingCameraPermission && pkg.endsWith(".permissioncontroller")) return
-            if (NoGoList.refuses(pkg)) {
+            if (AppAccess.answer(pkg) == AppAccess.NO_GO) {
                 supervisor.selfDisabled = true
                 stopAgent("A blocked app came to the front.")
                 return
@@ -535,8 +540,9 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private fun projectSnapshot(): HandleResult {
         val info = settledForeground()
-        if (NoGoList.refuses(info.packageName)) {
-            return HandleResult(success = false, errorCode = "no_go")
+        AppAccess.answer(info.packageName)?.let { code ->
+            AppAccess.noteRefusal(info.packageName, "get_page_snapshot", code, "read")
+            return HandleResult(false, code)
         }
         val nodes = readWindows()
         screenRefusal(nodes)?.let { return HandleResult(false, it) }
@@ -651,9 +657,23 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun noteRecent(succeeded: Boolean) {
         if (!succeeded) return
         catalog.refreshIfOlder(packageManager, SystemClock.elapsedRealtime())
+        feedLaunchable()
         val pkg = foregroundInfo().packageName
         val launchable = catalog.list().map { it.packageName }
-        if (RecentApps.worthNoting(succeeded, pkg, packageName, launchable, NoGoList::refuses)) recentApps.note(pkg)
+        if (RecentApps.worthNoting(succeeded, pkg, packageName, launchable, AppAccess::hidden)) recentApps.note(pkg)
+    }
+
+    @Volatile private var fedCatalog: List<Launchable>? = null
+
+    /**
+     * Gives the access store the launcher apps its default covers, without the home app and the keyboards. The
+     * catalog keeps one list until it reads again, so the home and keyboard lookups run once per refresh.
+     */
+    private fun feedLaunchable() {
+        val list = catalog.list()
+        if (list === fedCatalog) return
+        AppAccess.install(this).setLaunchable(AppAccess.launchableFrom(this, list.map { it.packageName }))
+        fedCatalog = list
     }
 
     /**
@@ -682,7 +702,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (pauseLatch.paused) return RecordingTimeline.PAUSED
         val pkg = foregroundInfo().packageName
         return when {
-            NoGoList.refuses(pkg) -> RecordingTimeline.BLOCKED_APP
+            AppAccess.answer(pkg) != null -> RecordingTimeline.BLOCKED_APP
             pkg == packageName || gateVisible || deviceUiVisible() || capabilities.busy || approvedAction != null ||
                 ConfirmationActivity.isShowing() -> RecordingTimeline.FSB
             vault.containsFilledSecrets || liveTree.hasSecret() -> RecordingTimeline.SECRET
@@ -698,7 +718,7 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private fun recordingBlocked(foregroundPackage: String = foregroundInfo().packageName): Boolean =
         supervisor.selfDisabled || locked() || bridge.dropped || deviceUiVisible() ||
-            NoGoList.refuses(foregroundPackage)
+            AppAccess.hidden(foregroundPackage)
 
     private fun dispatchPerception(raw: String): HandleResult {
         val type = EnvelopeCodec.field(raw, "type")
@@ -733,7 +753,8 @@ class PhoneAccessibilityService : AccessibilityService() {
             )
         }
         catalog.refreshIfOlder(packageManager, SystemClock.elapsedRealtime())
-        val launchable = catalog.list().filter { it.packageName != packageName && !NoGoList.refuses(it.packageName) }
+        feedLaunchable()
+        val launchable = catalog.list().filter { it.packageName != packageName && !AppAccess.hidden(it.packageName) }
         val labels = launchable.associate { it.packageName to it.label }
         // Newest first, for open_tab. These are not windows, so they carry no tab id.
         val recent = recentApps.list().mapNotNull { pkg ->
@@ -757,6 +778,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         // Read once: the app that is checked against the blocked list is the app that is named.
         val foreground = foregroundInfo()
         if (recordingBlocked(foreground.packageName)) return HandleResult(false, "observation_unavailable")
+        // An Ask app in front is not named until the owner grants it.
+        val asked = AppAccess.answer(foreground.packageName) == AppAccess.APP_ASK
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
         return HandleResult(
             true,
@@ -764,8 +787,8 @@ class PhoneAccessibilityService : AccessibilityService() {
             Diagnostics.payload(
                 model = Build.MODEL.orEmpty(),
                 appVersion = version,
-                foregroundPackage = foreground.packageName,
-                foregroundLabel = secrets.redactVault(foreground.label),
+                foregroundPackage = foreground.packageName.takeUnless { asked }.orEmpty(),
+                foregroundLabel = secrets.redactVault(foreground.label).takeUnless { asked }.orEmpty(),
                 windowCount = appWindows().size,
             ),
         )
@@ -784,7 +807,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) return@mapNotNull null
                 val root = window.root ?: return@mapNotNull null
                 val pkg = try { root.packageName?.toString() } finally { root.recycle() }
-                if (pkg.isNullOrBlank() || pkg == packageName || NoGoList.refuses(pkg)) return@mapNotNull null
+                if (pkg.isNullOrBlank() || pkg == packageName || AppAccess.hidden(pkg)) return@mapNotNull null
                 AppWindow(window.id, pkg, window.isActive)
             }
         } finally {
@@ -799,7 +822,8 @@ class PhoneAccessibilityService : AccessibilityService() {
             ?: return HandleResult(false, "invalid_arguments")
         val pkg = foregroundInfo().packageName
         if (supervisor.selfDisabled) return HandleResult(false, "self_disabled")
-        if (locked() || bridge.dropped || NoGoList.refuses(pkg)) {
+        val answer = AppAccess.answer(pkg)
+        if (locked() || bridge.dropped || answer == AppAccess.NO_GO) {
             val reason = when {
                 locked() -> "The phone was locked."
                 bridge.dropped -> "The pairing connection was lost."
@@ -813,6 +837,10 @@ class PhoneAccessibilityService : AccessibilityService() {
         val requested = domain ?: pkg
         return when (type) {
             "mcp:trigger" -> {
+                if (answer != null) {
+                    AppAccess.noteRefusal(pkg, "trigger", answer, "read")
+                    return HandleResult(false, answer)
+                }
                 if (pauseLatch.paused) return HandleResult(false, "paused")
                 val nodes = readWindows()
                 screenRefusal(nodes)?.let { return HandleResult(false, it) }

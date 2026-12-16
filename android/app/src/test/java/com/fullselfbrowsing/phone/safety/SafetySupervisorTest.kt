@@ -173,6 +173,97 @@ class SafetySupervisorTest {
         }
         assertEquals(0, sink.count)
     }
+
+    // Quick task 261216-600: the owner's Off and Ask are plain refusals; only no_go stops the agent.
+    private val offAndAsk: (String) -> String? = { pkg ->
+        when (pkg) {
+            "com.example.off" -> AppAccess.APP_OFF
+            "com.example.ask" -> AppAccess.APP_ASK
+            "com.google.android.gm" -> AppAccess.NO_GO
+            else -> null
+        }
+    }
+
+    @Test
+    fun offAndAskAreRefusedWithoutStoppingTheAgent() {
+        val refusals = mutableListOf<List<String>>()
+        val supervisor = SafetySupervisor(access = offAndAsk, onRefusal = { pkg, tool, code, effect -> refusals += listOf(pkg, tool, code, effect) })
+        val sink = CountingSink()
+        for ((pkg, code) in listOf("com.example.off" to "app_off", "com.example.ask" to "app_ask")) {
+            val decision = supervisor.decide(PhoneAction(tool = "click", packageName = pkg), sink::tap)
+            assertEquals(code, decision.code)
+            assertFalse(decision.success)
+            assertFalse(supervisor.selfDisabled)
+        }
+        assertEquals(
+            listOf(
+                listOf("com.example.off", "click", "app_off", "ordinary"),
+                listOf("com.example.ask", "click", "app_ask", "ordinary"),
+            ),
+            refusals,
+        )
+        val read = supervisor.decide(PhoneAction(tool = "get_page_snapshot", packageName = "com.example.ask"))
+        assertEquals("app_ask", read.code)
+        assertEquals(listOf("com.example.ask", "get_page_snapshot", "app_ask", "read"), refusals.last())
+        assertEquals(0, sink.count)
+    }
+
+    @Test
+    fun theAgentCanLeaveAnOffOrAskAppButNotANoGoOne() {
+        val leave = listOf("open_tab", "navigate", "switch_tab", "close_tab", "back", "go_back")
+        val supervisor = SafetySupervisor(access = offAndAsk, onRefusal = { _, _, _, _ -> })
+        for (pkg in listOf("com.example.off", "com.example.ask")) {
+            for (tool in leave) {
+                val decision = supervisor.decide(PhoneAction(tool = tool, packageName = pkg))
+                assertTrue("$tool in $pkg: ${decision.code}", decision.success)
+            }
+            // With a ref the call touches the app, so it is refused.
+            assertFalse(supervisor.decide(PhoneAction(tool = "back", packageName = pkg, ref = "e1")).success)
+        }
+        assertFalse(supervisor.selfDisabled)
+        for (tool in leave) {
+            val decision = supervisor.decide(PhoneAction(tool = tool, packageName = "com.google.android.gm"))
+            assertEquals(tool, "no_go", decision.code)
+            assertTrue(supervisor.selfDisabled)
+            supervisor.selfDisabled = false
+        }
+    }
+
+    @Test
+    fun theStopCodesWinOverOffAndAsk() {
+        val supervisor = SafetySupervisor(access = offAndAsk, onRefusal = { _, _, _, _ -> })
+        for ((param, code) in listOf("locked" to "locked", "pairingLost" to "pairing_lost", "advancedProtection" to "advanced_protection")) {
+            for (pkg in listOf("com.example.off", "com.example.ask")) {
+                val decision = supervisor.decide(PhoneAction(tool = "click", packageName = pkg, params = mapOf(param to true)))
+                assertEquals(code, decision.code)
+                assertTrue(supervisor.selfDisabled)
+                supervisor.selfDisabled = false
+            }
+        }
+    }
+
+    @Test
+    fun anApprovedActionInAnOffAppIsRefusedAndItsApprovalCleared() {
+        val supervisor = SafetySupervisor(access = offAndAsk, onRefusal = { _, _, _, _ -> })
+        supervisor.gate.open("click", "com.example.off")
+        supervisor.gate.resolve(true)
+        val decision = supervisor.decide(PhoneAction(tool = "click", packageName = "com.example.off"))
+        assertEquals("app_off", decision.code)
+        assertFalse(supervisor.selfDisabled)
+        assertFalse(supervisor.gate.matches("click", "com.example.off", null))
+    }
+
+    @Test
+    fun aSwitchedNoGoAppFollowsItsModeAndTheLockedOnesNeverDo() {
+        val policy = AppAccess.Policy(
+            modes = mapOf("com.google.android.gm" to AppAccess.Mode.Auto, "com.android.permissioncontroller" to AppAccess.Mode.Auto),
+        )
+        val supervisor = SafetySupervisor(access = { AppAccess.refusal(it, policy) }, onRefusal = { _, _, _, _ -> })
+        assertTrue(supervisor.decide(PhoneAction(tool = "click", packageName = "com.google.android.gm")).success)
+        val locked = supervisor.decide(PhoneAction(tool = "click", packageName = "com.android.permissioncontroller"))
+        assertEquals("no_go", locked.code)
+        assertTrue(supervisor.selfDisabled)
+    }
 }
 
 class CountingSink {

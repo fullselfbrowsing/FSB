@@ -4,10 +4,10 @@ import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
 import com.fullselfbrowsing.phone.indicator.VisualCall
 import com.fullselfbrowsing.phone.project.RefTable
+import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.EffectClassifier
 import com.fullselfbrowsing.phone.safety.Effect
 import com.fullselfbrowsing.phone.safety.MaskNode
-import com.fullselfbrowsing.phone.safety.NoGoList
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import com.fullselfbrowsing.phone.safety.TypedSecrets
@@ -36,6 +36,8 @@ class ActionExecutor(
     private val clock: SettleClock = InstantSettle(),
     /** The node a ref names, for the overlay's highlight; calls without a ref get none, as in the extension. */
     private val targetLookup: (String) -> OverlayBadge.Target? = { null },
+    /** The packages that would open a web address (UrlHandlers.of on the phone); none in a JVM test. */
+    private val urlHandlers: (String) -> List<String> = { emptyList() },
 ) {
     val logSink = StringBuilder()
     private var watch = StuckWatch()
@@ -216,7 +218,10 @@ class ActionExecutor(
                 val tab = EnvelopeCodec.field(raw, "tabId")?.toIntOrNull()
                 val pkg = tab?.let(windowPackage)
                     ?: return ActionResult(false, "tab_unavailable", tool)
-                if (NoGoList.refuses(pkg)) return ActionResult(false, "no_go", tool)
+                AppAccess.answerTarget(pkg)?.let { code ->
+                    AppAccess.noteRefusal(pkg, tool, code, "ordinary")
+                    return ActionResult(false, code, tool)
+                }
                 acted(tool, status = tab.toString()) { sink.launch(pkg) }
             }
             "close_tab" -> acted(tool, status = "went home") { sink.home() }
@@ -265,10 +270,21 @@ class ActionExecutor(
         val url = EnvelopeCodec.field(raw, "url") ?: ""
         val http = url.startsWith("http://") || url.startsWith("https://")
         val packageName = if (http) null else url.removePrefix("app://").substringBefore("/").ifBlank { null }
-        if (packageName != null && NoGoList.refuses(packageName)) {
-            return ActionResult(success = false, errorCode = "no_go", tool = tool)
+        val effect = EffectClassifier.classify(url, tool)
+        if (packageName != null) {
+            AppAccess.answerTarget(packageName)?.let { code ->
+                AppAccess.noteRefusal(packageName, tool, code, effect.name.lowercase())
+                return ActionResult(success = false, errorCode = code, tool = tool)
+            }
         }
-        if (EffectClassifier.classify(url, tool) != Effect.Ordinary) {
+        // A web address is checked against the app that would open it, or every candidate when the system would ask.
+        if (http) {
+            AppAccess.refusingHandler(urlHandlers(url))?.let { (pkg, code) ->
+                AppAccess.noteRefusal(pkg, tool, code, effect.name.lowercase())
+                return ActionResult(success = false, errorCode = code, tool = tool)
+            }
+        }
+        if (effect != Effect.Ordinary) {
             supervisor.gate.open(tool, packageName)
             return ActionResult(success = false, errorCode = "confirmation_pending", tool = tool)
         }

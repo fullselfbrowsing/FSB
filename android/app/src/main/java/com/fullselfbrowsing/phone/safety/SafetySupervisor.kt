@@ -3,6 +3,10 @@ package com.fullselfbrowsing.phone.safety
 class SafetySupervisor(
     val gate: ConfirmationGate = ConfirmationGate(),
     val latch: PauseLatch = PauseLatch(),
+    /** The app's access answer: no_go, app_off, app_ask, or null for Auto. */
+    private val access: (String) -> String? = AppAccess::answer,
+    /** Every access refusal: package, tool, code and effect kind. An app_ask queues a request. */
+    private val onRefusal: (String, String, String, String) -> Unit = AppAccess::noteRefusal,
 ) {
     @Volatile var selfDisabled: Boolean = false
     @Volatile var onInjectionBlocked: (HookResult) -> Unit = {}
@@ -41,10 +45,18 @@ class SafetySupervisor(
                 selfDisabled = true
                 return Decision.refuse("pairing_lost")
             }
-            if (action.packageName != null && NoGoList.refuses(action.packageName)) {
+            val approvedPackage = action.packageName
+            val approvedCode = approvedPackage?.let(access)
+            if (approvedPackage != null && approvedCode == AppAccess.NO_GO) {
+                onRefusal(approvedPackage, action.tool, approvedCode, effectName(action))
                 gate.clearApproval()
                 selfDisabled = true
                 return Decision.refuse("no_go")
+            }
+            if (approvedPackage != null && approvedCode != null && !leaves(action)) {
+                gate.clearApproval()
+                onRefusal(approvedPackage, action.tool, approvedCode, effectName(action))
+                return Decision.refuse(approvedCode)
             }
             val approvedNode = action.node
             if (approvedNode != null && isFill(action.tool) && PasswordMask.matchesOtp(approvedNode)) {
@@ -56,7 +68,9 @@ class SafetySupervisor(
             return Decision.allow()
         }
         val packageName = action.packageName
-        if (packageName != null && NoGoList.refuses(packageName)) {
+        val code = packageName?.let(access)
+        if (packageName != null && code == AppAccess.NO_GO) {
+            onRefusal(packageName, action.tool, code, effectName(action))
             selfDisabled = true
             return Decision.refuse("no_go")
         }
@@ -71,6 +85,11 @@ class SafetySupervisor(
         if (action.params["pairingLost"] == true) {
             selfDisabled = true
             return Decision.refuse("pairing_lost")
+        }
+        // Off and Ask are plain refusals: checked after the stop codes, and they never stop the agent.
+        if (packageName != null && code != null && !leaves(action)) {
+            onRefusal(packageName, action.tool, code, effectName(action))
+            return Decision.refuse(code)
         }
         val node = action.node
         if (node != null && isFill(action.tool) && PasswordMask.matchesOtp(node)) {
@@ -99,6 +118,14 @@ class SafetySupervisor(
     private fun isFill(tool: String): Boolean = tool in FILLS
 
     private fun isMutating(tool: String): Boolean = tool !in READS
+
+    /** A tool that leaves the app in front without touching it. Its target is checked where it is opened. */
+    private fun leaves(action: PhoneAction): Boolean = action.tool in AppAccess.LEAVE_TOOLS && action.ref.isNullOrBlank()
+
+    /** Only the kind of effect, never the label it was read from. */
+    private fun effectName(action: PhoneAction): String =
+        if (!isMutating(action.tool)) "read"
+        else (action.effect ?: EffectClassifier.classify(action.nodeLabel, action.tool)).name.lowercase()
 
     companion object {
         val ABSENT_TOOLS = setOf(

@@ -9,7 +9,7 @@ import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.project.WindowFilter
 import com.fullselfbrowsing.phone.safety.DataMark
 import com.fullselfbrowsing.phone.record.SessionRecorder
-import com.fullselfbrowsing.phone.safety.NoGoList
+import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.PasswordMask
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
@@ -108,7 +108,7 @@ class Perception(
         if (!decision.success) {
             return PerceptionResult(success = false, errorCode = decision.code, text = "")
         }
-        if (secure || passwordVisible || NoGoList.refuses(packageName)) {
+        if (secure || passwordVisible || AppAccess.answer(packageName) != null) {
             return PerceptionResult(success = false, errorCode = "capture_refused", text = "")
         }
         val explicit = raw.contains("mcp:capture-screenshot") || raw.contains("capture_screenshot")
