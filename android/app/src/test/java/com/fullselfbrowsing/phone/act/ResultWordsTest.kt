@@ -68,6 +68,11 @@ class ResultWordsTest {
         assertTrue((off["recoveryHint"] as String).contains("open_tab"))
         assertFalse((ask["error"] as String).contains("stopped"))
         assertFalse((off["error"] as String).contains("stopped"))
+        // Review IN-05: after a Deny there is no request for a while, so the words never promise one, and the
+        // owner can still set the app to Auto under Rules.
+        assertFalse((ask["error"] as String).contains("The request is waiting"))
+        assertTrue((ask["error"] as String).contains("may be waiting"))
+        assertTrue((ask["recoveryHint"] as String).contains("set it to Auto"))
     }
 
     @Test
