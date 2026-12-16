@@ -96,6 +96,7 @@ There is no remote phone. The relay on the Fly app `fsb-server` was dropped on 2
 - One brand orange, four appearances only: flat, 135° gradient to `#ff8c42`, and the four washes at 8 / 12 / 24 / 40%. Decision 0018.
 - Status hues on product surfaces: success `#10b981`, warning `#d97706`, danger `#dc2626`, info `#0891b2`. Dark mode softens them to `#81c784`, `#e6b844`, `#e57373`, `#4dd0e1`. Decisions 0014 and 0015.
 - Radii 8 / 12 / 18 / 24 px, pill 999 px. Spacing on a 4 px grid. Motion 150 / 250 / 400 ms, eased. No bounce, spring, or scale-in. Honor reduced motion.
+- The agent overlay copies the extension's overlay motion 1:1, its pop, overshoot and scale-in included (owner, 2026-12-16). The no-bounce rule covers the app's own screens.
 - Body is the system sans. Technical text is the platform monospace (`Typeface.MONOSPACE`). Decision 0012 retired Space Mono. Do not bundle it.
 - Poppins 100 and 900 are the wordmark only. Vendor those two weights (OFL). Do not load Google Fonts at runtime. Do not add Font Awesome; the phone UI is not the showcase's icon set.
 - Cards are flat at rest, hairline border, no shadow until hover. Sentence case. No emoji.

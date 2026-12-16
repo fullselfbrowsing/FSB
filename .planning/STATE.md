@@ -5,9 +5,9 @@ milestone_name: Whole architecture
 current_phase: 10
 current_phase_name: One server
 status: verifying
-stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r; pairing scanner fixed for the Wi-Fi QR by quick task 261215-vs5 and paired on the owner's phone; overlay made to follow the extension's visual session by quick task 261215-wu5 and checked on the owner's phone; screenshots allowed on every app screen but the vault by quick task 261216-0bo, not yet checked on a phone
-last_updated: "2026-12-16T06:30:00.000Z"
-last_activity: 2026-12-16 -- Quick task 261216-0bo let the owner take screenshots of every app screen but the vault
+stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r; pairing scanner fixed for the Wi-Fi QR by quick task 261215-vs5 and paired on the owner's phone; overlay made to follow the extension's visual session by quick task 261215-wu5 and checked on the owner's phone; screenshots allowed on every app screen but the vault by quick task 261216-0bo, not yet checked on a phone; overlay motion copied 1:1 from the extension and the pill made draggable by quick task 261216-10h, not yet checked on a phone
+last_updated: "2026-12-16T07:45:00.000Z"
+last_activity: 2026-12-16 -- Quick task 261216-10h copied the extension's overlay motion 1:1 and made the pill draggable
 progress:
   total_phases: 10
   completed_phases: 9
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 Phase: 10 (One server) — VERIFYING
 Plan: 7 of 7
 Status: Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves. Phase 9 and Phase 10 were built at the same time in two workspaces and merged by quick task 261212-li5. The milestone stays open on the audit gaps.
-Last activity: 2026-12-16 - Completed quick task 261216-0kd: a phone on this computer attaches to the hub, so every agent reaches it (not yet checked on a phone)
+Last activity: 2026-12-16 - Completed quick task 261216-10h: the phone overlay's motion matches the extension 1:1, and the pill can be dragged to six positions (not yet checked on a phone)
 Progress: [█████████░] 90%
 
 **Current Phase:** 10
@@ -172,6 +172,7 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 | 261216-0bo | Allow regular screenshots inside the phone app, except the vault | 2026-12-16 | 9d6e103, 841aca5 | [261216-0bo-allow-regular-screenshots-inside-the-pho](./quick/261216-0bo-allow-regular-screenshots-inside-the-pho/) |
 | 261216-0kd | Make a phone on this Mac reachable from every agent: the phone listeners belong to the hub | 2026-12-16 | 9c9191b, 28a8391 | [261216-0kd-make-a-phone-on-this-mac-reachable-from-](./quick/261216-0kd-make-a-phone-on-this-mac-reachable-from-/) |
 | 261216-27v | Write a README drafted like FSB's main README | 2026-12-16 | 3fe49bb | [261216-27v-write-a-readme-in-the-style-of-fsb-s-mai](./quick/261216-27v-write-a-readme-in-the-style-of-fsb-s-mai/) |
+| 261216-10h | Match the phone overlay's motion 1:1 with the extension, and let the pill be dragged to six positions | 2026-12-16 | bdbdea3, 79afdbe | [261216-10h-match-the-phone-overlay-s-motion-1-1-wit](./quick/261216-10h-match-the-phone-overlay-s-motion-1-1-wit/) |
 
 ## Deferred Items
 
