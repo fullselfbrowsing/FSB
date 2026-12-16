@@ -129,6 +129,22 @@ class OverviewCopyTest {
     }
 
     @Test
+    fun aStoredBindingWithTimeLeftWhileFsbIsOffIsPairedNotUnpaired() {
+        // Review IN-01: the service reconnects with such a binding once FSB is on, as its own check allows.
+        assertEquals("Paired, but FSB is off in Accessibility. Turn it on to reconnect.", OverviewCopy.PAIRED_BUT_OFF)
+        assertTrue(OverviewCopy.pairedButOff(bound = false, serviceOn = false, expiresAt = now + day, hasSecret = true, now = now))
+        assertTrue(OverviewCopy.pairedButOff(bound = false, serviceOn = false, expiresAt = null, hasSecret = true, now = now))
+        // No secret, as after a Kill, which keeps the expiry; or a binding that has run out.
+        assertFalse(OverviewCopy.pairedButOff(bound = false, serviceOn = false, expiresAt = now + day, hasSecret = false, now = now))
+        assertFalse(OverviewCopy.pairedButOff(bound = false, serviceOn = false, expiresAt = now, hasSecret = true, now = now))
+        assertFalse(OverviewCopy.pairedButOff(bound = false, serviceOn = false, expiresAt = now - 1, hasSecret = true, now = now))
+        // Bound, or the service on and about to reconnect: not off.
+        assertFalse(OverviewCopy.pairedButOff(bound = true, serviceOn = false, expiresAt = now + day, hasSecret = true, now = now))
+        assertFalse(OverviewCopy.pairedButOff(bound = false, serviceOn = true, expiresAt = now + day, hasSecret = true, now = now))
+        assertFalse(OverviewCopy.pairedButOff(bound = true, serviceOn = true, expiresAt = now + day, hasSecret = true, now = now))
+    }
+
+    @Test
     fun theKillSwitchKeepsTheOwnersNameAndSaysWhatItDoes() {
         assertEquals("Kill Switch", OverviewCopy.KILL_SWITCH)
         assertEquals("Stops the agent, ends the pairing and turns FSB off in Accessibility. Volume down ×3 does the same.",

@@ -73,6 +73,12 @@ class ShellScreenTest {
         assertEquals("Reconnecting", overviewStatus(bound = true, reconnecting = true, paused = true))
         assertEquals("Paused", overviewStatus(bound = true, reconnecting = false, paused = true))
         assertEquals("Bound", overviewStatus(bound = true, reconnecting = false, paused = false))
+        // Review IN-01: a stored binding with time left while FSB is off in Accessibility.
+        for (reconnecting in listOf(false, true)) for (paused in listOf(false, true)) {
+            assertEquals("FSB off", overviewStatus(bound = false, reconnecting = reconnecting, paused = paused, pairedButOff = true))
+        }
+        // Bound wins: the flag only ever names an unbound phone.
+        assertEquals("Bound", overviewStatus(bound = true, reconnecting = false, paused = false, pairedButOff = true))
     }
 
     @Test
@@ -115,14 +121,16 @@ class ShellScreenTest {
             "val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null",
             "if (serviceOn) KillSwitchButton(stop)",
             "produceState(UsageMeter.current) { value = withContext(Dispatchers.IO) { UsageMeter.install(context) } }",
-            "Header(overviewStatus(bound, reconnecting, paused))",
+            "Header(overviewStatus(bound, reconnecting, paused, pairedButOff))",
+            "val pairedButOff = OverviewCopy.pairedButOff(bound, serviceOn, binding?.first, binding?.second == true, now)",
+            "Text(if (pairedButOff) OverviewCopy.PAIRED_BUT_OFF else OverviewCopy.NOT_PAIRED)",
             "OverviewCopy.SAVED_LOGINS",
             "\"Kept from the agent\" to blockedSummary",
             ".totals(range)",
             // A pairing started from the unpaired Overview reports back there (review WR-03).
             "val status = ConsentCopy.pairingStatus(pairingStatus, pairFailed)",
         )) assertTrue(expression, panel.contains(expression))
-        val unpaired = panel.substringAfter("Text(OverviewCopy.NOT_PAIRED)").substringBefore("\n        }\n")
+        val unpaired = panel.substringAfter("OverviewCopy.NOT_PAIRED)").substringBefore("\n        }\n")
         assertTrue(unpaired.contains("ConsentCopy.pairingStatus(pairingStatus, pairFailed)"))
         assertTrue(unpaired.contains("if (status.isNotBlank()) Text(status)"))
         assertFalse(panel.contains("remember { UsageMeter.install("))

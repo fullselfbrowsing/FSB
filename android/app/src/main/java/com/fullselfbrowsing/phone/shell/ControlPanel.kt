@@ -94,6 +94,17 @@ internal fun ControlPanel(scan: () -> Unit, vault: () -> Unit, stop: () -> Unit,
     val pairFailed by HandsetState.pairFailed.collectAsState()
     val unreachable by HandsetState.unreachable.collectAsState()
     val agent by HandsetState.agent.collectAsState()
+    // Collected, so the Kill Switch and the header follow the service while the panel is open (review WR-01).
+    val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null
+    // The secret is read only to learn whether one exists. It is never shown or logged. Read again on every
+    // pairing, a re-pair while bound included (review WR-05).
+    val bindingVersion by HandsetState.bindingVersion.collectAsState()
+    val binding by produceState<Pair<Long?, Boolean>?>(null, bound, bindingVersion) {
+        value = withContext(Dispatchers.IO) { TokenStore(context.filesDir).let { it.readExpiresAt() to (it.readSecret() != null) } }
+    }
+    val now = System.currentTimeMillis()
+    // A stored binding with time left while FSB is off in Accessibility is not "Not paired" (review IN-01).
+    val pairedButOff = OverviewCopy.pairedButOff(bound, serviceOn, binding?.first, binding?.second == true, now)
     val saved = appearance()
     var draft by remember(saved) { mutableStateOf(saved) }
     var watching by rememberSaveable { mutableStateOf<String?>(null) }
@@ -118,10 +129,11 @@ internal fun ControlPanel(scan: () -> Unit, vault: () -> Unit, stop: () -> Unit,
         Column(Modifier.safeDrawingPadding()) {
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Header(overviewStatus(bound, reconnecting, paused))
+                Header(overviewStatus(bound, reconnecting, paused, pairedButOff))
                 Hero("Control ", "panel")
                 when (tab) {
-                    "Overview" -> Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, pairingStatus, scan, vault, stop)
+                    "Overview" -> Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, pairingStatus,
+                        serviceOn, binding, pairedButOff, now, scan, vault, stop)
                     "Sessions" -> Sessions { watching = it }
                     "Rules" -> Rules()
                     else -> {
@@ -170,7 +182,8 @@ internal fun ControlPanel(scan: () -> Unit, vault: () -> Unit, stop: () -> Unit,
  */
 @Composable
 private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pairFailed: Boolean, unreachable: Boolean,
-    agent: String, pairingStatus: String, scan: () -> Unit, vault: () -> Unit, stop: () -> Unit) {
+    agent: String, pairingStatus: String, serviceOn: Boolean, binding: Pair<Long?, Boolean>?, pairedButOff: Boolean,
+    now: Long, scan: () -> Unit, vault: () -> Unit, stop: () -> Unit) {
     val context = LocalContext.current
     Panel {
         if (bound) {
@@ -186,7 +199,7 @@ private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pai
                 }
             }
         } else {
-            Text(OverviewCopy.NOT_PAIRED)
+            Text(if (pairedButOff) OverviewCopy.PAIRED_BUT_OFF else OverviewCopy.NOT_PAIRED)
             // What came of a pairing started here: sent, expired, waiting for Accessibility, or a failed Wi-Fi try.
             val status = ConsentCopy.pairingStatus(pairingStatus, pairFailed)
             if (status.isNotBlank()) Text(status)
@@ -201,18 +214,10 @@ private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pai
     }
     // The meter reads its prefs and prunes when it installs, so that happens off the main thread.
     val meter = produceState(UsageMeter.current) { value = withContext(Dispatchers.IO) { UsageMeter.install(context) } }.value
-    // The secret is read only to learn whether one exists. It is never shown or logged. Read again on every
-    // pairing, a re-pair while bound included (review WR-05).
-    val bindingVersion by HandsetState.bindingVersion.collectAsState()
-    val binding by produceState<Pair<Long?, Boolean>?>(null, bound, bindingVersion) {
-        value = withContext(Dispatchers.IO) { TokenStore(context.filesDir).let { it.readExpiresAt() to (it.readSecret() != null) } }
-    }
     if (meter == null) Text("Loading usage.", color = colors.onSurfaceVariant)
-    else AnalyticsCard(meter, range, binding)
+    else AnalyticsCard(meter, range, binding, now)
     if (bound) Secondary("Pair a new terminal", onClick = scan) else Primary("Scan pairing QR", onClick = scan)
     Secondary(OverviewCopy.SAVED_LOGINS, onClick = vault)
-    // Collected, so the button comes and goes with the service while the panel is open (review WR-01).
-    val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null
     if (serviceOn) KillSwitchButton(stop)
     Facts("Kept from the agent" to blockedSummary)
 }
@@ -223,7 +228,7 @@ private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pai
  * Screenshots breakdown. The footnote under it says how the numbers are estimated and priced.
  */
 @Composable
-private fun AnalyticsCard(meter: UsageMeter, range: UsageRange, binding: Pair<Long?, Boolean>?) {
+private fun AnalyticsCard(meter: UsageMeter, range: UsageRange, binding: Pair<Long?, Boolean>?, now: Long) {
     val changes by meter.version.collectAsState()
     val totals = remember(changes, range) { meter.totals(range) }
     // The in-app theme can differ from the system's, so dark is read from the theme's background.
@@ -241,7 +246,6 @@ private fun AnalyticsCard(meter: UsageMeter, range: UsageRange, binding: Pair<Lo
                 Metric("Requests", UsageMeter.formatTokens(totals.requests), Modifier.weight(1f))
                 Metric("Success rate", UsageMeter.formatRate(totals.ok, totals.requests), Modifier.weight(1f))
             }
-            val now = System.currentTimeMillis()
             val expiresAt = binding?.first
             val hasSecret = binding?.second == true
             Metric("Binding", OverviewCopy.bindingValue(expiresAt, hasSecret, now), Modifier.fillMaxWidth(),

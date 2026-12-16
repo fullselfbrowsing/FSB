@@ -22,6 +22,17 @@ internal object OverviewCopy {
 
     const val NOT_PAIRED = "Not paired. Scan the pairing QR your terminal prints to bind this phone."
 
+    /** A stored binding with time left while FSB is off in Accessibility (review IN-01). */
+    const val PAIRED_BUT_OFF = "Paired, but FSB is off in Accessibility. Turn it on to reconnect."
+
+    /**
+     * Whether the phone holds a binding the service would reconnect with, but FSB is off in Accessibility: not bound,
+     * no service, a secret, and an expiry still ahead. As the service's own reconnect check does, a binding with no
+     * expiry counts.
+     */
+    fun pairedButOff(bound: Boolean, serviceOn: Boolean, expiresAt: Long?, hasSecret: Boolean, now: Long): Boolean =
+        !bound && !serviceOn && hasSecret && (expiresAt == null || expiresAt > now)
+
     const val PAUSED = "The agent is paused. Resume when you’re ready for it to act again."
 
     const val BOUND = "Bound. The agent can drive other apps. A touch on the screen pauses it."

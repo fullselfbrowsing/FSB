@@ -22,9 +22,12 @@ internal fun shellScreen(stopped: Boolean, qrUnderReview: Boolean, bound: Boolea
 internal fun backReturns(qrUnderReview: Boolean, panelRequested: Boolean, bound: Boolean): Boolean =
     qrUnderReview || (panelRequested && !bound)
 
-/** The status in the control panel's header. A binding that is reconnecting is still bound. */
-internal fun overviewStatus(bound: Boolean, reconnecting: Boolean, paused: Boolean): String = when {
-    !bound -> "Not paired"
+/**
+ * The status in the control panel's header. A binding that is reconnecting is still bound. A stored binding with
+ * time left while FSB is off in Accessibility reads "FSB off", not "Not paired" (review IN-01).
+ */
+internal fun overviewStatus(bound: Boolean, reconnecting: Boolean, paused: Boolean, pairedButOff: Boolean = false): String = when {
+    !bound -> if (pairedButOff) "FSB off" else "Not paired"
     reconnecting -> "Reconnecting"
     paused -> "Paused"
     else -> "Bound"
