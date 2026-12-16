@@ -695,6 +695,30 @@ class BridgeClientTest {
         } finally {
             client.shutDown()
         }
+        assertTrue(client.schedulerStopped)
+    }
+
+    @Test fun aStopAfterUnbindStillStopsTheRetryAndPingThread() {
+        // Review A-IN-03: after an Unpair there is no socket, and a Kill or FSB turned off must not leave the
+        // fsb-phone thread running for the life of the process.
+        val sockets = RecordingSockets()
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-unbind-stop")), SafetySupervisor(), sockets)
+        assertTrue(client.schedulerStopped)
+        val socket = client.openAuth("device-1", "stored-secret")!!
+        sockets.at(0).events.onOpen(socket)
+        // The socket's ping runs on that thread.
+        assertFalse(client.schedulerStopped)
+        client.unbind()
+        assertFalse(client.schedulerStopped)
+        client.shutDown()
+        assertTrue(client.schedulerStopped)
+        // A stopped client dials nothing more, so nothing asks the stopped thread for a ping.
+        assertEquals(null, client.openPair("late-token"))
+        assertEquals(1, sockets.count())
+        // A client that never dialled never started the thread, and a stop leaves it so.
+        val idle = BridgeClient(TokenStore(Files.createTempDirectory("fsb-idle").toFile()), SafetySupervisor(), sockets)
+        idle.shutDown()
+        assertTrue(idle.schedulerStopped)
     }
 
     @Test fun aHeldRequestKnowsWhenItReachedThePhoneNotWhenItGotTheLock() {

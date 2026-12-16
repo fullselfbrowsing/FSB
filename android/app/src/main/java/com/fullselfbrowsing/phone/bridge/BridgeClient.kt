@@ -99,11 +99,15 @@ class BridgeClient(
     internal val reconnectScheduled: Boolean get() = reconnectTask?.isDone == false
     private var pingTask: ScheduledFuture<*>? = null
     val backoffMs = listOf(2_000L, 4_000L, 8_000L, 16_000L, 30_000L)
-    private val scheduler by lazy {
+    private val schedulerLazy = lazy {
         Executors.newSingleThreadScheduledExecutor { runnable ->
             Thread(runnable, "fsb-phone").apply { isDaemon = true }
         }
     }
+    private val scheduler by schedulerLazy
+
+    /** The retry and ping thread was never started, or has been stopped. */
+    internal val schedulerStopped: Boolean get() = !schedulerLazy.isInitialized() || scheduler.isShutdown
 
     fun noteAction(id: String) {
         lastActionId = id
@@ -262,6 +266,8 @@ class BridgeClient(
         pin: String?,
         pairingPurpose: String? = null,
     ): WebSocket? {
+        // A stopped client dials nothing: its retry and ping thread is gone.
+        if (terminated) return null
         if (pin != null && !PairingPayload.fingerprintAllowed(pin)) {
             // A Wi-Fi address with no fingerprint has nothing to prove the computer's identity.
             if (pairingPurpose != null && !terminated) onPairFailed()
@@ -474,8 +480,9 @@ class BridgeClient(
         socket?.let {
             socket = null
             it.cancel()
-            scheduler.shutdownNow()
         }
+        // Also with no socket, as after an Unpair: the thread would otherwise outlive the service (review A-IN-03).
+        if (schedulerLazy.isInitialized()) scheduler.shutdownNow()
     }
 
     companion object {
