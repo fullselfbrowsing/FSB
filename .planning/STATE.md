@@ -5,9 +5,9 @@ milestone_name: Whole architecture
 current_phase: 10
 current_phase_name: One server
 status: verifying
-stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk
-last_updated: "2026-12-16T03:57:31.000Z"
-last_activity: 2026-12-15 -- Quick task 261215-udk vendored the MCP server from upstream PR 212 (1.0.0)
+stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk; qrcode bundled for the Chrome helper by quick task 261215-uvm
+last_updated: "2026-12-16T04:13:56.000Z"
+last_activity: 2026-12-15 -- Quick task 261215-uvm bundled qrcode so the Chrome helper installs from this build
 progress:
   total_phases: 10
   completed_phases: 9
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 Phase: 10 (One server) — VERIFYING
 Plan: 7 of 7
 Status: Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves. Phase 9 and Phase 10 were built at the same time in two workspaces and merged by quick task 261212-li5. The milestone stays open on the audit gaps.
-Last activity: 2026-12-15 - Completed quick task 261215-udk: vendored the MCP server from upstream PR 212 (fsb-mcp-server 1.0.0 at 83b9b3ba), keeping the phone changes
+Last activity: 2026-12-15 - Completed quick task 261215-uvm: bundled qrcode in the vendored MCP server so the Chrome helper installs from this build
 Progress: [█████████░] 90%
 
 **Current Phase:** 10
@@ -121,6 +121,7 @@ Progress: [█████████░] 90%
 - [Phase 10]: After plan 10-07 the full run is: vendored suite 321 tests, 321 pass, 0 fail, 0 cancelled, 0 skipped; relay harness 34 of 34; the build, the boundary check and its self-test, check-forbidden, and scripts/check-lan-interop.mjs all exit 0. The Gradle counts from plan 10-06 stand because no file under android/app changed.
 - [Phase 10]: Plan 10-07: all seven plans of Phase 10 are executed and the phase is not marked complete. The code review and the phase verification are still to come, with phone-auth.ts, the start call in index.ts, and the known limits as their inputs.
 - [Quick 261215-udk]: At the owner's request on 2026-12-15, vendor/fsb follows the head of upstream PR 212, fsb-mcp-server 1.0.0 at 83b9b3bae898441ee134af7b9fc4cafd6fc0e512. The pull request is open, and its base is the 0.95.0 pin 1a9abc52. Pins are unchanged. Upstream files without phone edits are byte-equal to that head. Vendor again from main once PR 212 merges.
+- [Quick 261215-uvm]: Every dependency of the vendored server is bundled, as upstream's Chrome helper installer requires. qrcode, the phone work's one added dependency, joined bundleDependencies, and native-host/runtime-integrity.json is regenerated from the lock with upstream's rule. test/phone-packaging.test.ts holds the package to the contract; FSB_WRITE_RUNTIME_INTEGRITY=1 regenerates the file.
 
 ### Roadmap Evolution
 
@@ -154,6 +155,8 @@ For the Phase 10 code review and verification, after plan 10-07: OS-BASE and OS-
 
 Since quick task 261215-udk the vendored server is the head of an open upstream pull request (PR 212, 1.0.0), not a main commit. If the pull request changes before it merges, the vendored copy is behind it. Once it merges, vendor again from main so the owner's later diff is against a published version.
 
+A re-vendor brings back upstream's runtime-integrity.json and bundle list without qrcode, and the Chrome helper then refuses the build with invalid-source-package. test/phone-packaging.test.ts fails until qrcode is back in bundleDependencies (then npm install --package-lock-only) and FSB_WRITE_RUNTIME_INTEGRITY=1 regenerates the file (quick task 261215-uvm).
+
 ### Quick Tasks Completed
 
 | # | Description | Date | Commit | Directory |
@@ -162,6 +165,7 @@ Since quick task 261215-udk the vendored server is the head of an open upstream 
 | 261212-li5 | Merge Phase 10 (one server) into this branch; name the replay tools in a phone's refusal | 2026-12-12 | cbc9bbe, 5e4b307, 1f25ed8 | [261212-li5-merge-phase-10-one-server-into-this-bran](./quick/261212-li5-merge-phase-10-one-server-into-this-bran/) |
 | 261214-f7j | Keep the pairing binding, the pending pairing code and the vault entries out of backup and phone-to-phone transfer | 2026-12-14 | 852aea7 | [261214-f7j-keep-the-pairing-binding-the-pending-pai](./quick/261214-f7j-keep-the-pairing-binding-the-pending-pai/) |
 | 261215-udk | Vendor the MCP server from upstream PR 212 (fsb-mcp-server 1.0.0), keeping the phone changes | 2026-12-15 | 9fa0919, d5f3c19, 9c89295 | [261215-udk-vendor-the-mcp-server-from-upstream-pr-2](./quick/261215-udk-vendor-the-mcp-server-from-upstream-pr-2/) |
+| 261215-uvm | Bundle qrcode in the vendored MCP server so the Chrome helper installs from this build | 2026-12-15 | 9d40f35, 67a5bb2 | [261215-uvm-bundle-qrcode-in-the-vendored-mcp-server](./quick/261215-uvm-bundle-qrcode-in-the-vendored-mcp-server/) |
 
 ## Deferred Items
 
@@ -171,6 +175,6 @@ Since quick task 261215-udk the vendored server is the head of an open upstream 
 
 ## Session Continuity
 
-Last session: 2026-12-16T03:57:31.000Z
-Stopped at: Quick task 261215-udk vendored the MCP server from upstream PR 212 (1.0.0); Phase 10 verification human_needed
+Last session: 2026-12-16T04:13:56.000Z
+Stopped at: Quick task 261215-uvm bundled qrcode so the Chrome helper installs from this build; Phase 10 verification human_needed
 Resume file: None
