@@ -251,6 +251,8 @@ class VaultTabSourceTest {
         // The generation is read before the prompt, and the proof comes before the unlock.
         assertTrue(unlock.indexOf("val started = VaultLock.generation") in 0 until unlock.indexOf("tabKeyPrompt("))
         assertTrue(unlock.indexOf("VaultTabKey.proved(step.cipher)") in 0 until unlock.indexOf("unlockByBiometric("))
+        // A switch just turned off is read from the prefs before any prompt opens.
+        assertTrue(unlock.indexOf("VaultLock.biometricOn(context)") in 0 until unlock.indexOf("tabKeyPrompt("))
         // One prompt at a time, each after the gap the vault's operations keep, and only in its generation.
         val prompt = tab.substringAfter("private suspend fun tabKeyPrompt(").substringBefore("\n}\n")
         for (expression in listOf("withContext(VaultTabKey.thread)", "VaultTabKey.invalidated()", "awaitPromptGap(activity, since)",

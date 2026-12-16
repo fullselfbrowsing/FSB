@@ -424,6 +424,8 @@ private fun FingerprintUnlock(say: (String) -> Unit, reload: () -> Unit) {
         prompting = true
         scope.launch {
             try {
+                // The setting again, from the prefs: the owner may have turned it off before the status caught up.
+                if (!withContext(Dispatchers.IO) { VaultLock.biometricOn(context) }) return@launch
                 val step = tabKeyPrompt(activity, started, LockState.Locked, since, fresh = false,
                     title = VaultCopy.BIOMETRIC_UNLOCK_TITLE, detail = VaultCopy.CARD_TITLE, negative = VaultCopy.USE_PIN)
                 when (step) {
