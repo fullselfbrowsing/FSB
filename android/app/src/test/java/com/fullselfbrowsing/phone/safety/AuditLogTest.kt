@@ -197,6 +197,46 @@ class AuditLogTest {
     }
 
     @Test
+    fun aRecordNeverReadsTheFileOnTheCallersThread() {
+        // Review IN-02: the first record can come from the main thread. The file is read by the persist thread.
+        log().record("com.example.old", "click", "ordinary", "auto", "ok")
+        val queued = ArrayList<Runnable>()
+        val later = AuditLog(tmp.root, { queued += it }) { now }
+        now += 1
+        later.record("com.example.mail", "open_tab", "ordinary", "off", AppAccess.APP_OFF)
+        assertEquals(1, queued.size)
+        // What the file holds when the persist thread runs is what is read, so nothing was read before it.
+        file.writeText(
+            """[{"time":5,"package":"com.example.newer","tool":"click","effect":"ordinary","consent":"auto","outcome":"ok"}]""",
+        )
+        queued.toList().forEach { it.run() }
+        assertEquals(listOf("com.example.newer", "com.example.mail"), later.entries().map { it.pkg })
+        assertEquals(2, JSONArray(file.readText()).length())
+    }
+
+    @Test
+    fun warmingReadsTheFileOnThePersistThreadAndWritesNothing() {
+        log().record("com.example.old", "click", "ordinary", "auto", "ok")
+        val before = file.readText()
+        val queued = ArrayList<Runnable>()
+        val warmed = AuditLog(tmp.root, { queued += it }) { now }
+        warmed.warm()
+        file.writeText("[]")
+        queued.toList().forEach { it.run() }
+        assertTrue(warmed.entries().isEmpty())
+        assertEquals("[]", file.readText())
+        assertTrue(before.contains("com.example.old"))
+        // An early row and a clear before the file is read: the clear wins.
+        val queuedAgain = ArrayList<Runnable>()
+        val cleared = AuditLog(tmp.root, { queuedAgain += it }) { now }
+        cleared.record("com.example.mail", "click", "ordinary", "auto", "ok")
+        cleared.clear()
+        queuedAgain.toList().forEach { it.run() }
+        assertTrue(cleared.entries().isEmpty())
+        assertFalse(file.exists())
+    }
+
+    @Test
     fun theProcessLogIsOneInstance() {
         val first = AuditLog.install(tmp.root)
         assertTrue(first === AuditLog.install(tmp.newFolder("other")))

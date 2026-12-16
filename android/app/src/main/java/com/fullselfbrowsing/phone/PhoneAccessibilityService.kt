@@ -329,12 +329,14 @@ class PhoneAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         active = this
-        AppAccess.install(this)
-        AuditLog.install(filesDir)
+        AuditLog.install(filesDir).warm()
         HandsetState.restore(this)
         HandsetState.paused.value = false
         if (!observationThread.isAlive) observationThread.start()
         observationHandler = Handler(observationThread.looper)
+        // The access prefs load off the main thread. feedLaunchable below takes the same store, waiting only if the
+        // load is still running, so it is in place before any event or agent call is handled (review IN-02).
+        observationHandler.post { AppAccess.install(this) }
         runCatching {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_PACKAGE_ADDED)

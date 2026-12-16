@@ -38,6 +38,7 @@ import com.fullselfbrowsing.phone.bridge.TokenStore
 import com.fullselfbrowsing.phone.record.RecordedSessionSummary
 import com.fullselfbrowsing.phone.record.RecordingStats
 import com.fullselfbrowsing.phone.safety.AppAccess
+import com.fullselfbrowsing.phone.safety.AppAccessStore
 import com.fullselfbrowsing.phone.safety.AuditLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -223,7 +224,19 @@ private fun Sessions(watch: (String) -> Unit) {
 @Composable
 private fun Rules() {
     val context = LocalContext.current
-    val access = remember { AppAccess.install(context) }
+    // The access prefs load off the main thread, as the audit file does (review IN-02).
+    val loaded by produceState(AppAccess.current) { value = withContext(Dispatchers.IO) { AppAccess.install(context) } }
+    val access = loaded
+    if (access == null) {
+        Text("Loading rules.", color = colors.onSurfaceVariant)
+        return
+    }
+    RulesLoaded(access)
+}
+
+@Composable
+private fun RulesLoaded(access: AppAccessStore) {
+    val context = LocalContext.current
     val audit = remember { AuditLog.install(context.filesDir) }
     val scope = rememberCoroutineScope()
     // Modes and requests change from the service as well as here; the prefs listener brings them in.
@@ -243,7 +256,9 @@ private fun Rules() {
         }
     }
     val policy = remember(revision) { access.policy }
-    val pending = remember(revision, now) { access.pending() }
+    val pending by produceState(emptyList<AppAccess.Request>(), revision, now) {
+        value = withContext(Dispatchers.IO) { access.pending() }
+    }
     val rows by produceState<List<RulesCopy.AppRow>?>(null) {
         value = withContext(Dispatchers.IO) {
             runCatching {

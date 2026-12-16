@@ -64,8 +64,10 @@ class VaultActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The save rule reads the owner's app modes, even when the service is not running.
-        AppAccess.install(this)
+        // The save rule reads the owner's app modes, even when the service is not running. They load off the main
+        // thread; until they have, the save rule follows the fixed no-go list, which fails closed (review IN-02).
+        val app = applicationContext
+        Thread({ AppAccess.install(app) }, "fsb-access-load").start()
         // A password or card number is typed here, so this one screen stays out of every capture, the owner's too.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()

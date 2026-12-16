@@ -1,0 +1,38 @@
+package com.fullselfbrowsing.phone.shell
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** Review IN-02 of quick task 261216-600: the access prefs and the audit file are not read on the main thread. */
+class RulesLoadTest {
+    private val root = "android/app/src/main/java/com/fullselfbrowsing/phone"
+
+    @Test
+    fun theRulesTabLoadsTheStoreAndThePendingListOffTheMainThread() {
+        val panel = file("$root/shell/ControlPanel.kt")
+        assertTrue(panel.contains("produceState(AppAccess.current) { value = withContext(Dispatchers.IO) { AppAccess.install(context) } }"))
+        assertTrue(panel.contains("value = withContext(Dispatchers.IO) { access.pending() }"))
+        assertFalse(panel.contains("remember { AppAccess.install(context) }"))
+        assertFalse(panel.contains("remember(revision, now) { access.pending() }"))
+    }
+
+    @Test
+    fun theServiceAndTheVaultScreenLoadTheStoreOffTheMainThread() {
+        val service = file("$root/PhoneAccessibilityService.kt")
+        val connected = service.substringAfter("override fun onServiceConnected() {").substringBefore("\n    }\n")
+        assertTrue(connected.contains("AuditLog.install(filesDir).warm()"))
+        assertTrue(connected.contains("observationHandler.post { AppAccess.install(this) }"))
+        // The one call left on the main thread takes the store the post made, before any event is handled.
+        assertTrue(connected.indexOf("observationHandler.post { AppAccess.install(this) }") < connected.indexOf("feedLaunchable()"))
+        val vault = file("$root/shell/VaultActivity.kt")
+        assertTrue(vault.contains("Thread({ AppAccess.install(app) }, \"fsb-access-load\").start()"))
+        assertFalse(vault.contains("AppAccess.install(this)"))
+    }
+
+    private fun file(relative: String): String {
+        val repo = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
+        return File(repo, relative).readText()
+    }
+}

@@ -45,8 +45,10 @@ class AuditLog(
     /** Bumped on every kept row and on a clear, so a screen can read the log again. */
     val revision: StateFlow<Int> get() = changes
 
-    // Guarded by this. Null until first used; then oldest first.
+    // Guarded by this. Null until the file is read; then oldest first.
     private var ring: ArrayList<Entry>? = null
+    // Guarded by this. Rows kept before the file was read: a record never reads it on the caller's thread.
+    private val early = ArrayList<Entry>()
     private val lastWritten = HashMap<List<String>, Long>()
 
     /**
@@ -61,12 +63,39 @@ class AuditLog(
         lastWritten.entries.removeAll { (_, at) -> now < at || now - at >= REPEAT_MS }
         if (key in lastWritten) return
         lastWritten[key] = now
-        val rows = loaded()
+        changes.value += 1
+        val rows = ring
+        if (rows == null) {
+            // The first record can come from the main thread, so the file is read on the persist thread (review IN-02).
+            early.add(entry)
+            persist.execute { settle(write = true) }
+            return
+        }
         rows.add(entry)
         while (rows.size > MAX_ENTRIES) rows.removeAt(0)
-        changes.value += 1
         val copy = ArrayList(rows)
         persist.execute { write(copy) }
+    }
+
+    /** Reads the file on the persist thread, so no later record or read waits for it on its own (review IN-02). */
+    fun warm() = persist.execute { settle(write = false) }
+
+    /** On the persist thread: reads the file outside the lock if it is not read yet, adds the early rows, and writes. */
+    private fun settle(write: Boolean) {
+        val fresh = if (synchronized(this) { ring != null }) null else read()
+        val copy = synchronized(this) {
+            if (ring == null) ring = merged(fresh ?: ArrayList())
+            if (write) ArrayList(ring!!) else null
+        }
+        if (copy != null) write(copy)
+    }
+
+    /** Called with the lock held: the rows read from the file, then the early rows, at most [MAX_ENTRIES]. */
+    private fun merged(rows: ArrayList<Entry>): ArrayList<Entry> {
+        rows.addAll(early)
+        early.clear()
+        while (rows.size > MAX_ENTRIES) rows.removeAt(0)
+        return rows
     }
 
     /** Oldest first, at most [MAX_ENTRIES]. */
@@ -85,6 +114,7 @@ class AuditLog(
     @Synchronized
     fun clear() {
         ring = ArrayList()
+        early.clear()
         lastWritten.clear()
         changes.value += 1
         persist.execute {
@@ -93,8 +123,8 @@ class AuditLog(
         }
     }
 
-    /** Called with the lock held. */
-    private fun loaded(): ArrayList<Entry> = ring ?: read().also { ring = it }
+    /** Called with the lock held, by a reader such as the Rules tab, which reads off the main thread. */
+    private fun loaded(): ArrayList<Entry> = ring ?: merged(read()).also { ring = it }
 
     private fun read(): ArrayList<Entry> {
         val rows = ArrayList<Entry>()
