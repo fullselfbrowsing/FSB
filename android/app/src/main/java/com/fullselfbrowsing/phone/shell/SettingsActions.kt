@@ -45,14 +45,17 @@ internal object SettingsActions {
     }
 
     /**
-     * Delete all recordings, off the main thread: every saved session row and recording. Returns how many saved
-     * sessions were removed. A session being recorded right now goes on and is saved when it ends.
+     * Delete all recordings, off the main thread: every saved session row and recording. Returns the larger of the
+     * rows and the recordings removed, so a recording with no row still counts, or -1 when the journal could not be
+     * written. The rows go first, and a recording whose row the write could not remove stays with it. A session
+     * being recorded right now goes on and is saved when it ends.
      */
     fun deleteAllRecordings(context: Context): Int {
         PhoneAccessibilityService.active?.let { return it.deleteAllSessions() }
-        val removed = SessionJournal(File(context.filesDir, SessionJournal.FILE)).deleteAll()
-        RecordingStore(File(context.filesDir, RecordingStore.DIRECTORY)).deleteAll(emptySet())
-        return removed
+        val journal = SessionJournal(File(context.filesDir, SessionJournal.FILE))
+        val rows = journal.deleteAll()
+        val recordings = RecordingStore(File(context.filesDir, RecordingStore.DIRECTORY)).deleteAll(journal.ids())
+        return if (rows < 0) rows else maxOf(rows, recordings)
     }
 
     /** Clear app memory, off the main thread: only what memory keeps of each app, its file and the file's temporary copy. */

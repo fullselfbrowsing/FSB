@@ -91,13 +91,14 @@ internal class SessionJournal(
     }
 
     /**
-     * Removes every saved row and returns how many there were, or 0 when nothing was removed. The session in
-     * progress goes on and saves its row when it ends.
+     * Removes every saved row and returns how many there were: 0 when there were none, and -1 when the file could
+     * not be written, so every row stays. The session in progress goes on and saves its row when it ends.
      */
     @Synchronized
     fun deleteAll(): Int {
         val count = records.size
-        if (count == 0 || !persist(emptyList())) return 0
+        if (count == 0) return 0
+        if (!persist(emptyList())) return -1
         records = emptyList()
         return count
     }

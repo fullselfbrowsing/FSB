@@ -267,19 +267,33 @@ class SessionRecordingTest {
         store.writer(other)!!.save(RecordingTimeline(other, 0, 1, 1, 1f, emptyList(), emptyList()))
         val recording = recording(store)
         recording.act()
-        assertEquals(1, recording.deleteAll())
+        assertEquals(1, recording.deleteAll { emptySet() })
         assertEquals(listOf(id), root().list()!!.toList())
         // Finished and not written yet, it is still kept, and it is then written for playback.
         recording.finish("completed", true) { setOf(id) }
-        assertEquals(0, recording.deleteAll())
+        assertEquals(0, recording.deleteAll { emptySet() })
         assertTrue(File(root(), id).isDirectory)
         worker.runDelayed()
         val timeline = store.timeline(id)
         assertNotNull(timeline)
         assertEquals(1, timeline!!.actions.size)
         // Once written it is a saved recording like any other.
-        assertEquals(1, recording.deleteAll())
+        assertEquals(1, recording.deleteAll { emptySet() })
         assertFalse(root().list()!!.contains(id))
+    }
+
+    @Test fun deleteAllKeepsARecordingWhoseSessionStillHasARow() {
+        val store = store()
+        store.writer(other)!!.save(RecordingTimeline(other, 0, 1, 1, 1f, emptyList(), emptyList()))
+        store.writer(id)!!.save(RecordingTimeline(id, 0, 1, 1, 1f, emptyList(), emptyList()))
+        val recording = recording(store)
+        var reads = 0
+
+        // A row the journal could not remove, or one a session that ended meanwhile just wrote.
+        assertEquals(1, recording.deleteAll { reads++; setOf(other) })
+
+        assertEquals(1, reads)
+        assertEquals(listOf(other), root().list()!!.toList())
     }
 
     @Test fun anApprovedActionKeepsThePictureTakenWhenItWasFirstAskedFor() {

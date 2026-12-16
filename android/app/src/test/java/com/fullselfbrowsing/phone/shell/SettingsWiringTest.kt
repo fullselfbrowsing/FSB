@@ -136,8 +136,16 @@ class SettingsWiringTest {
     @Test
     fun theClearsTouchOnlyWhatTheyName() {
         val sessions = service.substringAfter("internal fun deleteAllSessions(): Int {").substringBefore("\n    }\n")
-        assertTrue(sessions.contains("recorder.journal?.deleteAll()"))
-        assertTrue(sessions.contains("stills.deleteAll()"))
+        // Review A-IN-08 and B-IN-02: the rows go first, a recording whose row stayed stays with it, and the count
+        // is the larger of rows and recordings, or the journal's -1 when it could not be written.
+        val rows = sessions.indexOf("val rows = journal?.deleteAll() ?: 0")
+        val recordings = sessions.indexOf("val recordings = stills.deleteAll { journal?.ids().orEmpty() }")
+        assertTrue(rows >= 0 && recordings > rows)
+        assertTrue(sessions.contains("return if (rows < 0) rows else maxOf(rows, recordings)"))
+        val offlineDelete = repoFile("$main/shell/SettingsActions.kt").readText()
+            .substringAfter("fun deleteAllRecordings(context: Context): Int {").substringBefore("\n    }\n")
+        assertTrue(offlineDelete.indexOf("journal.deleteAll()") in 0 until offlineDelete.indexOf(".deleteAll(journal.ids())"))
+        assertTrue(offlineDelete.contains("return if (rows < 0) rows else maxOf(rows, recordings)"))
         for (forbidden in listOf("memory.", "KillSwitch", "bridge.")) assertFalse(forbidden, sessions.contains(forbidden))
         val memory = service.substringAfter("internal fun clearMemory() {").substringBefore("\n    }\n")
         assertEquals("memory.clear()", memory.trim())

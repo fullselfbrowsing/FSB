@@ -59,6 +59,23 @@ class SessionJournalTest {
         assertEquals(setOf(open), SessionJournal(file).ids())
     }
 
+    @Test fun aDeleteAllThatCannotWriteKeepsEveryRowAndSaysSo() {
+        val file = File(tmp.root, SessionJournal.FILE)
+        val journal = SessionJournal(file) { 100L }
+        repeat(2) {
+            journal.record("com.android.settings", "click", Effect.Ordinary, null)
+            journal.finish("completed")
+        }
+        val ids = journal.ids()
+        // The temporary copy's name is taken by a directory, so the write fails.
+        File(tmp.root, "${SessionJournal.FILE}.new").mkdirs()
+
+        assertEquals(-1, journal.deleteAll())
+
+        assertEquals(ids, journal.ids())
+        assertEquals(ids, SessionJournal(file).ids())
+    }
+
     @Test fun deleteAllWithNoRowsWritesNothing() {
         val file = File(tmp.root, SessionJournal.FILE)
         assertEquals(0, SessionJournal(file).deleteAll())

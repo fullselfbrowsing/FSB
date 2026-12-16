@@ -167,6 +167,37 @@ class SettingsActionsTest {
     }
 
     @Test
+    fun recordingsWithNoRowStillCountAsDeleted() {
+        File(dir, SessionJournal.FILE).delete()
+        val more = UUID.randomUUID().toString()
+        File(dir, "${RecordingStore.DIRECTORY}/$more").mkdirs()
+        File(dir, "${RecordingStore.DIRECTORY}/$more/timeline.json").writeText("{}")
+
+        // Review B-IN-02: two recordings went, so the toast must not say there was nothing to delete.
+        assertEquals(2, SettingsActions.deleteAllRecordings(context))
+
+        assertEquals(emptyList<String>(), File(dir, RecordingStore.DIRECTORY).list()!!.toList())
+    }
+
+    @Test
+    fun aJournalThatCannotBeWrittenKeepsItsRowsAndTheirRecordings() {
+        val ids = SessionJournal(File(dir, SessionJournal.FILE)).ids()
+        val listed = ids.first()
+        File(dir, "${RecordingStore.DIRECTORY}/$listed").mkdirs()
+        File(dir, "${RecordingStore.DIRECTORY}/$listed/timeline.json").writeText("{}")
+        // The temporary copy's name is taken by a directory, so the journal's write fails.
+        File(dir, "${SessionJournal.FILE}.new").mkdirs()
+
+        // Review A-IN-08: the rows go first, and a failed write is said, not reported as "Nothing to delete".
+        assertEquals(-1, SettingsActions.deleteAllRecordings(context))
+
+        assertEquals(ids, SessionJournal(File(dir, SessionJournal.FILE)).ids())
+        assertTrue(File(dir, "${RecordingStore.DIRECTORY}/$listed/timeline.json").isFile)
+        // A recording no row points at goes all the same.
+        assertFalse(File(dir, recordingFile).exists())
+    }
+
+    @Test
     fun clearAppMemoryDeletesOnlyTheMemoryFileAndItsTemporaryCopy() {
         val before = files()
 

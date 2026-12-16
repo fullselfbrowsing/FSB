@@ -176,10 +176,13 @@ internal class SessionRecording(
 
     /**
      * Removes every saved recording and returns how many went. A recording still being made, or not yet written,
-     * is kept and goes on. It holds the same lock as a sweep, so a recording cannot start between choosing what to
-     * keep and deleting.
+     * is kept and goes on, and so is one whose session still has a row in [journalIds]. It holds the same lock as a
+     * sweep, so a recording cannot start between choosing what to keep and deleting. [journalIds] is read under that
+     * lock: a take leaves the unsaved set under it only after its row was written, so a session that ends meanwhile
+     * keeps its row and its recording together.
      */
-    fun deleteAll(): Int = synchronized(this) { store.deleteAll(unsaved.toSet()) }
+    fun deleteAll(journalIds: () -> Set<String>): Int =
+        synchronized(this) { store.deleteAll(unsaved.toSet() + journalIds()) }
 
     /**
      * The agent was stopped. No further picture is taken, and a recording that ends after this is written

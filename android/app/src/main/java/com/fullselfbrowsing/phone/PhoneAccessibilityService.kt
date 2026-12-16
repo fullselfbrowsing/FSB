@@ -1004,12 +1004,17 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Delete all recordings, from Settings, off the main thread: every saved session row and recording, with the
-     * row count. The session being recorded goes on. It never touches the pairing, the vault or app memory.
+     * Delete all recordings, from Settings, off the main thread: every saved session row and recording. Returns the
+     * larger of the rows and the recordings removed, so a recording with no row still counts, or -1 when the journal
+     * could not be written. The rows go first, and a recording whose row is still there stays with it: one the
+     * write could not remove, or a session that ended meanwhile. The session being recorded goes on. It never
+     * touches the pairing, the vault or app memory.
      */
     internal fun deleteAllSessions(): Int {
-        stills.deleteAll()
-        return recorder.journal?.deleteAll() ?: 0
+        val journal = recorder.journal
+        val rows = journal?.deleteAll() ?: 0
+        val recordings = stills.deleteAll { journal?.ids().orEmpty() }
+        return if (rows < 0) rows else maxOf(rows, recordings)
     }
 
     /**
