@@ -2538,3 +2538,117 @@ test('Priceline rows holding arrays or objects in projected fields fail closed i
     }
   }
 });
+
+test('packaged Carta reads keep the dashboard request, handler projection and rollback through the router', async () => {
+  const { cohortCases } = await cohortGuide;
+  const { compileReadCandidate, sampleReadArguments } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const origin = 'https://app.carta.com';
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const cases = cohortCases().filter(item => item.app === 'carta');
+    assert.deepEqual(cases.map(item => item.slug), ['carta.check_favourite', 'carta.get_company_profile',
+      'carta.get_inbox_count', 'carta.get_tasks', 'carta.list_accounts']);
+    for (const { slug, handler, options, payloads } of cases) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.handler.sideEffectClass, 'read');
+      assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe, slug);
+      assert.equal(entry.recipe.pagination, undefined, slug);
+      const samples = sampleReadArguments(handler.params, options);
+      for (const args of samples) {
+        for (const payload of payloads) {
+          const { migrated, request } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, payload, origin, { invoke });
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(request.method, 'GET');
+          assert.equal(request.credentials, 'include');
+          assert.equal(request.redirect, 'manual');
+          assert.equal(request.mode, 'same-origin');
+          assert.equal(request.body, undefined);
+          assert.deepEqual(request.headers, { accept: 'application/json', 'x-requested-with': 'XMLHttpRequest' });
+          assert.equal(new URL(request.url).search, '');
+          assert.doesNotMatch(JSON.stringify(migrated.data), /fixture-unreturned|fixture-favourite|userId|tax_id/);
+          if (slug === 'carta.get_tasks') assert.deepEqual(migrated.data.result.tasks, payload.tasks);
+        }
+      }
+      for (const error of [{ detail: 'Fixture not found.' }, { error: 'Fixture error' }, { errors: ['Fixture error'] },
+        { message: 'Fixture error' }]) {
+        const failed = await replayPair(entry.recipe, entry.legacyHandler.handler, samples[0], { ...payloads[0], ...error }, origin);
+        assert.equal(failed.legacy.success, false, slug);
+        assert.equal(failed.migrated.responseShapeMismatch, true, slug);
+        assert.equal(failed.migrated.data, undefined, slug);
+      }
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read');
+      assert.equal(consent.method, 'GET');
+    }
+
+    const profile = catalog.resolve('carta.get_company_profile', origin);
+    const largest = { corporation_id: Number.MAX_SAFE_INTEGER };
+    const valid = await replayPair(profile.recipe, profile.legacyHandler.handler, largest, {
+      legal_name: 'Fixture Labs, Inc.', date_of_incorporation: null, ceo: 'Fixture Person', ein: 'fixture-unreturned'
+    }, origin, { invoke });
+    assert.equal(new URL(valid.request.url).pathname, '/api/portfolio/v1/issuers/9007199254740991/profile/');
+    assert.deepEqual(valid.migrated.data, { profile: {
+      legal_name: 'Fixture Labs, Inc.', date_of_incorporation: null, address: '', ceo: 'Fixture Person', website: '', description: ''
+    } });
+    const options = { trustedProvenance: 'bundled', tabOrigin: origin };
+    for (const args of [{}, { corporation_id: 0 }, { corporation_id: 1.5 }, { corporation_id: '42/../7' },
+      { corporation_id: Number.MAX_SAFE_INTEGER + 2 }, { corporation_id: 42, portfolio_id: 7 }]) {
+      assert.equal(interpretRecipe(profile.recipe, args, options).success, false, JSON.stringify(args));
+    }
+    for (const [status, code, headers] of [[401, 'RECIPE_LOGGED_OUT', {}], [403, 'RECIPE_FORBIDDEN', {}],
+      [302, 'RECIPE_LOGGED_OUT', { Location: 'https://login.example.test/' }]]) {
+      const denied = await replayPair(profile.recipe, profile.legacyHandler.handler, { corporation_id: 42 }, {
+        legal_name: 'Fixture Labs, Inc.'
+      }, origin, { invoke, status, headers });
+      assert.equal(denied.legacy.success, false, String(status));
+      assert.equal(denied.migrated.success, false, String(status));
+      assert.equal(denied.migrated.code, code, String(status));
+      assert.equal(denied.migrated.data, undefined, String(status));
+    }
+
+    const accounts = catalog.resolve('carta.list_accounts', origin);
+    const bound = interpretRecipe(accounts.recipe, {}, options);
+    const original = { chrome: globalThis.chrome, fetch: globalThis.fetch };
+    let requests = 0;
+    let tabUrl;
+    globalThis.fetch = async () => { requests++; throw new Error('Unexpected request'); };
+    globalThis.chrome = {
+      tabs: { get: async id => ({ id, url: tabUrl }) },
+      scripting: { executeScript: async () => assert.fail('Unexpected page injection') }
+    };
+    try {
+      // The recipe origin is fixed; the selected tab must be on that exact origin.
+      for (const tabOrigin of ['https://carta.com', 'http://app.carta.com', 'https://fixture.app.carta.com',
+        'https://app.carta.com.example.test', 'https://example.test']) {
+        tabUrl = tabOrigin + '/investors/individual/1/portfolio/';
+        assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH', tabOrigin);
+        for (const claimed of [tabOrigin, origin]) {
+          const reply = await invoke('carta.get_company_profile', { corporation_id: 42 }, { origin: claimed, tabId: 7, url: tabUrl });
+          assert.equal(reply.code, 'RECIPE_ORIGIN_MISMATCH', tabOrigin);
+        }
+      }
+      assert.equal(requests, 0);
+    } finally {
+      for (const [name, value] of Object.entries(original)) {
+        if (value === undefined) delete globalThis[name];
+        else globalThis[name] = value;
+      }
+    }
+
+    migration.cohorts.find(cohort => cohort.id === 'carta-reads').enabled = false;
+    const rolledBack = catalog.resolve('carta.list_accounts', origin);
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.equal(rolledBack.handler, accounts.legacyHandler.handler);
+    assert.equal(catalog.resolve('carta.list_companies', origin).tier, 'T1a');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});

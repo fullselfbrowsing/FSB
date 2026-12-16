@@ -2861,6 +2861,136 @@
     },
     {
       "schemaVersion": 3,
+      "id": "carta.check_favourite",
+      "origin": "https://app.carta.com",
+      "endpoint": "/api/favourites/PORTFOLIO_COMPANIES/is-favourite/{{corporation_id}}/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "corporation_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Corporation ID from list_companies"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "corporation_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "{is_favourite: isFavourite == `true`}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && contains(keys(@), 'isFavourite')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "carta.get_company_profile",
+      "origin": "https://app.carta.com",
+      "endpoint": "/api/portfolio/v1/issuers/{{corporation_id}}/profile/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "corporation_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Corporation ID from list_companies"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "corporation_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "{profile: {legal_name: to_string(not_null(legal_name, '')), date_of_incorporation: (contains(keys(@), 'date_of_incorporation') && date_of_incorporation == `null` && `[null]` || [to_string(not_null(date_of_incorporation, ''))]) | [0], address: (contains(keys(@), 'address') && address == `null` && `[null]` || [to_string(not_null(address, ''))]) | [0], ceo: (contains(keys(@), 'ceo') && ceo == `null` && `[null]` || [to_string(not_null(ceo, ''))]) | [0], website: (contains(keys(@), 'website') && website == `null` && `[null]` || [to_string(not_null(website, ''))]) | [0], description: (contains(keys(@), 'description') && description == `null` && `[null]` || [to_string(not_null(description, ''))]) | [0]}}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "carta.get_inbox_count",
+      "origin": "https://app.carta.com",
+      "endpoint": "/communication-center/v2/count/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "{unread_count: (value == `true` && `1` || (to_number(value) >= `-1.7976931348623157e308` && to_number(value) <= `1.7976931348623157e308` && to_number(value)) || `0`)}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && contains(keys(@), 'value')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "carta.get_tasks",
+      "origin": "https://app.carta.com",
+      "endpoint": "/api/tasks/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "{result: {count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`), tasks: tasks}}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && type(tasks) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "carta.list_accounts",
+      "origin": "https://app.carta.com",
+      "endpoint": "/api/fe-platform/account-switcher/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "{accounts: map(&(not_null(@, `{}`) | {name: to_string(not_null(name, '')), id: to_string(not_null(id, '')), account_type: to_string(not_null(accountType, '')), is_favorite: isFavorite == `true`}), accounts)}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && type(accounts) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
       "id": "circleci.get_context",
       "origin": "https://app.circleci.com",
       "endpoint": "/api/v2/context/{{context_id}}",
@@ -129129,6 +129259,17 @@
           "priceline.search_airports",
           "priceline.search_locations",
           "priceline.search_points_of_interest"
+        ]
+      },
+      {
+        "id": "carta-reads",
+        "enabled": true,
+        "operations": [
+          "carta.check_favourite",
+          "carta.get_company_profile",
+          "carta.get_inbox_count",
+          "carta.get_tasks",
+          "carta.list_accounts"
         ]
       }
     ]

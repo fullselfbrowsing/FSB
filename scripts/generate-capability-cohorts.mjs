@@ -296,6 +296,13 @@ function wikiList(key) {
   };
 }
 
+// Carta's Django API reports a failure with a REST framework `detail` message.
+const cartaObject = envelope + " && type(detail) != 'string'";
+// Carta profile fields keep an explicit null and read a missing value as ''.
+const cartaNullableText = field => "(contains(keys(@), '" + field + "') && " + field + ' == `null` && `[null]` || ['
+  + textField(field) + ']) | [0]';
+const cartaError = { detail: 'Fixture not found.' };
+
 const groups = {
   bsky: {
     get_author_feed: arrayField(bskyObject, 'feed'),
@@ -366,6 +373,52 @@ const groups = {
     list_variable_sets: terraformList,
     list_workspace_variables: terraformList,
     list_workspaces: terraformList
+  },
+  carta: {
+    check_favourite: {
+      responseShape: cartaObject + " && contains(keys(@), 'isFavourite')",
+      extract: '{is_favourite: ' + booleanField('isFavourite') + '}',
+      payloads: [{ favouriteId: 'fixture-favourite', isFavourite: true, userId: 7 }, { isFavourite: false }, { isFavourite: null }],
+      invalidPayload: cartaError
+    },
+    get_company_profile: {
+      responseShape: cartaObject,
+      extract: '{profile: ' + fieldMap({
+        legal_name: textField, date_of_incorporation: cartaNullableText, address: cartaNullableText,
+        ceo: cartaNullableText, website: cartaNullableText, description: cartaNullableText
+      }) + '}',
+      payloads: [
+        { legal_name: 'Fixture Labs, Inc.', date_of_incorporation: '2020-01-02', address: '100 Fixture St, Example City',
+          ceo: 'Fixture Person', website: 'https://example.test', description: 'Fixture company', tax_id: 'fixture-unreturned' },
+        { legal_name: null, date_of_incorporation: null, address: null, ceo: null, website: null, description: null },
+        {}
+      ],
+      invalidPayload: cartaError
+    },
+    get_inbox_count: {
+      responseShape: cartaObject + " && contains(keys(@), 'value')",
+      extract: '{unread_count: ' + numberField('value') + '}',
+      payloads: [{ value: 3 }, { value: '4' }, { value: 0 }, { value: null }],
+      invalidPayload: cartaError
+    },
+    get_tasks: {
+      responseShape: arrayField(cartaObject, 'tasks').predicate,
+      extract: '{result: {count: ' + numberField('count') + ', tasks: tasks}}',
+      payloads: [{ count: 3, tasks: [{ id: 'fixture-task', type: 'sign_document', title: 'Fixture task' }, {}] },
+        { count: '1', tasks: [{ id: 'fixture-task-2' }] }, { tasks: [] }],
+      invalidPayload: cartaError
+    },
+    list_accounts: {
+      responseShape: arrayField(cartaObject, 'accounts').predicate,
+      extract: '{accounts: ' + mapRows('accounts', {
+        name: textField, id: textField, account_type: [textField, 'accountType'], is_favorite: [booleanField, 'isFavorite']
+      }) + '}',
+      payloads: [{ accounts: [
+        { name: 'Fixture portfolio', id: 123, accountType: 'individual_portfolio', isFavorite: true, url: '/fixture-unreturned' },
+        { name: 'Fixture company', id: 'fixture-org', accountType: 'organization', isFavorite: 'true' }, {}, null
+      ] }, { accounts: [] }],
+      invalidPayload: cartaError
+    }
   },
   claude: {
     list_organizations: {

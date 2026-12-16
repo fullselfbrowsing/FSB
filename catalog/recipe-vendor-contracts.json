@@ -339,6 +339,11 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/priceline.js",
       "note": "Priceline publishes no API for these site autosuggest routes. The same-origin GET paths, the fixed /0/9/0/0 flight autocomplete suffix, the query names and the searchItems envelope match pinned OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9 (vendor/opentabs-snapshot/plugins/priceline/src/priceline-api.ts and src/tools/) and are replayed against the existing handler with synthetic data. The handler defines the projection, sends both city keys when both are given, and rejects a response without a searchItems array. Browser validation is deferred."
+    },
+    "carta-dashboard": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/carta.js",
+      "note": "Carta publishes no contract for these app.carta.com dashboard routes. Pinned OpenTabs 4b17021637d2 (vendor/opentabs-snapshot/plugins/carta/src/carta-api.ts and src/tools/) issues the same session-cookie GETs without a CSRF header, on fixed paths with an integer corporation_id segment, and returns the fields the handler projects. The handler adds the Accept and X-Requested-With headers. The public Carta API Platform uses OAuth 2.0 app tokens and its own reference, and does not describe these browser routes (https://docs.carta.com/api-platform/guides/guides/authorization/). Browser validation is deferred."
     }
   },
   "contracts": {
@@ -1559,6 +1564,41 @@
         "term"
       ],
       "publicAppView": true
+    },
+    "carta.check_favourite": {
+      "origin": "https://app.carta.com",
+      "method": "GET",
+      "endpoint": "/api/favourites/PORTFOLIO_COMPANIES/is-favourite/{{corporation_id}}/",
+      "source": "carta-dashboard",
+      "queryKeys": []
+    },
+    "carta.get_company_profile": {
+      "origin": "https://app.carta.com",
+      "method": "GET",
+      "endpoint": "/api/portfolio/v1/issuers/{{corporation_id}}/profile/",
+      "source": "carta-dashboard",
+      "queryKeys": []
+    },
+    "carta.get_inbox_count": {
+      "origin": "https://app.carta.com",
+      "method": "GET",
+      "endpoint": "/communication-center/v2/count/",
+      "source": "carta-dashboard",
+      "queryKeys": []
+    },
+    "carta.get_tasks": {
+      "origin": "https://app.carta.com",
+      "method": "GET",
+      "endpoint": "/api/tasks/",
+      "source": "carta-dashboard",
+      "queryKeys": []
+    },
+    "carta.list_accounts": {
+      "origin": "https://app.carta.com",
+      "method": "GET",
+      "endpoint": "/api/fe-platform/account-switcher/",
+      "source": "carta-dashboard",
+      "queryKeys": []
     },
     "circleci.get_context": {
       "origin": "https://app.circleci.com",

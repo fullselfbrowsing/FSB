@@ -1022,6 +1022,17 @@
         "priceline.search_locations",
         "priceline.search_points_of_interest"
       ]
+    },
+    {
+      "id": "carta-reads",
+      "enabled": true,
+      "operations": [
+        "carta.check_favourite",
+        "carta.get_company_profile",
+        "carta.get_inbox_count",
+        "carta.get_tasks",
+        "carta.list_accounts"
+      ]
     }
   ]
 }

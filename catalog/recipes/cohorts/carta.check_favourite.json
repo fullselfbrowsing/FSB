@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "carta.check_favourite",
+  "origin": "https://app.carta.com",
+  "endpoint": "/api/favourites/PORTFOLIO_COMPANIES/is-favourite/{{corporation_id}}/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "corporation_id": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Corporation ID from list_companies"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "corporation_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "{is_favourite: isFavourite == `true`}",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && contains(keys(@), 'isFavourite')"
+}
