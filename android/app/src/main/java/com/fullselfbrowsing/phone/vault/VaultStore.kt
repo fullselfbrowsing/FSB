@@ -192,22 +192,34 @@ internal object VaultStore {
         }
     }
 
+    /** What a save of "Groups agents can use" came to. */
+    enum class DeniedSave { Saved, TooMany, Failed }
+
     /**
-     * Stores the groups agents may not use ("Groups agents can use"), on the vault thread; done runs on main. Only
-     * 32-hex group ids are kept. More than MAX_DENIED is refused with nothing written, and the tab says FSB's
-     * tooManyGroupsOff.
+     * Applies the owner's changed ticks to the stored groups agents may not use ("Groups agents can use"), on the
+     * vault thread, as FSB's setAgentGroups does; done runs on main. Groups not named keep their stored setting, so
+     * a denied group the screen's index did not show stays denied. Only 32-hex group ids count. More than MAX_DENIED
+     * is refused with nothing written (TooMany, FSB's tooManyGroupsOff).
      */
-    fun setDenied(context: Context, ids: Set<String>, done: (Boolean) -> Unit) {
+    fun setDenied(context: Context, choices: List<GroupChoice>, done: (DeniedSave) -> Unit) {
         val app = context.applicationContext
         executor.execute {
-            val kept = ids.filter(GROUP_ID::matches).sorted()
-            val saved = if (kept.size > MAX_DENIED) false else try {
-                prefs(app).edit().putString(VaultIndex.DENIED, JSONArray(kept).toString()).commit()
-            } catch (_: Exception) {
-                false
-            }
+            val saved = applyDenied(prefs(app), choices)
             main.post { done(saved) }
         }
+    }
+
+    /** setDenied's work against the stored set, read and written here on the vault thread. */
+    internal fun applyDenied(prefs: SharedPreferences, choices: List<GroupChoice>): DeniedSave = try {
+        val stored = deniedOf(prefs.getString(VaultIndex.DENIED, null))
+        val next = GroupTicks.withChoices(stored, choices.filter { GROUP_ID.matches(it.id) }, MAX_DENIED)
+        when {
+            next == null -> DeniedSave.TooMany
+            prefs.edit().putString(VaultIndex.DENIED, JSONArray(next.sorted()).toString()).commit() -> DeniedSave.Saved
+            else -> DeniedSave.Failed
+        }
+    } catch (_: Exception) {
+        DeniedSave.Failed
     }
 
     /** Stores the owner's two agent switches, on the vault thread; done runs on main. */

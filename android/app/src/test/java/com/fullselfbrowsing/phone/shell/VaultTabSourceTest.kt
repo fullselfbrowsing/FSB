@@ -119,10 +119,19 @@ class VaultTabSourceTest {
     @Test fun theDeniedGroupsAreStoredOnTheVaultThreadWithinTheirCap() {
         val store = source("vault/VaultStore.kt")
         val set = store.substringAfter("fun setDenied(").substringBefore("\n    }\n")
-        for (expression in listOf("executor.execute", "GROUP_ID::matches", "MAX_DENIED", "VaultIndex.DENIED", ".commit()",
-            "main.post { done(saved) }")) {
+        for (expression in listOf("executor.execute", "applyDenied(prefs(app), choices)", "main.post { done(saved) }")) {
             assertTrue(expression, set.contains(expression))
         }
+        // The behaviour itself, against MemoryPrefs, is VaultDeniedSaveTest's.
+        val apply = store.substringAfter("internal fun applyDenied(").substringBefore("\n    }\n")
+        assertTrue(apply.indexOf("prefs.getString(VaultIndex.DENIED, null)") in 0 until apply.indexOf(".commit()"))
+        assertTrue(apply.contains("GroupTicks.withChoices(stored, choices.filter { GROUP_ID.matches(it.id) }, MAX_DENIED)"))
+        // The screen sends only the changed ticks, never a whole set built from its own index.
+        val cards = source("shell/VaultCards.kt")
+        assertTrue(cards.contains("VaultStore.setDenied(context, GroupTicks.choices(groups, on, wasOn))"))
+        assertTrue(cards.contains("val wasOn = remember(groups, denied) { GroupTicks.ticksOf(groups, denied) }"))
+        assertTrue(cards.contains("VaultStore.DeniedSave.TooMany -> error = VaultCopy.TOO_MANY_GROUPS_OFF"))
+        assertFalse(cards.contains("GroupTicks.deniedFrom("))
     }
 
     @Test fun showDisplaysOneValueForTenSecondsAndDropsItOnLeaveOrLock() {
@@ -139,10 +148,8 @@ class VaultTabSourceTest {
             "ops.afterPromptCloses",
             "EntryIcon(icon, title)",
             "GroupTicks.reachableAll(",
-            "GroupTicks.deniedFrom(",
             "GroupTicks.ticksOf(",
             "VaultStore.setDenied(",
-            "VaultStore.MAX_DENIED",
             "VaultModel.inDeniedGroup(entry.groupIds, denied)",
         )) assertTrue(expression, cards.contains(expression))
         // Reads only: Show and Edit's first prompt never write the file.

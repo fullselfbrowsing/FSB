@@ -9,6 +9,9 @@ package com.fullselfbrowsing.phone.vault
  * the entries in no group and covers only those, so unticking the root disables nothing below it. That is how
  * VaultModel.inDeniedGroup already treats a denied root, and how FSB's agents see it.
  */
+/** One group's setting for agents, FSB's { id, agents }: agents false turns it off. */
+internal data class GroupChoice(val id: String, val agents: Boolean)
+
 internal object GroupTicks {
     private fun open(on: Map<String, Boolean>, id: String): Boolean = on[id] != false
 
@@ -54,9 +57,27 @@ internal object GroupTicks {
         return if (id == root) open(on, id) else open(on, id) && reachable(groups, on, id)
     }
 
-    /** The unticked groups: the denied set to store. */
+    /** The unticked groups. The import's choices start from it; Groups agents can use stores choices instead. */
     fun deniedFrom(groups: List<IndexGroup>, on: Map<String, Boolean>): Set<String> =
         groups.filterNot { open(on, it.id) }.mapTo(LinkedHashSet()) { it.id }
+
+    /**
+     * FSB's groupPicker choices(): each group that is off now, and each that was off when the screen opened
+     * ([wasOn]) and is on again. A group the owner did not change and that was on is not named, so the stored set
+     * keeps whatever it holds for it, a group this screen never showed included.
+     */
+    fun choices(groups: List<IndexGroup>, on: Map<String, Boolean>, wasOn: Map<String, Boolean>): List<GroupChoice> =
+        groups.filter { !open(on, it.id) || !open(wasOn, it.id) }.map { GroupChoice(it.id, open(on, it.id)) }
+
+    /**
+     * FSB's withChoices: [denied] with each choice applied, an on removed and an off added. Null past [max], FSB's
+     * "Too many groups are turned off", since dropping an id would open a group the owner turned off.
+     */
+    fun withChoices(denied: Set<String>, choices: List<GroupChoice>, max: Int): Set<String>? {
+        val next = LinkedHashSet(denied)
+        for (choice in choices) if (choice.agents) next.remove(choice.id) else next.add(choice.id)
+        return if (next.size > max) null else next
+    }
 
     /** The ticks a stored denied set gives: every group ticked but the denied ones. */
     fun ticksOf(groups: List<IndexGroup>, denied: Set<String>): Map<String, Boolean> =

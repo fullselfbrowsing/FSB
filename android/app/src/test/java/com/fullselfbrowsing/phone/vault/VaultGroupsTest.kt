@@ -71,6 +71,24 @@ class VaultGroupsTest {
         assertEquals(groups.size, ticks.size)
     }
 
+    @Test fun choicesNameOnlyWhatIsOffAndWhatWasOffAndIsOnAgain() {
+        val wasOn = GroupTicks.ticksOf(groups, setOf(home))
+        // Work turned off, Home turned back on; Mail and Deep untouched and on, so not named.
+        val on = wasOn + mapOf(work to false, home to true)
+        assertEquals(listOf(GroupChoice(work, false), GroupChoice(home, true)), GroupTicks.choices(groups, on, wasOn))
+        // Nothing changed: only what is off is named, which the stored set already holds.
+        assertEquals(listOf(GroupChoice(home, false)), GroupTicks.choices(groups, wasOn, wasOn))
+    }
+
+    @Test fun withChoicesKeepsEveryGroupItIsNotToldAbout() {
+        val unseen = "e".repeat(32)
+        val stored = setOf(unseen, home)
+        assertEquals(setOf(unseen, work), GroupTicks.withChoices(stored, listOf(GroupChoice(work, false), GroupChoice(home, true)), 10))
+        // Past the cap: refused whole, since dropping an id would open a group the owner turned off.
+        assertEquals(null, GroupTicks.withChoices(stored, listOf(GroupChoice(work, false)), 2))
+        assertEquals(setOf(unseen, home, work), GroupTicks.withChoices(stored, listOf(GroupChoice(work, false)), 3))
+    }
+
     @Test fun reachableAllAgreesWithReachableForEveryTickSet() {
         val sets = listOf(emptyMap(), mapOf(root to false), mapOf(work to false), mapOf(mail to false),
             mapOf(work to false, home to false), mapOf(root to false, mail to false))

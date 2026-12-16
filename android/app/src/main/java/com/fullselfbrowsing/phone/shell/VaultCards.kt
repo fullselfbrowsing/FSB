@@ -327,7 +327,9 @@ internal fun GroupsScreen(
     onDone: () -> Unit,
 ) {
     val context = LocalContext.current
-    var on by remember(groups, denied) { mutableStateOf(GroupTicks.ticksOf(groups, denied)) }
+    // The ticks as the screen opened, so Save names only what the owner changed (FSB's choices()).
+    val wasOn = remember(groups, denied) { GroupTicks.ticksOf(groups, denied) }
+    var on by remember(groups, denied) { mutableStateOf(wasOn) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var rows by remember { mutableIntStateOf(LIST_ROWS) }
@@ -377,20 +379,19 @@ internal fun GroupsScreen(
             Secondary(VaultCopy.CANCEL, Modifier.weight(1f)) { if (!saving) onDone() }
             Box(Modifier.weight(1f)) {
                 Primary(VaultCopy.SAVE, enabled = !saving) {
-                    val next = GroupTicks.deniedFrom(groups, on)
-                    if (next.size > VaultStore.MAX_DENIED) {
-                        error = VaultCopy.TOO_MANY_GROUPS_OFF
-                        return@Primary
-                    }
                     error = ""
                     saving = true
-                    VaultStore.setDenied(context, next) { saved ->
+                    // Only the changed ticks, applied to the stored set on the vault thread: a denied group missing
+                    // from this screen's index, or one denied since it loaded, keeps its setting.
+                    VaultStore.setDenied(context, GroupTicks.choices(groups, on, wasOn)) { saved ->
                         saving = false
-                        if (saved) {
-                            say(VaultCopy.GROUPS_SAVED)
-                            onDone()
-                        } else {
-                            error = VaultCopy.NOT_SAVED
+                        when (saved) {
+                            VaultStore.DeniedSave.Saved -> {
+                                say(VaultCopy.GROUPS_SAVED)
+                                onDone()
+                            }
+                            VaultStore.DeniedSave.TooMany -> error = VaultCopy.TOO_MANY_GROUPS_OFF
+                            VaultStore.DeniedSave.Failed -> error = VaultCopy.NOT_SAVED
                         }
                         reload()
                     }
