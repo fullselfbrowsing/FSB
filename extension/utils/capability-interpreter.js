@@ -1571,6 +1571,10 @@
             'list_organizations', 'list_repositories', 'list_tags', 'search_catalog', 'search_repositories'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-dockerhub-page-read' });
       }
+      if (pageRead.namespace === 'figma' && (recipe.origin !== 'https://www.figma.com'
+          || !['get_current_user', 'get_team_info', 'list_files', 'list_recent_files', 'list_teams'].includes(pageRead.action))) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-figma-page-read' });
+      }
       if (pageRead.namespace === 'ganalytics' && (recipe.origin !== 'https://analytics.google.com'
           || !['check_compatibility', 'get_active_property', 'get_current_user', 'get_metadata',
             'list_accounts', 'run_batch_report', 'run_realtime_report', 'run_report'].includes(pageRead.action))) {

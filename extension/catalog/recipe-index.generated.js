@@ -8876,6 +8876,23 @@
     },
     {
       "schemaVersion": 3,
+      "id": "figma.get_current_user",
+      "origin": "https://www.figma.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "figma",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "figma.get_file_components",
       "origin": "https://www.figma.com",
       "endpoint": "/api/files/{{file_key}}/components",
@@ -8933,6 +8950,32 @@
       },
       "extract": "((type(@) == 'object' && contains(keys(@), 'meta') && [meta] || [@]) | [0]) | (not_null(@, `{}`) | {file: {key: to_string(not_null(key, '')), name: to_string(not_null(name, '')), description: description, editor_type: to_string(not_null(((editor_type == `0` || editor_type == `false` || editor_type == '' || editor_type == `null`) && ['design'] || [editor_type]) | [0], '')), team_id: to_string(not_null(team_id, '')), folder_id: to_string(not_null(folder_id, '')), creator_id: to_string(not_null(creator_id, '')), created_at: to_string(not_null(created_at, '')), updated_at: to_string(not_null(updated_at, '')), thumbnail_url: thumbnail_url, url: to_string(not_null(((url == `0` || url == `false` || url == '' || url == `null`) && [edit_url] || [url]) | [0], '')), link_access: to_string(not_null(link_access, '')), trashed_at: trashed_at}})",
       "responseShape": "(type(@) == 'array' || (type(@) == 'object' && error != `true` && type(message) != 'string' && type(errors) != 'array' && success != `false`))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "figma.get_team_info",
+      "origin": "https://www.figma.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Figma team ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "team_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "figma",
+        "action": "get_team_info"
+      }
     },
     {
       "schemaVersion": 3,
@@ -8996,6 +9039,49 @@
     },
     {
       "schemaVersion": 3,
+      "id": "figma.list_files",
+      "origin": "https://www.figma.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Figma folder or project ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "folder_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "figma",
+        "action": "list_files"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "figma.list_recent_files",
+      "origin": "https://www.figma.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "figma",
+        "action": "list_recent_files"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "figma.list_team_projects",
       "origin": "https://www.figma.com",
       "endpoint": "/api/teams/{{team_id}}/projects",
@@ -9023,6 +9109,23 @@
       },
       "extract": "((type(@) == 'object' && contains(keys(@), 'meta') && [meta] || [@]) | [0]) | (not_null(@, `{}`) | {projects: map(&(not_null(@, `{}`) | {id: to_string(not_null(id, '')), name: to_string(not_null(name, ''))}), (type(projects) == 'array' && projects || `[]`))})",
       "responseShape": "(type(@) == 'array' || (type(@) == 'object' && error != `true` && type(message) != 'string' && type(errors) != 'array' && success != `false`))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "figma.list_teams",
+      "origin": "https://www.figma.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "figma",
+        "action": "list_teams"
+      }
     },
     {
       "schemaVersion": 3,
@@ -134719,11 +134822,16 @@
         "id": "figma-reads",
         "enabled": true,
         "operations": [
+          "figma.get_current_user",
           "figma.get_file",
           "figma.get_file_components",
+          "figma.get_team_info",
           "figma.list_comments",
           "figma.list_file_versions",
-          "figma.list_team_projects"
+          "figma.list_files",
+          "figma.list_recent_files",
+          "figma.list_team_projects",
+          "figma.list_teams"
         ]
       },
       {

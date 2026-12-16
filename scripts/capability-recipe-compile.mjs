@@ -65,8 +65,7 @@ const credentialKey = /(?:token|authorization|cookie|session|secret|password|(?:
 const cursorKeys = new Set(['nextpagetoken', 'pagetoken', 'page-token', 'cursor', 'next_cursor']);
 const bootstrapFixtures = new Map([
   ['https://chatgpt.com/api/auth/session', { accessToken: 'fixture-token' }],
-  ['https://claude.ai/api/organizations', [{ uuid: 'fixture-organization' }]],
-  ['https://www.figma.com/api/session/state', { meta: { users: [{ id: 'fixture-user' }], teams: [] } }]
+  ['https://claude.ai/api/organizations', [{ uuid: 'fixture-organization' }]]
 ]);
 const posthogContextFixtures = new Map([
   ['posthog-project', '7416293'],

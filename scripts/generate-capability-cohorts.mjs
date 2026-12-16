@@ -1322,6 +1322,7 @@ export function pageReadCohortCases() {
     clickhouse: null,
     cockroachdb: null,
     dockerhub: null,
+    figma: ['get_current_user', 'get_team_info', 'list_files', 'list_recent_files', 'list_teams'],
     ganalytics: ['check_compatibility', 'get_active_property', 'get_current_user', 'get_metadata',
       'list_accounts', 'run_batch_report', 'run_realtime_report', 'run_report'],
     gcal: null,

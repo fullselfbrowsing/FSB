@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "figma.list_recent_files",
+  "origin": "https://www.figma.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "figma",
+    "action": "list_recent_files"
+  }
+}

@@ -7557,6 +7557,216 @@
     }
   }
 
+  async function capabilityFigmaReadInPage(request) {
+    function failure(reason, code) {
+      code = code || 'RECIPE_DOM_FALLBACK_PENDING';
+      return { success: false, code: code, errorCode: code, error: code, reason: reason,
+        fellBackToDom: code === 'RECIPE_DOM_FALLBACK_PENDING' };
+    }
+
+    function object(value) {
+      return !!value && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    function cookie(name) {
+      var prefix = name + '=';
+      var values = document.cookie.split(';').map(function(part) { return part.trimStart(); })
+        .filter(function(part) { return part.startsWith(prefix); });
+      if (values.length !== 1) { return ''; }
+      try { return decodeURIComponent(values[0].slice(prefix.length)); } catch (_err) { return ''; }
+    }
+
+    function browserUserId() {
+      try {
+        var encoded = JSON.parse(cookie('recent_user_data'));
+        if (typeof encoded !== 'string') { return ''; }
+        var state;
+        try { state = JSON.parse(atob(encoded)); } catch (_err) { state = JSON.parse(encoded); }
+        return identity(state?.fileBrowserUserId);
+      } catch (_err) {
+        return '';
+      }
+    }
+
+    function selectedUser() {
+      var page = new URL(globalThis.location.href);
+      var expected = new URL(request.tabUrl);
+      var selectors = page.searchParams.getAll('fuid');
+      if (page.origin !== expected.origin || page.pathname !== expected.pathname || selectors.length > 1
+          || JSON.stringify(selectors) !== JSON.stringify(expected.searchParams.getAll('fuid'))) { return ''; }
+      var scripts = document.querySelectorAll('script:not([src])');
+      if (scripts.length > 128) { return ''; }
+      var fuid = '';
+      for (var script of scripts) {
+        var source = script.textContent || '';
+        if (!source.includes('INITIAL_OPTIONS')) { continue; }
+        if (source.length > 2 * 1024 * 1024) { return ''; }
+        for (var match of source.matchAll(/"fuid"\s*:\s*(?:"([1-9]\d{0,23})"|([1-9]\d{0,23}))\s*(?=[,}])/g)) {
+          var id = match[1] || match[2];
+          if (fuid && fuid !== id) { return ''; }
+          fuid = id;
+        }
+      }
+      // The browser-wide preference corroborates a page without an explicit account selector.
+      var selected = selectors.length ? selectors[0] : browserUserId();
+      return selected === fuid ? fuid : '';
+    }
+
+    function identity(value) {
+      return typeof value === 'string' || Number.isSafeInteger(value) ? String(value) : '';
+    }
+
+    function text(value) {
+      return typeof value === 'string' || Number.isFinite(value) || typeof value === 'boolean' ? String(value) : '';
+    }
+
+    function nullableText(value) {
+      return typeof value === 'string' ? value : null;
+    }
+
+    function strings(row, fields) {
+      return Object.fromEntries(fields.map(function(name) { return [name, text(row[name])]; }));
+    }
+
+    function teamSummary(team) {
+      var editors = Number(text(team.editors));
+      return Object.assign(strings(team, ['id', 'name', 'created_at']), {
+        description: nullableText(team.description), img_url: nullableText(team.img_url),
+        editors: Number.isFinite(editors) ? editors : 0, is_paid: team.is_paid === true
+      });
+    }
+
+    function fileSummary(file) {
+      return Object.assign(strings(file, ['key', 'name', 'team_id', 'folder_id', 'creator_id',
+        'created_at', 'updated_at', 'link_access']), {
+        description: nullableText(file.description), thumbnail_url: nullableText(file.thumbnail_url),
+        trashed_at: nullableText(file.trashed_at), editor_type: text(file.editor_type) || 'design',
+        url: text(file.url || file.edit_url)
+      });
+    }
+
+    function recentSummary(recent) {
+      return Object.assign(strings(recent, ['id', 'url', 'accessed_at']), {
+        file_key: text(recent.file_key || recent.fig_file?.key), file_name: text(recent.fig_file?.name),
+        page_name: text(recent.name), thumbnail_url: nullableText(recent.thumbnail_url)
+      });
+    }
+
+    function rows(value) {
+      return Array.isArray(value) ? value.filter(object) : [];
+    }
+
+    function summarize(action, account, args, meta) {
+      if (action === 'get_current_user') {
+        var user = rows(meta.users).find(function(item) { return identity(item.id) === account; });
+        return user && { user: strings(user, ['id', 'name', 'handle', 'email', 'img_url', 'created_at']) };
+      }
+      if (action === 'get_team_info') {
+        var team = rows(meta.teams).find(function(item) { return identity(item.id) === args.team_id; });
+        return team && { team: teamSummary(team) };
+      }
+      if (action === 'list_teams') { return { teams: rows(meta.teams).map(teamSummary) }; }
+      if (action === 'list_files') { return { files: rows(meta.files).map(fileSummary) }; }
+      return { recent_files: rows(meta.recent_prototypes).map(recentSummary) };
+    }
+
+    var origin = 'https://www.figma.com';
+    if (request?.origin !== origin || globalThis.location?.origin !== origin) {
+      return failure('figma-page-origin', 'RECIPE_ORIGIN_MISMATCH');
+    }
+    var action = request.action;
+    var paths = {
+      get_current_user: '/api/session/state',
+      list_teams: '/api/session/state',
+      get_team_info: '/api/user/state',
+      list_files: '/api/folders/',
+      list_recent_files: '/api/recent_prototypes'
+    };
+    if (!Object.hasOwn(paths, action)) { return failure('figma-unreviewed-read', 'RECIPE_NOT_FOUND'); }
+    var args = request.args || {};
+    var resource = action === 'get_team_info' ? args.team_id : args.folder_id;
+    if ((action === 'get_team_info' || action === 'list_files')
+        && (typeof resource !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(resource))) {
+      return failure('figma-invalid-resource', 'RECIPE_SCHEMA_INVALID');
+    }
+    if (cookie('__Host-figma.authn-state') !== '1') {
+      return failure('figma-signed-out', 'RECIPE_LOGGED_OUT');
+    }
+    var account = selectedUser();
+    if (!account) { return failure('figma-tab-account-unavailable'); }
+
+    var path = paths[action] + (action === 'list_files' ? resource + '/files' : '');
+    var target = new URL(path, origin);
+    if (action === 'get_team_info') { target.searchParams.set('team_id', resource); }
+    if (action === 'list_recent_files') {
+      target.searchParams.set('is_global', 'true');
+      target.searchParams.set('include_repo', 'true');
+    }
+    target.searchParams.set('fuid', account);
+    var controller = new AbortController();
+    var timer = setTimeout(function() { controller.abort(); }, 15000);
+    var maxBytes = 4 * 1024 * 1024;
+    try {
+      var response = await fetch(target.href, {
+        method: 'GET', headers: { Accept: 'application/json' }, credentials: 'include',
+        mode: 'same-origin', redirect: 'manual', cache: 'no-store', signal: controller.signal
+      });
+      var redirected = response.redirected || response.type === 'opaqueredirect';
+      if (!response.ok || redirected || response.url !== target.href || !response.body) {
+        if (response.body) { response.body.cancel().catch(function() {}); }
+        if (redirected) { return { success: false, redirected: true }; }
+        if (response.status >= 400) {
+          return { success: false, status: response.status, headers: { 'retry-after': response.headers.get('retry-after') } };
+        }
+        return failure('figma-http-error');
+      }
+      var reader = response.body.getReader();
+      var decoder = new TextDecoder();
+      var body = '';
+      var remaining = maxBytes;
+      try {
+        while (true) {
+          var chunk = await reader.read();
+          if (chunk.done) { break; }
+          remaining -= chunk.value.byteLength;
+          if (remaining < 0) {
+            reader.cancel().catch(function() {});
+            return failure('figma-response-too-large', 'RECIPE_RESPONSE_TOO_LARGE');
+          }
+          body += decoder.decode(chunk.value, { stream: true });
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      if (cookie('__Host-figma.authn-state') !== '1' || selectedUser() !== account) {
+        return failure('figma-tab-account-changed');
+      }
+      var payload = JSON.parse(body + decoder.decode());
+      if (!object(payload) || payload.error || payload.success === false
+          || typeof payload.message === 'string' || Array.isArray(payload.errors)) {
+        return failure('figma-api-error-envelope');
+      }
+      var meta = Object.hasOwn(payload, 'meta') ? payload.meta : payload;
+      if (!object(meta) || (meta.fuid != null && identity(meta.fuid) !== account)
+          || (action === 'list_teams' && Array.isArray(meta.users)
+            && !rows(meta.users).some(function(user) { return identity(user.id) === account; }))) {
+        return failure('figma-response-account-mismatch');
+      }
+      var projected = summarize(action, account, args, meta);
+      if (!projected) { return failure('figma-requested-resource-missing'); }
+      if (new TextEncoder().encode(JSON.stringify(projected)).byteLength > maxBytes) {
+        return failure('figma-result-too-large', 'RECIPE_RESPONSE_TOO_LARGE');
+      }
+      return { success: true, status: response.status, data: projected };
+    } catch (_err) {
+      return controller.signal.aborted
+        ? failure('figma-request-timeout', 'RECIPE_TIMEOUT')
+        : failure('figma-api-response-unavailable');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function executeBoundPageRead(request, tabId) {
     var c = _getChrome();
     var tab = null;
@@ -7586,17 +7796,26 @@
       });
     }
 
-    var world = ['gemini', 'dockerhub'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';
-    if (request.namespace === 'temporal') {
-      request = Object.assign({}, request, { tabUrl: tabOrigin + new URL(tab.url).pathname });
-      world = 'ISOLATED';
+    var world = ['dockerhub', 'figma', 'gemini', 'temporal'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';
+    var pageReader = capabilityPageReadInPage;
+    if (request.namespace === 'dockerhub') { pageReader = capabilityDockerhubReadInPage; }
+    if (request.namespace === 'temporal' || request.namespace === 'figma') {
+      var selectedTab = new URL(tab.url);
+      var tabUrl = tabOrigin + selectedTab.pathname;
+      if (request.namespace === 'figma') {
+        var accountUrl = new URL(tabUrl);
+        for (var selector of selectedTab.searchParams.getAll('fuid')) { accountUrl.searchParams.append('fuid', selector); }
+        tabUrl = accountUrl.href;
+        pageReader = capabilityFigmaReadInPage;
+      }
+      request = Object.assign({}, request, { tabUrl: tabUrl });
     }
     var results;
     try {
       results = await c.scripting.executeScript({
         target: { tabId: tabId },
         world: world,
-        func: request.namespace === 'dockerhub' ? capabilityDockerhubReadInPage : capabilityPageReadInPage,
+        func: pageReader,
         args: [request]
       });
     } catch (execErr) {

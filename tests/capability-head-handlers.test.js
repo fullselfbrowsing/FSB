@@ -15409,26 +15409,8 @@ async function checkUnavailableCommerceReads(app, handlers) {
           if (options.badShape && spec.url.indexOf('/files/file-1/meta') !== -1) {
             return { success: true, status: 200, data: { message: 'not allowed' } };
           }
-          if (spec.url.indexOf('/api/session/state') !== -1) {
-            return {
-              success: true,
-              status: 200,
-              data: {
-                meta: {
-                  users: [{ id: 'user-1', name: 'Ada', handle: 'ada', email: 'ada@example.com' }],
-                  teams: [{ id: 'team-1', name: 'Design', editors: 3, is_paid: true }]
-                }
-              }
-            };
-          }
-          if (spec.url.indexOf('/api/user/state') !== -1) {
-            return { success: true, status: 200, data: { meta: { teams: [{ id: 'team-1', name: 'Design', is_paid: true }] } } };
-          }
           if (spec.url.indexOf('/api/teams/team-1/projects') !== -1) {
             return { success: true, status: 200, data: { meta: { projects: [{ id: 'folder-1', name: 'Product' }] } } };
-          }
-          if (spec.url.indexOf('/api/folders/folder-1/files') !== -1) {
-            return { success: true, status: 200, data: { meta: { files: [{ key: 'file-1', name: 'Launch', editor_type: 'design', team_id: 'team-1' }] } } };
           }
           if (spec.url.indexOf('/api/files/file-1/meta') !== -1) {
             return { success: true, status: 200, data: { meta: { key: 'file-1', name: 'Launch', editor_type: 'design', team_id: 'team-1' } } };
@@ -15442,32 +15424,35 @@ async function checkUnavailableCommerceReads(app, handlers) {
           if (spec.url.indexOf('/api/file/file-1/comments') !== -1) {
             return { success: true, status: 200, data: [{ id: 'comment-1', message: 'Looks good', user: { id: 'user-1', handle: 'ada' } }] };
           }
-          if (spec.url.indexOf('/api/recent_prototypes') !== -1) {
-            return { success: true, status: 200, data: { meta: { recent_prototypes: [{ id: 'recent-1', name: 'Prototype', fig_file: { key: 'file-1', name: 'Launch' } }] } } };
-          }
           return { success: true, status: 200, data: { meta: {} } };
+        },
+        async executeBoundPageRead(request, tabId) {
+          calls.push({ request: request, tabId: tabId });
+          return { success: true, status: 200, data: options.pageData };
         }
       };
     }
 
-    const figmaUserCtx = makeFigmaCtx({ tabId: 272 });
+    const figmaUserCtx = makeFigmaCtx({ tabId: 272, pageData: { user: { id: 'user-1' } } });
     const figmaUser = await figma['figma.get_current_user'].handle({}, figmaUserCtx);
     check(figmaUser && figmaUser.success === true
       && figmaUser.data.user.id === 'user-1'
       && figmaUserCtx.calls.length === 1
-      && figmaUserCtx.calls[0].spec.url === 'https://www.figma.com/api/session/state'
-      && figmaUserCtx.calls[0].spec.method === 'GET'
-      && figmaUserCtx.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && figmaUserCtx.calls[0].spec.origin === 'https://www.figma.com',
-      'figma.get_current_user uses same-origin session state and maps the authenticated user');
+      && figmaUserCtx.calls[0].request.origin === 'https://www.figma.com'
+      && figmaUserCtx.calls[0].request.namespace === 'figma'
+      && figmaUserCtx.calls[0].request.action === 'get_current_user'
+      && figmaUserCtx.calls[0].tabId === 272,
+      'figma.get_current_user uses the selected-tab account reader');
 
-    const figmaFilesCtx = makeFigmaCtx({ tabId: 273 });
+    const figmaFilesCtx = makeFigmaCtx({ tabId: 273, pageData: { files: [{ key: 'file-1' }] } });
     const figmaFiles = await figma['figma.list_files'].handle({ folder_id: 'folder-1' }, figmaFilesCtx);
     check(figmaFiles && figmaFiles.success === true
       && figmaFiles.data.files[0].key === 'file-1'
-      && figmaFilesCtx.calls.length === 2
-      && figmaFilesCtx.calls[1].spec.url === 'https://www.figma.com/api/folders/folder-1/files?fuid=user-1',
-      'figma.list_files bootstraps fuid and calls the first-party folder files endpoint');
+      && figmaFilesCtx.calls.length === 1
+      && figmaFilesCtx.calls[0].request.action === 'list_files'
+      && figmaFilesCtx.calls[0].request.args.folder_id === 'folder-1'
+      && figmaFilesCtx.calls[0].tabId === 273,
+      'figma.list_files forwards the requested folder to the selected-tab account reader');
 
     const figmaCommentsCtx = makeFigmaCtx({ tabId: 274 });
     const figmaComments = await figma['figma.list_comments'].handle({ file_key: 'file-1' }, figmaCommentsCtx);
@@ -15486,8 +15471,8 @@ async function checkUnavailableCommerceReads(app, handlers) {
     const figmaNoPrimitive = await figma['figma.list_teams'].handle({}, {});
     check(figmaNoPrimitive && figmaNoPrimitive.success === false
       && figmaNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && figmaNoPrimitive.reason === 'figma-execute-bound-spec-unavailable',
-      'figma.list_teams fails closed when executeBoundSpec is unavailable');
+      && figmaNoPrimitive.reason === 'figma-page-read-primitive-unavailable',
+      'figma.list_teams fails closed when the selected-tab reader is unavailable');
 
     const figmaGuardCalls = [];
     const figmaGuard = await figma['figma.post_comment'].handle({ file_key: 'file-1', message: 'Ship it' }, {

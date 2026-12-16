@@ -316,6 +316,11 @@
       "path": "catalog/handlers/figma.js",
       "note": "The shipped handler pins the browser session endpoint and the fields exposed from its response. Fixture replay covers the vendor envelope and resulting data shape."
     },
+    "figma-account-page": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/figma.js",
+      "note": "OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9 pins the INITIAL_OPTIONS account field, recent_user_data preference, and five first-party GET operations in plugins/figma/src/figma-api.ts and src/tools/{get-current-user,get-team-info,list-files,list-recent-files,list-teams}.ts. Figma documents multiple signed-in accounts at https://help.figma.com/hc/en-us/articles/1500005165741-Switch-between-accounts. The isolated read uses the selected document's fuid when it agrees with the URL selector or browser preference, binds only the known route and query, and checks the same tab account before returning projected data."
+    },
     "retool-web": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/retool.js",
@@ -4264,6 +4269,17 @@
       "authStrategy": "same-origin-cookie",
       "responseDecoder": "facebook-marketplace-html"
     },
+    "figma.get_current_user": {
+      "origin": "https://www.figma.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "figma-account-page",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "figma",
+        "action": "get_current_user"
+      }
+    },
     "figma.get_file": {
       "origin": "https://www.figma.com",
       "method": "GET",
@@ -4277,6 +4293,17 @@
       "endpoint": "/api/files/{{file_key}}/components",
       "source": "figma-web",
       "queryKeys": []
+    },
+    "figma.get_team_info": {
+      "origin": "https://www.figma.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "figma-account-page",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "figma",
+        "action": "get_team_info"
+      }
     },
     "figma.list_comments": {
       "origin": "https://www.figma.com",
@@ -4292,12 +4319,45 @@
       "source": "figma-web",
       "queryKeys": []
     },
+    "figma.list_files": {
+      "origin": "https://www.figma.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "figma-account-page",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "figma",
+        "action": "list_files"
+      }
+    },
+    "figma.list_recent_files": {
+      "origin": "https://www.figma.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "figma-account-page",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "figma",
+        "action": "list_recent_files"
+      }
+    },
     "figma.list_team_projects": {
       "origin": "https://www.figma.com",
       "method": "GET",
       "endpoint": "/api/teams/{{team_id}}/projects",
       "source": "figma-web",
       "queryKeys": []
+    },
+    "figma.list_teams": {
+      "origin": "https://www.figma.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "figma-account-page",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "figma",
+        "action": "list_teams"
+      }
     },
     "fiverr.list_conversations": {
       "origin": "https://www.fiverr.com",

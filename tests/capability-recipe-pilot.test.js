@@ -415,7 +415,7 @@ test('the JSON compiler leaves document bootstraps and raw text reads for an ada
 
 test('successful session fixtures expose follow-up requests before GET compilation', async () => {
   const { compileReadCandidate } = await compiler;
-  for (const slug of ['chatgpt.get_current_user', 'claude.list_projects', 'figma.list_recent_files']) {
+  for (const slug of ['chatgpt.get_current_user', 'claude.list_projects']) {
     const app = slug.split('.')[0];
     const handlers = require('../catalog/handlers/' + app + '.js');
     const result = await compileReadCandidate(slug, handlers[slug]);
@@ -8254,6 +8254,196 @@ test('packaged Vercel profile preserves both profile envelopes and returns only 
     assert.equal(migrated.tier, 'T1a');
     assert.deepEqual(migrated.data, { user: profile });
     assert.doesNotMatch(JSON.stringify(migrated), /fixture-private-/);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+const figmaOrigin = 'https://www.figma.com';
+const figmaUser = '9007199254740992';
+const figmaOtherUser = '9007199254740993';
+const figmaPage = figmaOrigin + '/files/team/100/design';
+const figmaSelectedPage = figmaPage + '?fuid=' + figmaUser;
+
+async function replayFigmaAccountRead(slug, args, options = {}) {
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const saved = { chrome: globalThis.chrome, location: globalThis.location, document: globalThis.document, fetch: globalThis.fetch };
+  const tabId = 7;
+  const tabUrl = options.tabUrl || figmaSelectedPage;
+  const requests = [];
+  const injections = [];
+  const preference = JSON.stringify({ fileBrowserUserId: options.preference ?? figmaOtherUser, unused: 'fixture-private-preference' });
+  const profileCookie = JSON.stringify(options.plain ? preference : Buffer.from(preference, 'utf8').toString('base64'));
+  const script = 'window.INITIAL_OPTIONS = {"fuid":' + figmaUser + '};';
+  try {
+    globalThis.location = new URL(options.pageUrl || tabUrl);
+    globalThis.document = {
+      cookie: '__Host-figma.authn-state=' + (options.signedOut ? '0' : '1') + '; recent_user_data=' + encodeURIComponent(profileCookie),
+      querySelectorAll(selector) {
+        assert.equal(selector, 'script:not([src])');
+        return (options.scripts ?? [script]).map(textContent => ({ textContent }));
+      }
+    };
+    globalThis.chrome = {
+      tabs: { get: async id => ({ id, url: tabUrl }) },
+      scripting: { executeScript: async ({ world, target, func, args: scriptArgs }) => {
+        const pageArgs = structuredClone(scriptArgs);
+        injections.push({ world, target, request: pageArgs[0] });
+        return [{ result: await func(...pageArgs) }];
+      } }
+    };
+    globalThis.fetch = async (url, init) => {
+      requests.push({ url, init });
+      if (options.navigateDuringRead) globalThis.location = new URL(options.navigateDuringRead);
+      const response = new Response(options.body ?? JSON.stringify(options.payload), {
+        status: options.status ?? 200, headers: { 'Content-Type': 'application/json', ...options.headers }
+      });
+      Object.defineProperty(response, 'url', { value: options.finalUrl || url });
+      return response;
+    };
+    const result = await invoke(slug, args, { tabId, origin: figmaOrigin, url: tabUrl });
+    return { result, requests, injections };
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+}
+
+test('Figma account recipes and fallback use the selected tab for all five reads', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const bundled = require('../extension/catalog/recipe-index.generated.js');
+  require('../extension/catalog/handlers/figma.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const migration = structuredClone(bundled.migration);
+  const cohort = migration.cohorts.find(row => row.id === 'figma-reads');
+  const user = { id: figmaUser, name: 'Selected', email: 'selected@example.invalid', img_url: 'https://example.invalid/profile',
+    handle: 'selected', created_at: '' };
+  const team = { id: '100', name: 'Design', description: null, img_url: null, created_at: '', editors: 3, is_paid: true };
+  const file = { key: 'file-key', name: 'Design', editor_type: 'design', team_id: '100', folder_id: '200',
+    creator_id: figmaUser, created_at: '', updated_at: '', link_access: '', description: null, thumbnail_url: null,
+    trashed_at: null, url: 'https://www.figma.com/design/file-key' };
+  const recent = { id: 'recent', file_key: 'file-key', file_name: 'Design', page_name: 'Page 1', url: '', accessed_at: '', thumbnail_url: null };
+  const cases = [
+    ['get_current_user', {}, '/api/session/state', {},
+      { users: [{ id: figmaOtherUser, email: 'other@example.invalid' }, { ...user, token: 'fixture-private-token' }] }, { user }],
+    ['list_teams', {}, '/api/session/state', {}, { teams: [team] }, { teams: [team] }],
+    ['get_team_info', { team_id: '100' }, '/api/user/state', { team_id: '100' },
+      { teams: [{ id: '101', name: 'Different team' }, { ...team, editors: '3' }] }, { team }],
+    ['list_files', { folder_id: '200' }, '/api/folders/200/files', {},
+      { files: [{ ...file, editor_type: undefined, url: undefined, edit_url: file.url }] }, { files: [file] }],
+    ['list_recent_files', {}, '/api/recent_prototypes', { is_global: 'true', include_repo: 'true' },
+      { recent_prototypes: [{ id: recent.id, fig_file: { key: file.key, name: file.name }, name: 'Page 1' }] }, { recent_files: [recent] }]
+  ];
+  try {
+    globalThis.FsbRecipeIndex = { ...bundled, migration };
+    catalog.seedHeadHandlers();
+    for (const enabled of [true, false]) {
+      cohort.enabled = enabled;
+      const tier = enabled ? 'T1b' : 'T1a';
+      for (const [action, args, path, filters, meta, expected] of cases) {
+        const slug = 'figma.' + action;
+        assert.equal(catalog.resolve(slug, figmaOrigin).tier, tier, slug);
+        const tabUrl = figmaSelectedPage + '&node-id=123';
+        const { result, requests, injections } = await replayFigmaAccountRead(slug, args, {
+          tabUrl, payload: { meta: { ...meta, fuid: figmaUser, extra: 'fixture-private-metadata' } }
+        });
+        assert.equal(result.tier, tier, JSON.stringify(result));
+        assert.deepEqual(result.data, expected, slug);
+        assert.doesNotMatch(JSON.stringify(result), /fixture-private-|other@example/);
+        assert.deepEqual(injections, [{
+          world: 'ISOLATED', target: { tabId: 7 },
+          request: { origin: figmaOrigin, namespace: 'figma', action, args, tabUrl: figmaSelectedPage }
+        }]);
+        assert.equal(requests.length, 1, slug);
+        const { url, init } = requests[0];
+        const target = new URL(url);
+        assert.equal(target.origin, figmaOrigin);
+        assert.equal(target.pathname, path);
+        assert.deepEqual(Object.fromEntries(target.searchParams), { ...filters, fuid: figmaUser });
+        assert.deepEqual(init.headers, { Accept: 'application/json' });
+        assert.equal(init.method, 'GET');
+        assert.equal(init.credentials, 'include');
+        assert.equal(init.mode, 'same-origin');
+        assert.equal(init.redirect, 'manual');
+        assert.equal(init.body, undefined);
+      }
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Figma account reads fail closed on conflicting account or resource evidence', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const bundled = require('../extension/catalog/recipe-index.generated.js');
+  require('../extension/catalog/handlers/figma.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const slug = 'figma.get_current_user';
+  const payload = { meta: { users: [{ id: figmaUser, name: 'Selected' }] } };
+  try {
+    globalThis.FsbRecipeIndex = bundled;
+    catalog.seedHeadHandlers();
+    for (const plain of [false, true]) {
+      const { result, requests } = await replayFigmaAccountRead(slug, {}, {
+        tabUrl: figmaPage, preference: figmaUser, plain, payload
+      });
+      assert.equal(result.data.user.id, figmaUser);
+      assert.equal(requests.length, 1);
+    }
+    const noRequest = [
+      ['missing tab state', { scripts: [] }],
+      ['conflicting script values', { scripts: ['INITIAL_OPTIONS = {"fuid":"' + figmaOtherUser + '","other":{"fuid":"' + figmaUser + '"}};'] }],
+      ['conflicting explicit account', { tabUrl: figmaPage + '?fuid=' + figmaOtherUser }],
+      ['duplicate explicit account', { tabUrl: figmaSelectedPage + '&fuid=' + figmaUser }],
+      ['conflicting browser preference', { tabUrl: figmaPage }],
+      ['navigation before the injection', { pageUrl: figmaPage + '/other?fuid=' + figmaUser }],
+      ['different live origin', { pageUrl: 'https://example.invalid/' }],
+      ['signed-out tab', { signedOut: true }]
+    ];
+    for (const [label, options] of noRequest) {
+      const { result, requests } = await replayFigmaAccountRead(slug, {}, { ...options, payload });
+      assert.equal(result.success, false, label);
+      assert.equal(requests.length, 0, label);
+    }
+    const invalidFolder = await replayFigmaAccountRead('figma.list_files', { folder_id: '../session/state' }, { payload });
+    assert.equal(invalidFolder.result.code, 'RECIPE_SCHEMA_INVALID');
+    assert.equal(invalidFolder.requests.length, 0);
+
+    const responses = [
+      [slug, {}, { payload: { meta: { users: [{ id: figmaOtherUser }] } } }, 'figma-requested-resource-missing'],
+      [slug, {}, { payload: { meta: { users: [{ id: Number(figmaOtherUser) }] } } }, 'figma-requested-resource-missing'],
+      [slug, {}, { payload: { meta: { ...payload.meta, fuid: figmaOtherUser } } }, 'figma-response-account-mismatch'],
+      ['figma.get_team_info', { team_id: '100' }, { payload: { meta: { teams: [{ id: '101' }] } } }, 'figma-requested-resource-missing'],
+      ['figma.list_teams', {}, { payload: { meta: { teams: [{ id: '101' }], users: [{ id: figmaOtherUser }] } } }, 'figma-response-account-mismatch'],
+      [slug, {}, { payload, navigateDuringRead: figmaPage + '?fuid=' + figmaOtherUser }, 'figma-tab-account-changed'],
+      [slug, {}, { payload, finalUrl: figmaOrigin + '/api/user/state' }, 'figma-http-error'],
+      [slug, {}, { body: 'x'.repeat(4 * 1024 * 1024 + 1) }, 'figma-response-too-large'],
+      [slug, {}, { payload: { error: true }, status: 403 }, 'http-403']
+    ];
+    for (const [op, args, options, reason] of responses) {
+      const { result, requests } = await replayFigmaAccountRead(op, args, options);
+      assert.equal(requests.length, 1, reason);
+      assert.equal(result.success, false, reason);
+      assert.equal(result.data, undefined, reason);
+      assert.equal(result.reason, reason);
+    }
+    const throttled = await replayFigmaAccountRead(slug, {}, {
+      payload: { error: true }, status: 429, headers: { 'Retry-After': '2' }
+    });
+    assert.equal(throttled.result.code, 'RECIPE_RATE_LIMITED');
+    assert.equal(throttled.result.retryAfterMs, 2000);
+    const { recipe } = catalog.resolve(slug, figmaOrigin);
+    const options = { trustedProvenance: 'bundled', tabOrigin: figmaOrigin };
+    assert.equal(interpretRecipe(recipe, { fuid: figmaOtherUser }, options).success, false);
+    assert.equal(interpretRecipe(recipe, {}, { ...options, tabOrigin: 'https://example.invalid' }).success, false);
+    const mutation = { ...recipe, id: 'figma.create_file', pageRead: { namespace: 'figma', action: 'create_file' } };
+    assert.equal(interpretRecipe(mutation, {}, options).success, false);
   } finally {
     if (previous === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = previous;

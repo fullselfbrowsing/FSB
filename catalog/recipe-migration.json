@@ -694,11 +694,16 @@
       "id": "figma-reads",
       "enabled": true,
       "operations": [
+        "figma.get_current_user",
         "figma.get_file",
         "figma.get_file_components",
+        "figma.get_team_info",
         "figma.list_comments",
         "figma.list_file_versions",
-        "figma.list_team_projects"
+        "figma.list_files",
+        "figma.list_recent_files",
+        "figma.list_team_projects",
+        "figma.list_teams"
       ]
     },
     {
