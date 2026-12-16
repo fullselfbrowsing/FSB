@@ -842,6 +842,31 @@ class VaultImportTest {
         assertEquals(VaultModel.viewsOf(merged), VaultModel.viewsOf(twice))
     }
 
+    @Test fun attachmentsFromAKdbx3SourceComeIntoTheVault() {
+        // KDBX 3 keeps attachments in the meta, where KDBX 4 keeps them in the inner header.
+        val keyFile = resource("/kdbx/kdbxweb/KeyV2.keyx")
+        val v3 = VaultFile.decodeGuarded(resource("/kdbx/kdbxweb/KeyV2.kdbx"), Credentials.from(keyFile.copyOf()), StreamGuard.forImport())
+        assertTrue(v3 is KeePassDatabase.Ver3x)
+        val data = BinaryData.Uncompressed(false, "attached to a KDBX 3 entry".toByteArray())
+        val attached = v3.mapEntries { it.copy(binaries = listOf(BinaryReference(data.hash, "note.txt"))) }
+            .modifyBinaries { it + (data.hash to data) }
+        // Written by kotpass and read back through the guard, so the attachment comes from a real KDBX 3 file.
+        val source = VaultFile.decodeGuarded(VaultFile.encode(attached), Credentials.from(keyFile.copyOf()), StreamGuard.forImport())
+        assertTrue(source is KeePassDatabase.Ver3x)
+        assertArrayEquals(data.getContent(), source.binaries.getValue(data.hash).getContent())
+
+        val key = newKey()
+        val (merged, stats) = ImportMerge.merge(VaultFile.create(key, KeyCopies()), source)
+        assertTrue(stats.added > 0)
+        assertTrue(merged is KeePassDatabase.Ver4x)
+        assertArrayEquals(data.getContent(), merged.binaries.getValue(data.hash).getContent())
+        val dir = temp.newFolder()
+        VaultFile.save(merged, dir, key, KeyCopies())
+        val reopened = VaultFile.open(File(dir, VaultFile.NAME).readBytes(), key.copyOf(), KeyCopies())
+        assertArrayEquals(data.getContent(), reopened.binaries.getValue(data.hash).getContent())
+        assertTrue(VaultModel.viewsOf(reopened).isNotEmpty())
+    }
+
     @Test fun theNewerCopyWinsInBothDirectionsAndTheOlderGoesToHistory() {
         val source = keepass()
         val (merged, _) = ImportMerge.merge(VaultFile.create(newKey(), KeyCopies()), source)
