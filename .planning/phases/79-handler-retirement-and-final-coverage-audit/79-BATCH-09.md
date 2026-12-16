@@ -62,6 +62,8 @@ Held `terraform.get_plan_json_output` and `terraform.list_state_versions`. The p
 
 - Node 20.20.2 passed MCP build, cohort generation and its deterministic check, extension packaging, and `npm run validate:extension`. The packaged catalog contains 715 recipes and 2,319 descriptors.
 - The focused Node 20 runs passed 91 subtests across 21 files. They cover packaged invocation, rollback, request and result parity, consent, denied scopes, parsers, existing recipe schema and routing, and pagination.
+- The serialized full `npm test` run passed on the Batch 09 integration branch under Node 24.14.1.
+- The merge candidate against milestone commit `b6462ea97` passed generation, packaging, extension validation, and 110 focused Node 20 subtests. Its audit increased the combined milestone count from 745 to 768 across the same baseline.
 - The standalone `t1-readiness-report.test.js` has one unchanged failure on the pinned base and Batch 09. Its Hacker News fixture stamps the older handler tier for a read that now resolves to a recipe.
 - The audit confirmed no baseline slug changes, no prior recipe or vendor contract changes, and 23 newly active baseline reads with fixture parity and a legacy handler.
 
