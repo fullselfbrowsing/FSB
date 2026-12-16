@@ -147,8 +147,9 @@ internal fun EntryList(
         ops.afterPromptCloses { cooling = false }
     }
 
+    // Read live in the handlers: two taps that land in one frame see the first one's busy.
     fun reveal(entry: IndexEntry) {
-        if (!idle) return
+        if (ops.busy || cooling) return
         say("")
         shown = null
         val generation = VaultLock.generation
@@ -169,7 +170,7 @@ internal fun EntryList(
     }
 
     fun edit(entry: IndexEntry) {
-        if (!idle) return
+        if (ops.busy || cooling) return
         say("")
         shown = null
         val generation = VaultLock.generation
@@ -205,8 +206,8 @@ internal fun EntryList(
     }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text(VaultCopy.SEARCH) }, singleLine = true,
         shape = shape)
-    if (kind == VaultKind.Login) Secondary(VaultCopy.ADD_LOGIN) { if (idle) onAdd(VaultKind.Login) }
-    else Secondary(VaultCopy.ADD_CARD) { if (idle) onAdd(VaultKind.Card) }
+    if (kind == VaultKind.Login) Secondary(VaultCopy.ADD_LOGIN) { if (!ops.busy && !cooling) onAdd(VaultKind.Login) }
+    else Secondary(VaultCopy.ADD_CARD) { if (!ops.busy && !cooling) onAdd(VaultKind.Card) }
     when {
         ofKind.isEmpty() -> Text(if (kind == VaultKind.Login) VaultCopy.NO_LOGINS else VaultCopy.NO_CARDS, color = colors.onSurfaceVariant)
         matches.isEmpty() -> Text(VaultCopy.NO_MATCH, color = colors.onSurfaceVariant)

@@ -497,6 +497,19 @@ class VaultSafetyTest {
         for (call in listOf("decryptOperation(entry)", "vault.use(entry, authenticated)", "associateWith(::appLabel)")) {
             assertTrue(call, move.substringBefore(call).substringAfterLast("onMain {").contains("offMain {"))
         }
+        // A second operation while one is in flight is refused before it touches busy or the cancel signal.
+        assertTrue(operate.indexOf("if (busy) return done(") in 0 until operate.indexOf("busy = true"))
+        val moveStart = screen.substringAfter("fun moveLegacy(").substringBefore("\n    }\n")
+        assertTrue(moveStart.indexOf("if (busy) return done(") in 0 until moveStart.indexOf("busy = true"))
+        // A success that lands after close() reads and writes nothing.
+        assertTrue(prompted.indexOf("if (closed) return@authenticateVault finish(null, closedSentence(verb))") in
+            prompted.indexOf("if (authenticated == null)") until prompted.indexOf("VaultStore.run("))
+        assertTrue(move.indexOf("if (gone()) {", move.indexOf("authenticateVault(")) in 0 until move.indexOf("vault.use(entry, authenticated)"))
+        // The card handlers read busy when tapped, not the value captured when the row was drawn.
+        val cards = mainSource("shell/VaultCards.kt")
+        for (handler in listOf("fun reveal(entry: IndexEntry) {", "fun edit(entry: IndexEntry) {")) {
+            assertTrue(handler, cards.substringAfter(handler).trimStart().startsWith("if (ops.busy || cooling) return"))
+        }
         val close = screen.substringAfter("fun close() {").substringBefore("\n    }\n")
         assertTrue(close.contains("closed = true"))
         assertTrue(close.contains("cancel?.cancel()"))

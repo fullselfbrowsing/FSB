@@ -52,7 +52,9 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
      * One vault operation behind one prompt: the cipher (a first write wraps a new key), the prompt, then the
      * operation on the vault thread. done gets the value, or a sentence saying why nothing was changed. The cipher
      * is made off the main thread, since it reads the prefs and the file and asks the Keystore, and the prompt opens
-     * on the main thread only while these operations are still open.
+     * on the main thread only while these operations are still open. A second operation asked for while one is in
+     * flight is refused, so close() always reaches the one prompt that is open, and a success that lands after the
+     * tab locked runs nothing.
      */
     fun <T : Any> operate(
         prompt: String,
@@ -63,6 +65,8 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         done: (T?, String?) -> Unit,
     ) {
         if (closed) return done(null, closedSentence(verb))
+        // Two taps in one frame: the first owns the prompt, and its cancel signal stays the one close() cancels.
+        if (busy) return done(null, "A vault prompt is already open, so nothing was $verb.")
         val finish = { value: T?, stop: String? -> busy = false; done(value, stop) }
         busy = true
         offMain {
@@ -100,6 +104,8 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
             authenticateVault(activity, prompt, detail, step.cipher, signal) { authenticated ->
                 if (cancel === signal) cancel = null
                 if (authenticated == null) return@authenticateVault finish(null, "Not unlocked, so nothing was $verb.")
+                // A success already queued when the tab locked: nothing is read or written after the lock.
+                if (closed) return@authenticateVault finish(null, closedSentence(verb))
                 VaultStore.run(activity, step, authenticated, op) { outcome ->
                     when (outcome) {
                         is Outcome.Done -> finish(outcome.value, null)
@@ -122,6 +128,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
      */
     fun moveLegacy(done: (String) -> Unit) {
         if (closed) return done(closedSentence("moved"))
+        if (busy) return done("A vault prompt is already open, so nothing was moved.")
         busy = true
         LegacyMove(done).start()
     }
@@ -191,6 +198,11 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
                     if (authenticated == null) {
                         records.clear()
                         return@authenticateVault finish("Not unlocked, so nothing was moved.")
+                    }
+                    // A success already queued when the tab locked decrypts nothing.
+                    if (gone()) {
+                        records.clear()
+                        return@authenticateVault finish("The screen closed, so nothing was moved.")
                     }
                     offMain {
                         runCatching {
