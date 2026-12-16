@@ -70,6 +70,14 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'
       && recipe.method === 'POST' && recipe.endpoint === '/apiproxy/v1/orchestra/' + contract.orchestra?.operationId;
     const pinterestRead = recipe.responseDecoder === 'pinterest-resource';
+    const pandaOlo = recipe.responseDecoder === 'pandaexpress-olo';
+    if (pandaOlo && (!slug.startsWith('pandaexpress.') || evidence.path !== 'catalog/handlers/pandaexpress.js'
+      || recipe.origin !== 'https://www.pandaexpress.com' || recipe.authStrategy !== 'none'
+      || recipe.authStrategy !== contract.authStrategy || recipe.tenantFamily || recipe.sessionContext
+      || !isDeepStrictEqual(recipe.emptyAsMissing, contract.emptyAsMissing)
+      || contract.alternateEndpoint !== (slug === 'pandaexpress.get_restaurant' ? '/restaurants/byref/{{ext_ref}}' : undefined))) {
+      failures.push(slug + ': read differs from the reviewed Panda Express transport');
+    }
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
       && (!reviewedException || (recipe.responseDecoder === 'yelp-read' && !yelpRead)
         || (recipe.method !== 'GET' && !orchestraRead)

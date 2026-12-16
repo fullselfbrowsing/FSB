@@ -2062,6 +2062,122 @@ test('packaged Todoist reads preserve browser requests and mapped task data thro
   }
 });
 
+test('Panda Express public GETs keep both restaurant selectors and the existing store and menu projections', async () => {
+  const { compilePandaExpressRestaurantCandidate, compileReadCandidate, sampleReadArguments } = await compiler;
+  const { pandaExpressCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const origin = 'https://www.pandaexpress.com';
+  const trusted = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const lookupSlug = 'pandaexpress.get_restaurant';
+  try {
+    require('../extension/catalog/handlers/pandaexpress.js');
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const { slug, handler, payloads, options } of pandaExpressCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.tier, 'T1a', slug);
+      const compiled = slug === lookupSlug
+        ? await compilePandaExpressRestaurantCandidate(handler) : await compileReadCandidate(slug, handler, options);
+      assert.deepEqual(compiled.recipe, entry.recipe, slug);
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.method, 'GET', slug);
+      assert.equal(consent.sideEffectClass, 'read', slug);
+      const escaped = 'fixture /&é%';
+      const samples = slug === lookupSlug ? [
+        { slug: escaped }, { ext_ref: escaped }, { slug: '', ext_ref: escaped }, { slug: 'preferred-slug', ext_ref: 'ignored-ref' }
+      ] : sampleReadArguments(handler.params, options);
+      for (const args of samples) {
+        for (const payload of payloads) {
+          const { migrated, request } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, payload, origin, { invoke });
+          const url = new URL(request.url);
+          assert.equal(migrated.success, true, slug);
+          assert.equal(request.credentials, 'omit', slug);
+          assert.equal(request.redirect, 'manual', slug);
+          assert.deepEqual(request.headers, { accept: 'application/json' }, slug);
+          assert.equal(migrated.text, undefined, slug);
+          assert.doesNotMatch(JSON.stringify(migrated), /fixture-internal/, slug);
+          if (slug === 'pandaexpress.find_restaurants') {
+            assert.equal(url.searchParams.get('radius'), String(args.radius ?? 10));
+            assert.equal(url.searchParams.get('limit'), String(args.limit ?? 10));
+          } else if (slug === lookupSlug) {
+            const selector = args.slug ? 'byslug' : 'byref';
+            assert.equal(url.pathname, '/restaurants/' + selector + '/' + encodeURIComponent(args.slug || args.ext_ref));
+            assert.equal(migrated.data.restaurant.id, 41);
+          }
+          if (slug === 'pandaexpress.get_restaurant_menu' && payload.categories.length) {
+            assert.deepEqual(migrated.data.categories.map(row => row.product_count), [2, 1]);
+            assert.deepEqual(migrated.data.products.map(row => [row.id, row.category]), [[19, 'Meals'], [20, 'Meals'], [21, 'Other']]);
+            assert.equal(migrated.data.products[0].image_url, 'https://images.example.test/meal.jpg');
+          }
+          if (slug === 'pandaexpress.get_product_modifiers' && payload.optiongroups.length) {
+            assert.deepEqual(migrated.data.groups[0].options.map(row => [row.cost, row.is_default]), [[0, true], [1.5, false], [0, false]]);
+          }
+        }
+      }
+      for (const payload of [{ unexpected: 'fixture-internal' }, { ...payloads[0], success: false, message: 'fixture-internal' }]) {
+        const failed = await replayPair(entry.recipe, entry.legacyHandler.handler, samples[0], payload, origin, { invoke });
+        assert.equal(failed.migrated.success, false, slug);
+        assert.doesNotMatch(JSON.stringify(failed.migrated), /fixture-internal/, slug);
+      }
+      const denied = await replayPair(entry.recipe, entry.legacyHandler.handler, samples[0], {}, origin, { invoke, status: 403 });
+      assert.equal(denied.migrated.success, false, slug);
+      assert.equal(denied.migrated.status, 403, slug);
+      assert.equal(interpretRecipe(entry.recipe, samples[0], { ...trusted, tabOrigin: 'https://example.test' }).success, false, slug);
+      for (const changed of [
+        { endpoint: '/baskets' },
+        { authStrategy: 'same-origin-cookie' },
+        { request: { ...entry.recipe.request, query: { ...entry.recipe.request.query, unexpected: 'fixture' } } },
+        { params: { ...entry.recipe.params, properties: { ...entry.recipe.params.properties, extra: { type: 'string' } } } }
+      ]) {
+        assert.equal(interpretRecipe({ ...entry.recipe, ...changed }, samples[0], trusted).success, false, slug);
+      }
+    }
+    const lookup = catalog.resolve(lookupSlug, origin);
+    assert.equal(interpretRecipe(lookup.recipe, {}, trusted).reason, 'pandaexpress-required-input-missing');
+    for (const args of [{ slug: '..' }, { ext_ref: '.' }]) {
+      assert.equal(interpretRecipe(lookup.recipe, args, trusted).success, false);
+    }
+    const redirect = await replayPair(lookup.recipe, lookup.legacyHandler.handler, { slug: 'fixture' }, {}, origin, {
+      invoke, status: 302, headers: { Location: 'https://example.test/' }
+    });
+    assert.equal(redirect.migrated.success, false);
+    migration.cohorts.find(cohort => cohort.id === 'pandaexpress-reads').enabled = false;
+    for (const { slug } of pandaExpressCohortCases()) assert.equal(catalog.resolve(slug, origin).tier, 'T1a', slug);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Panda Express aborts a bound read when the selected tab moves to another origin', async () => {
+  const recipe = require('../catalog/recipes/cohorts/pandaexpress.get_restaurant.json');
+  require('../extension/catalog/handlers/pandaexpress.js');
+  const bound = interpretRecipe(recipe, { ext_ref: 'fixture' }, { trustedProvenance: 'bundled', tabOrigin: recipe.origin });
+  assert.equal(bound.success, true);
+  const previous = globalThis.chrome;
+  let injections = 0;
+  globalThis.chrome = {
+    tabs: { get: async id => {
+      assert.equal(id, 7);
+      return { id, url: 'https://example.test/' };
+    } },
+    scripting: { executeScript: async () => { injections++; } }
+  };
+  try {
+    const result = await executeBoundSpec(bound.spec, 7);
+    assert.equal(result.code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal(injections, 0);
+  } finally {
+    if (previous === undefined) delete globalThis.chrome;
+    else globalThis.chrome = previous;
+  }
+});
+
 test('Todoist storage transport stays on the selected browser origin and requires a valid User object', async () => {
   await cohortGuide;
   require('../catalog/handlers/todoist.js');

@@ -14422,6 +14422,149 @@
     },
     {
       "schemaVersion": 3,
+      "id": "pandaexpress.find_restaurants",
+      "origin": "https://www.pandaexpress.com",
+      "endpoint": "/restaurants/near",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "description": "Latitude coordinate of the search center"
+          },
+          "longitude": {
+            "type": "number",
+            "description": "Longitude coordinate of the search center"
+          },
+          "radius": {
+            "type": "number",
+            "description": "Search radius in miles (default 10)",
+            "default": 10
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Maximum number of results (default 10)",
+            "default": 10
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      },
+      "request": {
+        "query": {
+          "lat": "{{latitude}}",
+          "long": "{{longitude}}",
+          "radius": "{{radius}}",
+          "limit": "{{limit}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "pandaexpress-olo"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pandaexpress.get_product_modifiers",
+      "origin": "https://www.pandaexpress.com",
+      "endpoint": "/products/{{product_id}}/modifiers",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Product ID from get_restaurant_menu"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "product_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "pandaexpress-olo"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pandaexpress.get_restaurant_menu",
+      "origin": "https://www.pandaexpress.com",
+      "endpoint": "/restaurants/{{restaurant_id}}/menu",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "restaurant_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Restaurant ID (from find_restaurants)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "restaurant_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "pandaexpress-olo"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pandaexpress.get_restaurant",
+      "origin": "https://www.pandaexpress.com",
+      "endpoint": "/restaurants/byslug/{{slug}}",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Restaurant URL slug (e.g., \"fillmore-geary-px\")"
+          },
+          "ext_ref": {
+            "type": "string",
+            "description": "External reference number (e.g., \"4226\")"
+          }
+        },
+        "additionalProperties": false
+      },
+      "emptyAsMissing": [
+        "slug",
+        "ext_ref"
+      ],
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "pandaexpress-olo"
+    },
+    {
+      "schemaVersion": 3,
       "id": "pinterest.get_board_pins",
       "origin": "https://www.pinterest.com",
       "endpoint": "/resource/BoardFeedResource/get/",
@@ -128832,6 +128975,16 @@
           "mongodb.list_organization_members",
           "mongodb.list_organization_projects",
           "mongodb.list_organization_teams"
+        ]
+      },
+      {
+        "id": "pandaexpress-reads",
+        "enabled": true,
+        "operations": [
+          "pandaexpress.find_restaurants",
+          "pandaexpress.get_product_modifiers",
+          "pandaexpress.get_restaurant",
+          "pandaexpress.get_restaurant_menu"
         ]
       },
       {

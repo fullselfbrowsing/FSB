@@ -6410,10 +6410,11 @@
       var starbucksOrchestra = decoder.kind === 'starbucks-orchestra';
       var candidates = decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
         : decoder.kind === 'yelp-read' ? global.FsbHandlerYelp
+        : decoder.kind === 'pandaexpress-olo' ? global.FsbHandlerPandaexpress
         : (starbucksOrchestra || decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;
       var candidate = candidates && Object.prototype.hasOwnProperty.call(candidates, decoder.id) && candidates[decoder.id];
       var decoderContract = candidate && candidate.responseContract;
-      if (!decoderContract || decoderContract.kind !== decoder.kind || spec.origin !== candidate.origin
+      if (!decoderContract || decoderContract.kind !== decoder.kind || candidate.sideEffectClass !== 'read' || spec.origin !== candidate.origin
           || spec.method !== (starbucksOrchestra ? 'POST' : 'GET')) {
         return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-response-decoder' });
       }

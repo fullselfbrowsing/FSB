@@ -253,6 +253,11 @@
       "path": "catalog/handlers/mongodb.js",
       "note": "The browser cookie GETs and current-profile projection match the Atlas dashboard reads in the pinned OpenTabs snapshot at https://github.com/opentabs-dev/opentabs/tree/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/mongodb-atlas. The public Atlas Administration API at https://www.mongodb.com/docs/atlas/api/atlas-admin-api/ uses a different authentication contract."
     },
+    "pandaexpress-olo": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/pandaexpress.js",
+      "note": "The store, menu, and modifier GET paths and output fields are pinned to the MIT OpenTabs snapshot at 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/panda-express/src/tools/{find-restaurants,get-restaurant,get-restaurant-menu,get-product-modifiers,schemas}.ts and src/panda-api.ts. The reviewed FSB handler at dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426 pins the anonymous selected-tab transport with credentials omitted."
+    },
     "redfin-stingray": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/redfin.js",
@@ -6691,6 +6696,45 @@
         "limit",
         "q"
       ]
+    },
+    "pandaexpress.find_restaurants": {
+      "origin": "https://www.pandaexpress.com",
+      "method": "GET",
+      "endpoint": "/restaurants/near",
+      "source": "pandaexpress-olo",
+      "authStrategy": "none",
+      "queryKeys": ["lat", "long", "radius", "limit"],
+      "requiredQuery": ["lat", "long", "radius", "limit"],
+      "responseDecoder": "pandaexpress-olo"
+    },
+    "pandaexpress.get_product_modifiers": {
+      "origin": "https://www.pandaexpress.com",
+      "method": "GET",
+      "endpoint": "/products/{{product_id}}/modifiers",
+      "source": "pandaexpress-olo",
+      "authStrategy": "none",
+      "queryKeys": [],
+      "responseDecoder": "pandaexpress-olo"
+    },
+    "pandaexpress.get_restaurant": {
+      "origin": "https://www.pandaexpress.com",
+      "method": "GET",
+      "endpoint": "/restaurants/byslug/{{slug}}",
+      "alternateEndpoint": "/restaurants/byref/{{ext_ref}}",
+      "emptyAsMissing": ["slug", "ext_ref"],
+      "source": "pandaexpress-olo",
+      "authStrategy": "none",
+      "queryKeys": [],
+      "responseDecoder": "pandaexpress-olo"
+    },
+    "pandaexpress.get_restaurant_menu": {
+      "origin": "https://www.pandaexpress.com",
+      "method": "GET",
+      "endpoint": "/restaurants/{{restaurant_id}}/menu",
+      "source": "pandaexpress-olo",
+      "authStrategy": "none",
+      "queryKeys": [],
+      "responseDecoder": "pandaexpress-olo"
     },
     "redfin.get_comparable_rentals": {
       "origin": "https://www.redfin.com",

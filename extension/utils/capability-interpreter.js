@@ -555,20 +555,22 @@
         throw new Error('invalid-starbucks-orchestra-read');
       }
       var yelpRead = recipe.responseDecoder === 'yelp-read';
-      var reviewedDecoder = starbucksOrchestra || yelpRead
+      var pandaOlo = recipe.responseDecoder === 'pandaexpress-olo';
+      var reviewedDecoder = starbucksOrchestra || yelpRead || pandaOlo
         || ['redfin-stingray', 'starbucks-html', 'starbucks-json'].includes(recipe.responseDecoder);
       if (reviewedDecoder) {
         var redfin = recipe.responseDecoder === 'redfin-stingray';
         var starbucksHtml = recipe.responseDecoder === 'starbucks-html';
         var reviewedHandlers = redfin ? global.FsbHandlerRedfin
-          : yelpRead ? global.FsbHandlerYelp : global.FsbHandlerStarbucks;
+          : yelpRead ? global.FsbHandlerYelp
+          : pandaOlo ? global.FsbHandlerPandaexpress : global.FsbHandlerStarbucks;
         var reviewedHandler = reviewedHandlers && owns(reviewedHandlers, recipe.id) && reviewedHandlers[recipe.id];
         var reviewedContract = reviewedHandler && reviewedHandler.responseContract;
         if (!reviewedContract || reviewedHandler.origin !== origin || reviewedHandler.sideEffectClass !== 'read'
             || reviewedContract.kind !== recipe.responseDecoder || recipe.endpoint !== reviewedContract.endpoint
             || (redfin ? request.csrf !== 'redfin-cookie' : request.csrf !== undefined)
             || opts.tabOrigin !== origin || recipe.tenantFamily || recipe.method !== (starbucksOrchestra ? 'POST' : 'GET')
-            || recipe.authStrategy !== 'same-origin-cookie' || !request.header
+            || recipe.authStrategy !== (pandaOlo ? 'none' : 'same-origin-cookie') || !request.header
             || Object.keys(request.header).length !== (starbucksOrchestra ? 2 : 1)
             || request.header.Accept !== (yelpRead ? reviewedContract.accept
               : starbucksHtml ? 'text/html,application/json' : 'application/json')
@@ -583,6 +585,16 @@
             || JSON.stringify(request.query) !== JSON.stringify(reviewedContract.query)
             || JSON.stringify(recipe.params) !== JSON.stringify(reviewedHandler.params))) {
           throw new Error('invalid-yelp-read-request');
+        }
+        if (pandaOlo && (recipe.sessionContext || recipe.dashboardRead
+            || JSON.stringify(recipe.emptyAsMissing) !== JSON.stringify(reviewedContract.emptyAsMissing)
+            || JSON.stringify(recipe.params) !== JSON.stringify(reviewedHandler.params)
+            || !request.query || Object.keys(request).length !== 2
+            || Object.keys(request.query).length !== Object.keys(reviewedContract.query).length
+            || Object.keys(reviewedContract.query).some(function (key) {
+              return request.query[key] !== reviewedContract.query[key];
+            }))) {
+          throw new Error('invalid-pandaexpress-olo-request');
         }
       }
       if (request.lucidHost || (recipe.sessionContext && recipe.sessionContext.startsWith('lucid-'))
@@ -636,8 +648,17 @@
         throw new Error('invalid-circleci-project-endpoint');
       }
       var budget = v3Budget();
-      var pathLength = recipe.endpoint.length;
-      var path = recipe.endpoint.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, function(match, name) {
+      var endpoint = recipe.endpoint;
+      if (pandaOlo && reviewedContract.alternateEndpoint && !args.slug) {
+        if (!args.ext_ref) {
+          return createRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
+            slug: recipe.id, reason: 'pandaexpress-required-input-missing', fellBackToDom: true
+          });
+        }
+        endpoint = reviewedContract.alternateEndpoint;
+      }
+      var pathLength = endpoint.length;
+      var path = endpoint.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, function(match, name) {
         if (recipe.sessionContext && name === 'context_id') { return contextId || '0'; }
         if (!owns(args, name) || (typeof args[name] !== 'string' && typeof args[name] !== 'number')) {
           throw new Error('invalid-endpoint-param');

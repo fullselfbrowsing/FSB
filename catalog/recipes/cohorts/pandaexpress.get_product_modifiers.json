@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "pandaexpress.get_product_modifiers",
+  "origin": "https://www.pandaexpress.com",
+  "endpoint": "/products/{{product_id}}/modifiers",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "product_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Product ID from get_restaurant_menu"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "product_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "responseDecoder": "pandaexpress-olo"
+}

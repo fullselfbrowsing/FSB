@@ -794,6 +794,16 @@
       ]
     },
     {
+      "id": "pandaexpress-reads",
+      "enabled": true,
+      "operations": [
+        "pandaexpress.find_restaurants",
+        "pandaexpress.get_product_modifiers",
+        "pandaexpress.get_restaurant",
+        "pandaexpress.get_restaurant_menu"
+      ]
+    },
+    {
       "id": "redfin-reads",
       "enabled": true,
       "operations": [
