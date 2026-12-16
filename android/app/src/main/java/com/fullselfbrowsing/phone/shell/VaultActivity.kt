@@ -2,6 +2,8 @@ package com.fullselfbrowsing.phone.shell
 
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.Handler
+import android.os.Looper
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -34,11 +36,14 @@ import app.keemobile.kotpass.database.KeePassDatabase
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.vault.IndexEntry
 import com.fullselfbrowsing.phone.vault.KeyStep
+import com.fullselfbrowsing.phone.vault.LegacyRecord
 import com.fullselfbrowsing.phone.vault.OpResult
 import com.fullselfbrowsing.phone.vault.Outcome
+import com.fullselfbrowsing.phone.vault.PhoneVault
 import com.fullselfbrowsing.phone.vault.VaultEntryRules
 import com.fullselfbrowsing.phone.vault.VaultFailure
 import com.fullselfbrowsing.phone.vault.VaultKind
+import com.fullselfbrowsing.phone.vault.VaultMigration
 import com.fullselfbrowsing.phone.vault.VaultModel
 import com.fullselfbrowsing.phone.vault.VaultOps
 import com.fullselfbrowsing.phone.vault.VaultStore
@@ -47,6 +52,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class VaultActivity : ComponentActivity() {
     private val authorizationId get() = intent.getStringExtra(AUTH_ID)
+    private val main by lazy { Handler(Looper.getMainLooper()) }
     private var requester: PhoneAccessibilityService? = null
     private var prompted = false
     private var saving: CancellationSignal? = null
@@ -107,12 +113,15 @@ class VaultActivity : ComponentActivity() {
         var expiry by remember { mutableStateOf("") }
         var cvv by remember { mutableStateOf("") }
         var status by remember { mutableStateOf("") }
+        var moveStatus by remember { mutableStateOf("") }
         var authenticating by remember { mutableStateOf(false) }
         var entries by remember { mutableStateOf(VaultStore.index(this@VaultActivity).entries) }
+        var legacy by remember { mutableStateOf(PhoneVault(this@VaultActivity).entries().size) }
         var deleteEntryId by remember { mutableStateOf<String?>(null) }
 
         fun reload() {
             entries = VaultStore.index(this@VaultActivity).entries
+            legacy = PhoneVault(this@VaultActivity).entries().size
         }
 
         Page {
@@ -123,6 +132,28 @@ class VaultActivity : ComponentActivity() {
                     "number or security code.",
                 color = colors.onSurfaceVariant,
             )
+            if (legacy > 0 || moveStatus.isNotEmpty()) {
+                Panel {
+                    if (legacy > 0) {
+                        Text("Move $legacy ${entriesWord(legacy)} to the new vault")
+                        Text(
+                            "Each saved entry asks for your fingerprint once to read it, then once more to save them " +
+                                "all. Until then the agent cannot use them.",
+                            color = colors.onSurfaceVariant,
+                        )
+                        Primary("Move ${entriesWord(legacy)}", enabled = !authenticating) {
+                            authenticating = true
+                            moveStatus = ""
+                            moveLegacy { sentence ->
+                                authenticating = false
+                                moveStatus = sentence
+                                reload()
+                            }
+                        }
+                    }
+                    if (moveStatus.isNotEmpty()) Text(moveStatus)
+                }
+            }
             Panel {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(kind == VaultKind.Login, { kind = VaultKind.Login; value = ""; cvv = "" },
@@ -266,6 +297,73 @@ class VaultActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Moves the earlier vault's entries: one prompt reads each, then one operation writes them all into the vault
+     * file. The old copies are deleted by that operation, and only after the file and its index are written. A
+     * cancel anywhere stops the move with nothing deleted and the values read so far dropped.
+     */
+    private fun moveLegacy(done: (String) -> Unit) {
+        val legacy = PhoneVault(this)
+        val entries = legacy.entries()
+        val records = ArrayList<LegacyRecord>()
+
+        fun write() {
+            if (records.isEmpty()) return done("No saved entry could be read, so nothing was moved.")
+            val batch = records.toList()
+            records.clear()
+            val labels = batch.map { it.app }.distinct().associateWith(::appLabel)
+            operate("Save to phone vault", "${batch.size} saved ${entriesWord(batch.size)}", "moved",
+                { db -> VaultMigration.migrate(db, batch) { labels[it] } }) { _, stop ->
+                if (stop != null) return@operate done(stop)
+                val left = PhoneVault(this).entries().size
+                done(if (left == 0) "Every saved entry is in the new vault." else "$left saved ${entriesWord(left)} could not be moved and stay where they were.")
+            }
+        }
+
+        fun next(index: Int) {
+            if (isFinishing || isDestroyed) {
+                records.clear()
+                return done("The screen closed, so nothing was moved.")
+            }
+            if (index == entries.size) return write()
+            val entry = entries[index]
+            val cipher = try {
+                legacy.decryptOperation(entry)
+            } catch (_: KeyPermanentlyInvalidatedException) {
+                records.clear()
+                return done(invalidated("moved"))
+            } catch (_: Exception) {
+                // This entry cannot be read; it stays where it is and the rest move.
+                return next(index + 1)
+            }
+            val cancel = CancellationSignal().also { saving = it }
+            try {
+                authenticateVault(this, "Move saved entry ${index + 1} of ${entries.size}", "${entry.app}  ${entry.masked}",
+                    cipher, cancel) { authenticated ->
+                    if (saving === cancel) saving = null
+                    if (authenticated == null) {
+                        records.clear()
+                        return@authenticateVault done("Not unlocked, so nothing was moved.")
+                    }
+                    runCatching {
+                        legacy.use(entry, authenticated) { username, value ->
+                            records += LegacyRecord(entry.id, entry.app, entry.kind, username, value)
+                            true
+                        }
+                    }
+                    // The next prompt waits for this one to close.
+                    main.post { next(index + 1) }
+                }
+            } catch (_: Exception) {
+                saving = null
+                records.clear()
+                done("Biometric authorization is unavailable, so nothing was moved.")
+            }
+        }
+
+        next(0)
+    }
+
     private fun appLabel(pkg: String): String? = runCatching {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
     }.getOrNull()?.takeIf { it.isNotBlank() && it != pkg }
@@ -275,6 +373,8 @@ class VaultActivity : ComponentActivity() {
         val brand = VaultModel.BRAND_LABELS[entry.cardBrand] ?: VaultModel.BRAND_LABELS.getValue("unknown")
         return if (entry.last4.isEmpty()) brand else "$brand •••• ${entry.last4}"
     }
+
+    private fun entriesWord(count: Int): String = if (count == 1) "entry" else "entries"
 
     private fun invalidated(verb: String): String =
         "A new fingerprint enrollment locked the vault, so nothing was $verb. You can restore it from a .kdbx export."
