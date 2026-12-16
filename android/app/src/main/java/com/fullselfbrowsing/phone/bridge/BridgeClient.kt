@@ -74,6 +74,18 @@ class BridgeClient(
     var onInbound: ((id: String?, type: String, chars: Int, client: String?) -> Unit)? = null
     /** A result written to the socket: only when [WebSocket.send] enqueued it, with the JSON that was sent. */
     var onResultSent: ((id: String, result: HandleResult, json: String) -> Unit)? = null
+    /**
+     * Asked about every agent frame but the ping, before anything else reads it (quick task 261216-j18): a protected
+     * session answers it, holds it with a `hold` result, or passes it with null. [replay] does not ask it again.
+     */
+    @Volatile var callFilter: ((raw: String, type: String, generation: Long, arrivedAt: Long) -> HandleResult?)? = null
+    /**
+     * Every answer passes through it before it is written, unless the protected session wrote the answer itself: it
+     * returns the answer, another one, or a `hold` result, which is not sent.
+     */
+    @Volatile var resultFilter: ((id: String, result: HandleResult) -> HandleResult)? = null
+    /** The generation whose socket opened with the binding's auth. A pairing socket never sets it. */
+    @Volatile private var authOpenGeneration = -1L
     /** Set while [accept] handles a frame, under its lock: the refusals that wait for the frame's reply. */
     private var refusalsAfterReply: MutableList<String>? = null
     /** What kind of work a frame starts, for the pill's motion (`_noteIconActivity`). Never gates the frame. */
@@ -134,12 +146,15 @@ class BridgeClient(
         return AuthResult(true)
     }
 
-    fun handle(raw: String, generation: Long = connectionGeneration): HandleResult {
+    fun handle(raw: String, generation: Long = connectionGeneration, filtered: Boolean = true): HandleResult {
         val type = EnvelopeCodec.field(raw, "type") ?: ""
         val tool = EnvelopeCodec.field(raw, "tool")
         if (type == "mcp:ping") {
             return HandleResult(success = true, errorCode = null, payload = mapOf("pong" to true))
         }
+        // Before the own-screen check: the wake screen and the test lock are FSB's own, and a call meanwhile is the
+        // session's to answer.
+        if (filtered) callFilter?.invoke(raw, type, generation, requestArrivedAt)?.let { return it }
         // As the extension's router does before its switch: whatever the frame's outcome.
         IconActivity.of(type, tool)?.let { form -> runCatching { onActivity(form) } }
         // Nothing was asked of the owner here, so the words say what is in the way instead of an approval.
@@ -242,12 +257,59 @@ class BridgeClient(
         return null
     }
 
+    /**
+     * Answers a call that was not answered when it arrived. [filtered] false is the protected session's own answer,
+     * which skips [resultFilter]. True only when the socket took the answer.
+     */
     @Synchronized
-    fun sendResult(id: String, result: HandleResult, generation: Long = connectionGeneration) {
-        if (dropped || generation != connectionGeneration || (supervisor.selfDisabled && result.success)) return
-        val open = socket ?: return
-        val json = resultJson(id, result)
-        if (open.send(json)) runCatching { onResultSent?.invoke(id, result, json) }
+    fun sendResult(id: String, result: HandleResult, generation: Long = connectionGeneration, filtered: Boolean = true): Boolean {
+        if (dropped || generation != connectionGeneration) return false
+        val answer = if (filtered) resultFilter?.invoke(id, result) ?: result else result
+        if (answer.hold || (supervisor.selfDisabled && answer.success)) return false
+        val open = socket ?: return false
+        val json = resultJson(id, answer)
+        val sent = open.send(json)
+        if (sent) runCatching { onResultSent?.invoke(id, answer, json) }
+        return sent
+    }
+
+    /**
+     * Runs a frame the protected session held until the phone woke (quick task 261216-j18), as [accept] would have run
+     * it, without asking [callFilter] again, and answers it through [sendResult]. Nothing runs when the socket it came
+     * on has dropped or been replaced since.
+     */
+    fun replay(raw: String, generation: Long, arrivedAt: Long) {
+        val type = EnvelopeCodec.field(raw, "type") ?: return
+        val refusals = mutableListOf<String>()
+        val result = serializeRequest {
+            if (generation != connectionGeneration || terminated || dropped) return@serializeRequest null
+            requestArrivedAt = arrivedAt
+            refusalsAfterReply = refusals
+            try {
+                route(type, raw, generation, filtered = false)
+            } finally {
+                refusalsAfterReply = null
+            }
+        }
+        try {
+            if (result == null || result.hold) return
+            val id = EnvelopeCodec.field(raw, "id") ?: return
+            sendResult(id, result, generation)
+        } finally {
+            refusals.forEach { code -> onRefusal?.invoke(code) }
+        }
+    }
+
+    /**
+     * Sends a frame of the phone's own, the protected session's `device:interruption`, on the socket that opened
+     * with the binding's auth. False before that socket opened, after it dropped or was replaced, after [shutDown],
+     * on a pairing socket, and when the socket refused it.
+     */
+    @Synchronized
+    fun sendFrame(json: String): Boolean {
+        if (terminated || dropped || authOpenGeneration != connectionGeneration) return false
+        val open = socket ?: return false
+        return open.send(json)
     }
 
     /** Returns null when the dial is a Wi-Fi address and there is no fingerprint to pin. */
@@ -302,6 +364,7 @@ class BridgeClient(
                 withSession(generation) {
                     if (pairingPurpose == null && webSocket === socket) {
                         failedReconnects = 0
+                        authOpenGeneration = generation
                         onAuthSocketOpened()
                     }
                 }
@@ -362,22 +425,27 @@ class BridgeClient(
             requestArrivedAt = arrivedAt
             refusalsAfterReply = refusals
             try {
-                when (type) {
-                    "mcp:execute-action", "mcp:capture-screenshot" -> handle(text, generation)
-                    else -> withSession(generation) { handle(text, generation) }
-                }
+                route(type, text, generation, filtered = true)
             } finally {
                 refusalsAfterReply = null
             }
         }
         try {
-            if (result == null || result.hold || webSocket !== socket || dropped || (supervisor.selfDisabled && result.success)) return
+            if (result == null || result.hold || webSocket !== socket || dropped) return
             val id = EnvelopeCodec.field(text, "id") ?: return
-            val json = resultJson(id, result)
-            if (webSocket.send(json) && metered) runCatching { onResultSent?.invoke(id, result, json) }
+            val answer = resultFilter?.invoke(id, result) ?: result
+            if (answer.hold || (supervisor.selfDisabled && answer.success)) return
+            val json = resultJson(id, answer)
+            if (webSocket.send(json) && metered) runCatching { onResultSent?.invoke(id, answer, json) }
         } finally {
             refusals.forEach { code -> onRefusal?.invoke(code) }
         }
+    }
+
+    /** How a frame is handled, the one routing [accept] and [replay] share so that the two cannot drift. */
+    private fun route(type: String, text: String, generation: Long, filtered: Boolean): HandleResult? = when (type) {
+        "mcp:execute-action", "mcp:capture-screenshot" -> handle(text, generation, filtered)
+        else -> withSession(generation) { handle(text, generation, filtered) }
     }
 
     /**

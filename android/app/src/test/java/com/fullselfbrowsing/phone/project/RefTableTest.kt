@@ -87,5 +87,33 @@ class RefTableTest {
         assertTrue(StaleRef.fields(null).isEmpty())
     }
 
+    @Test
+    fun clearForgetsEveryRefAndNeverReusesANumber() {
+        // Quick task 261216-j18: a protected session clears the refs when it wakes the phone.
+        val refs = RefTable()
+        val first = radio(300, 0)
+        val second = radio(700, 1)
+        val root = UiNode(windowId = 3, className = "android.widget.LinearLayout", children = listOf(first, second))
+        refs.publish(listOf(root))
+        val a = refs.assign(first)
+        val b = refs.assign(second)
+        assertEquals(a, refs.resolve(a))
+        val key = refs.keyFor(a)!!
+        assertTrue(refs.placeOf(key) != null)
+        refs.clear()
+        assertEquals("refStale", refs.resolve(a))
+        assertEquals("refStale", refs.resolve(b))
+        assertNull(refs.keyFor(a))
+        assertNull(refs.placeOf(key))
+        // The same screen again: new numbers, and the old ones still read stale.
+        refs.publish(listOf(root))
+        val again = refs.assign(first)
+        assertNotEquals(a, again)
+        assertNotEquals(b, again)
+        assertEquals("e3", again)
+        assertEquals(again, refs.resolve(again))
+        assertEquals("refStale", refs.resolve(a))
+    }
+
     private fun refs() = RefTable()
 }

@@ -51,6 +51,20 @@ class RefTable {
         prune()
     }
 
+    /**
+     * Forgets every ref, as a protected session does when it wakes the phone (quick task 261216-j18): the screen
+     * behind the lock is not the one the refs named. The counter is kept, so an old `eN` reads stale and never names
+     * a node of the new screen.
+     */
+    @Synchronized
+    fun clear() {
+        keyToRef.clear()
+        refToKey.clear()
+        liveKeys = null
+        published = emptyMap()
+        places = emptyMap()
+    }
+
     /** Where [key] was in the last published tree, for a quick walk to it on the live screen. */
     @Synchronized
     fun placeOf(key: String): Place? = places[key]

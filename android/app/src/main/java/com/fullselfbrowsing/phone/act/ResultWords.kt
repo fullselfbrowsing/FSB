@@ -324,6 +324,59 @@ object ResultWords {
             "The phone stopped the fill because the screen changed or the field could not be filled safely.",
             "If the ref may be wrong, call get_page_snapshot and retry once with the field's current ref. Otherwise ask the owner to enter the value on the phone themselves. Never ask for it in chat.",
         ),
+        // Protected sessions (quick task 261216-j18).
+        "phone_asleep" to Words(
+            "The phone is asleep or locked. Only an app launch or a fresh screen read wakes it, and this call is neither, so it did not run.",
+            "Call get_page_snapshot or open_tab to wake the phone, then send this call again with a ref from the new snapshot. If it does not wake, ask the owner to unlock it.",
+        ),
+        "phone_waking" to Words(
+            "The phone is waking for another call, or locking again after a protected session, so it takes no other call yet.",
+            "Wait about 20 seconds, then call get_page_snapshot once. Do not retry in a loop.",
+        ),
+        "unexpected_touch" to Words(
+            "Someone touched the phone while the agent was working, so FSB stopped the agent's session and locked the phone.",
+            "Do not retry. Tell the user; the owner unlocks the phone and taps Resume agent in the FSB app before the phone takes another call.",
+        ),
+        "gesture_required" to Words(
+            "This call needed a raw touch gesture, which a protected session never sends, so FSB stopped the session and locked the phone.",
+            "Do not retry the same call. Tell the user; the owner unlocks the phone and taps Resume agent in the FSB app, then act through refs from get_page_snapshot, which need no gesture.",
+        ),
+        "approval_required" to Words(
+            "This call needed the owner's approval on the phone, so FSB stopped the protected session and locked the phone before showing any approval.",
+            "Do not retry yet. Tell the user; the owner unlocks the phone and taps Resume agent in the FSB app, and then the call can be sent again for the owner to approve.",
+        ),
+        "connection_lost" to Words(
+            "The connection to this computer dropped during a protected session, so FSB stopped the session and locked the phone.",
+            "Do not retry. Tell the user; the owner unlocks the phone and taps Resume agent in the FSB app, then call list_browsers to check the phone is connected.",
+        ),
+        "another_agent" to Words(
+            "Another agent sent a call while this agent's protected session was running, so FSB stopped the session and locked the phone.",
+            "Do not retry. Tell the user; the owner unlocks the phone and taps Resume agent in the FSB app before the phone takes another call.",
+        ),
+        "protection_unavailable" to Words(
+            "FSB could not keep its touch-to-lock layer on the screen, so it stopped the protected session and locked the phone.",
+            "Do not retry. Tell the user; the owner unlocks the phone and taps Resume agent in the FSB app before the phone takes another call.",
+        ),
+        "screen_off" to Words(
+            "The screen turned off during a protected session, so FSB stopped the session and locked the phone.",
+            "Do not retry. Tell the user; the owner unlocks the phone and taps Resume agent in the FSB app before the phone takes another call.",
+        ),
+        "service_restart" to Words(
+            "FSB restarted during a protected session, so it locked the phone before taking any call.",
+            "Do not retry. Tell the user; the owner unlocks the phone and taps Resume agent in the FSB app before the phone takes another call.",
+        ),
+        "idle_timeout" to Words(
+            "The agent sent nothing for 60 seconds, so FSB ended the protected session and locked the phone again.",
+            "Send the call again: FSB wakes the phone for it if the setting allows, and the owner may need to unlock it.",
+        ),
+        "authentication_timeout" to Words(
+            "Nobody unlocked the phone within 20 seconds, so FSB locked it again and the call did not run.",
+            "Ask the user to unlock the phone or to be ready to, then send the call again. Do not retry in a loop.",
+        ),
+        "lock_not_confirmed" to Words(
+            "FSB asked the phone to lock but could not confirm that it locked, so the phone may still be unlocked and the agent's calls are held.",
+            "Do not retry. Tell the user the phone may be unlocked; the owner checks it and taps Resume agent in the FSB app.",
+        ),
     )
 
     /** The codes this table words. ResultWordsTest holds that every code the app sends is one of them. */
