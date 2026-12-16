@@ -10,9 +10,11 @@ import app.keemobile.kotpass.database.modifiers.removeEntry
 import app.keemobile.kotpass.models.Entry
 import com.fullselfbrowsing.phone.project.WindowFilter
 import com.fullselfbrowsing.phone.safety.AppAccess
+import com.fullselfbrowsing.phone.shell.VaultCopy
 import org.json.JSONArray
 import java.io.File
 import java.security.SecureRandom
+import java.time.YearMonth
 import java.util.UUID
 import java.util.concurrent.Executors
 import javax.crypto.Cipher
@@ -190,6 +192,24 @@ internal object VaultStore {
         }
     }
 
+    /**
+     * Stores the groups agents may not use ("Groups agents can use"), on the vault thread; done runs on main. Only
+     * 32-hex group ids are kept. More than MAX_DENIED is refused with nothing written, and the tab says FSB's
+     * tooManyGroupsOff.
+     */
+    fun setDenied(context: Context, ids: Set<String>, done: (Boolean) -> Unit) {
+        val app = context.applicationContext
+        executor.execute {
+            val kept = ids.filter(GROUP_ID::matches).sorted()
+            val saved = if (kept.size > MAX_DENIED) false else try {
+                prefs(app).edit().putString(VaultIndex.DENIED, JSONArray(kept).toString()).commit()
+            } catch (_: Exception) {
+                false
+            }
+            main.post { done(saved) }
+        }
+    }
+
     /** Stores the owner's two agent switches, on the vault thread; done runs on main. */
     fun setSwitches(context: Context, switches: VaultSwitches, done: (Boolean) -> Unit) {
         val app = context.applicationContext
@@ -269,18 +289,40 @@ internal object VaultStore {
 }
 
 /**
- * The settings screen's operations, as pure functions over the database. New entries go into FSB's save group;
- * a delete removes the entry for good, as FSB's does (kotpass records it as a deleted object).
+ * The Vault tab's operations, as pure functions over the database. New entries go into groupId, or FSB's save group
+ * when it is null; a delete removes the entry for good, as FSB's does (kotpass records it as a deleted object).
+ * draft and reveal only read: they never change the file.
  */
 internal object VaultOps {
-    fun addLogin(input: LoginInput): (KeePassDatabase) -> OpResult<String> = { db ->
-        val created = VaultModel.createLogin(db, input)
+    /** The group to add to: null for FSB's save group; a group that is gone or in the Recycle Bin is refused. */
+    private fun groupFor(db: KeePassDatabase, groupId: String?): UUID? =
+        groupId?.let { VaultEdits.usableGroup(db, it) ?: throw VaultInvalid("group") }
+
+    fun addLogin(input: LoginInput, groupId: String? = null): (KeePassDatabase) -> OpResult<String> = { db ->
+        val created = VaultModel.createLogin(db, input, groupFor(db, groupId))
         OpResult(created.id, created.db)
     }
 
-    fun addCard(input: CardInput): (KeePassDatabase) -> OpResult<String> = { db ->
-        val created = VaultModel.createCard(db, input)
+    fun addCard(input: CardInput, groupId: String? = null): (KeePassDatabase) -> OpResult<String> = { db ->
+        val created = VaultModel.createCard(db, input, group = groupFor(db, groupId))
         OpResult(created.id, created.db)
+    }
+
+    /** The edit form's starting values, read only. */
+    fun draft(id: String): (KeePassDatabase) -> OpResult<Found<EntryDraft>> = { db ->
+        OpResult(Found(VaultEdits.draftOf(db, id)))
+    }
+
+    /** VaultEdits.edit: the database to save only when the answer is Updated. */
+    fun edit(id: String, login: LoginInput?, card: CardInput?, groupId: String?, expectedModified: Long?):
+        (KeePassDatabase) -> OpResult<EditResult> = { db ->
+        val (result, changed) = VaultEdits.edit(db, id, login, card, groupId, expectedModified)
+        OpResult(result, changed)
+    }
+
+    /** Show's value, read only: a login's password or a card's number. */
+    fun reveal(id: String): (KeePassDatabase) -> OpResult<Found<String>> = { db ->
+        OpResult(Found(VaultEdits.secretOf(db, id)))
     }
 
     /** True when the entry was there and is gone; nothing changes for an id the file does not hold. */
@@ -294,44 +336,179 @@ internal object VaultOps {
     }
 }
 
+/** A form's answer: the input to save, or FSB's sentence for what to fix. Nothing is asked for before Ok. */
+internal sealed interface FormCheck<out T> {
+    data class Ok<T>(val value: T) : FormCheck<T>
+    data class Refused(val message: String) : FormCheck<Nothing>
+}
+
 /**
- * What the settings screen accepts before it asks for a fingerprint. The earlier vault's rules stay: a valid
- * package that is neither this app nor one that answers no_go (a no-go app the owner switched to Ask or Auto may
- * be saved), a username and password within their lengths and free of control characters; a card number, expiry
- * and security code by FSB's writeCard rules.
+ * What the Vault tab's forms accept before they ask for a biometric: FSB's saveLoginModal and saveCardModal
+ * (`extension/ui/vault-page.js` at 83b9b3ba, 1837 and 2033), check for check and in FSB's order, with the phone's
+ * app rule where FSB asks for a website. A new login or card needs an app, since an entry with no app is never
+ * offered to an agent; an edit keeps the apps it has, so an imported entry that never had one can still be edited
+ * without one, and an app picked on edit is added to them. The writers' own limits give FSB's notSaved.
  */
 internal object VaultEntryRules {
     const val MAX_PASSWORD_LENGTH = 512
 
+    private val CVV = Regex("\\d{3,4}")
+    private val YEAR = Regex("\\d{2}(\\d{2})?")
+
     fun appAllowed(app: String): Boolean =
         VaultModel.PACKAGE.matches(app) && AppAccess.answer(app) != AppAccess.NO_GO && app != WindowFilter.OWN_PACKAGE
 
-    /** The login to add, or null. A blank title falls back to label, then to the package. */
-    fun login(app: String, title: String, username: String, password: String, label: String?): LoginInput? {
-        if (!appAllowed(app)) return null
-        if (username.isBlank() || username.length > VaultModel.MAX_USERNAME_LENGTH || username.any(Char::isISOControl)) return null
-        if (password.isEmpty() || password.length > MAX_PASSWORD_LENGTH || password.any(Char::isISOControl)) return null
-        if (title.length > VaultModel.MAX_TITLE_LENGTH || title.any(Char::isISOControl)) return null
-        val named = title.trim().ifEmpty { label?.trim()?.take(VaultModel.MAX_TITLE_LENGTH).orEmpty() }
-        val input = LoginInput(title = named.ifEmpty { null }, username = username, password = password, app = app)
-        return input.takeIf { writes { VaultModel.writeLogin(it, input) } }
+    /** A new entry needs an allowed app; on edit, a picked app must be allowed and none keeps the entry's own. */
+    private fun appOk(app: String, edit: Boolean): Boolean =
+        if (app.isBlank()) edit else appAllowed(app)
+
+    private fun clean(text: String, max: Int): Boolean = text.length <= max && text.none(Char::isISOControl)
+
+    /**
+     * saveLoginModal. A new login needs an app, then a password or a username (FSB's enterSomething). The
+     * username is trimmed and the password is not. A new login sends its password, title and notes only when
+     * given, its title falling back to label (the app's name); an edit sends the title, username and notes only
+     * when they changed, so "" clears one, and a blank password keeps the saved one.
+     */
+    fun loginForm(
+        app: String,
+        title: String,
+        username: String,
+        password: String,
+        notes: String,
+        label: String?,
+        draft: EntryDraft?,
+    ): FormCheck<LoginInput> {
+        val user = VaultModel.jsTrim(username)
+        if (!appOk(app, draft != null)) return FormCheck.Refused(VaultCopy.CHOOSE_APP)
+        if (draft == null && password.isEmpty() && user.isEmpty()) return FormCheck.Refused(VaultCopy.ENTER_SOMETHING)
+        if (!clean(user, VaultModel.MAX_USERNAME_LENGTH) || !clean(password, MAX_PASSWORD_LENGTH) ||
+            !clean(title, VaultModel.MAX_TITLE_LENGTH)
+        ) return FormCheck.Refused(VaultCopy.NOT_SAVED)
+        val input = if (draft == null) {
+            val named = if (title.isNotBlank()) title else label?.trim()?.take(VaultModel.MAX_TITLE_LENGTH).orEmpty()
+            LoginInput(
+                title = named.ifBlank { null },
+                username = user,
+                password = password.ifEmpty { null },
+                notes = notes.ifEmpty { null },
+                app = app,
+            )
+        } else {
+            LoginInput(
+                title = title.takeIf { it != draft.title },
+                username = user.takeIf { it != draft.username },
+                password = password.ifEmpty { null },
+                notes = notes.takeIf { it != draft.notes },
+                app = app.ifBlank { null },
+            )
+        }
+        return if (writes { VaultModel.writeLogin(it, input) }) FormCheck.Ok(input) else FormCheck.Refused(VaultCopy.NOT_SAVED)
     }
 
-    /** The card to add, or null. expiry is MM/YY (or another form FSB reads); holder and cvv may be blank. */
-    fun card(app: String, number: String, holder: String, expiry: String, cvv: String): CardInput? {
-        if (!appAllowed(app)) return null
-        if (holder.length > VaultModel.MAX_NAME_LENGTH || holder.any(Char::isISOControl)) return null
-        if (!VaultModel.isCardNumber(number)) return null
-        val parsed = VaultModel.parseExpiry(expiry) ?: return null
-        val input = CardInput(
-            cardholderName = holder.trim().ifEmpty { null },
-            cardNumber = number,
-            expiryMonth = VaultModel.pad2(parsed.month),
-            expiryYear = parsed.year.toString(),
-            cvv = cvv.trim().ifEmpty { null },
-            app = app,
-        )
-        return input.takeIf { writes { VaultModel.writeCard(it, input) } }
+    /**
+     * FSB's isFutureExpiry: a month 1 to 12 and a year of 2 or 4 digits that have not passed in today's month.
+     */
+    fun isFutureExpiry(month: String, year: String, today: YearMonth): Boolean {
+        val m = VaultModel.jsTrim(month).toIntOrNull()
+        val text = VaultModel.jsTrim(year)
+        if (!YEAR.matches(text) || m == null || m !in 1..12) return false
+        val y = if (text.length == 2) 2000 + text.toInt() else text.toInt()
+        if (y < today.year) return false
+        return !(y == today.year && m < today.monthValue)
+    }
+
+    /**
+     * saveCardModal. A new card needs an app, its number, expiry and holder (cardRequired); an edit cannot clear
+     * the holder or expiry a card has, while an imported card that never had them can be edited without them. Then
+     * the Luhn check (badCardNumber), the expiry only when it changed (badExpiry, so an expired card's billing can
+     * still be edited), and a security code of 3 or 4 digits (badCvv). A new card sends each text field only when
+     * given; an edit sends each one that changed, so a blanked billing field is cleared, sends the expiry only when
+     * it changed, and keeps the saved number and code when they are left blank.
+     */
+    fun cardForm(
+        app: String,
+        nickname: String,
+        holder: String,
+        number: String,
+        month: String,
+        year: String,
+        cvv: String,
+        billingName: String,
+        addressLine1: String,
+        addressLine2: String,
+        city: String,
+        stateRegion: String,
+        postalCode: String,
+        country: String,
+        draft: EntryDraft?,
+        today: YearMonth,
+    ): FormCheck<CardInput> {
+        val text = listOf(nickname, holder, billingName, addressLine1, addressLine2, city, stateRegion, postalCode, country)
+            .map(VaultModel::jsTrim)
+        val nick = text[0]
+        val name = text[1]
+        val billing = text[2]
+        val line1 = text[3]
+        val line2 = text[4]
+        val town = text[5]
+        val state = text[6]
+        val postal = text[7]
+        val land = text[8]
+        val typed = VaultModel.jsTrim(number)
+        val code = VaultModel.jsTrim(cvv)
+        val yearText = VaultModel.jsTrim(year)
+        if (!appOk(app, draft != null)) return FormCheck.Refused(VaultCopy.CHOOSE_APP)
+        val expiryChanged = draft == null || month != draft.expiryMonth || yearText != draft.expiryYear
+        val needsHolder = draft == null || draft.holder.isNotEmpty()
+        val needsExpiry = draft == null || draft.expiryMonth.isNotEmpty() || draft.expiryYear.isNotEmpty() ||
+            month.isNotEmpty() || yearText.isNotEmpty()
+        if ((draft == null && typed.isEmpty()) || (needsHolder && name.isEmpty()) ||
+            (needsExpiry && (month.isEmpty() || yearText.isEmpty()))
+        ) return FormCheck.Refused(VaultCopy.CARD_REQUIRED)
+        if (typed.isNotEmpty() && !VaultModel.isCardNumber(typed)) return FormCheck.Refused(VaultCopy.BAD_CARD_NUMBER)
+        if (expiryChanged && needsExpiry && !isFutureExpiry(month, yearText, today)) return FormCheck.Refused(VaultCopy.BAD_EXPIRY)
+        if (code.isNotEmpty() && !CVV.matches(code)) return FormCheck.Refused(VaultCopy.BAD_CVV)
+        if (!clean(nick, VaultModel.MAX_TITLE_LENGTH) || text.drop(1).any { !clean(it, VaultModel.MAX_NAME_LENGTH) }) {
+            return FormCheck.Refused(VaultCopy.NOT_SAVED)
+        }
+        val input = if (draft == null) {
+            CardInput(
+                nickname = nick.ifEmpty { null },
+                cardholderName = name.ifEmpty { null },
+                cardNumber = typed,
+                expiryMonth = month,
+                expiryYear = yearText,
+                cvv = code.ifEmpty { null },
+                billingName = billing.ifEmpty { null },
+                addressLine1 = line1.ifEmpty { null },
+                addressLine2 = line2.ifEmpty { null },
+                city = town.ifEmpty { null },
+                stateRegion = state.ifEmpty { null },
+                postalCode = postal.ifEmpty { null },
+                country = land.ifEmpty { null },
+                app = app,
+            )
+        } else {
+            val sendExpiry = expiryChanged && needsExpiry
+            CardInput(
+                nickname = nick.takeIf { it != draft.nickname },
+                cardholderName = name.takeIf { it != draft.holder },
+                cardNumber = typed.ifEmpty { null },
+                expiryMonth = month.takeIf { sendExpiry },
+                expiryYear = yearText.takeIf { sendExpiry },
+                cvv = code.ifEmpty { null },
+                billingName = billing.takeIf { it != draft.billingName },
+                addressLine1 = line1.takeIf { it != draft.addressLine1 },
+                addressLine2 = line2.takeIf { it != draft.addressLine2 },
+                city = town.takeIf { it != draft.city },
+                stateRegion = state.takeIf { it != draft.stateRegion },
+                postalCode = postal.takeIf { it != draft.postalCode },
+                country = land.takeIf { it != draft.country },
+                app = app.ifBlank { null },
+            )
+        }
+        return if (writes { VaultModel.writeCard(it, input) }) FormCheck.Ok(input) else FormCheck.Refused(VaultCopy.NOT_SAVED)
     }
 
     /** Whether the writer takes the input, tried on a blank entry so nothing is touched. */

@@ -33,6 +33,8 @@ internal data class EntryView(
     /** The same ids from the root down to the parent group. */
     val groupIds: List<String>,
     val inRecycleBin: Boolean,
+    /** When the entry last changed, in epoch milliseconds cut to whole seconds (VaultModel.modifiedOf); 0 for none. */
+    val modified: Long = 0L,
 ) {
     override fun toString(): String = "EntryView(id=$id, fields=${fields.keys}, group=$group)"
 }
@@ -502,22 +504,40 @@ internal object VaultModel {
             val groupIds = chain.map { hexId(it.uuid) }
             val path = chain.drop(1).joinToString("/") { it.name }
             val binned = bin != null && chain.any { it.uuid == bin }
-            for (entry in group.entries) {
-                views += EntryView(
-                    id = entry.uuid.toString(),
-                    fields = textOf(entry.fields),
-                    customData = entry.customData.mapValues { it.value.value },
-                    expiresAt = entry.times?.takeIf { it.expires }?.expiryTime,
-                    group = path,
-                    groupId = groupIds.last(),
-                    groupIds = groupIds,
-                    inRecycleBin = binned,
-                )
-            }
+            for (entry in group.entries) views += viewOf(entry, chain, groupIds, path, binned)
             for (child in group.groups.asReversed()) stack.addLast(chain + child)
         }
         return views
     }
+
+    /** The Recycle Bin's UUID, or null when the file has none. */
+    fun recycleBinOf(db: KeePassDatabase): UUID? =
+        db.content.meta.recycleBinUuid?.takeUnless { it.mostSignificantBits == 0L && it.leastSignificantBits == 0L }
+
+    /** The view of one entry whose groups, from the root down to its parent, are chain. */
+    fun viewOf(
+        entry: Entry,
+        chain: List<Group>,
+        groupIds: List<String> = chain.map { hexId(it.uuid) },
+        path: String = chain.drop(1).joinToString("/") { it.name },
+        binned: Boolean,
+    ): EntryView = EntryView(
+        id = entry.uuid.toString(),
+        fields = textOf(entry.fields),
+        customData = entry.customData.mapValues { it.value.value },
+        expiresAt = entry.times?.takeIf { it.expires }?.expiryTime,
+        group = path,
+        groupId = groupIds.last(),
+        groupIds = groupIds,
+        inRecycleBin = binned,
+        modified = modifiedOf(entry),
+    )
+
+    /**
+     * When an entry last changed, in epoch milliseconds cut to whole seconds, as KDBX stores it (FSB's secondsOf),
+     * so a copy still in memory and the same copy read back from the file compare equal. 0 when it has no time.
+     */
+    fun modifiedOf(entry: Entry): Long = entry.times?.lastModificationTime?.epochSecond?.let { it * 1000L } ?: 0L
 
     // ---- What agents see ----------------------------------------------------
 

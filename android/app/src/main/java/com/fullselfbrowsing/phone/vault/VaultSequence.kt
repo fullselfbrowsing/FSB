@@ -111,8 +111,9 @@ internal object VaultSequence {
             }
             val digest = bytes?.let(VaultFile::digest).orEmpty()
             val stored = ports.readIndex()
-            // An index from another file, or one left listing entries after the file went, is rebuilt.
-            val stale = if (bytes != null) stored.digest != digest else stored != VaultIndex.EMPTY
+            // An index from another file, one written before it kept the group tree (every index built from a file
+            // holds at least the root), or one left listing entries after the file went, is rebuilt.
+            val stale = if (bytes != null) stored.digest != digest || stored.groups.isEmpty() else stored != VaultIndex.EMPTY
 
             val answer = try {
                 op(opened)
@@ -135,13 +136,15 @@ internal object VaultSequence {
                 // not commit is stale, and the next run rebuilds it from the file's digest. Saying nothing was
                 // saved would only invite the owner to add the same entry twice.
                 indexed = try {
-                    ports.commitIndex(VaultIndex.build(VaultFile.views(changed), written))
+                    ports.commitIndex(VaultIndex.build(VaultFile.views(changed), written, VaultIndex.groupsOf(changed)))
                 } catch (_: Exception) {
                     false
                 }
             } else if (stale) {
                 indexed = try {
-                    ports.commitIndex(VaultIndex.build(VaultFile.views(opened), digest))
+                    // With no file there is nothing to list, so the index is EMPTY again, groups included.
+                    val groups = if (bytes != null) VaultIndex.groupsOf(opened) else emptyList()
+                    ports.commitIndex(VaultIndex.build(VaultFile.views(opened), digest, groups))
                 } catch (_: Exception) {
                     false
                 }

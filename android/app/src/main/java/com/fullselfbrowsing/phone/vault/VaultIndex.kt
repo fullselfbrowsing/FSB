@@ -1,5 +1,7 @@
 package com.fullselfbrowsing.phone.vault
 
+import app.keemobile.kotpass.database.KeePassDatabase
+import app.keemobile.kotpass.models.Group
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -28,6 +30,8 @@ internal data class IndexEntry(
     val expiry: String = "",
     /** Which CardField wire keys the card holds a value for. Names only. */
     val has: Set<String> = emptySet(),
+    /** When the entry last changed, epoch milliseconds in whole seconds; 0 for an index written before it was kept. */
+    val modified: Long = 0L,
 ) {
     /**
      * What list_credentials and list_payment_methods answer for this entry in app, with FSB's keys:
@@ -62,12 +66,36 @@ internal data class IndexEntry(
 }
 
 /**
+ * One group of the vault file as the index keeps it, for "Groups agents can use" and the forms' group select (FSB's
+ * groupTree). id is FSB's hexId; parentId is null for the root, whose depth is 0. binned marks the Recycle Bin and
+ * every group inside it, which the tab never lists; save marks FSB's save group. entries counts the entries
+ * directly in the group, every kind, for FSB's "Entries: N". A group's name is not a secret: the index already
+ * holds group paths.
+ */
+internal data class IndexGroup(
+    val id: String,
+    val name: String,
+    val parentId: String?,
+    val depth: Int,
+    val binned: Boolean,
+    val save: Boolean,
+    val entries: Int,
+)
+
+/**
  * The plaintext index of the vault file, kept in prefs fsb-phone-vault and rebuilt on every save, so listing needs
  * no fingerprint. digest is the SHA-256 of the file it was built from; a different file means it is stale. total is
  * the number of entries in the file whatever their kind, the Recycle Bin's and FSB's "other" entries included, as
- * FSB's summarize counts them; 0 for an index written before it was kept.
+ * FSB's summarize counts them; 0 for an index written before it was kept. groups is the file's group tree, root
+ * first, each group before its subgroups; empty for an index written before it was kept, which the next vault
+ * operation rebuilds (VaultSequence).
  */
-internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>, val total: Int = 0) {
+internal data class VaultIndex(
+    val digest: String,
+    val entries: List<IndexEntry>,
+    val total: Int = 0,
+    val groups: List<IndexGroup> = emptyList(),
+) {
     /** The entries the owner's list shows: every login and card but those in the Recycle Bin. */
     fun ownerEntries(): List<IndexEntry> = entries.filterNot { it.binned }
 
@@ -91,6 +119,7 @@ internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>
                 .put("groupIds", JSONArray(entry.groupIds))
                 .put("hidden", entry.hidden)
                 .put("binned", entry.binned)
+                .put("modified", entry.modified)
             if (entry.kind == VaultKind.Card) {
                 item.put("cardBrand", entry.cardBrand)
                     .put("last4", entry.last4)
@@ -100,7 +129,22 @@ internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>
             }
             list.put(item)
         }
-        return JSONObject().put("v", VERSION).put("digest", digest).put("total", total).put("entries", list).toString()
+        val tree = JSONArray()
+        for (group in groups) {
+            tree.put(
+                JSONObject()
+                    .put("id", group.id)
+                    .put("name", group.name)
+                    // JSONObject leaves out a null, so the root has no parent key.
+                    .put("parent", group.parentId)
+                    .put("depth", group.depth)
+                    .put("bin", group.binned)
+                    .put("save", group.save)
+                    .put("entries", group.entries),
+            )
+        }
+        return JSONObject().put("v", VERSION).put("digest", digest).put("total", total).put("entries", list)
+            .put("groups", tree).toString()
     }
 
     companion object {
@@ -120,9 +164,44 @@ internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>
 
         val EMPTY = VaultIndex("", emptyList())
 
-        /** Logins and cards (FSB's "other" entries are left out), with or without an app; total counts every view. */
-        fun build(views: List<EntryView>, digest: String): VaultIndex =
-            VaultIndex(digest, views.mapNotNull(::entryOf), views.size)
+        /**
+         * Logins and cards (FSB's "other" entries are left out), with or without an app; total counts every view.
+         * groups is the same database's groupsOf.
+         */
+        fun build(views: List<EntryView>, digest: String, groups: List<IndexGroup> = emptyList()): VaultIndex =
+            VaultIndex(digest, views.mapNotNull(::entryOf), views.size, groups)
+
+        /**
+         * FSB's groupTree over the whole file: depth first from the root, without recursion, so a deeply nested
+         * file cannot exhaust the stack. Unlike FSB's, the Recycle Bin and its groups are kept, marked binned, so
+         * their entries are counted and the tab can leave them out.
+         */
+        fun groupsOf(db: KeePassDatabase): List<IndexGroup> {
+            val bin = db.content.meta.recycleBinUuid?.takeUnless { it.mostSignificantBits == 0L && it.leastSignificantBits == 0L }
+            val save = VaultModel.findSaveGroup(db)?.uuid
+            val rows = ArrayList<IndexGroup>()
+            // A group, its parent's id, its depth, and whether it is in the Recycle Bin.
+            val stack = ArrayDeque<Triple<Group, String?, Int>>()
+            val binned = HashSet<String>()
+            stack.addLast(Triple(db.content.group, null, 0))
+            while (stack.isNotEmpty()) {
+                val (group, parent, depth) = stack.removeLast()
+                val id = VaultModel.hexId(group.uuid)
+                val inBin = group.uuid == bin || (parent != null && parent in binned)
+                if (inBin) binned += id
+                rows += IndexGroup(
+                    id = id,
+                    name = VaultModel.clip(group.name, VaultModel.MAX_NAME_LENGTH),
+                    parentId = parent,
+                    depth = depth,
+                    binned = inBin,
+                    save = group.uuid == save,
+                    entries = group.entries.size,
+                )
+                for (child in group.groups.asReversed()) stack.addLast(Triple(child, id, depth + 1))
+            }
+            return rows
+        }
 
         private fun entryOf(view: EntryView): IndexEntry? {
             val kind = VaultModel.classify(view.fields, view.customData) ?: return null
@@ -135,7 +214,7 @@ internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>
                     IndexEntry(
                         id = view.id, apps = apps, kind = kind, title = login.title, username = login.username,
                         group = login.group, groupId = view.groupId, groupIds = view.groupIds, hidden = hidden,
-                        binned = binned,
+                        binned = binned, modified = view.modified,
                     )
                 }
                 VaultKind.Card -> {
@@ -149,6 +228,7 @@ internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>
                         expiry = VaultModel.expiryOf(view)?.let(VaultModel::expiryText).orEmpty(),
                         has = CardField.entries.filter { VaultModel.cardValue(view, it).isNotEmpty() }
                             .map { it.wire }.toSet(),
+                        modified = view.modified,
                     )
                 }
             }
@@ -162,7 +242,9 @@ internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>
                 if (root.getInt("v") != VERSION) return EMPTY
                 val list = root.getJSONArray("entries")
                 val entries = (0 until list.length()).map { readEntry(list.getJSONObject(it)) }
-                VaultIndex(root.getString("digest"), entries, root.optInt("total", 0).coerceAtLeast(0))
+                val tree = root.optJSONArray("groups")
+                val groups = if (tree == null) emptyList() else (0 until tree.length()).map { readGroup(tree.getJSONObject(it)) }
+                VaultIndex(root.getString("digest"), entries, root.optInt("total", 0).coerceAtLeast(0), groups)
             } catch (error: Exception) {
                 EMPTY
             }
@@ -189,7 +271,18 @@ internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>
                 holder = if (card) item.getString("holder") else "",
                 expiry = if (card) item.getString("expiry") else "",
                 has = if (card) strings(item.getJSONArray("has")).toSet() else emptySet(),
+                modified = item.optLong("modified", 0L),
             )
         }
+
+        private fun readGroup(item: JSONObject): IndexGroup = IndexGroup(
+            id = item.getString("id"),
+            name = item.getString("name"),
+            parentId = if (item.isNull("parent")) null else item.getString("parent"),
+            depth = item.getInt("depth"),
+            binned = item.getBoolean("bin"),
+            save = item.getBoolean("save"),
+            entries = item.getInt("entries"),
+        )
     }
 }

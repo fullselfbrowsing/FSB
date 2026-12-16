@@ -100,6 +100,102 @@ internal object VaultCopy {
 
     fun loginDeleteBody(title: String): String = "Delete saved credential for \"$title\"? This cannot be undone."
 
+    // Logins and Cards (FSB's vault items).
+    const val LOGINS = "Logins"
+    const val CARDS = "Cards"
+    const val SEARCH = "Search titles, usernames and apps"
+    const val ADD_LOGIN = "Add login"
+    const val EDIT_LOGIN = "Edit login"
+    const val ADD_CARD = "Add card"
+    const val EDIT_CARD = "Edit card"
+    const val NO_LOGINS = "No saved logins yet. Add one here."
+    const val NO_CARDS = "No saved cards yet. Add one here so FSB can offer it at checkout."
+    const val NO_MATCH = "Nothing matches your search"
+    const val SHOW_PASSWORD = "Show password"
+    const val HIDE_PASSWORD = "Hide password"
+    const val SHOW_CARD_NUMBER = "Show card number"
+    const val HIDE_CARD_NUMBER = "Hide card number"
+    const val EDIT = "Edit"
+    const val CARD = "Card"
+    const val UNKNOWN_BRAND = "Unknown"
+    const val LOGIN_SAVED = "Credential saved"
+    const val LOGIN_UPDATED = "Credential updated"
+    const val CARD_SAVED = "Payment method saved"
+    const val CARD_UPDATED = "Payment method updated"
+    const val SAVE_PROMPT = "Save to phone vault"
+    const val LOGINS_COUNT = "Logins "
+    const val CARDS_COUNT = "Cards "
+
+    /** FSB's "•••• 4242 · Exp 08/2029": the last four, then the expiry (MM/YYYY, as the index keeps it). */
+    fun cardLine(last4: String, expiry: String): String = listOfNotNull(
+        last4.takeIf { it.isNotEmpty() }?.let { "•••• $it" },
+        expiry.takeIf { it.isNotEmpty() }?.let { "Exp $it" },
+    ).joinToString(" · ")
+
+    // The login and card forms, in FSB's order and words, with the phone's app picker first.
+    const val APP = "App"
+    const val CHOOSE_APP = "Choose an app"
+    const val ADD_APP = "Add an app"
+    const val SEARCH_APPS = "Search apps"
+    const val LOADING_APPS = "Loading apps."
+    const val TITLE_FIELD = "Title (optional)"
+    const val USERNAME_FIELD = "Username / Email"
+    const val USERNAME_PLACEHOLDER = "user@example.com"
+    const val PASSWORD_FIELD = "Password"
+    const val PASSWORD_KEPT = "Leave blank to keep the saved password"
+    const val GROUP = "Group"
+    const val NOTES_FIELD = "Notes (optional)"
+    const val SAVE = "Save"
+    const val ENTER_SOMETHING = "Enter a password or another field"
+    const val NICKNAME_FIELD = "Nickname (optional)"
+    const val NICKNAME_HELP = "Shown in the card picker and saved-cards list."
+    const val HOLDER_FIELD = "Cardholder Name"
+    const val HOLDER_PLACEHOLDER = "Name on card"
+    const val NUMBER_FIELD = "Card Number"
+    const val NUMBER_PLACEHOLDER = "1234 5678 9012 3456"
+    const val NUMBER_HELP = "Card brand is detected automatically as you type."
+    const val MONTH_FIELD = "Expiry Month"
+    const val MONTH_PLACEHOLDER = "Month"
+    const val YEAR_FIELD = "Expiry Year"
+    const val YEAR_PLACEHOLDER = "2029"
+    const val CVV_FIELD = "Security code (optional)"
+    const val CVV_PLACEHOLDER = "123"
+    const val CVV_KEPT = "Leave blank to keep the saved code"
+    const val SHOW_CODE = "Show security code"
+    const val HIDE_CODE = "Hide security code"
+    const val BILLING_NAME_FIELD = "Billing Name"
+    const val BILLING_NAME_PLACEHOLDER = "Billing profile name"
+    const val LINE1_FIELD = "Billing Address Line 1"
+    const val LINE2_FIELD = "Billing Address Line 2 (optional)"
+    const val LINE2_PLACEHOLDER = "Apt, suite, unit"
+    const val CITY_FIELD = "City"
+    const val STATE_FIELD = "State / Region"
+    const val POSTAL_FIELD = "Postal Code"
+    const val COUNTRY_FIELD = "Country"
+    const val CARD_NOTE = "CVV and billing profile data are stored encrypted inside your local vault. Review local " +
+        "device security before using this feature."
+    const val SAVE_CARD = "Save Card"
+    const val CARD_REQUIRED = "Enter the card number, expiry and cardholder name"
+    const val BAD_CARD_NUMBER = "Invalid card number"
+    const val BAD_EXPIRY = "Card is expired or expiry is invalid"
+    const val BAD_CVV = "The security code must be 3 or 4 digits"
+
+    fun numberKept(last4: String): String = "Saved number ends in $last4. Leave blank to keep it."
+
+    // Groups agents can use.
+    const val GROUPS = "Groups agents can use"
+    const val GROUPS_HELP = "Agents list and fill only the logins and cards in the groups you tick. You can change " +
+        "this later on this page."
+    const val TOP_LEVEL = "Not in a group"
+    const val UNNAMED_GROUP = "Unnamed group"
+    const val GROUPS_SAVED = "Groups saved"
+    const val TOO_MANY_GROUPS_OFF = "FSB can't keep this many groups turned off. Turn fewer off, then try again."
+    const val LOAD_GROUPS = "Load groups"
+    const val LOAD_GROUPS_BODY = "FSB reads this vault's groups from its file once, with one biometric."
+    const val LOAD_GROUPS_PROMPT = "Read the vault's groups"
+
+    fun groupEntries(count: Int): String = "Entries: $count"
+
     // The earlier vault's entries, moved here from VaultActivity.
     const val LEGACY_LOST_BODY =
         "A new fingerprint enrollment locked them on this phone, so they cannot be read. They stay where they were."

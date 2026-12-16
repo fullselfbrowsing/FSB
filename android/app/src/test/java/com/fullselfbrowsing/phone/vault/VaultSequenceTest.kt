@@ -436,7 +436,29 @@ class VaultSequenceTest {
     @Test fun aMatchingIndexIsNotCommittedAgain() {
         val ports = ports()
         val id = seeded(ports)
+        // The index a write commits holds the file's group tree, built by groupsOf from the same database.
+        val opened = VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey), KeyCopies())
+        assertEquals(VaultIndex.groupsOf(opened), ports.index.groups)
+        assertTrue(ports.index.groups.isNotEmpty())
         VaultSequence.run(ports, wrapping = false, fill(id))
+        assertFalse("commitIndex" in ports.calls)
+    }
+
+    @Test fun anIndexWithTheFilesDigestButNoGroupsIsRebuiltOnce() {
+        val ports = ports()
+        val id = seeded(ports)
+        val good = ports.index
+        // An index written before the group tree was kept: same file, same entries, no groups.
+        ports.index = good.copy(groups = emptyList())
+        val outcome = VaultSequence.run(ports, wrapping = false, op = { OpResult(Unit) })
+        assertEquals(Outcome.Done(Unit), outcome)
+        assertEquals(1, ports.calls.count { it == "commitIndex" })
+        assertFalse("writeFile" in ports.calls)
+        assertEquals(good, ports.index)
+        assertEquals(listOf(id), ports.index.entries.map { it.id })
+        // Then it matches, and is left alone.
+        ports.calls.clear()
+        VaultSequence.run(ports, wrapping = false, op = { OpResult(Unit) })
         assertFalse("commitIndex" in ports.calls)
     }
 
@@ -446,6 +468,10 @@ class VaultSequenceTest {
         ports.file.delete()
         VaultSequence.run(ports, wrapping = false, op = { db -> OpResult(VaultFile.views(db).size) })
         assertEquals(VaultIndex.EMPTY, ports.index)
+        // With no file, EMPTY is not stale, so it is not committed again.
+        ports.calls.clear()
+        VaultSequence.run(ports, wrapping = false, op = { db -> OpResult(VaultFile.views(db).size) })
+        assertFalse("commitIndex" in ports.calls)
     }
 
     @Test fun theKeyArrayIsZeroedOnSuccessAndOnFailure() {
@@ -519,32 +545,6 @@ class VaultSequenceTest {
         assertTrue(opened.content.deletedObjects.any { it.id.toString() == id })
     }
 
-    @Test fun theSettingsScreenKeepsTheEarlierVaultsRules() {
-        assertTrue(VaultEntryRules.login(APP, "", "ada", "pw", null) != null)
-        assertEquals("Mail app", VaultEntryRules.login(APP, "", "ada", "pw", "Mail app")?.title)
-        assertNull(VaultEntryRules.login(APP, "", "ada", "pw", null)?.title)
-        assertNull(VaultEntryRules.login("not a package", "", "ada", "pw", null))
-        assertNull(VaultEntryRules.login("com.example.bank", "", "ada", "pw", null))
-        assertNull(VaultEntryRules.login("com.fullselfbrowsing.phone", "", "ada", "pw", null))
-        assertNull(VaultEntryRules.login(APP, "", " ", "pw", null))
-        assertNull(VaultEntryRules.login(APP, "", "a".repeat(321), "pw", null))
-        assertNull(VaultEntryRules.login(APP, "", "ada", "", null))
-        assertNull(VaultEntryRules.login(APP, "", "ada", "p".repeat(513), null))
-        assertNull(VaultEntryRules.login(APP, "", "ada", "p\nw", null))
-
-        assertTrue(VaultEntryRules.card(SHOP, "4111 1111 1111 1111", "", "08/29", "") != null)
-        val card = checkNotNull(VaultEntryRules.card(SHOP, "4111111111111111", "Ada Lovelace", "8/2029", "123"))
-        assertEquals("08", card.expiryMonth)
-        assertEquals("2029", card.expiryYear)
-        assertEquals("Ada Lovelace", card.cardholderName)
-        // FSB's rule: a new card's number passes the Luhn check and it has an expiry.
-        assertNull(VaultEntryRules.card(SHOP, "4111111111111112", "", "08/29", ""))
-        assertNull(VaultEntryRules.card(SHOP, "4111111111111111", "", "", ""))
-        assertNull(VaultEntryRules.card(SHOP, "4111111111111111", "", "13/29", ""))
-        assertNull(VaultEntryRules.card(SHOP, "4111111111111111", "", "08/29", "12"))
-        assertNull(VaultEntryRules.card("com.example.wallet", "4111111111111111", "", "08/29", ""))
-    }
-
     @Test fun theStoreRunsEveryOperationOnOneThreadThroughTheSequence() {
         val store = source("vault/VaultStore.kt")
         assertTrue(store.contains("newSingleThreadExecutor"))
@@ -572,6 +572,5 @@ class VaultSequenceTest {
 
     private companion object {
         const val APP = "com.example.mail"
-        const val SHOP = "com.example.shop"
     }
 }

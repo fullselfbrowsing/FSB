@@ -109,6 +109,15 @@ class VaultTabSourceTest {
         }
     }
 
+    @Test fun theDeniedGroupsAreStoredOnTheVaultThreadWithinTheirCap() {
+        val store = source("vault/VaultStore.kt")
+        val set = store.substringAfter("fun setDenied(").substringBefore("\n    }\n")
+        for (expression in listOf("executor.execute", "GROUP_ID::matches", "MAX_DENIED", "VaultIndex.DENIED", ".commit()",
+            "main.post { done(saved) }")) {
+            assertTrue(expression, set.contains(expression))
+        }
+    }
+
     private fun source(name: String): String = File(repo(), "$root/$name").readText()
 
     private fun repo(): String = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
