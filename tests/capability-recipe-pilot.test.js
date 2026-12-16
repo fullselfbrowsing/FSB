@@ -453,6 +453,147 @@ test('Retool binds the active tenant and keeps cookie credentials on that origin
   }
 });
 
+test('Retool app documentation and components preserve their bundled read contracts', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const handlers = require('../catalog/handlers/retool.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const tenant = 'https://fixture-team.retool.com';
+  const args = { page_uuid: 'page-1' };
+  const component = ['~#iR', ['^ ', 'v', ['^ ',
+    'type', 'widget', 'subtype', 'TextWidget', 'container', 'body',
+    'position2', ['~#iR', ['^ ', 'v', ['^ ', 'row', 2, 'width', 12]]],
+    'template', ['~#iM', ['text', 'Fixture text', 'unrecognized', 'excluded', '__proto__', { unexpected: true }]]
+  ]]];
+  const app = { page: { data: {
+    appState: JSON.stringify(['~#iR', ['^ ', 'v', ['^ ', 'plugins', ['~#iOM', ['text1', component, 'broken', null]]]]]),
+    unrelated: 'Excluded app state field'
+  } } };
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const docs = catalog.resolve('retool.get_app_docs', tenant);
+    const components = catalog.resolve('retool.list_components', tenant);
+    for (const entry of [docs, components]) {
+      assert.equal(entry.tier, 'T1b', entry.recipe.id);
+      assert.equal(entry.legacyHandler.handler.sideEffectClass, 'read');
+      const denied = await replayPair(entry.recipe, handlers[entry.recipe.id], args, { error: 'Fixture app denied' }, tenant, { status: 403 });
+      assert.equal(denied.migrated.success, false);
+      assert.equal(denied.migrated.status, 403);
+      assert.equal(denied.migrated.data, undefined);
+    }
+    for (const body of ['Fixture documentation', '']) {
+      const plain = await replayPair(docs.recipe, handlers[docs.recipe.id], args, null, tenant, {
+        invoke, body, headers: { 'Content-Type': 'text/plain' }
+      });
+      assert.equal(plain.migrated.tier, 'T1b');
+      assert.equal(plain.migrated.text, plain.legacy.text);
+      assert.equal(plain.migrated.text, body);
+      assert.equal(plain.request.url, tenant + '/api/pages/uuids/page-1/documentation');
+    }
+    const list = await replayPair(components.recipe, handlers[components.recipe.id], args, app, tenant, { invoke });
+    assert.equal(list.migrated.tier, 'T1b');
+    assert.deepEqual(list.migrated.data, { components: [{
+      id: 'text1', type: 'widget', subtype: 'TextWidget', container: 'body',
+      position: { row: 2, col: 0, width: 12, height: 0 }, properties: { text: 'Fixture text' }
+    }] });
+    const malformed = await replayPair(components.recipe, handlers[components.recipe.id], args,
+      { page: { data: { appState: 'not JSON' } } }, tenant);
+    assert.deepEqual(malformed.migrated.data, { components: [] });
+
+    migration.cohorts.find(cohort => cohort.id === 'retool-reads').enabled = false;
+    for (const entry of [docs, components]) {
+      assert.equal(catalog.resolve(entry.recipe.id, tenant).tier, 'T1a');
+    }
+    assert.equal(catalog.resolve('retool.get_resource', tenant).tier, 'T1a');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Retool page reads deny a mismatched tab, a login response and CSRF echo', async () => {
+  await compiler;
+  require('../catalog/handlers/retool.js');
+  const recipe = require('../catalog/recipes/cohorts/retool.get_app_docs.json');
+  const tenant = 'https://fixture-team.retool.com';
+  const options = { trustedProvenance: 'bundled', tabOrigin: tenant };
+  const args = { page_uuid: 'page-1' };
+  for (const page_uuid of ['', '../settings', '%2e%2e', 'page-1/documentation', '..']) {
+    assert.equal(interpretRecipe(recipe, { page_uuid }, options).success, false, page_uuid);
+  }
+  for (const override of [{ endpoint: '/api/resources' }, { method: 'POST' }, {
+    request: { ...recipe.request, query: { extra: 'fixture' } }
+  }]) {
+    assert.equal(interpretRecipe({ ...recipe, ...override }, args, options).success, false);
+  }
+  const bound = interpretRecipe(recipe, args, options);
+  assert.equal(bound.success, true);
+  const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location, document: globalThis.document };
+  const fixtureCsrf = 'fixture-csrf';
+  let origin = 'https://other-fixture-team.retool.com';
+  let injections = 0;
+  let requests = 0;
+  globalThis.location = { origin: tenant };
+  globalThis.document = { cookie: '' };
+  globalThis.chrome = {
+    tabs: { get: async id => ({ id, url: origin + '/apps/page-1' }) },
+    scripting: { executeScript: async ({ func, args: scriptArgs }) => {
+      injections++;
+      return [{ result: await func(...scriptArgs) }];
+    } }
+  };
+  let fixture = { body: 'Fixture documentation', status: 200, contentType: 'text/plain' };
+  globalThis.fetch = async (url, request) => {
+    requests++;
+    assert.equal(url, bound.spec.url);
+    assert.equal(request.redirect, 'manual');
+    assert.equal(request.headers['X-Xsrf-Token'], fixtureCsrf);
+    const response = new Response(fixture.body, { status: fixture.status, headers: { 'Content-Type': fixture.contentType } });
+    Object.defineProperty(response, 'url', { value: url });
+    return response;
+  };
+  try {
+    assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal(injections, 0);
+    origin = tenant;
+    for (const override of [
+      { url: tenant + '/api/resources' },
+      { url: tenant + '/api/pages/uuids/page-1?next=/api/resources' },
+      { followRedirects: true }
+    ]) {
+      assert.equal((await executeBoundSpec({ ...bound.spec, ...override }, 7)).failureKind, 'origin');
+    }
+    globalThis.location = { origin: 'https://other-fixture-team.retool.com' };
+    assert.equal((await executeBoundSpec(bound.spec, 7)).failureKind, 'origin');
+    globalThis.location = { origin: tenant };
+    assert.equal((await executeBoundSpec(bound.spec, 7)).failureKind, 'auth');
+    assert.equal(requests, 0);
+    globalThis.document.cookie = 'xsrfToken=' + fixtureCsrf;
+    for (const input of [
+      { body: '<html>Sign in</html>', status: 200, contentType: 'text/html; charset=utf-8' },
+      { body: '', status: 302, contentType: 'text/plain' },
+      { body: '{"documentation":"\\u0066ixture-csrf"}', status: 200, contentType: 'application/json' },
+      { body: 'x'.repeat(256 * 1024 + 1), status: 200, contentType: 'text/plain' }
+    ]) {
+      fixture = input;
+      const result = await executeBoundSpec(bound.spec, 7);
+      assert.equal(result.success, false);
+      assert.equal(result.text, undefined);
+      assert.equal(result.data, undefined);
+      assert.equal(JSON.stringify(result).includes(fixtureCsrf), false);
+    }
+  } finally {
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
 test('the packaged Meticulous read inverts the existing test-case flag through the capability router', async () => {
   await compiler;
   const catalog = require('../extension/utils/capability-catalog.js');

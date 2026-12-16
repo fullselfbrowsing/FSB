@@ -136,6 +136,7 @@
       var linearWebRead = spec && spec.schemaVersion === 3 && spec.linearWebRead === true;
       var dashboardRead = spec && spec.dashboardRead;
       var pinterestRead = spec && spec.pinterestRead === true;
+      var retoolPage = spec && spec.schemaVersion === 3 && spec.retoolPage === true;
 
       async function readBody(response, maxBytes) {
         var text = '';
@@ -515,6 +516,20 @@
         }
 
         // FETCH-02 (D-05): live CSRF scrape, in-page, BEFORE the request.
+        if (retoolPage) {
+          var retoolUrl = new URL(spec.url);
+          var retoolXsrf = spec.csrfSource;
+          if (typeof location === 'undefined' || location.origin !== spec.origin || retoolUrl.origin !== spec.origin
+              || !/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)?retool\.com$/.test(spec.origin)
+              || !/^\/api\/pages\/uuids\/[^/]+(?:\/documentation)?$/.test(retoolUrl.pathname)
+              || retoolUrl.username || retoolUrl.password || retoolUrl.search || retoolUrl.hash
+              || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie' || spec.followRedirects
+              || spec.authSource || spec._authNeed || !retoolXsrf || retoolXsrf.from !== 'cookie'
+              || retoolXsrf.selector !== 'xsrfToken' || retoolXsrf.header !== 'X-Xsrf-Token') {
+            return { error: 'retool-request-scope-mismatch', failureKind: 'origin' };
+          }
+        }
+
         if (!dashboardRead && spec && spec.csrfSource && spec.csrfSource.header) {
           var token = null;
           var src = spec.csrfSource;
@@ -543,6 +558,10 @@
           }
           // from:'response' is deferred to Phase 29 (D-06): no in-page handling.
           if (token) { headers[src.header] = token; }
+        }
+
+        if (retoolPage && !token) {
+          return { error: 'retool-session-unavailable', failureKind: 'auth' };
         }
 
         if (storageNeed || (!dashboardRead && spec && spec._authNeed && spec._authNeed.kind === 'bearer')) {
@@ -706,7 +725,7 @@
         // Defensive body read (Pitfall 5): read status + url FIRST so the
         // 200-vs-302 signal is never lost to a parse throw on an HTML body.
         var status = resp.status;
-        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead;
+        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead || retoolPage;
         var finalUrl = pinnedResponse ? new URL(requestUrl).href : dashboardRead ? requestUrl : resp.url;
         // IN-01: in the default redirect:'manual' mode (init above) a 3xx is surfaced
         // as an opaqueredirect (resp.type === 'opaqueredirect', status 0), so the
@@ -714,7 +733,7 @@
         // numeric (status >= 300 && status < 400) range is kept as a
         // belt-and-suspenders guard so any response that still carries a live 3xx
         // status is reported as redirected too.
-        var redirected = dashboardRead || pinterestRead || storageRead ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
+        var redirected = dashboardRead || pinterestRead || storageRead || retoolPage ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
         if (storageRead && !redirected && finalUrl !== storageUrl.href) {
           if (resp.body) { resp.body.cancel().catch(function () {}); }
           return { error: 'request-origin-mismatch', failureKind: 'origin' };
@@ -737,21 +756,27 @@
           }
         }
 
+        if (retoolPage && resp.ok && /^text\/html(?:\s*;|$)/i.test(resp.headers.get('content-type') || '')) {
+          if (resp.body) { resp.body.cancel().catch(function () {}); }
+          return { error: 'retool-document-instead-of-api-response', failureKind: 'auth' };
+        }
+
         var CAP = 256 * 1024;
         var PARSE_LIMIT = 4 * 1024 * 1024;
         var maxBytes = spec && Number.isInteger(spec.maxBytes)
           ? Math.min(PARSE_LIMIT, Math.max(1024, spec.maxBytes))
           : PARSE_LIMIT;
         var payload = { text: '', exceeded: false };
-        if (!storageRead || (!redirected && resp.ok)) {
+        if ((!storageRead && !retoolPage) || (!redirected && resp.ok)) {
           payload = await readBody(resp, maxBytes);
         } else if (resp.body) {
           resp.body.cancel().catch(function () {});
         }
         var text = payload.text;
         var bodyLimitExceeded = payload.exceeded;
-        var protectedAuth = dashboardAuth || (pinterestRead && token ? { carriers: [token] } : null);
-        var rejectedResponse = dashboardRead ? 'dashboard-response-rejected' : 'pinterest-response-rejected';
+        var protectedAuth = dashboardAuth || ((pinterestRead || retoolPage) && token ? { carriers: [token] } : null);
+        var rejectedResponse = dashboardRead ? 'dashboard-response-rejected'
+          : retoolPage ? 'retool-response-rejected' : 'pinterest-response-rejected';
         if (containsDashboardCarrier(text, protectedAuth)) {
           return { error: rejectedResponse, failureKind: 'network' };
         }
@@ -787,7 +812,7 @@
         };
         if (bodyLimitExceeded) { result.bodyLimitExceeded = true; }
         if (resp.headers && typeof resp.headers.get === 'function') {
-          var link = dashboardRead || pinterestRead || linearWebRead || storageRead ? null : resp.headers.get('link');
+          var link = dashboardRead || pinterestRead || linearWebRead || storageRead || retoolPage ? null : resp.headers.get('link');
           var retryAfter = resp.headers.get('retry-after');
           if (retryAfter && containsDashboardCarrier(retryAfter, protectedAuth)) { retryAfter = null; }
           if ((link && link.length <= 8192) || (retryAfter && retryAfter.length <= 128)) {
@@ -810,7 +835,7 @@
           return { error: 'request-timeout', failureKind: 'timeout' };
         }
         var errorMessage = dashboardRead ? 'dashboard-request-failed' : pinterestRead ? 'pinterest-request-failed'
-          : linearWebRead ? 'linear-request-failed' : storageRead ? 'request-failed'
+          : linearWebRead ? 'linear-request-failed' : storageRead || retoolPage ? 'request-failed'
           : ((err && err.message) ? err.message : String(err));
         return { error: errorMessage, failureKind: 'network' };
       } finally {
@@ -6310,6 +6335,7 @@
         || spec.circleciPipelineBranch) {
       fetchSpec = Object.assign({}, fetchSpec);
       delete fetchSpec.hackernewsHtml;
+      if (spec.reviewedDecoder && spec.reviewedDecoder.kind === 'retool-page') { fetchSpec.retoolPage = true; }
       delete fetchSpec.reviewedDecoder;
       delete fetchSpec.pinterestDecoder;
       delete fetchSpec.linearDecode;
@@ -6410,18 +6436,26 @@
       }
       var decoder = spec.reviewedDecoder;
       var starbucksOrchestra = decoder.kind === 'starbucks-orchestra';
-      var candidates = decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
+      var retool = decoder.kind === 'retool-page';
+      var candidates = retool ? global.FsbHandlerRetool : decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
         : (starbucksOrchestra || decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;
       var candidate = candidates && Object.prototype.hasOwnProperty.call(candidates, decoder.id) && candidates[decoder.id];
       var decoderContract = candidate && candidate.responseContract;
-      if (!decoderContract || decoderContract.kind !== decoder.kind || spec.origin !== candidate.origin
+      var expectedOrigin = retool ? /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)?retool\.com$/.test(spec.origin)
+        : candidate && spec.origin === candidate.origin;
+      if (!decoderContract || decoderContract.kind !== decoder.kind || !expectedOrigin
           || spec.method !== (starbucksOrchestra ? 'POST' : 'GET')) {
         return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-response-decoder' });
       }
       try {
-        return decoderContract.decode({
-          success: true, status: r.status, data: r.json, text: r.text
-        }, decoder.args);
+        var response = { success: true, status: r.status, data: r.json, text: r.text };
+        if (retool) {
+          response.finalUrl = r.finalUrl;
+          response.redirected = false;
+          response.truncated = false;
+          if (r.headers) { response.headers = r.headers; }
+        }
+        return decoderContract.decode(response, decoder.args);
       } catch (_err) {
         return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-reviewed-response-envelope' });
       }

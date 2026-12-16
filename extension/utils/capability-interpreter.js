@@ -550,6 +550,21 @@
           throw new Error('invalid-hackernews-document-request');
         }
       }
+      var retoolPage = recipe.responseDecoder === 'retool-page';
+      if (retoolPage) {
+        var retoolHandlers = global.FsbHandlerRetool;
+        var retoolHandler = retoolHandlers && owns(retoolHandlers, recipe.id) && retoolHandlers[recipe.id];
+        var retoolContract = retoolHandler && retoolHandler.responseContract;
+        if (!retoolContract || retoolContract.kind !== recipe.responseDecoder || retoolHandler.origin !== recipe.origin
+            || recipe.tenantFamily !== 'retool.com' || recipe.method !== 'GET' || recipe.sessionContext
+            || recipe.authStrategy !== 'same-origin-cookie' || recipe.endpoint !== retoolContract.endpoint
+            || request.csrf !== 'retool-cookie' || !request.header || Object.keys(request.header).length !== 2
+            || request.header.Accept !== retoolContract.accept || request.header['Content-Type'] !== 'application/json'
+            || Object.keys(request.query || {}).length
+            || Object.keys(request).some(function(key) { return !['header', 'query', 'csrf'].includes(key); })) {
+          throw new Error('invalid-retool-page-read');
+        }
+      }
       var starbucksOrchestra = recipe.responseDecoder === 'starbucks-orchestra';
       if ((request.orchestra || starbucksOrchestra) && (!global.FsbStarbucksOrchestra || !global.FsbStarbucksOrchestra.matches(recipe))) {
         throw new Error('invalid-starbucks-orchestra-read');
@@ -644,6 +659,7 @@
           throw new Error('invalid-endpoint-param');
         }
         var value = String(args[name]);
+        if (retoolPage && (!value || /[\\/]|%[a-f0-9]{2}/i.test(value))) { throw new Error('invalid-retool-page-id'); }
         if (request.storageRead && /[\\/]|%[a-f0-9]{2}/i.test(value)) { throw new Error('invalid-storage-read-id'); }
         var bound = encodeURIComponent(value);
         if (name === request.npmPackageName) {
@@ -769,7 +785,7 @@
       if (recipe.responseDecoder === 'hackernews-html') {
         spec.hackernewsHtml = { id: recipe.id, args: args };
       }
-      if (reviewedDecoder) {
+      if (reviewedDecoder || retoolPage) {
         spec.reviewedDecoder = { kind: recipe.responseDecoder, id: recipe.id, args: args };
       }
       if (request.publicAppView) { spec.publicAppView = true; }

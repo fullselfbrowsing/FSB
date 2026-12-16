@@ -16746,6 +16746,37 @@
     },
     {
       "schemaVersion": 3,
+      "id": "retool.get_app_docs",
+      "origin": "https://retool.com",
+      "endpoint": "/api/pages/uuids/{{page_uuid}}/documentation",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_uuid": {
+            "type": "string",
+            "description": "App UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_uuid"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/plain,application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "tenantFamily": "retool.com",
+      "responseDecoder": "retool-page"
+    },
+    {
+      "schemaVersion": 3,
       "id": "retool.get_app_state",
       "origin": "https://retool.com",
       "endpoint": "/api/pages/uuids/{{page_uuid}}",
@@ -17170,6 +17201,37 @@
       "extract": "@",
       "tenantFamily": "retool.com",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(branches) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_components",
+      "origin": "https://retool.com",
+      "endpoint": "/api/pages/uuids/{{page_uuid}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_uuid": {
+            "type": "string",
+            "description": "App UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_uuid"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "tenantFamily": "retool.com",
+      "responseDecoder": "retool-page"
     },
     {
       "schemaVersion": 3,
@@ -128587,6 +128649,7 @@
         "enabled": true,
         "operations": [
           "retool.get_app",
+          "retool.get_app_docs",
           "retool.get_app_state",
           "retool.get_current_user",
           "retool.get_organization",
@@ -128601,6 +128664,7 @@
           "retool.list_app_tags",
           "retool.list_apps",
           "retool.list_branches",
+          "retool.list_components",
           "retool.list_environments",
           "retool.list_experiments",
           "retool.list_grids",

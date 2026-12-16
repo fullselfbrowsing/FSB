@@ -633,6 +633,7 @@
       "enabled": true,
       "operations": [
         "retool.get_app",
+        "retool.get_app_docs",
         "retool.get_app_state",
         "retool.get_current_user",
         "retool.get_organization",
@@ -647,6 +648,7 @@
         "retool.list_app_tags",
         "retool.list_apps",
         "retool.list_branches",
+        "retool.list_components",
         "retool.list_environments",
         "retool.list_experiments",
         "retool.list_grids",

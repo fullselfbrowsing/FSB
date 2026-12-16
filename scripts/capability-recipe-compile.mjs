@@ -151,7 +151,7 @@ function sampleParam(name, property, variant, slot) {
 }
 
 export function sampleReadArguments(params, { npmPackageName, circleciProjectSlug, redditPath, emptyAsMissing, dashboardRead,
-  sampleStringArrays, sampleBooleanCombinations, repeatQuery, requiredEither, storageRead } = {}) {
+  sampleStringArrays, sampleBooleanCombinations, repeatQuery, requiredEither, storageRead, responseDecoder } = {}) {
   const names = Object.keys(params.properties);
   const sample = variant => Object.fromEntries(names.map((name, slot) => {
     const property = params.properties[name];
@@ -161,7 +161,9 @@ export function sampleReadArguments(params, { npmPackageName, circleciProjectSlu
     }
     const index = variant === 2 && (property.type !== 'string' || property.enum) ? 0 : variant;
     let value = sampleParam(name, property, index, slot);
-    if (dashboardRead === 'cloudflare' && ['zone_id', 'ruleset_id'].includes(name)) {
+    if (responseDecoder === 'retool-page' && name === 'page_uuid' && variant === 2) {
+      value = 'p &é% page';
+    } else if (dashboardRead === 'cloudflare' && ['zone_id', 'ruleset_id'].includes(name)) {
       value = (variant * 2 + slot + 1).toString(16).repeat(32);
     } else if (dashboardRead === 'stripe' && name.endsWith('_id')) {
       value = 'resource_' + variant + '_' + name;
@@ -284,7 +286,7 @@ async function capture(handler, args, origin, { csrfSource, publicAppView, repea
   }
   const preferredType = headers.Accept?.split(/[;,]/, 1)[0].trim().toLowerCase();
   if (['text/html', 'application/xhtml+xml', 'text/plain'].includes(preferredType)
-      && responseDecoder !== 'lucid-role' && (url.href !== documentUrl || headers.Accept !== 'text/html,application/json')) {
+      && responseDecoder !== 'lucid-role' && responseDecoder !== 'retool-page' && (url.href !== documentUrl || headers.Accept !== 'text/html,application/json')) {
     reject('requires-non-json-response-adapter');
   }
   const query = Object.fromEntries(url.searchParams);

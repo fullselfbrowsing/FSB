@@ -317,6 +317,14 @@ const groups = {
     search_users_typeahead: arrayField(bskyObject, 'actors')
   },
   retool: {
+    get_app_docs: {
+      responseDecoder: 'retool-page',
+      payloads: [{ documentation: 'Fixture documentation' }]
+    },
+    list_components: {
+      responseDecoder: 'retool-page',
+      payloads: [{ page: { data: { appState: '{}' } } }]
+    },
     get_app: retoolObjectField('page'),
     get_app_state: {
       predicate: retoolObject + " && type(page.data.appState) == 'string'",
@@ -730,6 +738,7 @@ export function cohortCases() {
         options: {
           expectedShape: contract.predicate ? '(' + contract.predicate + ') || `null`' : undefined,
           responseShape: contract.responseShape,
+          responseDecoder: contract.responseDecoder,
           emptyAsMissing: app === 'bsky' && handlers[slug].params.properties.cursor ? ['cursor'] : contract.emptyAsMissing,
           npmPackageName: contract.npmPackageName,
           redditPath: contract.redditPath,

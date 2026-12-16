@@ -218,6 +218,11 @@
       "path": "catalog/handlers/retool.js",
       "note": "The bundled browser handler and fixtures pin the signed-in /api paths and tenant cookie request. Hosted workspaces use the existing exact active-tab origin."
     },
+    "retool-page": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/retool.js",
+      "note": "Exact vendored browser request and response formats reviewed at OpenTabs commit 4b17021637d2cac12b8d84d21c40e765aa7b85e9, plugins/retool/src/retool-api.ts, tools/get-app-docs.ts, and tools/list-components.ts. The bundled handler pins the same-origin GETs, preserves plain-text or JSON docs, and decodes Transit app state into components. Retool documents classic app definitions at https://docs.retool.com/classic-apps/guides/app-management/import-export."
+    },
     "meticulous-web": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/meticulous.js",
@@ -6900,6 +6905,17 @@
       "csrf": "retool-cookie",
       "contentType": "application/json"
     },
+    "retool.get_app_docs": {
+      "origin": "https://retool.com",
+      "method": "GET",
+      "endpoint": "/api/pages/uuids/{{page_uuid}}/documentation",
+      "source": "retool-page",
+      "queryKeys": [],
+      "tenantFamily": "retool.com",
+      "csrf": "retool-cookie",
+      "contentType": "application/json",
+      "responseDecoder": "retool-page"
+    },
     "retool.get_app_state": {
       "origin": "https://retool.com",
       "method": "GET",
@@ -7043,6 +7059,17 @@
       "tenantFamily": "retool.com",
       "csrf": "retool-cookie",
       "contentType": "application/json"
+    },
+    "retool.list_components": {
+      "origin": "https://retool.com",
+      "method": "GET",
+      "endpoint": "/api/pages/uuids/{{page_uuid}}",
+      "source": "retool-page",
+      "queryKeys": [],
+      "tenantFamily": "retool.com",
+      "csrf": "retool-cookie",
+      "contentType": "application/json",
+      "responseDecoder": "retool-page"
     },
     "retool.list_environments": {
       "origin": "https://retool.com",

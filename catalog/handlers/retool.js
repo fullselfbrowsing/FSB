@@ -327,12 +327,20 @@
     return out;
   }
 
-  function readHandler(slug, params, buildPath, guard, transform, accept) {
+  function readHandler(slug, params, buildPath, guard, transform, accept, responseContract) {
+    function decode(result, args) {
+      var data = dataFromResult(result, slug);
+      if (!result || result.success !== true) { return data; }
+      if (data && data.success === false && data.code === FALLBACK_CODE) { return data; }
+      if (guard && !guard(data)) { return fallback(slug, 'retool-api-shape-mismatch'); }
+      return transform ? withData(result, transform(data, args)) : result;
+    }
     return {
       tier: 'T1a',
       origin: RETOOL_ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      ...(responseContract ? { responseContract: Object.assign(responseContract, { decode: decode }) } : {}),
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'retool-execute-bound-spec-unavailable');
@@ -347,11 +355,7 @@
           buildGetSpec(origin, specInfo.path, specInfo.query || [], accept),
           ctx.tabId
         );
-        var data = dataFromResult(result, slug);
-        if (!result || result.success !== true) { return data; }
-        if (data && data.success === false && data.code === FALLBACK_CODE) { return data; }
-        if (guard && !guard(data)) { return fallback(slug, 'retool-api-shape-mismatch'); }
-        return transform ? withData(result, transform(data, a)) : result;
+        return decode(result, a);
       }
     };
   }
@@ -372,6 +376,14 @@
     return function(a) {
       return { path: '/pages/uuids/' + encodeSegment(a.page_uuid) + (suffix || '') };
     };
+  }
+
+  function reviewedPageRead(slug, suffix, guard, transform, accept) {
+    return readHandler(slug, PAGE_UUID_PARAMS, pageUuidPath(suffix), guard, transform, accept, {
+      kind: 'retool-page',
+      endpoint: '/api/pages/uuids/{{page_uuid}}' + suffix,
+      accept: accept
+    });
   }
 
   function workflowPath(a) {
@@ -491,7 +503,7 @@
     for (var i = 0; i < entries.length; i += 2) {
       var key = entries[i];
       var val = entries[i + 1];
-      if (important[key] && val !== null && val !== undefined && val !== '' && val !== false) {
+      if (Object.prototype.hasOwnProperty.call(important, key) && val !== null && val !== undefined && val !== '' && val !== false) {
         props[key] = val;
       }
     }
@@ -549,8 +561,8 @@
     }, guardAnyArrayData(['workflowsMetadata', 'workflowFolders'])),
 
     'retool.get_app': readHandler('retool.get_app', PAGE_UUID_PARAMS, pageUuidPath(''), guardObjectKeyData('page')),
-    'retool.get_app_docs': readHandler('retool.get_app_docs', PAGE_UUID_PARAMS, pageUuidPath('/documentation'), function(data) {
-      return typeof data === 'string' || data === '' || guardObjectData(data);
+    'retool.get_app_docs': reviewedPageRead('retool.get_app_docs', '/documentation', function(data) {
+      return typeof data === 'string' || guardObjectData(data);
     }, null, 'text/plain,application/json'),
     'retool.get_app_state': readHandler('retool.get_app_state', PAGE_UUID_PARAMS, pageUuidPath(''), function(data) {
       return guardObjectData(data) && data.page && data.page.data && typeof data.page.data.appState === 'string';
@@ -571,9 +583,9 @@
       return guardObjectData(data) && (!Object.prototype.hasOwnProperty.call(data, 'logs') || Array.isArray(data.logs));
     }),
     'retool.list_app_tags': readHandler('retool.list_app_tags', PAGE_UUID_PARAMS, pageUuidPath('/tags'), guardAnyArrayData(['tags'])),
-    'retool.list_components': readHandler('retool.list_components', PAGE_UUID_PARAMS, pageUuidPath(''), function(data) {
+    'retool.list_components': reviewedPageRead('retool.list_components', '', function(data) {
       return guardObjectData(data) && data.page && data.page.data && typeof data.page.data.appState === 'string';
-    }, componentsFromAppState),
+    }, componentsFromAppState, 'application/json'),
     'retool.list_page_saves': readHandler('retool.list_page_saves', PAGE_UUID_PARAMS, pageUuidPath('/saves'), guardAnyArrayData(['saves'])),
     'retool.list_workflow_triggers': readHandler('retool.list_workflow_triggers', WORKFLOW_ID_PARAMS, function(a) {
       return { path: '/workflowTrigger', query: [['workflowId', a.workflow_id]] };

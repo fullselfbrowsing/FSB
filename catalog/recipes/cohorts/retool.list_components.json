@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "retool.list_components",
+  "origin": "https://retool.com",
+  "endpoint": "/api/pages/uuids/{{page_uuid}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "page_uuid": {
+        "type": "string",
+        "description": "App UUID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "page_uuid"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "csrf": "retool-cookie"
+  },
+  "tenantFamily": "retool.com",
+  "responseDecoder": "retool-page"
+}
