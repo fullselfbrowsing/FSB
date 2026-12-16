@@ -4762,12 +4762,8 @@
           return null;
         }
       }
-      function sfSessionData() {
-        var numeracy = sfNumeracy();
-        var ctx = sfRequestContext();
-        if (!numeracy || !ctx) { return null; }
-        var user = numeracy.pageState && numeracy.pageState.user;
-        var org = numeracy.stores && numeracy.stores.organization && numeracy.stores.organization.activeOrg;
+      function sfSessionData(ctx, user, org) {
+        if (!ctx) { return null; }
         return {
           appServerUrl: String(ctx.appServerUrl || ''),
           decodedUserKey: String(ctx.decodedUserKey || ''),
@@ -4779,53 +4775,95 @@
           orgShortName: String((org && org.shortName) || '')
         };
       }
-      async function sfListEntities(args) {
-        var numeracy = sfNumeracy();
-        var session = sfSessionData();
-        if (!numeracy || !session || !session.orgId) {
+      function sfPublicUrl(value, includePath) {
+        try {
+          var url = new URL(value);
+          return url.protocol === 'https:' ? url.origin + (includePath ? url.pathname : '') : '';
+        } catch (_err) {
+          return '';
+        }
+      }
+      function sfNullableString(value) {
+        return value === undefined || value === null ? '' : String(value);
+      }
+      function sfMapEntity(entity, worksheet) {
+        var info = entity.info;
+        var projected = {
+          entityId: sfNullableString(entity.entityId),
+          name: sfNullableString(info.name),
+          created: sfNullableString(info.created),
+          modified: sfNullableString(info.modified),
+          url: sfNullableString(info.url),
+          visibility: sfNullableString(info.visibility)
+        };
+        if (worksheet) {
+          projected.queryLanguage = sfNullableString(info.queryLanguage) || 'sql';
+          projected.role = sfNullableString(info.role);
+          projected.folderId = typeof info.folderId === 'string' ? info.folderId : null;
+        }
+        return projected;
+      }
+      async function sfListEntities(action, args, numeracy, ctx, org) {
+        if (Object.keys(args).some(function (key) { return key !== 'limit' && key !== 'cursor'; })
+            || args.limit !== undefined && (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 100)
+            || args.cursor !== undefined && (typeof args.cursor !== 'string' || args.cursor.length > 65536)) {
+          return typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-snowflake-entity-arguments' });
+        }
+        var orgId = String((org && org.id) || '');
+        if (!ctx || !/^[A-Za-z0-9_-]{1,128}$/.test(orgId)) {
           return fallback('snowflake-auth-or-org-unavailable');
         }
         var entityApi = numeracy.stores && numeracy.stores.entity && numeracy.stores.entity.api;
         if (!entityApi || typeof entityApi.post !== 'function') {
           return fallback('snowflake-entity-api-unavailable');
         }
+        var worksheet = action === 'list_worksheets';
+        var dashboards = action === 'list_dashboards';
+        var type = worksheet ? 'query' : dashboards ? 'dashboard' : 'folder';
         var options = {
           sort: { col: 'modified', dir: 'desc' },
-          limit: positiveInt(args.limit, 50, 100),
-          owner: args.owner === undefined ? null : args.owner,
-          types: Array.isArray(args.types) ? args.types : ['query', 'folder'],
+          limit: args.limit ?? 50,
+          owner: null,
+          types: [type],
           showNeverViewed: 'if-invited',
           excludeModels: true
         };
-        if (args.cursor) { options.from = String(args.cursor); }
+        if (args.cursor) { options.from = args.cursor; }
         try {
           var result = await entityApi.post({
-            path: '/organizations/' + encodeURIComponent(session.orgId) + '/entities/list',
+            path: '/organizations/' + orgId + '/entities/list',
             data: {
               options: JSON.stringify(options),
-              location: String(args.location || 'worksheets')
+              location: dashboards ? 'dashboards' : 'worksheets'
             }
           });
-          return { success: true, status: 200, data: {
-            entities: Array.isArray(result && result.entities) ? result.entities : [],
-            next: String((result && result.next) || '')
-          } };
-        } catch (entityErr) {
+          var entities = Array.isArray(result && result.entities) ? result.entities : [];
+          var projected = entities.filter(function (entity) {
+            return entity && entity.info && (dashboards || entity.entityType === type);
+          }).map(function (entity) {
+            return sfMapEntity(entity, worksheet);
+          });
+          return {
+            success: true,
+            status: 200,
+            data: { [action.slice(5)]: projected, cursor: String((result && result.next) || '') }
+          };
+        } catch (_err) {
           return fallback('snowflake-entity-api-error');
         }
       }
       function sfRead(action, args) {
         var numeracy = sfNumeracy();
+        var ctx = sfRequestContext();
+        var user = numeracy && numeracy.pageState && numeracy.pageState.user;
+        var stores = numeracy && numeracy.stores;
+        var org = stores && stores.organization && stores.organization.activeOrg;
         if (action === 'diagnose') {
-          var ctx = sfRequestContext();
-          var user = numeracy && numeracy.pageState && numeracy.pageState.user;
-          var stores = numeracy && numeracy.stores;
-          var org = stores && stores.organization && stores.organization.activeOrg;
           return { success: true, status: 200, data: {
             available: !!numeracy,
-            url: (typeof globalThis !== 'undefined' && globalThis.location) ? String(globalThis.location.href || '') : '',
+            url: sfPublicUrl(globalThis.location && globalThis.location.href, true),
             hasRequestContext: !!ctx,
-            appServerUrl: String((ctx && ctx.appServerUrl) || ''),
+            appServerUrl: sfPublicUrl(ctx && ctx.appServerUrl, false),
             role: String((ctx && ctx.role) || ''),
             hasUser: !!(user && user.id),
             orgId: String((org && org.id) || ''),
@@ -4833,15 +4871,27 @@
             hasNufetch: !!(numeracy && typeof numeracy.nufetch === 'function')
           } };
         }
+        if (action === 'get_session') {
+          var appServerUrl = sfPublicUrl(ctx && ctx.appServerUrl, false);
+          if (!ctx || !appServerUrl || !ctx.decodedUserKey) { return fallback('snowflake-context-unavailable'); }
+          return { success: true, status: 200, data: {
+            userEmail: String((user && user.email) || ''),
+            role: String(ctx.role || ''),
+            orgId: String((org && org.id) || ''),
+            orgShortName: String((org && org.shortName) || ''),
+            appServerUrl: appServerUrl
+          } };
+        }
         if (action === 'get_context') {
-          var session = sfSessionData();
+          var session = sfSessionData(ctx, user, org);
           if (!session || !session.appServerUrl || !session.decodedUserKey) {
             return fallback('snowflake-context-unavailable');
           }
           return { success: true, status: 200, data: session };
         }
-        if (action === 'list_entities') {
-          return sfListEntities(args);
+        if (action === 'list_worksheets' || action === 'list_folders' || action === 'list_dashboards') {
+          if (!user || !user.id) { return fallback('snowflake-auth-or-org-unavailable'); }
+          return sfListEntities(action, args, numeracy, ctx, org);
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-snowflake-page-read-action' });
       }
@@ -5916,6 +5966,9 @@
           return await clickupRead(action, args);
         }
         if (request.namespace === 'snowflake') {
+          if (request.origin !== 'https://app.snowflake.com' || globalThis.location?.origin !== request.origin) {
+            return typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'snowflake-page-read-origin' });
+          }
           return await sfRead(action, args);
         }
         if (request.namespace === 'minimax') {

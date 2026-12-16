@@ -1686,3 +1686,156 @@ test('Linear page transport fails closed before reading account context for any 
     }
   }
 });
+
+test('Snowflake page reads project session data and replay fixed entity reads on the owned tab', async () => {
+  await compiler;
+  const { executeBoundPageRead } = require('../extension/utils/capability-fetch.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const origin = 'https://app.snowflake.com';
+  const tabId = 7;
+  const url = origin + '/fixture-account?code=private-fixture#private-fragment';
+  const appServerUrl = 'https://fixture.snowflakecomputing.com';
+  const cursor = 'fixture+next/=';
+  const user = { id: 'fixture-user', email: 'reader@example.test' };
+  const org = { id: '42', shortName: 'FIXTURE' };
+  const role = 'FIXTURE_READER';
+  const requests = [];
+  const injections = [];
+  let directRequests = 0;
+  let failEntities = false;
+  const saved = Object.fromEntries(['FsbRecipeIndex', 'chrome', 'location', 'numeracy', 'fetch'].map(key => [key, globalThis[key]]));
+  const ctx = { origin, tabId, url, executeBoundPageRead };
+  require('../extension/catalog/handlers/snowflake.js');
+  catalog.seedHeadHandlers();
+  globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+  globalThis.location = { origin, href: url };
+  globalThis.numeracy = {
+    api: { backendHttp: { getRequestContext: () => ({
+      appServerUrl: appServerUrl + '?code=private-fixture',
+      decodedUserKey: 'private-decoded-key', userKey: 'private-user-key', role
+    }) } },
+    pageState: { user },
+    stores: { organization: { activeOrg: org }, entity: { api: { async post(request) {
+      requests.push(request);
+      if (failEntities) throw new Error('private-fixture entity failure');
+      const { types: [type], from } = JSON.parse(request.data.options);
+      const id = type + (from ? '-second' : '-first');
+      return { entities: [
+        { entityId: id, entityType: type, info: {
+          name: 'Fixture ' + id, url: '/worksheets/' + id, folderId: 'folder-1', role, hidden: 'private-fixture'
+        } },
+        type === 'dashboard' ? null : { entityType: 'unrequested', info: { name: 'Exclude this' } }
+      ], next: from ? '' : cursor };
+    } } } }
+  };
+  globalThis.fetch = async () => {
+    directRequests++;
+    throw new Error('Unexpected direct request');
+  };
+  globalThis.chrome = {
+    tabs: { get: async id => {
+      assert.equal(id, tabId);
+      return { id, url };
+    } },
+    scripting: { executeScript: async ({ world, target, func, args }) => {
+      assert.equal(world, 'MAIN');
+      assert.deepEqual(target, { tabId });
+      injections.push(args[0]);
+      const result = await func(...args);
+      assert.doesNotMatch(JSON.stringify(result), /private-fixture|private-fragment|private-decoded-key|private-user-key/);
+      return [{ result }];
+    } }
+  };
+  try {
+    const replay = async (action, args, expected) => {
+      const slug = 'snowflake.' + action;
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.tier, 'T1a', slug);
+      const legacy = await entry.legacyHandler.handler.handle(args, ctx);
+      const migrated = await invoke(slug, args, ctx);
+      assert.equal(migrated.tier, 'T1b', slug);
+      assert.equal(migrated.success, true, slug);
+      assert.equal(migrated.status, 200, slug);
+      assert.deepEqual(migrated.data, expected, slug);
+      assert.deepEqual(legacy, { success: true, status: 200, data: expected });
+      return migrated.data;
+    };
+    await replay('diagnose', {}, {
+      available: true, url: origin + '/fixture-account', hasRequestContext: true, appServerUrl, role,
+      hasUser: true, orgId: org.id, storeKeys: ['organization', 'entity'], hasNufetch: false
+    });
+    await replay('get_session', {}, { userEmail: user.email, role, orgId: org.id, orgShortName: org.shortName, appServerUrl });
+    assert.equal(requests.length, 0);
+
+    const expectedRequest = (type, limit, from) => ({
+      path: '/organizations/' + org.id + '/entities/list',
+      data: {
+        options: JSON.stringify({
+          sort: { col: 'modified', dir: 'desc' }, limit, owner: null, types: [type],
+          showNeverViewed: 'if-invited', excludeModels: true, ...(from ? { from } : {})
+        }),
+        location: type === 'dashboard' ? 'dashboards' : 'worksheets'
+      }
+    });
+    const expectedEntity = (type, page) => {
+      const id = type + '-' + page;
+      return {
+        entityId: id, name: 'Fixture ' + id, created: '', modified: '', url: '/worksheets/' + id, visibility: '',
+        ...(type === 'query' ? { folderId: 'folder-1', role, queryLanguage: 'sql' } : {})
+      };
+    };
+    for (const [key, type] of [['worksheets', 'query'], ['folders', 'folder'], ['dashboards', 'dashboard']]) {
+      const action = 'list_' + key;
+      const first = await replay(action, {}, { [key]: [expectedEntity(type, 'first')], cursor });
+      await replay(action, { limit: 1, cursor: first.cursor }, { [key]: [expectedEntity(type, 'second')], cursor: '' });
+      assert.deepEqual(requests.splice(0), [
+        expectedRequest(type, 50), expectedRequest(type, 50), expectedRequest(type, 1, cursor), expectedRequest(type, 1, cursor)
+      ]);
+    }
+
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    const recipe = catalog.resolve('snowflake.list_worksheets', origin).recipe;
+    for (const action of ['get_context', 'list_entities', 'get_query', 'run_query']) {
+      assert.equal(interpretRecipe({ ...recipe, id: 'snowflake.' + action, pageRead: { ...recipe.pageRead, action } }, {}, opts).success, false);
+    }
+    for (const args of [{ org_id: 'different-org' }, { owner: 'other-user' }, { types: ['folder'] }, { limit: 101 }]) {
+      assert.equal(interpretRecipe(recipe, args, opts).success, false);
+    }
+    const request = { origin, namespace: 'snowflake', action: 'list_worksheets', args: {} };
+    const beforeMismatch = injections.length;
+    assert.equal((await executeBoundPageRead({ ...request, origin: appServerUrl }, tabId)).code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal(injections.length, beforeMismatch);
+    globalThis.location = { origin: appServerUrl, href: appServerUrl + '/' };
+    assert.equal((await executeBoundPageRead(request, tabId)).code, 'RECIPE_ORIGIN_MISMATCH');
+    globalThis.location = { origin, href: url };
+    org.id = 'path/escape';
+    assert.equal((await executeBoundPageRead(request, tabId)).code, 'RECIPE_DOM_FALLBACK_PENDING');
+    org.id = '42';
+    globalThis.numeracy.pageState = {};
+    assert.equal((await executeBoundPageRead(request, tabId)).code, 'RECIPE_DOM_FALLBACK_PENDING');
+    globalThis.numeracy.pageState = { user };
+    assert.equal(requests.length, 0);
+    failEntities = true;
+    assert.equal((await executeBoundPageRead(request, tabId)).code, 'RECIPE_DOM_FALLBACK_PENDING');
+    assert.deepEqual(requests.splice(0), [expectedRequest('query', 50)]);
+    failEntities = false;
+
+    const index = globalThis.FsbRecipeIndex;
+    globalThis.FsbRecipeIndex = { ...index, migration: {
+      ...index.migration, cohorts: index.migration.cohorts.map(cohort =>
+        cohort.id === 'snowflake-page-reads' ? { ...cohort, enabled: false } : cohort)
+    } };
+    const rollback = await invoke(recipe.id, { limit: 1 }, ctx);
+    assert.equal(rollback.tier, 'T1a');
+    assert.deepEqual(rollback.data, { worksheets: [expectedEntity('query', 'first')], cursor });
+    assert.deepEqual(requests, [expectedRequest('query', 1)]);
+    assert.equal(directRequests, 0);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});

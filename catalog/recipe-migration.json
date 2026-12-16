@@ -746,6 +746,17 @@
       ]
     },
     {
+      "id": "snowflake-page-reads",
+      "enabled": true,
+      "operations": [
+        "snowflake.diagnose",
+        "snowflake.get_session",
+        "snowflake.list_dashboards",
+        "snowflake.list_folders",
+        "snowflake.list_worksheets"
+      ]
+    },
+    {
       "id": "hackernews-reads",
       "enabled": true,
       "operations": [

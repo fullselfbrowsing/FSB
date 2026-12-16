@@ -1090,6 +1090,7 @@ export function pageReadCohortCases() {
     glama: null,
     gmaps: ['get_current_view', 'get_directions_info'],
     minimax: ['get_current_user'],
+    snowflake: ['diagnose', 'get_session', 'list_worksheets', 'list_folders', 'list_dashboards'],
     steam: ['get_current_user'],
     supabase: null,
     telegram: null,

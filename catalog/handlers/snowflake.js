@@ -383,56 +383,10 @@
     };
   }
 
-  function mapWorksheet(entity) {
-    var info = entity && entity.info ? entity.info : {};
-    return {
-      entityId: str(entity && entity.entityId),
-      name: str(info.name),
-      created: str(info.created),
-      modified: str(info.modified),
-      queryLanguage: str(info.queryLanguage) || 'sql',
-      role: str(info.role),
-      url: str(info.url),
-      visibility: str(info.visibility),
-      folderId: info.folderId === undefined ? null : info.folderId
-    };
-  }
-
-  function mapFolder(entity) {
-    var info = entity && entity.info ? entity.info : {};
-    return {
-      entityId: str(entity && entity.entityId),
-      name: str(info.name),
-      created: str(info.created),
-      modified: str(info.modified),
-      url: str(info.url),
-      visibility: str(info.visibility)
-    };
-  }
-
-  function mapDashboard(entity) {
-    return mapFolder(entity);
-  }
-
-  async function listEntities(slug, args, ctx, location, types, key, mapper, entityType) {
-    var res = await pageRead(slug, 'list_entities', {
-      location: location,
-      types: types,
-      limit: positiveInt(args && args.limit, 50, 100),
-      cursor: args && args.cursor
-    }, ctx);
-    if (!res || res.success !== true) { return res; }
-    var data = res.data;
-    if (!isObject(data) || !Array.isArray(data.entities)) {
-      return fallback(slug, 'snowflake-entities-shape-mismatch');
-    }
-    var entities = data.entities.filter(function (entity) {
-      return entity && entity.info && (!entityType || entity.entityType === entityType);
-    }).map(mapper);
-    var out = {};
-    out[key] = entities;
-    out.cursor = str(data.next);
-    return { success: true, status: 200, data: out };
+  function pageReadHandler(action, params) {
+    return readHandler('snowflake.' + action, params, function (args, ctx) {
+      return pageRead('snowflake.' + action, action, args, ctx);
+    });
   }
 
   function readHandler(slug, params, fn) {
@@ -448,24 +402,8 @@
   }
 
   var handlers = {
-    'snowflake.diagnose': readHandler('snowflake.diagnose', EMPTY_PARAMS, async function (_args, ctx) {
-      return pageRead('snowflake.diagnose', 'diagnose', {}, ctx);
-    }),
-    'snowflake.get_session': readHandler('snowflake.get_session', EMPTY_PARAMS, async function (_args, ctx) {
-      var session = await getContext('snowflake.get_session', ctx);
-      if (!session || session.success === false) { return session; }
-      return {
-        success: true,
-        status: 200,
-        data: {
-          userEmail: str(session.userEmail),
-          role: str(session.role),
-          orgId: str(session.orgId),
-          orgShortName: str(session.orgShortName),
-          appServerUrl: str(session.appServerUrl)
-        }
-      };
-    }),
+    'snowflake.diagnose': pageReadHandler('diagnose', EMPTY_PARAMS),
+    'snowflake.get_session': pageReadHandler('get_session', EMPTY_PARAMS),
     'snowflake.browse_data': readHandler('snowflake.browse_data', EMPTY_PARAMS, async function (args, ctx) {
       return executeQueryResponse('snowflake.browse_data', 'SHOW DATABASES', args, ctx, function (result) {
         return { databases: result.rows.map(mapDatabase) };
@@ -578,15 +516,9 @@
       if (!rows || rows.success === false) { return rows; }
       return { success: true, status: 200, data: { rows: rows, rowCount: rows.length } };
     }),
-    'snowflake.list_worksheets': readHandler('snowflake.list_worksheets', ENTITY_PARAMS, async function (args, ctx) {
-      return listEntities('snowflake.list_worksheets', args, ctx, 'worksheets', ['query'], 'worksheets', mapWorksheet, 'query');
-    }),
-    'snowflake.list_folders': readHandler('snowflake.list_folders', ENTITY_PARAMS, async function (args, ctx) {
-      return listEntities('snowflake.list_folders', args, ctx, 'worksheets', ['folder'], 'folders', mapFolder, 'folder');
-    }),
-    'snowflake.list_dashboards': readHandler('snowflake.list_dashboards', ENTITY_PARAMS, async function (args, ctx) {
-      return listEntities('snowflake.list_dashboards', args, ctx, 'dashboards', ['dashboard'], 'dashboards', mapDashboard, null);
-    })
+    'snowflake.list_worksheets': pageReadHandler('list_worksheets', ENTITY_PARAMS),
+    'snowflake.list_folders': pageReadHandler('list_folders', ENTITY_PARAMS),
+    'snowflake.list_dashboards': pageReadHandler('list_dashboards', ENTITY_PARAMS)
   };
 
   if (global.FsbCapabilityCatalog && typeof global.FsbCapabilityCatalog.registerHandler === 'function') {

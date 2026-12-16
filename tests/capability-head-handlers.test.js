@@ -9002,25 +9002,19 @@ async function checkUnavailableCommerceReads(app, handlers) {
                 orgShortName: 'ACME'
               } };
             }
-            if (request.action === 'list_entities') {
+            if (request.action === 'get_session') {
               return { success: true, status: 200, data: {
-                entities: [
-                  {
-                    entityId: 'worksheet-1',
-                    entityType: request.args.types[0],
-                    info: {
-                      name: 'Revenue worksheet',
-                      created: '2026-06-30T00:00:00Z',
-                      modified: '2026-06-30T01:00:00Z',
-                      queryLanguage: 'sql',
-                      role: 'ACCOUNTADMIN',
-                      url: '/worksheets/worksheet-1',
-                      visibility: 'private',
-                      folderId: null
-                    }
-                  }
-                ],
-                next: 'cursor-next'
+                appServerUrl: 'https://acme.snowflakecomputing.com',
+                role: 'ACCOUNTADMIN',
+                userEmail: 'snow@example.invalid',
+                orgId: '42',
+                orgShortName: 'ACME'
+              } };
+            }
+            if (request.action === 'list_worksheets') {
+              return { success: true, status: 200, data: {
+                worksheets: [{ entityId: 'worksheet-1', name: 'Revenue worksheet' }],
+                cursor: 'cursor-next'
               } };
             }
             return { success: true, status: 200, data: {
@@ -9066,10 +9060,11 @@ async function checkUnavailableCommerceReads(app, handlers) {
     const sfSessionOut = await sf['snowflake.get_session'].handle({}, sfSession.ctx);
     check(sfSession.pageCalls.length === 1
       && sfSession.pageCalls[0].request.namespace === 'snowflake'
-      && sfSession.pageCalls[0].request.action === 'get_context'
+      && sfSession.pageCalls[0].request.action === 'get_session'
       && sfSession.pageCalls[0].request.origin === 'https://app.snowflake.com'
       && sfSessionOut.success === true
-      && sfSessionOut.data.userEmail === 'snow@example.invalid',
+      && sfSessionOut.data.userEmail === 'snow@example.invalid'
+      && sfSessionOut.data.decodedUserKey === undefined,
       'snowflake.get_session dispatches a bounded Snowflake page-context read');
 
     const sfBrowse = makeSnowflakeCtx();
@@ -9109,9 +9104,9 @@ async function checkUnavailableCommerceReads(app, handlers) {
     const sfWorksheets = makeSnowflakeCtx();
     const sfWorksheetsOut = await sf['snowflake.list_worksheets'].handle({ limit: 10 }, sfWorksheets.ctx);
     check(sfWorksheets.pageCalls.length === 1
-      && sfWorksheets.pageCalls[0].request.action === 'list_entities'
-      && sfWorksheets.pageCalls[0].request.args.location === 'worksheets'
-      && sfWorksheets.pageCalls[0].request.args.types[0] === 'query'
+      && sfWorksheets.pageCalls[0].request.action === 'list_worksheets'
+      && sfWorksheets.pageCalls[0].request.args.limit === 10
+      && sfWorksheets.pageCalls[0].request.args.location === undefined
       && sfWorksheetsOut && sfWorksheetsOut.success === true
       && sfWorksheetsOut.data.worksheets[0].name === 'Revenue worksheet',
       'snowflake.list_worksheets uses bounded page-state entity reads');

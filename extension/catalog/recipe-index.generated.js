@@ -16830,6 +16830,121 @@
     },
     {
       "schemaVersion": 3,
+      "id": "snowflake.diagnose",
+      "origin": "https://app.snowflake.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "diagnose"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "snowflake.get_session",
+      "origin": "https://app.snowflake.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "get_session"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "snowflake.list_dashboards",
+      "origin": "https://app.snowflake.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum entities to return"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "list_dashboards"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "snowflake.list_folders",
+      "origin": "https://app.snowflake.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum entities to return"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "list_folders"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "snowflake.list_worksheets",
+      "origin": "https://app.snowflake.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum entities to return"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "list_worksheets"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "starbucks.find_stores",
       "origin": "https://www.starbucks.com",
       "endpoint": "/apiproxy/v1/locations",
@@ -127600,6 +127715,17 @@
           "medium.search_collections",
           "medium.search_posts",
           "medium.search_tags"
+        ]
+      },
+      {
+        "id": "snowflake-page-reads",
+        "enabled": true,
+        "operations": [
+          "snowflake.diagnose",
+          "snowflake.get_session",
+          "snowflake.list_dashboards",
+          "snowflake.list_folders",
+          "snowflake.list_worksheets"
         ]
       },
       {

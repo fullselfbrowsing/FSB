@@ -1033,6 +1033,10 @@
       if (recipe.id !== pageRead.namespace + '.' + pageRead.action) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'page-read-operation' });
       }
+      if (pageRead.namespace === 'snowflake' && (recipe.origin !== 'https://app.snowflake.com' || recipe.endpoint !== '/'
+          || !['diagnose', 'get_session', 'list_worksheets', 'list_folders', 'list_dashboards'].includes(pageRead.action))) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-snowflake-page-read' });
+      }
       if (recipe.origin !== opts.tabOrigin) {
         return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'page-read-origin' });
       }
