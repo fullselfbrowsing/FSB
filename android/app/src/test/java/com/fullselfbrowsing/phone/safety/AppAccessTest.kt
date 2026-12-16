@@ -374,6 +374,33 @@ class AppAccessTest {
     }
 
     @Test
+    fun aGrantOrDenyFromTheNotificationIsRoutedByWhetherItIsPendingAndWhoTapped() {
+        // Review WR-06: the one control that keeps the agent from granting itself access.
+        val grant = AppAccess.ACTION_GRANT
+        val deny = AppAccess.ACTION_DENY
+        val pkg = "com.example.ask"
+        fun route(action: String?, pending: Boolean, live: Boolean, touched: Boolean, name: String? = pkg) =
+            AppAccess.routeRequest(action, name, pending, live, touched)
+        // Grant now: no live session, or the owner's touch tripped the latch.
+        assertEquals(AppAccess.RequestAnswer.Grant, route(grant, pending = true, live = false, touched = false))
+        assertEquals(AppAccess.RequestAnswer.Grant, route(grant, pending = true, live = true, touched = true))
+        // Open Rules: a live session and no touch, which is what the agent's own click on Grant looks like.
+        assertEquals(AppAccess.RequestAnswer.OpenRules, route(grant, pending = true, live = true, touched = false))
+        // Deny acts whoever tapped it.
+        for (live in listOf(true, false)) for (touched in listOf(true, false)) {
+            assertEquals(AppAccess.RequestAnswer.Deny, route(deny, pending = true, live = live, touched = touched))
+        }
+        // Stale: no longer pending, whichever was tapped and whoever tapped it.
+        for (action in listOf(grant, deny)) for (live in listOf(true, false)) for (touched in listOf(true, false)) {
+            assertEquals(AppAccess.RequestAnswer.Stale, route(action, pending = false, live = live, touched = touched))
+        }
+        // Anything else is ignored.
+        assertEquals(AppAccess.RequestAnswer.Ignore, route(grant, pending = true, live = false, touched = true, name = null))
+        assertEquals(AppAccess.RequestAnswer.Ignore, route("com.fullselfbrowsing.phone.KILL", pending = true, live = false, touched = true))
+        assertEquals(AppAccess.RequestAnswer.Ignore, route(null, pending = true, live = false, touched = true))
+    }
+
+    @Test
     fun aRequestNamesOnlyAPackage() {
         assertEquals("com.example.mail", AppAccess.requestPackage("com.example.mail"))
         assertNull(AppAccess.requestPackage(null))

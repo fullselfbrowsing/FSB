@@ -20,6 +20,25 @@ class RequestAnswerTest {
         assertTrue(start.trimEnd().endsWith("return START_STICKY"))
     }
 
+    @Test
+    fun theServiceRoutesEveryAnswerThroughThePureRoutingAndGrantsOnlyOnItsGrant() {
+        // Review WR-06: pins the call, so a swapped latch, a dropped session check or an early grant fails here.
+        val answer = body("private fun answerRequest(intent: Intent) {")
+        val route = answer.indexOf("AppAccess.routeRequest(intent.action, pkg, pending, agentSessionLive(), pauseLatch.paused)")
+        assertTrue(route >= 0)
+        assertTrue(answer.contains("val pending = pkg != null && AppAccess.install(this).pending().any { it.pkg == pkg }"))
+        // AppAccess.grant is called once, inside the Grant branch, after the routing.
+        assertTrue(answer.split("AppAccess.grant(").size == 2)
+        val grantBranch = answer.substringAfter("AppAccess.RequestAnswer.Grant ->").substringBefore("AppAccess.RequestAnswer.")
+        assertTrue(grantBranch.contains("AppAccess.grant(this, pkg)"))
+        assertTrue(answer.indexOf("AppAccess.grant(") > route)
+        assertTrue(answer.substringAfter("AppAccess.RequestAnswer.OpenRules ->").substringBefore("\n").contains("openRules()"))
+        val live = body("private fun agentSessionLive(): Boolean =")
+        for (term in listOf("active === this", "bridge.connectionGeneration > 0L", "!bridge.dropped", "!bridge.isShutDown", "!supervisor.selfDisabled")) {
+            assertTrue(term, live.contains(term))
+        }
+    }
+
     private fun body(signature: String): String {
         val service = service()
         val begin = service.indexOf(signature)

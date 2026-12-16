@@ -137,6 +137,24 @@ object AppAccess {
      */
     fun grantNow(sessionLive: Boolean, ownerTouched: Boolean): Boolean = !sessionLive || ownerTouched
 
+    /** What a Grant or Deny from a request notification does. */
+    enum class RequestAnswer { Grant, Deny, OpenRules, Stale, Ignore }
+
+    /**
+     * Pure: the routing of a Grant or Deny from a request notification (review WR-06). Anything but those two
+     * actions with a package is ignored. A request no longer pending is stale, whichever was tapped. Deny clears it.
+     * A Grant grants only when [grantNow] says the owner tapped it, and otherwise opens Rules, where the agent
+     * cannot act.
+     */
+    fun routeRequest(action: String?, pkg: String?, pending: Boolean, sessionLive: Boolean, ownerTouched: Boolean): RequestAnswer =
+        when {
+            pkg == null || (action != ACTION_GRANT && action != ACTION_DENY) -> RequestAnswer.Ignore
+            !pending -> RequestAnswer.Stale
+            action == ACTION_DENY -> RequestAnswer.Deny
+            grantNow(sessionLive, ownerTouched) -> RequestAnswer.Grant
+            else -> RequestAnswer.OpenRules
+        }
+
     /** The consent word the audit log keeps for an access answer. */
     fun consentFor(code: String?): String = when (code) {
         NO_GO -> "blocked"

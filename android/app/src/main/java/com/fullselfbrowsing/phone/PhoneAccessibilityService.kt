@@ -525,17 +525,20 @@ class PhoneAccessibilityService : AccessibilityService() {
      * act, so a Grant there is the owner's.
      */
     private fun answerRequest(intent: Intent) {
-        val pkg = AppAccess.requestPackage(intent.data?.schemeSpecificPart) ?: return
-        if (intent.action == AppAccess.ACTION_DENY) {
-            AppAccess.deny(this, pkg)
-            RequestNotifier.cancel(this, pkg)
-            return
-        }
-        if (AppAccess.grantNow(agentSessionLive(), pauseLatch.paused)) {
-            AppAccess.grant(this, pkg)
-            RequestNotifier.cancel(this, pkg)
-        } else {
-            openRules()
+        val pkg = AppAccess.requestPackage(intent.data?.schemeSpecificPart)
+        val pending = pkg != null && AppAccess.install(this).pending().any { it.pkg == pkg }
+        when (AppAccess.routeRequest(intent.action, pkg, pending, agentSessionLive(), pauseLatch.paused)) {
+            AppAccess.RequestAnswer.Ignore -> Unit
+            AppAccess.RequestAnswer.OpenRules -> openRules()
+            AppAccess.RequestAnswer.Deny -> if (pkg != null) {
+                AppAccess.deny(this, pkg)
+                RequestNotifier.cancel(this, pkg)
+            }
+            AppAccess.RequestAnswer.Grant -> if (pkg != null) {
+                AppAccess.grant(this, pkg)
+                RequestNotifier.cancel(this, pkg)
+            }
+            AppAccess.RequestAnswer.Stale -> if (pkg != null) RequestNotifier.cancel(this, pkg)
         }
     }
 
