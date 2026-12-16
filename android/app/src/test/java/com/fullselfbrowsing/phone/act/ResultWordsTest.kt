@@ -1,13 +1,22 @@
 package com.fullselfbrowsing.phone.act
 
+import com.fullselfbrowsing.phone.bridge.ActionContext
 import com.fullselfbrowsing.phone.bridge.BridgeClient
+import com.fullselfbrowsing.phone.bridge.DeviceSocket
 import com.fullselfbrowsing.phone.bridge.HandleResult
+import com.fullselfbrowsing.phone.bridge.SocketEvents
+import com.fullselfbrowsing.phone.bridge.TokenStore
+import com.fullselfbrowsing.phone.safety.SafetySupervisor
+import okhttp3.Request
+import okhttp3.WebSocket
+import okio.ByteString
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
 
 /**
  * Quick task 261216-2pi: the server words only a few of the phone's codes, and it turns the rest into a
@@ -40,7 +49,7 @@ class ResultWordsTest {
         val sentences = (ResultWords.codes - "refStale").flatMap { code ->
             val fields = ResultWords.fields(code)
             listOf(fields["error"] as String, fields["recoveryHint"] as String)
-        } + listOf(ResultWords.GENERAL.why, ResultWords.GENERAL.next)
+        } + listOf(ResultWords.GENERAL, ResultWords.OWN_SCREEN).flatMap { listOf(it.why, it.next) }
         sentences.forEach { sentence ->
             assertTrue("blank words", sentence.isNotBlank())
             assertTrue("no full stop: $sentence", sentence.endsWith("."))
@@ -59,11 +68,77 @@ class ResultWordsTest {
     }
 
     @Test
-    fun theStopCodesSayTheAgentIsOffAndHowItComesBack() {
+    fun theStopCodesSayTheAgentStoppedAndHowItComesBack() {
         listOf("locked", "pairing_lost", "self_disabled", "screen_injection", "advanced_protection").forEach { code ->
             val fields = ResultWords.fields(code)
-            assertTrue(code, (fields["error"] as String).contains("switched off"))
+            assertTrue(code, (fields["error"] as String).contains("stopped"))
+            assertTrue(code, (fields["recoveryHint"] as String).contains("Accessibility settings"))
             assertTrue(code, (fields["recoveryHint"] as String).contains("pair_phone"))
+        }
+    }
+
+    @Test
+    fun aSentenceThatNamesALockAsksForTheUnlockFirst() {
+        // Review CR-04: any call on a locked phone stops the agent and removes its pairing.
+        val named = (ResultWords.codes - "refStale").map { it to ResultWords.wordsFor(it) } +
+            listOf("GENERAL" to ResultWords.GENERAL)
+        val lock = Regex("\\blocked\\b")
+        named.filter { (_, words) -> lock.containsMatchIn(words.why + " " + words.next) }.forEach { (code, words) ->
+            assertTrue("$code names a lock without asking for the unlock", (words.why + " " + words.next).contains("unlock"))
+        }
+        assertTrue(ResultWords.GENERAL.next.indexOf("list_browsers") < ResultWords.GENERAL.next.indexOf("get_page_snapshot"))
+    }
+
+    @Test
+    fun theFsbScreenInFrontIsNotWordedAsAnApproval() {
+        // Review WR-01: after pairing the FSB app is in front, and nothing was asked of the owner.
+        val client = BridgeClient(TokenStore(Files.createTempDirectory("fsb-own-screen").toFile()), SafetySupervisor())
+        client.privateSurfaceVisible = { true }
+        val result = client.handle("""{"id":"s","type":"mcp:get-page-snapshot","payload":{}}""")
+        assertEquals("confirmation_pending", result.errorCode)
+        val frame = payloadOf(BridgeClient.resultJson("s", result))
+        assertEquals(ResultWords.OWN_SCREEN.why, frame.getString("error"))
+        assertTrue(frame.getString("recoveryHint").contains("leave the FSB app"))
+    }
+
+    @Test
+    fun aRefusalThatStopsTheAgentIsWrittenBeforeTheStop() {
+        // Review WR-03: the stop shuts the socket, which used to drop the reply.
+        val sent = mutableListOf<String>()
+        val client = BridgeClient(TokenStore(Files.createTempDirectory("fsb-stop-order").toFile()), SafetySupervisor(), sockets(sent))
+        client.contextProvider = { ActionContext(locked = true) }
+        val framesAtStop = mutableListOf<Int>()
+        client.onRefusal = { code ->
+            assertEquals("locked", code)
+            framesAtStop += sent.size
+            client.shutDown()
+        }
+        try {
+            val open = client.openAuth("device", "secret")!!
+            checkNotNull(events).onMessage(open, """{"id":"tap","type":"mcp:execute-action","payload":{"tool":"click","params":{"ref":"e1"}}}""")
+            assertEquals(listOf(1), framesAtStop)
+            val frame = payloadOf(sent.single())
+            assertEquals("locked", frame.getString("errorCode"))
+            assertEquals(ResultWords.fields("locked")["error"], frame.getString("error"))
+        } finally {
+            client.shutDown()
+        }
+    }
+
+    @Test
+    fun aRefusalWithNoReplyToWriteStillStops() {
+        val sent = mutableListOf<String>()
+        val client = BridgeClient(TokenStore(Files.createTempDirectory("fsb-stop-no-id").toFile()), SafetySupervisor(), sockets(sent))
+        client.contextProvider = { ActionContext(locked = true) }
+        val stops = mutableListOf<String>()
+        client.onRefusal = { stops += it }
+        try {
+            val open = client.openAuth("device", "secret")!!
+            checkNotNull(events).onMessage(open, """{"type":"mcp:execute-action","payload":{"tool":"click","params":{"ref":"e1"}}}""")
+            assertEquals(listOf("locked"), stops)
+            assertTrue(sent.isEmpty())
+        } finally {
+            client.shutDown()
         }
     }
 
@@ -97,6 +172,29 @@ class ResultWordsTest {
         assertFalse(bare.has("error"))
     }
 
+    /** The listener of the last socket [sockets] opened. */
+    private var events: SocketEvents? = null
+
+    /** Sockets that keep every frame written to them in [sent]. */
+    private fun sockets(sent: MutableList<String>) = object : DeviceSocket {
+        override fun open(url: String, origin: String?, firstFrame: String, events: SocketEvents, pin: String?): WebSocket {
+            this@ResultWordsTest.events = events
+            return SentSocket(sent)
+        }
+    }
+
+    private class SentSocket(private val sent: MutableList<String>) : WebSocket {
+        override fun request(): Request = Request.Builder().url("ws://127.0.0.1:7225").build()
+        override fun queueSize(): Long = 0
+        override fun send(text: String): Boolean {
+            sent += text
+            return true
+        }
+        override fun send(bytes: ByteString): Boolean = true
+        override fun close(code: Int, reason: String?): Boolean = true
+        override fun cancel() = Unit
+    }
+
     private fun payloadOf(json: String): JSONObject {
         val envelope = JSONObject(json)
         assertEquals("mcp:result", envelope.getString("type"))
@@ -113,6 +211,7 @@ class ResultWordsTest {
             if (file.parentFile.name == "capability") {
                 CAPABILITY_CHOICE.findAll(text).forEach { codes += it.groupValues[1] }
             }
+            REFUSAL_CHOICE.findAll(text).forEach { codes += it.groupValues[1] }
         }
         return codes
     }
@@ -123,18 +222,23 @@ class ResultWordsTest {
     }
 
     private companion object {
-        const val CODE = "\"([A-Za-z][A-Za-z_-]*)\""
+        const val CODE = "\"([A-Za-z][A-Za-z0-9_-]*)\""
         val SHAPES = listOf(
-            Regex("HandleResult\\((?:success\\s*=\\s*)?false,\\s*(?:errorCode\\s*=\\s*)?$CODE"),
-            Regex("ActionResult\\((?:success\\s*=\\s*)?false,\\s*(?:errorCode\\s*=\\s*)?$CODE"),
+            Regex("HandleResult\\(\\s*(?:success\\s*=\\s*)?false,\\s*(?:errorCode\\s*=\\s*)?$CODE"),
+            Regex("ActionResult\\(\\s*(?:success\\s*=\\s*)?false,\\s*(?:errorCode\\s*=\\s*)?$CODE"),
             Regex("errorCode\\s*=\\s*$CODE"),
-            Regex("\\b(?:failure|fail|refuse)\\($CODE"),
+            Regex("\\b(?:failure|fail|refuse)\\(\\s*$CODE"),
             // The vault's fill ends; memory.finish(null, "partial") is a session's outcome, not a refusal.
             Regex("\\bfinish\\((?:fill|it),\\s*$CODE"),
         )
 
         /** A capability's code picked in a `when`, as `-> "remote_input_unavailable"`. */
-        val CAPABILITY_CHOICE = Regex("->\\s*\"([a-z]+_[a-z_]+)\"")
+        val CAPABILITY_CHOICE = Regex("->\\s*\"([a-z]+_[a-z0-9_]+)\"")
+
+        /** Anywhere: a `when` arm that picks a code shaped like a refusal, as `-> "foreground_changed"`. */
+        val REFUSAL_CHOICE = Regex(
+            "->\\s*\"([a-z][a-z0-9]*_[a-z0-9_]*(?:unavailable|not_found|refused|denied|required|expired|changed|lost|disabled))\"",
+        )
 
         /**
          * What the server's resolveErrorKey looks for in `error` when it does not know the code

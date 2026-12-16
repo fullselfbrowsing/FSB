@@ -99,6 +99,10 @@ class PerceptionTest {
         val failed = perception.handle(frame("mcp:task-status", "fail_task", "{}"))
         assertEquals("failed", failed.status)
         assertFalse(failed.success)
+        // Review WR-06 of 261216-2pi: the server reads fail_task's success:false as the task's outcome, not as a
+        // refusal to retry, only when the result names the tool.
+        assertEquals("fail_task", failed.tool)
+        assertEquals(null, failed.errorCode)
         val absent = perception.handle(frame("mcp:task-status", "get_task_status", "{}"))
         assertEquals("TOOL_ABSENT", absent.errorCode)
         assertNotEquals("TOOL_ABSENT", completed.errorCode)

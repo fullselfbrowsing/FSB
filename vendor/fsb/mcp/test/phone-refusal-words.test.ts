@@ -16,7 +16,7 @@ const TABLE = new URL(
 );
 const LITERAL = '"((?:[^"\\\\]|\\\\.)*)"';
 const ENTRY = new RegExp(`"([A-Za-z][A-Za-z_-]*)" to Words\\(\\s*${LITERAL},\\s*${LITERAL},?\\s*\\)`, 'g');
-const GENERAL = new RegExp(`val GENERAL = Words\\(\\s*${LITERAL},\\s*${LITERAL},?\\s*\\)`);
+const NAMED = new RegExp(`val ([A-Z_]+) = Words\\(\\s*${LITERAL},\\s*${LITERAL},?\\s*\\)`, 'g');
 // The vault codes get the server's own next step (errors.ts VAULT_ERROR_CODE).
 const VAULT_CODE = /^(vault_[a-z_]+|credential_[a-z_]+|payments?_[a-z_]+|card_[a-z_]+|multiple_credentials|page_changed|merchant_changed|invalid_request|fill_failed)$/;
 const GENERIC = 'did not allow the requested tool call';
@@ -31,6 +31,11 @@ const entries = [...source.matchAll(ENTRY)].map((match) => ({
   why: kotlinString(match[2]),
   next: kotlinString(match[3]),
 }));
+// GENERAL for a code outside the table, OWN_SCREEN for the FSB app's own screen in front.
+const named = new Map([...source.matchAll(NAMED)].map((match) => [
+  match[1],
+  { why: kotlinString(match[2]), next: kotlinString(match[3]) },
+]));
 
 function textOf(result: Record<string, unknown>): string {
   const mapped = mapFSBError(result);
@@ -63,23 +68,29 @@ describe('phone refusal words through the real formatter', () => {
     }
   });
 
-  test('the words the agent saw after pairing replace the generic refusal', () => {
-    const bare = textOf({ success: false, errorCode: 'observation_unavailable' });
+  test('the refusal the agent saw after pairing names the FSB app instead of a page state', () => {
+    // With the FSB app in front the phone answers every call confirmation_pending, with these words.
+    const bare = textOf({ success: false, errorCode: 'confirmation_pending' });
     assert.ok(bare.includes(GENERIC), 'without words the server falls back to the generic sentence');
-    const entry = entries.find((candidate) => candidate.code === 'observation_unavailable');
-    assert.ok(entry);
-    const worded = textOf({ success: false, errorCode: entry.code, error: entry.why, recoveryHint: entry.next });
-    assert.ok(worded.includes("the FSB app's own screen"), worded);
+    const own = named.get('OWN_SCREEN');
+    assert.ok(own, 'OWN_SCREEN is not a plain Words of two literals');
+    const worded = textOf({ success: false, errorCode: 'confirmation_pending', error: own.why, recoveryHint: own.next });
+    assert.ok(worded.includes("Why: The FSB app's own screen is open on the phone"), worded);
     assert.ok(worded.includes('Next action: Ask the owner to leave the FSB app'), worded);
   });
 
   test('a code outside the table still gets the general reason', () => {
-    const general = source.match(GENERAL);
+    const general = named.get('GENERAL');
     assert.ok(general, 'GENERAL is not a plain Words of two literals');
-    const why = kotlinString(general[1]);
-    const next = kotlinString(general[2]);
-    const text = textOf({ success: false, errorCode: 'some_future_code', error: why, recoveryHint: next });
-    assert.ok(text.includes(`Why: ${why}`));
-    assert.ok(text.includes(`Next action: ${next}`));
+    const text = textOf({ success: false, errorCode: 'some_future_code', error: general.why, recoveryHint: general.next });
+    assert.ok(text.includes(`Why: ${general.why}`));
+    assert.ok(text.includes(`Next action: ${general.next}`));
+  });
+
+  test('a vault code keeps the phone\'s step in its reason, since the server prints its own next step', () => {
+    const entry = entries.find((candidate) => candidate.code === 'vault_entry_unavailable');
+    assert.ok(entry);
+    const text = textOf({ success: false, errorCode: entry.code, error: entry.why, recoveryHint: entry.next });
+    assert.ok(text.includes('list_credentials or list_payment_methods gives the current ids'), text);
   });
 });
