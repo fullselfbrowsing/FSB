@@ -288,8 +288,13 @@ private fun EntryRow(
                 if (entry.apps.isEmpty()) StatusBadge(VaultCopy.NO_APP, warning)
             }
         }
-        // Plain text: no selection, no copy. It leaves with the row, the tab and the lock.
-        if (value != null) Text(value, fontFamily = mono, fontSize = 16.sp)
+        // Plain text: no selection, no copy. It leaves with the row, the tab and the lock. Its semantics are cleared
+        // and replaced by a label, so the value never reaches the accessibility tree: FLAG_SECURE stops captures, not
+        // other accessibility services or a uiautomator dump. TalkBack hears the label only (owner's choice).
+        if (value != null) {
+            val heard = if (login) VaultCopy.PASSWORD_SHOWN else VaultCopy.CARD_NUMBER_SHOWN
+            Text(value, Modifier.clearAndSetSemantics { contentDescription = heard }, fontFamily = mono, fontSize = 16.sp)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val showLabel = when {
                 value != null && login -> VaultCopy.HIDE_PASSWORD

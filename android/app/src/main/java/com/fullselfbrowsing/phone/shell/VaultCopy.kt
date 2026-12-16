@@ -138,6 +138,13 @@ internal object VaultCopy {
     const val HIDE_PASSWORD = "Hide password"
     const val SHOW_CARD_NUMBER = "Show card number"
     const val HIDE_CARD_NUMBER = "Hide card number"
+
+    /**
+     * What accessibility hears for a shown value, in place of the value (B-CR-01): the label, never the secret, so no
+     * accessibility service and no uiautomator dump reads it. TalkBack cannot read a shown value aloud.
+     */
+    const val PASSWORD_SHOWN = "Password shown"
+    const val CARD_NUMBER_SHOWN = "Card number shown"
     const val EDIT = "Edit"
     const val CARD = "Card"
     const val UNKNOWN_BRAND = "Unknown"

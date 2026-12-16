@@ -137,7 +137,6 @@ class VaultTabSourceTest {
             "VaultOps.draft(entry.id)",
             "VaultOps.delete(doomed.id)",
             "ops.afterPromptCloses",
-            "Text(value, fontFamily = mono",
             "EntryIcon(icon, title)",
             "GroupTicks.reachableAll(",
             "GroupTicks.deniedFrom(",
@@ -152,6 +151,12 @@ class VaultTabSourceTest {
         // One row composable draws logins and cards alike, so both get the icon or letter tile.
         assertTrue(Regex("EntryIcon\\(").findAll(cards).count() == 1)
         assertFalse(cards.contains("kind == VaultKind.Login) EntryIcon"))
+        // The shown value never reaches semantics: its only accessibility text is the label (B-CR-01).
+        assertTrue(cards.contains("Text(value, Modifier.clearAndSetSemantics { contentDescription = heard }, fontFamily = mono"))
+        assertTrue(cards.contains("val heard = if (login) VaultCopy.PASSWORD_SHOWN else VaultCopy.CARD_NUMBER_SHOWN"))
+        assertFalse(cards.contains("Text(value, fontFamily"))
+        assertEquals(1, Regex("Text\\(value\\b").findAll(cards).count())
+        for (label in listOf(VaultCopy.PASSWORD_SHOWN, VaultCopy.CARD_NUMBER_SHOWN)) assertFalse(label, label.any { it.isDigit() })
         // The value is never put where it outlives the row.
         for (name in listOf("prefs", "putString", "Intent(", "SharedPreferences")) assertFalse(name, cards.contains(name))
     }
