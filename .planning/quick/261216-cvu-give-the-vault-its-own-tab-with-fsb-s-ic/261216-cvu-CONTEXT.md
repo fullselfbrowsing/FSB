@@ -149,3 +149,23 @@ These are binding for the plan.
     - lock, surface, icon and tab shell;
     - forms, cards, edit, Show and groups;
     - import, export and the backup nudge.
+
+## Amendments after the plan check (orchestrator, 2026-12-16)
+
+These are binding. They override answer 10 where the two differ.
+
+11. **Four tasks, not three.** Task 3 becomes two tasks, as the plan checker's W1 suggests:
+    - **3a, the import core:** the header check's compressed flag; the stream guard around the one decode call; the import runner; the preview; Merge and Replace. With VaultImportTest, KdbxHeaderCheckTest and VaultSafetyTest.
+    - **3b, export and the transfer UI:** export; counting changes for backups; `VaultTransfer.kt`; the tab wiring; VaultExportTest; the read-export check; the recovery copy.
+
+    Each is still run by its own fresh executor.
+12. **FSB's form rules come from FSB's own source.** Port the login and card validation, the field order and the copy from `extension/ui/vault-page.js` at `83b9b3bae898441ee134af7b9fc4cafd6fc0e512` (`saveLoginModal` and `saveCardModal`). Read them with `git -C /Users/lakshmanturlapati/conductor/repos/fsb show "83b9b3bae898441ee134af7b9fc4cafd6fc0e512:extension/ui/vault-page.js"`, and the same for `vault-io-page.js` and `control_panel.html`. Keep the quotes.
+
+    One deliberate phone difference: a login needs an app on the phone, because an entry with no app is never offered to agents. Show "Choose an app" only when a new login is saved without one. An imported login that never had an app can still be edited without one, and keeps its "No app" chip.
+13. **The PIN never sees a rotation.** Quick task 261216-fhw fixes the FSB app's own screens to portrait, and it lands before this task is executed. Rotation no longer drops half-typed PINs or forms. Dark mode, font size, language and split-screen changes still recreate the screen; dropping half-typed input on those stays an accepted call.
+14. **The backup nudge** follows FSB.
+    - "Save a backup now" shows only when the vault has entries and has changed since the last export.
+    - "Last backup: <date>" and "No backup yet" come from the stored last-export time.
+    - An empty vault shows no nudge.
+15. **Leaving the phone locks the tab, whatever the hold.** A screen-off locks the tab even while a file picker is open.
+16. **A long import keeps the screen on** while the database is opening, so that answer 2's Continue is not defeated by the screen timeout.
