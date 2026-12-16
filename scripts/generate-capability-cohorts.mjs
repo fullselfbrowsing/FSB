@@ -875,6 +875,13 @@ export function cohortCases() {
   });
 }
 
+export function coinbaseCohortCases() {
+  const handlers = require('../catalog/handlers/coinbase.js');
+  return Object.entries(handlers).filter(([, handler]) => handler.responseContract).map(([slug, handler]) => ({
+    slug, handler, options: handler.params.properties.quote_currency ? { emptyAsMissing: ['quote_currency'] } : {}
+  }));
+}
+
 export function leetCodeCohortCases() {
   const handlers = require('../catalog/handlers/leetcode.js');
   const problem = { title: 'Fixture problem', titleSlug: 'fixture-problem' };
@@ -942,6 +949,42 @@ export function mediumCohortCases() {
     const envelope = { data: { [responseKey]: objectFixture } };
     const options = slug === 'medium.get_post_responses' ? { emptyAsMissing: ['cursor'] } : {};
     return { slug, handler, payloads: [envelope, [{ ...envelope, errors: [] }]], options };
+  });
+}
+
+export function newRelicCohortCases() {
+  const handlers = require('../catalog/handlers/newrelic.js');
+  const entity = { guid: 'fixture-entity', name: 'Fixture entity', tags: [{ key: 'environment', values: ['fixture'] }] };
+  const dashboard = { guid: 'fixture-dashboard', name: 'Fixture dashboard', pages: [{
+    guid: 'fixture-page', name: 'Overview', widgets: [{ id: 'fixture-widget', title: 'Requests', visualization: { id: 'viz.line' } }]
+  }] };
+  const account = { id: 122, name: 'Fixture account' };
+  const entitySearch = entities => ({ actor: { entitySearch: { count: 1, results: { entities, nextCursor: null } } } });
+  const alertSearch = (key, result) => ({ actor: { account: { alerts: { [key]: result } } } });
+  const fixtures = {
+    get_current_user: [{ actor: {
+      user: { id: 10, name: 'Fixture user', email: 'synthetic@example.invalid' },
+      accounts: [account], organization: { id: 'fixture-org', name: 'Fixture organization' }
+    } }],
+    get_dashboard: [{ actor: { entity: dashboard } }],
+    get_entity: [{ actor: { entity } }],
+    list_accounts: [{ currentUser: { accounts: [account] } }, { currentUser: { accounts: [] } }],
+    list_alert_policies: [
+      alertSearch('policiesSearch', { policies: [{ id: '21', name: 'Fixture policy', incidentPreference: 'PER_POLICY' }], totalCount: 1, nextCursor: null }),
+      alertSearch('policiesSearch', { policies: [], totalCount: 0, nextCursor: null })
+    ],
+    list_dashboards: [entitySearch([dashboard]), entitySearch([])],
+    list_entity_tags: [{ actor: { entity: { tags: entity.tags } } }, { actor: { entity: { tags: [] } } }, { actor: { entity: {} } }],
+    list_event_types: [{ actor: { account: { nrql: { results: [{ eventType: 'FixtureEvent' }] } } } }],
+    list_nrql_conditions: [
+      alertSearch('nrqlConditionsSearch', { nrqlConditions: [{ id: '3', name: 'Fixture condition', policyId: '21', enabled: true }], nextCursor: null }),
+      alertSearch('nrqlConditionsSearch', { nrqlConditions: [], nextCursor: null })
+    ],
+    search_entities: [entitySearch([entity]), entitySearch([])]
+  };
+  return Object.entries(fixtures).map(([action, results]) => {
+    const slug = 'newrelic.' + action;
+    return { slug, handler: handlers[slug], payloads: results.map(data => ({ data })) };
   });
 }
 
@@ -1674,6 +1717,21 @@ export function datadogWebCohortCases() {
   }];
 }
 
+export function ynabCohortCase() {
+  const slug = 'ynab.get_current_user';
+  const handler = require('../catalog/handlers/ynab.js')[slug];
+  return {
+    slug, handler,
+    options: {
+      dashboardRead: 'ynab',
+      responseShape: isObject,
+      extract: '{user: ' + fieldMap({ id: textField, first_name: textField, email: textField }) + '}'
+    },
+    payloads: [{ id: 'fixture-user', first_name: 'Fixture', email: 'fixture@example.test', internal: 'unreturned' },
+      { id: 'fixture-user' }, {}]
+  };
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1686,11 +1744,11 @@ async function main(write) {
   const requests = [
     ...cohortCases(), ...airtableReadCohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
     ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases(), ...calendlyCohortCases(),
-    craigslistReadCohortCase(),
+    craigslistReadCohortCase(), ynabCohortCase(),
     ...pandaExpressCohortCases(),
     ...steamCohortCases(), ...webflowDashboardCohortCases(), ...datadogWebCohortCases()
   ];
-  const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases(), ...dominosGraphqlReadCohortCases()];
+  const graphql = [...coinbaseCohortCases(), ...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases(), ...dominosGraphqlReadCohortCases(), ...newRelicCohortCases()];
   const orchestra = starbucksOrchestraCohortCases();
   const atlasProfile = 'mongodb.get_current_user';
   const marketplace = 'facebook.search_marketplace';

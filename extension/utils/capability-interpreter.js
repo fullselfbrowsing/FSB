@@ -725,12 +725,15 @@
           stripe: ['https://dashboard.stripe.com', '/v1/', 'application/json'],
           cloudflare: ['https://dash.cloudflare.com', '/api/v4/', 'application/json'],
           tumblr: ['https://www.tumblr.com', '/api/v2/', 'application/json;format=camelcase'],
-          calendly: ['https://calendly.com', '/api/', 'application/json']
+          calendly: ['https://calendly.com', '/api/', 'application/json'],
+          ynab: ['https://app.ynab.com', '/api/v2/user', 'application/json, text/javascript, */*; q=0.01']
         }[recipe.dashboardRead];
         var dashboardOrigin = dashboard[0];
         if (recipe.origin !== dashboardOrigin || opts.tabOrigin !== dashboardOrigin || recipe.tenantFamily
             || !recipe.id.startsWith(recipe.dashboardRead + '.') || !recipe.endpoint.startsWith(dashboard[1])
             || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+            || (recipe.dashboardRead === 'ynab' && (recipe.id !== 'ynab.get_current_user'
+              || recipe.endpoint !== dashboard[1] || Object.keys(properties).length || Object.keys(request.query || {}).length))
             || (!calendly && !recipe.responseShape) || recipe.sessionContext || recipe.pageRead || recipe.responseDecoder
             || Object.keys(request).some(function (key) { return key !== 'header' && key !== 'query' && !(calendly && key === 'omitEmptyQuery'); })
             || Object.keys(request.header || {}).length !== 1 || request.header.Accept !== dashboard[2]) {
@@ -746,6 +749,18 @@
           throw new Error('invalid-linear-read-contract');
         }
         targetOrigin = 'https://client-api.linear.app';
+      }
+      var newRelicRead = recipe.id.startsWith('newrelic.') && recipe.id !== 'newrelic.get_organization';
+      if (newRelicRead) {
+        var newRelicHandlers = global.FsbHandlerNewrelic;
+        var newRelic = newRelicHandlers && owns(newRelicHandlers, recipe.id) && newRelicHandlers[recipe.id];
+        if (!newRelic || newRelic.sideEffectClass !== 'read' || !newRelic.queryContract
+            || !newRelic.queryContract.matches(recipe) || opts.tabOrigin !== origin) {
+          throw new Error('invalid-newrelic-read-contract');
+        }
+      }
+      if (request.graphql && request.graphql.omitEmptyVariables && !newRelicRead) {
+        throw new Error('invalid-optional-graphql-variable');
       }
       var contextId = opts.sessionContextId;
       if (request.storageRead) {
@@ -872,6 +887,15 @@
             || recipe.maxBytes !== undefined || recipe.extract || recipe.expectedShape || recipe.responseShape || recipe.pagination
             || JSON.stringify(recipe.params) !== JSON.stringify(documentHandler.params)) {
           throw new Error('invalid-reviewed-document-request');
+        }
+      }
+      var coinbaseGraphql = recipe.responseDecoder === 'coinbase-graphql';
+      if (coinbaseGraphql || (origin === 'https://www.coinbase.com' && request.graphql)) {
+        var coinbase = global.FsbHandlerCoinbase;
+        var coinbaseRead = coinbase && owns(coinbase, recipe.id) && coinbase[recipe.id];
+        if (!coinbaseRead || coinbaseRead.sideEffectClass !== 'read' || opts.tabOrigin !== origin
+            || !coinbaseRead.responseContract || !coinbaseRead.responseContract.matches(recipe)) {
+          throw new Error('invalid-coinbase-graphql-read');
         }
       }
       var starbucksOrchestra = recipe.responseDecoder === 'starbucks-orchestra';
@@ -1149,6 +1173,13 @@
           query: graphql.query,
           variables: bindV3Json(graphql.variables || {}, budget, Object.assign({ graphql: true }, bindings), 0)
         };
+        for (var optionalVariable of graphql.omitEmptyVariables || []) {
+          var variableTemplate = graphql.variables && graphql.variables[optionalVariable];
+          if (!variableTemplate || typeof variableTemplate !== 'object' || Array.isArray(variableTemplate)) {
+            throw new Error('invalid-optional-graphql-object');
+          }
+          if (!Object.keys(payload.variables[optionalVariable]).length) { delete payload.variables[optionalVariable]; }
+        }
         if (graphql.singleElementBatch) {
           if (origin !== 'https://medium.com' || !recipe.id.startsWith('medium.') || recipe.method !== 'POST'
               || recipe.endpoint !== '/_/graphql' || recipe.authStrategy !== 'same-origin-cookie') {
@@ -1191,7 +1222,7 @@
       if (recipe.responseDecoder === 'hackernews-html' || facebookMarketplace) {
         spec.htmlDecode = { kind: recipe.responseDecoder, id: recipe.id, args: args };
       }
-      if (reviewedDecoder || documentContract || retoolPage) {
+      if (reviewedDecoder || documentContract || retoolPage || coinbaseGraphql) {
         spec.reviewedDecoder = { kind: recipe.responseDecoder, id: recipe.id, args: args };
       }
       if (documentContract && recipe.id === 'stackoverflow.get_answer'

@@ -136,6 +136,7 @@
       var linearWebRead = spec && spec.schemaVersion === 3 && spec.linearWebRead === true;
       var dashboardRead = spec && spec.dashboardRead;
       var pinterestRead = spec && spec.pinterestRead === true;
+      var ynabRead = dashboardRead === 'ynab';
       var retoolPage = spec && spec.schemaVersion === 3 && spec.retoolPage === true;
       var bitbucketCodeSearch = spec && spec.bitbucketCodeSearch === true;
       var storefrontGet = spec && spec.schemaVersion === 3 && spec.storefrontGet === true;
@@ -190,6 +191,7 @@
       }
 
       function dashboardQuery(path) {
+        if (ynabRead) { return path === '/api/v2/user' ? [] : null; }
         if (dashboardRead === 'calendly') {
           if (path === '/api/user_busy_times') { return ['start_time', 'end_time']; }
           if (path === '/api/users/me/event_types') { return ['scope', 'page']; }
@@ -274,14 +276,15 @@
         var stripe = dashboardRead === 'stripe';
         var tumblr = dashboardRead === 'tumblr';
         var calendly = dashboardRead === 'calendly';
-        var origin = calendly ? 'https://calendly.com' : tumblr ? 'https://www.tumblr.com'
-          : stripe ? 'https://dashboard.stripe.com' : 'https://dash.cloudflare.com';
-        var accept = tumblr ? 'application/json;format=camelcase' : 'application/json';
+        var origin = ynabRead ? 'https://app.ynab.com'
+          : calendly ? 'https://calendly.com' : tumblr ? 'https://www.tumblr.com' : stripe ? 'https://dashboard.stripe.com' : 'https://dash.cloudflare.com';
+        var accept = ynabRead ? 'application/json, text/javascript, */*; q=0.01'
+          : tumblr ? 'application/json;format=camelcase' : 'application/json';
         var page = dashboardUrl(location.href);
         var target = new URL(requestUrl);
         var account = stripe && /^\/(acct_[A-Za-z0-9]+)(?:\/|$)/.exec(page.pathname);
         var query = dashboardQuery(target.pathname);
-        if ((!stripe && !tumblr && !calendly && dashboardRead !== 'cloudflare') || spec.schemaVersion !== 3 || spec.method !== 'GET'
+        if ((!stripe && !tumblr && !calendly && !ynabRead && dashboardRead !== 'cloudflare') || spec.schemaVersion !== 3 || spec.method !== 'GET'
             || spec.origin !== origin || page.origin !== origin || target.origin !== origin
             || page.href !== dashboardUrl(spec.dashboardPageUrl).href || target.username || target.password || target.hash
             || spec.authStrategy !== 'same-origin-cookie' || (spec.credentials && spec.credentials !== 'include')
@@ -290,21 +293,24 @@
             || !query || Array.from(target.searchParams.keys()).some(function (name) {
               return !query.includes(name) || target.searchParams.getAll(name).length !== 1;
             }) || (calendly && target.pathname === '/api/users/me/event_types' && target.searchParams.get('scope') !== 'my_calendly')
-            || (stripe ? !account : /^\/api(?:\/|$)/.test(page.pathname))) {
+            || (stripe ? !account : /^\/api(?:\/|$)/.test(page.pathname))
+            || (ynabRead && (!Number.isSafeInteger(spec.dashboardTabId) || spec.dashboardTabId < 0 || page.search
+              || !/^\/(?:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}(?:\/[a-z0-9_-]+)*\/?)?$/i.test(page.pathname)))) {
           return { failure: { error: 'dashboard-context-mismatch', failureKind: 'origin' } };
         }
 
         var bootstrapUrl = calendly ? origin + '/' : page.href;
         var bootstrap = await fetch(bootstrapUrl, {
           method: 'GET', mode: 'same-origin', credentials: 'include', redirect: 'manual',
-          headers: { Accept: stripe || tumblr ? 'text/html,application/json' : 'text/html' }, signal: controller.signal
+          headers: { Accept: ynabRead ? 'text/html,application/xhtml+xml,application/json'
+            : stripe || tumblr ? 'text/html,application/json' : 'text/html' }, signal: controller.signal
         });
         var redirected = isRedirect(bootstrap);
         if (redirected || !bootstrap.ok || bootstrap.url !== bootstrapUrl) {
           if (bootstrap.body) { bootstrap.body.cancel().catch(function () {}); }
           var retryAfter = bootstrap.headers && bootstrap.headers.get('retry-after');
           var failure = { status: bootstrap.status, redirected: redirected || bootstrap.url !== bootstrapUrl, json: null, text: null };
-          if (retryAfter && retryAfter.length <= 128 && (!(tumblr || calendly) || /^\d{1,8}$/.test(retryAfter))) {
+          if (!ynabRead && retryAfter && retryAfter.length <= 128 && (!(tumblr || calendly) || /^\d{1,8}$/.test(retryAfter))) {
             failure.headers = { 'retry-after': retryAfter };
           }
           return { failure: failure };
@@ -330,6 +336,25 @@
           headers['X-CSRF-Token'] = calendlyCsrf;
           headers['X-Requested-With'] = 'XMLHttpRequest';
           return { carriers: [calendlyCsrf] };
+        }
+        if (ynabRead) {
+          var tags = text.match(/<meta\b[^>]*>/gi) || [];
+          var sessionTag = tags.find(function (tag) {
+            var name = /\sname\s*=\s*(["'])([^"']+)\1/i.exec(tag);
+            return name && name[2] === 'session-token';
+          });
+          var tokenMatch = /\scontent\s*=\s*(["'])([^"']+)\1/i.exec(sessionTag || '');
+          var sessionToken = tokenMatch && tokenMatch[2];
+          var appVersion = firstDashboardValue(text, [/YNAB_APP_VERSION["']?\s*[:=]\s*["']([^"']+)["']/]);
+          if (!sessionToken || !validCarrier.test(sessionToken) || (appVersion && !validCarrier.test(appVersion))) {
+            return authFailure;
+          }
+          headers['X-Session-Token'] = sessionToken;
+          headers['X-YNAB-Device-Id'] = '00000000-0000-4000-8000-' + String(spec.dashboardTabId).slice(-12).padStart(12, '0');
+          headers['X-YNAB-Device-OS'] = 'web';
+          headers['X-Requested-With'] = 'XMLHttpRequest';
+          if (appVersion) { headers['X-YNAB-Device-App-Version'] = appVersion; }
+          return { carriers: [sessionToken] };
         }
         if (tumblr) {
           var stateText = firstDashboardValue(text, [
@@ -764,12 +789,15 @@
           init.body = (typeof spec.body === 'string') ? spec.body : JSON.stringify(spec.body);
         }
 
+        if (ynabRead && dashboardUrl(location.href).href !== dashboardUrl(spec.dashboardPageUrl).href) {
+          return { error: 'dashboard-context-changed', failureKind: 'origin' };
+        }
         var resp = await fetch(requestUrl, init);
 
         // Defensive body read (Pitfall 5): read status + url FIRST so the
         // 200-vs-302 signal is never lost to a parse throw on an HTML body.
         var status = resp.status;
-        var pinnedResponse = dashboardRead === 'tumblr' || dashboardRead === 'calendly' || pinterestRead
+        var pinnedResponse = dashboardRead === 'tumblr' || dashboardRead === 'calendly' || ynabRead || pinterestRead
           || storefrontGet || dominosRead || pinnedRead || retoolPage || bitbucketCodeSearch;
         var expectedFinalUrl = pinnedResponse ? new URL(requestUrl).href : null;
         var finalUrl = documentRead ? resp.url : expectedFinalUrl || (dashboardRead ? requestUrl : resp.url);
@@ -823,6 +851,9 @@
         } else if (resp.body) {
           resp.body.cancel().catch(function () {});
         }
+        if (ynabRead && dashboardUrl(location.href).href !== dashboardUrl(spec.dashboardPageUrl).href) {
+          return { error: 'dashboard-context-changed', failureKind: 'origin' };
+        }
         var text = payload.text;
         var bodyLimitExceeded = payload.exceeded;
         var protectedAuth = dashboardAuth || ((pinterestRead || retoolPage || bitbucketCodeSearch) && token ? { carriers: [token] } : null)
@@ -855,6 +886,17 @@
           truncated = true;
         }
 
+        if (ynabRead && parsed) {
+          // Do not send unprojected profile fields or vendor error payloads out of the tab.
+          var profileFields = ['id', 'first_name', 'email'];
+          if (!resp.ok || !json || Array.isArray(json) || typeof json !== 'object'
+              || json.error || Array.isArray(json.errors) || json.success === false || profileFields.some(function (key) { return json[key] != null && typeof json[key] !== 'string'; })) {
+            json = null;
+          } else {
+            json = { id: json.id, first_name: json.first_name, email: json.email };
+          }
+        }
+
         // Return ONLY non-secret response data. No cookies, no auth material.
         var result = {
           ok: resp.ok,
@@ -870,7 +912,8 @@
           var link = dashboardRead || pinterestRead || linearWebRead || storageRead
             || dominosRead || pinnedRead || retoolPage || bitbucketCodeSearch ? null : resp.headers.get('link');
           var retryAfter = resp.headers.get('retry-after');
-          if (retryAfter && containsDashboardCarrier(retryAfter, protectedAuth)) { retryAfter = null; }
+          if (retryAfter && (containsDashboardCarrier(retryAfter, protectedAuth)
+              || (ynabRead && !/^\d{1,8}$/.test(retryAfter)))) { retryAfter = null; }
           if ((link && link.length <= 8192) || (retryAfter && retryAfter.length <= 128)) {
             result.headers = {};
             if (link && link.length <= 8192) { result.headers.link = link; }
@@ -6671,6 +6714,7 @@
     var fetchSpec = spec;
     if (spec.dashboardRead) {
       fetchSpec = Object.assign({}, spec, { dashboardPageUrl: tab.url });
+      if (spec.dashboardRead === 'ynab') { fetchSpec.dashboardTabId = tabId; }
     }
     if (spec.htmlDecode || spec.reviewedDecoder || spec.pinterestDecoder || spec.linearDecode
         || spec.circleciPipelineBranch) {
@@ -6877,9 +6921,11 @@
       var starbucksOrchestra = decoder.kind === 'starbucks-orchestra';
       var retool = decoder.kind === 'retool-page';
       var bitbucketSearch = decoder.kind === 'bitbucket-code-search' && spec.bitbucketCodeSearch === true;
+      var coinbaseGraphql = decoder.kind === 'coinbase-graphql';
       var candidates = decoder.kind === 'mastodon-status' ? global.FsbHandlerMastodon
         : retool ? global.FsbHandlerRetool
         : bitbucketSearch ? global.FsbHandlerBitbucket
+        : coinbaseGraphql ? global.FsbHandlerCoinbase
         : decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
         : decoder.kind === 'airtable-json' ? global.FsbHandlerAirtable
         : decoder.kind === 'reddit-json' ? global.FsbHandlerReddit
@@ -6895,8 +6941,11 @@
       var expectedOrigin = retool ? /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)?retool\.com$/.test(spec.origin)
         : candidate && spec.origin === candidate.origin;
       if (!decoderContract || decoderContract.kind !== decoder.kind || candidate.sideEffectClass !== 'read' || !expectedOrigin
-          || spec.method !== (starbucksOrchestra || bitbucketSearch ? 'POST' : 'GET')) {
+          || spec.method !== (starbucksOrchestra || bitbucketSearch || coinbaseGraphql ? 'POST' : 'GET')) {
         return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-response-decoder' });
+      }
+      if (coinbaseGraphql && r.finalUrl !== spec.url) {
+        return contextReadFailure({ status: r.status, redirected: true });
       }
       try {
         var response = { success: true, status: r.status, data: r.json, text: r.text };

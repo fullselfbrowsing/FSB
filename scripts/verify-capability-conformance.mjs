@@ -133,6 +133,10 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const orchestraRead = reviewedException && recipe.responseDecoder === 'starbucks-orchestra'
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'
       && recipe.method === 'POST' && recipe.endpoint === '/apiproxy/v1/orchestra/' + contract.orchestra?.operationId;
+    const coinbaseRead = reviewedException && evidence.path === 'catalog/handlers/coinbase.js'
+      && recipe.responseDecoder === 'coinbase-graphql' && slug.startsWith('coinbase.')
+      && recipe.origin === 'https://www.coinbase.com' && recipe.method === 'POST' && recipe.endpoint === '/graphql/query'
+      && recipe.authStrategy === 'same-origin-cookie' && isDeepStrictEqual(recipe.request?.header, contract.header);
     const bitbucketSearch = reviewedException && recipe.responseDecoder === 'bitbucket-code-search'
       && evidence.path === 'catalog/handlers/bitbucket.js' && slug === 'bitbucket.search_code'
       && recipe.origin === 'https://bitbucket.org' && recipe.endpoint === '/!api/2.0/workspaces/{{workspace}}/codesearch'
@@ -170,7 +174,7 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         || (recipe.responseDecoder === 'bitbucket-code-search' && !bitbucketSearch)
         || (recipe.responseDecoder === 'storefront-get' && !storefrontRead)
         || (recipe.responseDecoder === 'yelp-read' && !yelpRead)
-        || (recipe.method !== 'GET' && !orchestraRead && !bitbucketSearch && !dominosRead)
+        || (recipe.method !== 'GET' && !orchestraRead && !bitbucketSearch && !dominosRead && !coinbaseRead)
         || (pinterestRead
           ? recipe.origin !== 'https://www.pinterest.com' || !recipe.request?.pinterestResource
           : airbnbRead ? !pinnedAirbnbRead : recipe.request?.header?.Accept !== decoderAccept)))) {
@@ -189,11 +193,16 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     }
     const tumblrRead = recipe.dashboardRead === 'tumblr';
     const calendlyRead = recipe.dashboardRead === 'calendly';
+    const ynabRead = recipe.dashboardRead === 'ynab';
     const dashboardEvidence = tumblrRead
       ? reviewedException && recipe.origin === 'https://www.tumblr.com' && recipe.endpoint.startsWith('/api/v2/')
       : calendlyRead ? reviewedException && evidence.path === 'catalog/handlers/calendly.js'
-        && recipe.origin === 'https://calendly.com' && recipe.endpoint.startsWith('/api/') : pinnedSpec;
-    const dashboardAccept = tumblrRead ? 'application/json;format=camelcase' : 'application/json';
+        && recipe.origin === 'https://calendly.com' && recipe.endpoint.startsWith('/api/')
+      : ynabRead ? reviewedException && recipe.origin === 'https://app.ynab.com' && slug === 'ynab.get_current_user'
+        && recipe.endpoint === '/api/v2/user' && Object.keys(recipe.request?.query || {}).length === 0
+      : pinnedSpec;
+    const dashboardAccept = ynabRead ? 'application/json, text/javascript, */*; q=0.01'
+      : tumblrRead ? 'application/json;format=camelcase' : 'application/json';
     if (recipe.dashboardRead !== contract.dashboardRead || (recipe.dashboardRead
       && (!dashboardEvidence || !slug.startsWith(recipe.dashboardRead + '.') || recipe.method !== 'GET'
         || recipe.authStrategy !== 'same-origin-cookie' || (!calendlyRead && !recipe.responseShape)

@@ -42,6 +42,10 @@ const dashboardFixtures = {
     path: '/0123456789abcdef0123456789abcdef/example.test',
     document: { bootstrap: { atok: 'fixture-cloudflare-atok' } }
   },
+  ynab: {
+    path: '/01234567-89ab-cdef-0123-456789abcdef/budget',
+    html: '<meta content="fixture-ynab-session" name="session-token"><script>YNAB_APP_VERSION = "1.2.3"</script>'
+  },
   tumblr: {
     path: '/dashboard',
     scriptId: '___INITIAL_STATE___',
@@ -61,6 +65,7 @@ const linearStorage = {
 };
 
 function dashboardFixtureHtml(dashboard) {
+  if (dashboard.html) return dashboard.html;
   const attributes = dashboard.scriptId ? ' id="' + dashboard.scriptId + '"' : '';
   return dashboard.html ?? '<script' + attributes + '>' + JSON.stringify(dashboard.document) + '</script>';
 }
@@ -82,6 +87,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
   const requests = [];
   const worlds = [];
   const linear = !!recipe.request.linearGraphql;
+  const newRelic = recipe.id.startsWith('newrelic.') && !!recipe.responseShape;
   const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location, document: globalThis.document };
   const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   globalThis.location = { origin, href: tabUrl };
@@ -189,7 +195,8 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     assert.equal(current.mode, mode);
     assert.equal(current.credentials, recipe.authStrategy === 'none' ? 'omit' : 'include');
     assert.equal(new URL(current.url).origin, targetOrigin);
-    if (recipe.request.graphql?.singleElementBatch || recipe.sessionContext === 'amplitude-organization') {
+    const coinbase = recipe.responseDecoder === 'coinbase-graphql';
+    if (coinbase || newRelic || recipe.request.graphql?.singleElementBatch || recipe.sessionContext === 'amplitude-organization') {
       assert.deepEqual(JSON.parse(current.body), JSON.parse(previous.body));
       if (recipe.request.graphql.singleElementBatch) {
         assert.equal(current.headers['graphql-operation'], recipe.request.graphql.operationName);
@@ -228,10 +235,17 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       ? previous.url : targetOrigin + oldUrl.pathname + oldUrl.search;
     assert.deepEqual(current, {
       ...previous, url: expectedUrl, mode,
-      body: linear || (recipe.request.graphql && recipe.responseShape) || recipe.request.orchestra ? current.body : previous.body
+      body: linear || coinbase || (recipe.request.graphql && recipe.responseShape) || recipe.request.orchestra ? current.body : previous.body
     });
 
     const verdict = classifyRecipeBroken(migrated, recipe);
+    if (http.rejectPartialGraphqlData) {
+      assert.equal(legacy.success, true);
+      assert.equal(migrated.code, 'RECIPE_RESPONSE_SHAPE_INVALID');
+      assert.equal(migrated.data, undefined);
+      assert.equal(migrated.text, undefined);
+      return { legacy, migrated, request: current };
+    }
     assert.equal(migrated.success === true && !verdict.code, legacy.success, recipe.id + ' response parity for ' + JSON.stringify(payload)
       + ' (' + (legacy.reason || legacy.code || 'legacy success') + ', ' + (verdict.code || 'recipe success') + ')');
     if (legacy.success) {
@@ -2934,6 +2948,133 @@ test('reviewed New Relic POST is classified as a read and retains request and re
     else globalThis.FsbRecipeIndex = previousIndex;
     globalThis.FsbCapabilityCatalog = previousCatalog;
     globalThis.FsbCapabilityFetch = previousFetch;
+  }
+});
+
+test('New Relic pins scoped NerdGraph reads and preserves raw data and cursors through the packaged router', async () => {
+  const { compileGraphqlReadCandidate, sampleReadArguments } = await compiler;
+  const { newRelicCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const origin = 'https://one.newrelic.com';
+  const previous = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex,
+    FsbConsentPolicyStore: globalThis.FsbConsentPolicyStore,
+    chrome: globalThis.chrome
+  };
+  const cursorContainers = {
+    'newrelic.list_dashboards': data => data.actor.entitySearch.results,
+    'newrelic.search_entities': data => data.actor.entitySearch.results,
+    'newrelic.list_alert_policies': data => data.actor.account.alerts.policiesSearch,
+    'newrelic.list_nrql_conditions': data => data.actor.account.alerts.nrqlConditionsSearch
+  };
+  try {
+    catalog.seedHeadHandlers();
+    const bundle = require('../extension/catalog/recipe-index.generated.js');
+    globalThis.FsbRecipeIndex = bundle;
+    for (const { slug, handler, payloads } of newRelicCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.postRead, true, slug);
+      assert.equal(entry.legacyHandler.handler, handler, slug);
+      assert.deepEqual((await compileGraphqlReadCandidate(slug, handler)).recipe, entry.recipe, slug);
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.method, 'POST', slug);
+      assert.equal(consent.sideEffectClass, 'read', slug);
+
+      for (const args of sampleReadArguments(handler.params)) {
+        for (const payload of payloads) {
+          const { request, migrated } = await replayPair(entry.recipe, handler, args, payload, origin, { invoke });
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(migrated.text, undefined, slug);
+          assert.equal(request.url, origin + '/graphql', slug);
+          assert.equal(request.redirect, 'manual', slug);
+        }
+      }
+
+      const minimalArgs = sampleReadArguments(handler.params)[2];
+      const cursorContainer = cursorContainers[slug];
+      if (cursorContainer) {
+        const firstPage = structuredClone(payloads[0]);
+        cursorContainer(firstPage.data).nextCursor = 'fixture+page/2=';
+        const nextPage = structuredClone(payloads[1]);
+        const args = slug === 'newrelic.list_nrql_conditions' ? { ...minimalArgs, policy_id: '21' }
+          : slug === 'newrelic.search_entities' ? { ...minimalArgs, query: "name LIKE 'fixture' AND domain = 'APM'" }
+          : minimalArgs;
+        const first = await replayPair(entry.recipe, handler, args, firstPage, origin, { invoke });
+        const replyCursor = cursorContainer(first.migrated.data).nextCursor;
+        const firstVariables = JSON.parse(first.request.body).variables;
+        assert.equal(firstVariables.cursor, undefined, slug);
+        const next = await replayPair(entry.recipe, handler, { ...args, cursor: replyCursor }, nextPage, origin, { invoke });
+        assert.equal(cursorContainer(next.migrated.data).nextCursor, null, slug);
+        assert.deepEqual(JSON.parse(next.request.body).variables, { ...firstVariables, cursor: replyCursor }, slug);
+      }
+
+      const denied = { errors: [{ message: 'FORBIDDEN fixture' }] };
+      const failure = await replayPair(entry.recipe, handler, minimalArgs, denied, origin, { invoke });
+      assert.equal(failure.migrated.code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug);
+      assert.equal(failure.migrated.data, undefined, slug);
+      catalog.clearBundledQuarantine(slug);
+      const forbidden = await replayPair(entry.recipe, handler, minimalArgs, denied, origin, { invoke, status: 403 });
+      assert.equal(forbidden.migrated.code, 'RECIPE_FORBIDDEN', slug);
+      assert.equal(forbidden.migrated.data, undefined, slug);
+      catalog.clearBundledQuarantine(slug);
+      await replayPair(entry.recipe, handler, minimalArgs, { ...payloads[0], ...denied }, origin,
+        { invoke, rejectPartialGraphqlData: true });
+      catalog.clearBundledQuarantine(slug);
+    }
+
+    const slug = 'newrelic.get_dashboard';
+    const recipe = catalog.resolve(slug, origin).recipe;
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    const args = { guid: 'fixture-dashboard' };
+    for (const change of [
+      r => { r.request.graphql.query = 'query GetDashboard { actor { user { id } } }'; },
+      r => { r.request.graphql.variables.guid = 'fixture-different-guid'; },
+      r => { r.request.header['newrelic-requesting-services'] = 'fixture'; },
+      r => { r.params.properties.guid.default = 'fixture-other'; },
+      r => { r.endpoint = '/other'; },
+      r => { r.extract = '@'; }
+    ]) {
+      const changed = structuredClone(recipe);
+      change(changed);
+      assert.equal(catalog.isReviewedPostRead(changed), false);
+      assert.equal(interpretRecipe(changed, args, opts).success, false);
+    }
+
+    const tabId = 7;
+    globalThis.chrome = {
+      tabs: { get: async id => {
+        assert.equal(id, tabId);
+        return { id, url: 'https://one.newrelic.com.fixture.example/dashboard' };
+      } },
+      scripting: { executeScript: async () => assert.fail('The denied tab must not execute scripts') }
+    };
+    const changedTab = await invoke(slug, args, { origin, tabId });
+    assert.equal(changedTab.code, 'RECIPE_ORIGIN_MISMATCH');
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}),
+      getConsentForOrigin: (_policies, currentOrigin) => {
+        assert.equal(currentOrigin, origin);
+        return { mode: 'off' };
+      }
+    };
+    assert.equal((await invoke(slug, args, { origin, tabId })).code, 'RECIPE_CONSENT_REQUIRED');
+
+    const migration = structuredClone(bundle.migration);
+    migration.cohorts.find(cohort => cohort.id === 'newrelic-reads').enabled = false;
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    for (const { slug, handler } of newRelicCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1a', slug);
+      assert.equal(entry.handler, handler, slug);
+    }
+    assert.equal(catalog.resolve('newrelic.get_organization', origin).tier, 'T1b');
+  } finally {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
   }
 });
 
@@ -7237,6 +7378,267 @@ test('TikTok profile recipes bind one same-origin document and project only the 
     assert.equal(rollback.handler, legacy);
   } finally {
     for (const [name, value] of Object.entries(globals)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
+test('Coinbase fixed reads preserve the selected session, projections, and rollback', async () => {
+  const { compileGraphqlReadCandidate, sampleReadArguments } = await compiler;
+  const { coinbaseCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke, FsbConsentGate } = require('../extension/utils/capability-router.js');
+  const origin = 'https://www.coinbase.com';
+  const asset = {
+    uuid: 'fixture-asset', name: 'Fixture asset', symbol: 'DEMO', slug: 'fixture-slug',
+    unitPriceScale: '3', imageUrl: 'https://example.test/asset.png', marketCap: '50.12',
+    latestPrice: { price: '1.00', timestamp: 'fixture-time', quoteCurrency: 'USD' },
+    categories: [{ uuid: 'fixture-category', slug: 'fixture-category' }],
+    networks: [{ displayName: 'Fixture network', chainId: 100 }, { contractAddress: null }],
+    extraVendorField: 'excluded'
+  };
+  const viewer = {
+    userProperties: { uuid: 'fixture-user', name: 'Fixture User', email: 'coinbase@example.test',
+      country: { code: 'US' }, extraVendorField: 'excluded' },
+    portfolios: [{ uuid: 'fixture-portfolio', name: 'Fixture Portfolio', type: 'DEFAULT', extraVendorField: 'excluded' }]
+  };
+  const fixtures = {
+    GetAssetBySlug: [{ assetBySlug: asset }, { assetBySlug: {} }],
+    GetAssetBySymbol: [{ assetBySymbol: asset }, { assetBySymbol: {} }],
+    GetAssetByUuid: [{ assetByUuid: asset }, { assetByUuid: {} }],
+    GetAssetCategories: [{ assetByUuid: asset }, { assetByUuid: { categories: [] } }],
+    GetAssetNetworks: [{ assetByUuid: asset }, { assetByUuid: { networks: [] } }],
+    GetAssetPrice: [{ assetByUuid: asset }, { assetByUuid: {} }],
+    GetCurrentUser: [{ viewer }, { viewer: { userProperties: {} } }],
+    ListPortfolios: [{ viewer }, { viewer: { portfolios: [] } }]
+  };
+  const prior = globalThis.FsbRecipeIndex;
+  try {
+    catalog.seedHeadHandlers();
+    const index = require('../extension/catalog/recipe-index.generated.js');
+    globalThis.FsbRecipeIndex = index;
+    for (const { slug, handler, options } of coinbaseCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.postRead, true, slug);
+      assert.equal(entry.legacyHandler.tier, 'T1a', slug);
+      assert.deepEqual((await compileGraphqlReadCandidate(slug, handler, options)).recipe, entry.recipe);
+      const argsList = sampleReadArguments(handler.params, options);
+      const { operationName } = handler.queryContract;
+      for (const args of argsList) {
+        for (const data of fixtures[operationName]) {
+          const { request, migrated } = await replayPair(entry.recipe, handler, args, { data, errors: [] }, origin, { invoke });
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(migrated.text, undefined);
+          assert.doesNotMatch(JSON.stringify(migrated.data), /extraVendorField|excluded/);
+          assert.equal(request.redirect, 'manual');
+          const body = JSON.parse(request.body);
+          assert.equal(body.operationName, operationName);
+          if (handler.params.properties.quote_currency) {
+            assert.equal(body.variables.quoteCurrency, args.quote_currency || 'USD');
+          } else if (operationName === 'GetCurrentUser' || operationName === 'ListPortfolios') {
+            assert.deepEqual(body.variables, {}, 'viewer uses the selected browser session');
+          }
+        }
+      }
+      const args = argsList[0];
+      for (const payload of [
+        { data: fixtures[operationName][0], errors: [{ message: 'fixture error' }] },
+        { data: fixtures[operationName][0], errors: { message: 'fixture malformed error' } },
+        { data: { success: false, extraVendorField: 'excluded' } },
+        { data: {} }
+      ]) {
+        const { legacy, migrated } = await replayPair(entry.recipe, handler, args, payload, origin, { invoke });
+        assert.equal(migrated.code, legacy.code, slug);
+        assert.equal(migrated.reason, legacy.reason, slug);
+        assert.equal(migrated.data, undefined);
+        assert.equal(migrated.text, undefined);
+        catalog.clearBundledQuarantine(slug);
+      }
+    }
+
+    const entry = catalog.resolve('coinbase.list_portfolios', origin);
+    const consent = await FsbConsentGate.evaluate({ origin, slug: entry.recipe.id, method: 'POST', entry });
+    assert.equal(consent.decision, 'allow');
+    assert.equal(consent.sideEffectClass, 'read');
+    const options = { trustedProvenance: 'bundled', tabOrigin: origin };
+    assert.equal(interpretRecipe(entry.recipe, { portfolio_id: 'fixture-other-account' }, options).success, false);
+    assert.equal(interpretRecipe(entry.recipe, {}, { ...options, tabOrigin: 'https://api.coinbase.com' }).success, false);
+    for (const mutate of [
+      recipe => { recipe.request.graphql.query = 'mutation ListPortfolios { fixture }'; },
+      recipe => { recipe.request.graphql.query += '\nquery Other { viewer { id } }'; },
+      recipe => { recipe.request.graphql.variables = { accountId: 'fixture-other-account' }; },
+      recipe => { recipe.request.header['CB-CLIENT'] = 'NotCoinbaseWeb'; },
+      recipe => { recipe.endpoint += '/other'; }
+    ]) {
+      const altered = structuredClone(entry.recipe);
+      mutate(altered);
+      assert.equal(catalog.isReviewedPostRead(altered), false);
+      assert.equal(interpretRecipe(altered, {}, options).success, false);
+    }
+    for (const [status, code] of [
+      [302, 'RECIPE_LOGGED_OUT'], [401, 'RECIPE_LOGGED_OUT'], [403, 'RECIPE_FORBIDDEN'], [429, 'RECIPE_RATE_LIMITED']
+    ]) {
+      const { migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, {}, { data: { viewer } },
+        origin, { invoke, status });
+      assert.equal(migrated.code, code);
+      assert.equal(migrated.data, undefined);
+      catalog.clearBundledQuarantine(entry.recipe.id);
+    }
+    const migration = structuredClone(index.migration);
+    migration.cohorts.find(cohort => cohort.id === 'coinbase-reads').enabled = false;
+    globalThis.FsbRecipeIndex = { ...index, migration };
+    for (const { slug } of coinbaseCohortCases()) assert.equal(catalog.resolve(slug, origin).tier, 'T1a', slug);
+    for (const slug of ['coinbase.compare_asset_prices', 'coinbase.list_price_alerts', 'coinbase.list_watchlists']) {
+      assert.equal(catalog.resolve(slug, origin).tier, 'T1a', slug);
+      assert.equal(index.recipes.some(recipe => recipe.id === slug), false, slug);
+    }
+  } finally {
+    if (prior === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = prior;
+  }
+});
+
+test('YNAB current-user read matches the legacy requests and projection through the packaged router', async () => {
+  const { compileReadCandidate } = await compiler;
+  const { ynabCohortCase } = await cohortGuide;
+  const { slug, handler, options, payloads } = ynabCohortCase();
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const prior = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex,
+    FsbConsentPolicyStore: globalThis.FsbConsentPolicyStore,
+    FsbCapabilityFetch: globalThis.FsbCapabilityFetch
+  };
+  const origin = handler.origin;
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const migration = structuredClone(bundle.migration);
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(slug, origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(entry.legacyHandler.handler, handler);
+    assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe);
+    for (const payload of payloads) {
+      const { migrated, request } = await replayPair(entry.recipe, handler, {}, payload, origin, { invoke });
+      assert.equal(request.headers['x-session-token'], 'fixture-ynab-session');
+      assert.equal(request.headers['x-ynab-device-id'], '00000000-0000-4000-8000-000000000007');
+      assert.equal(request.headers['x-ynab-device-app-version'], '1.2.3');
+      assert.deepEqual(migrated.data.user, {
+        id: payload.id ?? '', first_name: payload.first_name ?? '', email: payload.email ?? ''
+      });
+      assert.doesNotMatch(JSON.stringify(migrated), /fixture-ynab-session|unreturned/);
+    }
+    const { request } = await replayPair(entry.recipe, handler, {}, payloads[0], origin, {
+      bootstrapBody: '<meta name="session-token" content="fixture-ynab-session">', invoke
+    });
+    assert.equal(request.headers['x-ynab-device-app-version'], undefined);
+    for (const payload of [{ error: { detail: 'unreturned' } }, { errors: [] }, { success: false }]) {
+      const { legacy, migrated } = await replayPair(entry.recipe, handler, {}, payload);
+      assert.equal(legacy.success, false);
+      assert.equal(migrated.success, false);
+      assert.equal(migrated.data, undefined);
+    }
+    const httpErrors = [[401, 'RECIPE_LOGGED_OUT'], [403, 'RECIPE_FORBIDDEN'],
+      [429, 'RECIPE_RATE_LIMITED'], [500, 'RECIPE_HTTP_5XX']];
+    for (const [status, code] of httpErrors) {
+      const { legacy, migrated } = await replayPair(entry.recipe, handler, {}, payloads[0], origin, { status, invoke });
+      assert.equal(legacy.success, false);
+      assert.equal(migrated.success, false);
+      assert.equal(migrated.code, code);
+      assert.equal(migrated.status, status);
+      assert.equal(migrated.data, undefined);
+    }
+
+    let networkCalls = 0;
+    globalThis.FsbCapabilityFetch = { executeBoundSpec: async () => { networkCalls++; } };
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}),
+      getConsentForOrigin: () => ({ mode: 'off' })
+    };
+    const denied = await invoke(slug, {}, { origin, tabId: 7 });
+    assert.equal(denied.code, 'RECIPE_CONSENT_REQUIRED');
+    assert.equal(networkCalls, 0);
+
+    migration.cohorts.find(cohort => cohort.id === 'ynab-read').enabled = false;
+    const restored = catalog.resolve(slug, origin);
+    assert.equal(restored.tier, 'T1a');
+    assert.equal(restored.handler, handler);
+  } finally {
+    for (const [name, value] of Object.entries(prior)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
+test('YNAB keeps the session carrier in the selected tab and rejects altered scope', async () => {
+  await compiler;
+  const recipe = require('../catalog/recipes/cohorts/ynab.get_current_user.json');
+  const { spec } = interpretRecipe(recipe, {}, { trustedProvenance: 'bundled', tabOrigin: recipe.origin });
+  const dashboard = dashboardFixtures.ynab;
+  const page = recipe.origin + dashboard.path;
+  const original = { location: globalThis.location, fetch: globalThis.fetch };
+  const cases = [
+    { url: 'https://api.ynab.com/v1/user', calls: 0, failure: 'origin' },
+    { url: recipe.origin + '/api/v1/catalog', method: 'POST', calls: 0, failure: 'origin' },
+    { url: spec.url + '?user=other', calls: 0, failure: 'origin' },
+    { activePage: recipe.origin + '/api/v2/user', calls: 0, failure: 'origin' },
+    { activePage: page + '?select=other', calls: 0, failure: 'origin' },
+    { pinnedPage: recipe.origin + '/different-tab', calls: 0, failure: 'origin' },
+    { bootstrap: '<meta name="session-token" data-content="fixture-ynab-session">', calls: 1, failure: 'auth' },
+    { bootstrap: '<meta name="session-token" content="broken token">', calls: 1, failure: 'auth' },
+    { navigateAt: 1, calls: 1, failure: 'origin' },
+    { navigateAt: 2, calls: 2, failure: 'origin' },
+    { navigateOnRead: true, calls: 2, failure: 'origin' },
+    { redirectAt: 1, calls: 1, redirected: true },
+    { redirectAt: 2, calls: 2, redirected: true },
+    { payload: '{"id":"\\u0066ixture-ynab-session"}', calls: 2, failure: 'network' }
+  ];
+  try {
+    for (const row of cases) {
+      const activePage = row.activePage || page;
+      globalThis.location = { origin: recipe.origin, href: activePage };
+      let calls = 0;
+      globalThis.fetch = async (url, init) => {
+        calls++;
+        assert.equal(url, calls === 1 ? page : spec.url);
+        assert.equal(init.method, 'GET');
+        assert.equal(init.mode, 'same-origin');
+        assert.equal(init.credentials, 'include');
+        assert.equal(init.redirect, 'manual');
+        const otherPlan = recipe.origin + '/abcdef01-2345-6789-abcd-ef0123456789/budget';
+        if (calls === row.navigateAt) globalThis.location.href = otherPlan;
+        if (calls === 2 && row.navigateOnRead) {
+          return {
+            status: 200, ok: true, url,
+            text: async () => {
+              globalThis.location.href = otherPlan;
+              return '{"id":"fixture-user"}';
+            }
+          };
+        }
+        const status = calls === row.redirectAt ? 302 : 200;
+        const body = calls === 1 ? row.bootstrap ?? dashboard.html : row.payload || '{}';
+        const response = new Response(body, { status, headers: {
+          Location: 'https://elsewhere.example/', 'Retry-After': 'fixture-ynab-session'
+        } });
+        Object.defineProperty(response, 'url', { value: url });
+        return response;
+      };
+      const outcome = await capabilityFetchInPage({
+        ...spec, dashboardPageUrl: row.pinnedPage || activePage, dashboardTabId: 7,
+        url: row.url || spec.url, method: row.method || spec.method
+      });
+      assert.equal(calls, row.calls);
+      assert.equal(outcome.failureKind, row.failure);
+      if (row.redirected) assert.equal(outcome.redirected, true);
+      assert.doesNotMatch(JSON.stringify(outcome), /fixture-ynab-session|elsewhere\.example/);
+    }
+  } finally {
+    for (const [name, value] of Object.entries(original)) {
       if (value === undefined) delete globalThis[name];
       else globalThis[name] = value;
     }

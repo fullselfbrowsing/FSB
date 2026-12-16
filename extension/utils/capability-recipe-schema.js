@@ -199,7 +199,7 @@
       },
       method: { enum: ['GET', 'POST'] },
       authStrategy: { enum: ['none', 'same-origin-cookie'] },
-      dashboardRead: { enum: ['stripe', 'cloudflare', 'tumblr', 'calendly'] },
+      dashboardRead: { enum: ['stripe', 'cloudflare', 'tumblr', 'calendly', 'ynab'] },
       sessionContext: { enum: [
         'amplitude-organization', 'posthog-project', 'posthog-organization', 'posthog-account-organization', 'mongodb-project', 'mongodb-organization',
         'lucid-account', 'lucid-user'
@@ -263,6 +263,10 @@
             properties: {
               'Accept': headerValue,
               'Content-Type': { enum: ['application/json', 'application/json; charset=utf-8', 'application/vnd.api+json'] },
+              'CB-CLIENT': { const: 'CoinbaseWeb' },
+              'cb-version': { const: '2021-01-11' },
+              'X-CB-Platform': { const: 'web' },
+              'X-CB-Project-Name': { const: 'consumer' },
               'newrelic-requesting-services': { const: 'platform|nr1-ui' },
               'x-spiferack': { const: '1' },
               'x-client-identifier': { const: 'web' },
@@ -285,7 +289,8 @@
               operationName: parameterName,
               query: { type: 'string', minLength: 1, maxLength: 16384 },
               singleElementBatch: { const: true },
-              variables: payloadObject
+              variables: payloadObject,
+              omitEmptyVariables: { type: 'array', items: parameterName, minItems: 1, maxItems: 16, uniqueItems: true }
             }
           },
           linearGraphql: {
@@ -303,7 +308,7 @@
       },
       extract: projection,
       responseDecoder: { enum: [
-        'airbnb-persisted', 'airtable-json', 'bitbucket-code-search', 'datadog-web', 'dominos-graphql', 'facebook-marketplace-html',
+        'airbnb-persisted', 'airtable-json', 'bitbucket-code-search', 'coinbase-graphql', 'datadog-web', 'dominos-graphql', 'facebook-marketplace-html',
         'hackernews-html', 'lucid-role', 'mastodon-status', 'mongodb-current-user', 'pandaexpress-olo', 'pinterest-resource', 'reddit-json',
         'redfin-stingray', 'retool-page', 'reviewed-document', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra', 'steam-store',
         'storefront-get', 'tiktok-profile-html', 'webflow-dashboard', 'yelp-read'

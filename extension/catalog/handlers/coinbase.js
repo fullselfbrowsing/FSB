@@ -12,7 +12,16 @@
 
   var ORIGIN = 'https://www.coinbase.com';
   var SERVICE = 'coinbase.com';
-  var GRAPHQL_URL = ORIGIN + '/graphql/query';
+  var GRAPHQL_ENDPOINT = '/graphql/query';
+  var GRAPHQL_URL = ORIGIN + GRAPHQL_ENDPOINT;
+  var GRAPHQL_HEADERS = Object.freeze({
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+    'CB-CLIENT': 'CoinbaseWeb',
+    'cb-version': '2021-01-11',
+    'X-CB-Platform': 'web',
+    'X-CB-Project-Name': 'consumer'
+  });
   var INT_LIMIT = 9007199254740991;
 
   var EMPTY_PARAMS = schema({}, []);
@@ -129,14 +138,7 @@
     return {
       url: GRAPHQL_URL,
       method: 'POST',
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'CB-CLIENT': 'CoinbaseWeb',
-        'cb-version': '2021-01-11',
-        'X-CB-Platform': 'web',
-        'X-CB-Project-Name': 'consumer'
-      },
+      headers: Object.assign({}, GRAPHQL_HEADERS),
       body: JSON.stringify({
         query: query,
         variables: variables || {},
@@ -149,7 +151,7 @@
     };
   }
 
-  function dataFromResult(result, slug) {
+  function decodeGraphql(result, slug, mapper) {
     if (!result || result.success !== true) { return result; }
     var status = Number(result.status || 0);
     if (result.redirected || status === 401 || status === 403 || status >= 400) {
@@ -159,32 +161,14 @@
     if (!isObject(envelope) && typeof result.text === 'string') {
       try { envelope = JSON.parse(result.text); } catch (e) { envelope = null; }
     }
-    if (!isObject(envelope) || (Array.isArray(envelope.errors) && envelope.errors.length)) {
+    if (!isObject(envelope) || (envelope.errors != null && (!Array.isArray(envelope.errors) || envelope.errors.length))) {
       return fallback(slug, 'coinbase-graphql-error');
     }
-    if (!isObject(envelope.data)) {
+    if (!isObject(envelope.data) || envelope.data.success === false) {
       return fallback(slug, 'coinbase-graphql-data-missing');
     }
-    return envelope.data;
-  }
-
-  function withData(result, data) {
-    return {
-      success: true,
-      status: result && result.status,
-      data: data
-    };
-  }
-
-  async function callGraphql(slug, operationName, query, variables, mapper, ctx) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'coinbase-execute-bound-spec-unavailable');
-    }
-    var result = await ctx.executeBoundSpec(querySpec(operationName, query, variables), ctx.tabId);
-    var data = dataFromResult(result, slug);
-    if (!data || data.success === false) { return data; }
     try {
-      return withData(result, mapper(data));
+      return { success: true, status: result.status, data: mapper(envelope.data) };
     } catch (e) {
       return fallback(slug, 'coinbase-graphql-map-failed');
     }
@@ -249,8 +233,8 @@
   function mapAssetNetwork(n) {
     return {
       display_name: str(n && n.displayName),
-      chain_id: n && n.chainId !== undefined ? n.chainId : null,
-      contract_address: n && n.contractAddress !== undefined ? n.contractAddress : null
+      chain_id: n && Number.isFinite(n.chainId) ? n.chainId : null,
+      contract_address: n && typeof n.contractAddress === 'string' ? n.contractAddress : null
     };
   }
 
@@ -302,19 +286,52 @@
     return 'query CompareAssetPrices($quoteCurrency: String!, ' + varDefs + ') {\n  ' + fields + '\n}';
   }
 
-  function readHandler(slug, params, operationName, queryForArgs, variablesForArgs, mapper) {
-    return {
+  function readHandler(slug, params, operationName, queryForArgs, variablesForArgs, mapper, reviewed) {
+    var handler = {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
       params: params,
       async handle(args, ctx) {
+        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
+          return fallback(slug, 'coinbase-execute-bound-spec-unavailable');
+        }
         var a = args || {};
         var query = typeof queryForArgs === 'function' ? queryForArgs(a) : queryForArgs;
         var variables = typeof variablesForArgs === 'function' ? variablesForArgs(a) : {};
-        return callGraphql(slug, operationName, query, variables, mapper, ctx);
+        var result = await ctx.executeBoundSpec(querySpec(operationName, query, variables), ctx.tabId);
+        return decodeGraphql(result, slug, mapper);
       }
     };
+    if (reviewed) {
+      var names = Object.keys(params.properties);
+      var templateArgs = Object.fromEntries(names.map(function(name) { return [name, '{{' + name + '}}']; }));
+      var templates = variablesForArgs(templateArgs);
+      handler.queryContract = Object.freeze({ query: queryForArgs, operationName: operationName });
+      handler.responseContract = Object.freeze({
+        kind: 'coinbase-graphql',
+        endpoint: GRAPHQL_ENDPOINT,
+        matches(recipe) {
+          var request = recipe.request;
+          var graphql = request && request.graphql;
+          return recipe.schemaVersion === 3 && recipe.id === slug && recipe.origin === ORIGIN
+            && recipe.endpoint === GRAPHQL_ENDPOINT && recipe.method === 'POST' && recipe.authStrategy === 'same-origin-cookie'
+            && recipe.responseDecoder === 'coinbase-graphql' && !recipe.tenantFamily && !recipe.sessionContext
+            && !recipe.pageRead && !recipe.dashboardRead && !recipe.extract && !recipe.responseShape && !recipe.pagination
+            && request && Object.keys(request).length === 2 && graphql && Object.keys(graphql).length === 3
+            && graphql.operationName === operationName && graphql.query === queryForArgs
+            && matchesFields(request.header, GRAPHQL_HEADERS) && matchesFields(graphql.variables, templates);
+        },
+        decode(result) { return decodeGraphql(result, slug, mapper); }
+      });
+    }
+    return handler;
+  }
+
+  function matchesFields(actual, expected) {
+    var keys = Object.keys(expected);
+    return isObject(actual) && Object.keys(actual).length === keys.length
+      && keys.every(function(key) { return hasOwn(actual, key) && actual[key] === expected[key]; });
   }
 
   function guarded(slug, sideEffectClass, params, reason) {
@@ -413,11 +430,11 @@
     'coinbase.get_asset_by_slug': readHandler('coinbase.get_asset_by_slug', SLUG_PARAMS, 'GetAssetBySlug',
       GET_ASSET_BY_SLUG_QUERY,
       function(args) { return { slug: args.slug, quoteCurrency: quoteCurrency(args) }; },
-      function(data) { return assetDetailData(data, 'assetBySlug'); }),
+      function(data) { return assetDetailData(data, 'assetBySlug'); }, true),
     'coinbase.get_asset_by_symbol': readHandler('coinbase.get_asset_by_symbol', SYMBOL_PARAMS, 'GetAssetBySymbol',
       GET_ASSET_BY_SYMBOL_QUERY,
       function(args) { return { symbol: args.symbol, quoteCurrency: quoteCurrency(args) }; },
-      function(data) { return assetDetailData(data, 'assetBySymbol'); }),
+      function(data) { return assetDetailData(data, 'assetBySymbol'); }, true),
     'coinbase.get_asset_by_uuid': readHandler('coinbase.get_asset_by_uuid', UUID_PARAMS, 'GetAssetByUuid',
       GET_ASSET_BY_UUID_QUERY,
       function(args) { return { uuid: args.uuid, quoteCurrency: quoteCurrency(args) }; },
@@ -429,11 +446,11 @@
           categories: list(a.categories).map(mapAssetCategory),
           networks: list(a.networks).map(mapAssetNetwork)
         };
-      }),
+      }, true),
     'coinbase.get_asset_categories': readHandler('coinbase.get_asset_categories', ASSET_UUID_ONLY_PARAMS, 'GetAssetCategories',
       GET_CATEGORIES_QUERY,
       function(args) { return { uuid: args.uuid }; },
-      function(data) { return { categories: list(requireObject(data.assetByUuid).categories).map(mapAssetCategory) }; }),
+      function(data) { return { categories: list(requireObject(data.assetByUuid).categories).map(mapAssetCategory) }; }, true),
     'coinbase.get_asset_networks': readHandler('coinbase.get_asset_networks', ASSET_UUID_ONLY_PARAMS, 'GetAssetNetworks',
       GET_NETWORKS_QUERY,
       function(args) { return { uuid: args.uuid }; },
@@ -444,22 +461,22 @@
           asset_symbol: str(a.symbol),
           networks: list(a.networks).map(mapAssetNetwork)
         };
-      }),
+      }, true),
     'coinbase.get_asset_price': readHandler('coinbase.get_asset_price', UUID_PARAMS, 'GetAssetPrice',
       GET_PRICE_QUERY,
       function(args) { return { uuid: args.uuid, quoteCurrency: quoteCurrency(args) }; },
       function(data) {
         var a = requireObject(data.assetByUuid);
         return { name: str(a.name), symbol: str(a.symbol), latest_price: mapLatestPrice(a.latestPrice) };
-      }),
+      }, true),
     'coinbase.get_current_user': readHandler('coinbase.get_current_user', EMPTY_PARAMS, 'GetCurrentUser',
       GET_CURRENT_USER_QUERY,
       function() { return {}; },
-      function(data) { return { user: mapUserProperties(requireObject(requireObject(data.viewer).userProperties)) }; }),
+      function(data) { return { user: mapUserProperties(requireObject(requireObject(data.viewer).userProperties)) }; }, true),
     'coinbase.list_portfolios': readHandler('coinbase.list_portfolios', EMPTY_PARAMS, 'ListPortfolios',
       LIST_PORTFOLIOS_QUERY,
       function() { return {}; },
-      function(data) { return { portfolios: list(requireObject(data.viewer).portfolios).map(mapPortfolio) }; }),
+      function(data) { return { portfolios: list(requireObject(data.viewer).portfolios).map(mapPortfolio) }; }, true),
     'coinbase.list_price_alerts': readHandler('coinbase.list_price_alerts', LIST_ALERTS_PARAMS, 'ListPriceAlerts',
       LIST_PRICE_ALERTS_QUERY,
       function(args) { return { first: Number.isFinite(Number(args.limit)) ? Math.max(1, Math.min(100, Number(args.limit))) : 50 }; },

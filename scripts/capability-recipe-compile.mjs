@@ -40,11 +40,26 @@ const storageReadTransports = {
   }
 };
 const graphqlTransports = new Map([
+  ['coinbase', {
+    origin: 'https://www.coinbase.com', endpoint: '/graphql/query', namedPayload: true,
+    legacyExtract: '@', responseDecoder: 'coinbase-graphql',
+    header: {
+      Accept: 'application/json', 'Content-Type': 'application/json', 'CB-CLIENT': 'CoinbaseWeb',
+      'cb-version': '2021-01-11', 'X-CB-Platform': 'web', 'X-CB-Project-Name': 'consumer'
+    }
+  }],
   ['amplitude', { origin: 'https://app.amplitude.com', endpoint: '/t/graphql/org/{{context_id}}', scopedOrg: true }],
   ['leetcode', { origin: 'https://leetcode.com', endpoint: '/graphql/', csrf: 'leetcode-cookie' }],
   ['meticulous', { origin: 'https://app.meticulous.ai', endpoint: '/api/graphql' }],
   ['medium', { origin: 'https://medium.com', endpoint: '/_/graphql', singleElementBatch: true }],
-  ['dominos', { origin: 'https://www.dominos.com', endpoint: '/api/web-bff/graphql', dominosRead: true }]
+  ['dominos', { origin: 'https://www.dominos.com', endpoint: '/api/web-bff/graphql', dominosRead: true }],
+  ['newrelic', {
+    origin: 'https://one.newrelic.com', endpoint: '/graphql', namedPayload: true,
+    header: {
+      Accept: 'application/json', 'Content-Type': 'application/json; charset=utf-8',
+      'newrelic-requesting-services': 'platform|nr1-ui', 'X-Requested-With': 'XMLHttpRequest'
+    }
+  }]
 ]);
 const credentialKey = /(?:token|authorization|cookie|session|secret|password|(?:api|access|private)[_-]?key|signature)/i;
 const cursorKeys = new Set(['nextpagetoken', 'pagetoken', 'page-token', 'cursor', 'next_cursor']);
@@ -98,6 +113,21 @@ const dashboardFixtures = new Map([
     accept: 'text/html',
     document: { bootstrap: { atok: 'fixture-cloudflare-atok' } },
     headers: { Accept: 'application/json', 'x-atok': 'fixture-cloudflare-atok' }
+  }],
+  ['ynab', {
+    origin: 'https://app.ynab.com',
+    page: '/01234567-89ab-cdef-0123-456789abcdef/budget',
+    endpoint: '/api/v2/user',
+    accept: 'text/html,application/xhtml+xml,application/json',
+    html: '<meta name="session-token" content="fixture-ynab-session"><script>YNAB_APP_VERSION = "1.2.3"</script>',
+    headers: {
+      Accept: 'application/json, text/javascript, */*; q=0.01',
+      'X-Session-Token': 'fixture-ynab-session',
+      'X-YNAB-Device-Id': '00000000-0000-4000-8000-000000000001',
+      'X-YNAB-Device-OS': 'web',
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-YNAB-Device-App-Version': '1.2.3'
+    }
   }],
   ['tumblr', {
     origin: 'https://www.tumblr.com',
@@ -223,7 +253,7 @@ async function probeRequest(handler, args, origin, sessionContext, { contextUrl,
       requests.push(spec);
       if (dashboard && requests.length === 1) {
         const attributes = dashboard.scriptId ? ' id="' + dashboard.scriptId + '"' : '';
-        return { success: true, status: 200, text: dashboard.bootstrapHtml ?? '<script' + attributes + '>' + JSON.stringify(dashboard.document) + '</script>' };
+        return { success: true, status: 200, text: dashboard.bootstrapHtml ?? dashboard.html ?? '<script' + attributes + '>' + JSON.stringify(dashboard.document) + '</script>' };
       }
       if (atlasContextFixtures.has(sessionContext) && requests.length === 1) {
         return { success: true, status: 200, text: atlasContextFixture };
@@ -254,6 +284,7 @@ async function probeRequest(handler, args, origin, sessionContext, { contextUrl,
         || bootstrap.method !== 'GET' || bootstrap.authStrategy !== 'same-origin-cookie' || bootstrap.body != null
         || bootstrap.followRedirects || bootstrap.csrfSource || bootstrap.authSource || bootstrap._authNeed
         || !isDeepStrictEqual(bootstrap.headers, { Accept: dashboard.accept })
+        || (dashboard.endpoint && api?.url !== origin + dashboard.endpoint)
         || !isDeepStrictEqual(api.headers, dashboard.headers)) {
       reject('dashboard-request-parity');
     }
@@ -421,7 +452,8 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       reject('unsupported-lucid-contract');
     }
     const dashboard = dashboardFixtures.get(dashboardRead);
-    if (dashboardRead && (sessionContext || !dashboard || dashboard.origin !== origin || !slug.startsWith(dashboardRead + '.'))) {
+    if (dashboardRead && (sessionContext || !dashboard || dashboard.origin !== origin || !slug.startsWith(dashboardRead + '.')
+        || (dashboardRead === 'ynab' && slug !== 'ynab.get_current_user'))) {
       reject('unsupported-dashboard-read');
     }
     const storage = storageRead && Object.hasOwn(storageReadTransports, storageRead) && storageReadTransports[storageRead];
@@ -653,13 +685,14 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
   try {
     const transport = graphqlTransports.get(slug.split('.')[0]);
     if (!transport) reject('unsupported-graphql-transport');
-    const { origin, endpoint, csrf, singleElementBatch, scopedOrg, dominosRead } = transport;
-    const contract = handler.queryContract;
+    const { origin, endpoint, csrf, singleElementBatch, scopedOrg, dominosRead, namedPayload, responseDecoder, legacyExtract } = transport;
+    const contract = handler.queryContract || handler.responseContract;
     const csrfSource = csrfSources[csrf];
-    const header = { Accept: 'application/json', 'Content-Type': 'application/json' };
+    const header = transport.header || { Accept: 'application/json', 'Content-Type': 'application/json' };
     const operationName = /^query\s+([A-Za-z_][A-Za-z0-9_]*)\b/.exec(contract?.query)?.[1];
     if (handler.sideEffectClass !== 'read' || handler.origin !== origin
-        || !operationName || (dominosRead ? contract.operationName !== operationName : !/^[A-Za-z_][A-Za-z0-9_]*$/.test(contract.responseKey))
+        || !operationName || (dominosRead && contract.operationName !== operationName) || (!responseDecoder && !contract.responseShape
+          && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(contract.responseKey))
         || singleElementBatch && !['object', 'id'].includes(contract.responseKind)) {
       reject('unsupported-graphql-contract');
     }
@@ -669,6 +702,7 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
     const requestHeaders = scopedOrg ? { ...header, 'X-Org': amplitudeOrganization }
       : singleElementBatch ? { ...header, 'graphql-operation': operationName }
         : dominosRead ? { ...header, 'x-dpz-api': operationName } : header;
+    const normalizeHeaders = headers => Object.fromEntries(Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]));
     const params = structuredClone(handler.params);
     params.additionalProperties = false;
     for (const [key, value] of Object.entries(scopedOrg ? options.defaults || {} : {})) {
@@ -680,13 +714,14 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
       const body = JSON.parse(spec.body);
       const payload = singleElementBatch ? body[0] : body;
       const expected = { query: contract.query, variables: payload.variables };
-      const expectedBody = scopedOrg || dominosRead ? { ...expected, operationName }
-        : singleElementBatch ? [{ ...expected, operationName }] : expected;
+      const expectedBody = singleElementBatch ? [{ ...expected, operationName }]
+        : scopedOrg || dominosRead || namedPayload ? { ...expected, operationName } : expected;
       if (spec.url !== requestUrl || spec.origin !== origin || spec.method !== 'POST'
-          || spec.authStrategy !== 'same-origin-cookie' || spec.extract !== (singleElementBatch || dominosRead ? '@' : 'data')
+          || spec.authStrategy !== 'same-origin-cookie' || spec.extract !== (legacyExtract || ((singleElementBatch || dominosRead) ? '@' : 'data'))
           || spec.followRedirects || spec.authSource || spec._authNeed || Object.keys(spec.query || {}).length
           || spec.credentials && spec.credentials !== 'include'
-          || !isDeepStrictEqual(spec.csrfSource, csrfSource) || !isDeepStrictEqual(spec.headers, requestHeaders)
+          || !isDeepStrictEqual(spec.csrfSource, csrfSource)
+          || !isDeepStrictEqual(normalizeHeaders(spec.headers), normalizeHeaders(requestHeaders))
           || !isDeepStrictEqual(body, expectedBody)) {
         reject('unsupported-graphql-transport');
       }
@@ -710,10 +745,11 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
       schemaVersion: 3, id: slug, origin, endpoint, method: 'POST', authStrategy: 'same-origin-cookie', params,
       ...(scopedOrg ? { sessionContext } : {}),
       request: { header, ...(csrf ? { csrf } : {}), ...(scopedOrg ? { query: { q: operationName } } : {}), graphql: {
-        operationName, query: contract.query, variables, ...(singleElementBatch ? { singleElementBatch: true } : {})
+        operationName, query: contract.query, variables, ...(singleElementBatch ? { singleElementBatch: true } : {}),
+        ...(contract.omitEmptyVariables ? { omitEmptyVariables: contract.omitEmptyVariables } : {})
       } },
-      ...(dominosRead ? { responseDecoder: 'dominos-graphql' } : {
-        extract: 'data', responseShape: 'data | (' + dataShape + responseGuard + ')'
+      ...(dominosRead || responseDecoder ? { responseDecoder: dominosRead ? 'dominos-graphql' : responseDecoder } : {
+        extract: 'data', responseShape: contract.responseShape || 'data | (' + dataShape + responseGuard + ')'
       })
     };
     if (singleElementBatch) {

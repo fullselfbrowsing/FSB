@@ -121,6 +121,11 @@
     if (request && request.orchestra) {
       return !!(global.FsbStarbucksOrchestra && global.FsbStarbucksOrchestra.matches(recipe));
     }
+    if (recipe.responseDecoder === 'coinbase-graphql') {
+      var coinbase = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) && REGISTRY[recipe.id].handler;
+      return !!coinbase && coinbase.sideEffectClass === 'read' && !!coinbase.responseContract
+        && coinbase.responseContract.matches(recipe);
+    }
     if (request && request.linearGraphql) {
       var linear = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) && REGISTRY[recipe.id].handler;
       return !!linear && linear.sideEffectClass === 'read' && !!linear.linearQueryContract
@@ -143,6 +148,11 @@
         && recipe.extract === 'data' && typeof recipe.responseShape === 'string' && recipe.responseShape.length > 0;
     }
     if (request.query) { return false; }
+    if (recipe.id.startsWith('newrelic.') && recipe.id !== 'newrelic.get_organization') {
+      var newRelic = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) && REGISTRY[recipe.id].handler;
+      return !!newRelic && newRelic.sideEffectClass === 'read' && !!newRelic.queryContract
+        && newRelic.queryContract.matches(recipe);
+    }
     var leetCode = recipe.origin === 'https://leetcode.com' && recipe.id.startsWith('leetcode.')
       && recipe.endpoint === '/graphql/' && request.csrf === 'leetcode-cookie';
     var meticulous = recipe.origin === 'https://app.meticulous.ai' && recipe.id.startsWith('meticulous.')

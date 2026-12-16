@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 3,
+  "id": "newrelic.list_alert_policies",
+  "origin": "https://one.newrelic.com",
+  "endpoint": "/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "account_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Account ID"
+      },
+      "cursor": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Pagination cursor from a previous response"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "account_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json; charset=utf-8",
+      "newrelic-requesting-services": "platform|nr1-ui",
+      "X-Requested-With": "XMLHttpRequest"
+    },
+    "graphql": {
+      "operationName": "ListPolicies",
+      "query": "query ListPolicies($accountId: Int!, $cursor: String) { actor { account(id: $accountId) { alerts { policiesSearch(cursor: $cursor) { policies { id name incidentPreference } totalCount nextCursor } } } } }",
+      "variables": {
+        "accountId": "{{account_id}}",
+        "cursor": "{{cursor?}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "type(data) == 'object' && type(data.errors) == 'null' && type(data.error) == 'null' && type(data.message) == 'null' && (type(errors) == 'null' || (type(errors) == 'array' && length(errors) == `0`)) && type(data.actor.account.alerts.policiesSearch.policies) == 'array'"
+}

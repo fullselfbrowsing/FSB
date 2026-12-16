@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 3,
+  "id": "coinbase.get_asset_by_symbol",
+  "origin": "https://www.coinbase.com",
+  "endpoint": "/graphql/query",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "symbol": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Asset ticker symbol"
+      },
+      "quote_currency": {
+        "type": "string",
+        "description": "Quote currency for price, default USD",
+        "default": "USD"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "symbol"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "CB-CLIENT": "CoinbaseWeb",
+      "cb-version": "2021-01-11",
+      "X-CB-Platform": "web",
+      "X-CB-Project-Name": "consumer"
+    },
+    "graphql": {
+      "operationName": "GetAssetBySymbol",
+      "query": "query GetAssetBySymbol($symbol: String!, $quoteCurrency: TickerSymbol!) {\n  assetBySymbol(symbol: $symbol) {\n    uuid name symbol slug description color imageUrl\n    circulatingSupply maxSupply marketCap volume24h allTimeHigh unitPriceScale\n    latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency }\n  }\n}",
+      "variables": {
+        "symbol": "{{symbol}}",
+        "quoteCurrency": "{{quote_currency}}"
+      }
+    }
+  },
+  "responseDecoder": "coinbase-graphql",
+  "emptyAsMissing": [
+    "quote_currency"
+  ]
+}

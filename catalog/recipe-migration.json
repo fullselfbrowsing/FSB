@@ -1293,6 +1293,43 @@
       "operations": [
         "tiktok.get_user_profile"
       ]
+    },
+    {
+      "id": "coinbase-reads",
+      "enabled": true,
+      "operations": [
+        "coinbase.get_asset_by_slug",
+        "coinbase.get_asset_by_symbol",
+        "coinbase.get_asset_by_uuid",
+        "coinbase.get_asset_categories",
+        "coinbase.get_asset_networks",
+        "coinbase.get_asset_price",
+        "coinbase.get_current_user",
+        "coinbase.list_portfolios"
+      ]
+    },
+    {
+      "id": "newrelic-reads",
+      "enabled": true,
+      "operations": [
+        "newrelic.get_current_user",
+        "newrelic.get_dashboard",
+        "newrelic.get_entity",
+        "newrelic.list_accounts",
+        "newrelic.list_alert_policies",
+        "newrelic.list_dashboards",
+        "newrelic.list_entity_tags",
+        "newrelic.list_event_types",
+        "newrelic.list_nrql_conditions",
+        "newrelic.search_entities"
+      ]
+    },
+    {
+      "id": "ynab-read",
+      "enabled": true,
+      "operations": [
+        "ynab.get_current_user"
+      ]
     }
   ]
 }

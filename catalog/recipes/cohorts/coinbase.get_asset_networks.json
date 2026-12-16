@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 3,
+  "id": "coinbase.get_asset_networks",
+  "origin": "https://www.coinbase.com",
+  "endpoint": "/graphql/query",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "uuid": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Coinbase asset UUID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "uuid"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "CB-CLIENT": "CoinbaseWeb",
+      "cb-version": "2021-01-11",
+      "X-CB-Platform": "web",
+      "X-CB-Project-Name": "consumer"
+    },
+    "graphql": {
+      "operationName": "GetAssetNetworks",
+      "query": "query GetAssetNetworks($uuid: Uuid!) {\n  assetByUuid(uuid: $uuid) { name symbol networks { displayName chainId contractAddress } }\n}",
+      "variables": {
+        "uuid": "{{uuid}}"
+      }
+    }
+  },
+  "responseDecoder": "coinbase-graphql"
+}
