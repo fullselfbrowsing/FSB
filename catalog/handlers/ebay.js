@@ -179,7 +179,7 @@
 
   function sellerId(value) {
     var out = str(value).trim();
-    return /^[A-Za-z0-9._-]{1,128}$/.test(out) ? out : '';
+    return out !== '.' && out !== '..' && /^[A-Za-z0-9._-]{1,128}$/.test(out) ? out : '';
   }
 
   function regexText(source, patterns) {
@@ -490,26 +490,51 @@
     return out;
   }
 
-  var handlers = {
-    'ebay.get_current_user': makeHandler('ebay.get_current_user', EMPTY_PARAMS, 'read',
-      async function (_args, ctx) {
-        var res = await execute('ebay.get_current_user', htmlSpec('/'), ctx, 'html');
-        if (res.error) { return res.error; }
-        var user = parseGhpre(res.text);
-        if (!user) { return fallback('ebay.get_current_user', 'ebay-auth-shape-missing'); }
-        return { success: true, data: { user: user } };
+  function makeStorefrontRead(slug, params, contract, project, invalidReason) {
+    var kind = contract.headers.Accept === 'text/html' ? 'html' : 'json';
+    contract.decode = function (result, args) {
+      var payload = kind === 'html' ? resultText(result, slug) : resultJson(result, slug);
+      return payload.error || project(payload, args);
+    };
+    var handler = makeHandler(slug, params, 'read', async function (args, ctx) {
+      var spec = contract.bind(args);
+      if (!spec) { return fallback(slug, invalidReason); }
+      if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
+        return fallback(slug, 'ebay-execute-bound-spec-unavailable');
       }
-    ),
+      return contract.decode(await ctx.executeBoundSpec(spec, ctx.tabId), args);
+    });
+    handler.storefrontRead = contract;
+    return handler;
+  }
 
-    'ebay.get_deals': makeHandler('ebay.get_deals', EMPTY_PARAMS, 'read',
-      async function (_args, ctx) {
-        var res = await execute('ebay.get_deals', htmlSpec('/deals'), ctx, 'html');
-        if (res.error) { return res.error; }
-        var deals = parseDeals(res.text);
-        if (!deals.length) { return fallback('ebay.get_deals', 'ebay-deals-shape-mismatch'); }
-        return { success: true, data: { deals: deals } };
-      }
-    ),
+  var SEARCH_ENDPOINT = '/sch/i.html';
+  var SELLER_ENDPOINT = '/usr/{{seller_id}}';
+  var SUGGESTIONS_ENDPOINT = '/sch/ajax/autocomplete';
+  var WATCHLIST_ENDPOINT = '/mye/myebay/Watchlist';
+  var DEALS_ENDPOINT = '/deals';
+  var DOCUMENT_BYTES = 2 * 1024 * 1024;
+  var HTML_HEADERS = htmlSpec('/').headers;
+  var JSON_HEADERS = jsonSpec('/').headers;
+
+  var handlers = {
+    'ebay.get_current_user': makeStorefrontRead('ebay.get_current_user', EMPTY_PARAMS, {
+      endpoint: '/', query: {}, headers: HTML_HEADERS, maxBytes: DOCUMENT_BYTES,
+      bind: function () { return htmlSpec('/'); }
+    }, function (payload) {
+      var user = parseGhpre(payload.text);
+      return user ? { success: true, data: { user: user } }
+        : fallback('ebay.get_current_user', 'ebay-auth-shape-missing');
+    }),
+
+    'ebay.get_deals': makeStorefrontRead('ebay.get_deals', EMPTY_PARAMS, {
+      endpoint: DEALS_ENDPOINT, query: {}, headers: HTML_HEADERS, maxBytes: DOCUMENT_BYTES,
+      bind: function () { return htmlSpec(DEALS_ENDPOINT); }
+    }, function (payload) {
+      var deals = parseDeals(payload.text);
+      return deals.length ? { success: true, data: { deals: deals } }
+        : fallback('ebay.get_deals', 'ebay-deals-shape-mismatch');
+    }),
 
     'ebay.get_item': makeHandler('ebay.get_item', ITEM_PARAMS, 'read',
       async function (args, ctx) {
@@ -523,71 +548,77 @@
       }
     ),
 
-    'ebay.get_seller_profile': makeHandler('ebay.get_seller_profile', SELLER_PARAMS, 'read',
-      async function (args, ctx) {
+    'ebay.get_seller_profile': makeStorefrontRead('ebay.get_seller_profile', SELLER_PARAMS, {
+      endpoint: SELLER_ENDPOINT, query: {}, headers: HTML_HEADERS, maxBytes: DOCUMENT_BYTES,
+      bind: function (args) {
         var id = sellerId(args && args.seller_id);
-        if (!id) { return fallback('ebay.get_seller_profile', 'ebay-invalid-seller-id'); }
-        var res = await execute('ebay.get_seller_profile', htmlSpec('/usr/' + encodeURIComponent(id)), ctx, 'html');
-        if (res.error) { return res.error; }
-        var seller = parseSeller(res.text, id);
-        if (!seller.positive_feedback_pct && !seller.items_sold && !seller.followers && !seller.store_name) {
-          return fallback('ebay.get_seller_profile', 'ebay-seller-shape-mismatch');
-        }
-        return { success: true, data: seller };
+        return id ? htmlSpec(SELLER_ENDPOINT.replace('{{seller_id}}', encodeURIComponent(id))) : null;
       }
-    ),
-
-    'ebay.get_watchlist': makeHandler('ebay.get_watchlist', EMPTY_PARAMS, 'read',
-      async function (_args, ctx) {
-        var res = await execute('ebay.get_watchlist', htmlSpec('/mye/myebay/Watchlist'), ctx, 'html');
-        if (res.error) { return res.error; }
-        if (res.text.indexOf('Watchlist') === -1 && res.text.indexOf('/itm/') === -1) {
-          return fallback('ebay.get_watchlist', 'ebay-watchlist-shape-mismatch');
-        }
-        return { success: true, data: { items: parseWatchlist(res.text) } };
+    }, function (payload, args) {
+      var seller = parseSeller(payload.text, sellerId(args && args.seller_id));
+      if (!seller.positive_feedback_pct && !seller.items_sold && !seller.followers && !seller.store_name) {
+        return fallback('ebay.get_seller_profile', 'ebay-seller-shape-mismatch');
       }
-    ),
+      return { success: true, data: seller };
+    }, 'ebay-invalid-seller-id'),
 
-    'ebay.search_items': makeHandler('ebay.search_items', SEARCH_PARAMS, 'read',
-      async function (args, ctx) {
+    'ebay.get_watchlist': makeStorefrontRead('ebay.get_watchlist', EMPTY_PARAMS, {
+      endpoint: WATCHLIST_ENDPOINT, query: {}, headers: HTML_HEADERS, maxBytes: DOCUMENT_BYTES,
+      bind: function () { return htmlSpec(WATCHLIST_ENDPOINT); }
+    }, function (payload) {
+      if (payload.text.indexOf('Watchlist') === -1 && payload.text.indexOf('/itm/') === -1) {
+        return fallback('ebay.get_watchlist', 'ebay-watchlist-shape-mismatch');
+      }
+      return { success: true, data: { items: parseWatchlist(payload.text) } };
+    }),
+
+    'ebay.search_items': makeStorefrontRead('ebay.search_items', SEARCH_PARAMS, {
+      endpoint: SEARCH_ENDPOINT, emptyAsMissing: ['category'],
+      query: {
+        _nkw: '{{query}}', _sacat: '{{category?}}', _sop: '{{sort?}}', _pgn: '{{page?}}',
+        _udlo: '{{min_price?}}', _udhi: '{{max_price?}}', LH_ItemCondition: '{{condition?}}'
+      },
+      headers: HTML_HEADERS, maxBytes: DOCUMENT_BYTES,
+      bind: function (args) {
         var query = str(args && args.query).trim();
-        if (!query) { return fallback('ebay.search_items', 'ebay-missing-query'); }
-        var sort = SORT_MAP[str(args && args.sort)] || '';
-        var condition = CONDITION_MAP[str(args && args.condition)] || '';
-        var res = await execute('ebay.search_items', htmlSpec('/sch/i.html', [
+        if (!query) { return null; }
+        var sort = SORT_MAP[str(args.sort)] || '';
+        var condition = CONDITION_MAP[str(args.condition)] || '';
+        return htmlSpec(SEARCH_ENDPOINT, [
           ['_nkw', query],
-          ['_sacat', str(args && args.category) || '0'],
+          ['_sacat', str(args.category) || '0'],
           ['_sop', sort],
-          ['_pgn', args && args.page],
-          ['_udlo', args && args.min_price],
-          ['_udhi', args && args.max_price],
+          ['_pgn', args.page],
+          ['_udlo', args.min_price],
+          ['_udhi', args.max_price],
           ['LH_ItemCondition', condition]
-        ]), ctx, 'html');
-        if (res.error) { return res.error; }
-        var items = parseSearchResults(res.text);
-        if (!items.length) { return fallback('ebay.search_items', 'ebay-search-shape-mismatch'); }
-        return { success: true, data: { total_results: parseResultCount(res.text), items: items } };
+        ]);
       }
-    ),
+    }, function (payload) {
+      var items = parseSearchResults(payload.text);
+      if (!items.length) { return fallback('ebay.search_items', 'ebay-search-shape-mismatch'); }
+      return { success: true, data: { total_results: parseResultCount(payload.text), items: items } };
+    }, 'ebay-missing-query'),
 
-    'ebay.search_suggestions': makeHandler('ebay.search_suggestions', SUGGEST_PARAMS, 'read',
-      async function (args, ctx) {
+    'ebay.search_suggestions': makeStorefrontRead('ebay.search_suggestions', SUGGEST_PARAMS, {
+      endpoint: SUGGESTIONS_ENDPOINT, query: { kwd: '{{query}}' }, headers: JSON_HEADERS, maxBytes: 256 * 1024,
+      bind: function (args) {
         var query = str(args && args.query).trim();
-        if (!query) { return fallback('ebay.search_suggestions', 'ebay-missing-query'); }
-        var res = await execute('ebay.search_suggestions', jsonSpec('/sch/ajax/autocomplete', [
-          ['kwd', query]
-        ]), ctx, 'json');
-        if (res.error) { return res.error; }
-        if (!isObject(res.data)) { return fallback('ebay.search_suggestions', 'ebay-suggestions-shape-mismatch'); }
-        return {
-          success: true,
-          data: {
-            url: str(res.data.url),
-            active_factors: isObject(res.data.activeFactors) ? res.data.activeFactors : {}
-          }
-        };
+        return query ? jsonSpec(SUGGESTIONS_ENDPOINT, [['kwd', query]]) : null;
       }
-    ),
+    }, function (payload) {
+      var data = payload.data;
+      if (!isObject(data) || data.error || data.errors || data.success === false
+          || typeof data.message === 'string'
+          || (data.activeFactors != null && (!isObject(data.activeFactors)
+            || Object.values(data.activeFactors).some(function (factor) { return typeof factor !== 'string'; })))) {
+        return fallback('ebay.search_suggestions', 'ebay-suggestions-shape-mismatch');
+      }
+      return {
+        success: true,
+        data: { url: str(data.url), active_factors: data.activeFactors || {} }
+      };
+    }, 'ebay-missing-query'),
 
     'ebay.watch_item': makeHandler('ebay.watch_item', ITEM_PARAMS, 'write',
       async function () {

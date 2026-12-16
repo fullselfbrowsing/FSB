@@ -31,6 +31,11 @@
       "reviewedSnapshot": "fetched 2026-12-01",
       "note": "The public spec documents the shared API path and query contract. The authenticated dashboard uses its own first-party host and prefix, whose browser behavior remains unverified."
     },
+    "ebay-storefront": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/ebay.js",
+      "note": "Pin OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/ebay/src/ebay-api.ts and src/tools/{get-current-user,get-deals,get-seller-profile,get-watchlist,search-items,search-suggestions}.ts. The exact requests and projections follow the previously shipped FSB handler at dac6fe0b7. Its same-origin homepage request reads the GHpre fields reviewed by the vendored getCurrentUser helper. Catalog search preserves the FSB sort and default category bindings. The watchlist request reads an account page and projects only item IDs and their listing URLs. The autocomplete response is metadata only. Its returned module URL is never fetched or executed."
+    },
     "wikipedia": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/wikipedia.js",
@@ -2855,6 +2860,79 @@
         "query",
         "tags_query"
       ]
+    },
+    "ebay.get_current_user": {
+      "origin": "https://www.ebay.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ebay-storefront",
+      "queryKeys": [],
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 2097152
+    },
+    "ebay.get_deals": {
+      "origin": "https://www.ebay.com",
+      "method": "GET",
+      "endpoint": "/deals",
+      "source": "ebay-storefront",
+      "queryKeys": [],
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 2097152
+    },
+    "ebay.get_seller_profile": {
+      "origin": "https://www.ebay.com",
+      "method": "GET",
+      "endpoint": "/usr/{{seller_id}}",
+      "source": "ebay-storefront",
+      "queryKeys": [],
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 2097152
+    },
+    "ebay.get_watchlist": {
+      "origin": "https://www.ebay.com",
+      "method": "GET",
+      "endpoint": "/mye/myebay/Watchlist",
+      "source": "ebay-storefront",
+      "queryKeys": [],
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 2097152
+    },
+    "ebay.search_items": {
+      "origin": "https://www.ebay.com",
+      "method": "GET",
+      "endpoint": "/sch/i.html",
+      "source": "ebay-storefront",
+      "queryKeys": [
+        "_nkw",
+        "_sacat",
+        "_sop",
+        "_pgn",
+        "_udlo",
+        "_udhi",
+        "LH_ItemCondition"
+      ],
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 2097152,
+      "emptyAsMissing": [
+        "category"
+      ]
+    },
+    "ebay.search_suggestions": {
+      "origin": "https://www.ebay.com",
+      "method": "GET",
+      "endpoint": "/sch/ajax/autocomplete",
+      "source": "ebay-storefront",
+      "queryKeys": [
+        "kwd"
+      ],
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "maxBytes": 262144
     },
     "figma.get_file": {
       "origin": "https://www.figma.com",

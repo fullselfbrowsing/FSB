@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "ebay.get_deals",
+  "origin": "https://www.ebay.com",
+  "endpoint": "/deals",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "text/html"
+    }
+  },
+  "responseDecoder": "storefront-get",
+  "maxBytes": 2097152
+}

@@ -2308,3 +2308,175 @@ test('Craigslist saved-search counts replay only on the selected account origin'
     }
   }
 });
+
+test('eBay storefront reads replay first-party requests and projected results through the packaged router', async () => {
+  const { compileStorefrontReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const handlers = require('../extension/catalog/handlers/ebay.js');
+  const origin = 'https://www.ebay.com';
+  const index = require('../extension/catalog/recipe-index.generated.js');
+  const firstSearch = '<h1>2 results</h1><li class="s-card"><a href="/itm/10000001"><span role="heading">First watch</span></a></li>';
+  const nextSearch = '<h1>2 results</h1><li class="s-card"><a href="/itm/10000002"><span role="heading">Second watch</span></a></li>';
+  const watchlistUrl = origin + '/itm/10000001';
+  const suggestions = { url: 'https://static.example.test/autocomplete.js', activeFactors: { mode: 'fixture' }, unrelated: 'ignore' };
+  const cases = [
+    ['get_current_user', {}, '/', '<script>GHpre.userId="fixture-ebay-user";</script>', {
+      user: { user_id: 'fixture-ebay-user', first_name: '' }
+    }],
+    ['get_deals', {}, '/deals', '<article class="deal-card"><a href="/itm/10000002"><span role="heading">Fixture deal</span></a></article>', {
+      deals: [{ title: 'Fixture deal', url: origin + '/itm/10000002', price: '', original_price: '', discount: '', image: '' }]
+    }],
+    ['get_seller_profile', { seller_id: '  sample.seller  ' }, '/usr/sample.seller',
+      '<div class="str-seller-card__store-stats-content">99.5% positive feedback 12K items sold</div>', {
+        seller_id: 'sample.seller', items_sold: '12K', positive_feedback_pct: '99.5%', followers: '', store_name: '',
+        url: origin + '/usr/sample.seller'
+      }],
+    ['get_watchlist', {}, '/mye/myebay/Watchlist',
+      '<h1>Watchlist</h1><a href="/itm/10000001?extra=1">Watch</a><a href="/itm/10000001?extra=2">Watch</a>', {
+        items: [{ item_id: '10000001', url: watchlistUrl, title: '', price: '', image: '', time_left: '' }]
+      }],
+    ['get_watchlist', {}, '/mye/myebay/Watchlist', '<h1>Watchlist</h1>', { items: [] }],
+    ['search_items', { query: '  watch & café  ', category: '' }, '/sch/i.html?_nkw=watch%20%26%20caf%C3%A9&_sacat=0', firstSearch, {
+      total_results: 2, items: [{
+        item_id: '10000001', title: 'First watch', url: watchlistUrl, price: '', image: '', condition: '', shipping: '', bids: ''
+      }]
+    }],
+    ['search_items', { query: 'watch & café', category: '12', page: 2, sort: 'price_asc', condition: 'refurbished', min_price: 0, max_price: 50 },
+      '/sch/i.html?_nkw=watch%20%26%20caf%C3%A9&_sacat=12&_sop=15&_pgn=2&_udlo=0&_udhi=50&LH_ItemCondition=2000%7C2500', nextSearch, {
+        total_results: 2, items: [{
+          item_id: '10000002', title: 'Second watch', url: origin + '/itm/10000002', price: '', image: '', condition: '', shipping: '', bids: ''
+        }]
+      }],
+    ['search_suggestions', { query: '  &watch  ' }, '/sch/ajax/autocomplete?kwd=%26watch', suggestions, {
+      url: suggestions.url, active_factors: { mode: 'fixture' }
+    }],
+    ['search_suggestions', { query: 'watch' }, '/sch/ajax/autocomplete?kwd=watch', {}, { url: '', active_factors: {} }]
+  ];
+  const prior = globalThis.FsbRecipeIndex;
+  try {
+    globalThis.FsbRecipeIndex = index;
+    catalog.seedHeadHandlers();
+    for (const [action, args, path, fixture, expected] of cases) {
+      const slug = 'ebay.' + action;
+      const { recipe, tier, legacyHandler } = catalog.resolve(slug, origin);
+      assert.equal(tier, 'T1b', slug);
+      assert.equal(legacyHandler.handler, handlers[slug], slug);
+      assert.deepEqual((await compileStorefrontReadCandidate(slug, legacyHandler.handler)).recipe, recipe, slug);
+      const documentOptions = typeof fixture === 'string' ? { body: fixture, headers: { 'Content-Type': 'text/html' } } : {};
+      const { migrated, request } = await replayPair(recipe, legacyHandler.handler, args, fixture, origin, { invoke, ...documentOptions });
+      assert.equal(migrated.tier, 'T1b', slug);
+      assert.deepEqual(migrated.data, expected, slug);
+      assert.equal(migrated.text, undefined, slug);
+      assert.equal(migrated.headers, undefined, slug);
+      assert.equal(request.url, origin + path, slug);
+      assert.equal(request.redirect, 'manual', slug);
+    }
+    const profile = catalog.resolve('ebay.get_current_user', origin);
+    const malformed = await replayPair(profile.recipe, profile.legacyHandler.handler, {}, null, origin,
+      { invoke, body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' } });
+    assert.equal(malformed.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    const suggest = catalog.resolve('ebay.search_suggestions', origin);
+    const error = await replayPair(suggest.recipe, suggest.legacyHandler.handler, { query: 'watch' },
+      { ...suggestions, error: 'Fixture failure' }, origin, { invoke });
+    assert.equal(error.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    assert.equal(error.migrated.data, undefined);
+    const rejected = await replayPair(suggest.recipe, suggest.legacyHandler.handler, { query: 'watch' }, suggestions, origin,
+      { invoke, status: 403 });
+    assert.equal(rejected.migrated.success, false);
+    assert.equal(rejected.migrated.status, 403);
+    assert.equal(rejected.migrated.data, undefined);
+    const limited = await replayPair(suggest.recipe, suggest.legacyHandler.handler, { query: 'watch' }, null, origin,
+      { body: 'x'.repeat(suggest.recipe.maxBytes + 1) });
+    assert.equal(classifyRecipeBroken(limited.migrated, suggest.recipe).code, 'RECIPE_RESPONSE_TOO_LARGE');
+
+    const redirect = await replayPair(suggest.recipe, suggest.legacyHandler.handler, { query: 'watch' }, suggestions, origin,
+      { status: 302, headers: { Location: 'https://sign-in.example.test/' } });
+    assert.equal(redirect.migrated.redirected, true);
+    assert.equal(redirect.migrated.data, undefined);
+  } finally {
+    if (prior === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = prior;
+  }
+});
+
+test('eBay storefront recipes reject unreviewed routes, forged transports and denied scope before execution', async () => {
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const handlers = require('../extension/catalog/handlers/ebay.js');
+  const index = require('../extension/catalog/recipe-index.generated.js');
+  const origin = 'https://www.ebay.com';
+  const url = origin + '/';
+  const tabId = 7;
+  const ctx = { origin, tabId, url };
+  const previous = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex, FsbConsentGate: globalThis.FsbConsentGate,
+    chrome: globalThis.chrome, location: globalThis.location, fetch: globalThis.fetch
+  };
+  try {
+    globalThis.FsbRecipeIndex = index;
+    catalog.seedHeadHandlers();
+    const seller = catalog.resolve('ebay.get_seller_profile', origin).recipe;
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    const args = { seller_id: 'fixture-seller' };
+    const spec = interpretRecipe(seller, args, opts).spec;
+    assert.equal(interpretRecipe({ ...seller, endpoint: '/usr/{{seller_id}}/logout' }, args, opts).success, false);
+    assert.equal(interpretRecipe({ ...seller, params: { ...seller.params, required: [] } }, args, opts).success, false);
+    assert.equal(interpretRecipe(seller, { ...args, url: '/logout' }, opts).success, false);
+    for (const seller_id of [' . ', '..', '../logout', '/logout', 'shop%2Fescape']) {
+      assert.equal(interpretRecipe(seller, { seller_id }, opts).success, false);
+    }
+    assert.equal(interpretRecipe(seller, args, { ...opts, tabOrigin: 'https://www.ebay.co.uk' }).success, false);
+    assert.equal(interpretRecipe({ ...seller, id: 'ebay.watch_item' }, args, opts).success, false);
+
+    let tabUrl = 'https://www.ebay.co.uk/';
+    globalThis.chrome = {
+      tabs: { get: async () => ({ url: tabUrl }) },
+      scripting: { executeScript: async () => assert.fail('Denied storefront request injected a script') }
+    };
+    assert.equal((await executeBoundSpec(spec, tabId)).code, 'RECIPE_ORIGIN_MISMATCH');
+    tabUrl = url;
+    for (const forged of [{ dashboardRead: 'stripe' }, { url: origin + '/logout' }, { followRedirects: true }]) {
+      assert.equal((await executeBoundSpec({ ...spec, ...forged }, tabId)).code, 'RECIPE_SCHEMA_INVALID');
+    }
+    const gateError = { success: false, code: 'RECIPE_CONSENT_BLOCKED' };
+    globalThis.FsbConsentGate = { evaluate: async request => {
+      assert.equal(request.origin, origin);
+      assert.equal(request.method, 'GET');
+      assert.equal(request.entry.tier, 'T1b');
+      return { decision: 'blocked', error: gateError };
+    } };
+    assert.deepEqual(await invoke(seller.id, args, ctx), gateError);
+
+    globalThis.FsbConsentGate = previous.FsbConsentGate;
+    globalThis.FsbRecipeIndex = { ...index, migration: { ...index.migration, cohorts: index.migration.cohorts.map(cohort =>
+      cohort.id === 'ebay-reads' ? { ...cohort, enabled: false } : cohort) } };
+    for (const slug of Object.keys(handlers).filter(slug => handlers[slug].storefrontRead)) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1a', slug);
+      assert.equal(entry.handler, handlers[slug], slug);
+    }
+    globalThis.location = { origin, href: url };
+    globalThis.chrome.scripting.executeScript = async ({ target, world, func, args: scriptArgs }) => {
+      assert.equal(target.tabId, tabId);
+      assert.equal(world, 'MAIN');
+      return [{ result: await func(...scriptArgs) }];
+    };
+    globalThis.fetch = async (requestUrl, init) => {
+      assert.equal(requestUrl, origin + '/usr/fixture-seller');
+      assert.equal(init.method, 'GET');
+      assert.equal(init.credentials, 'include');
+      const response = new Response('<div class="str-seller-card__store-name">Fixture seller</div>');
+      Object.defineProperty(response, 'url', { value: requestUrl });
+      return response;
+    };
+    const rollback = await invoke(seller.id, args, ctx);
+    assert.equal(rollback.tier, 'T1a');
+    assert.equal(rollback.data.store_name, 'Fixture seller');
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});

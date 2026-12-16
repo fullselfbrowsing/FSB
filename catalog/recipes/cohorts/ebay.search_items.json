@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 3,
+  "id": "ebay.search_items",
+  "origin": "https://www.ebay.com",
+  "endpoint": "/sch/i.html",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search keywords"
+      },
+      "category": {
+        "type": "string",
+        "description": "Category ID filter"
+      },
+      "condition": {
+        "type": "string",
+        "enum": [
+          "new",
+          "used",
+          "refurbished"
+        ],
+        "description": "Item condition filter"
+      },
+      "min_price": {
+        "type": "number",
+        "description": "Minimum price"
+      },
+      "max_price": {
+        "type": "number",
+        "description": "Maximum price"
+      },
+      "sort": {
+        "type": "string",
+        "enum": [
+          "best_match",
+          "price_asc",
+          "price_desc",
+          "ending_soonest",
+          "newly_listed"
+        ],
+        "description": "Sort order"
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "request": {
+    "query": {
+      "_nkw": "{{query}}",
+      "_sacat": "{{category?}}",
+      "_sop": "{{sort?}}",
+      "_pgn": "{{page?}}",
+      "_udlo": "{{min_price?}}",
+      "_udhi": "{{max_price?}}",
+      "LH_ItemCondition": "{{condition?}}"
+    },
+    "header": {
+      "Accept": "text/html"
+    }
+  },
+  "responseDecoder": "storefront-get",
+  "maxBytes": 2097152,
+  "emptyAsMissing": [
+    "category"
+  ]
+}
