@@ -82,6 +82,8 @@ Batch 09 activated 23 of 40 assigned reads with fixture parity and legacy rollba
 
 Batches 04 and 05 added one TikTok read and 19 Coinbase, New Relic, and YNAB reads. Batch 12 recorded 44 authorization holds. The GitLab profile follow-up preserves the signed-in profile and exact-username lookup variants, including the existing rollback. Datadog downtime fixtures preserve omission of the active-only filter when it is false or absent. [Batch 04](79-BATCH-04.md) · [Batch 05](79-BATCH-05-HANDOFF.md) · [Batch 12](batch-12-authorization-blockers.md) · [GitLab Users API](https://docs.gitlab.com/api/users/) · [Datadog Downtimes API](https://docs.datadoghq.com/api/latest/downtimes/get-all-downtimes/)
 
+The full repository suite passed on the integrated batch and GitLab build at `e112d39d9` with Homebrew Node 24.14.1. The Datadog follow-up passed extension validation, conformance for 834 contracts, and 109 focused checks under Node 20. The final archive passed its integrity check.
+
 ## Final browser verification
 
 Use the packaged archive to record public runs on separate dates. Complete either the Jira or Asana T1b pagination case with an authorized session. The inventory records the signed-in hotfix checks, including the separate Bitbucket code search pagination case. Record the build fingerprint, date, tier, case and outcome for each attempt. Keep signed-in arguments and response contents out of the evidence ledger.
