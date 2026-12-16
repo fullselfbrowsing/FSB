@@ -50,9 +50,20 @@ private const val RING = 3f
 private const val RING_RADIUS = 15f
 
 /**
+ * The row after one change to the hidden field: digits only, at most [length]. A change that adds more than one
+ * character at the end, a paste, keeps only what it added, so pasting 654321 into a row holding 12 gives 654321, not
+ * 126543 spending a counted try on a PIN nobody typed. Typing one digit, deleting, or a paste over a selection is
+ * taken as the field now reads.
+ */
+internal fun pinInput(value: String, raw: String, length: Int): String {
+    val added = if (raw.length > value.length + 1 && raw.startsWith(value)) raw.removePrefix(value) else raw
+    return added.filter { it in '0'..'9' }.take(length)
+}
+
+/**
  * FSB's PIN digit boxes over one hidden text field with the number-password keyboard (decision 0022). Input is
- * filtered to digits and cut to [length], so a pasted PIN replaces the row from the first box. [onFull] fires only on
- * the change that fills the row. Every caller passes VaultLock.LENGTH, 6 (amendment 17): six boxes at 44 by 52 dp and
+ * filtered to digits and cut to [length], and a paste replaces the row from the first box (pinInput). [onFull] fires
+ * only on the change that fills the row. Every caller passes VaultLock.LENGTH, 6 (amendment 17): six boxes at 44 by 52 dp and
  * their gaps take 294 dp, which the tab has on a 360 dp phone. The boxes shrink to share the width, keeping their
  * shape, only as a guard: inside a panel on such a phone, or on a narrower one. The focus ring is drawn outside the
  * active box and takes no room. A press anywhere on the row focuses the field. TalkBack reads the field by [label] as
@@ -73,7 +84,7 @@ internal fun PinBoxes(
     BasicTextField(
         value = value,
         onValueChange = { raw ->
-            val next = raw.filter { it in '0'..'9' }.take(length)
+            val next = pinInput(value, raw, length)
             if (next != value) {
                 onValueChange(next)
                 if (next.length == length && value.length < length) onFull(next)
