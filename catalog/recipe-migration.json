@@ -1256,6 +1256,8 @@
       "enabled": true,
       "operations": [
         "stackoverflow.get_answer",
+        "stackoverflow.get_question",
+        "stackoverflow.get_question_answers",
         "stackoverflow.get_tag_info",
         "stackoverflow.list_questions",
         "stackoverflow.list_tags",

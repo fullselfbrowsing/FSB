@@ -22761,6 +22761,95 @@
     },
     {
       "schemaVersion": 3,
+      "id": "stackoverflow.get_question_answers",
+      "origin": "https://stackoverflow.com",
+      "endpoint": "/questions/{{question_id}}",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "question_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Question ID"
+          },
+          "sort": {
+            "description": "Sort order (default: votes)",
+            "type": "string",
+            "enum": [
+              "activity",
+              "creation",
+              "votes"
+            ]
+          },
+          "order": {
+            "description": "Sort direction (default: desc)",
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (HTML page size is site-controlled)"
+          }
+        },
+        "required": [
+          "question_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stackoverflow.get_question",
+      "origin": "https://stackoverflow.com",
+      "endpoint": "/questions/{{question_id}}",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "question_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Question ID"
+          }
+        },
+        "required": [
+          "question_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
       "id": "stackoverflow.get_tag_info",
       "origin": "https://stackoverflow.com",
       "endpoint": "/questions/tagged/{{tag}}",
@@ -107628,7 +107717,7 @@
         "view one specific question answers in stackoverflow",
         "get answers for a question in stackoverflow"
       ],
-      "description": "Get all answers for a specific Stack Overflow question. Returns answer body, score, acceptance status, and author information. Answers can be sorted by activity, creation date, or votes.",
+      "description": "Get a page of answers for a Stack Overflow question. Returns answer body, score, acceptance status, and author information. Answers can be sorted by activity, creation date, or votes.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -107636,7 +107725,7 @@
         "properties": {
           "question_id": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991,
             "description": "Question ID"
           },
@@ -107664,7 +107753,7 @@
             "maximum": 9007199254740991
           },
           "pagesize": {
-            "description": "Results per page (default 30, max 100)",
+            "description": "Results per page (HTML page size is site-controlled)",
             "type": "integer",
             "minimum": 1,
             "maximum": 100
@@ -107776,7 +107865,7 @@
         "properties": {
           "question_id": {
             "type": "integer",
-            "minimum": -9007199254740991,
+            "minimum": 1,
             "maximum": 9007199254740991,
             "description": "Question ID"
           }
@@ -135588,6 +135677,8 @@
         "enabled": true,
         "operations": [
           "stackoverflow.get_answer",
+          "stackoverflow.get_question",
+          "stackoverflow.get_question_answers",
           "stackoverflow.get_tag_info",
           "stackoverflow.list_questions",
           "stackoverflow.list_tags",

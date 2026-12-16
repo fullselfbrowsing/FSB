@@ -7274,8 +7274,16 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*\b(token|cookie|csrf|authorization|bearer)\b/i.test(soSrc),
       'stackoverflow.js does NOT console-log a secret-bearing variable');
 
+    function runQuestionFixture(slug, args, fixture) {
+      const handler = so[slug];
+      return handler.handle(args, { ...fixture.ctx, async executeBoundSpec(spec, tabId) {
+        const result = await fixture.ctx.executeBoundSpec(spec, tabId);
+        return handler.htmlContract.decode(result, args);
+      } });
+    }
+
     const soQuestion = makeCtx('https://stackoverflow.com', 134);
-    const soQuestionOut = await so['stackoverflow.get_question'].handle({ question_id: 11227809 }, soQuestion.ctx);
+    const soQuestionOut = await runQuestionFixture('stackoverflow.get_question', { question_id: 11227809 }, soQuestion);
     check(soQuestion.calls.length === 1 && soQuestion.calls[0].spec.method === 'GET'
       && soQuestion.calls[0].spec.url === 'https://stackoverflow.com/questions/11227809',
       'stackoverflow.get_question builds one same-origin GET spec to /questions/{question_id}');
@@ -7284,8 +7292,8 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && soQuestion.calls[0].spec.headers.Accept === 'text/html',
       'stackoverflow.get_question pins the spec to stackoverflow.com public HTML');
     check(soQuestion.calls.length === 1
-      && !Object.prototype.hasOwnProperty.call(soQuestion.calls[0].spec, 'followRedirects'),
-      'stackoverflow.get_question keeps the default manual redirect mode (no followRedirects on its spec)');
+      && soQuestion.calls[0].spec.followRedirects === true && soQuestion.calls[0].spec.credentials === 'omit',
+      'stackoverflow.get_question follows the public canonical redirect without account credentials');
     check(soQuestionOut && soQuestionOut.success === true
       && soQuestionOut.data.question.question_id === 11227809
       && soQuestionOut.data.question.title === 'Why is branch prediction faster?'
@@ -7294,10 +7302,11 @@ async function checkUnavailableCommerceReads(app, handlers) {
       'stackoverflow.get_question parses public question metadata and tags');
 
     const soAnswers = makeCtx('https://stackoverflow.com', 135);
-    const soAnswersOut = await so['stackoverflow.get_question_answers'].handle({ question_id: 11227809, sort: 'votes' }, soAnswers.ctx);
+    const soAnswersOut = await runQuestionFixture('stackoverflow.get_question_answers',
+      { question_id: 11227809, sort: 'votes' }, soAnswers);
     check(soAnswers.calls.length === 1 && soAnswers.calls[0].spec.url ===
-      'https://stackoverflow.com/questions/11227809?answertab=votes',
-      'stackoverflow.get_question_answers targets /questions/{question_id}?answertab=votes');
+      'https://stackoverflow.com/questions/11227809?answertab=scoredesc',
+      'stackoverflow.get_question_answers binds the website sort parameter for highest score');
     check(soAnswersOut && soAnswersOut.success === true
       && soAnswersOut.data.answers.length === 2
       && soAnswersOut.data.answers[0].answer_id === 11227902
@@ -7381,7 +7390,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
     const soBadShape = makeCtx('https://stackoverflow.com', 143, {
       stackoverflowText: '<html><head><title>Human verification - Stack Overflow</title></head><body></body></html>'
     });
-    const soBadShapeOut = await so['stackoverflow.get_question'].handle({ question_id: 11227809 }, soBadShape.ctx);
+    const soBadShapeOut = await runQuestionFixture('stackoverflow.get_question', { question_id: 11227809 }, soBadShape);
     check(soBadShapeOut && soBadShapeOut.success === false
       && soBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
       && soBadShapeOut.reason === 'stackoverflow-human-verification',

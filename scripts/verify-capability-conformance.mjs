@@ -97,9 +97,15 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && require('../' + documentPath)[slug];
     const htmlContract = documentHandler?.htmlContract;
     const documentRead = documentHandler?.documentRead || htmlContract;
+    const stackOverflowQuestion = ['stackoverflow.get_question', 'stackoverflow.get_question_answers'].includes(slug);
+    const documentAuth = htmlContract?.authStrategy ?? 'same-origin-cookie';
     if (reviewedDocument && (!documentRead || documentHandler.sideEffectClass !== 'read'
       || recipe.origin !== documentHandler.origin || recipe.endpoint !== documentRead.endpoint
-      || recipe.authStrategy !== 'same-origin-cookie'
+      || recipe.authStrategy !== documentAuth
+      || (stackOverflowQuestion ? documentAuth !== 'none' || contract.authStrategy !== 'none'
+        || recipe.endpoint !== '/questions/{{question_id}}' || typeof htmlContract?.matchesFinalUrl !== 'function'
+        || !isDeepStrictEqual(contract.queryKeys, slug === 'stackoverflow.get_question' ? [] : ['answertab', 'page'])
+        : documentAuth !== 'same-origin-cookie')
       || ['tenantFamily', 'sessionContext', 'dashboardRead', 'pageRead', 'extract', 'responseShape', 'expectedShape',
         'pagination', 'maxBytes', 'timeoutMs'].some(key => Object.hasOwn(recipe, key))
       || !isDeepStrictEqual(recipe.emptyAsMissing, htmlContract?.emptyAsMissing)

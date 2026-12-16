@@ -1171,8 +1171,10 @@ export async function compileHtmlReadCandidate(slug, handler) {
     }
     const origin = handler.origin;
     const emptyAsMissing = reviewedDocument ? contract.emptyAsMissing : undefined;
+    const anonymousDocument = reviewedDocument && contract.authStrategy === 'none';
     const recipe = {
-      schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET', authStrategy: 'same-origin-cookie',
+      schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET',
+      authStrategy: anonymousDocument ? 'none' : 'same-origin-cookie',
       params: structuredClone(handler.params),
       ...(emptyAsMissing ? { emptyAsMissing: [...emptyAsMissing] } : {}),
       request: {
@@ -1189,7 +1191,10 @@ export async function compileHtmlReadCandidate(slug, handler) {
       const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
       if (!bound.success || !captured || captured.url !== bound.spec.url || captured.origin !== origin
           || captured.method !== 'GET' || captured.authStrategy !== recipe.authStrategy
-          || captured.body != null || (atlasProfile || tiktokProfile || facebookMarketplace || reviewedDocument ? captured.extract !== '@' : captured.extract != null)
+          || (anonymousDocument && (captured.credentials !== 'omit' || bound.spec.credentials !== 'omit'))
+          || captured.body != null
+          || (!anonymousDocument && (atlasProfile || tiktokProfile || facebookMarketplace || reviewedDocument)
+            ? captured.extract !== '@' : captured.extract != null)
           || (captured.followRedirects === true) !== (bound.spec.followRedirects === true)
           || captured.csrfSource || captured._authNeed || captured.authSource
           || captured.query && Object.keys(captured.query).length

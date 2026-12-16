@@ -553,7 +553,12 @@
     "stackoverflow-public-html": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/stackoverflow.js",
-      "note": "The public HTML GET routes and response projections match the exact reviewed handler at dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426 (SHA-256 401dd8b9df323cfdf132698525caf1e1d3f1c7f3b4080450a8d91f73cc3396fa). The question feeds include the existing optional /tagged/{tags} route. Stack Overflow documents public tags at https://stackoverflow.com/help/tagging and the answer share-link destination at https://meta.stackoverflow.com/questions/251505/how-do-you-deep-link-to-an-answer. Only the reviewed /a/{answer_id} route follows same-origin redirects to a question document containing the requested answer."
+      "note": "These public HTML GET routes and response projections match the reviewed handler at dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426 (SHA-256 401dd8b9df323cfdf132698525caf1e1d3f1c7f3b4080450a8d91f73cc3396fa). The question feeds include the existing optional /tagged/{tags} route. Stack Overflow documents public tags at https://stackoverflow.com/help/tagging and the answer share-link destination at https://meta.stackoverflow.com/questions/251505/how-do-you-deep-link-to-an-answer. The /a/{answer_id} route follows same-origin redirects to a question document containing the requested answer."
+    },
+    "stackoverflow-question-html": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/stackoverflow.js",
+      "note": "Public question and answer-page reads use credential-free GETs from the selected Stack Overflow tab. The ID-only route can redirect to the canonical slug as described at https://meta.stackoverflow.com/questions/336781/why-does-stack-overflow-redirects-from-incomplete-question-urls-to-complete. The destination must preserve the question ID and requested answer paging and sorting. The document and answer cards must identify that question. Answer sort tokens follow the first-party URL controls described at https://meta.stackexchange.com/questions/375749/changes-to-answer-sorting-menu-moving-menu-newest-sort-option-renaming-sort and https://meta.stackexchange.com/questions/8211/what-are-the-hidden-features-of-stack-exchange/92504."
     },
     "calendly-web": {
       "kind": "reviewed-handler",
@@ -9599,6 +9604,29 @@
       "source": "stackoverflow-public-html",
       "queryKeys": [],
       "accept": "text/html",
+      "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.get_question": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/questions/{{question_id}}",
+      "source": "stackoverflow-question-html",
+      "queryKeys": [],
+      "accept": "text/html",
+      "authStrategy": "none",
+      "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.get_question_answers": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/questions/{{question_id}}",
+      "source": "stackoverflow-question-html",
+      "queryKeys": [
+        "answertab",
+        "page"
+      ],
+      "accept": "text/html",
+      "authStrategy": "none",
       "responseDecoder": "reviewed-document"
     },
     "stackoverflow.get_tag_info": {

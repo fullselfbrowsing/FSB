@@ -15,7 +15,7 @@
   var INT_LIMIT = 9007199254740991;
 
   var QUESTION_ID_PARAMS = withProps({
-    question_id: integerSchema('Question ID')
+    question_id: integerSchema('Question ID', 1)
   }, ['question_id']);
 
   var ANSWER_ID_PARAMS = withProps({
@@ -23,11 +23,11 @@
   }, ['answer_id']);
 
   var QUESTION_ANSWERS_PARAMS = withProps({
-    question_id: integerSchema('Question ID'),
+    question_id: integerSchema('Question ID', 1),
     sort: { description: 'Sort order (default: votes)', type: 'string', enum: ['activity', 'creation', 'votes'] },
     order: { description: 'Sort direction (default: desc)', type: 'string', enum: ['asc', 'desc'] },
     page: integerSchema('Page number (default 1)', 1),
-    pagesize: integerSchema('Results per page (best-effort for HTML; default 30)', 1, 100)
+    pagesize: integerSchema('Results per page (HTML page size is site-controlled)', 1, 100)
   }, ['question_id']);
 
   var LIST_QUESTIONS_PARAMS = withProps({
@@ -249,12 +249,6 @@
     return m ? String(m[3] || '').trim() : '';
   }
 
-  function canonicalUrl(html, fallbackPath) {
-    return linkHref(html, 'canonical')
-      || metaContent(html, 'property', 'og:url')
-      || (STACKOVERFLOW_ORIGIN + (fallbackPath || ''));
-  }
-
   function questionSegment(html) {
     var start = String(html || '').search(/<div\b[^>]*\bclass\s*=\s*(['"])[^'"]*\bjs-question\b[^'"]*\1[^>]*\bid\s*=\s*(['"])question\2[^>]*>/i);
     if (start < 0) {
@@ -266,15 +260,14 @@
     return end > start ? String(html || '').slice(start, end) : String(html || '').slice(start);
   }
 
-  function questionIdFromHtml(html, args) {
-    var seg = questionSegment(html);
-    var m = /data-questionid\s*=\s*(['"])(\d+)\1/i.exec(seg);
-    return m ? numberFrom(m[2]) : numberFrom(args && args.question_id);
+  function questionIdFromSegment(segment) {
+    var openingTag = /^<div\b[^>]*>/i.exec(segment);
+    return openingTag ? Number(attrValue(openingTag[0], 'data-questionid')) : 0;
   }
 
-  function parseQuestion(html, args) {
+  function parseQuestion(html, args, finalUrl) {
     var seg = questionSegment(html);
-    var id = questionIdFromHtml(html, args);
+    var id = questionIdFromSegment(seg);
     var title = metaContent(html, 'name', 'twitter:title')
       || metaContent(html, 'property', 'og:title')
       || metaContent(html, 'itemprop', 'name');
@@ -283,8 +276,7 @@
     var answerCount = /data-answercount\s*=\s*(['"])(\d+)\1/i.exec(html || '');
     var score = /data-score\s*=\s*(['"])(-?\d+)\1/i.exec(seg || '');
     var owner = /data-author-username\s*=\s*(['"])([^'"]+)\1/i.exec(seg || '');
-    var link = canonicalUrl(html, id ? '/questions/' + id : '');
-    if (!id || !title || !body) { return null; }
+    if (id !== args.question_id || !title || !body) { return null; }
     return {
       question: {
         question_id: id,
@@ -298,7 +290,7 @@
         accepted_answer_id: accepted ? numberFrom(accepted[2]) : 0,
         creation_date: '',
         last_activity_date: '',
-        link: link,
+        link: finalUrl,
         owner_display_name: owner ? htmlDecode(owner[2]) : '',
         owner_reputation: 0,
         owner_user_id: 0,
@@ -367,9 +359,26 @@
       && page && (!page[1] || page[1] === answerId) && (!url.hash || url.hash === '#' + answerId);
   }
 
-  function parseQuestionAnswers(html) {
+  function questionLandingMatches(finalUrl, args, requestUrl) {
+    var url = new URL(finalUrl);
+    var path = /^\/questions\/(\d+)(?:\/[^/]+)?\/?$/.exec(url.pathname);
+    var expectedQuery = new URL(requestUrl).searchParams;
+    var actualQuery = url.searchParams;
+    expectedQuery.sort();
+    actualQuery.sort();
+    return url.origin === STACKOVERFLOW_ORIGIN && !url.username && !url.password && !url.hash
+      && path && path[1] === String(args.question_id) && actualQuery.toString() === expectedQuery.toString();
+  }
+
+  function parseQuestionAnswers(html, args) {
+    var questionId = questionIdFromSegment(questionSegment(html));
+    if (questionId !== args.question_id) { return null; }
     var answers = parseAnswers(html);
-    if (!answers.length) { return null; }
+    if (!answers.length && !/\bdata-answercount\s*=\s*(['"])0\1/i.test(html)) { return null; }
+    for (var i = 0; i < answers.length; i++) {
+      if (answers[i].question_id && answers[i].question_id !== questionId) { return null; }
+      answers[i].question_id = questionId;
+    }
     return {
       answers: answers,
       has_more: /rel\s*=\s*(['"])next\1/i.test(html || ''),
@@ -578,7 +587,7 @@
     function decode(result, args) {
       var html = guardHtml(result, slug);
       if (!html || html.success !== true) { return html; }
-      var data = parseResult(html.text, args || {});
+      var data = parseResult(html.text, args || {}, html.finalUrl);
       if (!data) { return fallback(slug, 'stackoverflow-public-html-shape-mismatch'); }
       return {
         success: true,
@@ -600,7 +609,16 @@
         }
         var path = pathForArgs(args || {});
         if (!path) { return fallback(slug, 'stackoverflow-invalid-args'); }
-        var res = await ctx.executeBoundSpec(buildGetSpec(path, specOptions), ctx.tabId);
+        var spec = buildGetSpec(path, specOptions);
+        if (specOptions?.authStrategy === 'none') {
+          delete spec.query;
+          Object.assign(spec, {
+            schemaVersion: 3, authStrategy: 'none', credentials: 'omit', extract: null, expectedShape: null,
+            reviewedDecoder: { kind: 'reviewed-document', id: slug, args: args }
+          });
+          return ctx.executeBoundSpec(spec, ctx.tabId);
+        }
+        var res = await ctx.executeBoundSpec(spec, ctx.tabId);
         return decode(res, args);
       }
     };
@@ -612,32 +630,51 @@
         decode: decode
       };
       if (specOptions.followRedirects) {
-        handler.htmlContract.matchesFinalUrl = answerLandingMatches;
-        handler.htmlContract.buildPath = function(args) {
-          // ID zero falls through to the legacy bare /a/ path, which has no pinned destination.
-          return Number.isSafeInteger(args.answer_id) && args.answer_id !== 0 ? pathForArgs(args) : null;
-        };
+        handler.htmlContract.matchesFinalUrl = specOptions.matchesFinalUrl || answerLandingMatches;
+        if (!specOptions.matchesFinalUrl) {
+          handler.htmlContract.buildPath = function(args) {
+            // ID zero falls through to the legacy bare /a/ path, which has no pinned destination.
+            return Number.isSafeInteger(args.answer_id) && args.answer_id !== 0 ? pathForArgs(args) : null;
+          };
+        }
       }
+      if (specOptions.authStrategy) { handler.htmlContract.authStrategy = specOptions.authStrategy; }
       if (specOptions.emptyAsMissing) { handler.htmlContract.emptyAsMissing = specOptions.emptyAsMissing; }
     }
     return handler;
   }
 
+  function questionPath(args) {
+    return Number.isSafeInteger(args.question_id) && args.question_id > 0 ? '/questions/' + args.question_id : null;
+  }
+
+  function questionAnswersPath(args) {
+    var path = questionPath(args);
+    if (!path) { return null; }
+    var sort = args.sort === 'activity' ? 'modified' : args.sort === 'creation' ? 'created' : 'score';
+    return path + buildQuery([
+      ['answertab', sort + (args.order === 'asc' ? 'asc' : 'desc')],
+      ['page', args.page]
+    ]);
+  }
+
+  var QUESTION_DOCUMENT_OPTIONS = {
+    recipeEndpoint: '/questions/{{question_id}}',
+    followRedirects: true,
+    authStrategy: 'none',
+    matchesFinalUrl: questionLandingMatches
+  };
+
   var handlers = {
-    'stackoverflow.get_question': htmlHandler('stackoverflow.get_question', QUESTION_ID_PARAMS, function(args) {
-      return '/questions/' + pathSegment(args.question_id);
-    }, parseQuestion),
+    'stackoverflow.get_question': htmlHandler('stackoverflow.get_question', QUESTION_ID_PARAMS,
+      questionPath, parseQuestion, QUESTION_DOCUMENT_OPTIONS),
     // /a/<id> is a share link that always redirects to the question page, so this
     // read follows the same-origin redirect and picks the answer out of that page.
     'stackoverflow.get_answer': htmlHandler('stackoverflow.get_answer', ANSWER_ID_PARAMS, function(args) {
       return '/a/' + pathSegment(args.answer_id);
     }, parseGetAnswer, { followRedirects: true, recipeEndpoint: '/a/{{answer_id}}' }),
-    'stackoverflow.get_question_answers': htmlHandler('stackoverflow.get_question_answers', QUESTION_ANSWERS_PARAMS, function(args) {
-      return '/questions/' + pathSegment(args.question_id) + buildQuery([
-        ['answertab', sortTab(args.sort || 'votes').toLowerCase()],
-        ['page', args.page]
-      ]);
-    }, parseQuestionAnswers),
+    'stackoverflow.get_question_answers': htmlHandler('stackoverflow.get_question_answers', QUESTION_ANSWERS_PARAMS,
+      questionAnswersPath, parseQuestionAnswers, QUESTION_DOCUMENT_OPTIONS),
     'stackoverflow.list_questions': htmlHandler('stackoverflow.list_questions', LIST_QUESTIONS_PARAMS, function(args) {
       return questionListPath(args, false);
     }, parseQuestionList, { recipeEndpoint: '/questions', emptyAsMissing: ['tagged'] }),

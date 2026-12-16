@@ -896,7 +896,7 @@
         var documentHandler = reviewedHtmlHandler(recipe.id, origin);
         documentContract = documentHandler && documentHandler.htmlContract;
         if (!documentContract || opts.tabOrigin !== origin || recipe.tenantFamily || recipe.sessionContext
-            || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+            || recipe.method !== 'GET' || recipe.authStrategy !== (documentContract.authStrategy || 'same-origin-cookie')
             || recipe.endpoint !== documentContract.endpoint
             || Object.keys(request).length !== 2 || !request.query || Object.keys(request.query).length
             || !request.header || Object.keys(request.header).length !== 1 || request.header.Accept !== documentContract.accept
@@ -1285,10 +1285,10 @@
       if (reviewedDecoder || documentContract || retoolPage || coinbaseGraphql) {
         spec.reviewedDecoder = { kind: recipe.responseDecoder, id: recipe.id, args: args };
       }
-      if (documentContract && recipe.id === 'stackoverflow.get_answer'
-          && typeof documentContract.matchesFinalUrl === 'function') {
+      if (typeof documentContract?.matchesFinalUrl === 'function') {
         spec.followRedirects = true;
       }
+      if (documentContract?.authStrategy === 'none') { spec.credentials = 'omit'; }
       if (request.publicAppView) { spec.publicAppView = true; }
       if (request.storageRead) { spec.storageRead = recipe.id; }
       if (request.csrf === 'leetcode-cookie') {

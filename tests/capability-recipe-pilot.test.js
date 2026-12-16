@@ -183,8 +183,8 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       const retoolResources = recipe.responseDecoder === 'retool-page' && recipe.endpoint === '/api/resources';
       assert.deepEqual(worlds, [
         retoolResources || requests[0]?.redirect === 'follow' ? 'ISOLATED' : 'MAIN',
-        !retoolResources && (http.rollback || http.legacyActive) ? 'MAIN' : 'ISOLATED'
-      ]);
+        !retoolResources && requests[1]?.redirect !== 'follow' && (http.rollback || http.legacyActive) ? 'MAIN' : 'ISOLATED'
+      ], [recipe.id, legacy.code, legacy.reason, migrated.code, migrated.reason].filter(Boolean).join(' '));
     }
     // The v3 transport additionally pins the origin. The data sent to the
     // vendor and the existing cookie policy must otherwise match exactly.
@@ -6493,6 +6493,12 @@ test('Stack Overflow recipes preserve public document reads, page binding and le
   const answers = '<div id="answer-143" data-parentid="123" data-score="7" class="accepted-answer">'
     + '<div class="js-post-body"><p>Fixture &amp; answer</p></div></div>';
   const answerPage = origin + '/questions/123/fixture-question/143';
+  const questionPage = origin + '/questions/123/fixture-question';
+  const question = (id = 123, answerCount = 1, padding = '') =>
+    '<meta property="og:title" content="Canonical &amp; question">' + padding
+    + '<div id="question" class="js-question" data-questionid="' + id + '" data-score="8">'
+    + '<div class="js-post-body"><p>Fixture question body</p></div><a rel="tag">javascript</a></div>'
+    + '<div id="answers"><h2 data-answercount="' + answerCount + '"></h2></div>';
   const tags = name => '<div class="js-tag-cell"><a rel="tag">' + name + '</a><span>1,234 questions</span></div>';
   const questions = id => '<div id="question-summary-' + id + '">'
     + '<h3 class="s-post-summary--content-title"><a href="/questions/' + id + '">Fixture &amp; question</a></h3>'
@@ -6503,6 +6509,21 @@ test('Stack Overflow recipes preserve public document reads, page binding and le
     {
       action: 'get_answer', args: { answer_id: 143 }, path: '/a/143',
       body: answers, finalUrl: answerPage, field: 'answer.answer_id', value: 143
+    },
+    {
+      action: 'get_question', args: { question_id: 123 }, path: '/questions/123',
+      body: question(123, 1, '<!--' + 'a'.repeat(256 * 1024) + '-->'), finalUrl: questionPage,
+      field: 'question.title', value: 'Canonical & question'
+    },
+    {
+      action: 'get_question_answers', args: { question_id: 123 }, path: '/questions/123?answertab=scoredesc',
+      body: question() + answers + next, finalUrl: questionPage + '?answertab=scoredesc',
+      field: 'answers.0.answer_id', value: 143,
+      second: {
+        args: { question_id: 123, sort: 'activity', order: 'asc', page: 2, pagesize: 5 },
+        path: '/questions/123?answertab=modifiedasc&page=2', finalUrl: questionPage + '?page=2&answertab=modifiedasc',
+        body: question() + answers.replace('answer-143', 'answer-144'), value: 144
+      }
     },
     {
       action: 'get_tag_info', args: { tag: '@c++ ' }, path: '/questions/tagged/c%2B%2B',
@@ -6546,6 +6567,7 @@ test('Stack Overflow recipes preserve public document reads, page binding and le
         const { migrated, request } = await replayPair(entry.recipe, handler, args, null, origin, { body, headers, finalUrl, invoke });
         assert.equal(request.url, origin + path);
         assert.equal(request.redirect, finalUrl ? 'follow' : 'manual');
+        assert.equal(request.credentials, entry.recipe.authStrategy === 'none' ? 'omit' : 'include');
         assert.equal(migrated.tier, 'T1b');
         assert.equal(migrated.text, undefined);
         assert.equal(fixture.field.split('.').reduce((value, key) => value[key], migrated.data), value);
@@ -6594,12 +6616,51 @@ test('Stack Overflow recipes preserve public document reads, page binding and le
     }
     const tagRecipe = catalog.resolve('stackoverflow.get_tag_info', origin).recipe;
     assert.equal(interpretRecipe(tagRecipe, { tag: '..' }, options).success, false);
+
+    const questionRecipe = catalog.resolve('stackoverflow.get_question', origin).recipe;
+    assert.equal(interpretRecipe(questionRecipe, { question_id: 0 }, options).success, false);
+    const questionSpec = interpretRecipe(questionRecipe, { question_id: 123 }, options).spec;
+    for (const altered of [
+      { url: origin + '/questions/124' }, { followRedirects: false }, { credentials: 'include' }
+    ]) {
+      assert.equal((await executeBoundSpec({ ...questionSpec, ...altered }, 7)).code, 'RECIPE_SCHEMA_INVALID');
+    }
+    const answersRecipe = catalog.resolve('stackoverflow.get_question_answers', origin).recipe;
+    const latePage = cases.find(fixture => fixture.action === 'get_question_answers').second;
+    for (const reply of [
+      { finalUrl: origin + '/questions/124/different-question?page=2&answertab=modifiedasc', body: latePage.body },
+      { finalUrl: questionPage + '?answertab=modifiedasc', body: latePage.body },
+      { finalUrl: latePage.finalUrl, body: question(124) + answers },
+      { finalUrl: latePage.finalUrl, body: question() + answers.replace('data-parentid="123"', 'data-parentid="124"') },
+      { finalUrl: latePage.finalUrl, body: latePage.body, headers: { 'Content-Type': 'application/json' } },
+      { finalUrl: latePage.finalUrl, body: latePage.body + 'a'.repeat(4 * 1024 * 1024) }
+    ]) {
+      const out = await replayPair(answersRecipe, handlers[answersRecipe.id], latePage.args, null, origin, { headers, ...reply });
+      assert.equal(out.migrated.success, false);
+      assert.equal(out.migrated.data, undefined);
+      assert.equal(out.migrated.text, undefined);
+    }
+    const empty = await replayPair(answersRecipe, handlers[answersRecipe.id], { question_id: 123 }, null, origin, {
+      body: question(123, 0), headers, finalUrl: questionPage + '?answertab=scoredesc'
+    });
+    assert.deepEqual(empty.migrated.data, { answers: [], has_more: false, quota_remaining: 0 });
+
     migration.cohorts.find(cohort => cohort.id === 'stackoverflow-document-reads').enabled = false;
     for (const { action } of cases) {
       const slug = 'stackoverflow.' + action;
       const rolledBack = catalog.resolve(slug, origin);
       assert.equal(rolledBack.tier, 'T1a', slug);
       assert.equal(rolledBack.handler, handlers[slug], slug);
+    }
+    for (const fixture of cases.filter(row => ['get_question', 'get_question_answers'].includes(row.action))) {
+      const slug = 'stackoverflow.' + fixture.action;
+      const recipe = index.recipes.find(row => row.id === slug);
+      const out = await replayPair(recipe, handlers[slug], fixture.args, null, origin, {
+        invoke, rollback: true, headers, body: fixture.body, finalUrl: fixture.finalUrl
+      });
+      assert.equal(out.migrated.tier, 'T1a');
+      assert.equal(out.request.credentials, 'omit');
+      assert.equal(out.request.redirect, 'follow');
     }
   } finally {
     for (const [key, value] of Object.entries(previous)) {

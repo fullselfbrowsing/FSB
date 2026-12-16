@@ -290,6 +290,65 @@
         }
       }
     },
+    "stackoverflow.get_question": {
+      "reason": "The reviewed public question route accepts positive question IDs.",
+      "changes": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "question_id": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Question ID"
+            }
+          },
+          "required": ["question_id"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "stackoverflow.get_question_answers": {
+      "reason": "The public question document returns a site-sized page of answers for a positive question ID.",
+      "changes": {
+        "description": "Get a page of answers for a Stack Overflow question. Returns answer body, score, acceptance status, and author information. Answers can be sorted by activity, creation date, or votes.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "question_id": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Question ID"
+            },
+            "sort": {
+              "description": "Sort order (default: votes)",
+              "type": "string",
+              "enum": ["activity", "creation", "votes"]
+            },
+            "order": {
+              "description": "Sort direction (default: desc)",
+              "type": "string",
+              "enum": ["asc", "desc"]
+            },
+            "page": {
+              "description": "Page number (default 1)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "pagesize": {
+              "description": "Results per page (HTML page size is site-controlled)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": ["question_id"],
+          "additionalProperties": false
+        }
+      }
+    },
     "stubhub.get_listing": {
       "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
       "changes": {

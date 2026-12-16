@@ -144,7 +144,7 @@
       var documentRead = spec && spec.schemaVersion === 3 && spec.documentRead === true;
       var plainTextDocument = documentRead && spec.plainTextDocument === true;
       var airbnbRead = spec && spec.schemaVersion === 3 && spec.airbnbRead === true;
-      var pinnedRead = documentRead || airbnbRead;
+      var pinnedRead = (documentRead && spec.followRedirects !== true) || airbnbRead;
 
       async function readBody(response, maxBytes) {
         var text = '';
@@ -1036,11 +1036,15 @@
           if (resp.body) { resp.body.cancel().catch(function () {}); }
           return { status: status, finalUrl: finalUrl, json: null, text: null };
         }
+        if (documentRead && followRedirects && resp.ok && !/^text\/html(?:\s*;|$)/i.test(resp.headers.get('content-type') || '')) {
+          if (resp.body) { resp.body.cancel().catch(function () {}); }
+          return { status: status, finalUrl: finalUrl, redirected: redirected, json: null, text: null };
+        }
         var maxBytes = spec && Number.isInteger(spec.maxBytes)
           ? Math.min(PARSE_LIMIT, Math.max(1024, spec.maxBytes))
           : PARSE_LIMIT;
         var payload = { text: '', exceeded: false };
-        if (!(storageRead || dominosRead || pinnedRead || retoolPage) || (!redirected && resp.ok)) {
+        if (!(storageRead || dominosRead || documentRead || airbnbRead || retoolPage) || (!redirected && resp.ok)) {
           payload = await readBody(resp, maxBytes);
         } else if (resp.body) {
           resp.body.cancel().catch(function () {});
@@ -1110,7 +1114,7 @@
         if (bodyLimitExceeded) { result.bodyLimitExceeded = true; }
         if (resp.headers && typeof resp.headers.get === 'function') {
           var link = dashboardRead || pinterestRead || linearWebRead || storageRead
-            || dominosRead || pinnedRead || retoolPage || bitbucketCodeSearch ? null : resp.headers.get('link');
+            || dominosRead || documentRead || airbnbRead || retoolPage || bitbucketCodeSearch ? null : resp.headers.get('link');
           var retryAfter = resp.headers.get('retry-after');
           if (retryAfter && (containsDashboardCarrier(retryAfter, protectedAuth)
               || (ynabRead && !/^\d{1,8}$/.test(retryAfter)))) { retryAfter = null; }
@@ -1136,7 +1140,7 @@
         var errorMessage = storefrontGet ? 'storefront-request-failed'
           : dashboardRead ? 'dashboard-request-failed' : pinterestRead ? 'pinterest-request-failed'
           : bitbucketCodeSearch ? 'bitbucket-request-failed' : linearWebRead ? 'linear-request-failed'
-          : storageRead || retoolPage || dominosRead || pinnedRead ? 'request-failed'
+          : storageRead || retoolPage || dominosRead || documentRead || airbnbRead ? 'request-failed'
           : ((err && err.message) ? err.message : String(err));
         return { error: errorMessage, failureKind: 'network' };
       } finally {
@@ -6787,8 +6791,10 @@
   function matchesReviewedDocumentRequest(spec, contract, args, followRedirects) {
     var fields = ['schemaVersion', 'url', 'origin', 'method', 'authStrategy', 'credentials', 'headers',
       'body', 'extract', 'expectedShape', 'reviewedDecoder', 'followRedirects', 'timeoutMs'];
-    if (!contract || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie'
-        || spec.credentials !== 'include' || spec.body !== null || spec.extract !== null || spec.expectedShape !== null
+    var authStrategy = contract?.authStrategy || 'same-origin-cookie';
+    if (!contract || spec.method !== 'GET' || spec.authStrategy !== authStrategy
+        || spec.credentials !== (authStrategy === 'none' ? 'omit' : 'include')
+        || spec.body !== null || spec.extract !== null || spec.expectedShape !== null
         || (spec.followRedirects === true) !== followRedirects
         || Object.keys(spec.headers || {}).length !== 1 || spec.headers.Accept !== contract.accept
         || Object.keys(spec).some(function (field) { return !fields.includes(field); })) {
@@ -6897,9 +6903,8 @@
     var documentDecoder = documentRead && spec.reviewedDecoder;
     var htmlHandler = documentRead && global.FsbCapabilityInterpreter?.reviewedHtmlHandler(documentDecoder.id, spec.origin);
     var documentContract = htmlHandler && htmlHandler.htmlContract;
-    var answerShareLink = !!(documentContract && documentDecoder.id === 'stackoverflow.get_answer'
-      && typeof documentContract.matchesFinalUrl === 'function');
-    if (documentRead && !matchesReviewedDocumentRequest(spec, documentContract, documentDecoder.args, answerShareLink)) {
+    var followDocumentRedirects = typeof documentContract?.matchesFinalUrl === 'function';
+    if (documentRead && !matchesReviewedDocumentRequest(spec, documentContract, documentDecoder.args, followDocumentRedirects)) {
       return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-document-request' });
     }
 
@@ -6995,6 +7000,7 @@
     if (storefrontGet) { fetchSpec.storefrontGet = true; }
     if (dominosRead) { fetchSpec.dominosRead = true; }
     if (starbucksDocument) { fetchSpec.url = tabOrigin + tabUrl.pathname; }
+    if (followDocumentRedirects && documentContract.authStrategy === 'none') { fetchSpec.documentRead = true; }
     if (documentHandler) {
       fetchSpec = {
         schemaVersion: 3, documentRead: true,
@@ -7184,7 +7190,7 @@
       var decoder = spec.reviewedDecoder;
       if (decoder.kind === 'reviewed-document') {
         try {
-          var matchesUrl = answerShareLink ? documentContract.matchesFinalUrl(r.finalUrl, decoder.args)
+          var matchesUrl = followDocumentRedirects ? documentContract.matchesFinalUrl(r.finalUrl, decoder.args, spec.url)
             : r.finalUrl === new URL(spec.url).href;
           if (!matchesUrl) {
             return _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'unexpected-document-url', fellBackToDom: true });
