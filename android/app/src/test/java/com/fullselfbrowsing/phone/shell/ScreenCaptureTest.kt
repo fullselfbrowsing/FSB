@@ -89,9 +89,10 @@ class ScreenCaptureTest {
         // The pill is cleared along with the glow, and comes back afterwards.
         val quiet = repoFile("$root/indicator/OverlayBadge.kt").readText()
             .substringAfter("internal fun quietly(").substringBefore("\n    fun show(")
-        assertTrue(quiet.contains("val pill = host"))
+        assertTrue(quiet.contains("val drawn = pill?.takeIf { it.isShown }"))
+        assertTrue(quiet.contains("listOfNotNull(surface, drawn)"))
         assertTrue(quiet.contains("it.alpha = 0f"))
-        assertTrue(quiet.contains("pill.alpha = 1f"))
+        assertTrue(quiet.contains("it.alpha = 1f"))
     }
 
     private fun repoFile(relative: String): File {
