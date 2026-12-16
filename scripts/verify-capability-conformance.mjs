@@ -55,7 +55,8 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const atlasProfile = recipe.responseDecoder === 'mongodb-current-user'
       && slug === 'mongodb.get_current_user' && recipe.origin === 'https://cloud.mongodb.com';
     const decoderAccept = atlasProfile ? 'text/html,application/xhtml+xml'
-      : recipe.responseDecoder === 'hackernews-html' ? 'text/html' : 'application/json';
+      : recipe.responseDecoder === 'hackernews-html' ? 'text/html'
+      : recipe.responseDecoder === 'starbucks-html' ? 'text/html,application/json' : 'application/json';
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
       && (!reviewedException || recipe.method !== 'GET'
         || recipe.request?.header?.Accept !== decoderAccept))) {

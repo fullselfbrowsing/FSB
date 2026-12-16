@@ -252,6 +252,11 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/starbucks.js",
       "note": "The same-origin storefront GET paths and projections match the vendored OpenTabs Starbucks tools and existing handler fixtures. Vendor context for the storefront is https://www.starbucks.com/stores-and-ordering."
+    },
+    "starbucks-account-state": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/starbucks.js",
+      "note": "Bounded reads of the selected first-party account, cart, or rewards document reuse the shipped bootstrap parser and reviewed response fields. Vendor context for Rewards is https://www.starbucks.com/rewards."
     }
   },
   "contracts": {
@@ -5663,6 +5668,30 @@
       ],
       "responseDecoder": "starbucks-json"
     },
+    "starbucks.get_cart": {
+      "origin": "https://www.starbucks.com",
+      "method": "GET",
+      "endpoint": "/account/for-you",
+      "source": "starbucks-account-state",
+      "queryKeys": [],
+      "responseDecoder": "starbucks-html"
+    },
+    "starbucks.get_current_user": {
+      "origin": "https://www.starbucks.com",
+      "method": "GET",
+      "endpoint": "/account/for-you",
+      "source": "starbucks-account-state",
+      "queryKeys": [],
+      "responseDecoder": "starbucks-html"
+    },
+    "starbucks.get_earn_rates": {
+      "origin": "https://www.starbucks.com",
+      "method": "GET",
+      "endpoint": "/account/for-you",
+      "source": "starbucks-account-state",
+      "queryKeys": [],
+      "responseDecoder": "starbucks-html"
+    },
     "starbucks.get_feed": {
       "origin": "https://www.starbucks.com",
       "method": "GET",
@@ -5686,6 +5715,14 @@
       "omitEmptyQuery": [
         "storeNumber"
       ]
+    },
+    "starbucks.get_rewards": {
+      "origin": "https://www.starbucks.com",
+      "method": "GET",
+      "endpoint": "/account/for-you",
+      "source": "starbucks-account-state",
+      "queryKeys": [],
+      "responseDecoder": "starbucks-html"
     },
     "starbucks.get_store_menu": {
       "origin": "https://www.starbucks.com",

@@ -110,12 +110,12 @@ export function sampleReadArguments(params, { npmPackageName, circleciProjectSlu
   return [...variants, requiredOnly, escaped, ...empty, ...mixedBooleans, ...repeated, ...prefixed];
 }
 
-async function probeRequest(handler, args, origin, sessionContext) {
+async function probeRequest(handler, args, origin, sessionContext, contextUrl = origin + '/') {
   const requests = [];
   await handler.handle(args, {
     origin,
     tabId: 1,
-    url: origin + '/',
+    url: contextUrl,
     executeBoundSpec: async spec => {
       requests.push(spec);
       if (atlasContextFixtures.has(sessionContext) && requests.length === 1) {
@@ -150,8 +150,8 @@ async function probeRequest(handler, args, origin, sessionContext) {
   return requests[0];
 }
 
-async function capture(handler, args, origin, { csrfSource, publicAppView, repeatQuery, sessionContext }) {
-  const spec = await probeRequest(handler, args, origin, sessionContext);
+async function capture(handler, args, origin, { csrfSource, publicAppView, repeatQuery, sessionContext, documentUrl }) {
+  const spec = await probeRequest(handler, args, origin, sessionContext, documentUrl);
   if (!spec || spec.method !== 'GET' || spec.body != null || spec.followRedirects || !isDeepStrictEqual(spec.csrfSource, csrfSource)
       || spec.authSource || spec._authNeed || !['none', 'same-origin-cookie'].includes(spec.authStrategy)
       || spec.credentials && spec.credentials !== (spec.authStrategy === 'none' ? 'omit' : 'include')
@@ -174,7 +174,8 @@ async function capture(handler, args, origin, { csrfSource, publicAppView, repea
     headers[allowedName] = value;
   }
   const preferredType = headers.Accept?.split(/[;,]/, 1)[0].trim().toLowerCase();
-  if (['text/html', 'application/xhtml+xml', 'text/plain'].includes(preferredType)) {
+  if (['text/html', 'application/xhtml+xml', 'text/plain'].includes(preferredType)
+      && (url.href !== documentUrl || headers.Accept !== 'text/html,application/json')) {
     reject('requires-non-json-response-adapter');
   }
   const query = Object.fromEntries(url.searchParams);
@@ -228,7 +229,9 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     const samples = sampleReadArguments(params, options);
     const args = samples.slice(0, 2);
     const csrfSource = csrfSources[csrf];
-    const transport = { csrfSource, publicAppView, repeatQuery, sessionContext };
+    const documentUrl = responseDecoder === 'starbucks-html' && handler.responseContract?.kind === responseDecoder
+      ? origin + handler.responseContract.endpoint : undefined;
+    const transport = { csrfSource, publicAppView, repeatQuery, sessionContext, documentUrl };
     const requests = await Promise.all(samples.map(input => capture(handler, input, origin, transport)));
     const [first, second, omitted] = requests;
 

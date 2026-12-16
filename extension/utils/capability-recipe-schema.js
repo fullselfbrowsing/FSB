@@ -267,7 +267,7 @@
         not: { required: ['body', 'graphql'] }
       },
       extract: projection,
-      responseDecoder: { enum: ['hackernews-html', 'mongodb-current-user', 'redfin-stingray', 'starbucks-json'] },
+      responseDecoder: { enum: ['hackernews-html', 'mongodb-current-user', 'redfin-stingray', 'starbucks-html', 'starbucks-json'] },
       responseShape: projection,
       expectedShape: projection,
       pagination: {

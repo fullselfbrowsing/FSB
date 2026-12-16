@@ -5817,8 +5817,10 @@
       }
     }
     var tabOrigin = null;
+    var tabUrl = null;
     try {
-      tabOrigin = (tab && tab.url) ? new URL(tab.url).origin : null;
+      tabUrl = (tab && tab.url) ? new URL(tab.url) : null;
+      tabOrigin = tabUrl && tabUrl.origin;
     } catch (originErr) {
       tabOrigin = null;
     }
@@ -5838,6 +5840,13 @@
         || spec.body != null || !spec.headers || Object.keys(spec.headers).length !== 1
         || spec.headers.Accept !== 'text/html,application/xhtml+xml')) {
       return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-mongodb-profile-request' });
+    }
+
+    var starbucksDocument = spec.reviewedDecoder && spec.reviewedDecoder.kind === 'starbucks-html';
+    if (starbucksDocument && (spec.schemaVersion !== 3 || spec.origin !== 'https://www.starbucks.com'
+        || spec.method !== 'GET' || tabUrl.username || tabUrl.password || tabUrl.search
+        || !/^\/(?:account\/for-you|menu\/cart|rewards)\/?$/.test(tabUrl.pathname))) {
+      return _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'starbucks-account-document-unavailable', fellBackToDom: true });
     }
 
     // ---- 2. BEFORE_API_REQUEST resume-sidecar write (FETCH-04, D-10). -------
@@ -5869,6 +5878,7 @@
       fetchSpec = Object.assign({}, spec, { url: profileUrl });
       delete fetchSpec.mongodbProfile;
     }
+    if (starbucksDocument) { fetchSpec.url = tabOrigin + tabUrl.pathname; }
     try {
       results = await c.scripting.executeScript({
         target: { tabId: tabId },
@@ -5943,7 +5953,7 @@
       }
       var decoder = spec.reviewedDecoder;
       var candidates = decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
-        : decoder.kind === 'starbucks-json' ? global.FsbHandlerStarbucks : null;
+        : (decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;
       var candidate = candidates && Object.prototype.hasOwnProperty.call(candidates, decoder.id) && candidates[decoder.id];
       var decoderContract = candidate && candidate.responseContract;
       if (!decoderContract || decoderContract.kind !== decoder.kind || spec.origin !== candidate.origin || spec.method !== 'GET') {

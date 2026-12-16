@@ -32,7 +32,7 @@ const posthogContextHtml = '<script>' + JSON.stringify({
 
 async function replayPair(recipe, handler, args, payload, origin = recipe.origin, http = {}) {
   const tabId = 7;
-  const tabUrl = origin + '/current-tab';
+  const tabUrl = origin + (http.tabPath || '/current-tab');
   const accountLookup = recipe.sessionContext === 'posthog-account-organization';
   const requests = [];
   const worlds = [];
@@ -584,17 +584,25 @@ test('Redfin and Starbucks keep fixed first-party GETs and normalized response p
       assert.equal(entry.tier, 'T1b', slug);
       assert.ok(entry.legacyHandler, slug);
       assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe, slug);
+      const documentRead = options.responseDecoder === 'starbucks-html';
+      const tabPath = documentRead ? (slug === 'starbucks.get_cart' ? '/menu/cart' : '/account/for-you') : undefined;
       const samples = sampleReadArguments(handler.params, options);
       if (slug === 'redfin.get_favorites') samples.push({ market_status: 'off_market' });
       for (const args of samples) {
         for (const payload of payloads) {
-          const body = slug.startsWith('redfin.') ? '{}&&' + JSON.stringify(payload) : undefined;
-          const { migrated } = await replayPair(entry.recipe, handler, args, payload, handler.origin, { invoke, body });
+          const body = documentRead
+            ? '<script>window.__PRELOADED_STATE__ = ' + JSON.stringify({ ...payload, unrelated: 'fixture-private' }) + ';</script>'
+            : slug.startsWith('redfin.') ? '{}&&' + JSON.stringify(payload) : undefined;
+          const { migrated, request } = await replayPair(entry.recipe, handler, args, payload, handler.origin, { invoke, body, tabPath });
           assert.equal(migrated.tier, 'T1b', slug);
           assert.equal(migrated.text, undefined, slug);
           assert.equal(migrated.headers, undefined, slug);
+          if (documentRead) {
+            assert.equal(request.url, handler.origin + tabPath);
+            assert.equal(JSON.stringify(migrated.data).includes('fixture-private'), false);
+          }
         }
-        const refused = await replayPair(entry.recipe, handler, args, { resultCode: 4, payload: {} }, handler.origin, { invoke });
+        const refused = await replayPair(entry.recipe, handler, args, { resultCode: 4, payload: {} }, handler.origin, { invoke, tabPath });
         assert.equal(refused.migrated.success, false, slug);
         assert.equal(refused.migrated.data, undefined, slug);
       }
@@ -620,6 +628,20 @@ test('Redfin and Starbucks keep fixed first-party GETs and normalized response p
       const entry = catalog.resolve(slug, 'https://www.starbucks.com');
       assert.equal(entry.tier, 'T1a');
       assert.equal(authorize({ id: slug, method: 'POST', origin: 'https://www.starbucks.com' }), false);
+    }
+    const starbucks = catalog.resolve('starbucks.get_cart', 'https://www.starbucks.com');
+    const bound = interpretRecipe(starbucks.recipe, {}, { trustedProvenance: 'bundled', tabOrigin: starbucks.recipe.origin });
+    assert.equal(bound.success, true);
+    const chromeBefore = globalThis.chrome;
+    globalThis.chrome = { tabs: { get: async () => ({ url: 'https://www.starbucks.com/apiproxy/v1/orchestra/price-order' }) },
+      scripting: { executeScript: async () => assert.fail('A page-state read must not refetch an API URL') } };
+    try {
+      const unsafe = await executeBoundSpec(bound.spec, 7);
+      assert.equal(unsafe.code, 'RECIPE_DOM_FALLBACK_PENDING');
+      assert.equal(unsafe.reason, 'starbucks-account-document-unavailable');
+    } finally {
+      if (chromeBefore === undefined) delete globalThis.chrome;
+      else globalThis.chrome = chromeBefore;
     }
   } finally {
     if (before === undefined) delete globalThis.FsbRecipeIndex;

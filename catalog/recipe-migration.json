@@ -785,8 +785,12 @@
       "enabled": true,
       "operations": [
         "starbucks.find_stores",
+        "starbucks.get_cart",
+        "starbucks.get_current_user",
+        "starbucks.get_earn_rates",
         "starbucks.get_feed",
         "starbucks.get_product",
+        "starbucks.get_rewards",
         "starbucks.get_store_menu"
       ]
     }

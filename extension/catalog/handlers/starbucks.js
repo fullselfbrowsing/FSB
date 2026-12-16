@@ -638,25 +638,31 @@
     };
   }
 
-  function sliceRead(slug, path, params, reader) {
+  function sliceRead(slug, path, params, reader, reviewed) {
+    function decode(result) {
+      var failed = failedHttp(result, slug);
+      if (failed) { return failed; }
+      var state = stateFromBootstrap(result);
+      var slice = objectAtPath(state, path);
+      if (slice === null || slice === undefined) {
+        return fallback(slug, 'starbucks-redux-slice-unavailable');
+      }
+      return reader(slice, result, slug);
+    }
     return {
       tier: 'T1a',
       origin: STARBUCKS_ORIGIN,
       sideEffectClass: 'read',
       params: params || EMPTY_PARAMS,
+      responseContract: reviewed
+        ? Object.freeze({ kind: 'starbucks-html', endpoint: '/account/for-you', decode: decode })
+        : undefined,
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'starbucks-execute-bound-spec-unavailable');
         }
         var res = await ctx.executeBoundSpec(buildBootstrapSpec(ctx), ctx.tabId);
-        var failed = failedHttp(res, slug);
-        if (failed) { return failed; }
-        var state = stateFromBootstrap(res);
-        var slice = objectAtPath(state, path);
-        if (slice === null || slice === undefined) {
-          return fallback(slug, 'starbucks-redux-slice-unavailable');
-        }
-        return reader(slice, res, slug);
+        return decode(res);
       }
     };
   }
@@ -822,12 +828,12 @@
     }, readPriceOrderResult),
     'starbucks.navigate_to_checkout': navigateToCheckoutHandler(),
 
-    'starbucks.get_current_user': sliceRead('starbucks.get_current_user', ['user', 'accountProfile', 'data'], EMPTY_PARAMS, currentUserFromSlice),
+    'starbucks.get_current_user': sliceRead('starbucks.get_current_user', ['user', 'accountProfile', 'data'], EMPTY_PARAMS, currentUserFromSlice, true),
     'starbucks.get_cards': sliceRead('starbucks.get_cards', ['svcCards', 'data'], EMPTY_PARAMS, cardsFromSlice),
-    'starbucks.get_cart': sliceRead('starbucks.get_cart', ['ordering', 'cart', 'current'], EMPTY_PARAMS, cartFromSlice),
+    'starbucks.get_cart': sliceRead('starbucks.get_cart', ['ordering', 'cart', 'current'], EMPTY_PARAMS, cartFromSlice, true),
     'starbucks.get_payment_methods': sliceRead('starbucks.get_payment_methods', ['wallet', 'data'], EMPTY_PARAMS, paymentMethodsFromSlice),
-    'starbucks.get_rewards': sliceRead('starbucks.get_rewards', ['rewards', 'loyaltyProfile', 'data'], EMPTY_PARAMS, rewardsFromSlice),
-    'starbucks.get_earn_rates': sliceRead('starbucks.get_earn_rates', ['accrualEarnRates', 'data'], EMPTY_PARAMS, earnRatesFromSlice)
+    'starbucks.get_rewards': sliceRead('starbucks.get_rewards', ['rewards', 'loyaltyProfile', 'data'], EMPTY_PARAMS, rewardsFromSlice, true),
+    'starbucks.get_earn_rates': sliceRead('starbucks.get_earn_rates', ['accrualEarnRates', 'data'], EMPTY_PARAMS, earnRatesFromSlice, true)
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog

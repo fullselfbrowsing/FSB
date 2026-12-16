@@ -419,9 +419,10 @@
           throw new Error('invalid-hackernews-document-request');
         }
       }
-      var reviewedDecoder = recipe.responseDecoder === 'redfin-stingray' || recipe.responseDecoder === 'starbucks-json';
+      var reviewedDecoder = ['redfin-stingray', 'starbucks-html', 'starbucks-json'].includes(recipe.responseDecoder);
       if (reviewedDecoder) {
         var redfin = recipe.responseDecoder === 'redfin-stingray';
+        var starbucksHtml = recipe.responseDecoder === 'starbucks-html';
         var reviewedHandlers = redfin ? global.FsbHandlerRedfin : global.FsbHandlerStarbucks;
         var reviewedHandler = reviewedHandlers && owns(reviewedHandlers, recipe.id) && reviewedHandlers[recipe.id];
         var reviewedContract = reviewedHandler && reviewedHandler.responseContract;
@@ -430,7 +431,9 @@
             || (redfin ? request.csrf !== 'redfin-cookie' : request.csrf !== undefined)
             || opts.tabOrigin !== origin || recipe.tenantFamily || recipe.method !== 'GET'
             || recipe.authStrategy !== 'same-origin-cookie' || !request.header
-            || Object.keys(request.header).length !== 1 || request.header.Accept !== 'application/json'
+            || Object.keys(request.header).length !== 1
+            || request.header.Accept !== (starbucksHtml ? 'text/html,application/json' : 'application/json')
+            || (starbucksHtml && (Object.keys(properties).length || Object.keys(request.query || {}).length))
             || Object.keys(request).some(function(key) {
               return !['query', 'header', 'csrf', 'omitEmptyQuery'].includes(key);
             })) {

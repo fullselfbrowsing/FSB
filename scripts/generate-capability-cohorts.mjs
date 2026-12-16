@@ -928,7 +928,14 @@ export function consumerReadCohortCases() {
       get_feed: [
         { streamItems: [{ streamItemId: 'fixture-item', rank: 1, content: { item: { title: 'Fixture Post' } } }], paging: { total: 12 } },
         { streamItems: [], paging: { total: 0 } }
-      ]
+      ],
+      get_current_user: [{ user: { accountProfile: { data: { firstName: 'Fixture', birthMonth: 1 } } } }],
+      get_cart: [{ ordering: { cart: { current: { 'fixture-item': { product, sizeCode: 'Grande', quantity: 2 } } } } },
+        { ordering: { cart: { current: {} } } }],
+      get_rewards: [{ rewards: { loyaltyProfile: { data: { progress: { starBalance: 120 }, rewards: [
+        { code: 'fixture-tier', totalStarsToEarn: 25, available: true }
+      ] } } } }],
+      get_earn_rates: [{ accrualEarnRates: { data: { fixture_tender: { standardEarnRate: 2, employeeEarnRate: 3 } } } }]
     }
   };
   return Object.entries(fixtures).flatMap(([app, rows]) => {

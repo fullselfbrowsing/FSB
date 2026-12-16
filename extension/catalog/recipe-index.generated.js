@@ -13890,6 +13890,66 @@
     },
     {
       "schemaVersion": 3,
+      "id": "starbucks.get_cart",
+      "origin": "https://www.starbucks.com",
+      "endpoint": "/account/for-you",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html,application/json"
+        }
+      },
+      "responseDecoder": "starbucks-html"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "starbucks.get_current_user",
+      "origin": "https://www.starbucks.com",
+      "endpoint": "/account/for-you",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html,application/json"
+        }
+      },
+      "responseDecoder": "starbucks-html"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "starbucks.get_earn_rates",
+      "origin": "https://www.starbucks.com",
+      "endpoint": "/account/for-you",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html,application/json"
+        }
+      },
+      "responseDecoder": "starbucks-html"
+    },
+    {
+      "schemaVersion": 3,
       "id": "starbucks.get_feed",
       "origin": "https://www.starbucks.com",
       "endpoint": "/apiproxy/v1/stream-items",
@@ -13969,6 +14029,26 @@
         ]
       },
       "responseDecoder": "starbucks-json"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "starbucks.get_rewards",
+      "origin": "https://www.starbucks.com",
+      "endpoint": "/account/for-you",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html,application/json"
+        }
+      },
+      "responseDecoder": "starbucks-html"
     },
     {
       "schemaVersion": 3,
@@ -122801,8 +122881,12 @@
         "enabled": true,
         "operations": [
           "starbucks.find_stores",
+          "starbucks.get_cart",
+          "starbucks.get_current_user",
+          "starbucks.get_earn_rates",
           "starbucks.get_feed",
           "starbucks.get_product",
+          "starbucks.get_rewards",
           "starbucks.get_store_menu"
         ]
       }
