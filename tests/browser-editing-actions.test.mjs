@@ -942,6 +942,50 @@ test('shadow clicks pass real readiness and post-click failures never invite ano
     } finally { await close(); }
   });
 
+// GitHub-style CSP (script-src without 'unsafe-eval'): execute_js's page
+// function is refused at compile time and says so, and the debugger path
+// (background.js), driven over this test's own CDP socket, runs the code.
+test('execute_js runs code on a strict-CSP page through the debugger', { skip: !chrome }, async t => {
+  const server = createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.setHeader('Content-Security-Policy', "script-src 'self'");
+    res.end('<!doctype html><title>Strict page</title><p>Strict</p>');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const fixture = await openFixture('strict', `http://127.0.0.1:${server.address().port}/strict`);
+  try {
+    const bridge = readFileSync(new URL('../extension/ws/mcp-bridge-client.js', import.meta.url), 'utf8');
+    const start = bridge.indexOf('func: (userCode) => {');
+    const end = bridge.indexOf('\n        },\n        args: [code],', start);
+    const pageFunction = bridge.slice(start + 'func: '.length, end + '\n        }'.length);
+    const refused = await evaluate(fixture.ws, `(${pageFunction})('return document.title')`);
+    assert.equal(refused.blockedByPolicy, true, JSON.stringify(refused));
+    assert.match(refused.error, /unsafe-eval/);
+
+    const background = readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8');
+    const helperStart = background.indexOf('const EXECUTE_JS_DEBUGGER_TIMEOUT_MS');
+    const helperEnd = background.indexOf('\n}\n', background.indexOf('async function evaluateExecuteJsWithDebugger(', helperStart)) + 3;
+    const context = vm.createContext({
+      chrome: { debugger: { sendCommand: (_target, method, params) => cdp(fixture.ws, method, params) } },
+      FsbCdpLease: { run: (_tabId, operation) => operation() },
+      FsbDebuggerSessions: { detach: async () => {} },
+      attachFsbDebugger: async () => {},
+      setTimeout, clearTimeout
+    });
+    context.globalThis = context;
+    vm.runInContext(`${background.slice(helperStart, helperEnd)}\nthis.run = evaluateExecuteJsWithDebugger;`, context);
+    const title = await context.run(1, 'return document.title');
+    assert.equal(title.success, true, JSON.stringify(title));
+    assert.equal(title.result, 'Strict page');
+    assert.equal((await context.run(1, 'return { n: document.querySelectorAll("p").length }')).result, '{"n":1}');
+    assert.match((await context.run(1, 'return 1 +')).error, /^SyntaxError/);
+    assert.equal((await context.run(1, 'throw new Error("x")')).error, 'x');
+  } finally {
+    await fixture.close();
+  }
+});
+
 // A plain selector or click text finds what sits inside an open shadow root
 // once the page itself has no match; closed roots stay out of reach of both.
 test('plain selectors and click text reach into open shadow roots',

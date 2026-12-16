@@ -211,6 +211,23 @@ async function run() {
         assert(!text.includes('then retry.'), 'hung mutation never recommends an immediate retry');
       },
     },
+    // A page policy that refused execute_js code keeps the browser's own
+    // sentence and points at the tools that need no code in the page.
+    {
+      label: 'EXECUTE_JS_BLOCKED_BY_CSP',
+      input: {
+        success: false,
+        errorCode: 'EXECUTE_JS_BLOCKED_BY_CSP',
+        tool: 'execute_js',
+        error: "Refused to evaluate a string as JavaScript because 'unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src github.githubassets.com\".",
+        recoveryHint: 'Read the page with read_page or get_text, and act on it with click, type_text, select_option or drag_drop, which need no code in the page.',
+      },
+      checks(text) {
+        assert(text.includes('Why: Refused to evaluate a string as JavaScript'), 'the CSP refusal keeps the browser sentence');
+        assert(text.includes('Next action: Read the page with read_page or get_text'), 'and hands on the tools that need no page code');
+        assert(!text.includes('element_not_found') && !text.includes('Refresh page state'), 'the code is not classified by its words');
+      },
+    },
     // Refusals with their own label and the extension's hint as the next action.
     {
       label: 'active_tab_close_rejected',

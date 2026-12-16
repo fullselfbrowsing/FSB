@@ -18734,6 +18734,78 @@ async function attachFsbDebugger(tabId, operation) {
   }
 }
 
+const EXECUTE_JS_DEBUGGER_TIMEOUT_MS = 10000;
+
+/**
+ * Run execute_js code through FSB's debugger session, for a page whose policy
+ * (a Content Security Policy without 'unsafe-eval', or Trusted Types) refused
+ * to compile it. That policy does not govern DevTools evaluation. The caller
+ * passes only a non-incognito tab its agent owns, where FSB already holds a
+ * debugger session. Returns execute_js's result shape. Throws only when the
+ * code cannot have run (no lease, no debugger); once evaluation starts, every
+ * outcome is a result.
+ * @param {number} tabId
+ * @param {string} code
+ */
+async function evaluateExecuteJsWithDebugger(tabId, code) {
+  // The page function's wrapper: the same return values and the same
+  // serialization, with a runtime error reported by its message.
+  const expression = '(() => {\n'
+    + '  let result;\n'
+    + '  try {\n'
+    + '    result = (function () {\n' + code + '\n    })();\n'
+    + '  } catch (error) {\n'
+    + '    return { error: (error && error.message) || String(error) };\n'
+    + '  }\n'
+    + "  if (result === undefined) return { value: 'undefined' };\n"
+    + "  if (result === null) return { value: 'null' };\n"
+    + "  if (typeof result === 'object') {\n"
+    + '    try { return { value: JSON.stringify(result) }; } catch (_error) { return { value: String(result) }; }\n'
+    + '  }\n'
+    + '  return { value: String(result) };\n'
+    + '})()';
+  return globalThis.FsbCdpLease.run(tabId, async () => {
+    await attachFsbDebugger(tabId, 'execute_js');
+    let timer;
+    try {
+      const response = await Promise.race([
+        chrome.debugger.sendCommand({ tabId }, 'Runtime.evaluate', {
+          expression,
+          returnByValue: true,
+          awaitPromise: false,
+          timeout: EXECUTE_JS_DEBUGGER_TIMEOUT_MS
+        }),
+        new Promise(resolve => { timer = setTimeout(() => resolve(null), EXECUTE_JS_DEBUGGER_TIMEOUT_MS + 2000); })
+      ]);
+      if (!response) {
+        return { success: false, outcome: 'unknown', mayHaveExecuted: true, tool: 'execute_js',
+          error: 'execute_js did not finish within 10 seconds. The code may still be running in the page.' };
+      }
+      if (response.exceptionDetails) {
+        // A compile error (the code never ran) or a terminated run.
+        const details = response.exceptionDetails;
+        const description = details.exception && typeof details.exception.description === 'string'
+          ? details.exception.description.split('\n')[0]
+          : '';
+        return { success: false, tool: 'execute_js', error: description || details.text || 'execute_js threw an exception' };
+      }
+      const value = response.result ? response.result.value : undefined;
+      if (value && typeof value.error === 'string') {
+        return { success: false, tool: 'execute_js', error: value.error };
+      }
+      return { success: true, result: value && typeof value.value === 'string' ? value.value : 'undefined', tool: 'execute_js' };
+    } catch (error) {
+      return { success: false, outcome: 'unknown', mayHaveExecuted: true, tool: 'execute_js',
+        error: `execute_js could not finish through the debugger: ${(error && error.message) || String(error)}` };
+    } finally {
+      clearTimeout(timer);
+      // Keeps the session of a tab an agent owns; detaches only one this call made.
+      if (globalThis.FsbDebuggerSessions) await globalThis.FsbDebuggerSessions.detach({ tabId }).catch(() => {});
+      else await chrome.debugger.detach({ tabId }).catch(() => {});
+    }
+  }, { timeoutMs: 10000, holdMs: EXECUTE_JS_DEBUGGER_TIMEOUT_MS + 5000 });
+}
+
 // Chrome's native input and a user's mouse share pointer capture. Let an
 // already-grabbed pill settle before sending the agent's gesture to the page.
 async function withPagePointerInput(tabId, verb, dispatch) {

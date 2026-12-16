@@ -156,6 +156,9 @@ const CODE_ONLY_ERROR_KEYS = new Set([
   'active_tab_close_rejected',
   'navigation_unavailable',
   'DIALOG_OPEN',
+  // The page's security policy refused to compile execute_js code, and FSB
+  // could not run it another way (Safari, or a tab the agent does not own).
+  'EXECUTE_JS_BLOCKED_BY_CSP',
 ]);
 
 type LayerLabel = typeof LAYER_LABELS[keyof typeof LAYER_LABELS];

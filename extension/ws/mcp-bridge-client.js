@@ -2780,7 +2780,7 @@ class MCPBridgeClient {
 
     // Special handler for execute_js -- uses chrome.scripting.executeScript directly
     if (toolName === 'execute_js') {
-      return this._handleExecuteJS(tab, params);
+      return this._handleExecuteJS(tab, params, routeParams);
     }
 
     if (typeof hasMcpToolRoute === 'function' && hasMcpToolRoute(toolName)) {
@@ -2816,7 +2816,7 @@ class MCPBridgeClient {
    * Uses chrome.scripting.executeScript (same pattern as background.js:5945).
    * Per D-01: MAIN world gives full page DOM access.
    */
-  async _handleExecuteJS(tab, params) {
+  async _handleExecuteJS(tab, params, routeParams = null) {
     const code = params.code;
     if (!code || typeof code !== 'string') {
       throw new Error('execute_js requires a "code" parameter (string)');
@@ -2827,32 +2827,44 @@ class MCPBridgeClient {
         target: { tabId: tab.id },
         world: 'MAIN',
         func: (userCode) => {
-          try {
-            // A page that enforces Trusted Types (require-trusted-types-for
-            // 'script', e.g. YouTube) refuses to turn a plain string into code.
-            // A policy that hands back the caller's own code passes that gate
-            // and adds nothing, since this function already runs in the page.
-            // It is created once per page because a trusted-types directive
-            // can forbid duplicate names; a page whose directive forbids new
-            // names keeps the plain string and gets the page's own refusal.
-            let source = userCode;
-            let policy = null;
-            const tt = globalThis.trustedTypes;
-            if (tt && typeof tt.createPolicy === 'function') {
-              const key = Symbol.for('fsb.executeJsPolicy');
-              try {
-                if (!globalThis[key]) {
-                  Object.defineProperty(globalThis, key, {
-                    value: tt.createPolicy('fsb-execute-js', { createScript: (s) => s }),
-                    configurable: true
-                  });
-                }
-                policy = globalThis[key];
-                source = policy.createScript(userCode);
-              } catch (_policyError) { /* the page's directive refused the policy */ }
+          // Compiling and running are kept apart. Only a compile the page's
+          // policy refused (a Content Security Policy without 'unsafe-eval',
+          // or Trusted Types) comes back as blockedByPolicy: none of the code
+          // ran, so FSB may run it another way. Code that started running is
+          // never run a second time.
+          const describe = (error) => {
+            const message = (error && error.message) || String(error);
+            if (/Trusted ?Type/i.test(message)) {
+              return message + ' This page enforces Trusted Types and did not allow FSB to create a policy, so execute_js cannot run code here.';
             }
-            // Function constructor: return values and multi-statement code.
-            let fn;
+            return message;
+          };
+          // A page that enforces Trusted Types (require-trusted-types-for
+          // 'script', e.g. YouTube) refuses to turn a plain string into code.
+          // A policy that hands back the caller's own code passes that gate
+          // and adds nothing, since this function already runs in the page.
+          // It is created once per page because a trusted-types directive
+          // can forbid duplicate names; a page whose directive forbids new
+          // names keeps the plain string and gets the page's own refusal.
+          let source = userCode;
+          let policy = null;
+          const tt = globalThis.trustedTypes;
+          if (tt && typeof tt.createPolicy === 'function') {
+            const key = Symbol.for('fsb.executeJsPolicy');
+            try {
+              if (!globalThis[key]) {
+                Object.defineProperty(globalThis, key, {
+                  value: tt.createPolicy('fsb-execute-js', { createScript: (s) => s }),
+                  configurable: true
+                });
+              }
+              policy = globalThis[key];
+              source = policy.createScript(userCode);
+            } catch (_policyError) { /* the page's directive refused the policy */ }
+          }
+          // Function constructor: return values and multi-statement code.
+          let fn;
+          try {
             try {
               fn = new Function(source);
             } catch (compileError) {
@@ -2861,6 +2873,15 @@ class MCPBridgeClient {
               if (!policy || !(compileError instanceof EvalError)) throw compileError;
               fn = (0, eval)(policy.createScript('(function () {\n' + userCode + '\n})'));
             }
+          } catch (compileError) {
+            const message = (compileError && compileError.message) || String(compileError);
+            const refused = compileError instanceof EvalError
+              || /Content Security Policy|unsafe-eval|Trusted ?Type/i.test(message);
+            return refused && !(compileError instanceof SyntaxError)
+              ? { error: describe(compileError), blockedByPolicy: true }
+              : { error: describe(compileError) };
+          }
+          try {
             const result = fn();
             // Serialize result for message passing
             if (result === undefined) return { value: 'undefined' };
@@ -2871,11 +2892,7 @@ class MCPBridgeClient {
             }
             return { value: String(result) };
           } catch (execError) {
-            const message = execError.message || String(execError);
-            if (/Trusted ?Type/i.test(message)) {
-              return { error: message + ' This page enforces Trusted Types and did not allow FSB to create a policy, so execute_js cannot run code here.' };
-            }
-            return { error: message };
+            return { error: describe(execError) };
           }
         },
         args: [code],
@@ -2888,6 +2905,9 @@ class MCPBridgeClient {
       }
 
       const resultValue = injectionResult.result;
+      if (resultValue && resultValue.blockedByPolicy) {
+        return this._executeJsPastPagePolicy(tab, code, resultValue.error, routeParams);
+      }
       if (resultValue && resultValue.error) {
         return { success: false, error: resultValue.error };
       }
@@ -2904,6 +2924,41 @@ class MCPBridgeClient {
         error: `execute_js failed: ${err.message || String(err)}`,
       };
     }
+  }
+
+  /**
+   * The page's policy refused to compile execute_js code, so none of it ran.
+   * Chrome evaluates it through FSB's debugger session, which that policy does
+   * not govern, on a non-incognito tab the agent owns: FSB already holds a
+   * debugger session there, so no new "started debugging" bar appears.
+   * Everywhere else (Safari, other tabs) the call fails with a code that
+   * points at the tools that need no page code.
+   */
+  async _executeJsPastPagePolicy(tab, code, pageError, routeParams) {
+    const agentId = routeParams && typeof routeParams.agentId === 'string' ? routeParams.agentId : null;
+    const registry = typeof globalThis !== 'undefined' ? globalThis.fsbAgentRegistryInstance : null;
+    const caps = typeof globalThis !== 'undefined' && globalThis.FsbPlatform ? globalThis.FsbPlatform.caps : null;
+    const meta = registry && typeof registry.getTabMetadata === 'function' ? registry.getTabMetadata(tab.id) : null;
+    const viaDebugger = !!(caps && caps.cdp === true)
+      && typeof globalThis.evaluateExecuteJsWithDebugger === 'function'
+      && !!agentId && !!registry && typeof registry.isOwnedBy === 'function' && registry.isOwnedBy(tab.id, agentId)
+      && tab.incognito !== true && !(meta && meta.incognito === true);
+    let reason = pageError;
+    if (viaDebugger) {
+      try {
+        return await globalThis.evaluateExecuteJsWithDebugger(tab.id, code);
+      } catch (error) {
+        // Thrown only before the code could run (no lease, no debugger).
+        reason = `${pageError} Running it through the debugger failed too: ${(error && error.message) || String(error)}`;
+      }
+    }
+    return {
+      success: false,
+      error: reason,
+      errorCode: 'EXECUTE_JS_BLOCKED_BY_CSP',
+      tool: 'execute_js',
+      recoveryHint: 'Read the page with read_page or get_text, and act on it with click, type_text, select_option or drag_drop, which need no code in the page.'
+    };
   }
 
   /**
