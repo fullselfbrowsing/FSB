@@ -205,6 +205,11 @@
       "path": "catalog/handlers/reddit.js",
       "note": "The documented Reddit listing paths and cursor inputs are at https://www.reddit.com/dev/api. The existing same-origin browser transport uses .json on www.reddit.com and is pinned by the handler and fixtures."
     },
+    "reddit-thread-and-listing": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/reddit.js",
+      "note": "Reviewed OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, plugins/reddit/src/reddit-api.ts and src/tools/{get-post,get-comment-thread,list-posts,list-user-content,search-posts}.ts. These tools use cookie-authenticated GETs to www.reddit.com .json paths. The handler preserves the FSB parameters, projections and listing cursors. https://www.reddit.com/dev/api/ documents comments, listing and search path families and pagination."
+    },
     "npm-web": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/npm.js",
@@ -6748,12 +6753,36 @@
       ],
       "sessionContext": "posthog-project"
     },
+    "reddit.get_comment_thread": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/r/{{subreddit}}/comments/{{post_id}}.json",
+      "source": "reddit-thread-and-listing",
+      "queryKeys": [
+        "comment",
+        "depth",
+        "limit"
+      ],
+      "responseDecoder": "reddit-json"
+    },
     "reddit.get_me": {
       "origin": "https://www.reddit.com",
       "method": "GET",
       "endpoint": "/user/me/about.json",
       "source": "reddit-session",
       "queryKeys": []
+    },
+    "reddit.get_post": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/r/{{subreddit}}/comments/{{post_id}}.json",
+      "source": "reddit-thread-and-listing",
+      "queryKeys": [
+        "limit",
+        "depth",
+        "sort"
+      ],
+      "responseDecoder": "reddit-json"
     },
     "reddit.get_subreddit": {
       "origin": "https://www.reddit.com",
@@ -6796,6 +6825,27 @@
         ]
       }
     },
+    "reddit.list_posts": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/{{sort}}.json",
+      "source": "reddit-thread-and-listing",
+      "queryKeys": [
+        "limit",
+        "t",
+        "after"
+      ],
+      "responseDecoder": "reddit-json",
+      "pathEnums": {
+        "sort": [
+          "hot",
+          "new",
+          "top",
+          "rising",
+          "controversial"
+        ]
+      }
+    },
     "reddit.list_subscriptions": {
       "origin": "https://www.reddit.com",
       "method": "GET",
@@ -6806,6 +6856,31 @@
         "limit"
       ]
     },
+    "reddit.list_user_content": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/user/{{username}}/{{where}}.json",
+      "source": "reddit-thread-and-listing",
+      "queryKeys": [
+        "limit",
+        "sort",
+        "t",
+        "after"
+      ],
+      "responseDecoder": "reddit-json",
+      "pathEnums": {
+        "where": [
+          "overview",
+          "submitted",
+          "comments",
+          "saved",
+          "upvoted",
+          "downvoted",
+          "hidden",
+          "gilded"
+        ]
+      }
+    },
     "reddit.read_inbox": {
       "origin": "https://www.reddit.com",
       "method": "GET",
@@ -6815,6 +6890,21 @@
         "after",
         "limit"
       ]
+    },
+    "reddit.search_posts": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/search.json",
+      "source": "reddit-thread-and-listing",
+      "queryKeys": [
+        "q",
+        "limit",
+        "restrict_sr",
+        "sort",
+        "t",
+        "after"
+      ],
+      "responseDecoder": "reddit-json"
     },
     "reddit.search_subreddits": {
       "origin": "https://www.reddit.com",

@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 3,
+  "id": "reddit.get_comment_thread",
+  "origin": "https://www.reddit.com",
+  "endpoint": "/r/{{subreddit}}/comments/{{post_id}}.json",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "subreddit": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Subreddit name without r/ prefix"
+      },
+      "post_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Post ID without t3_ prefix"
+      },
+      "comment_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Comment ID without t1_ prefix"
+      },
+      "depth": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 10,
+        "description": "Max reply nesting depth below the target comment"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 500,
+        "description": "Max number of child comments to return"
+      }
+    },
+    "required": [
+      "subreddit",
+      "post_id",
+      "comment_id"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "responseDecoder": "reddit-json"
+}

@@ -199,7 +199,8 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     if (recipe.request.publicAppView) assert.equal(oldUrl.origin, 'https://api.bsky.app');
     if (recipe.sessionContext === 'posthog-project') oldUrl.pathname = oldUrl.pathname.replace(/^\/api\/environments\//, '/api/projects/');
     if (accountLookup) oldUrl.pathname = '/api/organizations/' + posthogOrganization + '/';
-    const expectedUrl = targetOrigin + oldUrl.pathname + oldUrl.search;
+    const expectedUrl = recipe.responseDecoder === 'reddit-json'
+      ? previous.url : targetOrigin + oldUrl.pathname + oldUrl.search;
     assert.deepEqual(current, {
       ...previous, url: expectedUrl, mode,
       body: linear || (recipe.request.graphql && recipe.responseShape) || recipe.request.orchestra ? current.body : previous.body
@@ -1583,6 +1584,147 @@ test('Reddit resolves prefixed names and defaults to the popular listing on the 
   } finally {
     if (before === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = before;
+  }
+});
+
+test('packaged Reddit comment reads preserve defaults and flatten the reviewed thread envelope', async () => {
+  const { compileRedditReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke, FsbConsentGate } = require('../extension/utils/capability-router.js');
+  const { executeBoundSpec } = require('../extension/utils/capability-fetch.js');
+  const savedIndex = globalThis.FsbRecipeIndex;
+  const savedChrome = globalThis.chrome;
+  const origin = 'https://www.reddit.com';
+  const ids = { subreddit: '/R/fixture  ', post_id: 't3_post' };
+  const reply = { kind: 't1', data: { id: 'reply', body: 'Fixture reply', depth: 1 } };
+  const target = { kind: 't1', data: { id: 'comment', body: 'Fixture comment', depth: 0,
+    replies: { data: { children: [reply] } } } };
+  const payload = [
+    { data: { children: [{ kind: 't3', data: { id: 'post', title: 'Fixture', selftext: 'Body' } }] } },
+    { data: { children: [target, { kind: 'more', data: { id: 'more' } }], modhash: 'fixture-unreturned' } }
+  ];
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    const post = catalog.resolve('reddit.get_post', origin);
+    const thread = catalog.resolve('reddit.get_comment_thread', origin);
+    for (const [entry, args, query] of [
+      [post, ids, 'limit=50&depth=3'],
+      [post, { ...ids, comment_depth: 0, comment_limit: 0, sort: 'top' }, 'limit=0&depth=0&sort=top'],
+      [thread, { ...ids, comment_id: 't1_comment' }, 'comment=comment&depth=9&limit=100'],
+      [thread, { ...ids, comment_id: 't1_comment', depth: 0, limit: 0 }, 'comment=comment&depth=9&limit=0']
+    ]) {
+      const { recipe, legacyHandler } = entry;
+      const compiled = await compileRedditReadCandidate(recipe.id, legacyHandler.handler);
+      assert.deepEqual(compiled.recipe, recipe);
+      const read = await replayPair(recipe, legacyHandler.handler, args, payload, origin, { invoke });
+      assert.equal(read.request.url, origin + '/r/fixture/comments/post.json?' + query);
+      assert.equal(read.migrated.tier, 'T1b');
+      assert.ok(!JSON.stringify(read.migrated).includes('fixture-unreturned'));
+      assert.equal(read.migrated.data.comments?.[1]?.id ?? read.migrated.data.replies?.[0]?.id, 'reply');
+    }
+    const consent = await FsbConsentGate.evaluate({ slug: post.recipe.id, origin, entry: post });
+    assert.equal(consent.method, 'GET');
+    assert.equal(consent.sideEffectClass, 'read');
+    const malformed = await replayPair(thread.recipe, thread.legacyHandler.handler,
+      { ...ids, comment_id: 'missing' }, payload, origin, { invoke });
+    assert.equal(malformed.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    const denied = await replayPair(post.recipe, post.legacyHandler.handler, ids, { error: 'forbidden' },
+      origin, { invoke, status: 403 });
+    assert.equal(denied.migrated.success, false);
+    assert.equal(denied.migrated.data, undefined);
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    assert.equal(interpretRecipe(post.recipe, ids, { ...opts, tabOrigin: 'https://elsewhere.example' }).code,
+      'RECIPE_ORIGIN_MISMATCH');
+    assert.equal(interpretRecipe(post.recipe, { ...ids, subreddit: '..' }, opts).code, 'RECIPE_SCHEMA_INVALID');
+    assert.equal(interpretRecipe({ ...post.recipe, endpoint: '/api/vote' }, ids, opts).code, 'RECIPE_SCHEMA_INVALID');
+    globalThis.chrome = {
+      tabs: { get: async () => ({ url: 'https://elsewhere.example/' }) },
+      scripting: { executeScript: async () => assert.fail('Unexpected request after tab navigation') }
+    };
+    const bound = interpretRecipe(post.recipe, ids, opts);
+    assert.equal((await executeBoundSpec(bound.spec, 1)).code, 'RECIPE_ORIGIN_MISMATCH');
+  } finally {
+    if (savedIndex === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = savedIndex;
+    if (savedChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = savedChrome;
+  }
+});
+
+test('packaged Reddit post and user listings preserve request scope and page-two cursors', async () => {
+  const { compileRedditReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const savedIndex = globalThis.FsbRecipeIndex;
+  const origin = 'https://www.reddit.com';
+  const firstPayload = { data: { children: [{ kind: 't3', data: { id: 'first', title: 'Fixture one',
+    url: 'https://example.test/', selftext: 'Fixture body', internal: 'fixture-unreturned' } }],
+    after: 't3_fixture+2/=', modhash: 'fixture-unreturned' } };
+  const secondPayload = { data: { children: [{ kind: 't3', data: { id: 'second', title: 'Fixture two' } }], after: null } };
+  const cases = [
+    {
+      id: 'reddit.list_posts', args: { t: 'hour' }, path: '/hot.json?limit=25',
+      scoped: { subreddit: '/R/fixture  ', sort: 'top', t: 'week', include_body: true },
+      next: '/r/fixture/top.json?limit=25&t=week&after=t3_fixture%2B2%2F%3D', key: 'posts'
+    },
+    {
+      id: 'reddit.list_user_content', args: { username: '/U/fixture  ', where: 'overview' },
+      path: '/user/fixture/overview.json?limit=25',
+      scoped: { username: '/U/fixture  ', where: 'submitted', sort: 'new', include_body: true },
+      next: '/user/fixture/submitted.json?limit=25&sort=new&after=t3_fixture%2B2%2F%3D', key: 'items'
+    },
+    {
+      id: 'reddit.search_posts', args: { query: "foo's & /bar" }, path: "/search.json?q=foo's%20%26%20%2Fbar&limit=25&restrict_sr=false",
+      scoped: { query: "foo's & /bar", subreddit: '/R/fixture  ', sort: 'new', t: 'month', include_body: true },
+      next: "/r/fixture/search.json?q=foo's%20%26%20%2Fbar&limit=25&restrict_sr=true&sort=new&t=month&after=t3_fixture%2B2%2F%3D",
+      key: 'posts'
+    }
+  ];
+  try {
+    catalog.seedHeadHandlers();
+    const packaged = require('../extension/catalog/recipe-index.generated.js');
+    globalThis.FsbRecipeIndex = packaged;
+    const handlers = ['reddit.get_post', 'reddit.get_comment_thread'].map(slug =>
+      [slug, catalog.resolve(slug, origin).legacyHandler.handler]);
+    for (const row of cases) {
+      const { recipe, legacyHandler, tier } = catalog.resolve(row.id, origin);
+      assert.equal(tier, 'T1b');
+      assert.ok(legacyHandler);
+      const handler = legacyHandler.handler;
+      handlers.push([row.id, handler]);
+      const compiled = await compileRedditReadCandidate(row.id, handler);
+      assert.deepEqual(compiled.recipe, recipe);
+      const defaults = await replayPair(recipe, handler, row.args, firstPayload, origin, { invoke });
+      assert.equal(defaults.request.url, origin + row.path);
+      assert.equal(defaults.migrated.data[row.key][0].selftext, null);
+      const first = await replayPair(recipe, handler, { ...row.scoped, after: '' }, firstPayload, origin, { invoke });
+      assert.equal(first.request.url, origin + row.next.split('&after=')[0]);
+      assert.equal(first.migrated.data[row.key][0].selftext, 'Fixture body');
+      assert.equal(first.migrated.data.after, 't3_fixture+2/=');
+      assert.ok(!JSON.stringify(first.migrated).includes('fixture-unreturned'));
+      const next = await replayPair(recipe, handler, { ...row.scoped, after: first.migrated.data.after },
+        secondPayload, origin, { invoke });
+      assert.equal(next.request.url, origin + row.next);
+      assert.equal(next.migrated.data[row.key][0].id, 'second');
+      assert.equal(next.migrated.data.after, null);
+      assert.equal(next.migrated.tier, 'T1b');
+      const malformed = await replayPair(recipe, handler, row.args,
+        { ...firstPayload, errors: ['fixture error'] }, origin, { invoke });
+      assert.equal(malformed.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    }
+    globalThis.FsbRecipeIndex = { ...packaged, migration: {
+      ...packaged.migration, cohorts: packaged.migration.cohorts.map(cohort =>
+        cohort.id === 'reddit-reads' ? { ...cohort, enabled: false } : cohort)
+    } };
+    for (const [slug, handler] of handlers) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1a', slug);
+      assert.equal(entry.handler, handler, slug);
+    }
+  } finally {
+    if (savedIndex === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = savedIndex;
   }
 });
 

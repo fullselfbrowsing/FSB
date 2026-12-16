@@ -6409,6 +6409,7 @@
       var decoder = spec.reviewedDecoder;
       var starbucksOrchestra = decoder.kind === 'starbucks-orchestra';
       var candidates = decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
+        : decoder.kind === 'reddit-json' ? global.FsbHandlerReddit
         : (starbucksOrchestra || decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;
       var candidate = candidates && Object.prototype.hasOwnProperty.call(candidates, decoder.id) && candidates[decoder.id];
       var decoderContract = candidate && candidate.responseContract;

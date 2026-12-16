@@ -551,13 +551,18 @@
       "id": "reddit-reads",
       "enabled": true,
       "operations": [
+        "reddit.get_comment_thread",
         "reddit.get_me",
+        "reddit.get_post",
         "reddit.get_subreddit",
         "reddit.get_user",
         "reddit.list_flairs",
         "reddit.list_popular_subreddits",
+        "reddit.list_posts",
         "reddit.list_subscriptions",
+        "reddit.list_user_content",
         "reddit.read_inbox",
+        "reddit.search_posts",
         "reddit.search_subreddits"
       ]
     },

@@ -67,6 +67,12 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'
       && recipe.method === 'POST' && recipe.endpoint === '/apiproxy/v1/orchestra/' + contract.orchestra?.operationId;
     const pinterestRead = recipe.responseDecoder === 'pinterest-resource';
+    const redditRead = recipe.responseDecoder === 'reddit-json';
+    if (redditRead && (!reviewedException || !slug.startsWith('reddit.') || evidence.path !== 'catalog/handlers/reddit.js'
+      || recipe.origin !== 'https://www.reddit.com' || recipe.authStrategy !== 'same-origin-cookie'
+      || !isDeepStrictEqual(recipe.request, { header: { Accept: 'application/json' } }))) {
+      failures.push(slug + ': read differs from the reviewed Reddit transport');
+    }
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
       && (!reviewedException || (recipe.method !== 'GET' && !orchestraRead)
         || (pinterestRead

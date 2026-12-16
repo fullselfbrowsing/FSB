@@ -746,6 +746,59 @@ export async function compileLinearReadCandidate(slug, handler) {
   }
 }
 
+export async function compileRedditReadCandidate(slug, handler) {
+  try {
+    const contract = handler.responseContract;
+    const { contracts } = require('../catalog/recipe-vendor-contracts.json');
+    const vendorContract = Object.hasOwn(contracts, slug) ? contracts[slug] : null;
+    const origin = 'https://www.reddit.com';
+    if (!slug.startsWith('reddit.') || handler.origin !== origin || handler.sideEffectClass !== 'read'
+        || handler.executionAvailable === false || contract?.kind !== 'reddit-json') {
+      reject('unsupported-reddit-read-contract');
+    }
+    const params = structuredClone(handler.params);
+    const emptyAsMissing = ['subreddit', 'after'].filter(name =>
+      params.properties[name] && !(params.required || []).includes(name));
+    const recipe = {
+      schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET',
+      authStrategy: 'same-origin-cookie', params,
+      request: { header: { Accept: 'application/json' } }, responseDecoder: 'reddit-json',
+      ...(emptyAsMissing.length ? { emptyAsMissing } : {})
+    };
+    const samples = sampleReadArguments(params, { emptyAsMissing }).map(args => {
+      for (const name of ['subreddit', 'username', 'post_id', 'comment_id']) {
+        if (args[name]) args[name] = args[name].replaceAll('/', '-');
+      }
+      return args;
+    });
+    const seenQueryKeys = new Set();
+    const [full] = samples;
+    for (const name of ['sort', 'where']) {
+      for (const value of params.properties[name]?.enum || []) {
+        samples.push({ ...full, [name]: value });
+      }
+    }
+    if (params.properties.query) samples.push({ ...full, query: "fixture's & /phrase" });
+    for (const args of samples) {
+      const legacy = await probeRequest(handler, args, origin);
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      if (!bound.success || bound.spec.url !== legacy?.url || legacy.origin !== origin
+          || legacy.method !== 'GET' || legacy.authStrategy !== recipe.authStrategy || legacy.body != null
+          || legacy.followRedirects || legacy.csrfSource || legacy.authSource
+          || Object.keys(legacy.query || {}).length || !isDeepStrictEqual(legacy.headers, bound.spec.headers)) {
+        reject('reddit-request-parity');
+      }
+      for (const key of new URL(bound.spec.url).searchParams.keys()) seenQueryKeys.add(key);
+    }
+    if (!vendorContract || !isDeepStrictEqual(seenQueryKeys, new Set(vendorContract.queryKeys))) {
+      reject('reddit-query-contract');
+    }
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
+}
+
 export function sampleHtmlReadArguments(params) {
   const samples = sampleReadArguments(params);
   if (params.properties.username) samples.push({ username: '  fixture &é  ' });

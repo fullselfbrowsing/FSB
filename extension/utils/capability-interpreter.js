@@ -431,6 +431,37 @@
     throw new Error('invalid-confluence-route');
   }
 
+  function bindRedditRead(recipe, args, authMod, opts) {
+    var origin = 'https://www.reddit.com';
+    if (opts.tabOrigin !== origin) { return createRecipeError('RECIPE_ORIGIN_MISMATCH'); }
+    var handlers = global.FsbHandlerReddit;
+    var handler = handlers && owns(handlers, recipe.id) && handlers[recipe.id];
+    var contract = handler && handler.responseContract;
+    var request = recipe.request;
+    var headers = request.header || {};
+    if (!contract || contract.kind !== 'reddit-json' || recipe.endpoint !== contract.endpoint
+        || recipe.origin !== origin || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+        || recipe.tenantFamily || recipe.sessionContext
+        || Object.keys(request).length !== 1 || Object.keys(headers).length !== 1 || headers.Accept !== 'application/json') {
+      throw new Error('invalid-reddit-read-contract');
+    }
+    var bound = contract.bind(args);
+    if (bound.url.length > 16384) { throw new Error('request-url-size'); }
+    var spec = {
+      schemaVersion: 3,
+      url: bound.url,
+      method: 'GET',
+      origin: origin,
+      authStrategy: 'same-origin-cookie',
+      headers: bound.headers,
+      body: null,
+      reviewedDecoder: { kind: 'reddit-json', id: recipe.id, args: args }
+    };
+    if (recipe.maxBytes !== undefined) { spec.maxBytes = recipe.maxBytes; }
+    if (recipe.timeoutMs !== undefined) { spec.timeoutMs = recipe.timeoutMs; }
+    return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, spec, recipe) };
+  }
+
   function bindV3Request(recipe, args, authMod, opts) {
     var origin = recipe.origin;
     if (recipe.tenantFamily === 'atlassian.net') {
@@ -460,6 +491,9 @@
         return bindPinterestResource(recipe, args, authMod, opts, bindings, request);
       }
       if (request.pinterestResource) { throw new Error('missing-pinterest-response-decoder'); }
+      if (recipe.responseDecoder === 'reddit-json') {
+        return bindRedditRead(recipe, args, authMod, opts);
+      }
       if (recipe.dashboardRead) {
         var dashboard = {
           stripe: ['https://dashboard.stripe.com', '/v1/', 'application/json'],
