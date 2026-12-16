@@ -459,14 +459,18 @@ class VaultTabSourceTest {
         assertTrue(writer.substringAfter("} finally {").substringBefore("}").contains("file?.wipe()"))
     }
 
-    /** Amendment 16: the screen stays on while a database opens, and every way out clears the flag. */
+    /**
+     * Amendment 16: the screen stays on while a database opens, and every way out clears the flag. Not at the
+     * consent question, where nothing runs and the screen must still time out and lock the tab.
+     */
     @Test fun theScreenStaysOnOnlyWhileTheDatabaseOpens() {
         val transfer = source("shell/VaultTransfer.kt")
         val effect = transfer.substringAfter("DisposableEffect(activity, opening) {").substringBefore("\n    }\n")
         assertTrue(effect.contains("if (opening) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)"))
         assertTrue(effect.substringAfter("onDispose {").contains("clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)"))
         val opening = transfer.substringAfter("val opening = ").substringBefore("\n    DisposableEffect")
-        for (stage in listOf("Checking", "NeedsConsent", "Opening", "Reading")) assertTrue(stage, opening.contains("ImportStage.$stage"))
+        for (stage in listOf("Checking", "Opening", "Reading")) assertTrue(stage, opening.contains("ImportStage.$stage"))
+        for (stage in listOf("NeedsConsent", "Preview", "Idle", "Failed")) assertFalse(stage, opening.contains("ImportStage.$stage"))
         // Nowhere else: one add and one clear.
         assertEquals(2, Regex("FLAG_KEEP_SCREEN_ON").findAll(transfer).count())
     }

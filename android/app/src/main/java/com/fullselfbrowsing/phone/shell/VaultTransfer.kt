@@ -227,8 +227,8 @@ internal fun ImportPanel(status: VaultStatus, ops: VaultScreenOps, say: (String)
     var keyPending by remember { mutableIntStateOf(NO_PICK) }
 
     // The screen stays on while the database opens, whatever ends it: done, a refusal, Cancel, a lock or leaving.
-    val opening = stage == ImportStage.Checking || stage == ImportStage.NeedsConsent || stage == ImportStage.Opening ||
-        stage == ImportStage.Reading
+    // Not at the consent question: nothing runs there, and a phone put down on it must still time out and lock.
+    val opening = stage == ImportStage.Checking || stage == ImportStage.Opening || stage == ImportStage.Reading
     DisposableEffect(activity, opening) {
         if (opening) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose { if (opening) activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
