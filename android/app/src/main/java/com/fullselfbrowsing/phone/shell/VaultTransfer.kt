@@ -819,8 +819,11 @@ internal fun ExportPanel(ops: VaultScreenOps, exportPicker: ActivityResultLaunch
         Text(VaultCopy.FILE_PASSWORD, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
         ChoiceRow(VaultCopy.USE_GENERATED, !own, !busy) { own = false; error = "" }
         if (!own) {
-            // Monospace, as FSB's code element, and never selectable: selection would offer Copy.
-            Text(passphrase, fontFamily = mono, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            // Monospace, as FSB's code element, and never selectable: selection would offer Copy. Kept out of the
+            // accessibility tree like every shown secret: another service or a uiautomator dump would read the one
+            // passphrase that opens the whole export. TalkBack hears "Passphrase shown" instead.
+            Text(passphrase, Modifier.clearAndSetSemantics { contentDescription = VaultCopy.PASSPHRASE_SHOWN },
+                fontFamily = mono, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Secondary(VaultCopy.SUGGEST_ANOTHER) {
                 if (!busy) {
                     passphrase = generatePassphrase()

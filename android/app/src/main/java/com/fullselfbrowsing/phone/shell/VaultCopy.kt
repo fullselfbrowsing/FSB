@@ -146,6 +146,7 @@ internal object VaultCopy {
     const val PASSWORD_SHOWN = "Password shown"
     const val CARD_NUMBER_SHOWN = "Card number shown"
     const val CODE_SHOWN = "Security code shown"
+    const val PASSPHRASE_SHOWN = "Passphrase shown"
     const val EDIT = "Edit"
     const val CARD = "Card"
     const val UNKNOWN_BRAND = "Unknown"

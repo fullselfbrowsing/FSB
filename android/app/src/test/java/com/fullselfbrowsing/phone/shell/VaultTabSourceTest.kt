@@ -524,7 +524,10 @@ class VaultTabSourceTest {
     @Test fun theExportChecksThePasswordThenThePinThenMakesTheFileBeforeThePicker() {
         val transfer = source("shell/VaultTransfer.kt")
         val panel = transfer.substringAfter("internal fun ExportPanel(").substringBefore("\n}\n")
-        assertTrue(panel.contains("Text(passphrase, fontFamily = mono"))
+        assertTrue(panel.contains(
+            "Text(passphrase, Modifier.clearAndSetSemantics { contentDescription = VaultCopy.PASSPHRASE_SHOWN },\n                fontFamily = mono"))
+        // The passphrase is drawn once, and never as a plain text node another service could read.
+        assertEquals(1, Regex("Text\\(passphrase").findAll(panel).count())
         for (name in listOf("unlockByBiometric", "FingerprintUnlock", "tabKeyPrompt", "VaultTabKey", "authenticateVault")) {
             assertFalse(name, panel.contains(name))
         }
