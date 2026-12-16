@@ -101,6 +101,13 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       failures.push(slug + ': session lookup differs from the reviewed contract');
     }
     const request = recipe.request || {};
+    if (request.storageRead !== contract.storageRead || (request.storageRead
+      && (!reviewedException || recipe.method !== 'GET' || recipe.authStrategy !== contract.authStrategy
+        || !recipe.id.startsWith(request.storageRead + '.') || request.header?.Accept !== 'application/json'
+        || request.storageRead !== 'hack2hire' || recipe.origin !== 'https://www.hack2hire.com'
+        || !recipe.endpoint.startsWith('/algro/v1/') || contract.targetOrigin !== 'https://api.hack2hire.com'))) {
+      failures.push(slug + ': storage read differs from the reviewed transport');
+    }
     if (request.header?.['x-spiferack'] !== contract.spiferack
       || request.npmPackageName !== contract.npmPackageName
       || request.redditPath !== contract.redditPath

@@ -311,6 +311,11 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/tumblr.js",
       "note": "The browser route, fixed headers and response envelope are pinned by vendor/opentabs-snapshot/plugins/tumblr at 4b17021637d2cac12b8d84d21c40e765aa7b85e9 and legacy replay. The official Tumblr API reference at https://raw.githubusercontent.com/tumblr/docs/master/api.md describes the separate api.tumblr.com v2 contract."
+    },
+    "hack2hire": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/hack2hire.js",
+      "note": "Pinned OpenTabs 4b17021637d2 Hack2Hire API and tools document these browser GET requests from www.hack2hire.com to the first-party API with its existing bearer and user-ID headers, no cookies, and an envelope containing data. Browser validation is deferred."
     }
   },
   "contracts": {
@@ -3674,60 +3679,214 @@
         "action": "get_directions_info"
       }
     },
-    "snowflake.diagnose": {
-      "origin": "https://app.snowflake.com",
+    "hack2hire.get_comment": {
+      "origin": "https://www.hack2hire.com",
       "method": "GET",
-      "endpoint": "/",
-      "source": "snowflake-page-read",
+      "endpoint": "/algro/v1/comment/{{commentId}}",
+      "source": "hack2hire",
       "queryKeys": [],
-      "pageRead": {
-        "namespace": "snowflake",
-        "action": "diagnose"
-      }
+      "storageRead": "hack2hire",
+      "targetOrigin": "https://api.hack2hire.com",
+      "authStrategy": "none"
     },
-    "snowflake.get_session": {
-      "origin": "https://app.snowflake.com",
+    "hack2hire.get_company_question_stats": {
+      "origin": "https://www.hack2hire.com",
       "method": "GET",
-      "endpoint": "/",
-      "source": "snowflake-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "snowflake",
-        "action": "get_session"
-      }
+      "endpoint": "/algro/v1/post/company-statistics",
+      "source": "hack2hire",
+      "queryKeys": [
+        "company"
+      ],
+      "requiredQuery": [
+        "company"
+      ],
+      "storageRead": "hack2hire",
+      "targetOrigin": "https://api.hack2hire.com",
+      "authStrategy": "none"
     },
-    "snowflake.list_dashboards": {
-      "origin": "https://app.snowflake.com",
+    "hack2hire.get_completed_question_count": {
+      "origin": "https://www.hack2hire.com",
       "method": "GET",
-      "endpoint": "/",
-      "source": "snowflake-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "snowflake",
-        "action": "list_dashboards"
-      }
+      "endpoint": "/algro/v1/user/completed-post-count",
+      "source": "hack2hire",
+      "queryKeys": [
+        "company",
+        "type",
+        "selectedCollectionKey"
+      ],
+      "storageRead": "hack2hire",
+      "targetOrigin": "https://api.hack2hire.com",
+      "authStrategy": "none"
     },
-    "snowflake.list_folders": {
-      "origin": "https://app.snowflake.com",
+    "hack2hire.get_current_user": {
+      "origin": "https://www.hack2hire.com",
       "method": "GET",
-      "endpoint": "/",
-      "source": "snowflake-page-read",
+      "endpoint": "/algro/v1/user/profile",
+      "source": "hack2hire",
       "queryKeys": [],
-      "pageRead": {
-        "namespace": "snowflake",
-        "action": "list_folders"
-      }
+      "storageRead": "hack2hire",
+      "targetOrigin": "https://api.hack2hire.com",
+      "authStrategy": "none"
     },
-    "snowflake.list_worksheets": {
-      "origin": "https://app.snowflake.com",
+    "hack2hire.get_question": {
+      "origin": "https://www.hack2hire.com",
       "method": "GET",
-      "endpoint": "/",
-      "source": "snowflake-page-read",
+      "endpoint": "/algro/v1/post/{{postId}}",
+      "source": "hack2hire",
       "queryKeys": [],
-      "pageRead": {
-        "namespace": "snowflake",
-        "action": "list_worksheets"
-      }
+      "storageRead": "hack2hire",
+      "targetOrigin": "https://api.hack2hire.com",
+      "authStrategy": "none"
+    },
+    "hack2hire.get_question_neighbors": {
+      "origin": "https://www.hack2hire.com",
+      "method": "GET",
+      "endpoint": "/algro/v1/post/{{postId}}/previous-next",
+      "source": "hack2hire",
+      "queryKeys": [
+        "company",
+        "type",
+        "sortedBy"
+      ],
+      "requiredQuery": [
+        "sortedBy"
+      ],
+      "storageRead": "hack2hire",
+      "targetOrigin": "https://api.hack2hire.com",
+      "authStrategy": "none"
+    },
+    "hack2hire.get_subscription": {
+      "origin": "https://www.hack2hire.com",
+      "method": "GET",
+      "endpoint": "/algro/v1/user/subscription-detail",
+      "source": "hack2hire",
+      "queryKeys": [],
+      "storageRead": "hack2hire",
+      "targetOrigin": "https://api.hack2hire.com",
+      "authStrategy": "none"
+    },
+    "hack2hire.list_comment_replies": {
+      "origin": "https://www.hack2hire.com",
+      "method": "GET",
+      "endpoint": "/algro/v1/comment/reply/filter",
+      "source": "hack2hire",
+      "queryKeys": [
+        "commentId",
+        "page",
+        "perPage"
+      ],
+      "requiredQuery": [
+        "commentId",
+        "page",
+        "perPage"
+      ],
+      "storageRead": "hack2hire",
+      "targetOrigin": "https://api.hack2hire.com",
+      "authStrategy": "none"
+    },
+    "hack2hire.list_companies": {
+      "origin": "https://www.hack2hire.com",
+      "method": "GET",
+      "endpoint": "/algro/v1/company-directory",
+      "source": "hack2hire",
+      "queryKeys": [],
+      "storageRead": "hack2hire",
+      "targetOrigin": "https://api.hack2hire.com",
+      "authStrategy": "none"
+    },
+    "hack2hire.list_my_bookmarks": {
+      "origin": "https://www.hack2hire.com",
+      "method": "GET",
+      "endpoint": "/algro/v1/user/filter-bookmark-post-records",
+      "source": "hack2hire",
+      "queryKeys": [
+        "page",
+        "perPage",
+        "postId"
+      ],
+      "requiredQuery": [
+        "page",
+        "perPage"
+      ],
+      "storageRead": "hack2hire",
+      "targetOrigin": "https://api.hack2hire.com",
+      "authStrategy": "none"
+    },
+    "hack2hire.list_my_visits": {
+      "origin": "https://www.hack2hire.com",
+      "method": "GET",
+      "endpoint": "/algro/v1/user/filter-visit-post-records",
+      "source": "hack2hire",
+      "queryKeys": [
+        "page",
+        "perPage",
+        "postId"
+      ],
+      "requiredQuery": [
+        "page",
+        "perPage"
+      ],
+      "storageRead": "hack2hire",
+      "targetOrigin": "https://api.hack2hire.com",
+      "authStrategy": "none"
+    },
+    "hack2hire.list_question_coding_problems": {
+      "origin": "https://www.hack2hire.com",
+      "method": "GET",
+      "endpoint": "/algro/v1/coding/filter",
+      "source": "hack2hire",
+      "queryKeys": [
+        "postId"
+      ],
+      "requiredQuery": [
+        "postId"
+      ],
+      "storageRead": "hack2hire",
+      "targetOrigin": "https://api.hack2hire.com",
+      "authStrategy": "none"
+    },
+    "hack2hire.list_question_comments": {
+      "origin": "https://www.hack2hire.com",
+      "method": "GET",
+      "endpoint": "/algro/v1/comment/filter",
+      "source": "hack2hire",
+      "queryKeys": [
+        "page",
+        "perPage",
+        "postId",
+        "codingQuestionId"
+      ],
+      "requiredQuery": [
+        "page",
+        "perPage"
+      ],
+      "storageRead": "hack2hire",
+      "targetOrigin": "https://api.hack2hire.com",
+      "authStrategy": "none"
+    },
+    "hack2hire.list_questions": {
+      "origin": "https://www.hack2hire.com",
+      "method": "GET",
+      "endpoint": "/algro/v1/post/filter",
+      "source": "hack2hire",
+      "queryKeys": [
+        "page",
+        "perPage",
+        "companyTags",
+        "type",
+        "algorithmTags",
+        "stages",
+        "difficulty",
+        "selectedCollectionKey",
+        "sortBy"
+      ],
+      "requiredQuery": [
+        "page",
+        "perPage"
+      ],
+      "storageRead": "hack2hire",
+      "targetOrigin": "https://api.hack2hire.com",
+      "authStrategy": "none"
     },
     "hackernews.get_item": {
       "origin": "https://news.ycombinator.com",
@@ -6973,6 +7132,61 @@
         "sortBy"
       ],
       "tenantFamily": "sentry.io"
+    },
+    "snowflake.diagnose": {
+      "origin": "https://app.snowflake.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "snowflake-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "diagnose"
+      }
+    },
+    "snowflake.get_session": {
+      "origin": "https://app.snowflake.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "snowflake-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "get_session"
+      }
+    },
+    "snowflake.list_dashboards": {
+      "origin": "https://app.snowflake.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "snowflake-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "list_dashboards"
+      }
+    },
+    "snowflake.list_folders": {
+      "origin": "https://app.snowflake.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "snowflake-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "list_folders"
+      }
+    },
+    "snowflake.list_worksheets": {
+      "origin": "https://app.snowflake.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "snowflake-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "list_worksheets"
+      }
     },
     "starbucks.find_stores": {
       "origin": "https://www.starbucks.com",

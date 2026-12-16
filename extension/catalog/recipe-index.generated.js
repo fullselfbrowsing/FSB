@@ -8016,6 +8016,597 @@
     },
     {
       "schemaVersion": 3,
+      "id": "hack2hire.get_comment",
+      "origin": "https://www.hack2hire.com",
+      "endpoint": "/algro/v1/comment/{{commentId}}",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "commentId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comment ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "commentId"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "hack2hire"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hack2hire.get_company_question_stats",
+      "origin": "https://www.hack2hire.com",
+      "endpoint": "/algro/v1/post/company-statistics",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Company key in uppercase"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "company"
+        ]
+      },
+      "request": {
+        "query": {
+          "company": "{{company}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "hack2hire"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hack2hire.get_completed_question_count",
+      "origin": "https://www.hack2hire.com",
+      "endpoint": "/algro/v1/user/completed-post-count",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Company key in uppercase"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ALGORITHM",
+              "SD",
+              "ML_SD",
+              "BLOG"
+            ],
+            "description": "Question type"
+          },
+          "selectedCollectionKey": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Curated collection key"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "company": "{{company?}}",
+          "type": "{{type?}}",
+          "selectedCollectionKey": "{{selectedCollectionKey?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "hack2hire"
+      },
+      "emptyAsMissing": [
+        "company",
+        "selectedCollectionKey"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hack2hire.get_current_user",
+      "origin": "https://www.hack2hire.com",
+      "endpoint": "/algro/v1/user/profile",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "hack2hire"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hack2hire.get_question_neighbors",
+      "origin": "https://www.hack2hire.com",
+      "endpoint": "/algro/v1/post/{{postId}}/previous-next",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Post ID"
+          },
+          "company": {
+            "type": "string",
+            "description": "Company key in uppercase"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ALGORITHM",
+              "SD",
+              "ML_SD",
+              "BLOG"
+            ],
+            "description": "Question type"
+          },
+          "sortedBy": {
+            "type": "string",
+            "enum": [
+              "isLocked",
+              "frequency",
+              "difficulty",
+              "createdDate"
+            ],
+            "description": "Sort field",
+            "default": "isLocked"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "postId"
+        ]
+      },
+      "request": {
+        "query": {
+          "company": "{{company?}}",
+          "type": "{{type?}}",
+          "sortedBy": "{{sortedBy}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "hack2hire"
+      },
+      "emptyAsMissing": [
+        "company"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hack2hire.get_question",
+      "origin": "https://www.hack2hire.com",
+      "endpoint": "/algro/v1/post/{{postId}}",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Post ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "postId"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "hack2hire"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hack2hire.get_subscription",
+      "origin": "https://www.hack2hire.com",
+      "endpoint": "/algro/v1/user/subscription-detail",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "hack2hire"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hack2hire.list_comment_replies",
+      "origin": "https://www.hack2hire.com",
+      "endpoint": "/algro/v1/comment/reply/filter",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "commentId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Parent comment ID"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number",
+            "default": 1
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Results per page",
+            "default": 10
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "commentId"
+        ]
+      },
+      "request": {
+        "query": {
+          "commentId": "{{commentId}}",
+          "page": "{{page}}",
+          "perPage": "{{perPage}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "hack2hire"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hack2hire.list_companies",
+      "origin": "https://www.hack2hire.com",
+      "endpoint": "/algro/v1/company-directory",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "hack2hire"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hack2hire.list_my_bookmarks",
+      "origin": "https://www.hack2hire.com",
+      "endpoint": "/algro/v1/user/filter-bookmark-post-records",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "description": "Optional post ID filter"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number",
+            "default": 1
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999,
+            "description": "Results per page",
+            "default": 25
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page": "{{page}}",
+          "perPage": "{{perPage}}",
+          "postId": "{{postId?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "hack2hire"
+      },
+      "emptyAsMissing": [
+        "postId"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hack2hire.list_my_visits",
+      "origin": "https://www.hack2hire.com",
+      "endpoint": "/algro/v1/user/filter-visit-post-records",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "description": "Optional post ID filter"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number",
+            "default": 1
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999,
+            "description": "Results per page",
+            "default": 25
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page": "{{page}}",
+          "perPage": "{{perPage}}",
+          "postId": "{{postId?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "hack2hire"
+      },
+      "emptyAsMissing": [
+        "postId"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hack2hire.list_question_coding_problems",
+      "origin": "https://www.hack2hire.com",
+      "endpoint": "/algro/v1/coding/filter",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Post ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "postId"
+        ]
+      },
+      "request": {
+        "query": {
+          "postId": "{{postId}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "hack2hire"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hack2hire.list_question_comments",
+      "origin": "https://www.hack2hire.com",
+      "endpoint": "/algro/v1/comment/filter",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "description": "Post ID"
+          },
+          "codingQuestionId": {
+            "type": "string",
+            "description": "Coding question ID"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number",
+            "default": 1
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Results per page",
+            "default": 10
+          }
+        },
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "postId"
+            ]
+          },
+          {
+            "required": [
+              "codingQuestionId"
+            ]
+          }
+        ]
+      },
+      "request": {
+        "query": {
+          "page": "{{page}}",
+          "perPage": "{{perPage}}",
+          "postId": "{{postId?}}",
+          "codingQuestionId": "{{codingQuestionId?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "hack2hire"
+      },
+      "emptyAsMissing": [
+        "postId",
+        "codingQuestionId"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "hack2hire.list_questions",
+      "origin": "https://www.hack2hire.com",
+      "endpoint": "/algro/v1/post/filter",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "companyTags": {
+            "type": "string",
+            "description": "Company key in uppercase"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ALGORITHM",
+              "SD",
+              "ML_SD",
+              "BLOG"
+            ],
+            "description": "Question type"
+          },
+          "algorithmTags": {
+            "type": "string",
+            "description": "Algorithm/topic tag"
+          },
+          "stages": {
+            "type": "string",
+            "enum": [
+              "SCREENING",
+              "OA",
+              "ONSITE",
+              "PHONE"
+            ],
+            "description": "Interview stage"
+          },
+          "difficulty": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "Difficulty level"
+          },
+          "selectedCollectionKey": {
+            "type": "string",
+            "description": "Curated collection key"
+          },
+          "sortBy": {
+            "type": "string",
+            "enum": [
+              "isLocked",
+              "frequency",
+              "difficulty",
+              "createdDate"
+            ],
+            "description": "Sort field"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number",
+            "default": 1
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page",
+            "default": 10
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "page": "{{page}}",
+          "perPage": "{{perPage}}",
+          "companyTags": "{{companyTags?}}",
+          "type": "{{type?}}",
+          "algorithmTags": "{{algorithmTags?}}",
+          "stages": "{{stages?}}",
+          "difficulty": "{{difficulty?}}",
+          "selectedCollectionKey": "{{selectedCollectionKey?}}",
+          "sortBy": "{{sortBy?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "storageRead": "hack2hire"
+      },
+      "emptyAsMissing": [
+        "companyTags",
+        "algorithmTags",
+        "selectedCollectionKey"
+      ]
+    },
+    {
+      "schemaVersion": 3,
       "id": "hackernews.get_item",
       "origin": "https://news.ycombinator.com",
       "endpoint": "/item",
@@ -127943,6 +128534,26 @@
           "tumblr.get_user_likes",
           "tumblr.get_user_limits",
           "tumblr.search_tagged"
+        ]
+      },
+      {
+        "id": "hack2hire-reads",
+        "enabled": true,
+        "operations": [
+          "hack2hire.get_comment",
+          "hack2hire.get_company_question_stats",
+          "hack2hire.get_completed_question_count",
+          "hack2hire.get_current_user",
+          "hack2hire.get_question",
+          "hack2hire.get_question_neighbors",
+          "hack2hire.get_subscription",
+          "hack2hire.list_comment_replies",
+          "hack2hire.list_companies",
+          "hack2hire.list_my_bookmarks",
+          "hack2hire.list_my_visits",
+          "hack2hire.list_question_coding_problems",
+          "hack2hire.list_question_comments",
+          "hack2hire.list_questions"
         ]
       }
     ]

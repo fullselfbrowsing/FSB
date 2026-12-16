@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 3,
+  "id": "hack2hire.get_question_neighbors",
+  "origin": "https://www.hack2hire.com",
+  "endpoint": "/algro/v1/post/{{postId}}/previous-next",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "postId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Post ID"
+      },
+      "company": {
+        "type": "string",
+        "description": "Company key in uppercase"
+      },
+      "type": {
+        "type": "string",
+        "enum": [
+          "ALGORITHM",
+          "SD",
+          "ML_SD",
+          "BLOG"
+        ],
+        "description": "Question type"
+      },
+      "sortedBy": {
+        "type": "string",
+        "enum": [
+          "isLocked",
+          "frequency",
+          "difficulty",
+          "createdDate"
+        ],
+        "description": "Sort field",
+        "default": "isLocked"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "postId"
+    ]
+  },
+  "request": {
+    "query": {
+      "company": "{{company?}}",
+      "type": "{{type?}}",
+      "sortedBy": "{{sortedBy}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "hack2hire"
+  },
+  "emptyAsMissing": [
+    "company"
+  ]
+}

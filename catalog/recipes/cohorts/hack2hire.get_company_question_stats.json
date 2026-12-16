@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "hack2hire.get_company_question_stats",
+  "origin": "https://www.hack2hire.com",
+  "endpoint": "/algro/v1/post/company-statistics",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "company": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Company key in uppercase"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "company"
+    ]
+  },
+  "request": {
+    "query": {
+      "company": "{{company}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "hack2hire"
+  }
+}

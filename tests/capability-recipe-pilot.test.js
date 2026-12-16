@@ -61,6 +61,12 @@ function dashboardFixtureHtml(dashboard) {
   const attributes = dashboard.scriptId ? ' id="' + dashboard.scriptId + '"' : '';
   return '<script' + attributes + '>' + JSON.stringify(dashboard.document) + '</script>';
 }
+const storageCarrier = 'fixture-bearer-only-in-page';
+const storageUser = 'fixture-signed-in-user';
+const storageFixture = {
+  ALGRO_TOKEN: JSON.stringify(storageCarrier),
+  USER_ID: JSON.stringify(storageUser)
+};
 
 async function replayPair(recipe, handler, args, payload, origin = recipe.origin, http = {}) {
   const tabId = 7;
@@ -71,10 +77,14 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
   const requests = [];
   const worlds = [];
   const linear = !!recipe.request.linearGraphql;
-  const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location,
-    document: globalThis.document, localStorage: globalThis.localStorage };
+  const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location, document: globalThis.document };
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   globalThis.location = { origin, href: tabUrl };
-  if (linear) globalThis.localStorage = { getItem: key => linearStorage[key] ?? null };
+  if (recipe.request.storageRead || linear) {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true, value: { getItem: name => (linear ? linearStorage : storageFixture)[name] ?? null }
+    });
+  }
   if (recipe.request.csrf === 'leetcode-cookie') globalThis.document = { cookie: 'csrftoken=fixture-csrf' };
   if (recipe.request.csrf === 'redfin-cookie') globalThis.document = { cookie: 'RF_AUTH=fixture-csrf' };
   if (recipe.request.csrf === 'retool-cookie') globalThis.document = { cookie: 'xsrfToken=fixture-csrf' };
@@ -94,7 +104,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       : new Response(http.body ?? JSON.stringify(payload), {
         status: http.status, headers: { 'Content-Type': 'application/json', ...http.headers }
       });
-    Object.defineProperty(response, 'url', { value: url });
+    Object.defineProperty(response, 'url', { value: new URL(url).href });
     return response;
   };
   globalThis.chrome = {
@@ -155,8 +165,8 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     assert.equal(requests.length, 2);
     const [previous, current] = requests;
     const targetOrigin = recipe.request.publicAppView ? 'https://public.api.bsky.app'
-      : linear ? linearApi : recipe.request.lucidHost ? 'https://' + recipe.request.lucidHost : origin;
-    const mode = recipe.request.publicAppView || recipe.request.lucidHost || linear ? 'cors' : 'same-origin';
+      : linear ? linearApi : recipe.request.lucidHost ? 'https://' + recipe.request.lucidHost : recipe.request.storageRead === 'hack2hire' ? 'https://api.hack2hire.com' : origin;
+    const mode = targetOrigin === origin ? 'same-origin' : 'cors';
     assert.equal(current.mode, mode);
     assert.equal(current.credentials, recipe.authStrategy === 'none' ? 'omit' : 'include');
     assert.equal(new URL(current.url).origin, targetOrigin);
@@ -204,6 +214,10 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     }
     return { legacy, migrated, request: current };
   } finally {
+    if (recipe.request.storageRead || linear) {
+      if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+      else delete globalThis.localStorage;
+    }
     for (const [name, value] of Object.entries(original)) {
       if (value === undefined) { delete globalThis[name]; }
       else { globalThis[name] = value; }
@@ -1705,6 +1719,131 @@ test('Linear page transport fails closed before reading account context for any 
     assert.equal(requests, 0);
   } finally {
     for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
+test('packaged Hack2Hire reads preserve signed-in request and response parity', async () => {
+  const { hack2hireCohortCases } = await cohortGuide;
+  const { sampleReadArguments } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const { slug, handler, payloads, options } of hack2hireCohortCases()) {
+      const entry = catalog.resolve(slug, handler.origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.handler.sideEffectClass, 'read');
+      const args = sampleReadArguments(handler.params, options);
+      for (const [i, input] of args.entries()) {
+        const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler,
+          input, payloads[i % payloads.length]);
+        assert.equal(migrated.success, true);
+        assert.equal(request.redirect, 'manual');
+        assert.equal(request.headers.authorization, 'Bearer ' + storageCarrier);
+        assert.equal(request.headers['x-user-id'], storageUser);
+        assert.equal(migrated.headers, undefined);
+      }
+      const failed = await replayPair(entry.recipe, entry.legacyHandler.handler, args[0], {
+        ...payloads[0], status: { code: 403 }
+      });
+      assert.equal(failed.migrated.success, false);
+      assert.equal(failed.migrated.data, undefined);
+      assert.equal(failed.migrated.text, undefined);
+    }
+    const comments = catalog.resolve('hack2hire.list_question_comments', 'https://www.hack2hire.com').recipe;
+    assert.equal(interpretRecipe(comments, {}, { trustedProvenance: 'bundled', tabOrigin: comments.origin }).success, false);
+    const { FsbConsentGate } = require('../extension/utils/capability-router.js');
+    const entry = catalog.resolve(comments.id, comments.origin);
+    const consent = await FsbConsentGate.evaluate({ slug: comments.id, origin: comments.origin, entry });
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal(consent.method, 'GET');
+    migration.cohorts.find(cohort => cohort.id === 'hack2hire-reads').enabled = false;
+    assert.equal(catalog.resolve(comments.id, comments.origin).tier, 'T1a');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Hack2Hire storage reads reject other origins and request shapes before reading auth', async () => {
+  await cohortGuide;
+  require('../catalog/handlers/hack2hire.js');
+  const recipe = require('../catalog/recipes/cohorts/hack2hire.get_question.json');
+  const options = { trustedProvenance: 'bundled', tabOrigin: recipe.origin };
+  const bound = interpretRecipe(recipe, { postId: 'fixture-post' }, options);
+  assert.equal(bound.success, true);
+  assert.equal(interpretRecipe(recipe, { postId: 'fixture/post' }, options).success, false);
+  assert.equal(interpretRecipe(recipe, { postId: 'fixture%2fpost' }, options).success, false);
+  assert.equal(interpretRecipe(recipe, { postId: 'fixture-post' }, { ...options, tabOrigin: 'https://evil.example' }).success, false);
+  const original = { location: globalThis.location, fetch: globalThis.fetch };
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  globalThis.location = { origin: recipe.origin };
+  let lookups = 0;
+  let requests = 0;
+  let values = storageFixture;
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true, value: { getItem: name => { lookups++; return values[name] ?? null; } }
+  });
+  let body = { data: { id: 'fixture-post' } };
+  let bodyHeaders;
+  let responseType;
+  globalThis.fetch = async url => {
+    requests++;
+    const response = new Response(JSON.stringify(body), { headers: bodyHeaders });
+    Object.defineProperty(response, 'url', { value: url });
+    if (responseType) Object.defineProperty(response, 'type', { value: responseType });
+    return response;
+  };
+  try {
+    const spec = bound.spec;
+    for (const override of [
+      { url: spec.url.replace('api.hack2hire.com', 'example.test') },
+      { url: spec.url + '?user_id=other' },
+      { url: spec.url.replace('fixture-post', 'filter') },
+      { url: spec.url.replace('fixture-post', 'fixture%2Fpost') },
+      { url: spec.url.replace('/algro/v1/post/', '/algro/v1/user/') },
+      { origin: 'https://example.test' },
+      { method: 'POST' },
+      { body: '{}' },
+      { followRedirects: true },
+      { credentials: 'include' },
+      { headers: { ...spec.headers, Authorization: 'fixture-override' } },
+      { _authNeed: { kind: 'bearer', tokenKey: 'other' } }
+    ]) {
+      const rejected = await capabilityFetchInPage({ ...spec, ...override });
+      assert.equal(rejected.failureKind, 'origin', JSON.stringify(override));
+    }
+    assert.equal(lookups, 0);
+    assert.equal(requests, 0);
+    values = { ...storageFixture, ALGRO_TOKEN: '{incomplete' };
+    assert.equal((await capabilityFetchInPage(spec)).failureKind, 'auth');
+    values = { ...storageFixture, USER_ID: undefined };
+    assert.equal((await capabilityFetchInPage(spec)).failureKind, 'auth');
+    assert.equal(requests, 0);
+    values = storageFixture;
+    body = { data: { credentialEcho: storageCarrier } };
+    const echo = await capabilityFetchInPage(spec);
+    assert.equal(echo.failureKind, 'auth');
+    assert.equal(JSON.stringify(echo).includes(storageCarrier), false);
+    body = { data: { id: 'fixture-post' } };
+    bodyHeaders = { 'Retry-After': storageCarrier };
+    assert.equal((await capabilityFetchInPage(spec)).failureKind, 'auth');
+    bodyHeaders = undefined;
+    responseType = 'opaqueredirect';
+    const redirect = await capabilityFetchInPage(spec);
+    assert.equal(redirect.redirected, true);
+    assert.equal(redirect.json, null);
+    assert.equal(redirect.finalUrl, undefined);
+  } finally {
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else delete globalThis.localStorage;
+    for (const [name, value] of Object.entries(original)) {
       if (value === undefined) delete globalThis[name];
       else globalThis[name] = value;
     }

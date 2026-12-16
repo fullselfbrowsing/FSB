@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 3,
+  "id": "hack2hire.list_question_comments",
+  "origin": "https://www.hack2hire.com",
+  "endpoint": "/algro/v1/comment/filter",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "postId": {
+        "type": "string",
+        "description": "Post ID"
+      },
+      "codingQuestionId": {
+        "type": "string",
+        "description": "Coding question ID"
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number",
+        "default": 1
+      },
+      "perPage": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Results per page",
+        "default": 10
+      }
+    },
+    "additionalProperties": false,
+    "anyOf": [
+      {
+        "required": [
+          "postId"
+        ]
+      },
+      {
+        "required": [
+          "codingQuestionId"
+        ]
+      }
+    ]
+  },
+  "request": {
+    "query": {
+      "page": "{{page}}",
+      "perPage": "{{perPage}}",
+      "postId": "{{postId?}}",
+      "codingQuestionId": "{{codingQuestionId?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "hack2hire"
+  },
+  "emptyAsMissing": [
+    "postId",
+    "codingQuestionId"
+  ]
+}

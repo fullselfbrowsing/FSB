@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 3,
+  "id": "hack2hire.list_my_visits",
+  "origin": "https://www.hack2hire.com",
+  "endpoint": "/algro/v1/user/filter-visit-post-records",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "postId": {
+        "type": "string",
+        "description": "Optional post ID filter"
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Page number",
+        "default": 1
+      },
+      "perPage": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 999,
+        "description": "Results per page",
+        "default": 25
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "page": "{{page}}",
+      "perPage": "{{perPage}}",
+      "postId": "{{postId?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "hack2hire"
+  },
+  "emptyAsMissing": [
+    "postId"
+  ]
+}

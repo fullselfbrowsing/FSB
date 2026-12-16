@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "hack2hire.get_comment",
+  "origin": "https://www.hack2hire.com",
+  "endpoint": "/algro/v1/comment/{{commentId}}",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "commentId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Comment ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "commentId"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "hack2hire"
+  }
+}

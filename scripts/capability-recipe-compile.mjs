@@ -17,6 +17,19 @@ const csrfSources = {
   'retool-cookie': { from: 'cookie', selector: 'xsrfToken', header: 'X-Xsrf-Token' }
 };
 const amplitudeOrganization = 'fixture-org_42';
+const storageReadTransports = {
+  hack2hire: {
+    origin: 'https://www.hack2hire.com',
+    targetOrigin: 'https://api.hack2hire.com',
+    authStrategy: 'none',
+    credentials: 'omit',
+    authNeed: {
+      kind: 'bearer', source: 'storage', storage: 'localStorage', tokenKey: 'ALGRO_TOKEN',
+      parseJson: true, header: 'Authorization', prefix: 'Bearer ',
+      extraHeaders: [{ header: 'x-user-id', storageKey: 'USER_ID', parseJson: true }]
+    }
+  }
+};
 const graphqlTransports = new Map([
   ['amplitude', { origin: 'https://app.amplitude.com', endpoint: '/t/graphql/org/{{context_id}}', scopedOrg: true }],
   ['leetcode', { origin: 'https://leetcode.com', endpoint: '/graphql/', csrf: 'leetcode-cookie' }],
@@ -129,7 +142,7 @@ function sampleParam(name, property, variant, slot) {
 }
 
 export function sampleReadArguments(params, { npmPackageName, circleciProjectSlug, redditPath, emptyAsMissing, dashboardRead,
-  sampleStringArrays, sampleBooleanCombinations, repeatQuery } = {}) {
+  sampleStringArrays, sampleBooleanCombinations, repeatQuery, requiredEither, storageRead } = {}) {
   const names = Object.keys(params.properties);
   const sample = variant => Object.fromEntries(names.map((name, slot) => {
     const property = params.properties[name];
@@ -149,7 +162,14 @@ export function sampleReadArguments(params, { npmPackageName, circleciProjectSlu
   const variants = [sample(0), sample(1)];
   const required = new Set(params.required || []);
   const requiredOnly = Object.fromEntries(Object.entries(variants[0]).filter(([name]) => required.has(name)));
+  const minimal = requiredEither ? { ...requiredOnly, [requiredEither[0]]: variants[0][requiredEither[0]] } : requiredOnly;
+  const alternate = (requiredEither || []).slice(1).map(name => ({ ...requiredOnly, [name]: variants[0][name] }));
   const escaped = sample(2);
+  if (storageRead) {
+    for (const name of names) {
+      if (typeof escaped[name] === 'string') escaped[name] = escaped[name].replaceAll('/', '-');
+    }
+  }
   if (npmPackageName) escaped[npmPackageName] = '@fixture/escaped &é% package';
   if (circleciProjectSlug) escaped.project_slug = 'gh/fixture/escaped &é% project';
   const empty = (emptyAsMissing || []).map(name => ({
@@ -160,7 +180,7 @@ export function sampleReadArguments(params, { npmPackageName, circleciProjectSlu
   const repeated = (repeatQuery || []).map(name => ({ ...variants[0], [name]: [...variants[0][name], '', 'fixture &é/'] }));
   const prefixed = redditPath ? [{ ...variants[0],
     [redditPath]: '/' + (redditPath === 'subreddit' ? 'R' : 'U') + '/' + variants[0][redditPath] + '  ' }] : [];
-  return [...variants, requiredOnly, escaped, ...empty, ...mixedBooleans, ...repeated, ...prefixed];
+  return [...variants, minimal, escaped, ...alternate, ...empty, ...mixedBooleans, ...repeated, ...prefixed];
 }
 
 async function probeRequest(handler, args, origin, sessionContext, { contextUrl, dashboard } = {}) {
@@ -227,15 +247,17 @@ async function probeRequest(handler, args, origin, sessionContext, { contextUrl,
   return requests[0];
 }
 
-async function capture(handler, args, origin, { csrfSource, publicAppView, repeatQuery, sessionContext, documentUrl, dashboard, lucidHost, responseDecoder }) {
+async function capture(handler, args, origin, { csrfSource, publicAppView, repeatQuery, sessionContext, documentUrl, dashboard, lucidHost, responseDecoder, storage }) {
   const spec = await probeRequest(handler, args, origin, sessionContext, { contextUrl: documentUrl, dashboard });
   if (!spec || spec.method !== 'GET' || spec.body != null || spec.followRedirects || !isDeepStrictEqual(spec.csrfSource, csrfSource)
-      || spec.authSource || spec._authNeed || !['none', 'same-origin-cookie'].includes(spec.authStrategy)
+      || spec.authSource || !isDeepStrictEqual(spec._authNeed, storage?.authNeed) || !['none', 'same-origin-cookie'].includes(spec.authStrategy)
       || spec.credentials && spec.credentials !== (spec.authStrategy === 'none' ? 'omit' : 'include')
       || spec.origin !== origin || spec.extract && spec.extract !== '@') reject('unsupported-request');
+  if (storage && (spec.authStrategy !== storage.authStrategy || spec.credentials !== storage.credentials
+      || !isDeepStrictEqual(spec.headers, { Accept: 'application/json' }))) reject('unsupported-storage-read');
   const url = new URL(spec.url, origin);
-  const targetOrigin = publicAppView && origin === 'https://bsky.app' ? 'https://api.bsky.app'
-    : lucidHost ? 'https://' + lucidHost : origin;
+  const targetOrigin = storage?.targetOrigin ?? (publicAppView && origin === 'https://bsky.app' ? 'https://api.bsky.app'
+    : lucidHost ? 'https://' + lucidHost : origin);
   if (url.origin !== targetOrigin || url.protocol !== 'https:' || url.username || url.password || url.hash
       || spec.query && Object.keys(spec.query).length) reject('unsupported-target');
   // PostHog's middleware rewrites the legacy environment prefix to this API path.
@@ -289,7 +311,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (handler.executionAvailable === false) reject('handler-unavailable');
     const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination,
       emptyAsMissing, npmPackageName, circleciProjectSlug, redditPath, omitEmptyQuery, csrf, publicAppView, repeatQuery,
-      sessionContext, lucidHost, responseDecoder, dashboardRead } = options;
+      sessionContext, lucidHost, responseDecoder, dashboardRead, storageRead, requiredEither } = options;
     const atlasContext = atlasContextFixtures.has(sessionContext);
     const lucidContext = lucidContextFixtures.has(sessionContext);
     const sessionContextId = atlasContextFixtures.get(sessionContext) ?? lucidContextFixtures.get(sessionContext)
@@ -302,6 +324,10 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (dashboardRead && (sessionContext || !dashboard || dashboard.origin !== origin || !slug.startsWith(dashboardRead + '.'))) {
       reject('unsupported-dashboard-read');
     }
+    const storage = storageRead && Object.hasOwn(storageReadTransports, storageRead) && storageReadTransports[storageRead];
+    if (storageRead && (!storage || origin !== storage.origin || !slug.startsWith(storageRead + '.')
+        || !handler.decodeReadResponse || tenantFamily || sessionContext || csrf || publicAppView || pagination
+        || responseShape || expectedShape)) reject('unsupported-storage-read');
     if (sessionContext && (handler.sessionContext !== sessionContext || !sessionContextId
         || (atlasContext ? origin !== atlasContextOrigin || !slug.startsWith('mongodb.')
           : !lucidContext && (origin !== 'https://us.posthog.com' || !slug.startsWith('posthog.'))))) {
@@ -314,13 +340,18 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (names.length > 32 || names.some(name => !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(name))) {
       reject('unsupported-parameter-schema');
     }
+    if (requiredEither) {
+      if (slug !== 'hack2hire.list_question_comments'
+          || !isDeepStrictEqual(requiredEither, ['postId', 'codingQuestionId'])) reject('unsupported-required-either');
+      params.anyOf = requiredEither.map(name => ({ required: [name] }));
+    }
     const required = new Set(params.required || []);
     const samples = sampleReadArguments(params, options);
     const args = samples.slice(0, 2);
     const csrfSource = csrfSources[csrf];
     const documentUrl = responseDecoder === 'starbucks-html' && handler.responseContract?.kind === responseDecoder
       ? origin + handler.responseContract.endpoint : undefined;
-    const transport = { csrfSource, publicAppView, repeatQuery, sessionContext, documentUrl, dashboard, lucidHost, responseDecoder };
+    const transport = { csrfSource, publicAppView, repeatQuery, sessionContext, documentUrl, dashboard, lucidHost, responseDecoder, storage };
     const requests = await Promise.all(samples.map(input => capture(handler, input, origin, transport)));
     const [first, second, omitted] = requests;
 
@@ -371,7 +402,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       const name = matchInput([value, second.query[key]], names, ...args);
       if (name) {
         used.add(name);
-        const optional = !required.has(name) && !Object.hasOwn(omitted.query, key);
+        const optional = !required.has(name) && (!Object.hasOwn(omitted.query, key) || requiredEither?.includes(name));
         if (!required.has(name) && !optional) addDefault(params, name, omitted.query[key]);
         query[key] = '{{' + name + (optional ? '?' : '') + '}}';
       } else {
@@ -405,6 +436,10 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (!responseDecoder) recipe.extract = extract;
     if (tenantFamily) recipe.tenantFamily = tenantFamily;
     if (dashboardRead) recipe.dashboardRead = dashboardRead;
+    if (storageRead) {
+      recipe.request.storageRead = storageRead;
+      delete recipe.extract;
+    }
     if (sessionContext) recipe.sessionContext = sessionContext;
     if (csrf) recipe.request.csrf = csrf;
     if (npmPackageName) recipe.request.npmPackageName = npmPackageName;
@@ -437,7 +472,8 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       if (!bound.success) reject('invalid-recipe');
       const captured = requests[i].url;
       const expectedUrl = publicAppView ? 'https://public.api.bsky.app' + captured.pathname + captured.search : captured.href;
-      if (bound.spec.url !== expectedUrl || !isDeepStrictEqual(bound.spec.csrfSource, csrfSource)) reject('request-parity');
+      if (bound.spec.url !== expectedUrl || !isDeepStrictEqual(bound.spec.csrfSource, csrfSource)
+          || bound.spec.storageRead !== (storageRead ? slug : undefined)) reject('request-parity');
     }
     return { slug, status: 'candidate', recipe };
   } catch (error) {

@@ -457,6 +457,17 @@
         targetOrigin = 'https://client-api.linear.app';
       }
       var contextId = opts.sessionContextId;
+      if (request.storageRead === 'hack2hire') {
+        var hack2hire = global.FsbHandlerHack2hire;
+        var hackRead = hack2hire && owns(hack2hire, recipe.id) && hack2hire[recipe.id];
+        if (!hackRead || hackRead.sideEffectClass !== 'read' || !hackRead.decodeReadResponse
+            || origin !== 'https://www.hack2hire.com' || opts.tabOrigin !== origin
+            || recipe.authStrategy !== 'none' || !recipe.endpoint.startsWith('/algro/v1/')
+            || Object.keys(request.header || {}).length !== 1 || request.header.Accept !== 'application/json') {
+          throw new Error('invalid-hack2hire-storage-read');
+        }
+        targetOrigin = 'https://api.hack2hire.com';
+      }
       if (recipe.sessionContext === 'amplitude-organization') {
         var amplitude = global.FsbHandlerAmplitude;
         var amplitudeHandler = amplitude && owns(amplitude, recipe.id) && amplitude[recipe.id];
@@ -618,6 +629,7 @@
           throw new Error('invalid-endpoint-param');
         }
         var value = String(args[name]);
+        if (request.storageRead && /[\\/]|%[a-f0-9]{2}/i.test(value)) { throw new Error('invalid-storage-read-id'); }
         var bound = encodeURIComponent(value);
         if (name === request.npmPackageName) {
           if (!/^(?:@[^/]+\/)?[^/]+$/.test(value)) { throw new Error('invalid-npm-package-name'); }
@@ -742,6 +754,7 @@
         spec.reviewedDecoder = { kind: recipe.responseDecoder, id: recipe.id, args: args };
       }
       if (request.publicAppView) { spec.publicAppView = true; }
+      if (request.storageRead) { spec.storageRead = recipe.id; }
       if (request.csrf === 'leetcode-cookie') {
         if (!recipe.id.startsWith('leetcode.') || origin !== 'https://leetcode.com' || recipe.method !== 'POST'
             || recipe.endpoint !== '/graphql/' || recipe.authStrategy !== 'same-origin-cookie' || !request.graphql) {

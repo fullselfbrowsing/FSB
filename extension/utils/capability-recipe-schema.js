@@ -251,6 +251,7 @@
               bookmark: { const: true }
             }
           },
+          storageRead: { const: 'hack2hire' },
           repeatQuery: { type: 'array', items: { enum: ['actors', 'uris'] }, uniqueItems: true, minItems: 1, maxItems: 2 },
           csrf: { enum: ['leetcode-cookie', 'redfin-cookie', 'retool-cookie'] },
           header: {
@@ -313,6 +314,17 @@
     },
     allOf: [
       { if: { required: ['responseShape'] }, then: { required: ['extract'] } },
+      {
+        if: { required: ['request'], properties: { request: { required: ['storageRead'] } } },
+        then: {
+          properties: {
+            method: { const: 'GET' },
+            request: { propertyNames: { enum: ['query', 'header', 'storageRead'] } }
+          },
+          not: { anyOf: ['tenantFamily', 'sessionContext', 'responseDecoder', 'pagination', 'extract', 'responseShape', 'expectedShape']
+            .map(function (key) { return { required: [key] }; }) }
+        }
+      },
       {
         if: { required: ['responseDecoder'] },
         then: {

@@ -358,6 +358,54 @@
 
       try {
         var headers = Object.assign({}, (spec && spec.headers) || {});
+        var storageRead = spec && spec.storageRead;
+        var storageNeed;
+        var storageTarget;
+        var storageCarrier;
+        if (storageRead) {
+          var storageRoutes = {
+            'hack2hire.get_comment': ['/comment/([^/]+)'],
+            'hack2hire.get_company_question_stats': ['/post/company-statistics', 'company'],
+            'hack2hire.get_completed_question_count': ['/user/completed-post-count', 'company type selectedCollectionKey'],
+            'hack2hire.get_current_user': ['/user/profile'],
+            'hack2hire.get_question': ['/post/(?!filter$|company-statistics$)([^/]+)'],
+            'hack2hire.get_question_neighbors': ['/post/([^/]+)/previous-next', 'company type sortedBy'],
+            'hack2hire.get_subscription': ['/user/subscription-detail'],
+            'hack2hire.list_comment_replies': ['/comment/reply/filter', 'commentId page perPage'],
+            'hack2hire.list_companies': ['/company-directory'],
+            'hack2hire.list_my_bookmarks': ['/user/filter-bookmark-post-records', 'page perPage postId'],
+            'hack2hire.list_my_visits': ['/user/filter-visit-post-records', 'page perPage postId'],
+            'hack2hire.list_question_coding_problems': ['/coding/filter', 'postId'],
+            'hack2hire.list_question_comments': ['/comment/filter', 'page perPage postId codingQuestionId'],
+            'hack2hire.list_questions': ['/post/filter', 'page perPage companyTags type algorithmTags stages difficulty selectedCollectionKey sortBy']
+          };
+          var storageRoute = Object.hasOwn(storageRoutes, storageRead) && storageRoutes[storageRead];
+          var storageOrigin = 'https://www.hack2hire.com';
+          storageTarget = 'https://api.hack2hire.com';
+          var storageUrl = new URL(spec.url);
+          var storageMatch = storageRoute && new RegExp('^/algro/v1' + storageRoute[0] + '$').exec(storageUrl.pathname);
+          var storageQueryKeys = storageRoute && storageRoute[1] ? storageRoute[1].split(' ') : [];
+          if (spec.schemaVersion !== 3 || spec.method !== 'GET' || spec.authStrategy !== 'none'
+              || spec.origin !== storageOrigin || typeof location === 'undefined' || location.origin !== storageOrigin
+              || storageUrl.origin !== storageTarget
+              || storageUrl.username || storageUrl.password || storageUrl.hash || !storageMatch
+              || storageMatch.slice(1).some(function (part) { return /[\\/]|%[a-f0-9]{2}/i.test(decodeURIComponent(part)); })
+              || (spec.credentials && spec.credentials !== 'omit')
+              || spec.csrfSource || spec.authSource || spec._authNeed || spec.body != null || spec.followRedirects
+              || spec.publicAppView || Object.keys(headers).length !== 1 || headers.Accept !== 'application/json'
+              || Array.from(storageUrl.searchParams).some(function (pair) {
+                return !storageQueryKeys.includes(pair[0]) || !pair[1] || storageUrl.searchParams.getAll(pair[0]).length !== 1;
+              })
+              || (storageRead === 'hack2hire.list_question_comments'
+                && !storageUrl.searchParams.has('postId') && !storageUrl.searchParams.has('codingQuestionId'))) {
+            return { error: 'request-origin-mismatch', failureKind: 'origin' };
+          }
+          storageNeed = {
+            tokenKey: 'ALGRO_TOKEN',
+            strictJson: true,
+            extraHeaders: [{ header: 'x-user-id', storageKey: 'USER_ID', parseJson: true }]
+          };
+        }
         if (linearWebRead) {
           if (spec.origin !== 'https://linear.app' || typeof location === 'undefined' || location.origin !== spec.origin
               || spec.url !== 'https://client-api.linear.app/graphql' || spec.method !== 'POST'
@@ -481,8 +529,8 @@
           if (token) { headers[src.header] = token; }
         }
 
-        if (!dashboardRead && spec && spec._authNeed && spec._authNeed.kind === 'bearer') {
-          var need = spec._authNeed;
+        if (storageNeed || (!dashboardRead && spec && spec._authNeed && spec._authNeed.kind === 'bearer')) {
+          var need = storageNeed || spec._authNeed;
           var storage = need.storage === 'sessionStorage' ? sessionStorage : localStorage;
           function readJsonPath(root, jsonPath) {
             if (!jsonPath) { return root; }
@@ -510,13 +558,13 @@
             try {
               var parsed = JSON.parse(raw);
               var path = resolveJsonPathTemplate(jsonPathTemplate || jsonPath, parsed);
-              if (path && parsed && typeof parsed === 'object') {
+              if (path && (need.strictJson || (parsed && typeof parsed === 'object'))) {
                 var current = readJsonPath(parsed, path);
                 return typeof current === 'string' && current.length > 0 ? current : null;
               }
               return typeof parsed === 'string' && parsed.length > 0 ? parsed : null;
             } catch (jsonErr) {
-              return String(raw);
+              return need.strictJson ? null : String(raw);
             }
           }
           var bearer = readStoredString(
@@ -525,9 +573,10 @@
             need.tokenPath || need.jsonPath || need.field || need.tokenField,
             need.tokenPathTemplate || need.jsonPathTemplate
           );
-          if (!bearer) {
+          if (!bearer || (storageNeed && !/^[!-~]{1,8192}$/.test(bearer))) {
             return { error: 'auth-storage-missing', failureKind: 'auth' };
           }
+          if (storageNeed) { storageCarrier = bearer; }
           headers[need.header || 'Authorization'] = (need.prefix === undefined ? 'Bearer ' : String(need.prefix)) + bearer;
           var extra = Array.isArray(need.extraHeaders) ? need.extraHeaders : [];
           for (var eh = 0; eh < extra.length; eh++) {
@@ -541,7 +590,7 @@
                 item.tokenPath || item.jsonPath || item.field || item.tokenField,
                 item.tokenPathTemplate || item.jsonPathTemplate
               );
-            if (!name || !value) {
+            if (!name || !value || (storageNeed && !/^[!-~]{1,1024}$/.test(value))) {
               if (item.optional === true) { continue; }
               return { error: 'auth-storage-missing', failureKind: 'auth' };
             }
@@ -604,7 +653,7 @@
           var activeOrigin = typeof location !== 'undefined' ? location.origin : null;
           var expectedTarget = publicAppView ? 'https://public.api.bsky.app'
             : linearWebRead ? 'https://client-api.linear.app'
-            : lucidCors ? 'https://' + spec.lucidHost : activeOrigin;
+            : lucidCors ? 'https://' + spec.lucidHost : storageTarget || activeOrigin;
           if (!activeOrigin || activeOrigin !== spec.origin || new URL(requestUrl, activeOrigin).origin !== expectedTarget) {
             return { error: 'request-origin-mismatch', failureKind: 'origin' };
           }
@@ -629,7 +678,7 @@
           signal: controller.signal
         };
         if (enforceOrigin) {
-          init.mode = publicAppView || lucidCors || linearWebRead ? 'cors' : 'same-origin';
+          init.mode = publicAppView || lucidCors || linearWebRead || (storageTarget && storageTarget !== activeOrigin) ? 'cors' : 'same-origin';
         }
         // Only attach a body for non-GET/HEAD methods.
         if (spec && spec.body != null && method !== 'GET' && method !== 'HEAD') {
@@ -649,7 +698,11 @@
         // numeric (status >= 300 && status < 400) range is kept as a
         // belt-and-suspenders guard so any response that still carries a live 3xx
         // status is reported as redirected too.
-        var redirected = dashboardRead || pinterestRead ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
+        var redirected = dashboardRead || pinterestRead || storageRead ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
+        if (storageRead && !redirected && finalUrl !== storageUrl.href) {
+          if (resp.body) { resp.body.cancel().catch(function () {}); }
+          return { error: 'request-origin-mismatch', failureKind: 'origin' };
+        }
         if (pinnedResponse && (redirected || resp.url !== finalUrl)) {
           if (resp.body) { resp.body.cancel().catch(function () {}); }
           return { status: status, redirected: true, json: null, text: null };
@@ -673,7 +726,12 @@
         var maxBytes = spec && Number.isInteger(spec.maxBytes)
           ? Math.min(PARSE_LIMIT, Math.max(1024, spec.maxBytes))
           : PARSE_LIMIT;
-        var payload = await readBody(resp, maxBytes);
+        var payload = { text: '', exceeded: false };
+        if (!storageRead || (!redirected && resp.ok)) {
+          payload = await readBody(resp, maxBytes);
+        } else if (resp.body) {
+          resp.body.cancel().catch(function () {});
+        }
         var text = payload.text;
         var bodyLimitExceeded = payload.exceeded;
         var protectedAuth = dashboardAuth || (pinterestRead && token ? { carriers: [token] } : null);
@@ -713,7 +771,7 @@
         };
         if (bodyLimitExceeded) { result.bodyLimitExceeded = true; }
         if (resp.headers && typeof resp.headers.get === 'function') {
-          var link = dashboardRead || pinterestRead || linearWebRead ? null : resp.headers.get('link');
+          var link = dashboardRead || pinterestRead || linearWebRead || storageRead ? null : resp.headers.get('link');
           var retryAfter = resp.headers.get('retry-after');
           if (retryAfter && containsDashboardCarrier(retryAfter, protectedAuth)) { retryAfter = null; }
           if ((link && link.length <= 8192) || (retryAfter && retryAfter.length <= 128)) {
@@ -722,13 +780,21 @@
             if (retryAfter && retryAfter.length <= 128) { result.headers['retry-after'] = retryAfter; }
           }
         }
+        if (storageRead) {
+          delete result.text;
+          if (redirected) { delete result.finalUrl; }
+          if (text.includes(storageCarrier)
+              || JSON.stringify(result).includes(JSON.stringify(storageCarrier).slice(1, -1))) {
+            return { error: 'request-auth-echo', failureKind: 'auth' };
+          }
+        }
         return result;
       } catch (err) {
         if (controller && controller.signal.aborted) {
           return { error: 'request-timeout', failureKind: 'timeout' };
         }
         var errorMessage = dashboardRead ? 'dashboard-request-failed' : pinterestRead ? 'pinterest-request-failed'
-          : linearWebRead ? 'linear-request-failed'
+          : linearWebRead ? 'linear-request-failed' : storageRead ? 'request-failed'
           : ((err && err.message) ? err.message : String(err));
         return { error: errorMessage, failureKind: 'network' };
       } finally {
@@ -6364,6 +6430,22 @@
         return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-pinterest-response' });
       }
       return pinContract.decode({ success: true, status: r.status, data: r.json });
+    }
+
+    if (spec.schemaVersion === 3 && spec.storageRead) {
+      if (r.redirected || r.status >= 400 || r.truncated) {
+        return { success: false, status: r.status, redirected: r.redirected, headers: r.headers,
+          bodyLimitExceeded: r.truncated === true };
+      }
+      var storageHandlers = global.FsbHandlerHack2hire;
+      var storageHandler = storageHandlers && Object.hasOwn(storageHandlers, spec.storageRead) && storageHandlers[spec.storageRead];
+      if (!storageHandler || !storageHandler.decodeReadResponse || spec.origin !== storageHandler.origin || spec.method !== 'GET') {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-storage-read' });
+      }
+      var decoded = storageHandler.decodeReadResponse({ success: true, status: r.status, data: r.json });
+      return decoded.success
+        ? Object.assign(decoded, { finalUrl: r.finalUrl })
+        : { success: false, status: r.status, responseShapeMismatch: true, responseJsonMissing: r.json == null };
     }
 
     // ---- 5. Service-worker-side read-only extract (D-07). -------------------

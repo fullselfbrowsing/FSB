@@ -972,6 +972,26 @@
         "tumblr.get_user_limits",
         "tumblr.search_tagged"
       ]
+    },
+    {
+      "id": "hack2hire-reads",
+      "enabled": true,
+      "operations": [
+        "hack2hire.get_comment",
+        "hack2hire.get_company_question_stats",
+        "hack2hire.get_completed_question_count",
+        "hack2hire.get_current_user",
+        "hack2hire.get_question",
+        "hack2hire.get_question_neighbors",
+        "hack2hire.get_subscription",
+        "hack2hire.list_comment_replies",
+        "hack2hire.list_companies",
+        "hack2hire.list_my_bookmarks",
+        "hack2hire.list_my_visits",
+        "hack2hire.list_question_coding_problems",
+        "hack2hire.list_question_comments",
+        "hack2hire.list_questions"
+      ]
     }
   ]
 }

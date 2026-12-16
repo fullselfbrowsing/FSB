@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 3,
+  "id": "hack2hire.list_companies",
+  "origin": "https://www.hack2hire.com",
+  "endpoint": "/algro/v1/company-directory",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    },
+    "storageRead": "hack2hire"
+  }
+}

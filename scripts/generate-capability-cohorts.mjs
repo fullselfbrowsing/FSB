@@ -1187,6 +1187,42 @@ export function consumerReadCohortCases() {
   });
 }
 
+export function hack2hireCohortCases() {
+  const handlers = require('../catalog/handlers/hack2hire.js');
+  const comment = { id: 'fixture-comment', content: 'Fixture comment' };
+  const question = { id: 'fixture-post', title: 'Fixture question', isLocked: true };
+  const paged = row => [{ data: [row], page: 1, perPage: 10, total: 1 }, { data: [], page: 2, perPage: 10, total: 1 }];
+  const payloads = {
+    get_comment: [comment],
+    get_company_question_stats: [{ company: 'FIXTURE', stats: [] }],
+    get_completed_question_count: [{ total: 3 }],
+    get_current_user: [{ id: 'fixture-user', nickname: 'Fixture' }],
+    get_question: [question],
+    get_question_neighbors: [{ previous: null, next: question }],
+    get_subscription: [{ status: 'ACTIVE' }, null],
+    list_comment_replies: paged(comment),
+    list_companies: [{ companies: [{ key: 'FIXTURE' }] }],
+    list_my_bookmarks: paged({ post: question }),
+    list_my_visits: paged({ post: question }),
+    list_question_coding_problems: [[{ id: 'fixture-coding-question' }], []],
+    list_question_comments: paged(comment),
+    list_questions: paged(question)
+  };
+  return Object.entries(payloads).map(([action, values]) => {
+    const slug = 'hack2hire.' + action;
+    const handler = handlers[slug];
+    const emptyAsMissing = Object.entries(handler.params.properties)
+      .filter(([name, field]) => field.type === 'string' && !field.enum && !(handler.params.required || []).includes(name))
+      .map(([name]) => name);
+    const options = {
+      storageRead: 'hack2hire',
+      ...(emptyAsMissing.length ? { emptyAsMissing } : {}),
+      ...(action === 'list_question_comments' ? { requiredEither: ['postId', 'codingQuestionId'] } : {})
+    };
+    return { slug, handler, payloads: values.map(data => ({ data, status: { code: 200, message: 'OK' } })), options };
+  });
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1198,7 +1234,7 @@ async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
   const requests = [
     ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
-    ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases()
+    ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases()
   ];
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases()];
   const orchestra = starbucksOrchestraCohortCases();
