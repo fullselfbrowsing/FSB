@@ -1280,6 +1280,12 @@ export function craigslistReadCohortCase() {
   };
 }
 
+export function dominosGraphqlReadCohortCases() {
+  return Object.entries(require('../catalog/handlers/dominos.js'))
+    .filter(([, handler]) => handler.queryContract)
+    .map(([slug, handler]) => ({ slug, handler }));
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1294,7 +1300,7 @@ async function main(write) {
     ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases(),
     craigslistReadCohortCase()
   ];
-  const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases()];
+  const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases(), ...dominosGraphqlReadCohortCases()];
   const orchestra = starbucksOrchestraCohortCases();
   const atlasProfile = 'mongodb.get_current_user';
   const htmlReads = [...htmlReadCohortCases(), { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] }];

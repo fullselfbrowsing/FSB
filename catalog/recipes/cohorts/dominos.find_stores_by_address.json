@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 3,
+  "id": "dominos.find_stores_by_address",
+  "origin": "https://www.dominos.com",
+  "endpoint": "/api/web-bff/graphql",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "place_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Google Place ID from search_address results"
+      },
+      "service_method": {
+        "type": "string",
+        "enum": [
+          "DELIVERY",
+          "CARRYOUT"
+        ],
+        "description": "Filter by service method"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "place_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "graphql": {
+      "operationName": "StoresByPlaceId",
+      "query": "query StoresByPlaceId($placeId: String, $serviceMethod: ServiceMethod) { storesByPlaceId(placeId: $placeId, serviceMethod: $serviceMethod) { customerLocation { streetAddress zipCode city state } stores { id storeName etaMinutes latitude longitude estimatedWaitMinutes address postalCode region street city distance isOpen openLabel allowCarsideDelivery allowDeliveryOrders phone } } }",
+      "variables": {
+        "placeId": "{{place_id}}",
+        "serviceMethod": "{{service_method?}}"
+      }
+    }
+  },
+  "responseDecoder": "dominos-graphql"
+}

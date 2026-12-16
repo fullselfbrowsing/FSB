@@ -355,6 +355,11 @@
       "sha256": "7423572f69edfd40710bd7037a149443cd894e144c9d80b7791be9399238000e",
       "reviewedSnapshot": "fetched 2026-12-16",
       "note": "The public spec documents paths, queries and envelopes on api.todoist.com. The same-origin app.todoist.com browser transport and selected-session bearer match pinned OpenTabs 4b17021637d2 and the existing handler. Browser alias behavior remains unverified."
+    },
+    "dominos-web-bff": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/dominos.js",
+      "note": "OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/dominos/src/dominos-api.ts and src/tools/{find-stores-by-address,get-category-products,get-menu-categories,get-product,search-address,schemas}.ts pin the selected-page cookie transport, named POST operations with matching x-dpz-api, variables, and result fields. These five documents read address suggestions, nearby stores, menu categories, category products, or menu product details. They accept no cart IDs, coupon codes, or payment data. Domino’s public store finder is documented at https://www.dominos.com/en/about-pizza/pizza-near-me/."
     }
   },
   "contracts": {
@@ -9815,6 +9820,92 @@
         "per_page": "The shared offset pagination contract applies to this route. https://developer.zendesk.com/api-reference/introduction/pagination/"
       },
       "tenantFamily": "zendesk.com"
+    },
+    "dominos.find_stores_by_address": {
+      "origin": "https://www.dominos.com",
+      "method": "POST",
+      "endpoint": "/api/web-bff/graphql",
+      "source": "dominos-web-bff",
+      "queryKeys": [],
+      "responseDecoder": "dominos-graphql",
+      "contentType": "application/json",
+      "graphql": {
+        "operationName": "StoresByPlaceId",
+        "query": "query StoresByPlaceId($placeId: String, $serviceMethod: ServiceMethod) { storesByPlaceId(placeId: $placeId, serviceMethod: $serviceMethod) { customerLocation { streetAddress zipCode city state } stores { id storeName etaMinutes latitude longitude estimatedWaitMinutes address postalCode region street city distance isOpen openLabel allowCarsideDelivery allowDeliveryOrders phone } } }",
+        "variables": {
+          "placeId": "{{place_id}}",
+          "serviceMethod": "{{service_method?}}"
+        }
+      }
+    },
+    "dominos.get_category_products": {
+      "origin": "https://www.dominos.com",
+      "method": "POST",
+      "endpoint": "/api/web-bff/graphql",
+      "source": "dominos-web-bff",
+      "queryKeys": [],
+      "responseDecoder": "dominos-graphql",
+      "contentType": "application/json",
+      "graphql": {
+        "operationName": "Products",
+        "query": "query Products($categoryId: String!, $storeId: String) { category(categoryId: $categoryId, storeId: $storeId) { name products { description productType code price size id image isPopular name maxQuantity isBuildYourOwn } } }",
+        "variables": {
+          "categoryId": "{{category_id}}",
+          "storeId": "{{store_id?}}"
+        }
+      }
+    },
+    "dominos.get_menu_categories": {
+      "origin": "https://www.dominos.com",
+      "method": "POST",
+      "endpoint": "/api/web-bff/graphql",
+      "source": "dominos-web-bff",
+      "queryKeys": [],
+      "responseDecoder": "dominos-graphql",
+      "contentType": "application/json",
+      "graphql": {
+        "operationName": "CategoryV2",
+        "query": "query CategoryV2($storeId: String) { categoriesV2(storeId: $storeId) { id image isNew name } }",
+        "variables": {
+          "storeId": "{{store_id?}}"
+        }
+      }
+    },
+    "dominos.get_product": {
+      "origin": "https://www.dominos.com",
+      "method": "POST",
+      "endpoint": "/api/web-bff/graphql",
+      "source": "dominos-web-bff",
+      "queryKeys": [],
+      "responseDecoder": "dominos-graphql",
+      "contentType": "application/json",
+      "graphql": {
+        "operationName": "Product",
+        "query": "query Product($input: ProductBuilderInput!) { product(input: $input) { description name productType minQuantity maxQuantity selectedSize sizeLabel } }",
+        "variables": {
+          "input": {
+            "productCode": "{{product_code}}",
+            "storeId": "{{store_id}}"
+          }
+        }
+      }
+    },
+    "dominos.search_address": {
+      "origin": "https://www.dominos.com",
+      "method": "POST",
+      "endpoint": "/api/web-bff/graphql",
+      "source": "dominos-web-bff",
+      "queryKeys": [],
+      "responseDecoder": "dominos-graphql",
+      "contentType": "application/json",
+      "graphql": {
+        "operationName": "PlaceIdByAddress",
+        "query": "query PlaceIdByAddress($address: String!, $serviceMethod: ServiceMethod!) { getPlaceIdByAddress(address: $address, serviceMethod: $serviceMethod) { suggestions { placeId mainText secondaryText } } }",
+        "variables": {
+          "address": "{{address}}",
+          "serviceMethod": "{{service_method}}"
+        }
+      }
     }
   }
 }

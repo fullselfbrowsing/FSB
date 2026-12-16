@@ -1061,6 +1061,17 @@
       "operations": [
         "walmart.search_products"
       ]
+    },
+    {
+      "id": "dominos-reads",
+      "enabled": true,
+      "operations": [
+        "dominos.find_stores_by_address",
+        "dominos.get_category_products",
+        "dominos.get_menu_categories",
+        "dominos.get_product",
+        "dominos.search_address"
+      ]
     }
   ]
 }

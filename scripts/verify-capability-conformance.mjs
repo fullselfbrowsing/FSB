@@ -87,9 +87,15 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'
       && recipe.method === 'POST' && recipe.endpoint === '/apiproxy/v1/orchestra/' + contract.orchestra?.operationId;
     const pinterestRead = recipe.responseDecoder === 'pinterest-resource';
+    const dominosRead = reviewedException && recipe.responseDecoder === 'dominos-graphql'
+      && evidence.path === 'catalog/handlers/dominos.js' && slug.startsWith('dominos.')
+      && recipe.origin === 'https://www.dominos.com' && recipe.endpoint === '/api/web-bff/graphql'
+      && recipe.method === 'POST' && recipe.authStrategy === 'same-origin-cookie'
+      && Object.keys(recipe.request || {}).length === 2
+      && isDeepStrictEqual(recipe.request?.header, { Accept: 'application/json', 'Content-Type': 'application/json' });
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
       && (!reviewedException || (recipe.responseDecoder === 'storefront-get' && !storefrontRead)
-        || (recipe.method !== 'GET' && !orchestraRead)
+        || (recipe.method !== 'GET' && !orchestraRead && !dominosRead)
         || (pinterestRead
           ? recipe.origin !== 'https://www.pinterest.com' || !recipe.request?.pinterestResource
           : recipe.request?.header?.Accept !== decoderAccept)))) {

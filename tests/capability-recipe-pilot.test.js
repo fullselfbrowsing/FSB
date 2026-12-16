@@ -2849,3 +2849,152 @@ test('Instacart recipes preserve the pinned account and cart reads on the select
     }
   }
 });
+
+test('Domino’s reviewed GraphQL reads preserve fixed request and legacy projection parity', async () => {
+  const { readFileSync } = require('node:fs');
+  const { join } = require('node:path');
+  const { dominosGraphqlReadCohortCases } = await cohortGuide;
+  require('../extension/catalog/handlers/dominos.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const fixture = {
+    search_address: [
+      { address: '99 Example & Oak / Blvd', service_method: 'CARRYOUT' },
+      { address: '99 Example & Oak / Blvd', serviceMethod: 'CARRYOUT' },
+      { getPlaceIdByAddress: { suggestions: [{ placeId: 'example-place', mainText: 'Example Boulevard', ignored: true }] } }
+    ],
+    find_stores_by_address: [
+      { place_id: 'example-place' },
+      { placeId: 'example-place' },
+      { storesByPlaceId: { customerLocation: { city: 'Example City' }, stores: [{ id: 123, isOpen: true, latitude: '3.5', postalCode: '01234' }] } }
+    ],
+    get_menu_categories: [
+      {},
+      {},
+      { categoriesV2: [{ id: 123, name: 'Fixture category', isNew: true }, null] }
+    ],
+    get_category_products: [
+      { category_id: 'Fixture category', store_id: '123' },
+      { categoryId: 'Fixture category', storeId: '123' },
+      { category: { name: 'Fixture category', products: [{ id: 1, price: '2.99', name: 'Fixture product', isPopular: true }] } }
+    ],
+    get_product: [
+      { product_code: 'fixture-product', store_id: '123' },
+      { input: { productCode: 'fixture-product', storeId: '123' } },
+      { product: { name: 'Fixture product', minQuantity: 1, maxQuantity: '5', ignored: true } }
+    ]
+  };
+  const previousIndex = globalThis.FsbRecipeIndex;
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const { slug, handler } of dominosGraphqlReadCohortCases()) {
+      const name = slug.split('.')[1];
+      const [args, variables, data] = fixture[name];
+      const origin = handler.origin;
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.tier, 'T1a', slug);
+      const { operationName, query } = entry.recipe.request.graphql;
+      const source = join(__dirname, '..', 'vendor/opentabs-snapshot/plugins/dominos/src/tools', name.replaceAll('_', '-') + '.ts');
+      const vendorQuery = /`(query [^`]+)`/.exec(readFileSync(source, 'utf8'))[1];
+      assert.equal(query, vendorQuery.replace(/\s+/g, ' ').trim());
+      assert.deepEqual(await FsbConsentGate.evaluate({ slug, origin, entry }), {
+        decision: 'allow', method: 'POST', sideEffectClass: 'read'
+      });
+      const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, args,
+        { data, unrelated: 'unreturned' }, origin, { invoke });
+      assert.equal(request.url, origin + '/api/web-bff/graphql');
+      assert.equal(request.headers['x-dpz-api'], operationName);
+      assert.equal(request.redirect, 'manual');
+      assert.deepEqual(JSON.parse(request.body), { operationName, variables, query });
+      assert.equal(migrated.tier, 'T1b');
+      assert.equal(migrated.text, undefined);
+      assert.equal(JSON.stringify(migrated).includes('unreturned'), false);
+      if (name === 'get_category_products') {
+        const defaults = await replayPair(entry.recipe, entry.legacyHandler.handler, { category_id: 'Fixture category' }, { data });
+        assert.deepEqual(JSON.parse(defaults.request.body).variables, { categoryId: 'Fixture category' });
+      }
+      for (const [payload, http] of [
+        [{ data }, { status: 403 }],
+        [{ data }, { status: 302 }],
+        [{ data, errors: [{ message: 'fixture restricted' }] }, {}],
+        [{ data: { ...data, success: false, unrelated: 'unreturned' } }, {}]
+      ]) {
+        const failed = await replayPair(entry.recipe, entry.legacyHandler.handler, args, payload, origin, http);
+        assert.equal(failed.migrated.success, false);
+        assert.equal(failed.migrated.data, undefined);
+        assert.equal(failed.migrated.text, undefined);
+      }
+    }
+    assert.equal(catalog.resolve('dominos.get_deal', 'https://www.dominos.com').tier, 'T1a');
+    const cohort = migration.cohorts.find(value => value.id === 'dominos-reads');
+    cohort.enabled = false;
+    assert.ok(cohort.operations.every(slug => catalog.resolve(slug, 'https://www.dominos.com').tier === 'T1a'));
+  } finally {
+    if (previousIndex === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previousIndex;
+  }
+});
+
+test('Domino’s reviewed GraphQL reads reject forged requests and denied browser scope', async () => {
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const recipe = require('../catalog/recipes/cohorts/dominos.get_product.json');
+  const origin = recipe.origin;
+  const args = { product_code: 'fixture-product', store_id: '123' };
+  const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const bound = interpretRecipe(recipe, args, opts);
+  assert.equal(bound.success, true);
+  const changedRecipes = [
+    { ...recipe, endpoint: '/checkout' },
+    { ...recipe, request: { ...recipe.request, csrf: 'leetcode-cookie' } },
+    { ...recipe, request: { ...recipe.request, graphql: { ...recipe.request.graphql, operationName: 'Deal' } } },
+    { ...recipe, request: { ...recipe.request, graphql: { ...recipe.request.graphql, variables: {
+      input: { productCode: '{{product_code}}', storeId: 'foreign-store' }
+    } } } },
+    { ...recipe, request: { ...recipe.request, graphql: { ...recipe.request.graphql,
+      query: recipe.request.graphql.query + '\nmutation Write { createCart { id } }'
+    } } }
+  ];
+  for (const candidate of changedRecipes) {
+    assert.equal(catalog.isReviewedPostRead(candidate), false);
+    assert.equal(interpretRecipe(candidate, args, opts).success, false);
+  }
+  assert.equal(interpretRecipe(recipe, { ...args, query: 'mutation Write { createCart { id } }' }, opts).success, false);
+  assert.equal(interpretRecipe(recipe, args, { ...opts, tabOrigin: 'https://dominos.com' }).success, false);
+  const original = {
+    chrome: globalThis.chrome, FsbServiceDenylist: globalThis.FsbServiceDenylist, FsbRecipeIndex: globalThis.FsbRecipeIndex
+  };
+  let tabsUrl = origin + '/current-tab';
+  let injections = 0;
+  globalThis.chrome = {
+    tabs: { get: async id => ({ id, url: tabsUrl }) },
+    scripting: { executeScript: async () => { injections++; return []; } }
+  };
+  try {
+    for (const forged of [
+      { ...bound.spec, body: JSON.stringify({ operationName: 'Deal', variables: {}, query: 'query Deal { deal }' }) },
+      { ...bound.spec, followRedirects: true },
+      { ...bound.spec, publicAppView: true },
+      { ...bound.spec, headers: { ...bound.spec.headers, 'x-dpz-api': 'CreateCart' } },
+      { ...bound.spec, url: origin + '/checkout' }
+    ]) {
+      assert.equal((await executeBoundSpec(forged, 7)).code, 'RECIPE_SCHEMA_INVALID');
+    }
+    tabsUrl = 'https://fixture.example/current-tab';
+    assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    globalThis.FsbServiceDenylist = { isDenied: () => ({ denied: true, reason: 'fixture deny' }) };
+    const denied = await invoke(recipe.id, args, { origin, tabId: 7, url: origin + '/current-tab' });
+    assert.equal(denied.code, 'RECIPE_CONSENT_BLOCKED');
+    assert.equal(injections, 0);
+  } finally {
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});

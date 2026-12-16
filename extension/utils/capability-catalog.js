@@ -122,6 +122,10 @@
     }
     var graphql = request && request.graphql;
     if (!graphql || request.body) { return false; }
+    if (recipe.responseDecoder === 'dominos-graphql') {
+      var dominos = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) && REGISTRY[recipe.id].handler;
+      return !!(dominos && dominos.queryContract && dominos.queryContract.matches(recipe));
+    }
     if (recipe.sessionContext === 'amplitude-organization') {
       var amplitude = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) ? REGISTRY[recipe.id] : null;
       var reviewed = amplitude && amplitude.handler && amplitude.handler.queryContract;

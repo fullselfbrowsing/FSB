@@ -43,7 +43,8 @@ const graphqlTransports = new Map([
   ['amplitude', { origin: 'https://app.amplitude.com', endpoint: '/t/graphql/org/{{context_id}}', scopedOrg: true }],
   ['leetcode', { origin: 'https://leetcode.com', endpoint: '/graphql/', csrf: 'leetcode-cookie' }],
   ['meticulous', { origin: 'https://app.meticulous.ai', endpoint: '/api/graphql' }],
-  ['medium', { origin: 'https://medium.com', endpoint: '/_/graphql', singleElementBatch: true }]
+  ['medium', { origin: 'https://medium.com', endpoint: '/_/graphql', singleElementBatch: true }],
+  ['dominos', { origin: 'https://www.dominos.com', endpoint: '/api/web-bff/graphql', dominosRead: true }]
 ]);
 const credentialKey = /(?:token|authorization|cookie|session|secret|password|(?:api|access|private)[_-]?key|signature)/i;
 const cursorKeys = new Set(['nextpagetoken', 'pagetoken', 'page-token', 'cursor', 'next_cursor']);
@@ -517,13 +518,13 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
   try {
     const transport = graphqlTransports.get(slug.split('.')[0]);
     if (!transport) reject('unsupported-graphql-transport');
-    const { origin, endpoint, csrf, singleElementBatch, scopedOrg } = transport;
+    const { origin, endpoint, csrf, singleElementBatch, scopedOrg, dominosRead } = transport;
     const contract = handler.queryContract;
     const csrfSource = csrfSources[csrf];
     const header = { Accept: 'application/json', 'Content-Type': 'application/json' };
     const operationName = /^query\s+([A-Za-z_][A-Za-z0-9_]*)\b/.exec(contract?.query)?.[1];
     if (handler.sideEffectClass !== 'read' || handler.origin !== origin
-        || !operationName || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(contract.responseKey)
+        || !operationName || (dominosRead ? contract.operationName !== operationName : !/^[A-Za-z_][A-Za-z0-9_]*$/.test(contract.responseKey))
         || singleElementBatch && !['object', 'id'].includes(contract.responseKind)) {
       reject('unsupported-graphql-contract');
     }
@@ -531,7 +532,8 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
     const requestUrl = scopedOrg ? origin + endpoint.replace('{{context_id}}', amplitudeOrganization) + '?q=' + operationName
       : origin + endpoint;
     const requestHeaders = scopedOrg ? { ...header, 'X-Org': amplitudeOrganization }
-      : singleElementBatch ? { ...header, 'graphql-operation': operationName } : header;
+      : singleElementBatch ? { ...header, 'graphql-operation': operationName }
+        : dominosRead ? { ...header, 'x-dpz-api': operationName } : header;
     const params = structuredClone(handler.params);
     params.additionalProperties = false;
     for (const [key, value] of Object.entries(scopedOrg ? options.defaults || {} : {})) {
@@ -543,9 +545,10 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
       const body = JSON.parse(spec.body);
       const payload = singleElementBatch ? body[0] : body;
       const expected = { query: contract.query, variables: payload.variables };
-      const expectedBody = scopedOrg ? { ...expected, operationName } : singleElementBatch ? [{ ...expected, operationName }] : expected;
+      const expectedBody = scopedOrg || dominosRead ? { ...expected, operationName }
+        : singleElementBatch ? [{ ...expected, operationName }] : expected;
       if (spec.url !== requestUrl || spec.origin !== origin || spec.method !== 'POST'
-          || spec.authStrategy !== 'same-origin-cookie' || spec.extract !== (singleElementBatch ? '@' : 'data')
+          || spec.authStrategy !== 'same-origin-cookie' || spec.extract !== (singleElementBatch || dominosRead ? '@' : 'data')
           || spec.followRedirects || spec.authSource || spec._authNeed || Object.keys(spec.query || {}).length
           || spec.credentials && spec.credentials !== 'include'
           || !isDeepStrictEqual(spec.csrfSource, csrfSource) || !isDeepStrictEqual(spec.headers, requestHeaders)
@@ -574,8 +577,9 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
       request: { header, ...(csrf ? { csrf } : {}), ...(scopedOrg ? { query: { q: operationName } } : {}), graphql: {
         operationName, query: contract.query, variables, ...(singleElementBatch ? { singleElementBatch: true } : {})
       } },
-      extract: 'data',
-      responseShape: 'data | (' + dataShape + responseGuard + ')'
+      ...(dominosRead ? { responseDecoder: 'dominos-graphql' } : {
+        extract: 'data', responseShape: 'data | (' + dataShape + responseGuard + ')'
+      })
     };
     if (singleElementBatch) {
       const envelope = "((type(@) == 'array' && [[0]] || [@]) | [0])";

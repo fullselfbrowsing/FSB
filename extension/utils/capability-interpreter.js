@@ -525,6 +525,24 @@
         return bindStorefrontGet(recipe, args, authMod, opts, request);
       }
       if (owns(request.header || {}, 'x-client-identifier')) { throw new Error('unreviewed-instacart-client-header'); }
+      if (recipe.responseDecoder === 'dominos-graphql') {
+        var dominosHandlers = global.FsbHandlerDominos;
+        var dominos = dominosHandlers && owns(dominosHandlers, recipe.id) && dominosHandlers[recipe.id];
+        var contract = dominos && dominos.queryContract;
+        if (!contract || !contract.matches(recipe) || opts.tabOrigin !== recipe.origin) {
+          throw new Error('invalid-dominos-read-contract');
+        }
+        var dominosSpec = contract.bind(args);
+        if (new TextEncoder().encode(dominosSpec.body).length > V3_MAX_REQUEST_BYTES) {
+          throw new Error('request-data-size');
+        }
+        var bound = {
+          schemaVersion: 3, url: dominosSpec.url, origin: dominosSpec.origin, method: dominosSpec.method,
+          authStrategy: dominosSpec.authStrategy, headers: dominosSpec.headers, body: dominosSpec.body,
+          reviewedDecoder: { kind: 'dominos-graphql', id: recipe.id, args: args }
+        };
+        return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, bound, recipe) };
+      }
       if (recipe.dashboardRead) {
         var dashboard = {
           stripe: ['https://dashboard.stripe.com', '/v1/', 'application/json'],
