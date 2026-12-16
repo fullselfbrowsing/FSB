@@ -350,6 +350,11 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/ganalytics.js",
       "note": "Review pins OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/google-analytics/src/ga-api.ts, src/tools/check-compatibility.ts, get-active-property.ts, get-current-user.ts, get-metadata.ts, list-accounts.ts, run-batch-report.ts and schemas.ts. The fixed suite entity-header POST is a paginated read scoped to the Analytics session already on the selected tab. The Data API documents metadata GET, compatibility POST, and same-property batch POST with analytics.readonly at https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties. The page-owned GAPI client retains browser authorization. Only projected results cross the page boundary."
+    },
+    "temporal-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/temporal.js",
+      "note": "The fixed GET paths, Auth0 session audience and namespace host come from OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/temporal-cloud/src/temporal-api.ts and src/tools/{get-schedule,get-task-queue,get-workflow,list-schedules}.ts. https://docs.temporal.io/cloud/namespaces documents the Cloud UI namespace path and security boundary. The request is scoped to the selected namespace. The credential stays in the browser. Fixtures replay the exact approved requests and the bundled handler projection."
     }
   },
   "contracts": {
@@ -9784,6 +9789,50 @@
         "per_page": "The shared offset pagination contract applies to this route. https://developer.zendesk.com/api-reference/introduction/pagination/"
       },
       "tenantFamily": "zendesk.com"
+    },
+    "temporal.get_schedule": {
+      "origin": "https://cloud.temporal.io",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "temporal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_schedule"
+      }
+    },
+    "temporal.get_task_queue": {
+      "origin": "https://cloud.temporal.io",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "temporal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_task_queue"
+      }
+    },
+    "temporal.get_workflow": {
+      "origin": "https://cloud.temporal.io",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "temporal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_workflow"
+      }
+    },
+    "temporal.list_schedules": {
+      "origin": "https://cloud.temporal.io",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "temporal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "list_schedules"
+      }
     }
   }
 }

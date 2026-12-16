@@ -1114,12 +1114,22 @@
           || !['diagnose', 'get_session', 'list_worksheets', 'list_folders', 'list_dashboards'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-snowflake-page-read' });
       }
-      if (recipe.origin !== opts.tabOrigin) {
+      var pageOrigin = recipe.origin;
+      if (pageRead.namespace === 'temporal') {
+        if (recipe.origin !== 'https://cloud.temporal.io' || recipe.endpoint !== '/'
+            || !['get_schedule', 'get_task_queue', 'get_workflow', 'list_schedules'].includes(pageRead.action)) {
+          return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-temporal-page-read' });
+        }
+        if (/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+web\.tmprl\.cloud$/.test(opts.tabOrigin)) {
+          pageOrigin = opts.tabOrigin;
+        }
+      }
+      if (pageOrigin !== opts.tabOrigin) {
         return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'page-read-origin' });
       }
       return {
         success: true,
-        pageRead: { origin: recipe.origin, namespace: pageRead.namespace, action: pageRead.action, args: safeArgs }
+        pageRead: { origin: pageOrigin, namespace: pageRead.namespace, action: pageRead.action, args: safeArgs }
       };
     }
     if (isV3) { return bindV3Request(recipe, safeArgs, authMod, opts); }

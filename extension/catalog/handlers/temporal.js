@@ -2,11 +2,10 @@
   'use strict';
 
   /**
-   * Temporal Cloud same-origin page-read head.
+   * Temporal Cloud page-read head.
    *
-   * Temporal's Cloud UI keeps its Auth0 token in the page. This handler stays
-   * network-free and storage-free; reviewed reads route through the bounded
-   * MAIN-world page-read primitive.
+   * Temporal's Cloud UI keeps its Auth0 token in the page. This handler
+   * delegates reads to the selected tab's page-read primitive.
    */
 
   var ORIGIN = 'https://cloud.temporal.io';

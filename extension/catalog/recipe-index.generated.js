@@ -20209,6 +20209,129 @@
     },
     {
       "schemaVersion": 3,
+      "id": "temporal.get_schedule",
+      "origin": "https://cloud.temporal.io",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+          },
+          "schedule_id": {
+            "type": "string",
+            "description": "Schedule ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "schedule_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_schedule"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "temporal.get_task_queue",
+      "origin": "https://cloud.temporal.io",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+          },
+          "task_queue": {
+            "type": "string",
+            "description": "Task queue name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "task_queue"
+        ]
+      },
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_task_queue"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "temporal.get_workflow",
+      "origin": "https://cloud.temporal.io",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+          },
+          "workflow_id": {
+            "type": "string",
+            "description": "Workflow ID"
+          },
+          "run_id": {
+            "type": "string",
+            "description": "Run ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workflow_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_workflow"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "temporal.list_schedules",
+      "origin": "https://cloud.temporal.io",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Results per page"
+          },
+          "next_page_token": {
+            "type": "string",
+            "description": "Pagination token from a previous response"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "list_schedules"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "terraform.get_apply",
       "origin": "https://app.terraform.io",
       "endpoint": "/api/v2/applies/{{apply_id}}",
@@ -129353,6 +129476,16 @@
           "snowflake.list_dashboards",
           "snowflake.list_folders",
           "snowflake.list_worksheets"
+        ]
+      },
+      {
+        "id": "temporal-page-reads",
+        "enabled": true,
+        "operations": [
+          "temporal.get_schedule",
+          "temporal.get_task_queue",
+          "temporal.get_workflow",
+          "temporal.list_schedules"
         ]
       },
       {

@@ -782,6 +782,16 @@
       ]
     },
     {
+      "id": "temporal-page-reads",
+      "enabled": true,
+      "operations": [
+        "temporal.get_schedule",
+        "temporal.get_task_queue",
+        "temporal.get_workflow",
+        "temporal.list_schedules"
+      ]
+    },
+    {
       "id": "hackernews-reads",
       "enabled": true,
       "operations": [

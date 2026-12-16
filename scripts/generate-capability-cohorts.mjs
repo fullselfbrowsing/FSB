@@ -1123,6 +1123,7 @@ export function pageReadCohortCases() {
     steam: ['get_current_user'],
     supabase: null,
     telegram: null,
+    temporal: ['get_schedule', 'get_task_queue', 'get_workflow', 'list_schedules'],
     twitch: null,
     whatsapp: null
   };

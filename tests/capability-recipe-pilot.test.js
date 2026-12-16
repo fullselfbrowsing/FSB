@@ -2292,6 +2292,191 @@ test('Analytics page recipes replay fixed reads on the selected property and kee
   }
 });
 
+test('Temporal page reads preserve the selected namespace, projection, and schedule cursor', async () => {
+  await compiler;
+  const { executeBoundPageRead } = require('../extension/utils/capability-fetch.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const keys = ['FsbRecipeIndex', 'FsbConsentPolicyStore', 'chrome', 'location', 'localStorage', 'fetch'];
+  const saved = Object.fromEntries(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const migration = structuredClone(bundle.migration);
+  const origin = 'https://cloud.temporal.io';
+  const namespace = 'fixture-west.acct1';
+  const namespaceOrigin = 'https://' + namespace + '.web.tmprl.cloud';
+  const api = namespaceOrigin + '/api/v1/namespaces/' + namespace;
+  const context = { origin, tabId: 7, url: origin + '/namespaces/' + namespace + '/workflows', executeBoundPageRead };
+  const carrier = ['temporal', 'synthetic', 'auth', 'sentinel'].join('-');
+  const authKey = '@@auth0spajs@@::nTmmPY5xUpQnSr7gRZh7s33hNamtCeDg::https://saas-api.tmprl.cloud::openid';
+  const cursor = 'fixture+page/=';
+  const requests = [];
+  let authReads = 0;
+  let storageKey = authKey;
+  let http = 200;
+  let payload;
+  let finalUrl;
+  let tabUrl = context.url;
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    require('../extension/catalog/handlers/temporal.js');
+    catalog.seedHeadHandlers();
+    globalThis.location = new URL(tabUrl);
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true, value: {
+        length: 1, key: () => storageKey,
+        getItem: () => {
+          authReads++;
+          return JSON.stringify({ body: { access_token: carrier }, expiresAt: Date.now() / 1000 + 3600 });
+        }
+      }
+    });
+    globalThis.chrome = {
+      tabs: { get: async id => {
+        assert.equal(id, context.tabId);
+        return { id, url: tabUrl };
+      } },
+      scripting: { executeScript: async ({ world, target, func, args }) => {
+        assert.equal(world, 'ISOLATED');
+        assert.deepEqual(target, { tabId: context.tabId });
+        assert.equal(JSON.stringify(args).includes(carrier), false);
+        const result = await func(...args);
+        assert.equal(JSON.stringify(result).includes(carrier), false);
+        return [{ result }];
+      } }
+    };
+    globalThis.fetch = async (url, init) => {
+      assert.equal(init.headers.Authorization === 'Bearer ' + carrier, true);
+      assert.ok(init.signal instanceof AbortSignal);
+      requests.push({ url, method: init.method, credentials: init.credentials, redirect: init.redirect, mode: init.mode });
+      const response = new Response(JSON.stringify(payload), { status: http, headers: { 'content-type': 'application/json' } });
+      Object.defineProperty(response, 'url', { value: finalUrl ?? url });
+      return response;
+    };
+
+    async function replay(action, args, vendorPayload, expectedData, path) {
+      payload = vendorPayload;
+      const slug = 'temporal.' + action;
+      const entry = catalog.resolve(slug, origin);
+      const consent = await FsbConsentGate.evaluate({ origin, slug, entry });
+      assert.equal(consent.method, 'GET');
+      assert.equal(consent.sideEffectClass, 'read');
+      assert.equal(entry.tier, 'T1b');
+      assert.equal(entry.legacyHandler.tier, 'T1a');
+      const legacy = await entry.legacyHandler.handler.handle(args, context);
+      const result = await invoke(slug, args, context);
+      assert.deepEqual(legacy, { success: true, status: 200, data: expectedData });
+      assert.deepEqual(result, { ...legacy, tier: 'T1b' });
+      const expectedRequest = { url: api + path, method: 'GET', credentials: 'include', redirect: 'manual', mode: 'cors' };
+      assert.deepEqual(requests.splice(0), [expectedRequest, expectedRequest]);
+      return result.data;
+    }
+
+    const expectedSchedule = id => ({
+      schedule_id: id, workflow_type: 'FixtureWorkflow', task_queue: '', spec_summary: 'every 600s',
+      overlap_policy: '', state: 'active', recent_actions_count: 0, next_action_times: []
+    });
+    const schedule = id => ({ scheduleId: id, info: { workflowType: { name: 'FixtureWorkflow' }, spec: { interval: [{ interval: '600s' }] } } });
+    const first = await replay('list_schedules', {}, { schedules: [schedule('first')], nextPageToken: cursor },
+      { schedules: [expectedSchedule('first')], next_page_token: cursor }, '/schedules?maximumPageSize=100');
+    await replay('list_schedules', { namespace, page_size: 1, next_page_token: first.next_page_token }, { schedules: [schedule('second')] },
+      { schedules: [expectedSchedule('second')], next_page_token: '' }, '/schedules?maximumPageSize=1&nextPageToken=fixture%2Bpage%2F%3D');
+    await replay('get_schedule', { schedule_id: 'fixture schedule' }, {
+      schedule: { action: { startWorkflow: { workflowId: 'fixture-workflow', workflowType: { name: 'FixtureWorkflow' } } },
+        spec: { cronExpressions: ['0 12 * * *'] }, state: { paused: true } }
+    }, {
+      schedule_id: 'fixture schedule', workflow_type: 'FixtureWorkflow', workflow_id: 'fixture-workflow', task_queue: '',
+      spec_summary: '0 12 * * *', overlap_policy: '', catchup_window: '', paused: true, notes: '',
+      action_count: '0', recent_actions: [], next_action_times: []
+    }, '/schedules/fixture%20schedule');
+    await replay('get_task_queue', { task_queue: 'fixture queue' }, {
+      pollers: [{ identity: 'fixture-worker' }], effectiveRateLimit: { requestsPerSecond: 12, rateLimitSource: 'FIXTURE' }
+    }, {
+      pollers: [{ identity: 'fixture-worker', last_access_time: '', rate_per_second: 0, worker_version_capabilities_build_id: '' }],
+      rate_limit_per_second: 12, rate_limit_source: 'FIXTURE'
+    }, '/task-queues/fixture%20queue');
+    const workflowArgs = { workflow_id: 'fixture-flow', run_id: 'fixture+run' };
+    await replay('get_workflow', workflowArgs, {
+      workflowExecutionInfo: { execution: { workflowId: workflowArgs.workflow_id, runId: workflowArgs.run_id },
+        memo: { fields: { note: { data: 'aGVsbG8=' } } } }
+    }, {
+      workflow_id: workflowArgs.workflow_id, run_id: workflowArgs.run_id, type: '', status: '', task_queue: '',
+      start_time: '', execution_time: '', close_time: '', history_length: '0', memo: { note: 'hello' },
+      parent_workflow_id: '', parent_run_id: '', root_workflow_id: '', root_run_id: '', history_size_bytes: '0',
+      state_transition_count: '0', first_run_id: '', execution_timeout: '0s', run_timeout: '0s', task_timeout: '10s',
+      search_attributes: {}
+    }, '/workflows/fixture-flow?execution.runId=fixture%2Brun');
+
+    const slug = 'temporal.list_schedules';
+    const recipe = catalog.resolve(slug, origin).recipe;
+    for (const action of ['count_workflows', 'get_settings', 'get_workflow_history', 'list_workflows']) {
+      assert.equal(catalog.resolve('temporal.' + action, origin).tier, 'T1a');
+      assert.equal(interpretRecipe({ ...recipe, id: 'temporal.' + action, pageRead: { namespace: 'temporal', action } },
+        {}, { trustedProvenance: 'bundled', tabOrigin: origin }).code, 'RECIPE_SCHEMA_INVALID');
+    }
+    assert.equal(interpretRecipe(recipe, {}).code, 'RECIPE_SIGNATURE_INVALID');
+    const priorReads = authReads;
+    assert.equal((await invoke(slug, { namespace: 'other.acct2' }, context)).code, 'RECIPE_ORIGIN_MISMATCH');
+    for (const schedule_id of ['.', '..', 'wrong/segment', 'wrong\\segment', 'wrong%2Fsegment', 'wrong:verb', 'wrong;param']) {
+      assert.equal((await invoke('temporal.get_schedule', { schedule_id }, context)).code, 'RECIPE_SCHEMA_INVALID');
+    }
+    assert.equal((await invoke(slug, { page_size: 201 }, context)).code, 'RECIPE_SCHEMA_INVALID');
+    globalThis.location = new URL(origin + '/namespaces/other.acct2/workflows');
+    assert.equal((await invoke(slug, {}, context)).code, 'RECIPE_ORIGIN_MISMATCH');
+    globalThis.location = new URL(origin + '/workflows?next=/namespaces/' + namespace);
+    assert.equal((await invoke(slug, {}, context)).reason, 'temporal-namespace-unavailable');
+    globalThis.location = new URL(context.url);
+    tabUrl = 'https://unrelated.example/';
+    assert.equal((await invoke(slug, {}, context)).code, 'RECIPE_ORIGIN_MISMATCH');
+    tabUrl = context.url;
+    globalThis.FsbConsentPolicyStore = { readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode: 'off' }) };
+    assert.equal((await invoke(slug, {}, context)).code, 'RECIPE_CONSENT_REQUIRED');
+    delete globalThis.FsbConsentPolicyStore;
+    storageKey = authKey.replace('saas-api.tmprl.cloud', 'saas-api.tmprl.cloud.invalid');
+    assert.equal((await invoke(slug, {}, context)).reason, 'temporal-auth-unavailable');
+    storageKey = authKey;
+    assert.equal(authReads, priorReads);
+    assert.deepEqual(requests, []);
+
+    http = 403;
+    payload = { ignored: true };
+    assert.equal((await invoke(slug, {}, context)).reason, 'temporal-auth-failed');
+    http = 302;
+    assert.equal((await invoke(slug, {}, context)).reason, 'temporal-auth-failed');
+    http = 200;
+    finalUrl = 'https://unrelated.example/redirected?echo=' + carrier;
+    assert.equal((await invoke(slug, {}, context)).reason, 'temporal-auth-failed');
+    finalUrl = undefined;
+    payload = { error: 'invalid shape', schedules: [] };
+    assert.equal((await invoke(slug, {}, context)).reason, 'temporal-response-shape');
+    payload = { schedules: [], ignored: '-'.repeat(4 * 1024 * 1024) };
+    assert.equal((await invoke(slug, {}, context)).code, 'RECIPE_RESPONSE_TOO_LARGE');
+    payload = { schedules: [], nextPageToken: carrier };
+    assert.equal((await invoke(slug, {}, context)).reason, 'temporal-auth-echo');
+    payload = { workflowExecutionInfo: { memo: { fields: { echo: { data: btoa(carrier) } } } } };
+    assert.equal((await invoke('temporal.get_workflow', workflowArgs, context)).reason, 'temporal-auth-echo');
+    assert.equal(requests.splice(0).length, 7);
+
+    tabUrl = namespaceOrigin + '/workflows';
+    globalThis.location = new URL(tabUrl);
+    payload = { schedules: [] };
+    const namespaceContext = { ...context, origin: namespaceOrigin, url: tabUrl };
+    const result = await invoke(slug, {}, namespaceContext);
+    assert.deepEqual(result.data, { schedules: [], next_page_token: '' });
+    assert.equal(result.tier, 'T1b');
+    assert.deepEqual(requests.splice(0), [{
+      url: api + '/schedules?maximumPageSize=100', method: 'GET', credentials: 'include', redirect: 'manual', mode: 'same-origin'
+    }]);
+    migration.cohorts.find(cohort => cohort.id === 'temporal-page-reads').enabled = false;
+    const rollback = await invoke(slug, {}, namespaceContext);
+    assert.deepEqual(rollback, { ...result, tier: 'T1a' });
+  } finally {
+    for (const [key, descriptor] of Object.entries(saved)) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
 test('Snowflake page reads project session data and replay fixed entity reads on the owned tab', async () => {
   await compiler;
   const { executeBoundPageRead } = require('../extension/utils/capability-fetch.js');
