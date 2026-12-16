@@ -2,7 +2,7 @@
 
 All six baseline reads remain pending. Each legacy handler uses GET from the selected signed-in `https://www.tinder.com` tab to `https://api.gotinder.com`. The transport depends on the tab's private web-session token and device context. Tinder requires its written permission for third-party integration with its service or member content and for use of its API. The reviewed sources supply no Tinder grant to FSB or delegated scopes that cover these reads. FSB consent and selection of a signed-in tab establish which account the caller wants to use. [Tinder Terms of Use, effective March 5, 2026, §2c(22)–(23)](https://policies.tinder.com/terms/intl/en/)
 
-The exact local contracts are in [the handler shipped at `dac6fe0b7`](../../../catalog/handlers/tinder.js), the six corresponding descriptors in [`catalog/descriptors`](../../../catalog/descriptors/), and [the vendored Tinder client and tool definitions](../../../vendor/opentabs-snapshot/plugins/tinder/src/) pinned to OpenTabs commit `4b17021637d2cac12b8d84d21c40e765aa7b85e9`. The local compiler reports `unsupported-request` for every row.
+The shipped handler at `dac6fe0b7`, the six descriptors and the vendored client and tools define the local contract. The vendored files are pinned to OpenTabs commit `4b17021637d2cac12b8d84d21c40e765aa7b85e9`. The local compiler reports `unsupported-request` for every row. [Shipped handler](../../../catalog/handlers/tinder.js) · [Descriptors](../../../catalog/descriptors/) · [Vendored Tinder client and tools](../../../vendor/opentabs-snapshot/plugins/tinder/src/)
 
 | Pending slug | Legacy request and caller scope that needs vendor authorization |
 | --- | --- |

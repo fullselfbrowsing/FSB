@@ -1,6 +1,6 @@
 # Batch 11 StubHub disposition
 
-All three assigned baseline reads remain pending at `dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426`. The [shipped handler](../../../catalog/handlers/stubhub.js) binds the selected `https://www.stubhub.com` origin and returns `RECIPE_DOM_FALLBACK_PENDING` for these descriptors. The [vendored tool definitions and transport stub](../../../vendor/opentabs-snapshot/plugins/stubhub/src/) come from the metadata slice pinned to OpenTabs `4b17021637d2cac12b8d84d21c40e765aa7b85e9`. They describe relative paths and input and output schemas. The transport stub throws if invoked, so the declarations provide no executable browser contract.
+All three assigned baseline reads remain pending at `dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426`. The shipped handler binds the selected `https://www.stubhub.com` origin and returns `RECIPE_DOM_FALLBACK_PENDING` for these descriptors. The vendored tool definitions and transport stub come from the metadata slice pinned to OpenTabs `4b17021637d2cac12b8d84d21c40e765aa7b85e9`. They describe relative paths and input and output schemas. The transport stub throws if invoked, so the declarations provide no executable browser contract. [Shipped handler](../../../catalog/handlers/stubhub.js) · [Vendored tools and transport stub](../../../vendor/opentabs-snapshot/plugins/stubhub/src/)
 
 | Pending slug | Reviewed contract and hold |
 | --- | --- |
