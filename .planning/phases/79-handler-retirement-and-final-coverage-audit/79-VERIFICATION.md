@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 787 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 379 replacements across 83 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 833 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 333 replacements across 78 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 787 |
-| Candidate needs response and vendor contract review | 39 |
-| Existing read needs a different recipe binding | 294 |
+| Recipe active with fixture parity | 833 |
+| Candidate needs response and vendor contract review | 19 |
+| Existing read needs a different recipe binding | 268 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -77,6 +77,10 @@ The fixtures check first-party request binding, normalized responses, and legacy
 ## Developer platforms and analytics
 
 Batch 09 activated 23 of 40 assigned reads with fixture parity and legacy rollback. The remaining 17 have operation-level holds. [Batch 09 handoff](79-BATCH-09.md)
+
+## Final batch integration
+
+Batches 04 and 05 added one TikTok read and 19 Coinbase, New Relic, and YNAB reads. Batch 12 recorded 44 authorization holds. The GitLab profile follow-up preserves the signed-in profile and exact-username lookup variants, including the existing rollback. [Batch 04](79-BATCH-04.md) · [Batch 05](79-BATCH-05-HANDOFF.md) · [Batch 12](batch-12-authorization-blockers.md) · [GitLab Users API](https://docs.gitlab.com/api/users/)
 
 ## Final browser verification
 
