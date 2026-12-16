@@ -476,9 +476,6 @@ internal object VaultEntryRules {
         val user = VaultModel.jsTrim(username)
         if (!appOk(app, draft != null)) return FormCheck.Refused(VaultCopy.CHOOSE_APP)
         if (draft == null && password.isEmpty() && user.isEmpty()) return FormCheck.Refused(VaultCopy.ENTER_SOMETHING)
-        if (!clean(user, VaultModel.MAX_USERNAME_LENGTH) || !clean(password, MAX_PASSWORD_LENGTH) ||
-            !clean(title, VaultModel.MAX_TITLE_LENGTH)
-        ) return FormCheck.Refused(VaultCopy.NOT_SAVED)
         val input = if (draft == null) {
             val named = if (title.isNotBlank()) title else label?.trim()?.take(VaultModel.MAX_TITLE_LENGTH).orEmpty()
             LoginInput(
@@ -497,6 +494,15 @@ internal object VaultEntryRules {
                 app = app.ifBlank { null },
             )
         }
+        // The phone-only caps (no control characters, and the lengths) hold for what the owner typed: everything on a
+        // new login, and on an edit only the fields it changed, so an imported value left as it was never blocks it.
+        val capped = if (draft == null) {
+            listOf(user to VaultModel.MAX_USERNAME_LENGTH, password to MAX_PASSWORD_LENGTH, title to VaultModel.MAX_TITLE_LENGTH)
+        } else {
+            listOfNotNull(input.username?.let { it to VaultModel.MAX_USERNAME_LENGTH },
+                input.password?.let { it to MAX_PASSWORD_LENGTH }, input.title?.let { it to VaultModel.MAX_TITLE_LENGTH })
+        }
+        if (capped.any { (value, max) -> !clean(value, max) }) return FormCheck.Refused(VaultCopy.NOT_SAVED)
         return if (writes { VaultModel.writeLogin(it, input) }) FormCheck.Ok(input) else FormCheck.Refused(VaultCopy.NOT_SAVED)
     }
 
@@ -563,9 +569,6 @@ internal object VaultEntryRules {
         if (typed.isNotEmpty() && !VaultModel.isCardNumber(typed)) return FormCheck.Refused(VaultCopy.BAD_CARD_NUMBER)
         if (expiryChanged && needsExpiry && !isFutureExpiry(month, yearText, today)) return FormCheck.Refused(VaultCopy.BAD_EXPIRY)
         if (code.isNotEmpty() && !CVV.matches(code)) return FormCheck.Refused(VaultCopy.BAD_CVV)
-        if (!clean(nick, VaultModel.MAX_TITLE_LENGTH) || text.drop(1).any { !clean(it, VaultModel.MAX_NAME_LENGTH) }) {
-            return FormCheck.Refused(VaultCopy.NOT_SAVED)
-        }
         val input = if (draft == null) {
             CardInput(
                 nickname = nick.ifEmpty { null },
@@ -601,6 +604,17 @@ internal object VaultEntryRules {
                 country = land.takeIf { it != draft.country },
                 app = app.ifBlank { null },
             )
+        }
+        // As for a login: every field of a new card, and on an edit only the ones it sends.
+        val names = if (draft == null) {
+            text.drop(1)
+        } else {
+            listOfNotNull(input.cardholderName, input.billingName, input.addressLine1, input.addressLine2, input.city,
+                input.stateRegion, input.postalCode, input.country)
+        }
+        val title = if (draft == null) nick else input.nickname
+        if ((title != null && !clean(title, VaultModel.MAX_TITLE_LENGTH)) || names.any { !clean(it, VaultModel.MAX_NAME_LENGTH) }) {
+            return FormCheck.Refused(VaultCopy.NOT_SAVED)
         }
         return if (writes { VaultModel.writeCard(it, input) }) FormCheck.Ok(input) else FormCheck.Refused(VaultCopy.NOT_SAVED)
     }

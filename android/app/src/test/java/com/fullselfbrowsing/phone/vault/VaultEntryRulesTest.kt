@@ -118,6 +118,36 @@ class VaultEntryRulesTest {
         assertEquals(VaultCopy.NOT_SAVED, refused(card(city = "c".repeat(201))))
     }
 
+    @Test fun anEditChecksThePhonesCapsOnlyOnTheFieldsItChanges() {
+        // An imported login whose title is longer than the phone's cap and whose username holds a tab.
+        val long = "t".repeat(300)
+        val imported = loginDraft().copy(title = long, username = "ada\tl")
+        val pwOnly = ok(login(app = "", title = long, username = "ada\tl", password = "new", notes = "first", draft = imported))
+        assertEquals("new", pwOnly.password)
+        assertEquals(null, pwOnly.title)
+        assertEquals(null, pwOnly.username)
+        // What the owner changes is still held to the caps.
+        assertEquals(VaultCopy.NOT_SAVED, refused(login(app = "", title = "a\u0007b", username = "ada\tl", password = "",
+            notes = "first", draft = imported)))
+        assertEquals(VaultCopy.NOT_SAVED, refused(login(app = "", title = long, username = "u".repeat(321), password = "",
+            notes = "first", draft = imported)))
+        assertEquals(VaultCopy.NOT_SAVED, refused(login(app = "", title = long, username = "ada\tl", password = "p\nw",
+            notes = "first", draft = imported)))
+
+        // An imported card whose address line holds a newline, as KeePassXC writes one, and whose nickname is long.
+        val card = cardDraft().copy(addressLine1 = "1 Main Street\nApt 2", nickname = long, title = long)
+        val expiryOnly = ok(card(app = "", nickname = long, number = "", month = "09", year = "2030", billingName = "Ada L",
+            line1 = "1 Main Street\nApt 2", city = "Springfield", country = "US", draft = card))
+        assertEquals("09", expiryOnly.expiryMonth)
+        assertEquals(null, expiryOnly.addressLine1)
+        assertEquals(null, expiryOnly.nickname)
+        // A changed line is held to the caps.
+        assertEquals(VaultCopy.NOT_SAVED, refused(card(app = "", nickname = long, number = "", billingName = "Ada L",
+            line1 = "1 Main\nStreet", city = "Springfield", country = "US", draft = card)))
+        assertEquals(VaultCopy.NOT_SAVED, refused(card(app = "", nickname = "n".repeat(201), number = "", billingName = "Ada L",
+            line1 = "1 Main Street\nApt 2", city = "Springfield", country = "US", draft = card)))
+    }
+
     @Test fun aNewCardNeedsAnAppItsNumberExpiryAndHolderInFsbsOrder() {
         for (app in listOf("", "not a package", "com.example.wallet")) {
             assertEquals(app, VaultCopy.CHOOSE_APP, refused(card(app = app)))
