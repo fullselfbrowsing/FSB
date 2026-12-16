@@ -1,6 +1,9 @@
 package com.fullselfbrowsing.phone.shell
 
+import android.Manifest
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.os.Build
 import android.os.Bundle
@@ -58,6 +61,12 @@ class ConsentActivity : ComponentActivity() {
         }
     }
 
+    /** The one-time notification permission ask. Whatever the answer, it is not asked again. */
+    private val notificationAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    /** Whether this launch plays the brand fold, so the notification ask waits until it is done. */
+    private var splashPlays = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) openRulesFrom(intent)
@@ -69,6 +78,7 @@ class ConsentActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setOnExitAnimationListener { it.remove() }
         val splash = BrandFold.playsSplash(intent?.action, intent?.categories, savedInstanceState != null,
             getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true, isTaskRoot)
+        splashPlays = splash
         setContent {
             FsbProductTheme {
                 LaunchTheme()
@@ -141,7 +151,33 @@ class ConsentActivity : ComponentActivity() {
             }
             ShellScreen.Panel -> ControlPanel(scan, vault, stop, rulesRequest)
             ShellScreen.Review -> PairingPage(qr, pairFailed, scan) { panel = true }
-            ShellScreen.Pairing -> PairingPage(null, pairFailed, scan) { panel = true }
+            ShellScreen.Pairing -> {
+                AskForNotificationsOnce()
+                PairingPage(null, pairFailed, scan) { panel = true }
+            }
+        }
+    }
+
+    /**
+     * Asks for the notification permission once, from the pairing page, and only while FSB is off in Accessibility:
+     * the dialog is the permission controller, and with the service on it would stop the agent and end the pairing
+     * (see [NotificationAsk]). Both checks run after the splash, so a service switched on meanwhile is seen. The
+     * enabled check reads the owner's own setting, which also covers a service the system has not bound yet.
+     */
+    @Composable
+    private fun AskForNotificationsOnce() {
+        LaunchedEffect(Unit) {
+            if (splashPlays) delay(BrandFold.TOTAL_MS)
+            val prefs = getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE)
+            val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            val fsb = ComponentName(this@ConsentActivity, PhoneAccessibilityService::class.java)
+            val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+                .orEmpty().split(':').any { ComponentName.unflattenFromString(it.trim()) == fsb }
+            if (NotificationAsk.due(Build.VERSION.SDK_INT, granted, prefs.getBoolean(NotificationAsk.ASKED_KEY, false),
+                    PhoneAccessibilityService.active != null, enabled)) {
+                prefs.edit().putBoolean(NotificationAsk.ASKED_KEY, true).apply()
+                notificationAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
     }
 

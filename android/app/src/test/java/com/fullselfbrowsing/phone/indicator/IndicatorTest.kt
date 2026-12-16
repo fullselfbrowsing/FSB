@@ -267,6 +267,94 @@ class IndicatorTest {
         assertTrue(hits.isEmpty())
     }
 
+    // Quick task 261216-9nc (D-04): the red Kill notification that comes back after a swipe.
+
+    @Test
+    fun theNotificationStatesTheBindingThenWhatKillDoes() {
+        for (reconnecting in listOf(true, false)) for (paused in listOf(true, false)) {
+            assertEquals("Waiting for pairing", notificationState(false, reconnecting, paused))
+        }
+        for (paused in listOf(true, false)) assertEquals("Reconnecting to terminal", notificationState(true, true, paused))
+        assertEquals("Paused", notificationState(bound = true, reconnecting = false, paused = true))
+        assertEquals("Bound", notificationState(bound = true, reconnecting = false, paused = false))
+        assertEquals("Bound. Kill stops the agent and turns FSB off.", notificationText("Bound"))
+        assertEquals("Waiting for pairing. Kill stops the agent and turns FSB off.",
+            notificationText(notificationState(bound = false, reconnecting = false, paused = false)))
+    }
+
+    @Test
+    fun theRepostActionIsItsOwnAction() {
+        assertEquals("com.fullselfbrowsing.phone.REPOST", KillSwitch.REPOST)
+        assertNotEquals(KillSwitch.ACTION, KillSwitch.REPOST)
+        assertEquals("com.fullselfbrowsing.phone.KILL", KillSwitch.ACTION)
+    }
+
+    @Test
+    fun theAgentNotificationIsRedImmediateSaysKillAndComesBackAfterASwipe() {
+        val notifier = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/AgentNotifier.kt").readText()
+        val status = notifier.substringAfter("private fun statusNotification(): Notification {").substringBefore("\n    }\n")
+        // The action says Kill, and nothing on the notification says Stop.
+        assertTrue(Regex("\"Kill\",\\s*kill,").containsMatchIn(status))
+        assertFalse(notifier.contains("\"Stop\""))
+        assertTrue(status.contains("setAction(KillSwitch.ACTION)"))
+        // Red and colorized, as the foreground service's own notification.
+        assertTrue(status.contains(".setColor(0xFFDC2626.toInt())"))
+        assertTrue(status.contains(".setColorized(true)"))
+        // Shown at once on Android 12 and later, behind the version check minSdk 30 needs.
+        assertTrue(status.contains("if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) " +
+            "builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)"))
+        // The same text in the collapsed and the expanded notification.
+        assertTrue(status.contains("notificationText("))
+        assertTrue(status.contains(".setContentText(text)"))
+        assertTrue(status.contains(".setStyle(Notification.BigTextStyle().bigText(text))"))
+        // A swipe sends REPOST to the service, under a request code no other PendingIntent uses.
+        assertTrue(status.contains(".setDeleteIntent(repost)"))
+        val repost = status.substringAfter("val repost = PendingIntent.getService(").substringBefore("\n        )\n")
+        assertTrue(repost.contains("REPOST_REQUEST"))
+        assertTrue(repost.contains("setAction(KillSwitch.REPOST)"))
+        assertTrue(repost.contains("PendingIntent.FLAG_IMMUTABLE"))
+        assertTrue(notifier.contains("private const val REPOST_REQUEST = 6"))
+        assertTrue(notifier.contains("PendingIntent.getActivity(service, 2,"))
+        val requests = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/RequestNotifier.kt").readText()
+        for (code in listOf("GRANT_REQUEST = 3", "DENY_REQUEST = 4", "OPEN_REQUEST = 5")) assertTrue(code, requests.contains(code))
+        assertFalse(requests.contains("_REQUEST = 6"))
+        // The channel keeps its id and importance, so the owner's settings for it stay.
+        assertTrue(notifier.contains("const val CHANNEL = \"fsb-agent\""))
+        assertTrue(notifier.contains("NotificationChannel(CHANNEL, \"Agent\", NotificationManager.IMPORTANCE_DEFAULT)"))
+        // The re-post is the foreground notification again, with a plain update as the fallback.
+        val again = notifier.substringAfter("fun repost() {").substringBefore("\n    }\n")
+        assertTrue(again.contains(
+            "service.startForeground(ID, statusNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)"))
+        assertTrue(again.contains(".onFailure { refresh() }"))
+    }
+
+    @Test
+    fun onlyTheLiveServiceRepostsAndTheSwipeEndsTheStartedState() {
+        val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt").readText()
+        val signature = "override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {"
+        val begin = service.indexOf(signature)
+        assertTrue(begin >= 0)
+        val start = service.substring(begin, service.indexOf("\n    }\n", begin))
+        assertTrue(start.contains("intent?.action == KillSwitch.REPOST"))
+        assertTrue(start.contains("repostNotification()"))
+        // Kill is routed first and as it was.
+        assertTrue(start.indexOf("if (intent?.action == KillSwitch.ACTION) stopAgent()") <
+            start.indexOf("if (intent?.action == KillSwitch.REPOST) {"))
+        val branch = start.substringAfter("if (intent?.action == KillSwitch.REPOST) {").substringBefore("\n        }\n")
+        assertTrue(branch.indexOf("repostNotification()") in 0 until branch.indexOf("stopSelf(startId)"))
+        assertTrue(branch.contains("return START_NOT_STICKY"))
+        assertTrue(start.trimEnd().endsWith("return START_STICKY"))
+        // One line: only the connected instance, never after a stop, and never before the notifier exists.
+        val repost = service.substringAfter("private fun repostNotification()").substringBefore("\n")
+        for (check in listOf("active === this", "::notifier.isInitialized", "!supervisor.selfDisabled", "notifier.repost()")) {
+            assertTrue(check, repost.contains(check))
+        }
+        assertEquals(1, Regex("notifier\\.repost\\(\\)").findAll(service).count())
+        // A stop marks the service disabled before it leaves the foreground, so no later swipe brings it back.
+        val stop = service.substringAfter("internal fun stopAgent(").substringBefore("\n    }\n")
+        assertTrue(stop.indexOf("supervisor.selfDisabled = true") in 0 until stop.indexOf("stopForeground(STOP_FOREGROUND_REMOVE)"))
+    }
+
     private fun repoFile(relative: String): File {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(root, relative)

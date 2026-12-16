@@ -518,6 +518,13 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == KillSwitch.ACTION) stopAgent()
+        if (intent?.action == KillSwitch.REPOST) {
+            repostNotification()
+            // The swipe started this instance only to post the notification again, so the started state ends with
+            // it, as for Grant and Deny (review WR-03). A bound instance stays bound; an unbound one goes away.
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (intent != null && (intent.action == AppAccess.ACTION_GRANT || intent.action == AppAccess.ACTION_DENY)) {
             answerRequest(intent)
             // Started only for the answer, so the started state ends with it. An instance with no accessibility
@@ -1130,6 +1137,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (active === this && ::notifier.isInitialized && !supervisor.selfDisabled) notifier.refresh()
         }
     }
+
+    /** Only the live, connected instance re-posts, and never after a stop: a swipe cannot bring the agent back. */
+    private fun repostNotification() { if (active === this && ::notifier.isInitialized && !supervisor.selfDisabled) notifier.repost() }
 
     internal fun stopAgent(reason: String = "You stopped the agent.") {
         HandsetState.stop(this, reason)

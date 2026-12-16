@@ -7,6 +7,9 @@ object KillSwitch {
     const val SECRET_KEY = "secret"
     const val ACTION = "com.fullselfbrowsing.phone.KILL"
 
+    /** Sent when the owner swipes the agent notification away, so the service posts it again. */
+    const val REPOST = "com.fullselfbrowsing.phone.REPOST"
+
     fun revoke(filesDir: File, disableSelf: () -> Unit = {}) {
         val file = File(filesDir, SESSION_FILE)
         if (file.isFile) {
