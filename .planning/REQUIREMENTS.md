@@ -238,7 +238,7 @@ None. Parity and distribution stay in this milestone. The remote phone and the t
 | Cloud phone as the product | The user's phone. An emulator is a check. |
 | Phone-hosted OAuth on the LAN | Claude Code will not send OAuth credentials there. |
 | Reflective stuck detection | Identical-hash stop only. |
-| Raw secrets on the wire, or a PIN/PBKDF2 vault port | Keystore. Ids and masked metadata only. |
+| Raw secrets on the wire, or a PIN that derives or protects a vault key | Keystore. Ids and masked metadata only. Since 2026-12-16 (quick 261216-4ct and 261216-cvu) the vault is a KeePass .kdbx file whose random key is wrapped by the biometric Keystore key, so every secret still needs a fingerprint or face. The 6-digit PIN (PBKDF2) and the optional fingerprint unlock lock the Vault tab only; neither derives or protects a key. |
 | PR #173 product behavior | Design tokens only. Not the 1Password vault, settings tool, or dashboard sunset. |
 | Persisted trees or screenshots on the relay | There is no relay. |
 | Agent-read OTPs | The human types the code. |

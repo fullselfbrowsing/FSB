@@ -1,3 +1,12 @@
+---
+quick_id: 261216-cvu
+status: complete
+verification: human_needed
+date: 2026-12-16
+subsystem: android-shell
+tags: [vault, kdbx, pin, biometric, import, export, accessibility]
+---
+
 # Quick task 261216-cvu: give the vault its own tab with FSB's icon, PIN lock, forms, groups, import and export
 
 ## Task 1

@@ -332,3 +332,16 @@ Task 3b of the same quick task added Import .kdbx and Export .kdbx to the tab, a
 34. A write that fails, for example to a provider that refuses it, leaves no empty file behind, and the tab says the file was not saved.
 35. "Save a backup now" shows once the vault has entries and no export, and clears after an export. After an export, the line shows its date.
 36. After a new fingerprint enrollment, Import, Export and the nudge are hidden, and the new-vault panel points to importing an earlier export.
+
+The review fixes of the same quick task keep every shown secret out of the accessibility tree: Show, the forms' eye lines and the export's generated passphrase are drawn for the eye only, and TalkBack hears "Password shown", "Card number shown", "Security code shown" or "Passphrase shown" instead. They also stop an import when the tab locks or the screen goes off, keep the screen on only while a file is checked, opened and read, cap a database's nesting and open it on a 16 MiB thread, restart a PIN wait in full after a reboot, and time the export's key derivation twice. No phone or emulator was used, and `adb` was not run.
+
+37. With TalkBack on, a shown value, a form's eye line and the export's passphrase are heard as "Password shown", "Card number shown", "Security code shown" or "Passphrase shown", never as the value.
+38. A `uiautomator dump` taken while a value or the export's passphrase is shown holds neither.
+39. A touch on any of the tab's own prompts during a live agent session does not pause the agent.
+40. On One UI, the fingerprint auto-prompt does not loop when the prompt stops the activity.
+41. A wrong-PIN wait that is running when the phone reboots starts again in full.
+42. Locking the tab or turning the screen off while an import derives its key stops the import at once.
+43. The screen stays on while an import checks, opens and reads the file, and not while it waits at the consent question.
+44. A second file opened behind a slow one shows "Waiting for the previous file to finish opening...".
+45. A database nested 244 levels deep opens on the phone.
+46. The export's two timing runs, and the key-derivation iterations they give, on the phone.
