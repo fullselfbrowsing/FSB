@@ -34,6 +34,7 @@ import com.fullselfbrowsing.phone.act.PerceptionResult
 import com.fullselfbrowsing.phone.act.PlatformGestureSink
 import com.fullselfbrowsing.phone.act.RealSettle
 import com.fullselfbrowsing.phone.act.ScreenshotGrab
+import com.fullselfbrowsing.phone.act.HeldStart
 import com.fullselfbrowsing.phone.bridge.BridgeClient
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.bridge.HandleResult
@@ -206,11 +207,13 @@ class PhoneAccessibilityService : AccessibilityService() {
             showGate = ::showGate,
         )
     }
+    /** A held agent action. [arrivedAt] is when its frame reached the phone, on SystemClock.elapsedRealtime. */
     private data class PendingAction(
         val raw: String,
         val generation: Long,
         val targetPackage: String?,
-        val effect: Effect? = null,
+        val effect: Effect?,
+        val arrivedAt: Long,
     )
     @Volatile private var pendingAction: PendingAction? = null
     @Volatile private var approvedAction: PendingAction? = null
@@ -222,7 +225,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> settingChanged(key) }
 
     val bridge: BridgeClient by lazy {
-        BridgeClient(TokenStore(filesDir), supervisor).also { client ->
+        BridgeClient(TokenStore(filesDir), supervisor, clock = SystemClock::elapsedRealtime).also { client ->
             client.snapshotProvider = { projectSnapshot() }
             client.contextProvider = { raw -> actionContext(raw) }
             client.actionHandler = ::dispatchAction
@@ -296,6 +299,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 if (pendingAction == null) {
                     pendingAction = PendingAction(
                         raw, client.connectionGeneration, supervisor.gate.pendingPackage, supervisor.gate.pendingEffect,
+                        client.requestArrivedAt,
                     )
                 }
                 showGate()
@@ -456,13 +460,21 @@ class PhoneAccessibilityService : AccessibilityService() {
                 bridge.serializeRequest {
                     if (approvedAction !== pending) return@serializeRequest
                     try {
-                        val deadline = SystemClock.elapsedRealtime() + 1500
-                        while (approvedAction === pending && foregroundInfo().packageName == packageName &&
+                        // The server stops waiting for the frame 30 s after it was sent. An action that could no
+                        // longer answer inside that wait, counting the foreground wait, its own longest run and the
+                        // settle wait, does not start: the agent was or is about to be told it timed out, and a retry
+                        // would run it twice (review A-WR-02).
+                        val late = HeldStart.late(pending.arrivedAt, SystemClock.elapsedRealtime(), pending.raw)
+                        val deadline = SystemClock.elapsedRealtime() + HeldStart.FOREGROUND_WAIT_MS
+                        while (!late && approvedAction === pending && foregroundInfo().packageName == packageName &&
                             SystemClock.elapsedRealtime() < deadline) Thread.sleep(30)
-                        val ready = approvedAction === pending && !locked() && !bridge.dropped &&
+                        val ready = !late && approvedAction === pending && !locked() && !bridge.dropped &&
                             bridge.connectionGeneration == pending.generation && foregroundInfo().packageName == pending.targetPackage
-                        val result = if (ready) dispatchAction(pending.raw, pending.generation)
-                            else HandleResult(false, "confirmation_target_changed")
+                        val result = when {
+                            late -> HandleResult(false, "approval_expired")
+                            ready -> dispatchAction(pending.raw, pending.generation)
+                            else -> HandleResult(false, "confirmation_target_changed")
+                        }
                         bridge.sendResult(id, result, pending.generation)
                         auditHeld(pending, ConfirmationGate.APPROVED, result.errorCode ?: "ok")
                     } finally {
@@ -824,7 +836,11 @@ class PhoneAccessibilityService : AccessibilityService() {
             bridge.withSession(generation) {
                 val outcome = operation()
                 if (outcome.errorCode == "confirmation_pending" && supervisor.gate.isPending && pendingAction == null) {
-                    pendingAction = PendingAction(raw, generation, supervisor.gate.pendingPackage, supervisor.gate.pendingEffect)
+                    // An approved action that asks again keeps its own frame's arrival.
+                    pendingAction = PendingAction(
+                        raw, generation, supervisor.gate.pendingPackage, supervisor.gate.pendingEffect,
+                        approvedAction?.arrivedAt ?: bridge.requestArrivedAt,
+                    )
                 }
                 outcome
             }

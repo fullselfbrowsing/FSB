@@ -1,5 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.act.ActionExecutor
+import com.fullselfbrowsing.phone.act.HeldStart
 import com.fullselfbrowsing.phone.act.SettledWait
 import com.fullselfbrowsing.phone.safety.ConfirmationGate
 import org.junit.Assert.assertEquals
@@ -139,10 +141,38 @@ class SettingsWiringTest {
         val manual = repoFile("vendor/fsb/mcp/src/tools/manual.ts").readText()
         val serverWaitMs = Regex("""\? 150_000 : ([0-9_]+)""").find(manual)?.groupValues?.get(1)?.replace("_", "")?.toLong()
         assertEquals("the server's default wait in tools/manual.ts", 30_000L, serverWaitMs)
-        // Up to 1 s for the prompt to open, then 1.5 s of foreground wait and the settle wait after an approval.
-        val margin = 1_000L + 1_500L + SettledWait.MAX_MS
-        assertEquals(5_500L, margin)
+        // Up to 1 s for the prompt to open, then after an approval the service's foreground wait, the action's own
+        // longest run (a tap here, not 0 ms) and the settle wait (review A-WR-02).
+        val tap = """{"id":"a","type":"mcp:execute-action","payload":{"tool":"click","params":{"ref":"e4"}}}"""
+        val margin = 1_000L + HeldStart.FOREGROUND_WAIT_MS + ActionExecutor.longestRunMs(tap) + SettledWait.MAX_MS
+        assertTrue(ActionExecutor.longestRunMs(tap) > 0)
         assertTrue(ConfirmationGate.TIMEOUT_MS + margin <= serverWaitMs!!)
+        assertFalse(HeldStart.late(0L, 1_000L + ConfirmationGate.TIMEOUT_MS, tap))
+    }
+
+    @Test
+    fun anApprovedActionThatCouldNoLongerAnswerInTimeDoesNotStart() {
+        // Review A-WR-02: each held action keeps when its frame reached the phone, on the clock the check reads.
+        assertTrue(service.contains("BridgeClient(TokenStore(filesDir), supervisor, clock = SystemClock::elapsedRealtime)"))
+        val held = service.substringAfter("private data class PendingAction(").substringBefore("\n    )\n")
+        assertTrue(held.contains("val arrivedAt: Long,"))
+        val confirmation = service.substringAfter("client.onConfirmation = { raw ->").substringBefore("\n            }\n")
+        assertTrue(confirmation.contains("client.requestArrivedAt,"))
+        val dispatch = service.substringAfter("private fun dispatchAction(raw: String, generation: Long): HandleResult {")
+            .substringBefore("\n    }\n")
+        assertTrue(dispatch.contains("approvedAction?.arrivedAt ?: bridge.requestArrivedAt,"))
+        // The approved branch checks before the foreground wait and before the action, and refuses as
+        // approval_expired, which ResultWords explains to the agent.
+        val approved = service.substringAfter("approvedAction = pending\n").substringBefore("auditHeld(pending, ConfirmationGate.APPROVED")
+        val late = approved.indexOf("val late = HeldStart.late(pending.arrivedAt, SystemClock.elapsedRealtime(), pending.raw)")
+        assertTrue(late >= 0)
+        assertTrue(late < approved.indexOf("SystemClock.elapsedRealtime() + HeldStart.FOREGROUND_WAIT_MS"))
+        assertTrue(late < approved.indexOf("dispatchAction(pending.raw, pending.generation)"))
+        assertTrue(approved.contains("late -> HandleResult(false, \"approval_expired\")"))
+        assertTrue(approved.contains("val ready = !late && "))
+        assertFalse(Regex("""elapsedRealtime\(\) \+ [0-9]""").containsMatchIn(approved))
+        val words = repoFile("$main/act/ResultWords.kt").readText()
+        assertTrue(words.contains("\"approval_expired\" to Words("))
     }
 
     @Test
@@ -158,6 +188,29 @@ class SettingsWiringTest {
         // These are the two tools whose prompts keep their own deadline.
         assertTrue(vault.contains("gate.open(\"use_payment_method\""))
         assertTrue(capability.contains("const val TOOL = \"invoke_capability\""))
+        // What the server waits for those two: frames of their own, not mcp:execute-action, with a longer wait than
+        // their controllers' own deadlines, which refuse a late start there (review A-WR-02).
+        val parity = repoFile("vendor/fsb/mcp/src/phone/parity-tools.ts").readText()
+        val capabilityTools = repoFile("vendor/fsb/mcp/src/phone/capability-tools.ts").readText()
+        val (paymentType, paymentWait) = phoneTool(parity, "use_payment_method")
+        val (invokeType, invokeWait) = phoneTool(capabilityTools, "invoke_capability")
+        assertEquals("mcp:use-payment-method", paymentType)
+        assertEquals("mcp:capabilities-invoke", invokeType)
+        assertEquals(42_000L, paymentWait)
+        assertEquals(40_000L, invokeWait)
+        assertTrue(fill < paymentWait)
+        assertTrue(approval < invokeWait)
+        assertTrue(vault.contains("SystemClock.elapsedRealtime() < fill.deadline"))
+        assertTrue(capability.contains("SystemClock.elapsedRealtime() >= approval.expiresAt"))
+    }
+
+    /** A phone tool's message type and its timeoutMs, from its entry in a phone tool list. */
+    private fun phoneTool(source: String, name: String): Pair<String, Long> {
+        val entry = source.substringAfter("name: '$name',").substringBefore("\n  },")
+        val type = Regex("""type: '([^']+)'""").find(entry)?.groupValues?.get(1) ?: error("no type for $name")
+        val wait = Regex("""timeoutMs: ([0-9_]+)""").find(entry)?.groupValues?.get(1)?.replace("_", "")?.toLong()
+            ?: error("no timeoutMs for $name")
+        return type to wait
     }
 
     /** A private `const val NAME = 12_345L` line's value. */

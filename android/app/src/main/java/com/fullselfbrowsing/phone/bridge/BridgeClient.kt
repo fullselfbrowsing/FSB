@@ -27,6 +27,8 @@ class BridgeClient(
     val store: TokenStore,
     val supervisor: SafetySupervisor,
     private val sockets: DeviceSocket = OkHttpDeviceSocket(),
+    /** Stamps when an agent request arrives. The service passes SystemClock.elapsedRealtime, the clock it compares with. */
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
     private val incomingFrames = Any()
     var supervisorSawActionBeforeResult: Boolean = false
@@ -76,6 +78,13 @@ class BridgeClient(
     @Volatile var dropped: Boolean = false
         private set
     @Volatile var connectionGeneration: Long = 0
+        private set
+    /**
+     * When the agent request being handled reached the phone, on [clock], stamped before it waited for the request
+     * lock. Read while that request is handled, as a held action is recorded: the server's wait for it started then,
+     * not when the phone got to it (review A-WR-02).
+     */
+    @Volatile var requestArrivedAt: Long = 0L
         private set
     private var lastActionId: String? = null
     @Volatile private var socket: WebSocket? = null
@@ -306,6 +315,7 @@ class BridgeClient(
         pairingPurpose: String?,
         generation: Long,
     ) {
+        val arrivedAt = clock()
         val type = EnvelopeCodec.field(text, "type") ?: return
         if (type == "device:paired") {
             if (pairingPurpose == null) return
@@ -326,6 +336,7 @@ class BridgeClient(
         val refusals = mutableListOf<String>()
         val result = serializeRequest {
             if (webSocket !== socket || terminated || dropped) return@serializeRequest null
+            requestArrivedAt = arrivedAt
             refusalsAfterReply = refusals
             try {
                 when (type) {

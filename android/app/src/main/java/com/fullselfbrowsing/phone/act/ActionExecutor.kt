@@ -191,7 +191,7 @@ class ActionExecutor(
             "cdpDragVariableSpeed" -> {
                 val steps = variableSteps(raw)
                 val delay = number(raw, "maxDelayMs").toLong()
-                if (steps > 20 || delay > 60_000L) {
+                if (steps > MAX_VARIABLE_STEPS || delay > 60_000L) {
                     return ActionResult(success = false, errorCode = "stroke_cap", tool = tool)
                 }
                 sink.armDrag(
@@ -402,9 +402,43 @@ class ActionExecutor(
         // without holdMs gets one second, and any holdMs is kept within a long press and ten seconds.
         private const val DEFAULT_HOLD_MS = 1_000L
         private const val MIN_HOLD_MS = 600L
-        private const val MAX_HOLD_MS = 10_000L
+        internal const val MAX_HOLD_MS = 10_000L
+        // The most slices a variable-speed drag may take, as the sink also refuses more.
+        internal const val MAX_VARIABLE_STEPS = 20
         const val AT_TOP = "already at the top"
         const val AT_BOTTOM = "already at the bottom"
+
+        /**
+         * How long the pill's drag window may hold up a gesture before it is sent: OverlayBadge's INPUT_WAIT_MS,
+         * which is private to that file. A test reads it there.
+         */
+        internal const val BADGE_INPUT_WAIT_MS = 150L
+
+        /**
+         * The longest one call may run on the phone, from its first gesture to its result and before the settle
+         * wait, for the check before an approved held action starts ([HeldStart], review A-WR-02).
+         *
+         * A length the caller chooses counts at its cap: a click-and-hold at [MAX_HOLD_MS], a variable-speed drag at
+         * [MAX_VARIABLE_STEPS] slices. A scroll counts every swipe it may take, and a scroll to an edge every step.
+         * Every other call is at most one drag, the longest of the single gestures. Each gesture may first wait
+         * [BADGE_INPUT_WAIT_MS] for the pill to stand aside. A gesture whose result never comes is waited for
+         * GESTURE_GRACE_MS past its length and ends the call, so that grace counts once.
+         */
+        fun longestRunMs(raw: String): Long {
+            val aside = BADGE_INPUT_WAIT_MS
+            // A drag is its move, then a still tail that keeps the list from flinging on.
+            val drag = PlatformGestureSink.DRAG_MS + aside + PlatformGestureSink.HOLD_MS + aside
+            val run = when (EnvelopeCodec.field(raw, "tool")) {
+                "cdpClickAndHold" -> MAX_HOLD_MS + aside
+                "cdpDragVariableSpeed" ->
+                    MAX_VARIABLE_STEPS * PlatformGestureSink.STEP_MS + aside + PlatformGestureSink.HOLD_MS + aside
+                "scroll" -> ScrollPaths.MAX_SWIPES * drag
+                "scrollToTop", "scrollToBottom" ->
+                    PlatformGestureSink.EDGE_STEPS * (drag + PlatformGestureSink.EDGE_PAUSE_MS)
+                else -> drag
+            }
+            return run + PlatformGestureSink.GESTURE_GRACE_MS
+        }
     }
 }
 

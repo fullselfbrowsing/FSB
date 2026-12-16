@@ -664,7 +664,8 @@ class PlatformGestureSink(
         }
     }
 
-    private companion object {
+    // Internal so ActionExecutor.longestRunMs counts a gesture's time from these same numbers (review A-WR-02).
+    internal companion object {
         const val EDGE_STEPS = 20
         const val EDGE_PAUSE_MS = 150L
         const val GESTURE_GRACE_MS = 500L

@@ -2,10 +2,13 @@ package com.fullselfbrowsing.phone.shell
 
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import com.fullselfbrowsing.phone.act.ActionExecutor
+import com.fullselfbrowsing.phone.act.HeldStart
 import com.fullselfbrowsing.phone.act.SettledWait
 import com.fullselfbrowsing.phone.record.RecordingStore
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -137,17 +140,22 @@ class PhoneSettingsTest {
     }
 
     @Test fun everyApprovalChoiceEndsBeforeTheServerStopsWaiting() {
-        // The server waits 30 s for a held phone action (vendor/fsb/mcp/src/tools/manual.ts). After the owner
-        // approves, the action still needs up to 1 s for the prompt to open, 1.5 s of foreground wait and the
-        // settle wait, all inside that 30 s.
+        // The server waits 30 s for a held phone action (vendor/fsb/mcp/src/tools/manual.ts). An ordinary action
+        // approved at the last moment of any offered window still answers inside it: up to 1 s for the prompt to
+        // open, the service's foreground wait, the action's own longest run and the settle wait (review A-WR-02).
         val manual = repoFile("vendor/fsb/mcp/src/tools/manual.ts").readText()
         val match = Regex("""\? 150_000 : ([0-9_]+)""").find(manual)
         val serverWaitMs = match?.groupValues?.get(1)?.replace("_", "")?.toLong()
         assertEquals("the server's default wait in tools/manual.ts", 30_000L, serverWaitMs)
-        val margin = 1_000L + 1_500L + SettledWait.MAX_MS
-        assertEquals(5_500L, margin)
+        assertEquals(HeldStart.SERVER_WAIT_MS, serverWaitMs)
+        val tap = """{"id":"a","type":"mcp:execute-action","payload":{"tool":"click","params":{"ref":"e4"}}}"""
+        val run = ActionExecutor.longestRunMs(tap)
+        assertTrue(run > 0)
+        val margin = 1_000L + HeldStart.FOREGROUND_WAIT_MS + run + SettledWait.MAX_MS
         for (seconds in PhoneSettings.APPROVAL_CHOICES) {
             assertTrue("$seconds s", seconds * 1000L + margin <= serverWaitMs!!)
+            // The phone's own check before it starts the action agrees.
+            assertFalse("$seconds s", HeldStart.late(0L, 1_000L + seconds * 1000L, tap))
         }
     }
 

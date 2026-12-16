@@ -674,6 +674,55 @@ class BridgeClientTest {
         }
     }
 
+    @Test fun aHeldRequestKnowsWhenItReachedThePhoneNotWhenItGotTheLock() {
+        // Review A-WR-02: the server's wait started when the frame was sent, so a held action counts from its
+        // arrival, before it waited behind another holder of the request lock.
+        val sockets = RecordingSockets()
+        val supervisor = SafetySupervisor()
+        val now = java.util.concurrent.atomic.AtomicLong(5_000L)
+        val reads = java.util.concurrent.atomic.AtomicInteger()
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-arrival")), supervisor, sockets) {
+            reads.incrementAndGet()
+            now.get()
+        }
+        var seen = -1L
+        client.onConfirmation = { seen = client.requestArrivedAt }
+        client.actionHandler = { _, _ ->
+            supervisor.gate.open("cdpClickAt")
+            HandleResult(false, "confirmation_pending")
+        }
+        val holding = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val workers = Executors.newFixedThreadPool(2)
+        try {
+            val socket = client.openAuth("device-1", "stored-secret")!!
+            sockets.at(0).events.onOpen(socket)
+            val holder = workers.submit {
+                client.serializeRequest {
+                    holding.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                }
+            }
+            assertTrue(holding.await(2, TimeUnit.SECONDS))
+            val frame = """{"id":"tap","type":"mcp:execute-action","payload":{"tool":"cdpClickAt","params":{"x":12,"y":18}}}"""
+            val delivered = workers.submit { sockets.at(0).events.onMessage(socket, frame) }
+            val deadline = System.currentTimeMillis() + 2_000L
+            while (reads.get() == 0 && System.currentTimeMillis() < deadline) Thread.sleep(5)
+            assertEquals(1, reads.get())
+            // Seven seconds pass behind the lock.
+            now.addAndGet(7_000L)
+            release.countDown()
+            holder.get(2, TimeUnit.SECONDS)
+            delivered.get(2, TimeUnit.SECONDS)
+            assertEquals(5_000L, seen)
+            assertEquals(5_000L, client.requestArrivedAt)
+        } finally {
+            release.countDown()
+            workers.shutdownNow()
+            client.shutDown()
+        }
+    }
+
     @Test fun aDropGetsOneMinuteHoweverManyReconnectsFail() {
         // Review CR-01 of quick task 261216-11l: every failed attempt reports the drop again. Restarting the
         // minute each time meant a session whose computer went away was never written.
