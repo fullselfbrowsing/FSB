@@ -119,7 +119,7 @@ class VaultActivity : ComponentActivity() {
         var status by remember { mutableStateOf("") }
         var moveStatus by remember { mutableStateOf("") }
         var authenticating by remember { mutableStateOf(false) }
-        var entries by remember { mutableStateOf(VaultStore.index(this@VaultActivity).entries) }
+        var entries by remember { mutableStateOf(VaultStore.index(this@VaultActivity).ownerEntries()) }
         var legacy by remember { mutableStateOf(PhoneVault(this@VaultActivity).entries().size) }
         var deleteEntryId by remember { mutableStateOf<String?>(null) }
         var recovery by remember { mutableStateOf(VaultStore.recoveryStep(this@VaultActivity)) }
@@ -127,7 +127,7 @@ class VaultActivity : ComponentActivity() {
         var confirmNewVault by remember { mutableStateOf(false) }
 
         fun reload() {
-            entries = VaultStore.index(this@VaultActivity).entries
+            entries = VaultStore.index(this@VaultActivity).ownerEntries()
             legacy = PhoneVault(this@VaultActivity).entries().size
             recovery = VaultStore.recoveryStep(this@VaultActivity)
             legacyLost = VaultStore.legacyLost(this@VaultActivity)

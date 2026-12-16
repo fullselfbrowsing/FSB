@@ -24,7 +24,7 @@ class VaultIndexTest {
         }
         // Short secrets (CVVs, PINs) are checked by key, as FSB checks them.
         val allowed = setOf("id", "apps", "kind", "title", "username", "group", "groupId", "groupIds", "hidden",
-            "cardBrand", "last4", "holder", "expiry", "has")
+            "binned", "cardBrand", "last4", "holder", "expiry", "has")
         val entries = JSONObject(json).getJSONArray("entries")
         for (i in 0 until entries.length()) {
             val keys = entries.getJSONObject(i).keys().asSequence().toSet()
@@ -70,6 +70,18 @@ class VaultIndexTest {
         val logins = index.agentEntries(app, VaultKind.Login, emptySet()).map { it.id }
         assertFalse(hidden.id in logins)
         assertFalse(binned.id in logins)
+        // The owner's list leaves the Recycle Bin out, as agents never see it, and keeps a hidden entry.
+        assertTrue(binned.binned)
+        assertFalse(hidden.binned)
+        val owned = index.ownerEntries().map { it.id }
+        assertFalse(binned.id in owned)
+        assertTrue(hidden.id in owned)
+        assertEquals(index.entries.filterNot { it.binned }, index.ownerEntries())
+        assertEquals(listOf("Old login"), index.entries.filter { it.binned }.map { it.title })
+        val screen = java.io.File(System.getProperty("fsb.repo.root"),
+            "android/app/src/main/java/com/fullselfbrowsing/phone/shell/VaultActivity.kt").readText()
+        assertEquals(2, Regex("VaultStore\\.index\\(this@VaultActivity\\)\\.ownerEntries\\(\\)").findAll(screen).count())
+        assertFalse(Regex("VaultStore\\.index\\([^)]*\\)\\.entries").containsMatchIn(screen))
 
         val web = "7ac654b7615c525ba4bb8c563c3f43eb"
         val cards = "fcb45c3ee5cc5723a3f01dec6289706c"

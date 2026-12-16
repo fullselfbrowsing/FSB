@@ -19,6 +19,8 @@ internal data class IndexEntry(
     val groupIds: List<String>,
     /** BrowserHideEntry or in the Recycle Bin: FSB's isAgentVisible is false. */
     val hidden: Boolean,
+    /** In the Recycle Bin. Agents never see it, and the owner's list leaves it out too. */
+    val binned: Boolean = false,
     val cardBrand: String = "",
     val last4: String = "",
     val holder: String = "",
@@ -64,6 +66,9 @@ internal data class IndexEntry(
  * no fingerprint. digest is the SHA-256 of the file it was built from; a different file means it is stale.
  */
 internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>) {
+    /** The entries the owner's list shows: every login and card but those in the Recycle Bin. */
+    fun ownerEntries(): List<IndexEntry> = entries.filterNot { it.binned }
+
     /** The entries an agent may use in app: this kind, naming app, visible, and not in a denied group. */
     fun agentEntries(app: String, kind: VaultKind, denied: Set<String>): List<IndexEntry> =
         entries.filter {
@@ -83,6 +88,7 @@ internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>
                 .put("groupId", entry.groupId)
                 .put("groupIds", JSONArray(entry.groupIds))
                 .put("hidden", entry.hidden)
+                .put("binned", entry.binned)
             if (entry.kind == VaultKind.Card) {
                 item.put("cardBrand", entry.cardBrand)
                     .put("last4", entry.last4)
@@ -116,12 +122,14 @@ internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>
             val kind = VaultModel.classify(view.fields, view.customData) ?: return null
             val apps = VaultModel.appsOf(view.fields)
             val hidden = !VaultModel.isAgentVisible(view)
+            val binned = view.inRecycleBin
             return when (kind) {
                 VaultKind.Login -> {
                     val login = VaultModel.loginMetadata(view)
                     IndexEntry(
                         id = view.id, apps = apps, kind = kind, title = login.title, username = login.username,
                         group = login.group, groupId = view.groupId, groupIds = view.groupIds, hidden = hidden,
+                        binned = binned,
                     )
                 }
                 VaultKind.Card -> {
@@ -129,7 +137,8 @@ internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>
                     IndexEntry(
                         id = view.id, apps = apps, kind = kind, title = card.title, username = "",
                         group = VaultModel.clip(view.group, VaultModel.MAX_TITLE_LENGTH), groupId = view.groupId,
-                        groupIds = view.groupIds, hidden = hidden, cardBrand = card.cardBrand, last4 = card.last4,
+                        groupIds = view.groupIds, hidden = hidden, binned = binned, cardBrand = card.cardBrand,
+                        last4 = card.last4,
                         holder = card.cardholderName,
                         expiry = VaultModel.expiryOf(view)?.let(VaultModel::expiryText).orEmpty(),
                         has = CardField.entries.filter { VaultModel.cardValue(view, it).isNotEmpty() }
@@ -168,6 +177,7 @@ internal data class VaultIndex(val digest: String, val entries: List<IndexEntry>
                 groupId = item.getString("groupId"),
                 groupIds = strings(item.getJSONArray("groupIds")),
                 hidden = item.getBoolean("hidden"),
+                binned = item.getBoolean("binned"),
                 cardBrand = if (card) item.getString("cardBrand") else "",
                 last4 = if (card) item.getString("last4") else "",
                 holder = if (card) item.getString("holder") else "",
