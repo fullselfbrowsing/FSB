@@ -20,6 +20,7 @@ import java.io.File
 import java.security.SecureRandom
 import java.time.Instant
 import java.time.LocalDate
+import java.util.Locale
 import java.util.UUID
 
 /** The export (D-07): FSB's passphrase, file name, KDF calibration and file shape, and the backup nudge (amendment 14). */
@@ -56,6 +57,16 @@ class VaultExportTest {
     @Test fun theFileIsNamedForTheDayAsFsbNamesIt() {
         assertEquals("FSB-vault-2026-12-16.kdbx", exportFileName(LocalDate.of(2026, 12, 16)))
         assertEquals("FSB-vault-2027-01-05.kdbx", exportFileName(LocalDate.of(2027, 1, 5)))
+        // ASCII digits whatever the phone's language: Arabic and Persian would otherwise write their own digits.
+        val before = Locale.getDefault()
+        try {
+            for (tag in listOf("ar-EG", "fa-IR", "hi-IN-u-nu-deva", "th-TH-u-nu-thai")) {
+                Locale.setDefault(Locale.forLanguageTag(tag))
+                assertEquals(tag, "FSB-vault-2026-12-16.kdbx", exportFileName(LocalDate.of(2026, 12, 16)))
+            }
+        } finally {
+            Locale.setDefault(before)
+        }
     }
 
     @Test fun calibrationAimsAtOneSecondBetweenTwoAndOneHundredIterations() {

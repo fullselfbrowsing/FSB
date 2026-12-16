@@ -14,6 +14,7 @@ import java.security.SecureRandom
 import java.time.Instant
 import java.time.LocalDate
 import java.util.IdentityHashMap
+import java.util.Locale
 
 // ---- The export password ------------------------------------------------------------
 
@@ -47,9 +48,12 @@ internal fun generatePassphrase(random: SecureRandom = SecureRandom()): String {
     }
 }
 
-/** FSB's exportFileName (`vault-io-page.js:368`): FSB-vault-YYYY-MM-DD.kdbx for date, in the phone's own time zone. */
+/**
+ * FSB's exportFileName (`vault-io-page.js:368`): FSB-vault-YYYY-MM-DD.kdbx for date, in the phone's own time zone,
+ * with ASCII digits whatever the phone's language (Locale.ROOT), as FSB writes it.
+ */
 internal fun exportFileName(date: LocalDate): String =
-    "FSB-vault-%04d-%02d-%02d.kdbx".format(date.year, date.monthValue, date.dayOfMonth)
+    String.format(Locale.ROOT, "FSB-vault-%04d-%02d-%02d.kdbx", date.year, date.monthValue, date.dayOfMonth)
 
 // ---- The export KDF -----------------------------------------------------------------
 
