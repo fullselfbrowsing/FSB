@@ -6989,6 +6989,7 @@
       var retool = decoder.kind === 'retool-page';
       var bitbucketSearch = decoder.kind === 'bitbucket-code-search' && spec.bitbucketCodeSearch === true;
       var coinbaseGraphql = decoder.kind === 'coinbase-graphql';
+      var vercelRead = decoder.kind === 'vercel-web';
       var candidates = decoder.kind === 'mastodon-status' ? global.FsbHandlerMastodon
         : retool ? global.FsbHandlerRetool
         : bitbucketSearch ? global.FsbHandlerBitbucket
@@ -7002,6 +7003,7 @@
         : decoder.kind === 'webflow-dashboard' ? global.FsbHandlerWebflow
         : decoder.kind === 'asana-workspace-users' ? global.FsbHandlerAsana
         : decoder.kind === 'datadog-web' ? global.FsbHandlerDatadog
+        : vercelRead ? global.FsbHandlerVercel
         : decoder.kind === 'tiktok-profile-html' ? global.FsbHandlerTiktok
         : (starbucksOrchestra || decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;
       var candidate = candidates && Object.prototype.hasOwnProperty.call(candidates, decoder.id) && candidates[decoder.id];
@@ -7012,14 +7014,14 @@
           || spec.method !== (starbucksOrchestra || bitbucketSearch || coinbaseGraphql ? 'POST' : 'GET')) {
         return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-response-decoder' });
       }
-      if (coinbaseGraphql && r.finalUrl !== spec.url) {
+      if ((coinbaseGraphql || vercelRead) && r.finalUrl !== spec.url) {
         return contextReadFailure({ status: r.status, redirected: true });
       }
       try {
         var response = { success: true, status: r.status, data: r.json, text: r.text };
-        // Webflow and Datadog decoders return the final URL beside their projection, as their handlers do.
+        // Keep the final URL for handlers that include it in the projected result.
         if (decoder.kind === 'webflow-dashboard' || decoder.kind === 'datadog-web'
-            || decoder.kind === 'asana-workspace-users') { response.finalUrl = r.finalUrl; }
+            || decoder.kind === 'asana-workspace-users' || vercelRead) { response.finalUrl = r.finalUrl; }
         if (retool) {
           response.finalUrl = r.finalUrl;
           response.redirected = false;

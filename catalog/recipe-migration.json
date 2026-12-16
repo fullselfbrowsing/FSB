@@ -302,7 +302,10 @@
       "operations": [
         "vercel.get_deployment",
         "vercel.get_project",
+        "vercel.get_user",
+        "vercel.list_deployments",
         "vercel.list_domains",
+        "vercel.list_projects",
         "vercel.list_teams"
       ]
     },

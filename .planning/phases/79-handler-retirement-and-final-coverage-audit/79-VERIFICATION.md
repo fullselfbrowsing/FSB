@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 851 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 315 replacements across 72 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 854 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 312 replacements across 71 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,8 +15,8 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 851 |
-| Candidate needs response and vendor contract review | 19 |
+| Recipe active with fixture parity | 854 |
+| Candidate needs response and vendor contract review | 16 |
 | Existing read needs a different recipe binding | 250 |
 | Unavailable under current policy or transport support | 46 |
 
@@ -28,7 +28,7 @@ The follow-up enabled 38 reads across Bitbucket, Datadog, Netlify, PostHog, Redd
 
 Normalized reads test their vendor response shape before projecting fields. Fixture replay covers error envelopes beside otherwise valid data, empty collections, and tenant origins. Webflow uses the existing dashboard contract recorded in the handler, with its separate public Data API documented as context. [Webflow Data API](https://developers.webflow.com/data/reference/rest-introduction)
 
-The compiler moved 95 document and raw-text probes into the adapter backlog because their transport prefers a non-JSON response. Session bootstraps, HTML parsing, plain-text results, normalized caller input, and retired endpoints need their own request and response work. The remaining contracts include Vercel's older dashboard aliases and Webflow's billing and entitlements projections.
+The compiler moved 95 document and raw-text probes into the adapter backlog because their transport prefers a non-JSON response. Session bootstraps, HTML parsing, plain-text results, normalized caller input, and retired endpoints need their own request and response work.
 
 The next 41 migrations covered 11 npm reads, 24 LeetCode reads, five Figma reads, and Claude's organization list. npm fixtures cover scoped package paths, the website's fixed JSON header, and blank search input. LeetCode fixtures replay the existing named GraphQL queries with the same variables and session transport, including the nested filters for problem search. The runtime matches the query to the shipped handler before granting read consent. Figma and Claude fixtures cover the normalized response fields and vendor error envelopes. [npm scopes](https://docs.npmjs.com/about-scopes/)
 
@@ -111,6 +111,10 @@ Google Analytics standard and realtime reports use the property selected in the 
 Coinbase watchlists and price alerts use the fixed viewer queries on the selected signed-in tab. Price alerts keep the existing first-page limit, default of 50, and total count. [Pinned watchlists query](https://github.com/opentabs-dev/opentabs/blob/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/coinbase/src/tools/list-watchlists.ts) · [Pinned price alerts query](https://github.com/opentabs-dev/opentabs/blob/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/coinbase/src/tools/list-price-alerts.ts)
 
 The 851-contract build passed 128 focused Node 20.20.2 checks, extension validation, and archive integrity.
+
+Vercel's deployment and project lists accept the prior page's numeric `pagination.next` as `until`. The lists keep the existing `from` filter and dashboard session scope. The project list returns project, repository, deployment, and pagination metadata. The current-user read preserves the browser endpoint and its wrapped and unwrapped profile forms. Both metadata projections apply to recipe calls and fallback handlers. [Deployment CLI request](https://github.com/vercel/vercel/blob/1171826449869b98c484b5932583f70cace3f924/internals/cli-core/src/commands/list/index.ts#L197-L218) · [Project CLI request](https://github.com/vercel/vercel/blob/1171826449869b98c484b5932583f70cace3f924/internals/cli-core/src/commands/project/list.ts#L350-L375) · [Pinned profile adapter](https://github.com/opentabs-dev/opentabs/blob/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/vercel/src/tools/get-user.ts)
+
+The 854-contract build replayed two pages for each Vercel list and exercised both legacy fallbacks and metadata projections. Extension validation, archive integrity, and 130 focused Node 20.20.2 checks passed.
 
 ## Final browser verification
 

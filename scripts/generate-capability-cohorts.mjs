@@ -743,7 +743,10 @@ const groups = {
   vercel: {
     get_deployment: objectWith(vercelObject, ['uid', 'id', 'name', 'url']),
     get_project: objectWith(vercelObject, ['id', 'name']),
+    get_user: { responseDecoder: 'vercel-web', payloads: [{ user: { uid: 'fixture-user', username: 'fixture' } }] },
+    list_deployments: arrayField(vercelObject, 'deployments'),
     list_domains: arrayField(vercelObject, 'domains'),
+    list_projects: { responseDecoder: 'vercel-web', payloads: [{ projects: arrayFixture }, { projects: [] }] },
     list_teams: arrayField(vercelObject, 'teams')
   },
   webflow: {

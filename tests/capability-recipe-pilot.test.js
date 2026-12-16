@@ -8125,3 +8125,137 @@ test('Asana workspace users clip results locally and replay a returned offset', 
     else globalThis.FsbRecipeIndex = prior;
   }
 });
+
+test('packaged Vercel lists pass the returned timestamp to until and keep existing filters', async () => {
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const bundled = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const origin = 'https://vercel.com';
+  const migration = structuredClone(bundled.migration);
+  const cursor = 1700000000123;
+  const from = '1600000000000';
+  const pagination = { count: 1, next: cursor, prev: null };
+  const repo = 'fixture & docs';
+  const firstDeployment = { uid: 'dpl-current', name: repo, state: 'READY' };
+  const secondDeployment = { uid: 'dpl-earlier', name: repo, state: 'READY' };
+  const project = {
+    id: 'prj-current', name: repo, framework: 'nextjs', live: true,
+    link: { type: 'github', org: 'fixture', repo: 'docs' },
+    latestDeployments: [{ id: 'dpl-current', url: 'fixture.vercel.app', readyState: 'READY' }],
+    targets: { production: { id: 'dpl-current', readyState: 'READY' }, preview: null }
+  };
+  const rawProject = {
+    ...project,
+    env: [{ key: 'API_KEY', value: 'fixture-private-value' }],
+    protectionBypass: { 'fixture-private-bypass': {} },
+    link: { ...project.link, deployHooks: [{ url: 'fixture-private-hook' }] },
+    latestDeployments: [{ ...project.latestDeployments[0], oidcTokenClaims: { sub: 'fixture-private-claim' } }],
+    targets: { ...project.targets, production: { ...project.targets.production, meta: { extra: 'fixture-private-meta' } } }
+  };
+  const cases = [
+    ['vercel.list_deployments', '/api/v6/deployments', 'deployments',
+      { project: repo, target: 'production', state: 'READY' },
+      { projectId: repo, target: 'production', state: 'READY' },
+      firstDeployment, firstDeployment, secondDeployment],
+    ['vercel.list_projects', '/api/v9/projects', 'projects',
+      { search: repo }, { search: repo }, rawProject, project, {
+        id: 'prj-earlier', name: 'Older project',
+        link: { type: 'bitbucket', name: 'Fixture', owner: 'workspace', slug: 'fixture', workspaceUuid: 'workspace-id' }
+      }]
+  ];
+  try {
+    globalThis.FsbRecipeIndex = { ...bundled, migration };
+    catalog.seedHeadHandlers();
+    for (const [slug, path, collection, filters, query, rawItem, item, olderItem] of cases) {
+      const { recipe, legacyHandler, tier } = catalog.resolve(slug, origin);
+      assert.equal(tier, 'T1b', slug);
+      const args = { ...filters, limit: 1, from };
+      const payload = { [collection]: [rawItem], pagination };
+      const expected = { [collection]: [item], pagination };
+      const first = await replayPair(recipe, legacyHandler.handler, args, payload, origin, { invoke });
+      assert.equal(first.migrated.tier, 'T1b');
+      assert.equal(new URL(first.request.url).pathname, path);
+      assert.deepEqual(Object.fromEntries(new URL(first.request.url).searchParams), { ...query, limit: '1', from });
+      assert.deepEqual(first.migrated.data, expected);
+      assert.doesNotMatch(JSON.stringify(first.migrated), /fixture-private-/);
+
+      const nextArgs = { ...args, until: first.migrated.data.pagination.next };
+      const secondPayload = { [collection]: [olderItem], pagination: { count: 1, next: null, prev: cursor } };
+      const second = await replayPair(recipe, legacyHandler.handler, nextArgs, secondPayload, origin, { invoke });
+      assert.deepEqual(Object.fromEntries(new URL(second.request.url).searchParams), {
+        ...query, limit: '1', from, until: String(cursor)
+      });
+      assert.deepEqual(second.migrated.data, secondPayload);
+
+      const options = { trustedProvenance: 'bundled', tabOrigin: origin };
+      for (const until of [-1, 1.5, 'not-a-timestamp', Number.MAX_SAFE_INTEGER + 1]) {
+        assert.equal(interpretRecipe(recipe, { ...args, until }, options).success, false);
+      }
+      const denied = await replayPair(recipe, legacyHandler.handler, args, { error: { code: 'forbidden' } },
+        origin, { invoke, status: 403 });
+      assert.equal(denied.migrated.code, 'RECIPE_FORBIDDEN');
+    }
+
+    migration.cohorts.find(cohort => cohort.id === 'vercel-reads').enabled = false;
+    for (const [slug, , collection, filters, , rawItem, item] of cases) {
+      const recipe = bundled.recipes.find(row => row.id === slug);
+      const { handler, tier } = catalog.resolve(slug, origin);
+      assert.equal(tier, 'T1a', slug);
+      const result = await replayPair(recipe, handler,
+        { ...filters, until: cursor }, { [collection]: [rawItem], pagination }, origin, { invoke, rollback: true });
+      assert.equal(result.migrated.tier, 'T1a');
+      assert.equal(new URL(result.request.url).searchParams.get('until'), String(cursor));
+      assert.deepEqual(result.migrated.data, { [collection]: [item], pagination });
+      assert.doesNotMatch(JSON.stringify(result.migrated), /fixture-private-/);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('packaged Vercel profile preserves both profile envelopes and returns only profile metadata', async () => {
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const bundled = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const origin = 'https://vercel.com';
+  const slug = 'vercel.get_user';
+  const migration = structuredClone(bundled.migration);
+  const profile = { uid: 'fixture-user', username: 'fixture', email: 'fixture@example.invalid', name: null, billing: { plan: 'pro' } };
+  const raw = { ...profile, token: 'fixture-private-token', billing: { ...profile.billing, extra: 'fixture-private-billing' } };
+  try {
+    globalThis.FsbRecipeIndex = { ...bundled, migration };
+    catalog.seedHeadHandlers();
+    const { recipe, legacyHandler, tier } = catalog.resolve(slug, origin);
+    assert.equal(tier, 'T1b');
+    const wrapped = { user: raw, extra: 'fixture-private-envelope' };
+    for (const [payload, expected] of [[raw, profile], [wrapped, { user: profile }]]) {
+      const { migrated, request } = await replayPair(recipe, legacyHandler.handler, {}, payload, origin, { invoke });
+      assert.equal(migrated.tier, 'T1b');
+      assert.equal(request.url, origin + '/api/www/user');
+      assert.deepEqual(migrated.data, expected);
+      assert.doesNotMatch(JSON.stringify(migrated), /fixture-private-/);
+    }
+    for (const payload of [{ user: null }, { user: { username: '' } }, { user: profile, error: { code: 'invalid' } }]) {
+      const { migrated } = await replayPair(recipe, legacyHandler.handler, {}, payload, origin, { invoke });
+      assert.equal(migrated.success, false);
+      assert.equal(migrated.data, undefined);
+    }
+    const options = { trustedProvenance: 'bundled', tabOrigin: origin };
+    assert.equal(interpretRecipe(recipe, {}, { ...options, tabOrigin: 'https://example.test' }).success, false);
+    assert.equal(interpretRecipe({ ...recipe, endpoint: '/api/v2/user' }, {}, options).success, false);
+    const altered = { ...recipe, request: { ...recipe.request, query: { slug: 'another-team' } } };
+    assert.equal(interpretRecipe(altered, {}, options).success, false);
+
+    migration.cohorts.find(cohort => cohort.id === 'vercel-reads').enabled = false;
+    const { migrated } = await replayPair(recipe, legacyHandler.handler, {}, wrapped, origin, { invoke, rollback: true });
+    assert.equal(migrated.tier, 'T1a');
+    assert.deepEqual(migrated.data, { user: profile });
+    assert.doesNotMatch(JSON.stringify(migrated), /fixture-private-/);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});

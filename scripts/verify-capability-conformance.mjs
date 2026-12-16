@@ -116,6 +116,18 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && recipe.request?.csrf === 'retool-cookie'
       && (slug === 'retool.get_app_docs' && recipe.endpoint === '/api/pages/uuids/{{page_uuid}}/documentation'
         || slug === 'retool.list_components' && recipe.endpoint === '/api/pages/uuids/{{page_uuid}}');
+    const vercelRead = recipe.responseDecoder === 'vercel-web';
+    if (vercelRead) {
+      const handler = evidence.path === 'catalog/handlers/vercel.js' && require('../' + evidence.path)[slug];
+      const response = handler?.responseContract;
+      if (!reviewedException || response?.kind !== recipe.responseDecoder || response.endpoint !== recipe.endpoint
+          || recipe.origin !== handler.origin || recipe.authStrategy !== 'same-origin-cookie'
+          || !isDeepStrictEqual(recipe.params, handler.params) || !isDeepStrictEqual(recipe.request, {
+            query: response.query, header: { Accept: 'application/json' }
+          })) {
+        failures.push(slug + ': Vercel request differs from the reviewed metadata binding');
+      }
+    }
     const decoderAccept = reviewedDocument ? documentRead?.accept
       : storefrontRead ? contract.accept
       : retoolPage && slug === 'retool.get_app_docs' ? 'text/plain,application/json'

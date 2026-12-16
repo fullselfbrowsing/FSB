@@ -365,6 +365,84 @@
         }
       }
     },
+    "vercel.list_deployments": {
+      "reason": "The documented v6 deployment list accepts the next-page timestamp as until.",
+      "changes": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "description": "Filter by project name or ID",
+              "type": "string"
+            },
+            "target": {
+              "description": "Filter by deployment target",
+              "type": "string",
+              "enum": [
+                "production",
+                "preview"
+              ]
+            },
+            "state": {
+              "description": "Filter by deployment state",
+              "type": "string",
+              "enum": [
+                "BUILDING",
+                "ERROR",
+                "INITIALIZING",
+                "QUEUED",
+                "READY",
+                "CANCELED"
+              ]
+            },
+            "limit": {
+              "description": "Maximum number of deployments to return (default 20, max 100)",
+              "type": "number"
+            },
+            "from": {
+              "description": "Filter deployments created after this Unix timestamp in milliseconds",
+              "type": "string"
+            },
+            "until": {
+              "description": "Pass pagination.next from the previous page as a Unix timestamp in milliseconds",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "vercel.list_projects": {
+      "reason": "The Vercel CLI uses until to page the existing v9 project list.",
+      "changes": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "description": "Maximum number of projects to return (default 20, max 100)",
+              "type": "number"
+            },
+            "from": {
+              "description": "Filter projects updated after this Unix timestamp in milliseconds",
+              "type": "string"
+            },
+            "until": {
+              "description": "Pass pagination.next from the previous page as a Unix timestamp in milliseconds",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "search": {
+              "description": "Search projects by name",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
     "wikipedia.get_article_sections": {
       "reason": "The article sections pilot has a bundled recipe.",
       "changes": {

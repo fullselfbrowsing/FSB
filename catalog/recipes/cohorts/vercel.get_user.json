@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 3,
+  "id": "vercel.get_user",
+  "origin": "https://vercel.com",
+  "endpoint": "/api/www/user",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "responseDecoder": "vercel-web"
+}

@@ -177,6 +177,18 @@
       "sha256": "810ae0f87b5f85d39cb9310c855b1e2743ec6990fab14e3b13a9e7f275b3b9fd",
       "reviewedSnapshot": "Last-Modified 2026-12-01"
     },
+    "vercel-deployments-v6": {
+      "kind": "openapi",
+      "url": "https://raw.githubusercontent.com/vercel/sdk/8da335114407cf67945d6ebead79d75d852b4c83/vercel-spec.json",
+      "sha256": "6b1561ce4ec501afdcdc120523c94102dbd2aeeef039a74c5e5754ad9b22b802",
+      "reviewedSnapshot": "commit 8da335114407, 2024-11-25",
+      "note": "Vercel's CLI still uses /v6/deployments and passes its numeric next-page timestamp as until. The existing browser handler calls the same path under vercel.com/api with the selected tab's session. https://github.com/vercel/vercel/blob/1171826449869b98c484b5932583f70cace3f924/internals/cli-core/src/commands/list/index.ts"
+    },
+    "vercel-web-metadata": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/vercel.js",
+      "note": "OpenTabs at 4b17021637d2cac12b8d84d21c40e765aa7b85e9 pins /api/www/user and /api/v9/projects on the dashboard cookie transport and defines the profile and project metadata. Vercel's SDK specification at 8da335114407cf67945d6ebead79d75d852b4c83 pins /v9/projects and numeric pagination.next. Vercel's CLI sends that timestamp as until at https://github.com/vercel/vercel/blob/1171826449869b98c484b5932583f70cace3f924/internals/cli-core/src/commands/project/list.ts. Both browser reads project metadata fields and pagination before returning caller-visible results."
+    },
     "azure-page-read": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/azure.js",
@@ -11234,6 +11246,31 @@
         "teamId"
       ]
     },
+    "vercel.get_user": {
+      "origin": "https://vercel.com",
+      "method": "GET",
+      "endpoint": "/api/www/user",
+      "source": "vercel-web-metadata",
+      "queryKeys": [],
+      "responseDecoder": "vercel-web"
+    },
+    "vercel.list_deployments": {
+      "origin": "https://vercel.com",
+      "method": "GET",
+      "endpoint": "/api/v6/deployments",
+      "source": "vercel-deployments-v6",
+      "specPaths": [
+        "/v6/deployments"
+      ],
+      "queryKeys": [
+        "from",
+        "limit",
+        "projectId",
+        "state",
+        "target",
+        "until"
+      ]
+    },
     "vercel.list_domains": {
       "origin": "https://vercel.com",
       "method": "GET",
@@ -11257,6 +11294,19 @@
         "until",
         "verified"
       ]
+    },
+    "vercel.list_projects": {
+      "origin": "https://vercel.com",
+      "method": "GET",
+      "endpoint": "/api/v9/projects",
+      "source": "vercel-web-metadata",
+      "queryKeys": [
+        "from",
+        "limit",
+        "search",
+        "until"
+      ],
+      "responseDecoder": "vercel-web"
     },
     "vercel.list_teams": {
       "origin": "https://vercel.com",

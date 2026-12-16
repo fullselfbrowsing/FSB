@@ -907,8 +907,9 @@
       var pandaOlo = recipe.responseDecoder === 'pandaexpress-olo';
       var mastodonStatus = recipe.responseDecoder === 'mastodon-status';
       var tiktokProfile = recipe.responseDecoder === 'tiktok-profile-html';
+      var vercelRead = recipe.responseDecoder === 'vercel-web';
       var workspaceUsers = recipe.responseDecoder === 'asana-workspace-users';
-      var reviewedDecoder = workspaceUsers || tiktokProfile || mastodonStatus || starbucksOrchestra || yelpRead || pandaOlo
+      var reviewedDecoder = workspaceUsers || tiktokProfile || vercelRead || mastodonStatus || starbucksOrchestra || yelpRead || pandaOlo
         || ['redfin-stingray', 'starbucks-html', 'starbucks-json', 'steam-store', 'webflow-dashboard', 'datadog-web']
           .includes(recipe.responseDecoder);
       if (reviewedDecoder) {
@@ -918,6 +919,7 @@
         var reviewedHandlers = mastodonStatus ? global.FsbHandlerMastodon
           : workspaceUsers ? global.FsbHandlerAsana
           : tiktokProfile ? global.FsbHandlerTiktok
+          : vercelRead ? global.FsbHandlerVercel
           : redfin ? global.FsbHandlerRedfin
           : yelpRead ? global.FsbHandlerYelp
           : pandaOlo ? global.FsbHandlerPandaexpress
@@ -948,6 +950,11 @@
             || recipe.dashboardRead || Object.keys(request).length !== 2 || Object.keys(request.query || {}).length !== 2
             || request.query.opt_fields !== 'name,email' || request.query.offset !== '{{offset?}}')) {
           throw new Error('invalid-asana-workspace-users-request');
+        }
+        if (vercelRead && (recipe.sessionContext || recipe.dashboardRead || recipe.emptyAsMissing
+            || Object.keys(request).length !== 2 || JSON.stringify(request.query) !== JSON.stringify(reviewedContract.query)
+            || JSON.stringify(recipe.params) !== JSON.stringify(reviewedHandler.params))) {
+          throw new Error('invalid-vercel-read-request');
         }
         if (yelpRead && (recipe.sessionContext || recipe.dashboardRead || recipe.emptyAsMissing
             || Object.keys(request).length !== 2

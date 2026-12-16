@@ -313,7 +313,7 @@
         'airbnb-persisted', 'airtable-json', 'asana-workspace-users', 'bitbucket-code-search', 'coinbase-graphql', 'datadog-web', 'dominos-graphql', 'facebook-marketplace-html',
         'hackernews-html', 'lucid-role', 'mastodon-status', 'mongodb-current-user', 'pandaexpress-olo', 'pinterest-resource', 'reddit-json',
         'redfin-stingray', 'retool-page', 'reviewed-document', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra', 'steam-store',
-        'storefront-get', 'tiktok-profile-html', 'webflow-dashboard', 'yelp-read'
+        'storefront-get', 'tiktok-profile-html', 'vercel-web', 'webflow-dashboard', 'yelp-read'
       ] },
       responseShape: projection,
       expectedShape: projection,

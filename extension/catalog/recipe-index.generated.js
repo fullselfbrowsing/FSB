@@ -27507,6 +27507,87 @@
     },
     {
       "schemaVersion": 3,
+      "id": "vercel.get_user",
+      "origin": "https://vercel.com",
+      "endpoint": "/api/www/user",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "vercel-web"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "vercel.list_deployments",
+      "origin": "https://vercel.com",
+      "endpoint": "/api/v6/deployments",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "production",
+              "preview"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "BUILDING",
+              "ERROR",
+              "INITIALIZING",
+              "QUEUED",
+              "READY",
+              "CANCELED"
+            ]
+          },
+          "limit": {
+            "type": "number"
+          },
+          "from": {
+            "type": "string"
+          },
+          "until": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "from": "{{from?}}",
+          "until": "{{until?}}",
+          "projectId": "{{project?}}",
+          "target": "{{target?}}",
+          "state": "{{state?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(error) != 'object' && type(error) != 'array' && type(deployments) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "vercel.list_domains",
       "origin": "https://vercel.com",
       "endpoint": "/api/v9/projects/{{project}}/domains",
@@ -27532,6 +27613,46 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(error) != 'object' && type(error) != 'array' && type(domains) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "vercel.list_projects",
+      "origin": "https://vercel.com",
+      "endpoint": "/api/v9/projects",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number"
+          },
+          "from": {
+            "type": "string"
+          },
+          "until": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "search": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "from": "{{from?}}",
+          "until": "{{until?}}",
+          "search": "{{search?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "vercel-web"
     },
     {
       "schemaVersion": 3,
@@ -124286,8 +124407,14 @@
             "type": "number"
           },
           "from": {
-            "description": "Pagination cursor — timestamp in ms to fetch deployments before",
+            "description": "Filter deployments created after this Unix timestamp in milliseconds",
             "type": "string"
+          },
+          "until": {
+            "description": "Pass pagination.next from the previous page as a Unix timestamp in milliseconds",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           }
         },
         "additionalProperties": false
@@ -124417,8 +124544,14 @@
             "type": "number"
           },
           "from": {
-            "description": "Pagination cursor — project ID to start from (from previous response)",
+            "description": "Filter projects updated after this Unix timestamp in milliseconds",
             "type": "string"
+          },
+          "until": {
+            "description": "Pass pagination.next from the previous page as a Unix timestamp in milliseconds",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           },
           "search": {
             "description": "Search projects by name",
@@ -134194,7 +134327,10 @@
         "operations": [
           "vercel.get_deployment",
           "vercel.get_project",
+          "vercel.get_user",
+          "vercel.list_deployments",
           "vercel.list_domains",
+          "vercel.list_projects",
           "vercel.list_teams"
         ]
       },
