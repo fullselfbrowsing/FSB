@@ -113,25 +113,63 @@ internal object VaultFile {
         }
 
     /**
-     * Writes db to dir/TEMP_NAME, syncs it to the disk, then renames it over dir/NAME, so a crash leaves either
-     * the old file or the new one. On failure the temp file goes and the error is thrown. Returns the SHA-256 of
-     * the bytes written.
+     * Writes db to dir/TEMP_NAME and syncs it to the disk. Then, as FSB's commit runs verifyInternal before a
+     * revision counts, the temp file is read back and opened under key, after the header check, and must hold the
+     * same entries, by id and kind, and the same groups as db. Only then is it renamed over dir/NAME. A crash, or a
+     * save that does not reopen as written, leaves the old file as it was: on any failure the temp file goes and
+     * the error is thrown. Returns the SHA-256 of the bytes on disk.
      */
-    fun save(db: KeePassDatabase, dir: File, random: SecureRandom = SecureRandom()): String {
-        val bytes = encode(db, random)
+    fun save(
+        db: KeePassDatabase,
+        dir: File,
+        key: ByteArray,
+        random: SecureRandom = SecureRandom(),
+        encoder: (KeePassDatabase, SecureRandom) -> ByteArray = ::encode,
+    ): String {
         val temp = File(dir, TEMP_NAME)
+        var placed = false
         try {
+            val bytes = encoder(db, random)
             FileOutputStream(temp).use { out ->
                 out.write(bytes)
                 out.flush()
                 out.fd.sync()
             }
+            val written = temp.readBytes()
+            verify(written, key, db)
             if (!temp.renameTo(File(dir, NAME))) throw IOException("the vault file could not be renamed into place")
-        } catch (error: Exception) {
-            temp.delete()
-            throw error
+            placed = true
+            return digest(written)
+        } finally {
+            if (!placed) temp.delete()
         }
-        return digest(bytes)
+    }
+
+    /**
+     * FSB's verifyInternal: bytes open under key as the vault's own file, and hold what db holds. Throws
+     * VaultUnreadable when they do not open, and VaultUnreadable("verify") when they open to something else.
+     */
+    private fun verify(bytes: ByteArray, key: ByteArray, db: KeePassDatabase) {
+        val reopened = open(bytes, key)
+        if (contents(reopened) != contents(db)) throw VaultUnreadable("verify")
+    }
+
+    /**
+     * What a save must keep: FSB compares every entry id, Recycle Bin included, and every group id, root
+     * included. The phone compares each entry's kind as well, so a card never comes back as a login.
+     */
+    private fun contents(db: KeePassDatabase): Pair<List<String>, List<String>> {
+        val entries = views(db).map { view ->
+            view.id + " " + (VaultModel.classify(view.fields, view.customData)?.name ?: "other")
+        }.sorted()
+        val groups = ArrayList<String>()
+        val stack = ArrayDeque(listOf(db.content.group))
+        while (stack.isNotEmpty()) {
+            val group = stack.removeLast()
+            groups += group.uuid.toString()
+            stack.addAll(group.groups)
+        }
+        return entries to groups.sorted()
     }
 
     /** Lowercase SHA-256 hex. */

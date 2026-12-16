@@ -1,6 +1,8 @@
 package com.fullselfbrowsing.phone.vault
 
+import app.keemobile.kotpass.database.Credentials
 import app.keemobile.kotpass.database.KeePassDatabase
+import app.keemobile.kotpass.database.modifiers.modifyCredentials
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,10 +79,10 @@ class VaultSequenceTest {
             return if (file.exists()) file.readBytes() else null
         }
 
-        override fun writeFile(db: KeePassDatabase): String {
+        override fun writeFile(db: KeePassDatabase, key: ByteArray): String {
             calls += "writeFile"
             if (writeFails) throw IOException("disk full")
-            return VaultFile.save(db, dir)
+            return VaultFile.save(db, dir, key)
         }
 
         override fun readIndex(): VaultIndex {
@@ -303,6 +305,29 @@ class VaultSequenceTest {
         assertFalse("commitIndex" in ports.calls)
         assertEquals(indexBefore, ports.index)
         assertArrayEquals(before, ports.file.readBytes())
+    }
+
+    @Test fun aSaveTheVaultKeyCannotOpenFailsWithTheOldFileKeptAndNothingRemoved() {
+        val ports = ports()
+        seeded(ports)
+        val before = ports.file.readBytes()
+        val indexBefore = ports.index
+        val other = ByteArray(VaultFile.KEY_BYTES) { 5 }
+        val ids = listOf(UUID.randomUUID().toString())
+        // The move's database comes back with its credentials swapped, so it would save a file nothing opens.
+        val swapped: (KeePassDatabase) -> OpResult<Int> = { db ->
+            val moved = VaultMigration.migrate(db, records(*ids.toTypedArray())) { "Mail" }
+            moved.copy(changed = checkNotNull(moved.changed).modifyCredentials { Credentials.from(other.copyOf()) })
+        }
+        assertEquals(Outcome.Failed(VaultFailure.OpError), VaultSequence.run(ports, wrapping = false, swapped))
+        assertArrayEquals(before, ports.file.readBytes())
+        assertFalse(File(ports.dir, VaultFile.TEMP_NAME).exists())
+        assertFalse("commitIndex" in ports.calls)
+        assertEquals(indexBefore, ports.index)
+        assertTrue(ports.removed.isEmpty())
+        assertFalse("removeLegacy" in ports.calls)
+        // The vault key still opens the file it had.
+        VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey))
     }
 
     @Test fun nothingIsRemovedWhenTheIndexCommitFails() {

@@ -125,7 +125,7 @@ internal object VaultStore {
                 return file.readBytes()
             }
 
-            override fun writeFile(db: KeePassDatabase): String = VaultFile.save(db, dir)
+            override fun writeFile(db: KeePassDatabase, key: ByteArray): String = VaultFile.save(db, dir, key)
             override fun readIndex(): VaultIndex = index(context)
             override fun commitIndex(index: VaultIndex): Boolean =
                 prefs.edit().putString(VaultIndex.INDEX, index.toJson()).commit()

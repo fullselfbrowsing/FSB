@@ -17,8 +17,12 @@ internal interface VaultPorts {
     fun commitKeyIfAbsent(blob: String): Boolean
     /** The vault file's bytes, or null when there is no file. */
     fun readFile(): ByteArray?
-    /** Writes db as the vault file and returns the SHA-256 of the bytes written. */
-    fun writeFile(db: KeePassDatabase): String
+    /**
+     * Writes db as the vault file and returns the SHA-256 of the bytes written. The new bytes replace the file
+     * only after they open under key and hold what db holds (VaultFile.save); otherwise it throws and the old
+     * file stays.
+     */
+    fun writeFile(db: KeePassDatabase, key: ByteArray): String
     fun readIndex(): VaultIndex
     fun commitIndex(index: VaultIndex): Boolean
     fun removeLegacy(ids: List<String>): Boolean
@@ -111,7 +115,7 @@ internal object VaultSequence {
             val changed = answer.changed
             if (changed != null) {
                 try {
-                    val written = ports.writeFile(changed)
+                    val written = ports.writeFile(changed, unlocked)
                     if (!ports.commitIndex(VaultIndex.build(VaultFile.views(changed), written))) {
                         return Outcome.Failed(VaultFailure.OpError)
                     }
