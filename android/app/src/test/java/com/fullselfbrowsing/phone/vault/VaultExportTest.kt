@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.vault
 import app.keemobile.kotpass.cryptography.EncryptedValue
 import app.keemobile.kotpass.database.Credentials
 import app.keemobile.kotpass.database.KeePassDatabase
+import app.keemobile.kotpass.database.header.KdfParameters
 import app.keemobile.kotpass.database.modifiers.modifyEntry
 import app.keemobile.kotpass.models.CustomDataValue
 import app.keemobile.kotpass.models.DeletedObject
@@ -70,6 +71,25 @@ class VaultExportTest {
     }
 
     @Test fun oneIterationIsTimedOnThisMachine() {
+        // What is timed is the export's own KDF at one iteration: Argon2d, 64 MiB, 2 lanes, version 0x13.
+        val sample = sampleKdf(random)
+        assertEquals(KdfParameters.Argon2.Variant.Argon2d, sample.variant)
+        assertEquals(64UL * 1024UL * 1024UL, sample.memory)
+        assertEquals(2U, sample.parallelism)
+        assertEquals(1UL, sample.iterations)
+        assertEquals(0x13U, sample.version)
+        assertEquals(ExportKdf.SALT_BYTES, sample.salt.size)
+        // Timed twice, the faster run kept.
+        assertEquals(2, ExportKdf.SAMPLE_RUNS)
+        val runs = ArrayDeque(listOf(900L, 400L))
+        var calls = 0
+        assertEquals(400L, fastest(ExportKdf.SAMPLE_RUNS) { calls += 1; runs.removeFirst() })
+        assertEquals(2, calls)
+        val source = File(repoRoot(), "android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultExport.kt").readText()
+        val measure = source.substringAfter("internal fun measureOneIteration(").substringBefore("\n}\n")
+        assertTrue(measure.contains("kdfParameters = sampleKdf(random)"))
+        assertTrue(measure.contains("fastest(ExportKdf.SAMPLE_RUNS) {"))
+
         val ms = measureOneIteration(random)
         assertTrue("$ms", ms >= 1)
         val iterations = calibrateIterations(ms)

@@ -62,6 +62,9 @@ internal object ExportKdf {
     const val MAX_ITERATIONS = 100
     const val VERSION = 0x13
     const val SALT_BYTES = 32
+
+    /** Timed runs of one iteration; the faster counts, as the import's KDF sample keeps its faster run. */
+    const val SAMPLE_RUNS = 2
 }
 
 /**
@@ -75,24 +78,39 @@ internal fun calibrateIterations(oneIterationMs: Long): Int {
 }
 
 /**
- * One Argon2d iteration at 64 MiB and 2 lanes on this phone, in whole milliseconds and at least 1. kotpass's Argon2
- * is internal, so this times one encode of an empty database whose header asks for exactly that: an encode runs the
- * KDF once, and an empty database costs nothing else worth timing. Random keys only; every array is zeroed.
+ * One Argon2d iteration at 64 MiB and 2 lanes on this phone (sampleKdf), in whole milliseconds and at least 1: the
+ * faster of ExportKdf.SAMPLE_RUNS timed runs, so a first run slowed by a cold cache or a busy core does not lower
+ * the export's iterations. kotpass's Argon2 is internal, so each run times one encode of an empty database whose
+ * header asks for exactly that: an encode runs the KDF once, and an empty database costs nothing else worth
+ * timing. Random keys only; every array is zeroed.
  */
 internal fun measureOneIteration(random: SecureRandom = SecureRandom()): Long {
     val key = ByteArray(VaultFile.KEY_BYTES).also(random::nextBytes)
     val copies = KeyCopies()
     try {
         val empty = VaultFile.create(key, copies, random) as KeePassDatabase.Ver4x
-        val timed = empty.copy(header = empty.header.copy(kdfParameters = exportKdf(1, random)))
-        val start = System.nanoTime()
-        VaultFile.encode(timed, random)
-        return ((System.nanoTime() - start) / 1_000_000L).coerceAtLeast(1L)
+        val timed = empty.copy(header = empty.header.copy(kdfParameters = sampleKdf(random)))
+        val nanos = fastest(ExportKdf.SAMPLE_RUNS) {
+            val start = System.nanoTime()
+            VaultFile.encode(timed, random).fill(0)
+            System.nanoTime() - start
+        }
+        return (nanos / 1_000_000L).coerceAtLeast(1L)
     } finally {
         copies.close()
         key.fill(0)
     }
 }
+
+/** The smallest of runs calls to timeOnce, each run in turn. */
+internal fun fastest(runs: Int, timeOnce: () -> Long): Long {
+    var best = Long.MAX_VALUE
+    repeat(runs.coerceAtLeast(1)) { best = minOf(best, timeOnce()) }
+    return best
+}
+
+/** What measureOneIteration times: the export's KDF at one iteration, with a fresh salt. */
+internal fun sampleKdf(random: SecureRandom = SecureRandom()): KdfParameters.Argon2 = exportKdf(1, random)
 
 /** The export's KDF header at iterations, with a fresh random salt. */
 private fun exportKdf(iterations: Int, random: SecureRandom): KdfParameters.Argon2 {
