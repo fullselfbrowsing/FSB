@@ -12,6 +12,12 @@
 // within the last day is waited for. If one does not come back in time, calls
 // for it fail at once until it is seen again: a closed Safari costs one wait,
 // not one per call.
+//
+// A Safari the hub has turned away since it was last seen is not asleep: it
+// woke and the hub would not take it, most often because another FSB for
+// Safari install holds the one Safari slot. It is not waited for, and a wait
+// already running ends when the refusal comes in. The call then goes on to the
+// tool, whose routing reports the refusal.
 
 import type { WebSocketBridge } from './bridge.js';
 import type { AgentScope } from './agent-scope.js';
@@ -57,16 +63,53 @@ function rosterOf(bridge: WebSocketBridge): BrowserRosterEntry[] | null {
   return Array.isArray(roster) ? roster as BrowserRosterEntry[] : null;
 }
 
-/** The sleeping Safari browsers the bridge knows of, newest first. Never throws. */
+/**
+ * When the hub last turned a Safari away, or 0 when no refusal of a Safari
+ * holds. The bridge ages its refusals itself. A refusal names a kind, not an
+ * install (a socket turned away is never given a key), so a Safari refusal
+ * counts for every Safari, as in agent-bridge.ts refusalReasonFor: the hub
+ * attaches one Safari install at a time. One for another install being
+ * attached counts only while a Safari is: once that install has left, the
+ * refused one can attach the next time it wakes. Never throws.
+ */
+function lastSafariRefusalAt(bridge: WebSocketBridge): number {
+  try {
+    const refused = (bridge as { refusedBrowsers?: unknown }).refusedBrowsers;
+    if (!Array.isArray(refused)) return 0;
+    const safariAttached = (rosterOf(bridge) ?? []).some((entry) => entry?.kind === 'safari');
+    let latest = 0;
+    for (const refusal of refused) {
+      if (!refusal || typeof refusal !== 'object') continue;
+      const { kind, reason, at } = refusal as { kind?: unknown; reason?: unknown; at?: unknown };
+      if (kind !== 'safari' || typeof at !== 'number' || !Number.isFinite(at) || at <= latest) continue;
+      if (reason === 'another_extension_attached' && !safariAttached) continue;
+      latest = at;
+    }
+    return latest;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * The sleeping Safari browsers the bridge knows of, newest first. A Safari
+ * turned away since it was last seen is left out: it woke and was refused,
+ * and list_browsers lists the refusal under notConnected. A refusal from
+ * before it was last seen did not stop it, so it still counts as asleep.
+ * Never throws.
+ */
 export function sleepingBrowsersOf(bridge: WebSocketBridge): SleepingBrowserView[] {
   try {
     const sleeping = (bridge as { sleepingBrowsers?: unknown }).sleepingBrowsers;
     if (!Array.isArray(sleeping)) return [];
-    return sleeping.filter((entry): entry is SleepingBrowserView => Boolean(entry)
+    const entries = sleeping.filter((entry): entry is SleepingBrowserView => Boolean(entry)
       && typeof entry === 'object'
       && typeof (entry as SleepingBrowserView).key === 'string'
       && (entry as SleepingBrowserView).kind === 'safari'
       && typeof (entry as SleepingBrowserView).lastSeenAt === 'number');
+    if (entries.length === 0) return entries;
+    const refusedAt = lastSafariRefusalAt(bridge);
+    return entries.filter((entry) => entry.lastSeenAt > refusedAt);
   } catch {
     return [];
   }
@@ -103,7 +146,9 @@ function tiedBrowser(agentScope: AgentScope, args: Record<string, unknown>): str
 /**
  * The sleeping Safari this call needs, or null when it needs none: it is tied
  * to a browser that is attached or is not a Safari FSB has seen go quiet, or
- * nothing ties it and a browser is attached for it to go to.
+ * nothing ties it and a browser is attached for it to go to. A Safari the hub
+ * has turned away since it was last seen is not asleep (sleepingBrowsersOf
+ * leaves it out), so a call tied to it goes on and its routing reports why.
  */
 export function wakeTargetFor(
   bridge: WebSocketBridge,
@@ -168,7 +213,9 @@ function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
 
 /**
  * Wait until a browser is attached. Polls the roster, which a relay hears
- * from its hub as soon as the browser attaches there.
+ * from its hub as soon as the browser attaches there. When `refused` is
+ * given and returns true, the wait ends with 'refused': the browser woke and
+ * the hub would not take it, so waiting longer cannot help.
  */
 export async function waitForBrowser(
   bridge: WebSocketBridge,
@@ -179,8 +226,9 @@ export async function waitForBrowser(
     signal?: AbortSignal;
     onProgress?: (elapsedMs: number) => void;
     progressMs?: number;
+    refused?: () => boolean;
   },
-): Promise<'attached' | 'timeout' | 'aborted'> {
+): Promise<'attached' | 'timeout' | 'aborted' | 'refused'> {
   const started = Date.now();
   const deadline = started + Math.max(0, options.timeoutMs);
   const pollMs = Math.max(1, options.pollMs ?? WAKE_POLL_MS);
@@ -189,6 +237,7 @@ export async function waitForBrowser(
   for (;;) {
     if (options.signal?.aborted) return 'aborted';
     if (isAttached(bridge, browser)) return 'attached';
+    if (options.refused?.()) return 'refused';
     const now = Date.now();
     if (now >= deadline) return 'timeout';
     if (options.onProgress && now >= nextProgress) {
@@ -237,7 +286,9 @@ function sendWaitProgress(extra: ToolExtra | undefined, browser: string, elapsed
 /**
  * The hook annotateTools runs before each tool. It returns the tool's result
  * when the call cannot go on (the Safari it needs did not wake, or the call
- * was cancelled while waiting), and null to let the tool run.
+ * was cancelled while waiting), and null to let the tool run. A Safari the hub
+ * turns away during the wait ends the wait and lets the tool run, so its
+ * routing reports the refusal; it is not marked as having failed to wake.
  */
 export function createWakeGate(options: {
   bridge: WebSocketBridge;
@@ -270,9 +321,14 @@ export function createWakeGate(options: {
         progressMs: options.progressMs,
         signal: toolExtra?.signal,
         onProgress: (elapsedMs) => sendWaitProgress(toolExtra, target.browser, elapsedMs, waitMs),
+        refused: () => lastSafariRefusalAt(bridge) >= target.lastSeenAt,
       });
       waitedMs = Date.now() - started;
       if (outcome === 'attached') return null;
+      if (outcome === 'refused') {
+        console.error(`[FSB MCP] ${tool}: ${target.browser} was turned away by the bridge; not waiting for it`);
+        return null;
+      }
       if (outcome === 'aborted') {
         return {
           isError: true,

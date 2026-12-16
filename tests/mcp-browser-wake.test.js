@@ -20,7 +20,13 @@
  *   6. a cancelled call stops waiting and never runs its tool;
  *   7. no wait for Chrome, for a Safari never seen, or for list_browsers,
  *      which lists the sleeping Safari apart from the attached browsers;
- *   8. progress notifications while waiting.
+ *   8. progress notifications while waiting;
+ *   9. behind an older hub, which names no browser;
+ *  10. a Safari the hub has turned away since it was last seen (another
+ *      Safari install holds the one Safari place) is not asleep: no wait, a
+ *      wait already running ends, the call is told it is not connected, and
+ *      it is not marked as waited out; once that install has gone, it is
+ *      waited for again.
  *
  * Needs `npm --prefix mcp run build` first: it loads mcp/build.
  *
@@ -530,6 +536,138 @@ async function main() {
       olderHub.isConnected = false;
       const target = wake.wakeTargetFor(olderHub, scope, { browser: SAFARI_KEY });
       checkEqual(target && target.browser, SAFARI_KEY, 'with no browser there, a call naming Safari waits for it');
+    }
+
+    console.log('\n=== 10. a Safari the hub turned away is not waited for ===');
+    {
+      const scope = new AgentScope({ environment: {} });
+      const lastSeenAt = Date.now() - 1_000;
+      const refusal = (kind, reason, at) => ({ kind, reason, at, extensionId: null });
+      const fakeHub = (refusedBrowsers, browserRoster = []) => ({
+        browserRoster,
+        isConnected: browserRoster.length > 0,
+        sleepingBrowsers: [{ key: SAFARI_KEY, kind: 'safari', lastSeenAt, wakeTimedOut: false }],
+        refusedBrowsers,
+        isConnectedTo: () => false,
+        noteWakeTimedOut() {},
+      });
+      const keyOf = (target) => (target ? target.browser : null);
+
+      const refusedSince = fakeHub([refusal('safari', 'browser_limit_reached', lastSeenAt + 500)]);
+      checkEqual(wake.sleepingBrowsersOf(refusedSince).length, 0, 'a Safari turned away since it was last seen is not listed as asleep');
+      checkEqual(wake.wakeTargetFor(refusedSince, scope, {}), null, 'a call naming no browser does not wait for it');
+      checkEqual(wake.wakeTargetFor(refusedSince, scope, { browser: SAFARI_KEY }), null, 'nor does a call naming it');
+      checkEqual(wake.wakeTargetFor(fakeHub([refusal('safari', 'browser_limit_reached', lastSeenAt)]), scope, {}), null, 'a refusal in the same millisecond counts too');
+      checkEqual(keyOf(wake.wakeTargetFor(fakeHub([refusal('safari', 'browser_limit_reached', lastSeenAt - 500)]), scope, {})), SAFARI_KEY, 'one from before it was last seen did not stop it: it is waited for');
+      checkEqual(keyOf(wake.wakeTargetFor(fakeHub([refusal('chrome', 'another_extension_attached', lastSeenAt + 500)]), scope, {})), SAFARI_KEY, 'a Chrome refused does not stop a wait for Safari');
+
+      const otherSafari = [{ key: 'safari-b2b2b2b2', kind: 'safari' }];
+      const heldPlace = refusal('safari', 'another_extension_attached', lastSeenAt + 500);
+      checkEqual(wake.wakeTargetFor(fakeHub([heldPlace], otherSafari), scope, { browser: SAFARI_KEY }), null, 'turned away while another Safari install is attached, it is not waited for');
+      checkEqual(keyOf(wake.wakeTargetFor(fakeHub([heldPlace]), scope, { browser: SAFARI_KEY })), SAFARI_KEY, 'once that install has gone, it is waited for again');
+
+      const unreadable = fakeHub([]);
+      Object.defineProperty(unreadable, 'refusedBrowsers', { get() { throw new Error('unreadable'); } });
+      checkEqual(keyOf(wake.wakeTargetFor(unreadable, scope, {})), SAFARI_KEY, 'refusals that cannot be read do not stop a wait');
+
+      // A refusal that comes in during a wait ends it.
+      let waitedOut = false;
+      const midWait = fakeHub([]);
+      midWait.noteWakeTimedOut = () => { waitedOut = true; };
+      const gate = wake.createWakeGate({ bridge: midWait, agentScope: scope, waitMs: 2_000, pollMs: 10 });
+      const started = Date.now();
+      const pending = gate('list_tabs', {}, {});
+      await sleep(150);
+      midWait.refusedBrowsers.push(refusal('safari', 'browser_limit_reached', Date.now()));
+      checkEqual(await pending, null, 'a wait ends when that Safari is turned away, and the tool runs');
+      const waited = Date.now() - started;
+      check(waited < 1_000, `without running to the end (${waited} ms)`);
+      check(!waitedOut, 'and it does not count as a wait that ran out');
+
+      // End to end: two installs of FSB for Safari (two Safari profiles, or
+      // Safari Technology Preview). The hub attaches one Safari install at a
+      // time and turns the other away while it is here.
+      const INSTALL_A = 'a1a1a1a1-0000-4000-8000-000000000001';
+      const INSTALL_B = 'b2b2b2b2-0000-4000-8000-000000000002';
+      const KEY_A = 'safari-a1a1a1a1';
+      const KEY_B = 'safari-b2b2b2b2';
+      // Safari gives the extension a new Origin on every launch.
+      const originOf = (n) => `safari-web-extension://0E1D2C3B-4A59-4687-9A5B-6C7D8E9F0A${String(n).padStart(2, '0')}`;
+      async function safariInstall(port, n, installInstanceId) {
+        const attached = await browser(port, originOf(n));
+        attached.closed = new Promise((resolve) => attached.socket.once('close', (code) => resolve(code)));
+        attached.socket.send(JSON.stringify({
+          type: 'mcp:extension-state',
+          extensionId: 'com.fullselfbrowsing.fsb.Extension (UNSIGNED)',
+          extensionVersion: '1.0.0',
+          installInstanceId,
+          normalWindowCount: 1,
+          connectedAt: null,
+        }));
+        return attached;
+      }
+
+      const port = await getFreePort();
+      const hub = new WebSocketBridge({
+        port,
+        host: '127.0.0.1',
+        instanceId: 'wake-hub-10',
+        handshakeTimeoutMs: 100,
+        extensionIdentifyTimeoutMs: 2_000,
+        safariIdentifyTimeoutMs: 2_000,
+        promotionJitterMs: 1,
+        maxReconnectDelayMs: 100,
+      });
+      bridges.push(hub);
+      await hub.connect();
+
+      let installA = await safariInstall(port, 1, INSTALL_A);
+      await waitFor(() => keysOf(hub) === KEY_A, 'install A attaches');
+      const session = await openSession(hub, { wakeWaitMs: 10_000 });
+      const placed = await session.call('list_tabs', { browser: 'safari' });
+      check(placed.isError !== true && installA.requests('mcp:get-tabs').length === 1, 'a session works in install A');
+      await closeSocket(installA.socket);
+      await waitFor(() => keysOf(hub) === '', 'install A goes quiet');
+      const installB = await safariInstall(port, 2, INSTALL_B);
+      await waitFor(() => keysOf(hub) === KEY_B, 'install B attaches in its place');
+
+      let tiedSettled = false;
+      let settledAt = 0;
+      const tied = timed(session.call('list_tabs')).then((outcome) => { tiedSettled = true; settledAt = Date.now(); return outcome; });
+      await sleep(300);
+      checkEqual(tiedSettled, false, 'the session tied to install A waits for it');
+      const refused = await safariInstall(port, 3, INSTALL_A);
+      checkEqual(await refused.closed, 1008, 'install A wakes and is turned away while install B is attached');
+      const refusedAt = Date.now();
+      const { result, ms } = await tied;
+      const text = textOf(result);
+      check(result.isError === true && text.includes(`This call belongs to ${KEY_A}, which is not connected`), 'the call fails naming its browser as not connected');
+      check(!text.includes('asleep'), 'and does not call it asleep');
+      check(settledAt - refusedAt < 1_500 && ms < 5_000, `as soon as it was turned away, not when the wait ran out (${ms} ms in all)`);
+      checkEqual(installB.requests('mcp:get-tabs').length, 0, 'nothing of it was sent to install B');
+      const asleepA = hub.sleepingBrowsers.find((entry) => entry.key === KEY_A);
+      checkEqual(asleepA && asleepA.wakeTimedOut, false, 'install A is not marked as waited out');
+
+      const next = await timed(session.call('list_tabs'));
+      check(next.result.isError === true && next.ms < 500, `the next call fails at once (${next.ms} ms)`);
+      check(!textOf(next.result).includes('asleep'), 'without calling it asleep either');
+
+      const listed = JSON.parse(textOf(await session.call('list_browsers')));
+      checkEqual(listed.sleeping, undefined, 'list_browsers lists no sleeping Safari');
+      check(Array.isArray(listed.notConnected) && listed.notConnected.some((entry) => entry.kind === 'safari' && entry.reason === 'another_extension_attached'), 'and lists the refusal under notConnected');
+
+      // Once install B has gone, install A can attach the next time it wakes.
+      await closeSocket(installB.socket);
+      await waitFor(() => keysOf(hub) === '', 'install B goes quiet');
+      let againSettled = false;
+      const again = timed(session.call('list_tabs')).then((outcome) => { againSettled = true; return outcome; });
+      await sleep(300);
+      checkEqual(againSettled, false, 'with install B gone, the session waits for install A again');
+      installA = await safariInstall(port, 4, INSTALL_A);
+      const back = await again;
+      check(back.result.isError !== true && textOf(back.result).includes('"activeTabId": 7'), 'and goes on once install A is back');
+      checkEqual(installA.requests('mcp:get-tabs').length, 1, 'in install A');
+      await closeSocket(installA.socket);
     }
   } catch (error) {
     failed++;
