@@ -741,8 +741,47 @@ function bindGraphqlVariables(first, second, omitted, [arg1, arg2], params, used
   }));
 }
 
+async function compileMediumViewerCandidate(slug, handler) {
+  const contract = handler.viewerRead;
+  const context = globalThis.FsbMediumViewerContext;
+  const recipe = {
+    schemaVersion: 3, id: slug, origin: 'https://medium.com', endpoint: '/_/graphql',
+    method: 'POST', authStrategy: 'same-origin-cookie', params: structuredClone(handler.params),
+    sessionContext: 'medium-viewer', request: structuredClone(contract.request), responseDecoder: 'medium-viewer'
+  };
+  if (!context || handler.sideEffectClass !== 'read' || handler.origin !== recipe.origin || !contract.matches(recipe)) {
+    reject('unsupported-medium-viewer-contract');
+  }
+  const viewerId = 'fixture-viewer';
+  const scoped = { [contract.responseKey]: contract.responseKey === 'user' ? { id: viewerId } : null };
+  for (const args of sampleReadArguments(recipe.params)) {
+    const calls = [];
+    const legacy = await handler.handle(args, {
+      origin: recipe.origin, tabId: 1,
+      executeBoundSpec: async spec => {
+        calls.push(spec);
+        return { success: true, status: 200, finalUrl: spec.url, data: [{ data: {
+          viewer: { id: viewerId }, ...(calls.length === 1 ? {} : scoped)
+        } }] };
+      }
+    });
+    const options = { trustedProvenance: 'bundled', tabOrigin: recipe.origin };
+    const lookup = interpretRecipe(recipe, args, options);
+    const bound = interpretRecipe(recipe, args, { ...options, sessionContextId: viewerId });
+    if (calls.length !== 2 || !isDeepStrictEqual(calls[0], context.spec()) || !legacy?.success
+        || !isDeepStrictEqual(legacy.data, scoped) || !lookup.success || lookup.sessionLookup !== recipe.sessionContext
+        || !bound.success || !contract.matchesBound(bound.spec)) {
+      reject('medium-viewer-request-parity');
+    }
+    const { schemaVersion, credentials, reviewedDecoder, ...request } = bound.spec;
+    if (!isDeepStrictEqual(request, calls[1])) reject('medium-viewer-request-parity');
+  }
+  return { slug, status: 'candidate', recipe };
+}
+
 export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
   try {
+    if (handler.viewerRead) return await compileMediumViewerCandidate(slug, handler);
     const transport = graphqlTransports.get(slug.split('.')[0]);
     if (!transport) reject('unsupported-graphql-transport');
     const { origin, endpoint, csrf, singleElementBatch, scopedOrg, dominosRead, namedPayload, responseDecoder, legacyExtract } = transport;

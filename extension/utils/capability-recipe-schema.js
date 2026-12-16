@@ -202,7 +202,7 @@
       dashboardRead: { enum: ['stripe', 'cloudflare', 'tumblr', 'calendly', 'ynab'] },
       sessionContext: { enum: [
         'amplitude-organization', 'posthog-project', 'posthog-organization', 'posthog-account-organization', 'mongodb-project', 'mongodb-organization',
-        'lucid-account', 'lucid-user'
+        'lucid-account', 'lucid-user', 'medium-viewer'
       ] },
       pageRead: {
         type: 'object',
@@ -210,7 +210,7 @@
         additionalProperties: false,
         properties: {
           namespace: { enum: [
-            'airbnb', 'azure', 'clickhouse', 'cockroachdb', 'dockerhub', 'figma', 'ganalytics', 'gcal', 'gcloud', 'glama',
+            'airbnb', 'airtable', 'azure', 'clickhouse', 'cockroachdb', 'dockerhub', 'figma', 'ganalytics', 'gcal', 'gcloud', 'glama',
             'gmaps', 'minimax', 'snowflake', 'steam', 'supabase', 'telegram', 'temporal', 'twitch', 'whatsapp'
           ] },
           action: parameterName
@@ -311,7 +311,7 @@
       extract: projection,
       responseDecoder: { enum: [
         'airbnb-persisted', 'airtable-json', 'asana-workspace-users', 'bitbucket-code-search', 'coinbase-graphql', 'datadog-web', 'dominos-graphql', 'facebook-marketplace-html',
-        'hackernews-html', 'lucid-role', 'mastodon-status', 'mongodb-current-user', 'pandaexpress-olo', 'pinterest-resource', 'reddit-json',
+        'hackernews-html', 'lucid-role', 'mastodon-status', 'medium-viewer', 'mongodb-current-user', 'pandaexpress-olo', 'pinterest-resource', 'reddit-json',
         'redfin-stingray', 'retool-page', 'reviewed-document', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra', 'steam-store',
         'storefront-get', 'tiktok-profile-html', 'vercel-web', 'webflow-dashboard', 'yelp-read'
       ] },

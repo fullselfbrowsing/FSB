@@ -664,6 +664,22 @@
       if (recipe.responseDecoder === 'pinterest-resource') {
         return bindPinterestResource(recipe, args, authMod, opts, bindings, request);
       }
+      if (recipe.sessionContext === 'medium-viewer' || recipe.responseDecoder === 'medium-viewer') {
+        var mediumReads = global.FsbHandlerMedium;
+        var mediumHandler = mediumReads && owns(mediumReads, recipe.id) && mediumReads[recipe.id];
+        var viewerRead = mediumHandler && mediumHandler.viewerRead;
+        if (!viewerRead || mediumHandler.sideEffectClass !== 'read' || !viewerRead.matches(recipe)) {
+          throw new Error('invalid-medium-viewer-recipe');
+        }
+        if (opts.tabOrigin !== origin) {
+          return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'medium-viewer-tab' });
+        }
+        if (opts.sessionContextId === undefined) { return { success: true, sessionLookup: 'medium-viewer' }; }
+        var mediumSpec = viewerRead.bind(args, opts.sessionContextId);
+        mediumSpec.schemaVersion = 3;
+        mediumSpec.reviewedDecoder = { kind: 'medium-viewer', id: recipe.id, args: args, viewerId: opts.sessionContextId };
+        return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, mediumSpec, recipe) };
+      }
       if (recipe.responseDecoder === 'reviewed-document' && reviewedDocumentHandler(recipe.id)) {
         return bindReviewedDocument(recipe, args, authMod, opts, request);
       }
@@ -1570,6 +1586,9 @@
           || !['get_current_user', 'get_repository', 'get_tag', 'get_user_profile',
             'list_organizations', 'list_repositories', 'list_tags', 'search_catalog', 'search_repositories'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-dockerhub-page-read' });
+      }
+      if (pageRead.namespace === 'airtable' && (recipe.origin !== 'https://airtable.com' || pageRead.action !== 'list_workspaces')) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-airtable-page-read' });
       }
       if (pageRead.namespace === 'figma' && (recipe.origin !== 'https://www.figma.com'
           || !['get_current_user', 'get_team_info', 'list_files', 'list_recent_files', 'list_teams'].includes(pageRead.action))) {

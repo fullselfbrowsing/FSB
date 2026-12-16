@@ -172,6 +172,10 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && recipe.method === 'POST' && recipe.authStrategy === 'same-origin-cookie'
       && Object.keys(recipe.request || {}).length === 2
       && isDeepStrictEqual(recipe.request?.header, { Accept: 'application/json', 'Content-Type': 'application/json' });
+    const mediumRead = reviewedException && recipe.responseDecoder === 'medium-viewer'
+      && evidence.path === 'catalog/handlers/medium.js' && slug.startsWith('medium.')
+      && require('../' + evidence.path)[slug]?.viewerRead?.matches(recipe)
+      && isDeepStrictEqual(JSON.parse(globalThis.FsbMediumViewerContext.spec().body), [evidence.viewerLookup]);
     const redditRead = recipe.responseDecoder === 'reddit-json';
     if (redditRead && (!reviewedException || !slug.startsWith('reddit.') || evidence.path !== 'catalog/handlers/reddit.js'
       || recipe.origin !== 'https://www.reddit.com' || recipe.authStrategy !== 'same-origin-cookie'
@@ -187,7 +191,8 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         || (recipe.responseDecoder === 'bitbucket-code-search' && !bitbucketSearch)
         || (recipe.responseDecoder === 'storefront-get' && !storefrontRead)
         || (recipe.responseDecoder === 'yelp-read' && !yelpRead)
-        || (recipe.method !== 'GET' && !orchestraRead && !bitbucketSearch && !dominosRead && !coinbaseRead)
+        || (recipe.responseDecoder === 'medium-viewer' && !mediumRead)
+        || (recipe.method !== 'GET' && !orchestraRead && !bitbucketSearch && !dominosRead && !coinbaseRead && !mediumRead)
         || (pinterestRead
           ? recipe.origin !== 'https://www.pinterest.com' || !recipe.request?.pinterestResource
           : airbnbRead ? !pinnedAirbnbRead : recipe.request?.header?.Accept !== decoderAccept)))) {
@@ -233,7 +238,7 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && recipe.endpoint === '/t/graphql/org/{{context_id}}' && recipe.method === 'POST'
       && recipe.request?.query?.q === recipe.request?.graphql?.operationName;
     if (recipe.sessionContext !== contract.sessionContext || (recipe.sessionContext
-      && (recipe.authStrategy !== 'same-origin-cookie' || !(amplitudeContext || (recipe.method === 'GET'
+      && (recipe.authStrategy !== 'same-origin-cookie' || !(amplitudeContext || mediumRead || (recipe.method === 'GET'
         && (posthogContext || atlasContext || lucidContext)))))) {
       failures.push(slug + ': session lookup differs from the reviewed contract');
     }

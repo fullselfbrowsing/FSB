@@ -1178,6 +1178,294 @@ test('the packaged Medium read sends one named query through the capability rout
   }
 });
 
+async function replayMediumViewer(slug, args, scenario = {}) {
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const saved = { chrome: globalThis.chrome, fetch: globalThis.fetch, location: globalThis.location };
+  const origin = 'https://medium.com';
+  const tabId = 7;
+  const tabUrl = origin + '/me/list';
+  const calls = [];
+  globalThis.location = new URL(tabUrl);
+  globalThis.chrome = {
+    tabs: { get: async id => ({ id, url: calls.length && scenario.navigate ? scenario.navigate : tabUrl }) },
+    scripting: { executeScript: async ({ target, func, args: scriptArgs }) => {
+      assert.equal(target.tabId, tabId);
+      return [{ result: await func(...structuredClone(scriptArgs)) }];
+    } }
+  };
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push({ url, init, body });
+    const lookup = body[0].operationName === 'ViewerIdQuery';
+    const payload = lookup ? scenario.lookup ?? [{ data: { viewer: { id: 'fixture-viewer' } } }] : scenario.reply;
+    const response = new Response(JSON.stringify(payload), {
+      status: (lookup ? scenario.lookupStatus : scenario.replyStatus) ?? 200,
+      headers: { 'Content-Type': 'application/json' }
+    });
+    Object.defineProperty(response, 'url', { value: url });
+    return response;
+  };
+  try {
+    const result = await invoke(slug, args, { origin, tabId, url: tabUrl });
+    return { result, calls };
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+}
+
+test('Medium viewer recipes preserve data and verify the account on each scoped reply', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  require('../extension/catalog/handlers/medium.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const migration = structuredClone(bundle.migration);
+  const cohort = migration.cohorts.find(row => row.id === 'medium-reads');
+  const origin = 'https://medium.com';
+  const viewer = { id: 'fixture-viewer' };
+  const post = { id: 'fixture-saved-post', title: 'Saved post' };
+  const responseUser = key => ({ id: viewer.id, [key]: {
+    users: [{ id: 'fixture-person', name: 'Person' }], pagingInfo: { next: { limit: 20, page: 2 } }
+  } });
+  const cases = [
+    ['medium.get_reading_list', {}, 'ReadingListQuery', { viewerId: viewer.id, limit: 20 },
+      { getPredefinedCatalog: { id: 'fixture-catalog', itemsConnection: {
+        items: [{ catalogItemId: 'fixture-item', entity: post }], paging: { count: 1 }
+      } } }],
+    ['medium.list_followers', { limit: 50 }, 'FollowersQuery', { userId: viewer.id, paging: { limit: 50 } },
+      { user: responseUser('followersUserConnection') }],
+    ['medium.list_following', { limit: 1 }, 'FollowingQuery', { userId: viewer.id, paging: { limit: 1 } },
+      { user: responseUser('followingUserConnection') }]
+  ];
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const enabled of [true, false]) {
+      cohort.enabled = enabled;
+      for (const [slug, args, operation, variables, data] of cases) {
+        const entry = catalog.resolve(slug, origin);
+        const tier = enabled ? 'T1b' : 'T1a';
+        assert.equal(entry.tier, tier, slug);
+        if (enabled) {
+          assert.equal(entry.postRead, true);
+          const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+          assert.equal(consent.method, 'POST');
+          assert.equal(consent.sideEffectClass, 'read');
+        }
+        const { result, calls } = await replayMediumViewer(slug, args, { reply: [{ data: { ...data, viewer } }] });
+        assert.equal(result.tier, tier, JSON.stringify(result));
+        assert.deepEqual(result.data, data, slug);
+        assert.equal(calls.length, 2);
+        assert.deepEqual(calls[0].body, [{
+          operationName: 'ViewerIdQuery', query: 'query ViewerIdQuery { viewer { id } }', variables: {}
+        }]);
+        assert.equal(calls[1].body.length, 1);
+        assert.equal(calls[1].body[0].operationName, operation);
+        assert.match(calls[1].body[0].query, / viewer \{ id \} \}$/);
+        assert.deepEqual(calls[1].body[0].variables, variables);
+        for (const { url, init, body } of calls) {
+          assert.equal(url, origin + '/_/graphql');
+          assert.equal(init.method, 'POST');
+          assert.equal(init.credentials, 'include');
+          assert.equal(init.redirect, 'manual');
+          assert.deepEqual(Object.fromEntries(Object.entries(init.headers).map(([key, value]) => [key.toLowerCase(), value])), {
+            accept: 'application/json', 'content-type': 'application/json', 'graphql-operation': body[0].operationName
+          });
+        }
+      }
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Medium viewer recipes reject stale viewers, invalid lookups, and altered scope', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  require('../extension/catalog/handlers/medium.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const migration = structuredClone(bundle.migration);
+  const cohort = migration.cohorts.find(row => row.id === 'medium-reads');
+  const origin = 'https://medium.com';
+  const slug = 'medium.get_reading_list';
+  const viewer = { id: 'fixture-viewer' };
+  const valid = { data: { viewer, getPredefinedCatalog: null } };
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const recipe = catalog.resolve(slug, origin).recipe;
+    const options = { trustedProvenance: 'bundled', tabOrigin: origin };
+    assert.deepEqual(interpretRecipe(recipe, {}, options), { success: true, sessionLookup: 'medium-viewer' });
+    for (const args of [{ viewerId: 'other' }, { limit: 0 }, { limit: 51 }]) {
+      assert.equal(interpretRecipe(recipe, args, options).success, false);
+    }
+    const altered = structuredClone(recipe);
+    altered.request.graphql.variables.viewerId = 'other';
+    assert.equal(catalog.isReviewedPostRead(altered), false);
+    assert.equal(interpretRecipe(altered, {}, options).success, false);
+    assert.equal(interpretRecipe(recipe, {}, { ...options, tabOrigin: 'https://example.invalid' }).success, false);
+
+    for (const enabled of [true, false]) {
+      cohort.enabled = enabled;
+      for (const reply of [
+        [{ data: { viewer: { id: 'other-account' }, getPredefinedCatalog: null } }],
+        [{ data: { getPredefinedCatalog: null } }],
+        [{ ...valid, errors: [{ message: 'fixture partial error' }] }],
+        [valid, valid]
+      ]) {
+        const { result, calls } = await replayMediumViewer(slug, {}, { reply });
+        assert.equal(calls.length, 2);
+        assert.equal(result.success, false);
+        assert.equal(result.data, undefined);
+      }
+      for (const lookup of [
+        [{ data: { viewer: null } }],
+        [{ data: { viewer: { id: '../invalid' } } }],
+        [{ data: { viewer }, errors: [{ message: 'fixture lookup error' }] }]
+      ]) {
+        const { result, calls } = await replayMediumViewer(slug, {}, { lookup, reply: valid });
+        assert.equal(calls.length, 1);
+        assert.equal(result.success, false);
+      }
+      const differentUser = await replayMediumViewer('medium.list_followers', {}, {
+        reply: { data: { viewer, user: { id: 'other-account' } } }
+      });
+      assert.equal(differentUser.result.reason, 'medium-viewer-changed');
+      const denied = await replayMediumViewer(slug, {}, { lookupStatus: 403, reply: valid });
+      assert.equal(denied.result.code, 'RECIPE_FORBIDDEN');
+      assert.equal(denied.calls.length, 1);
+      const navigated = await replayMediumViewer(slug, {}, { reply: valid, navigate: 'https://example.invalid/' });
+      assert.equal(navigated.result.code, 'RECIPE_ORIGIN_MISMATCH');
+      assert.equal(navigated.calls.length, 1);
+      const empty = await replayMediumViewer(slug, {}, { reply: valid });
+      assert.deepEqual(empty.result.data, { getPredefinedCatalog: null });
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Airtable workspace recipes use the selected page account and keep workspace and base metadata', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  require('../extension/catalog/handlers/airtable.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const saved = { chrome: globalThis.chrome, fetch: globalThis.fetch, location: globalThis.location, initData: globalThis.initData };
+  const migration = structuredClone(bundle.migration);
+  const cohort = migration.cohorts.find(row => row.id === 'airtable-reads');
+  const origin = 'https://airtable.com';
+  const slug = 'airtable.list_workspaces';
+  const tabId = 7;
+  const tabUrl = origin + '/appFixture/tblFixture#selected';
+  const userId = 'usrSelected';
+  const fixture = {
+    workspaceRecordById: {
+      wspFixture: { name: 'Workspace', sharedWithCurrentUser: { directPermissionLevel: 'owner' },
+        visibleApplicationOrder: ['appTwo', 'appOne'], other: 'fixture-private-workspace' }
+    },
+    applicationRecordById: {
+      appOne: { id: 'appOne', name: 'Base one', color: 'blue', currentUserEffectivePermissionLevel: 'owner' },
+      appTwo: { name: 'Base two', color: 'orange', other: 'fixture-private-base' }
+    }
+  };
+  const expected = {
+    workspaces: [{ id: 'wspFixture', name: 'Workspace', permission_level: 'owner', base_ids: ['appTwo', 'appOne'] }],
+    bases: [
+      { id: 'appOne', name: 'Base one', color: 'blue', permission_level: 'owner' },
+      { id: 'appTwo', name: 'Base two', color: 'orange', permission_level: '' }
+    ]
+  };
+
+  async function run({ selected = userId, reply = { data: fixture }, status = 200, page = tabUrl,
+    switchAccount = false, args = {} } = {}) {
+    const calls = [];
+    const injections = [];
+    globalThis.location = new URL(page);
+    globalThis.initData = { sessionUserId: selected, get csrfToken() { assert.fail('The read accessed a CSRF token'); } };
+    globalThis.chrome = {
+      tabs: { get: async id => ({ id, url: tabUrl }) },
+      scripting: { executeScript: async ({ target, world, func, args: scriptArgs }) => {
+        const pageArgs = structuredClone(scriptArgs);
+        injections.push({ target, world, request: pageArgs[0] });
+        return [{ result: await func(...pageArgs) }];
+      } }
+    };
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url: new URL(url), init });
+      if (switchAccount) globalThis.initData = { sessionUserId: 'usrOther' };
+      const response = new Response(JSON.stringify(reply), { status, headers: { 'Content-Type': 'application/json' } });
+      Object.defineProperty(response, 'url', { value: url });
+      return response;
+    };
+    const result = await invoke(slug, args, { origin, tabId, url: tabUrl });
+    return { result, calls, injections };
+  }
+
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const enabled of [true, false]) {
+      cohort.enabled = enabled;
+      const { result, calls, injections } = await run();
+      assert.equal(result.tier, enabled ? 'T1b' : 'T1a', JSON.stringify(result));
+      assert.deepEqual(result.data, expected);
+      assert.doesNotMatch(JSON.stringify(result), /fixture-private-|usrSelected/);
+      assert.deepEqual(injections, [{
+        target: { tabId }, world: 'MAIN',
+        request: { origin, namespace: 'airtable', action: 'list_workspaces', args: {},
+          tabUrl: origin + '/appFixture/tblFixture' }
+      }]);
+      assert.equal(calls.length, 1);
+      const { url, init } = calls[0];
+      assert.equal(url.origin, origin);
+      assert.equal(url.pathname, '/v0.3/user/usrSelected/listApplicationsAndPageBundlesForDisplay');
+      assert.deepEqual([...url.searchParams.keys()], ['stringifiedObjectParams', 'requestId']);
+      assert.deepEqual(JSON.parse(url.searchParams.get('stringifiedObjectParams')), {});
+      assert.match(url.searchParams.get('requestId'), /^req[a-z0-9]{0,8}$/);
+      assert.equal(init.method, 'GET');
+      assert.equal(init.mode, 'same-origin');
+      assert.equal(init.credentials, 'include');
+      assert.equal(init.redirect, 'manual');
+      assert.equal(init.body, undefined);
+      assert.deepEqual(init.headers, {
+        Accept: 'application/json', 'x-airtable-inter-service-client': 'webClient',
+        'x-requested-with': 'XMLHttpRequest', 'x-time-zone': Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+      });
+
+      for (const input of [{ selected: null }, { selected: 'usrPAGESHARE42' }, { selected: 'usr/../user' },
+        { page: origin + '/different-page' }, { args: { userId: 'usrOther' } }]) {
+        const rejected = await run(input);
+        assert.equal(rejected.result.success, false);
+        assert.equal(rejected.calls.length, 0);
+      }
+      const switched = await run({ switchAccount: true });
+      assert.equal(switched.result.reason, 'airtable-workspace-account-changed');
+      assert.equal(switched.result.data, undefined);
+      const denied = await run({ status: 403, reply: { error: 'fixture' } });
+      assert.equal(denied.result.code, 'RECIPE_FORBIDDEN');
+      const malformed = await run({ reply: { error: { type: 'fixture' }, data: fixture } });
+      assert.equal(malformed.result.success, false);
+      assert.equal(malformed.result.data, undefined);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
 test('Stripe and Cloudflare dashboard recipes retain read parity through the packaged router', async () => {
   const { compileReadCandidate, sampleReadArguments } = await compiler;
   const { commerceDashboardCohortCases } = await cohortGuide;

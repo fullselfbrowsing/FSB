@@ -983,6 +983,11 @@ export function mediumCohortCases() {
   });
 }
 
+export function mediumViewerCohortCases() {
+  const handlers = require('../catalog/handlers/medium.js');
+  return Object.entries(handlers).filter(([, handler]) => handler.viewerRead).map(([slug, handler]) => ({ slug, handler }));
+}
+
 export function newRelicCohortCases() {
   const handlers = require('../catalog/handlers/newrelic.js');
   const entity = { guid: 'fixture-entity', name: 'Fixture entity', tags: [{ key: 'environment', values: ['fixture'] }] };
@@ -1318,6 +1323,7 @@ const analyticsPageSamples = {
 export function pageReadCohortCases() {
   const apps = {
     airbnb: ['get_listing_from_page', 'get_search_results'],
+    airtable: ['list_workspaces'],
     azure: null,
     clickhouse: null,
     cockroachdb: null,
@@ -1796,7 +1802,8 @@ async function main(write) {
     ...pandaExpressCohortCases(),
     ...steamCohortCases(), ...webflowDashboardCohortCases(), ...datadogWebCohortCases()
   ];
-  const graphql = [...coinbaseCohortCases(), ...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases(), ...dominosGraphqlReadCohortCases(), ...newRelicCohortCases()];
+  const graphql = [...coinbaseCohortCases(), ...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(),
+    ...mediumViewerCohortCases(), ...amplitudeCohortCases(), ...dominosGraphqlReadCohortCases(), ...newRelicCohortCases()];
   const orchestra = starbucksOrchestraCohortCases();
   const atlasProfile = 'mongodb.get_current_user';
   const marketplace = 'facebook.search_marketplace';

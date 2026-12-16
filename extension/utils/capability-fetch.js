@@ -191,6 +191,95 @@
         return url;
       }
 
+      async function airtableWorkspaceRead(request) {
+        function failure(reason, code) {
+          code = code || 'RECIPE_DOM_FALLBACK_PENDING';
+          return { success: false, code: code, errorCode: code, error: code, reason: reason,
+            fellBackToDom: code === 'RECIPE_DOM_FALLBACK_PENDING' };
+        }
+        function object(value) {
+          return !!value && typeof value === 'object' && !Array.isArray(value);
+        }
+        function text(value) {
+          return typeof value === 'string' || Number.isFinite(value) || typeof value === 'boolean' ? String(value) : '';
+        }
+        function records(value) {
+          return object(value) ? Object.entries(value) : [];
+        }
+
+        var origin = 'https://airtable.com';
+        if (request.origin !== origin || globalThis.location?.origin !== origin) {
+          return failure('airtable-workspace-origin', 'RECIPE_ORIGIN_MISMATCH');
+        }
+        if (request.action !== 'list_workspaces' || Object.keys(request.args || {}).length) {
+          return failure('unreviewed-airtable-workspace-read', 'RECIPE_SCHEMA_INVALID');
+        }
+        try {
+          if (dashboardUrl(globalThis.location.href).href !== request.tabUrl) {
+            return failure('airtable-workspace-tab-changed');
+          }
+          var userId = globalThis.initData?.sessionUserId;
+          if (typeof userId !== 'string' || !/^usr[A-Za-z0-9]{1,125}$/.test(userId) || userId.startsWith('usrPAGESHARE')) {
+            return failure('airtable-workspace-user-missing', 'RECIPE_LOGGED_OUT');
+          }
+          var timezone = 'UTC';
+          try { timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || timezone; } catch (_err) { /* Use UTC. */ }
+          var target = new URL('/v0.3/user/' + userId + '/listApplicationsAndPageBundlesForDisplay', origin);
+          target.searchParams.set('stringifiedObjectParams', '{}');
+          target.searchParams.set('requestId', 'req' + Math.random().toString(36).slice(2, 10));
+          controller = new AbortController();
+          timer = setTimeout(function() { controller.abort(); }, 15000);
+          var response = await fetch(target.href, {
+            method: 'GET', credentials: 'include', mode: 'same-origin', redirect: 'manual',
+            cache: 'no-store', signal: controller.signal,
+            headers: { Accept: 'application/json', 'x-airtable-inter-service-client': 'webClient',
+              'x-requested-with': 'XMLHttpRequest', 'x-time-zone': timezone }
+          });
+          var redirected = isRedirect(response);
+          if (!response.ok || redirected || response.url !== target.href) {
+            if (response.body) { response.body.cancel().catch(function() {}); }
+            if (redirected || response.status >= 400) {
+              return { success: false, status: response.status, redirected: redirected,
+                headers: { 'retry-after': response.headers.get('retry-after') } };
+            }
+            return failure('airtable-workspace-response-url');
+          }
+          var maxBytes = 4 * 1024 * 1024;
+          var body = await readBody(response, maxBytes);
+          if (body.exceeded) { return failure('airtable-workspace-response-limit', 'RECIPE_RESPONSE_TOO_LARGE'); }
+          if (dashboardUrl(globalThis.location.href).href !== request.tabUrl || globalThis.initData?.sessionUserId !== userId) {
+            return failure('airtable-workspace-account-changed');
+          }
+          var payload = JSON.parse(body.text);
+          if (!object(payload) || payload.error || Array.isArray(payload.errors) || typeof payload.message === 'string') {
+            return failure('airtable-workspace-response-shape');
+          }
+          var data = Object.hasOwn(payload, 'data') ? payload.data : payload;
+          if (!object(data) || data.error || Array.isArray(data.errors) || typeof data.message === 'string') {
+            return failure('airtable-workspace-response-shape');
+          }
+          var summary = {
+            workspaces: records(data.workspaceRecordById).map(function([id, workspace]) {
+              return { id: text(workspace?.id) || id, name: text(workspace?.name),
+                permission_level: text(workspace?.sharedWithCurrentUser?.directPermissionLevel),
+                base_ids: Array.isArray(workspace?.visibleApplicationOrder) ? workspace.visibleApplicationOrder.map(text) : [] };
+            }),
+            bases: records(data.applicationRecordById).map(function([id, base]) {
+              return { id: text(base?.id) || id, name: text(base?.name), color: text(base?.color),
+                permission_level: text(base?.currentUserEffectivePermissionLevel) };
+            })
+          };
+          if (new TextEncoder().encode(JSON.stringify(summary)).byteLength > maxBytes) {
+            return failure('airtable-workspace-result-limit', 'RECIPE_RESPONSE_TOO_LARGE');
+          }
+          return { success: true, status: response.status, data: summary };
+        } catch (_err) {
+          return controller?.signal.aborted
+            ? failure('airtable-workspace-timeout', 'RECIPE_TIMEOUT')
+            : failure('airtable-workspace-read-failed');
+        }
+      }
+
       function dashboardQuery(path) {
         if (ynabRead) { return path === '/api/v2/user' ? [] : null; }
         if (dashboardRead === 'calendly') {
@@ -413,6 +502,7 @@
       }
 
       try {
+        if (spec?.namespace === 'airtable') { return await airtableWorkspaceRead(spec); }
         var headers = Object.assign({}, (spec && spec.headers) || {});
         var storageRead = spec && spec.storageRead;
         var storageNeed;
@@ -6742,6 +6832,17 @@
       }
     }
 
+    var mediumDecoder = reviewedDecoder && reviewedDecoder.kind === 'medium-viewer' && reviewedDecoder;
+    var mediumContract;
+    if (mediumDecoder) {
+      var mediumHandlers = global.FsbHandlerMedium;
+      var medium = mediumHandlers && Object.hasOwn(mediumHandlers, mediumDecoder.id) && mediumHandlers[mediumDecoder.id];
+      mediumContract = medium && medium.viewerRead;
+      if (!mediumContract || medium.sideEffectClass !== 'read' || !mediumContract.matchesBound(spec)) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-medium-viewer-request' });
+      }
+    }
+
     var starbucksDocument = spec.reviewedDecoder && spec.reviewedDecoder.kind === 'starbucks-html';
     var starbucksWallet = starbucksDocument && spec.reviewedDecoder.id === 'starbucks.get_payment_methods';
     if (starbucksDocument && (spec.schemaVersion !== 3 || spec.origin !== 'https://www.starbucks.com'
@@ -6939,6 +7040,14 @@
       } catch (_err) {
         return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-dominos-response' });
       }
+    }
+
+    if (mediumContract) {
+      if (r.redirected || r.status < 200 || r.status >= 300 || r.truncated || r.bodyLimitExceeded
+          || r.finalUrl !== spec.url) {
+        return contextReadFailure(r);
+      }
+      return mediumContract.decode({ success: true, status: r.status, data: r.json }, mediumDecoder.viewerId);
     }
 
     if (airbnbContract) {
@@ -7224,6 +7333,21 @@
 
   async function resolveRecipeContext(kind, tabId) {
     if (kind === 'amplitude-organization') { return resolveAmplitudeContext(tabId); }
+    if (kind === 'medium-viewer') {
+      var context = global.FsbMediumViewerContext;
+      if (!context) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-medium-viewer-context' });
+      }
+      var spec = Object.assign(context.spec(), { schemaVersion: 3, credentials: 'include' });
+      var viewer = await executeBoundSpec(spec, tabId);
+      if (!viewer.success || viewer.status < 200 || viewer.status >= 300 || viewer.redirected
+          || viewer.truncated || viewer.bodyLimitExceeded || viewer.finalUrl !== spec.url) {
+        return contextReadFailure(viewer);
+      }
+      var viewerId = context.fromResult(viewer);
+      return viewerId ? { success: true, id: viewerId }
+        : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'medium-viewer-missing', fellBackToDom: true });
+    }
     if (kind === 'posthog-project' || kind === 'posthog-organization' || kind === 'posthog-account-organization') {
       return resolvePosthogContext(kind, tabId);
     }
@@ -7799,6 +7923,10 @@
     var world = ['dockerhub', 'figma', 'gemini', 'temporal'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';
     var pageReader = capabilityPageReadInPage;
     if (request.namespace === 'dockerhub') { pageReader = capabilityDockerhubReadInPage; }
+    if (request.namespace === 'airtable') {
+      request = Object.assign({}, request, { tabUrl: ownedContextDocument(tab, tabOrigin) });
+      pageReader = capabilityFetchInPage;
+    }
     if (request.namespace === 'temporal' || request.namespace === 'figma') {
       var selectedTab = new URL(tab.url);
       var tabUrl = tabOrigin + selectedTab.pathname;

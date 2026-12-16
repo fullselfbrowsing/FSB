@@ -455,6 +455,23 @@
     },
     {
       "schemaVersion": 3,
+      "id": "airtable.list_workspaces",
+      "origin": "https://airtable.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "airtable",
+        "action": "list_workspaces"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "amazon.get_product",
       "origin": "https://www.amazon.com",
       "endpoint": "/dp/{{product_id}}",
@@ -15797,6 +15814,44 @@
     },
     {
       "schemaVersion": 3,
+      "id": "medium.get_reading_list",
+      "origin": "https://medium.com",
+      "endpoint": "/_/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum items to return",
+            "default": 20
+          }
+        },
+        "additionalProperties": false
+      },
+      "sessionContext": "medium-viewer",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "ReadingListQuery",
+          "query": "query ReadingListQuery($viewerId: ID!, $limit: Int!) { getPredefinedCatalog(userId: $viewerId, type: READING_LIST) { ... on Catalog { id itemsConnection(pagingOptions: {limit: $limit}) { items { catalogItemId entity { ... on Post { id title uniqueSlug mediumUrl firstPublishedAt readingTime clapCount voterCount isLocked creator { id name username } collection { id name slug } extendedPreviewContent { subtitle } } } } paging { count } } } } viewer { id } }",
+          "variables": {
+            "viewerId": "{{context_id}}",
+            "limit": "{{limit}}"
+          },
+          "singleElementBatch": true
+        }
+      },
+      "responseDecoder": "medium-viewer"
+    },
+    {
+      "schemaVersion": 3,
       "id": "medium.get_recommended_publishers",
       "origin": "https://medium.com",
       "endpoint": "/_/graphql",
@@ -15923,6 +15978,86 @@
       },
       "extract": "((type(@) == 'array' && [[0]] || [@]) | [0]) | data",
       "responseShape": "((type(@) == 'array' && [[0]] || [@]) | [0]) | (type(@) == 'object' && (type(errors) != 'array' || length(errors) == `0`) && type(data) == 'object' && type(data.userResult) == 'object' && type(data.userResult.id) == 'string' && length(data.userResult.id) > `0`)"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "medium.list_followers",
+      "origin": "https://medium.com",
+      "endpoint": "/_/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum items to return",
+            "default": 20
+          }
+        },
+        "additionalProperties": false
+      },
+      "sessionContext": "medium-viewer",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "FollowersQuery",
+          "query": "query FollowersQuery($userId: ID!, $paging: PagingOptions) { user(id: $userId) { id followersUserConnection(paging: $paging) { users { id name username bio imageId socialStats { followerCount } } pagingInfo { next { limit page } } } } viewer { id } }",
+          "variables": {
+            "userId": "{{context_id}}",
+            "paging": {
+              "limit": "{{limit}}"
+            }
+          },
+          "singleElementBatch": true
+        }
+      },
+      "responseDecoder": "medium-viewer"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "medium.list_following",
+      "origin": "https://medium.com",
+      "endpoint": "/_/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum items to return",
+            "default": 20
+          }
+        },
+        "additionalProperties": false
+      },
+      "sessionContext": "medium-viewer",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "graphql": {
+          "operationName": "FollowingQuery",
+          "query": "query FollowingQuery($userId: ID!, $paging: PagingOptions) { user(id: $userId) { id followingUserConnection(paging: $paging) { users { id name username bio imageId socialStats { followerCount } } pagingInfo { next { limit page } } } } viewer { id } }",
+          "variables": {
+            "userId": "{{context_id}}",
+            "paging": {
+              "limit": "{{limit}}"
+            }
+          },
+          "singleElementBatch": true
+        }
+      },
+      "responseDecoder": "medium-viewer"
     },
     {
       "schemaVersion": 3,
@@ -134137,7 +134272,8 @@
           "airtable.get_field_choices",
           "airtable.get_record",
           "airtable.get_record_activity",
-          "airtable.list_records"
+          "airtable.list_records",
+          "airtable.list_workspaces"
         ]
       },
       {
@@ -134945,9 +135081,12 @@
           "medium.get_notification_count",
           "medium.get_post",
           "medium.get_post_responses",
+          "medium.get_reading_list",
           "medium.get_recommended_publishers",
           "medium.get_tag_feed",
           "medium.get_user_profile",
+          "medium.list_followers",
+          "medium.list_following",
           "medium.list_recommended_tags",
           "medium.search_collections",
           "medium.search_posts",

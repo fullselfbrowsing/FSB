@@ -30,9 +30,9 @@ progress:
 Phase: 79 of 79 — Handler retirement and final coverage audit
 Plan: 79-01
 Status: Offline migration and coverage audit in progress. Browser tests deferred by request.
-Last activity: 2026-12-16. Migrated Figma's five remaining baseline reads with selected-tab account binding.
+Last activity: 2026-12-16. Migrated Medium's three viewer-scoped reads and Airtable's workspace list with account checks.
 
-The migration audit reports 859 fixture-parity routes among 1,166 baseline reads. The remaining 307 reads span 70 apps. It identifies 14 candidates needing contract review, 247 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
+The migration audit reports 863 fixture-parity routes among 1,166 baseline reads. The remaining 303 reads span 68 apps. It identifies 14 candidates needing contract review, 243 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
 
 ## Milestone Continuity
 
@@ -423,7 +423,7 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 ## Session Continuity
 
 Last session: 2026-12-16
-Stopped at: Phase 79 audit with 859 reads migrated toward full coverage and the final browser pass deferred
+Stopped at: Phase 79 audit with 863 reads migrated toward full coverage and the final browser pass deferred
 Resume file: None
 
 ## Next Actions

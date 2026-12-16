@@ -1240,6 +1240,9 @@ function defaultMediumData(spec) {
   } else {
     data = { search: { posts: { items: [mediumPostFixture()], pagingInfo: { next: null } } } };
   }
+  if (['ReadingListQuery', 'FollowersQuery', 'FollowingQuery'].includes(op)) {
+    data.viewer = { id: 'medium-user' };
+  }
   return [{ data: data }];
 }
 
@@ -12282,10 +12285,11 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(mdReading.calls.length === 2
       && mdReadingFirstReq.operationName === 'ViewerIdQuery'
       && mdReadingSecondReq.operationName === 'ReadingListQuery'
+      && mdReadingSecondReq.query.endsWith(' viewer { id } }')
       && mdReadingSecondReq.variables.viewerId === 'medium-user'
       && mdReadingSecondReq.variables.limit === 3,
       'medium.get_reading_list resolves viewer ID then posts ReadingListQuery');
-    check(mdReadingOut && mdReadingOut.success === true
+    check(mdReadingOut && mdReadingOut.success === true && !Object.hasOwn(mdReadingOut.data, 'viewer')
       && mdReadingOut.data.getPredefinedCatalog.itemsConnection.items[0].entity.id === 'post-test',
       'medium.get_reading_list accepts expected reading-list shape');
 
@@ -14976,19 +14980,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
         tabId: options.tabId || 266,
         async executeBoundSpec(spec, tabId) {
           calls.push({ spec: spec, tabId: tabId });
-          if (spec.url === 'https://airtable.com/') {
-            return { success: true, status: 200, text: '{"sessionUserId":"usrTest"}' };
-          }
-          if (spec.url.indexOf('/v0.3/user/usrTest/listApplicationsAndPageBundlesForDisplay') !== -1) {
-            return {
-              success: true,
-              status: 200,
-              data: {
-                workspaceRecordById: { wsp1: { name: 'Workspace', visibleApplicationOrder: ['app1'] } },
-                applicationRecordById: { app1: { name: 'Base', color: 'blue' } }
-              }
-            };
-          }
           if (spec.url.indexOf('/v0.3/application/app1/read') !== -1) {
             return {
               success: true,
@@ -15008,6 +14999,10 @@ async function checkUnavailableCommerceReads(app, handlers) {
             };
           }
           return { success: true, status: 200, data: {} };
+        },
+        async executeBoundPageRead(request, tabId) {
+          calls.push({ request: request, tabId: tabId });
+          return { success: true, data: { workspaces: [{ id: 'wsp1' }], bases: [{ id: 'app1' }] } };
         }
       };
     }
@@ -15028,10 +15023,12 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(atWorkspaces && atWorkspaces.success === true
       && atWorkspaces.data.workspaces[0].id === 'wsp1'
       && atWorkspaces.data.bases[0].id === 'app1'
-      && atWorkspacesCtx.calls.length === 2
-      && atWorkspacesCtx.calls[0].spec.url === 'https://airtable.com/'
-      && atWorkspacesCtx.calls[1].spec.url.indexOf('/v0.3/user/usrTest/listApplicationsAndPageBundlesForDisplay') !== -1,
-      'airtable.list_workspaces bootstraps the page user id then reads workspace/base metadata');
+      && atWorkspacesCtx.calls.length === 1
+      && atWorkspacesCtx.calls[0].request.origin === 'https://airtable.com'
+      && atWorkspacesCtx.calls[0].request.namespace === 'airtable'
+      && atWorkspacesCtx.calls[0].request.action === 'list_workspaces'
+      && atWorkspacesCtx.calls[0].tabId === 268,
+      'airtable.list_workspaces delegates to the selected-tab account reader');
 
     const atGuardCalls = [];
     const atGuard = await airtable['airtable.update_cell'].handle({ base_id: 'app1', table_id: 'tbl1', record_id: 'rec1', field_id: 'fld1', value: 'Beta' }, {

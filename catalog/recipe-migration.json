@@ -9,7 +9,8 @@
         "airtable.get_field_choices",
         "airtable.get_record",
         "airtable.get_record_activity",
-        "airtable.list_records"
+        "airtable.list_records",
+        "airtable.list_workspaces"
       ]
     },
     {
@@ -817,9 +818,12 @@
         "medium.get_notification_count",
         "medium.get_post",
         "medium.get_post_responses",
+        "medium.get_reading_list",
         "medium.get_recommended_publishers",
         "medium.get_tag_feed",
         "medium.get_user_profile",
+        "medium.list_followers",
+        "medium.list_following",
         "medium.list_recommended_tags",
         "medium.search_collections",
         "medium.search_posts",

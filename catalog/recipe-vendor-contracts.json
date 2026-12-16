@@ -6,6 +6,11 @@
       "path": "catalog/handlers/airtable.js",
       "note": "Exact private GET routes and header and response contracts are reviewed against OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/airtable/src/airtable-api.ts and src/tools/{get-base-schema,get-field-choices,get-record,get-record-activity,list-records}.ts. The GET transport uses Airtable-origin HttpOnly cookies with no CSRF field, and the operation passes only its selected base ID as the application header. The public token API is separate: https://airtable.com/developers/web/api/authentication."
     },
+    "airtable-workspace-page": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/airtable.js",
+      "note": "OpenTabs revision 4b17021637d2cac12b8d84d21c40e765aa7b85e9 pins initData.sessionUserId and the workspace GET in plugins/airtable/src/airtable-api.ts and src/tools/list-workspaces.ts. The selected page supplies the user ID for /v0.3/user/{userId}/listApplicationsAndPageBundlesForDisplay. The request keeps the first-party cookie transport and query and header bindings. The page identity is rechecked before returning workspace and base metadata. https://support.airtable.com/articles/4491083270-adding-and-managing-airtable-account-details"
+    },
     "amazon-product-page": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/amazon.js",
@@ -355,6 +360,16 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/medium.js",
       "note": "The bundled Medium browser handler supplies the named query, single-request batch structure, operation header and response guard. Fixtures exercise both singleton arrays and direct reply objects."
+    },
+    "medium-viewer-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/medium.js",
+      "note": "OpenTabs revision 4b17021637d2cac12b8d84d21c40e765aa7b85e9 pins the Medium viewer and the reading-list, follower, and following selections in plugins/medium/src/tools. The shipped bootstrap obtains viewer.id with a fixed same-origin GraphQL query. The follow-up queries retain the vendored selections and request viewer.id in the same selection set. The response must identify the bootstrapped viewer before returning the scoped result. See https://spec.graphql.org/September2025/#sec-Executing-the-Root-Selection-Set.",
+      "viewerLookup": {
+        "operationName": "ViewerIdQuery",
+        "variables": {},
+        "query": "query ViewerIdQuery { viewer { id } }"
+      }
     },
     "dockerhub-page-read": {
       "kind": "reviewed-handler",
@@ -810,6 +825,17 @@
         "requestId"
       ],
       "responseDecoder": "airtable-json"
+    },
+    "airtable.list_workspaces": {
+      "origin": "https://airtable.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "airtable-workspace-page",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "airtable",
+        "action": "list_workspaces"
+      }
     },
     "amazon.get_product": {
       "source": "amazon-product-page",
@@ -7052,6 +7078,25 @@
         "singleElementBatch": true
       }
     },
+    "medium.get_reading_list": {
+      "origin": "https://medium.com",
+      "method": "POST",
+      "endpoint": "/_/graphql",
+      "source": "medium-viewer-web",
+      "queryKeys": [],
+      "contentType": "application/json",
+      "sessionContext": "medium-viewer",
+      "responseDecoder": "medium-viewer",
+      "graphql": {
+        "operationName": "ReadingListQuery",
+        "query": "query ReadingListQuery($viewerId: ID!, $limit: Int!) { getPredefinedCatalog(userId: $viewerId, type: READING_LIST) { ... on Catalog { id itemsConnection(pagingOptions: {limit: $limit}) { items { catalogItemId entity { ... on Post { id title uniqueSlug mediumUrl firstPublishedAt readingTime clapCount voterCount isLocked creator { id name username } collection { id name slug } extendedPreviewContent { subtitle } } } } paging { count } } } } viewer { id } }",
+        "variables": {
+          "viewerId": "{{context_id}}",
+          "limit": "{{limit}}"
+        },
+        "singleElementBatch": true
+      }
+    },
     "medium.get_recommended_publishers": {
       "origin": "https://medium.com",
       "method": "POST",
@@ -7100,6 +7145,48 @@
         "query": "query UserByUsername($username: ID!) { userResult(username: $username) { ... on User { id name username bio imageId mediumMemberAt twitterScreenName membership { tier id } viewerEdge { id createdAt } socialStats { followerCount followingCount } } } }",
         "variables": {
           "username": "{{username}}"
+        },
+        "singleElementBatch": true
+      }
+    },
+    "medium.list_followers": {
+      "origin": "https://medium.com",
+      "method": "POST",
+      "endpoint": "/_/graphql",
+      "source": "medium-viewer-web",
+      "queryKeys": [],
+      "contentType": "application/json",
+      "sessionContext": "medium-viewer",
+      "responseDecoder": "medium-viewer",
+      "graphql": {
+        "operationName": "FollowersQuery",
+        "query": "query FollowersQuery($userId: ID!, $paging: PagingOptions) { user(id: $userId) { id followersUserConnection(paging: $paging) { users { id name username bio imageId socialStats { followerCount } } pagingInfo { next { limit page } } } } viewer { id } }",
+        "variables": {
+          "userId": "{{context_id}}",
+          "paging": {
+            "limit": "{{limit}}"
+          }
+        },
+        "singleElementBatch": true
+      }
+    },
+    "medium.list_following": {
+      "origin": "https://medium.com",
+      "method": "POST",
+      "endpoint": "/_/graphql",
+      "source": "medium-viewer-web",
+      "queryKeys": [],
+      "contentType": "application/json",
+      "sessionContext": "medium-viewer",
+      "responseDecoder": "medium-viewer",
+      "graphql": {
+        "operationName": "FollowingQuery",
+        "query": "query FollowingQuery($userId: ID!, $paging: PagingOptions) { user(id: $userId) { id followingUserConnection(paging: $paging) { users { id name username bio imageId socialStats { followerCount } } pagingInfo { next { limit page } } } } viewer { id } }",
+        "variables": {
+          "userId": "{{context_id}}",
+          "paging": {
+            "limit": "{{limit}}"
+          }
         },
         "singleElementBatch": true
       }

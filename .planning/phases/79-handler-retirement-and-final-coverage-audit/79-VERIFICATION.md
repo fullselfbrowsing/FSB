@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 859 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 307 replacements across 70 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 863 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 303 replacements across 68 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 859 |
+| Recipe active with fixture parity | 863 |
 | Candidate needs response and vendor contract review | 14 |
-| Existing read needs a different recipe binding | 247 |
+| Existing read needs a different recipe binding | 243 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -44,7 +44,7 @@ Five Reddit reads migrated in the same batch. The profile and flair recipes pres
 
 The audit records a source disposition for each of the 46 unavailable reads. Eleven ClickUp reads lack supported session authentication and five previously used endpoints are retired. The remaining 30 need a confirmed transport or response parser. Each still counts toward the 100% target.
 
-Terraform plan downloads need a verified redirect path, and the documented state-version listing uses workspace and organization names. Medium's three viewer-scoped operations require a preceding viewer request. [Terraform plans](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/plans#retrieve-the-json-execution-plan) · [Terraform state versions](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/state-versions#list-state-versions-for-a-workspace)
+Terraform plan downloads need a verified redirect path, and the documented state-version listing uses workspace and organization names. [Terraform plans](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/plans#retrieve-the-json-execution-plan) · [Terraform state versions](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/state-versions#list-state-versions-for-a-workspace)
 
 ## Selected app batch
 
@@ -119,6 +119,12 @@ The 854-contract build replayed two pages for each Vercel list and exercised bot
 Figma's current profile, team list, team details, folder files, and recent files now bind each cookie-authenticated GET to the account in the selected tab. The page's account ID must agree with the explicit URL selection or the file browser preference. Team details require the requested team ID in the response. The same checks apply on the legacy path. [Figma account switching](https://help.figma.com/hc/en-us/articles/1500005165741-Switch-between-accounts) · [Pinned browser adapter](https://github.com/opentabs-dev/opentabs/blob/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/figma/src/figma-api.ts)
 
 The 859-contract build passed extension validation, archive integrity, and 134 focused Node 20.20.2 checks. Figma fixtures cover multi-account responses, exact account and resource binding, navigation during a request, and HTTP rejection and retry timing. Signed-in browser behavior remains deferred.
+
+Medium's reading list, followers, and following use a fixed viewer lookup followed by a query that selects the active viewer alongside the requested data. Both recipe and fallback reject missing or changed viewers, and the social reads also verify the requested user ID. The data query keeps the existing first-page scope and returns its paging metadata. [Pinned Medium read transport](https://github.com/opentabs-dev/opentabs/blob/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/medium/src/medium-api.ts) · [GraphQL root selections](https://spec.graphql.org/September2025/#sec-Executing-the-Root-Selection-Set)
+
+Airtable's workspace list uses the account ID from the selected page for one same-origin GET. It rechecks the document and account before returning workspace and base metadata. Fixtures cover account switching, shared-page rejection, permission failures, and both execution paths. [Airtable account switching](https://support.airtable.com/articles/4491083270-adding-and-managing-airtable-account-details) · [Pinned workspace read](https://github.com/opentabs-dev/opentabs/blob/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/airtable/src/tools/list-workspaces.ts)
+
+The 863-contract build passed extension validation, archive integrity, and 137 focused Node 20.20.2 checks.
 
 ## Final browser verification
 

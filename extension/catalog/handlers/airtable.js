@@ -148,41 +148,6 @@
     };
   }
 
-  function bootstrapSpec() {
-    return {
-      url: ORIGIN + '/',
-      method: 'GET',
-      headers: { 'Accept': 'text/html' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: ORIGIN,
-      extract: null
-    };
-  }
-
-  function parseInitString(text, key) {
-    var source = String(text || '');
-    var re = new RegExp("[\"']" + key + "[\"']\\s*:\\s*[\"']([^\"']+)[\"']");
-    var match = source.match(re);
-    return match && match[1] ? match[1] : '';
-  }
-
-  async function bootstrapUserId(ctx, slug) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'airtable-execute-bound-spec-unavailable');
-    }
-    var res = await ctx.executeBoundSpec(bootstrapSpec(), ctx.tabId);
-    if (!res || res.success !== true || typeof res.text !== 'string') {
-      return fallback(slug, 'airtable-bootstrap-page-unavailable');
-    }
-    var userId = parseInitString(res.text, 'sessionUserId');
-    if (!userId || userId.indexOf('usrPAGESHARE') === 0) {
-      return fallback(slug, 'airtable-bootstrap-user-missing');
-    }
-    return { success: true, userId: userId };
-  }
-
   function looksLikeError(data) {
     return isObject(data) && (
       data.error ||
@@ -248,24 +213,6 @@
       name: str(t && t.name),
       fields: list(t && t.columns).map(mapField),
       views: list(t && t.views).map(mapView)
-    };
-  }
-
-  function mapWorkspace(w) {
-    return {
-      id: str(w && w.id),
-      name: str(w && w.name),
-      permission_level: str(w && w.sharedWithCurrentUser && w.sharedWithCurrentUser.directPermissionLevel),
-      base_ids: list(w && w.visibleApplicationOrder).map(str)
-    };
-  }
-
-  function mapBase(b) {
-    return {
-      id: str(b && b.id),
-      name: str(b && b.name),
-      color: str(b && b.color),
-      permission_level: str(b && b.currentUserEffectivePermissionLevel)
     };
   }
 
@@ -339,29 +286,12 @@
       params: EMPTY_PARAMS,
       async handle(args, ctx) {
         var slug = 'airtable.list_workspaces';
-        var auth = await bootstrapUserId(ctx, slug);
-        if (!auth || auth.success !== true) { return auth; }
-        var endpoint = 'user/' + encodeSegment(auth.userId) + '/listApplicationsAndPageBundlesForDisplay';
-        var res = await ctx.executeBoundSpec(apiSpec(endpoint, {}, null), ctx.tabId);
-        var data = resultData(res, slug);
-        if (!data || data.success === false) { return data; }
-        var workspacesById = isObject(data.workspaceRecordById) ? data.workspaceRecordById : {};
-        var basesById = isObject(data.applicationRecordById) ? data.applicationRecordById : {};
-        return {
-          success: true,
-          data: {
-            workspaces: Object.keys(workspacesById).map(function(id) {
-              var w = workspacesById[id] || {};
-              if (!w.id) { w.id = id; }
-              return mapWorkspace(w);
-            }),
-            bases: Object.keys(basesById).map(function(id) {
-              var b = basesById[id] || {};
-              if (!b.id) { b.id = id; }
-              return mapBase(b);
-            })
-          }
-        };
+        if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
+          return fallback(slug, 'airtable-page-read-primitive-unavailable');
+        }
+        return ctx.executeBoundPageRead({
+          origin: ORIGIN, namespace: 'airtable', action: 'list_workspaces', args: args || {}
+        }, ctx.tabId);
       }
     },
     'airtable.get_base_schema': readHandler('airtable.get_base_schema', BASE_PARAMS, function(a) {

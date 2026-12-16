@@ -126,6 +126,11 @@
       return !!coinbase && coinbase.sideEffectClass === 'read' && !!coinbase.responseContract
         && coinbase.responseContract.matches(recipe);
     }
+    if (recipe.sessionContext === 'medium-viewer' || recipe.responseDecoder === 'medium-viewer') {
+      var mediumRead = Object.hasOwn(REGISTRY, recipe.id) && REGISTRY[recipe.id].handler;
+      return !!mediumRead && mediumRead.sideEffectClass === 'read' && !!mediumRead.viewerRead
+        && mediumRead.viewerRead.matches(recipe);
+    }
     if (request && request.linearGraphql) {
       var linear = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) && REGISTRY[recipe.id].handler;
       return !!linear && linear.sideEffectClass === 'read' && !!linear.linearQueryContract

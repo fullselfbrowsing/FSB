@@ -12,6 +12,9 @@
   var MEDIUM_ORIGIN = 'https://medium.com';
   var MEDIUM_SERVICE = 'medium.com';
   var GRAPHQL_URL = MEDIUM_ORIGIN + '/_/graphql';
+  var VIEWER_ID_QUERY = 'query ViewerIdQuery { viewer { id } }';
+  var VIEWER_CONTEXT = 'medium-viewer';
+  var DEFAULT_VIEWER_LIMIT = 20;
   var INT_LIMIT = 9007199254740991;
 
   var EMPTY_PARAMS = { type: 'object', properties: {}, additionalProperties: false };
@@ -34,7 +37,7 @@
     cursor: { type: 'string', description: 'Opaque pagination cursor from a previous response' }
   }, ['post_id']);
   var LIMIT_50_PARAMS = schema({
-    limit: integerSchema('Maximum items to return', 1, 50)
+    limit: Object.assign(integerSchema('Maximum items to return', 1, 50), { default: DEFAULT_VIEWER_LIMIT })
   }, []);
   var RECOMMENDED_PUBLISHERS_PARAMS = schema({
     limit: integerSchema('Maximum recommendations to return', 1, 20),
@@ -120,12 +123,6 @@
     }, { responseKind: 'id' });
   }
 
-  function hasOwnKey(key) {
-    return function(data) {
-      return hasOwn(data, key);
-    };
-  }
-
   function viewerHasId(data) {
     return isPlainObject(data.viewer) && typeof data.viewer.id === 'string' && data.viewer.id.length > 0;
   }
@@ -189,28 +186,112 @@
     };
   }
 
-  function viewerScopedHandler(slug, params, operationName, query, variablesForArgs, expectedKey, guard) {
+  function viewerSpec() {
+    return Object.assign(querySpec('ViewerIdQuery', VIEWER_ID_QUERY, {}), { maxBytes: 65536 });
+  }
+
+  function validViewerId(id) {
+    return typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id);
+  }
+
+  function scopedResult(result, slug, expectedKey) {
+    if (result && (result.truncated || result.bodyLimitExceeded || (result.finalUrl && result.finalUrl !== GRAPHQL_URL)
+        || (Array.isArray(result.data) && result.data.length !== 1))) {
+      return fallback(slug, 'medium-viewer-response-unavailable');
+    }
+    return unwrapGraphqlResult(result, slug, expectedKey);
+  }
+
+  function viewerIdFromResult(result) {
+    var reply = scopedResult(result, 'medium.get_current_user', 'viewer');
+    var id = reply && reply.success === true ? reply.data.viewer?.id : null;
+    return validViewerId(id) ? id : null;
+  }
+
+  function viewerScopedHandler(slug, operationName, query, responseKey) {
+    function variablesFor(viewerId, limit) {
+      return responseKey === 'user' ? { userId: viewerId, paging: { limit: limit } } : { viewerId: viewerId, limit: limit };
+    }
+
+    function bind(args, viewerId) {
+      var limit = valueOrDefault(args.limit, DEFAULT_VIEWER_LIMIT);
+      if (!validViewerId(viewerId) || !Number.isInteger(limit) || limit < 1 || limit > 50) {
+        throw new Error('invalid-medium-viewer-input');
+      }
+      return querySpec(operationName, query, variablesFor(viewerId, limit));
+    }
+
+    function decode(result, viewerId) {
+      var reply = scopedResult(result, slug, responseKey);
+      if (!reply || reply.success !== true) { return reply; }
+      var data = reply.data;
+      if (!validViewerId(viewerId) || data.viewer?.id !== viewerId
+          || (responseKey === 'user' && data.user?.id !== viewerId)) {
+        return fallback(slug, 'medium-viewer-changed');
+      }
+      var content = data[responseKey];
+      if (!isPlainObject(content) && !(responseKey === 'getPredefinedCatalog' && content === null)) {
+        return fallback(slug, 'medium-graphql-shape-mismatch');
+      }
+      return { success: true, status: reply.status, data: { [responseKey]: content } };
+    }
+
+    var request = {
+      header: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      graphql: { operationName: operationName, query: query,
+        variables: variablesFor('{{context_id}}', '{{limit}}'), singleElementBatch: true }
+    };
+    var contract = Object.freeze({
+      request: request,
+      responseKey: responseKey,
+      bind: bind,
+      decode: decode,
+      matches: function(recipe) {
+        return recipe.id === slug && recipe.schemaVersion === 3 && recipe.method === 'POST'
+          && recipe.origin === MEDIUM_ORIGIN && recipe.endpoint === '/_/graphql' && recipe.authStrategy === 'same-origin-cookie'
+          && recipe.sessionContext === VIEWER_CONTEXT && recipe.responseDecoder === VIEWER_CONTEXT
+          && !recipe.tenantFamily && !recipe.dashboardRead && !recipe.pageRead && !recipe.responseShape
+          && !recipe.expectedShape && !recipe.extract && !recipe.pagination && !recipe.emptyAsMissing
+          && recipe.maxBytes === undefined && recipe.timeoutMs === undefined
+          && JSON.stringify(recipe.request) === JSON.stringify(request)
+          && JSON.stringify(recipe.params) === JSON.stringify(LIMIT_50_PARAMS);
+      },
+      matchesBound: function(spec) {
+        var selection = spec.reviewedDecoder;
+        if (spec.schemaVersion !== 3 || selection?.kind !== VIEWER_CONTEXT || selection.id !== slug
+            || spec.credentials !== 'include') { return false; }
+        try {
+          var expected = Object.assign(bind(selection.args, selection.viewerId), {
+            schemaVersion: 3, credentials: 'include', reviewedDecoder: selection
+          });
+          var keys = Object.keys(expected);
+          return Object.keys(spec).length === keys.length && keys.every(function(key) {
+            return JSON.stringify(spec[key]) === JSON.stringify(expected[key]);
+          });
+        } catch (_err) {
+          return false;
+        }
+      }
+    });
     return {
       tier: 'T1a',
       origin: MEDIUM_ORIGIN,
       sideEffectClass: 'read',
-      params: params,
+      params: LIMIT_50_PARAMS,
+      viewerRead: contract,
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'medium-execute-bound-spec-unavailable');
         }
-        var viewerRes = await ctx.executeBoundSpec(querySpec(
-          'ViewerIdQuery',
-          'query ViewerIdQuery { viewer { id } }',
-          {}
-        ), ctx.tabId);
-        var viewer = unwrapGraphqlResult(viewerRes, slug, 'viewer', viewerHasId);
-        if (!viewer || viewer.success !== true) { return viewer; }
-        var variables = typeof variablesForArgs === 'function'
-          ? variablesForArgs(args || {}, viewer.data.viewer.id)
-          : { viewerId: viewer.data.viewer.id };
-        var res = await ctx.executeBoundSpec(querySpec(operationName, query, variables), ctx.tabId);
-        return unwrapGraphqlResult(res, slug, expectedKey, guard);
+        var viewerId = viewerIdFromResult(await ctx.executeBoundSpec(viewerSpec(), ctx.tabId));
+        if (!viewerId) { return fallback(slug, 'medium-viewer-missing'); }
+        var spec;
+        try {
+          spec = bind(args || {}, viewerId);
+        } catch (_err) {
+          return typedRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-medium-viewer-input' });
+        }
+        return decode(await ctx.executeBoundSpec(spec, ctx.tabId), viewerId);
       }
     };
   }
@@ -249,12 +330,12 @@
     getNotificationCount: 'query UnreadNotificationCount { notificationStatus { unreadNotificationCount } }',
     getPost: 'query PostQuery($id: ID!) { post(id: $id) { ' + POST_FIELDS + ' } }',
     getPostResponses: 'query PostResponsesQuery($postId: ID!, $paging: PagingOptions) { post(id: $postId) { id postResponses { count } threadedPostResponses(paging: $paging) { posts { ' + POST_SUMMARY_FIELDS + ' } pagingInfo { next { limit to } } } } }',
-    getReadingList: 'query ReadingListQuery($viewerId: ID!, $limit: Int!) { getPredefinedCatalog(userId: $viewerId, type: READING_LIST) { ... on Catalog { id itemsConnection(pagingOptions: {limit: $limit}) { items { catalogItemId entity { ... on Post { ' + POST_SUMMARY_FIELDS + ' } } } paging { count } } } } }',
+    getReadingList: 'query ReadingListQuery($viewerId: ID!, $limit: Int!) { getPredefinedCatalog(userId: $viewerId, type: READING_LIST) { ... on Catalog { id itemsConnection(pagingOptions: {limit: $limit}) { items { catalogItemId entity { ... on Post { ' + POST_SUMMARY_FIELDS + ' } } } paging { count } } } } viewer { id } }',
     getRecommendedPublishers: 'query RecommendedPublishersQuery($first: Int!, $after: String!) { recommendedPublishers(first: $first, after: $after, mode: ALL) { edges { node { __typename ... on User { id name bio username } ... on Collection { id name description slug } } cursor } pageInfo { hasNextPage endCursor } } }',
     getTagFeed: 'query TagFeedQuery($tagSlug: String!, $paging: PagingOptions!) { personalisedTagFeed(tagSlug: $tagSlug, paging: $paging) { items { feedId post { ' + POST_SUMMARY_FIELDS + ' } } pagingInfo { next { limit page } } } }',
     getUserProfile: 'query UserByUsername($username: ID!) { userResult(username: $username) { ... on User { ' + USER_FIELDS + ' } } }',
-    listFollowers: 'query FollowersQuery($userId: ID!, $paging: PagingOptions) { user(id: $userId) { id followersUserConnection(paging: $paging) { users { ' + USER_SUMMARY_FIELDS + ' } pagingInfo { next { limit page } } } } }',
-    listFollowing: 'query FollowingQuery($userId: ID!, $paging: PagingOptions) { user(id: $userId) { id followingUserConnection(paging: $paging) { users { ' + USER_SUMMARY_FIELDS + ' } pagingInfo { next { limit page } } } } }',
+    listFollowers: 'query FollowersQuery($userId: ID!, $paging: PagingOptions) { user(id: $userId) { id followersUserConnection(paging: $paging) { users { ' + USER_SUMMARY_FIELDS + ' } pagingInfo { next { limit page } } } } viewer { id } }',
+    listFollowing: 'query FollowingQuery($userId: ID!, $paging: PagingOptions) { user(id: $userId) { id followingUserConnection(paging: $paging) { users { ' + USER_SUMMARY_FIELDS + ' } pagingInfo { next { limit page } } } } viewer { id } }',
     listRecommendedTags: 'query RecommendedTagsQuery($first: Int!) { recommendedTags(input: {first: $first}) { edges { node { id displayTitle normalizedTagSlug postCount } } } }',
     searchCollections: 'query SearchCollectionsQuery($query: String!, $pagingOptions: SearchPagingOptions) { search(query: $query) { ... on Search { collections(pagingOptions: $pagingOptions) { ... on SearchCollection { items { id name slug description subscriberCount } pagingInfo { next { limit page } } } } } } }',
     searchPosts: 'query SearchQuery($query: String!, $pagingOptions: SearchPagingOptions) { search(query: $query) { ... on Search { posts(pagingOptions: $pagingOptions) { ... on SearchPost { items { ' + POST_SUMMARY_FIELDS + ' } pagingInfo { next { limit page } } } } } } }',
@@ -275,9 +356,7 @@
       if (args.cursor) { paging.to = args.cursor; }
       return { postId: args.post_id, paging: paging };
     }, 'post', objectKeyHasId('post')),
-    'medium.get_reading_list': viewerScopedHandler('medium.get_reading_list', LIMIT_50_PARAMS, 'ReadingListQuery', queries.getReadingList, function(args, viewerId) {
-      return { viewerId: viewerId, limit: valueOrDefault(args.limit, 20) };
-    }, 'getPredefinedCatalog', hasOwnKey('getPredefinedCatalog')),
+    'medium.get_reading_list': viewerScopedHandler('medium.get_reading_list', 'ReadingListQuery', queries.getReadingList, 'getPredefinedCatalog'),
     'medium.get_recommended_publishers': readHandler('medium.get_recommended_publishers', RECOMMENDED_PUBLISHERS_PARAMS, 'RecommendedPublishersQuery', queries.getRecommendedPublishers, function(args) {
       return { first: valueOrDefault(args.limit, 10), after: valueOrDefault(args.cursor, '') };
     }, 'recommendedPublishers', hasObjectKey('recommendedPublishers')),
@@ -287,12 +366,8 @@
     'medium.get_user_profile': readHandler('medium.get_user_profile', USERNAME_PARAMS, 'UserByUsername', queries.getUserProfile, function(args) {
       return { username: args.username };
     }, 'userResult', objectKeyHasId('userResult')),
-    'medium.list_followers': viewerScopedHandler('medium.list_followers', LIMIT_50_PARAMS, 'FollowersQuery', queries.listFollowers, function(args, viewerId) {
-      return { userId: viewerId, paging: { limit: valueOrDefault(args.limit, 20) } };
-    }, 'user', hasObjectKey('user')),
-    'medium.list_following': viewerScopedHandler('medium.list_following', LIMIT_50_PARAMS, 'FollowingQuery', queries.listFollowing, function(args, viewerId) {
-      return { userId: viewerId, paging: { limit: valueOrDefault(args.limit, 20) } };
-    }, 'user', hasObjectKey('user')),
+    'medium.list_followers': viewerScopedHandler('medium.list_followers', 'FollowersQuery', queries.listFollowers, 'user'),
+    'medium.list_following': viewerScopedHandler('medium.list_following', 'FollowingQuery', queries.listFollowing, 'user'),
     'medium.list_recommended_tags': readHandler('medium.list_recommended_tags', RECOMMENDED_TAGS_PARAMS, 'RecommendedTagsQuery', queries.listRecommendedTags, function(args) {
       return { first: valueOrDefault(args.limit, 20) };
     }, 'recommendedTags', hasObjectKey('recommendedTags')),
@@ -327,6 +402,7 @@
     }
   }
 
+  global.FsbMediumViewerContext = Object.freeze({ spec: viewerSpec, fromResult: viewerIdFromResult });
   global.FsbHandlerMedium = handlers;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = handlers;
