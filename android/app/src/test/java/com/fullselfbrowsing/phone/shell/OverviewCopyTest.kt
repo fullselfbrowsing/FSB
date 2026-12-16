@@ -4,6 +4,7 @@ import com.fullselfbrowsing.phone.record.Pricing
 import com.fullselfbrowsing.phone.record.UsageMeter
 import com.fullselfbrowsing.phone.record.UsageRange
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -92,15 +93,39 @@ class OverviewCopyTest {
         assertEquals(estimated + "Priced at Claude Opus 5.5 list price as of 16 Dec 2026.",
             OverviewCopy.footnote(setOf("claude-opus-5-5"), pricing))
         assertEquals(estimated + each, OverviewCopy.footnote(setOf("claude-opus-4-7", "gpt-5.5"), pricing))
+        // Nothing counted yet: the method, as of the table's own date.
         assertEquals(estimated + each, OverviewCopy.footnote(emptySet(), pricing))
-        assertEquals(estimated + each, OverviewCopy.footnote(setOf(UsageMeter.UNKNOWN), pricing))
         // The oldest price date among the priced models: the asset's, not the supplement's.
         assertEquals(estimated + each, OverviewCopy.footnote(setOf("claude-opus-5-5", "claude-opus-4-7"), pricing))
-        assertEquals(estimated + "Priced at each agent’s default model list price as of 16 Dec 2026.",
-            OverviewCopy.footnote(setOf("claude-opus-5-5", UsageMeter.UNKNOWN), pricing))
-        for (models in listOf(emptySet(), setOf("claude-opus-4-7"), setOf("a", "b"))) {
+        for (models in listOf(emptySet(), setOf("claude-opus-4-7"), setOf("a", "b"), setOf(UsageMeter.UNKNOWN))) {
             assertTrue(OverviewCopy.footnote(models, pricing).startsWith(estimated))
         }
+    }
+
+    @Test
+    fun theFootnoteNeverClaimsAListPriceForCallsItCouldNotPrice() {
+        // Review WR-04: calls from an agent the phone cannot name cost $0, and the footnote says so.
+        val pricing = Pricing.parse(repoFile(ASSET_PATH).readText())
+        val estimated = "Estimated on this phone: 4 characters per token for text; screenshots by 28 px patches. "
+        val unnamed = "Calls from an agent this phone cannot name are counted but not priced."
+        assertEquals(unnamed, OverviewCopy.UNNAMED)
+        // Only unnamed calls: no list price is claimed at all.
+        assertEquals(estimated + unnamed, OverviewCopy.footnote(setOf(UsageMeter.UNKNOWN), pricing))
+        // One priced model beside them: that model is named, and the unpriced share is said to be unpriced.
+        assertEquals(estimated + "Priced at Claude Opus 5.5 list price as of 16 Dec 2026. " + unnamed,
+            OverviewCopy.footnote(setOf("claude-opus-5-5", UsageMeter.UNKNOWN), pricing))
+        assertEquals(estimated + "Priced at each agent’s default model list price as of 14 May 2026. " + unnamed,
+            OverviewCopy.footnote(setOf("claude-opus-4-7", "gpt-5.5", UsageMeter.UNKNOWN), pricing))
+        // A model the table has no price for is named as unpriced, not called an agent the phone cannot name.
+        assertEquals(estimated + "Priced at Claude Opus 4.7 list price as of 14 May 2026. Calls at Claude Opus 9 are counted but not priced.",
+            OverviewCopy.footnote(setOf("claude-opus-4-7", "claude-opus-9"), pricing))
+        // A pricing asset that did not load prices nothing, and the line says only that.
+        val empty = Pricing.parse("{}")
+        assertEquals(estimated + unnamed, OverviewCopy.footnote(setOf(UsageMeter.UNKNOWN), empty))
+        for (models in listOf(setOf(UsageMeter.UNKNOWN), setOf("claude-opus-5-5", UsageMeter.UNKNOWN))) {
+            assertTrue(OverviewCopy.footnote(models, pricing).endsWith(unnamed))
+        }
+        assertFalse(OverviewCopy.footnote(setOf(UsageMeter.UNKNOWN), pricing).contains("Priced at"))
     }
 
     @Test

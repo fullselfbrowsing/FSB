@@ -91,17 +91,32 @@ internal object OverviewCopy {
 
     private const val ESTIMATED = "Estimated on this phone: 4 characters per token for text; screenshots by 28 px patches. "
 
+    /** Calls from an agent the phone could not map to a model: counted, and priced at nothing. */
+    const val UNNAMED = "Calls from an agent this phone cannot name are counted but not priced."
+
     /**
-     * How the numbers are estimated and priced. One priced model in the range is named. Otherwise the line says
-     * each agent's default model, as of the oldest price date among the models counted, or the table's own date.
+     * How the numbers are estimated and priced. Only the priced models make the price claim: one is named, several
+     * read as each agent's default model, as of the oldest price date among them, and with nothing counted yet the
+     * table's own date. Calls the phone could not price are said to be unpriced, never covered by a list price
+     * (review WR-04): those from an agent it cannot name, and any at a model the table has no price for.
      */
     fun footnote(models: Set<String>, pricing: Pricing): String {
-        val only = models.singleOrNull()
-        val rate = only?.let(pricing::rate)
-        if (only != null && rate != null) return ESTIMATED + "Priced at ${modelName(only)} list price" + asOf(rate.sourceDate)
-        val date = models.mapNotNull { pricing.rate(it)?.sourceDate }.minOrNull() ?: pricing.sourceDate
-        return ESTIMATED + "Priced at each agent’s default model list price" + asOf(date)
+        val priced = models.filter { pricing.rate(it) != null }
+        val unpriced = models - priced.toSet()
+        val sentences = mutableListOf<String>()
+        val only = priced.singleOrNull()
+        when {
+            only != null -> sentences += "Priced at ${modelName(only)} list price" + asOf(pricing.rate(only)?.sourceDate.orEmpty())
+            priced.isNotEmpty() -> sentences += EACH_AGENT + asOf(priced.mapNotNull { pricing.rate(it)?.sourceDate }.min())
+            unpriced.isEmpty() -> sentences += EACH_AGENT + asOf(pricing.sourceDate)
+        }
+        if (UsageMeter.UNKNOWN in unpriced) sentences += UNNAMED
+        val named = (unpriced - UsageMeter.UNKNOWN).sorted()
+        if (named.isNotEmpty()) sentences += "Calls at ${named.joinToString(", ", transform = ::modelName)} are counted but not priced."
+        return ESTIMATED + sentences.joinToString(" ")
     }
+
+    private const val EACH_AGENT = "Priced at each agent’s default model list price"
 
     private fun asOf(iso: String): String = if (iso.isBlank()) "." else " as of ${priceDate(iso)}."
 }
