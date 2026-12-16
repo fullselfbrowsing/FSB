@@ -698,6 +698,8 @@ private fun UnlockedState(
     var deleting by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf<EntryMode>(EntryMode.List) }
     val canTransfer = status.recovery != VaultRecovery.Step.OfferNewVault
+    // An import asked for from Setup while recovery offers a new vault is dropped here, not opened later unasked.
+    LaunchedEffect(canTransfer) { if (!canTransfer) setTransfer(null) }
     Text(VaultCopy.UNLOCKED_HELPER, color = colors.onSurfaceVariant)
     if (canTransfer && transfer != null) {
         when (transfer) {

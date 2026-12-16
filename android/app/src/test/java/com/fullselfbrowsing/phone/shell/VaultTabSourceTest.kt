@@ -475,6 +475,14 @@ class VaultTabSourceTest {
         assertEquals(2, Regex("FLAG_KEEP_SCREEN_ON").findAll(transfer).count())
     }
 
+    /** A transfer the tab cannot show while recovery offers a new vault is dropped, so it never opens later unasked. */
+    @Test fun aTransferTheTabCannotShowIsDroppedNotKeptForLater() {
+        val tab = source("shell/VaultTab.kt")
+        val unlocked = tab.substringAfter("val canTransfer = status.recovery != VaultRecovery.Step.OfferNewVault\n")
+        assertTrue(unlocked.substringBefore("\n    if (canTransfer && transfer != null) {")
+            .contains("LaunchedEffect(canTransfer) { if (!canTransfer) setTransfer(null) }"))
+    }
+
     /** A file within the size limit whose contents are too large is told so, not that the file is over 25 MB. */
     @Test fun contentsTooLargeHaveTheirOwnSentence() {
         val contents = importFailure(com.fullselfbrowsing.phone.vault.ImportRunner.CONTENT_TOO_LARGE, twofish = false)
