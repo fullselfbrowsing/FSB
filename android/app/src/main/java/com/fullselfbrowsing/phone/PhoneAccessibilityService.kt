@@ -508,11 +508,11 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (intent?.action == KillSwitch.ACTION) stopAgent()
         if (intent != null && (intent.action == AppAccess.ACTION_GRANT || intent.action == AppAccess.ACTION_DENY)) {
             answerRequest(intent)
-            // Started only for the answer, with no accessibility binding: it goes away again.
-            if (active !== this) {
-                stopSelf(startId)
-                return START_NOT_STICKY
-            }
+            // Started only for the answer, so the started state ends with it. An instance with no accessibility
+            // binding goes away. The bound one stays bound, and turning FSB off in Accessibility still destroys it
+            // (review WR-03).
+            stopSelf(startId)
+            return START_NOT_STICKY
         }
         return START_STICKY
     }
