@@ -147,6 +147,28 @@ class IndicatorTest {
     }
 
     @Test
+    fun aCaptureHoldsNewOverlayWorkUntilTheOverlayIsBack() {
+        // A recorded still clears the overlay before each action. On the S24 the pill once spawned behind
+        // a slow one and came back with its 0.4 s pop already run out (spin, 2026-12-16). What comes in
+        // during a hold now waits for the overlay to return, so its motion starts in view.
+        val badge = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/OverlayBadge.kt").readText()
+        val quiet = badge.substringAfter("internal fun quietly(").substringBefore("\n    private fun endHold(")
+        assertTrue(quiet.indexOf("holds += 1") in 0 until quiet.indexOf("it.alpha = 0f"))
+        assertTrue(quiet.substringAfter("val resume = Runnable {").substringBefore("val start = Runnable").contains("endHold()"))
+        val now = badge.substringAfter("private fun renderNow(drawn: PillView) {").substringBefore("val view = synchronized(lock)")
+        assertTrue(now.contains("if (holds > 0) {"))
+        assertTrue(now.contains("renderHeld = true"))
+        val main = badge.substringAfter("private fun onMain(").substringBefore("private fun render()")
+        assertTrue(main.contains("if (holds > 0) heldWork.add(block) else block(surface)"))
+        // The pill and the glow come back first, then the box or ripple that waited, in the order they came.
+        val end = badge.substringAfter("private fun endHold() {").substringBefore("\n    fun show(")
+        assertTrue(end.indexOf("pill?.let(::renderNow)") in 0 until end.indexOf("work.forEach { it(surface) }"))
+        // The pill takes a new view in one place, behind that check.
+        assertEquals(1, Regex("drawn\\.apply\\(").findAll(badge).count())
+        assertTrue(badge.substringAfter("private fun renderNow(drawn: PillView) {").contains("drawn.apply(view,"))
+    }
+
+    @Test
     fun anActionWithoutASidecarLeavesNoSessionBehind() {
         val badge = OverlayBadge()
         badge.setActing()
