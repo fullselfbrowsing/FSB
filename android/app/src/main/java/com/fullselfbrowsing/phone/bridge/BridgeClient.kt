@@ -52,7 +52,11 @@ class BridgeClient(
      * scheduled. The first connect when the service starts, and [reconnectNow], are not retries and always dial.
      */
     var autoReconnect: () -> Boolean = { true }
-    /** A drop of the stored binding was not retried because [autoReconnect] said no. A pairing socket never calls it. */
+    /**
+     * A drop left the stored binding undialled because [autoReconnect] said no, so it waits for the Reconnect button.
+     * Called whenever a stored binding is there to wait for: after its own socket drops, after a failed re-pair over
+     * it, and when [cancelRetry] stops a retry already queued. A failed first pairing, with no binding, never calls it.
+     */
     var onReconnectSkipped: () -> Unit = {}
     var onDisconnected: () -> Unit = {}
     var onConfirmation: ((String) -> Unit)? = null

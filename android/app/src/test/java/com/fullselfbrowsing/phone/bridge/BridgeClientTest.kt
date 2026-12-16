@@ -646,6 +646,31 @@ class BridgeClientTest {
         }
     }
 
+    @Test fun aFailedRePairOverAStoredBindingWithReconnectOffWaitsOnThatBinding() {
+        // Review A-IN-06: a pairing socket that fails while a valid binding is stored leaves that binding waiting for
+        // the Reconnect button, as its own drop would. Nothing is retried.
+        val sockets = RecordingSockets()
+        val dir = loopbackBinding("fsb-repair-off")
+        val client = wifiClient(sockets, dir)
+        var skipped = 0
+        var failed = 0
+        client.autoReconnect = { false }
+        client.onReconnectSkipped = { skipped++ }
+        client.onPairFailed = { failed++ }
+        try {
+            val pairing = client.openPair("wifi-token")!!
+            sockets.at(0).events.onClosed(pairing)
+            assertEquals(1, failed)
+            assertEquals(1, skipped)
+            assertFalse(client.reconnectScheduled)
+            assertEquals(1, sockets.count())
+            // The stored binding is the one the button would dial.
+            assertEquals("stored-secret", client.store.readSecret())
+        } finally {
+            client.shutDown()
+        }
+    }
+
     @Test fun reconnectNowDialsTheStoredBindingOnce() {
         val sockets = RecordingSockets()
         val client = BridgeClient(TokenStore(loopbackBinding("fsb-reconnect-now")), SafetySupervisor(), sockets)
