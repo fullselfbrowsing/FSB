@@ -347,7 +347,8 @@ class MCPBridgeClient {
       this._lastConnectedAt = this._timestamp();
       this._sendExtensionState().catch(() => {});
       this._lastDisconnectReason = null;
-      this._clearReconnectAlarm();
+      if (this._isSafari()) this._scheduleSafariWakeBeat();
+      else this._clearReconnectAlarm();
       this._delegationHeartbeatNonce = null;
       this._delegationHeartbeatConsecutiveMisses = 0;
       this._delegationConnectionState = 'connected';
@@ -1129,6 +1130,32 @@ class MCPBridgeClient {
       }
     } catch (err) {
       // The in-memory timer still retries while the service worker is alive.
+    }
+  }
+
+  /**
+   * Safari only. Safari ends an idle extension's service worker within a
+   * minute of each wake and on its own wakes it again only every few minutes,
+   * so a connected bridge was gone for most of an idle stretch and calls from
+   * an agent failed at once. While connected, the reconnect alarm stays armed
+   * every 30 seconds instead of being cleared, so a wake lands soon after
+   * Safari ends the worker. Its handler's connect() does nothing while the
+   * socket is open. disconnect() still clears it.
+   */
+  _scheduleSafariWakeBeat() {
+    const alarms = typeof chrome !== 'undefined' ? chrome.alarms : null;
+    if (!alarms || typeof alarms.create !== 'function') return;
+
+    try {
+      const result = alarms.create(MCP_RECONNECT_ALARM, {
+        delayInMinutes: 0.5,
+        periodInMinutes: 0.5,
+      });
+      if (result && typeof result.catch === 'function') {
+        result.catch(() => {});
+      }
+    } catch (err) {
+      // Best-effort: Safari's own wakes still reconnect the bridge.
     }
   }
 

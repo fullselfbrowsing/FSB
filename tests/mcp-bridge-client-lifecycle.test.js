@@ -2171,6 +2171,51 @@ async function runReconnectAlarmBackstopCase() {
   assertEqual(alarm.periodInMinutes, 1, 'the alarm repeats so one onopen clear cannot end the eviction backstop');
 }
 
+// Safari ends an idle extension's worker within a minute of each wake and on
+// its own wakes it again only every few minutes. While connected, Safari keeps
+// the reconnect alarm armed every 30 s so a wake lands soon after the worker
+// is ended. Chrome keeps clearing it, as before.
+async function runSafariWakeBeatCase() {
+  console.log('\n--- safari keeps a wake beat while connected ---');
+
+  const harness = buildClientHarness({ platform: 'safari' });
+  const client = harness.exports.mcpBridgeClient;
+  await client._policyHydrating;
+  client.connect();
+  await flushMicrotasks();
+  const socket = harness.sockets[0];
+  assert(!!socket, 'safari opens a WebSocket');
+  if (socket) socket.open();
+  await flushMicrotasks();
+
+  assertEqual(client._connected, true, 'safari is connected');
+  const beat = harness.chrome.alarms._created().find((entry) => entry.name === 'fsb-mcp-bridge-reconnect');
+  assert(!!beat, 'connecting in safari leaves the reconnect alarm armed');
+  assertEqual(beat && beat.delayInMinutes, 0.5, 'the first beat comes 30 s after connecting');
+  assertEqual(beat && beat.periodInMinutes, 0.5, 'and it repeats every 30 s');
+  assertEqual(harness.chrome.alarms._cleared().includes('fsb-mcp-bridge-reconnect'), false, 'safari does not clear it on connect');
+
+  client.connect();
+  await flushMicrotasks();
+  assertEqual(harness.sockets.length, 1, 'a beat while connected opens no second socket');
+
+  client.disconnect();
+  await flushMicrotasks();
+  assert(harness.chrome.alarms._cleared().includes('fsb-mcp-bridge-reconnect'), 'an intentional disconnect stops the beat');
+
+  const chromeHarness = buildClientHarness();
+  chromeHarness.exports.mcpBridgeClient.connect();
+  await flushMicrotasks();
+  chromeHarness.sockets[0].open();
+  await flushMicrotasks();
+  assert(chromeHarness.chrome.alarms._cleared().includes('fsb-mcp-bridge-reconnect'), 'chrome still clears the reconnect alarm on connect');
+  assertEqual(
+    chromeHarness.chrome.alarms._created().some((entry) => entry.name === 'fsb-mcp-bridge-reconnect'),
+    false,
+    'and keeps no beat while connected',
+  );
+}
+
 // Agents are stamped with the bridge connection only when they register. A
 // reconnect, or a worker restart, re-stamps them onto the new connection, so
 // that connection's close still stages their release.
@@ -2336,6 +2381,7 @@ async function run() {
   await runOrdinaryKeepaliveLivenessCase();
   await runStalledKeepaliveCloseCase();
   await runReconnectAlarmBackstopCase();
+  await runSafariWakeBeatCase();
   await runBrowserFocusReportCase();
   await runConnectionRestampCase();
 
