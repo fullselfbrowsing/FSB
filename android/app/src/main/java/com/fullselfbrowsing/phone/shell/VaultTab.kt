@@ -1091,7 +1091,12 @@ private fun EntrySection(
         EntryMode.AddCard -> CardForm(null, status.groups, ops.busy, formError, onSave = { ok, groupId ->
             formError = ""
             val input = ok.value
-            ops.operate(VaultCopy.SAVE_PROMPT, input.nickname ?: VaultCopy.CARD, "saved", write = true,
+            // The prompt is SystemUI's, outside this window's capture block: a nickname holding the card's number is
+            // never drawn there, as the index and the draft blank one.
+            val detail = input.nickname
+                ?.takeUnless { VaultModel.holdsCardNumber(it, VaultModel.cardDigits(input.cardNumber.orEmpty())) }
+                ?: VaultCopy.CARD
+            ops.operate(VaultCopy.SAVE_PROMPT, detail, "saved", write = true,
                 op = VaultOps.addCard(input, groupId)) { _, stop ->
                 if (stop != null) formError = stop else done(VaultCopy.CARD_SAVED, VaultKind.Card)
                 reload()

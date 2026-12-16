@@ -327,6 +327,19 @@ class VaultTabSourceTest {
         assertTrue(unlocked.indexOf("VaultLock.lock()") in 0 until unlocked.indexOf("TabPrompt.settled = VaultLock.generation"))
     }
 
+    @Test fun aNewCardsPromptNeverDrawsANicknameHoldingItsNumber() {
+        val tab = source("shell/VaultTab.kt")
+        val add = tab.substringAfter("EntryMode.AddCard -> CardForm(").substringBefore("}, onCancel")
+        assertTrue(add.contains("?.takeUnless { VaultModel.holdsCardNumber(it, VaultModel.cardDigits(input.cardNumber.orEmpty())) }"))
+        assertTrue(add.contains("ops.operate(VaultCopy.SAVE_PROMPT, detail, \"saved\""))
+        assertFalse(tab.contains("input.nickname ?: VaultCopy.CARD"))
+        // The guard catches a nickname that is the number, typed in either shape.
+        val number = com.fullselfbrowsing.phone.vault.VaultModel.cardDigits("4242 4242 4242 4242")
+        assertTrue(com.fullselfbrowsing.phone.vault.VaultModel.holdsCardNumber("4242 4242 4242 4242", number))
+        assertTrue(com.fullselfbrowsing.phone.vault.VaultModel.holdsCardNumber("Card 4242424242424242", number))
+        assertFalse(com.fullselfbrowsing.phone.vault.VaultModel.holdsCardNumber("Everyday", number))
+    }
+
     @Test fun aLineUnderTheStatusShowsOnlyInTheLockGenerationItWasSaidIn() {
         val tab = source("shell/VaultTab.kt")
         val screen = tab.substringAfter("internal fun VaultTab() {").substringBefore("\n}\n")
