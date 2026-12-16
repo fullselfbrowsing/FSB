@@ -112,6 +112,8 @@ class SettingsWiringTest {
             assertTrue(step, at > last)
             last = at
         }
+        // Review A-IN-11: one Unpair moves the unpair counter on exactly once, as the offline path does.
+        assertEquals(1, unpair.split("HandsetState.unpaired()").size - 1)
         // D-05 and Pitfall 1: not the Kill path, and nothing stored is deleted.
         for (forbidden in listOf(
             "disableSelf", "stopSelf", "stopForeground", "shutDown", "stills.halt", "selfDisabled",
@@ -134,6 +136,24 @@ class SettingsWiringTest {
         assertTrue(unpair.indexOf("bridge.unbind()") < unpair.indexOf("bridge.serializeRequest {"))
         // A secret that cannot be stripped goes with its file.
         assertTrue(unpair.contains("if (runCatching { KillSwitch.revoke(filesDir) }.isFailure) File(filesDir, KillSwitch.SESSION_FILE).delete()"))
+    }
+
+    /**
+     * Review A-IN-11: the agent's picture is scaled to the Settings short edge and the recording's still keeps its
+     * own size. Swapped, every pure size test would still pass.
+     */
+    @Test
+    fun theAgentsPictureAndTheRecordingsStillEachUseTheirOwnSize() {
+        val grabber = repoFile("$main/act/ScreenshotGrab.kt").readText()
+        val grab = grabber.substringAfter("    fun grab(").substringBefore("    internal fun still(")
+        val still = grabber.substringAfter("    internal fun still(").substringBefore("\n    }\n")
+        assertTrue(grab.contains("val size = { w: Int, h: Int -> ScreenshotPolicy.agentSize(w, h, shortEdge) }"))
+        assertEquals(2, grab.split("send(service, ").size - 1)
+        assertTrue(grab.contains("send(service, service.mainExecutor, size, pending::deliver)"))
+        assertTrue(grab.contains("send(service, direct, size) {"))
+        assertFalse(grab.contains("stillSize"))
+        assertTrue(still.contains("send(service, direct, ScreenshotPolicy::stillSize)"))
+        assertFalse(still.contains("agentSize"))
     }
 
     @Test
