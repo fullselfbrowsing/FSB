@@ -23,6 +23,59 @@ class LicencesTest {
     private val mplSha256 = "66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172"
 
     /**
+     * Each indirect version the list names, by its words in the list, and the jars that show Gradle resolved it, as
+     * `artifact-version`, the way Gradle's cache and its transforms name them (review B-IN-07).
+     */
+    private val indirectJars = mapOf(
+        "Lifecycle 2.10.0" to listOf("lifecycle-process-2.10.0", "lifecycle-viewmodel-2.10.0"),
+        "SavedState 1.5.0" to listOf("savedstate-ktx-1.5.0"),
+        "Annotation 1.10.0" to listOf("annotation-jvm-1.10.0"),
+        "Collection 1.6.0" to listOf("collection-jvm-1.6.0"),
+        "Media3 1.9.0" to listOf("media3-common-1.9.0"),
+        "AppCompat 1.6.1" to listOf("appcompat-1.6.1"),
+        "Fragment 1.3.6" to listOf("fragment-1.3.6"),
+        "Window 1.5.0" to listOf("window-1.5.0"),
+        "Okio 3.18.1" to listOf("okio-jvm-3.18.1"),
+        "Kotlin standard library 2.2.21" to listOf("kotlin-stdlib-2.2.21"),
+        "kotlinx.coroutines 1.9.0" to listOf("kotlinx-coroutines-core-jvm-1.9.0", "kotlinx-coroutines-android-1.9.0"),
+        "ML Kit common 18.11.0" to listOf("common-18.11.0"),
+        "vision common 17.3.0" to listOf("vision-common-17.3.0"),
+        "vision interfaces 16.3.0" to listOf("vision-interfaces-16.3.0"),
+        "barcode scanning common 17.0.0" to listOf("barcode-scanning-common-17.0.0"),
+        "bundled scanner 18.3.1" to listOf("play-services-mlkit-barcode-scanning-18.3.1"),
+        "Base 18.5.0" to listOf("play-services-base-18.5.0"),
+        "Basement 18.4.0" to listOf("play-services-basement-18.4.0"),
+        "Tasks 18.2.0" to listOf("play-services-tasks-18.2.0"),
+        "image library 1.0.0-beta1" to listOf("image-1.0.0-beta1"),
+        "Guava 33.3.1-android" to listOf("guava-33.3.1-android"),
+        "failureaccess 1.0.2" to listOf("failureaccess-1.0.2"),
+        "Dagger 2.59" to listOf("dagger-2.59"),
+        "Jakarta Inject 2.0.1" to listOf("jakarta.inject-api-2.0.1"),
+        "javax.inject 1" to listOf("javax.inject-1"),
+        "Firebase components 16.1.0" to listOf("firebase-components-16.1.0"),
+        "annotations 16.0.0" to listOf("firebase-annotations-16.0.0"),
+        "encoders 16.1.0" to listOf("firebase-encoders-16.1.0"),
+        "encoders JSON 17.1.0" to listOf("firebase-encoders-json-17.1.0"),
+        "Google data transport 2.2.1, 2.2.6 and 2.3.3" to
+            listOf("transport-api-2.2.1", "transport-runtime-2.2.6", "transport-backend-cct-2.3.3"),
+        "kotlinx.serialization 1.7.3" to listOf("kotlinx-serialization-core-jvm-1.7.3"),
+        "atomicfu 0.28.0" to listOf("atomicfu-jvm-0.28.0"),
+        "JetBrains annotations 23.0.0" to listOf("annotations-23.0.0"),
+        "JSpecify 1.0.1" to listOf("jspecify-1.0.1"),
+        "Error Prone annotations 2.28.0" to listOf("error_prone_annotations-2.28.0"),
+        "J2ObjC annotations 3.0.0" to listOf("j2objc-annotations-3.0.0"),
+        "AutoValue annotations 1.6.3" to listOf("auto-value-annotations-1.6.3"),
+        "JSR 305 3.0.2" to listOf("jsr305-3.0.2"),
+        "Checker Framework qualifiers 3.43.0" to listOf("checker-qual-3.43.0"),
+    )
+
+    /** Compose's own jars have no version in their names, so these are read from the file AndroidX puts in each. */
+    private val composeVersionFiles = mapOf(
+        "UI 1.13.0" to "META-INF/androidx.compose.ui_ui.version",
+        "Material 3 1.5.0" to "META-INF/androidx.compose.material3_material3.version",
+    )
+
+    /**
      * The data files inside the dependency jars, outside `META-INF/`: each ships in the APK as a Java resource, and
      * each has been checked against the list. The value names the entry that covers it.
      */
@@ -140,6 +193,39 @@ class LicencesTest {
         assertEquals(mplSha256, sha256(text))
         assertTrue(text.readText().startsWith("Mozilla Public License Version 2.0\n"))
         assertTrue(repoFile("design/fsb/PROVENANCE.md").readText().contains("`publicsuffix/list` at commit"))
+    }
+
+    @Test
+    fun everyIndirectVersionTheListNamesIsTheOneGradleResolves() {
+        // Review B-IN-07: the versions of libraries that come in through others are typed into the list by hand, so
+        // each is checked against the jars Gradle put on the unit tests' classpath. That is the debug variant's
+        // runtime classpath, which for this build is the release one's: the build file has no variant's own
+        // dependencies.
+        val entries = OpenSourceLicences.all(true)
+        val shown = entries.joinToString("\n") { "${it.name} ${it.version} ${it.notice}" }
+        val stems = dependencyJars().flatMap { val stem = it.name.removeSuffix(".jar"); listOf(stem, stem.removeSuffix("-runtime")) }.toSet()
+        for ((words, jars) in indirectJars) {
+            assertTrue("the list names $words", shown.contains(words))
+            for (jar in jars) assertTrue("$words: $jar is not what Gradle resolves", jar in stems)
+        }
+        val loader = requireNotNull(javaClass.classLoader)
+        for ((words, file) in composeVersionFiles) {
+            assertTrue("the list names $words", shown.contains(words))
+            val found = loader.getResources(file).toList().map { it.readText().trim() }.toSet()
+            assertEquals(words, setOf(words.substringAfterLast(' ')), found)
+        }
+        // Every version the list shows is checked here or by the build file's test, except the two kotpass carries
+        // inside its own jar and the vault glyph's, which is not a library. A licence's own number is not a version.
+        val version = Regex("""\b\d+\.\d+(?:\.\d+)?(?:-[A-Za-z0-9]+)?\b""")
+        val checked = (indirectJars.keys + composeVersionFiles.keys).flatMap { words -> version.findAll(words).map { it.value } }.toSet() +
+            shipped().mapNotNull { it.split(":").getOrNull(2) }
+        val inside = setOf("Apache Commons Lang 3, in kotpass", "Kotlin Xml Builder, in kotpass", "Font Awesome Free, vault icon")
+        for (entry in entries.filterNot { it.name in inside }) {
+            val text = "${entry.name} ${entry.version} ${entry.notice}".replace(Regex("""License \d+\.\d+"""), "")
+            for (shownVersion in version.findAll(text).map { it.value }) {
+                assertTrue("${entry.name} shows $shownVersion, which nothing checks", shownVersion in checked)
+            }
+        }
     }
 
     @Test

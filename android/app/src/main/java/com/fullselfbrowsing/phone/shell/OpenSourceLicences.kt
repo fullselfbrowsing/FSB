@@ -23,7 +23,8 @@ internal data class Licence(
  * of `android/app/build.gradle.kts`, checks that every text named here is in `assets/licenses/` and that every text
  * there is named here, and checks the data files inside the dependency jars against the ones already reviewed. The
  * indirect versions are the ones Gradle resolves for the release build
- * (`:app:dependencies --configuration releaseRuntimeClasspath`).
+ * (`:app:dependencies --configuration releaseRuntimeClasspath`), and `LicencesTest` checks each one against the jars
+ * Gradle puts on the unit tests' classpath, which for this build are the same.
  */
 internal object OpenSourceLicences {
     const val TITLE = "Open-source licences"
