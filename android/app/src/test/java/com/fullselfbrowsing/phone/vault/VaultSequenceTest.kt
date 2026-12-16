@@ -109,6 +109,16 @@ class VaultSequenceTest {
             removed += ids
             return true
         }
+
+        override fun readDenied(): Set<String> {
+            calls += "readDenied"
+            return emptySet()
+        }
+
+        override fun commitChoices(denied: Set<String>, switches: VaultSwitches?): Boolean {
+            calls += "commitChoices"
+            return true
+        }
     }
 
     private fun ports() = FakePorts(temp.newFolder())

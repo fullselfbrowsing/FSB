@@ -284,6 +284,20 @@ internal object VaultStore {
                 val legacy = PhoneVault(context)
                 return ids.map { legacy.remove(it) }.all { it }
             }
+
+            override fun readDenied(): Set<String> = denied(context)
+
+            // One commit for both, so the groups and the switches an import chose land together or not at all.
+            override fun commitChoices(denied: Set<String>, switches: VaultSwitches?): Boolean {
+                val kept = denied.filter(GROUP_ID::matches).sorted()
+                if (kept.size > MAX_DENIED) return false
+                val edit = prefs.edit().putString(VaultIndex.DENIED, JSONArray(kept).toString())
+                if (switches != null) {
+                    edit.putBoolean(VaultIndex.AGENT_LOGINS, switches.agentLogins)
+                    edit.putBoolean(VaultIndex.AGENT_CARDS, switches.agentCards)
+                }
+                return edit.commit()
+            }
         }
     }
 }
@@ -333,6 +347,34 @@ internal object VaultOps {
         } else {
             OpResult(true, db.removeEntry(uuid))
         }
+    }
+
+    /**
+     * Import's Merge (FSB's importVault, mode merge): source merged into the vault, appMap's ticked apps applied,
+     * and choices stored by the same run, the file's root id read as the vault's. Choices over MAX_DENIED groups
+     * refuse the import before anything is merged or written.
+     */
+    fun merge(source: KeePassDatabase, appMap: Map<String, String>, choices: ImportChoices):
+        (KeePassDatabase) -> OpResult<ImportStats> = { db -> imported(db, source, appMap, choices) }
+
+    /**
+     * Import's Replace (binding answer 1): a fresh vault with the same key, header and root, source merged into it
+     * with its Recycle Bin skipped, the vault's previous entries, groups and attachments gone. Entries still in the
+     * old per-entry store are not touched; the move picks them up as before.
+     */
+    fun replace(source: KeePassDatabase, appMap: Map<String, String>, choices: ImportChoices):
+        (KeePassDatabase) -> OpResult<ImportStats> = { db -> imported(ImportMerge.emptied(db), source, appMap, choices) }
+
+    private fun imported(
+        target: KeePassDatabase,
+        source: KeePassDatabase,
+        appMap: Map<String, String>,
+        choices: ImportChoices,
+    ): OpResult<ImportStats> {
+        if (choices.refusal() != null) throw VaultInvalid("groups")
+        val (merged, stats) = ImportMerge.merge(target, source, appMap)
+        val denied = ImportMerge.rootRenamed(choices.denied, source, merged)
+        return OpResult(stats, merged, choices = choices.copy(denied = denied))
     }
 }
 

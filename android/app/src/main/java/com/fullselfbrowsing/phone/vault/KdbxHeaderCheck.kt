@@ -13,8 +13,18 @@ internal data class KdfInfo(
     val hasSecretKey: Boolean = false,
 )
 
-/** FSB's inspectHeader answer: the version, the cipher ("aes", "chacha20", "twofish" or "unknown") and the KDF. */
-internal data class HeaderInfo(val versionMajor: Int, val versionMinor: Int, val cipher: String, val kdf: KdfInfo) {
+/**
+ * FSB's inspectHeader answer: the version, the cipher ("aes", "chacha20", "twofish" or "unknown") and the KDF.
+ * compressed is the header's GZip flag, which the import's stream guard reads to bound a KDBX 4 payload's inflated
+ * size before kotpass reads its inner header.
+ */
+internal data class HeaderInfo(
+    val versionMajor: Int,
+    val versionMinor: Int,
+    val cipher: String,
+    val kdf: KdfInfo,
+    val compressed: Boolean = false,
+) {
     val version: String get() = "$versionMajor.$versionMinor"
 }
 
@@ -64,6 +74,7 @@ internal object KdbxHeaderCheck {
     private const val KDF_PARAMETERS = 11
     private const val PUBLIC_CUSTOM_DATA = 12
     private const val COMPRESSION_ALGORITHMS = 2
+    private const val GZIP = 1L
 
     // FSB's CIPHERS and KDFS tables, keyed by the Base64 of the id's bytes as FSB keys them.
     private val CIPHERS = mapOf(
@@ -283,6 +294,7 @@ internal object KdbxHeaderCheck {
             versionMinor = minor,
             cipher = CIPHERS[base64(cipherId)] ?: "unknown",
             kdf = kdfInfo(kdfParameters, transformRounds),
+            compressed = compression == GZIP,
         )
     }
 

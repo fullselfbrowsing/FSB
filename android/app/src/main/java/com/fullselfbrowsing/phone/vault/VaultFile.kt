@@ -59,6 +59,7 @@ internal object VaultFile {
     private const val DATABASE_NAME = "FSB vault"
     private const val GENERATOR = "FSB for Android"
     private const val SEED_BYTES = 32
+    private const val MAX_CAUSES = 16
 
     /** An empty vault keyed by key, with FSB's own-file header in place of kotpass's defaults (4.1, Argon2). */
     fun create(key: ByteArray, copies: KeyCopies, random: SecureRandom = SecureRandom()): KeePassDatabase {
@@ -100,13 +101,14 @@ internal object VaultFile {
 
     /**
      * Opens a KDBX file with credentials. The header is checked first (own: the vault's own-file rules too), and a
-     * refused header never reaches decoder, so no key derivation runs for it.
+     * refused header never reaches decoder, so no key derivation runs for it. The default decoder reads through
+     * StreamGuard.standard(), so the vault's own file is held to the import's XML and inflate limits too.
      */
     fun decode(
         bytes: ByteArray,
         credentials: Credentials,
         own: Boolean,
-        decoder: (ByteArray, Credentials) -> KeePassDatabase = ::kotpassDecode,
+        decoder: (ByteArray, Credentials) -> KeePassDatabase = { b, c -> kotpassDecode(b, c, StreamGuard.standard()) },
     ): KeePassDatabase {
         when (val verdict = KdbxHeaderCheck.check(bytes, own)) {
             is KdbxHeaderCheck.Verdict.Refused -> throw VaultUnreadable(verdict.reason)
@@ -119,13 +121,37 @@ internal object VaultFile {
         } catch (error: CryptoError.InvalidKey) {
             throw VaultUnreadable("bad_key")
         } catch (error: Exception) {
-            throw VaultUnreadable("corrupt")
+            // A guard's refusal that kotpass wrapped on its way out keeps its own reason.
+            throw unreadableIn(error) ?: VaultUnreadable("corrupt")
         }
     }
 
-    /** kotpass's decode, which runs the KDF. Private: every caller goes through decode, after the header check. */
-    private fun kotpassDecode(bytes: ByteArray, credentials: Credentials): KeePassDatabase =
-        ByteArrayInputStream(bytes).use { KeePassDatabase.decode(it, credentials) }
+    /** A file from outside the phone, opened through guard: the import's limits and hooks, after the header check. */
+    fun decodeGuarded(bytes: ByteArray, credentials: Credentials, guard: StreamGuard): KeePassDatabase =
+        decode(bytes, credentials, own = false) { b, c -> kotpassDecode(b, c, guard) }
+
+    /** The first VaultUnreadable in error's cause chain, or null. The walk is bounded, so a cycle cannot loop. */
+    private fun unreadableIn(error: Throwable): VaultUnreadable? {
+        var cause: Throwable? = error.cause
+        var steps = 0
+        while (cause != null && steps < MAX_CAUSES) {
+            if (cause is VaultUnreadable) return cause
+            cause = cause.cause
+            steps += 1
+        }
+        return null
+    }
+
+    /**
+     * kotpass's decode, which runs the KDF, with guard's XML parser and ciphers in place of kotpass's own. Private:
+     * every caller goes through decode, after the header check.
+     */
+    private fun kotpassDecode(bytes: ByteArray, credentials: Credentials, guard: StreamGuard): KeePassDatabase {
+        val info = KdbxHeaderCheck.inspect(bytes)
+        return ByteArrayInputStream(bytes).use {
+            KeePassDatabase.decode(it, credentials, contentParser = guard.parser(), cipherProviders = guard.ciphers(info))
+        }
+    }
 
     /** The bytes of db as a file. kotpass makes a new master seed, IV, KDF seed and inner stream key each time. */
     fun encode(db: KeePassDatabase, random: SecureRandom = SecureRandom()): ByteArray =

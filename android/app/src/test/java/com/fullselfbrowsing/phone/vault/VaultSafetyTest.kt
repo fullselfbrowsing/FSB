@@ -270,7 +270,9 @@ class VaultSafetyTest {
             .filter { it.readText().contains("KeePassDatabase.decode(") }.map { it.name }.toList()
         assertEquals(listOf("VaultFile.kt"), callers)
         assertEquals(1, Regex("KeePassDatabase\\.decode\\(").findAll(source).count())
-        assertTrue(source.contains("ByteArrayInputStream(bytes).use { KeePassDatabase.decode(it, credentials) }"))
+        assertTrue(source.contains("ByteArrayInputStream(bytes).use {\n            KeePassDatabase.decode(it, credentials, contentParser = guard.parser(), cipherProviders = guard.ciphers(info))"))
+        // Every decode reads through the stream guard, the vault's own file included.
+        assertTrue(decode.contains("decoder: (ByteArray, Credentials) -> KeePassDatabase = { b, c -> kotpassDecode(b, c, StreamGuard.standard()) }"))
         // That decoder cannot be called around the check: it is private to VaultFile, and nothing else names it.
         val decoders = VaultFile::class.java.declaredMethods.filter { it.name == "kotpassDecode" || it.name.startsWith("kotpassDecode$") }
         assertEquals(1, decoders.size)

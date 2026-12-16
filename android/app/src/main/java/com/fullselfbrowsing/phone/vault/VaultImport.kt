@@ -1,0 +1,1285 @@
+package com.fullselfbrowsing.phone.vault
+
+import android.content.Context
+import app.keemobile.kotpass.cryptography.EncryptedValue
+import app.keemobile.kotpass.cryptography.format.BaseCiphers
+import app.keemobile.kotpass.cryptography.format.CipherProvider
+import app.keemobile.kotpass.database.Credentials
+import app.keemobile.kotpass.database.KeePassDatabase
+import app.keemobile.kotpass.database.header.KdfParameters
+import app.keemobile.kotpass.database.modifiers.binaries
+import app.keemobile.kotpass.database.modifiers.modifyBinaries
+import app.keemobile.kotpass.database.modifiers.modifyContent
+import app.keemobile.kotpass.models.BinaryData
+import app.keemobile.kotpass.models.DatabaseContent
+import app.keemobile.kotpass.models.Entry
+import app.keemobile.kotpass.models.Group
+import app.keemobile.kotpass.models.Meta
+import app.keemobile.kotpass.models.TimeData
+import app.keemobile.kotpass.models.XmlContext
+import app.keemobile.kotpass.xml.DefaultXmlContentParser
+import app.keemobile.kotpass.xml.XmlContentParser
+import com.fullselfbrowsing.phone.act.AppCatalog
+import com.fullselfbrowsing.phone.act.Launchable
+import com.fullselfbrowsing.phone.shell.VaultCopy
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import okio.ByteString
+import okio.ByteString.Companion.toByteString
+import java.io.ByteArrayInputStream
+import java.io.InputStream
+import java.net.URI
+import java.nio.CharBuffer
+import java.nio.charset.CodingErrorAction
+import java.security.SecureRandom
+import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.zip.GZIPInputStream
+import javax.crypto.Cipher
+import javax.crypto.spec.SecretKeySpec
+import kotlin.math.ceil
+import kotlin.math.min
+
+// ---- Reading ------------------------------------------------------------------
+
+private const val MIB = 1024L * 1024
+private const val FIRST_READ = 64 * 1024
+
+/**
+ * At most max bytes of stream, read in full; one byte more is VaultUnreadable("too_large"), with nothing returned.
+ * Every buffer it grew through is zeroed, so a key file's bytes are left only in the array it returns, which the
+ * caller zeroes. The UI reads a database with KdbxHeaderCheck.Limits.MAX_FILE_BYTES and a key file with
+ * MAX_KEY_FILE_BYTES. The stream is not closed.
+ */
+internal fun readCapped(stream: InputStream, max: Long): ByteArray {
+    require(max >= 0 && max < Int.MAX_VALUE - 16) { "cap" }
+    var buffer = ByteArray(min(max + 1, FIRST_READ.toLong()).toInt().coerceAtLeast(1))
+    var size = 0
+    try {
+        while (true) {
+            if (size == buffer.size) {
+                if (size > max) break
+                val grown = buffer.copyOf(min(max + 1, size.toLong() * 2).toInt())
+                buffer.fill(0)
+                buffer = grown
+            }
+            val read = stream.read(buffer, size, buffer.size - size)
+            if (read < 0) break
+            size += read
+        }
+        if (size > max) throw VaultUnreadable("too_large")
+        return buffer.copyOf(size)
+    } finally {
+        buffer.fill(0)
+    }
+}
+
+// ---- The stream guard (4ct's IN-04) -------------------------------------------------
+
+/**
+ * What kotpass reads after the key derivation, held to limits: the inflated KDBX 4 payload to maxInflated bytes, and
+ * the XML to maxXml bytes, with no DOCTYPE or ENTITY anywhere and no encoding but UTF-8. kotpass's XML reader is
+ * not hardened (it resolves a DTD), and a KDBX 4 inner header names its attachments' lengths, so both are checked
+ * before kotpass sees the bytes. onDecrypted runs once the cipher has decrypted the payload, which means the key
+ * derivation is over: the import's stage moves from opening to reading there.
+ */
+internal class StreamGuard(val maxInflated: Long, val maxXml: Long, val onDecrypted: () -> Unit = {}) {
+    /** kotpass's own parser, behind the checks. */
+    fun parser(): XmlContentParser = Parser()
+
+    /**
+     * kotpass's ciphers, each counting what its payload inflates to when the header says KDBX 4 with GZip. The
+     * header decides, not the gzip magic: a KDBX 3 payload starts with 32 random bytes that could match it.
+     */
+    fun ciphers(info: HeaderInfo): List<CipherProvider> {
+        val inflate = info.versionMajor >= 4 && info.compressed
+        return BaseCiphers.entries.map { Guarded(it, inflate) }
+    }
+
+    private inner class Parser : XmlContentParser {
+        override fun unmarshalContent(xmlData: ByteArray, contextBlock: (Meta) -> XmlContext.Decode): DatabaseContent {
+            if (xmlData.size > maxXml) throw VaultUnreadable("too_large")
+            checkXml(xmlData, "corrupt")
+            return DefaultXmlContentParser.unmarshalContent(xmlData, contextBlock)
+        }
+
+        override fun unmarshalContent(source: InputStream, contextBlock: (Meta) -> XmlContext.Decode): DatabaseContent {
+            val xml = readCapped(source, maxXml)
+            try {
+                return unmarshalContent(xml, contextBlock)
+            } finally {
+                // The XML holds every unprotected value of the file.
+                xml.fill(0)
+            }
+        }
+
+        override fun marshalContent(context: XmlContext.Encode, content: DatabaseContent, pretty: Boolean): String =
+            DefaultXmlContentParser.marshalContent(context, content, pretty)
+    }
+
+    private inner class Guarded(private val delegate: CipherProvider, private val inflate: Boolean) :
+        CipherProvider by delegate {
+        override fun decrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray {
+            val plain = delegate.decrypt(key, iv, data)
+            onDecrypted()
+            if (inflate) requireInflatedAtMost(plain, maxInflated)
+            return plain
+        }
+
+        override fun toString(): String = "Guarded(${delegate.uuid})"
+    }
+
+    override fun toString(): String = "StreamGuard(maxInflated=$maxInflated, maxXml=$maxXml)"
+
+    companion object {
+        private const val MAX_INFLATED = 128 * MIB
+        private const val MAX_XML = 64 * MIB
+        private const val MAX_DECLARATION = 1024
+        private const val INFLATE_CHUNK = 64 * 1024
+        private val ENCODING = Regex("encoding\\s*=\\s*[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
+
+        /**
+         * The first four bytes of an XML document in UTF-16, UTF-32 (UCS-4) or EBCDIC, with or without a byte-order
+         * mark (the XML specification's Appendix F). A parser reads such a document in that encoding, where an
+         * ASCII scan for DOCTYPE would see nothing, so each is refused.
+         */
+        private val WIDE_STARTS = listOf(
+            byteArrayOf(0x00, 0x00, 0xFE.toByte(), 0xFF.toByte()),
+            byteArrayOf(0x00, 0x00, 0xFF.toByte(), 0xFE.toByte()),
+            byteArrayOf(0x00, 0x00, 0x00, 0x3C),
+            byteArrayOf(0x3C, 0x00, 0x00, 0x00),
+            byteArrayOf(0x00, 0x00, 0x3C, 0x00),
+            byteArrayOf(0x00, 0x3C, 0x00, 0x00),
+            byteArrayOf(0x00, 0x3C, 0x00, 0x3F),
+            byteArrayOf(0x3C, 0x00, 0x3F, 0x00),
+            byteArrayOf(0x4C, 0x6F, 0xA7.toByte(), 0x94.toByte()),
+            // UTF-16's own marks, which also open UTF-32 LE (FF FE 00 00) and the unusual FE FF 00 00.
+            byteArrayOf(0xFE.toByte(), 0xFF.toByte()),
+            byteArrayOf(0xFF.toByte(), 0xFE.toByte()),
+        )
+        private val UTF8_BOM = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
+
+        /** The caps the phone opens files with: min(128 MiB, maxMemory / 4) inflated, min(64 MiB, maxMemory / 8) XML. */
+        fun standard(onDecrypted: () -> Unit = {}): StreamGuard {
+            val heap = Runtime.getRuntime().maxMemory()
+            return StreamGuard(min(MAX_INFLATED, heap / 4), min(MAX_XML, heap / 8), onDecrypted)
+        }
+
+        /**
+         * A key file kotpass would parse as XML, checked as the database's XML is: kotpass reads one with the same
+         * unhardened reader. A refusal is VaultUnreadable("key_file"). A 32-byte key, or a 64-byte one, is read as
+         * raw bytes or hex and never parsed, so it is not scanned.
+         */
+        fun scanKeyFile(bytes: ByteArray) {
+            if (bytes.size == 32 || bytes.size == 64) return
+            checkXml(bytes, "key_file")
+        }
+
+        /**
+         * Refuses, as VaultUnreadable(reason): a document a parser would read as UTF-16, UTF-32 or EBCDIC; an XML
+         * declaration (the text from `<?xml` up to the first `?>`) that names an encoding other than UTF-8; and
+         * `<!DOCTYPE` or `<!ENTITY` anywhere, in any case. Only the declaration is read for the encoding, so a value
+         * that mentions one, such as a note, is left alone. KeePass escapes `<` inside values.
+         */
+        internal fun checkXml(bytes: ByteArray, reason: String) {
+            if (WIDE_STARTS.any { startsWith(bytes, 0, it) }) throw VaultUnreadable(reason)
+            val start = if (startsWith(bytes, 0, UTF8_BOM)) UTF8_BOM.size else 0
+            if (asciiAt(bytes, start, "<?xml")) {
+                val end = indexOfAscii(bytes, start, "?>", start + MAX_DECLARATION)
+                if (end < 0) throw VaultUnreadable(reason)
+                val declaration = String(bytes, start, end - start, Charsets.ISO_8859_1)
+                val encoding = ENCODING.find(declaration)?.groupValues?.get(1)
+                if (encoding != null && !encoding.equals("utf-8", ignoreCase = true)) throw VaultUnreadable(reason)
+            }
+            if (containsAscii(bytes, "<!DOCTYPE") || containsAscii(bytes, "<!ENTITY")) throw VaultUnreadable(reason)
+        }
+
+        private fun startsWith(bytes: ByteArray, at: Int, prefix: ByteArray): Boolean {
+            if (bytes.size - at < prefix.size) return false
+            for (i in prefix.indices) if (bytes[at + i] != prefix[i]) return false
+            return true
+        }
+
+        private fun upper(byte: Byte): Int {
+            val value = byte.toInt() and 0xFF
+            return if (value in 'a'.code..'z'.code) value - 32 else value
+        }
+
+        /** Whether text, ASCII, sits at bytes[at], letters in any case. */
+        private fun asciiAt(bytes: ByteArray, at: Int, text: String): Boolean {
+            if (at < 0 || bytes.size - at < text.length) return false
+            for (i in text.indices) if (upper(bytes[at + i]) != text[i].uppercaseChar().code) return false
+            return true
+        }
+
+        private fun indexOfAscii(bytes: ByteArray, from: Int, text: String, limit: Int): Int {
+            val last = min(bytes.size - text.length, limit)
+            for (i in from..last) if (asciiAt(bytes, i, text)) return i
+            return -1
+        }
+
+        private fun containsAscii(bytes: ByteArray, text: String): Boolean {
+            for (i in 0..bytes.size - text.length) {
+                if (bytes[i] == '<'.code.toByte() && asciiAt(bytes, i, text)) return true
+            }
+            return false
+        }
+
+        /** Inflates plain, counting, and drops what it read: past max bytes it is VaultUnreadable("too_large"). */
+        private fun requireInflatedAtMost(plain: ByteArray, max: Long) {
+            val chunk = ByteArray(INFLATE_CHUNK)
+            try {
+                GZIPInputStream(ByteArrayInputStream(plain)).use { inflated ->
+                    var total = 0L
+                    while (true) {
+                        val read = inflated.read(chunk)
+                        if (read < 0) break
+                        total += read
+                        if (total > max) throw VaultUnreadable("too_large")
+                    }
+                }
+            } finally {
+                chunk.fill(0)
+            }
+        }
+    }
+}
+
+// ---- The key derivation's cost ------------------------------------------------------
+
+/** Above this estimate the owner is asked before the key derivation runs (binding answer 2). Never a refusal. */
+internal const val KDF_BUDGET_MS = 120_000L
+
+/**
+ * What the key derivation costs on this phone, measured once per process: one AES-KDF round (two AES block
+ * updates, as kotpass's AesKdf runs them) in nanoseconds, and one MiB of one Argon2 pass in milliseconds.
+ */
+internal data class KdfSample(val aesPairNanos: Double, val argon2MsPerMiB: Double)
+
+/**
+ * The key derivation's time for info's KDF, from sample: AES-KDF is rounds times one round; Argon2 is memory in MiB
+ * times iterations times one MiB, since kotpass runs the lanes one after another, so they do not divide the time.
+ * retry doubles it: with a key file and no password the file is tried with no password and then with an empty one,
+ * as FSB's openFile does, and each try runs the whole derivation.
+ */
+internal fun estimateMs(info: HeaderInfo, sample: KdfSample, retry: Boolean = false): Long {
+    val kdf = info.kdf
+    val once = when (kdf.name) {
+        "aes" -> (kdf.rounds ?: 0L).toDouble() * sample.aesPairNanos / 1_000_000.0
+        "argon2d", "argon2id" ->
+            (kdf.memoryBytes ?: 0L).toDouble() / MIB * (kdf.iterations ?: 0L).toDouble() * sample.argon2MsPerMiB
+        else -> 0.0
+    }
+    val total = if (retry) once * 2 else once
+    return ceil(total).coerceIn(0.0, Long.MAX_VALUE.toDouble()).toLong()
+}
+
+private const val SAMPLE_AES_PAIRS = 100_000
+private const val SAMPLE_ARGON2_MIB = 8L
+private const val SAMPLE_RUNS = 2
+
+/**
+ * Times 100,000 AES-KDF rounds with the same JCA calls kotpass makes, and one encode of an empty database whose KDF
+ * is Argon2d at 8 MiB and one iteration. Each is run twice and the faster run kept: the first pays for the code's
+ * first compile, which a long key derivation pays once and then runs warm. Random keys only; nothing here is a
+ * secret, and every array is zeroed.
+ */
+internal fun measureKdfSample(): KdfSample {
+    val random = SecureRandom()
+    val seed = ByteArray(32).also(random::nextBytes)
+    val block = ByteArray(32).also(random::nextBytes)
+    val aes = try {
+        // ECB with no padding is what AES-KDF is; this only times it.
+        val cipher = Cipher.getInstance("AES/ECB/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(seed, "AES"))
+        (1..SAMPLE_RUNS).minOf {
+            val start = System.nanoTime()
+            repeat(SAMPLE_AES_PAIRS) {
+                cipher.update(block, 0, 16, block, 0)
+                cipher.update(block, 16, 16, block, 16)
+            }
+            (System.nanoTime() - start).toDouble() / SAMPLE_AES_PAIRS
+        }
+    } finally {
+        seed.fill(0)
+        block.fill(0)
+    }
+    val key = ByteArray(VaultFile.KEY_BYTES).also(random::nextBytes)
+    val copies = KeyCopies()
+    val argon2 = try {
+        val empty = VaultFile.create(key, copies, random) as KeePassDatabase.Ver4x
+        val salt = ByteArray(32).also(random::nextBytes)
+        val sampled = empty.copy(
+            header = empty.header.copy(
+                kdfParameters = KdfParameters.Argon2(
+                    variant = KdfParameters.Argon2.Variant.Argon2d,
+                    salt = salt.toByteString(),
+                    parallelism = 1U,
+                    memory = (SAMPLE_ARGON2_MIB * MIB).toULong(),
+                    iterations = 1UL,
+                    version = 0x13U,
+                    secretKey = null,
+                    associatedData = null,
+                ),
+            ),
+        )
+        try {
+            (1..SAMPLE_RUNS).minOf {
+                val start = System.nanoTime()
+                VaultFile.encode(sampled, random)
+                (System.nanoTime() - start).toDouble() / 1_000_000.0 / SAMPLE_ARGON2_MIB
+            }
+        } finally {
+            salt.fill(0)
+        }
+    } finally {
+        copies.close()
+        key.fill(0)
+    }
+    return KdfSample(aes, argon2)
+}
+
+// ---- The runner -------------------------------------------------------------------
+
+/**
+ * Where an import is. Checking: the header, the key file and the estimate. NeedsConsent: the estimate is over
+ * KDF_BUDGET_MS and waits for proceed or cancel. Opening: the key derivation. Reading: the payload, after it.
+ * Preview: ImportRunner.opened() holds the file. Failed: ImportRunner.failure says why.
+ */
+internal enum class ImportStage { Idle, Checking, NeedsConsent, Opening, Reading, Preview, Failed }
+
+/** The opened file and its preview, held for the process until the import ends. toString holds counts only. */
+internal class Opened(val source: KeePassDatabase, val preview: Preview, val lockGeneration: Int) {
+    override fun toString(): String = "Opened($preview)"
+}
+
+/**
+ * What the preview reads from the phone's own vault, without a fingerprint: the plaintext index, the denied groups,
+ * the switches, and the launcher apps for app suggestions. toString holds counts only.
+ */
+internal data class OwnVault(
+    val index: VaultIndex,
+    val denied: Set<String>,
+    val switches: VaultSwitches,
+    val launchables: List<Launchable>,
+) {
+    override fun toString(): String =
+        "OwnVault(entries=${index.entries.size}, groups=${index.groups.size}, denied=${denied.size}, apps=${launchables.size})"
+
+    companion object {
+        /** Blocking: prefs and the package manager. Call it off the main thread, as ImportRunner does. */
+        fun load(context: Context): OwnVault = OwnVault(
+            VaultStore.index(context),
+            VaultStore.denied(context),
+            VaultStore.switches(context),
+            runCatching { AppCatalog().query(context.packageManager) }.getOrDefault(emptyList()),
+        )
+    }
+}
+
+/**
+ * Opens a .kdbx file for import on one thread, fsb-vault-import, so two key derivations never hold memory at once
+ * (binding answer 2; RESEARCH Q3). The order is fixed: the header check, which refuses a file over FSB's
+ * IMPORT_LIMITS or the phone's memory cap before any timing sample or key derivation; the key file's scan; the
+ * timing sample, once per process; the estimate, with the owner asked above KDF_BUDGET_MS; the guarded decode; the
+ * preview.
+ *
+ * kotpass's key derivation cannot be stopped. cancel() moves the generation on, so whatever the running job finds
+ * is dropped when it finishes, and the next job waits its turn on the thread. The opened file lives in a
+ * process-level holder, so a recreated screen finds it again (Pitfall 2), and goes on cancel, failure, finish, or
+ * when the Vault tab locks (VaultLock.generation moves).
+ *
+ * failure is a VaultUnreadable reason (too_large, not_kdbx, version, corrupt, cipher, kdf, kdf_limits, kdf_lanes,
+ * argon2_version, bad_key, key_file), TOO_MANY_ITEMS, or FAILED for anything else.
+ */
+internal object ImportRunner {
+    /** FSB's tooManyItems: more than Preview.MAX_PREVIEW_IDS entries or groups. */
+    const val TOO_MANY_ITEMS = "too_many_items"
+
+    /** Anything the reasons above do not name: FSB's failed copy. */
+    const val FAILED = "failed"
+
+    private val executor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "fsb-vault-import").apply { isDaemon = true }
+    }
+    private val generation = AtomicInteger()
+    private val lock = Any()
+    private val mutableStage = MutableStateFlow(ImportStage.Idle)
+
+    /** Set only by a job of the current generation, or by open, cancel and finish. */
+    val stage: StateFlow<ImportStage> = mutableStage
+
+    /** Why the last import failed, while stage is Failed. */
+    @Volatile var failure: String? = null
+        private set
+
+    /** The key derivation's estimate in milliseconds, while stage is NeedsConsent. */
+    @Volatile var estimate: Long = 0L
+        private set
+
+    @Volatile private var held: Opened? = null
+    private var pending: Job? = null
+    @Volatile private var sample: KdfSample? = null
+
+    /** Tests only: where jobs run, what times the KDF, the guard to open with, and the lock's generation. */
+    @Volatile internal var execute: (Runnable) -> Unit = { executor.execute(it) }
+    @Volatile internal var sampler: () -> KdfSample = ::measureKdfSample
+    @Volatile internal var guardOf: (() -> Unit) -> StreamGuard = { StreamGuard.standard(it) }
+    @Volatile internal var lockGeneration: () -> Int = { VaultLock.generation }
+
+    /** Tests only: forgets the measured sample, so the next open measures again. */
+    internal fun forgetSample() {
+        sample = null
+    }
+
+    /** One open: the bytes it owns and zeroes, and the generations it belongs to. */
+    private class Job(
+        val generation: Int,
+        val lockGeneration: Int,
+        val bytes: ByteArray,
+        val password: CharArray,
+        val keyFile: ByteArray?,
+        val own: () -> OwnVault,
+    ) {
+        var info: HeaderInfo? = null
+
+        fun wipe() {
+            bytes.fill(0)
+            password.fill('\u0000')
+            keyFile?.fill(0)
+        }
+
+        override fun toString(): String = "Job($generation)"
+    }
+
+    /**
+     * Opens bytes, a .kdbx file read with readCapped, with password and an optional key file. Takes all three:
+     * each is zeroed once the open no longer needs it, whatever the outcome. own reads the phone's vault for the
+     * preview, on the import thread. A later open, or cancel, drops this one.
+     */
+    fun open(bytes: ByteArray, password: CharArray, keyFile: ByteArray?, own: () -> OwnVault) {
+        val job = synchronized(lock) {
+            pending?.wipe()
+            pending = null
+            held = null
+            failure = null
+            estimate = 0L
+            mutableStage.value = ImportStage.Checking
+            Job(generation.incrementAndGet(), lockGeneration(), bytes, password, keyFile, own)
+        }
+        submit(job) { checkFirst(job) }
+    }
+
+    /** The owner chose Continue over the estimate: the key derivation runs. */
+    fun proceed() {
+        val job = synchronized(lock) {
+            val waiting = pending ?: return
+            pending = null
+            if (!current(waiting)) {
+                waiting.wipe()
+                return
+            }
+            mutableStage.value = ImportStage.Opening
+            waiting
+        }
+        submit(job) { openJob(job) }
+    }
+
+    /** Drops the import, whatever its stage. A key derivation already running finishes and is then discarded. */
+    fun cancel() {
+        synchronized(lock) {
+            generation.incrementAndGet()
+            pending?.wipe()
+            pending = null
+            held = null
+            failure = null
+            estimate = 0L
+            mutableStage.value = ImportStage.Idle
+        }
+    }
+
+    /** The import is done: the opened file is dropped, as on cancel. */
+    fun finish() = cancel()
+
+    /** The opened file and its preview, or null. A tab that locked since the file opened drops it. */
+    fun opened(): Opened? {
+        val now = held ?: return null
+        if (now.lockGeneration != lockGeneration()) {
+            cancel()
+            return null
+        }
+        return now
+    }
+
+    private fun submit(job: Job, work: () -> Unit) {
+        try {
+            execute(Runnable(work))
+        } catch (_: RejectedExecutionException) {
+            endWith(job, FAILED)
+        }
+    }
+
+    private fun current(job: Job): Boolean =
+        generation.get() == job.generation && lockGeneration() == job.lockGeneration
+
+    private fun post(job: Job, next: ImportStage) {
+        synchronized(lock) {
+            if (current(job)) mutableStage.value = next
+        }
+    }
+
+    /** The job is over with reason, or dropped when it is no longer current. Its bytes are zeroed either way. */
+    private fun endWith(job: Job, reason: String) {
+        synchronized(lock) {
+            job.wipe()
+            if (generation.get() != job.generation) return
+            held = null
+            if (lockGeneration() != job.lockGeneration) {
+                // The tab locked under the import: nothing to say, and nothing kept.
+                failure = null
+                mutableStage.value = ImportStage.Idle
+                return
+            }
+            failure = reason
+            mutableStage.value = ImportStage.Failed
+        }
+    }
+
+    private fun sampleOnce(): KdfSample = sample ?: sampler().also { sample = it }
+
+    private fun checkFirst(job: Job) {
+        var waiting = false
+        try {
+            if (!current(job)) return
+            // The header first: a refused file never reaches the timing sample or a key derivation.
+            val info = when (val verdict = KdbxHeaderCheck.check(job.bytes, own = false)) {
+                is KdbxHeaderCheck.Verdict.Refused -> return endWith(job, verdict.reason)
+                is KdbxHeaderCheck.Verdict.Ok -> verdict.info
+            }
+            job.keyFile?.let { StreamGuard.scanKeyFile(it) }
+            val cost = estimateMs(info, sampleOnce(), retry = job.keyFile != null && job.password.isEmpty())
+            job.info = info
+            if (cost > KDF_BUDGET_MS) {
+                synchronized(lock) {
+                    if (!current(job)) return
+                    estimate = cost
+                    pending = job
+                    waiting = true
+                    mutableStage.value = ImportStage.NeedsConsent
+                }
+                return
+            }
+            openJob(job)
+        } catch (refused: VaultUnreadable) {
+            endWith(job, refused.reason)
+        } catch (_: OutOfMemoryError) {
+            endWith(job, "kdf_limits")
+        } catch (_: Exception) {
+            endWith(job, FAILED)
+        } finally {
+            if (!waiting) job.wipe()
+        }
+    }
+
+    private fun openJob(job: Job) {
+        val decrypted = AtomicBoolean(false)
+        try {
+            if (!current(job)) return endWith(job, FAILED)
+            post(job, ImportStage.Opening)
+            val guard = guardOf {
+                decrypted.set(true)
+                post(job, ImportStage.Reading)
+            }
+            val db = openWith(job, guard)
+            job.wipe()
+            if (!current(job)) return endWith(job, FAILED)
+            val preview = Preview.of(db, job.own())
+            synchronized(lock) {
+                if (!current(job)) return endWith(job, FAILED)
+                held = Opened(db, preview, job.lockGeneration)
+                mutableStage.value = ImportStage.Preview
+            }
+        } catch (refused: VaultUnreadable) {
+            endWith(job, refused.reason)
+        } catch (_: OutOfMemoryError) {
+            // Before the payload was decrypted, the key derivation ran out of heap; after it, the file's content did.
+            endWith(job, if (decrypted.get()) "too_large" else "kdf_limits")
+        } catch (_: Exception) {
+            endWith(job, FAILED)
+        } finally {
+            job.wipe()
+        }
+    }
+
+    /**
+     * The file under the job's credentials, as FSB's openFile tries them: with a key file and no password, the key
+     * file alone and then with an empty password, since KeePass tells the two apart. Each try gets its own copy of
+     * the key file, because kotpass keeps and masks a 32-byte key in place, and each copy is zeroed after it.
+     */
+    private fun openWith(job: Job, guard: StreamGuard): KeePassDatabase {
+        val key = job.keyFile
+        if (key != null && job.password.isEmpty()) {
+            try {
+                return withKey(key) { copy -> VaultFile.decodeGuarded(job.bytes, credentials { Credentials.from(copy) }, guard) }
+            } catch (refused: VaultUnreadable) {
+                if (refused.reason != "bad_key") throw refused
+            }
+        }
+        return withPassword(job.password) { typed ->
+            if (key == null) {
+                VaultFile.decodeGuarded(job.bytes, Credentials.from(typed), guard)
+            } else {
+                withKey(key) { copy -> VaultFile.decodeGuarded(job.bytes, credentials { Credentials.from(typed, copy) }, guard) }
+            }
+        }
+    }
+
+    /** A key file kotpass cannot read (a broken XML key file) is FSB's badKeyFile. */
+    private fun credentials(make: () -> Credentials): Credentials = try {
+        make()
+    } catch (_: Exception) {
+        throw VaultUnreadable("key_file")
+    }
+
+    private fun <T> withKey(key: ByteArray, block: (ByteArray) -> T): T {
+        val copy = key.copyOf()
+        try {
+            return block(copy)
+        } finally {
+            copy.fill(0)
+        }
+    }
+
+    /**
+     * The password as kotpass takes it: its UTF-8 bytes, masked in place by EncryptedValue, which keeps that very
+     * array, and zeroed when block returns. A lone surrogate becomes U+FFFD, as a browser's TextEncoder writes it.
+     */
+    private fun <T> withPassword(password: CharArray, block: (EncryptedValue) -> T): T {
+        val encoder = Charsets.UTF_8.newEncoder()
+            .onMalformedInput(CodingErrorAction.REPLACE)
+            .onUnmappableCharacter(CodingErrorAction.REPLACE)
+            .replaceWith(byteArrayOf(0xEF.toByte(), 0xBF.toByte(), 0xBD.toByte()))
+        val buffer = encoder.encode(CharBuffer.wrap(password))
+        val bytes = ByteArray(buffer.remaining())
+        buffer.get(bytes)
+        if (buffer.hasArray()) buffer.array().fill(0)
+        try {
+            return block(EncryptedValue.fromBinary(bytes))
+        } finally {
+            bytes.fill(0)
+        }
+    }
+}
+
+// ---- The preview ------------------------------------------------------------------
+
+/** Logins and cards agents may use: outside the root, and (for the own vault) directly in its root. */
+internal data class Usable(val logins: Int, val cards: Int, val rootLogins: Int = 0, val rootCards: Int = 0)
+
+/**
+ * One group of the file for the preview's tick tree. logins and cards count those agents could use directly in it
+ * (not hidden, not in the Recycle Bin); group.entries counts every entry directly in it. toString holds counts only.
+ */
+internal data class GroupCount(val group: IndexGroup, val logins: Int, val cards: Int) {
+    override fun toString(): String = "GroupCount(entries=${group.entries}, logins=$logins, cards=$cards)"
+}
+
+/** Which agent switches are off now, so that an import could turn them on (FSB's turnsOn). */
+internal data class TurnsOn(val logins: Boolean, val cards: Boolean)
+
+/** A launcher app offered for a login or card with no app. It starts unticked; only ticked ones are applied. */
+internal data class AppSuggestion(val id: String, val kind: VaultKind, val title: String, val app: String, val label: String) {
+    override fun toString(): String = "AppSuggestion(kind=$kind)"
+}
+
+/** Merge keeps the vault and brings the file in; Replace empties the vault file first (binding answer 1). */
+internal enum class ImportMode { Merge, Replace }
+
+/**
+ * What an import would bring, for its preview: FSB's summarize counts (a Recycle Bin entry counts only there),
+ * what the vault already holds (FSB's importPreview and usableHeld), the file's groups with what agents could use
+ * in each, and app suggestions. Built without the vault's key: the own side comes from the plaintext index. Ids
+ * of groups are FSB's hexId. toString holds counts only.
+ */
+internal data class Preview(
+    val logins: Int,
+    val cards: Int,
+    val other: Int,
+    /** KeePassXC's BrowserHideEntry. */
+    val hidden: Int,
+    /** Logins and cards that name no app; on the phone an entry without one is never offered to an agent. */
+    val noApp: Int,
+    val recycleBin: Int,
+    val total: Int,
+    /** File entries, outside its Recycle Bin, that the vault's index already lists. */
+    val existing: Int,
+    val vaultEmpty: Boolean,
+    /** The file's groups, root first, each before its subgroups, the Recycle Bin left out. */
+    val groups: List<GroupCount>,
+    val fileRootId: String,
+    /** The vault's root, or "" when the phone has no vault file yet (or an index that cannot say). */
+    val ownRootId: String,
+    /** Entries directly in the vault's root and not in the file; in a merge the file's root row covers them too. */
+    val ownRootEntries: Int,
+    /** The vault's logins and cards agents may use now, those also in the file left out (they count there). */
+    val ownUsable: Usable,
+    /** The shown group ids (the file's) that the vault denies now, the file's root read from the vault's root. */
+    val ownDenied: Set<String>,
+    val turnsOnPossible: TurnsOn,
+    val suggestions: List<AppSuggestion>,
+) {
+    override fun toString(): String =
+        "Preview(logins=$logins, cards=$cards, other=$other, hidden=$hidden, noApp=$noApp, recycleBin=$recycleBin, " +
+            "total=$total, existing=$existing, vaultEmpty=$vaultEmpty, groups=${groups.size}, " +
+            "ownRootEntries=$ownRootEntries, ownUsable=$ownUsable, ownDenied=${ownDenied.size}, " +
+            "suggestions=${suggestions.size})"
+
+    companion object {
+        /** FSB's MAX_PREVIEW_IDS (`extension/vault/vault-service.js:255` at 83b9b3ba). */
+        const val MAX_PREVIEW_IDS = 200_000
+
+        /**
+         * The preview of source against the phone's vault. More than MAX_PREVIEW_IDS entries or groups is
+         * VaultUnreadable(ImportRunner.TOO_MANY_ITEMS). allowed is the save rule for app suggestions.
+         */
+        fun of(source: KeePassDatabase, own: OwnVault, allowed: (String) -> Boolean = VaultEntryRules::appAllowed): Preview {
+            if (sizeOf(source.content.group).let { it.first > MAX_PREVIEW_IDS || it.second > MAX_PREVIEW_IDS }) {
+                throw VaultUnreadable(ImportRunner.TOO_MANY_ITEMS)
+            }
+            val views = VaultModel.viewsOf(source)
+            val tree = VaultIndex.groupsOf(source)
+            var logins = 0
+            var cards = 0
+            var other = 0
+            var hidden = 0
+            var noApp = 0
+            var recycleBin = 0
+            val perGroup = HashMap<String, IntArray>()
+            for (view in views) {
+                if (view.inRecycleBin) {
+                    recycleBin += 1
+                    continue
+                }
+                if (VaultModel.isHiddenFromAgents(view.customData)) hidden += 1
+                val kind = VaultModel.classify(view.fields, view.customData)
+                when (kind) {
+                    VaultKind.Login -> logins += 1
+                    VaultKind.Card -> cards += 1
+                    null -> other += 1
+                }
+                if (kind == null) continue
+                if (VaultModel.appsOf(view.fields).isEmpty()) noApp += 1
+                if (VaultModel.isAgentVisible(view)) {
+                    val row = perGroup.getOrPut(view.groupId) { IntArray(2) }
+                    row[if (kind == VaultKind.Login) 0 else 1] += 1
+                }
+            }
+            val inFile = views.filterNot { it.inRecycleBin }.mapTo(HashSet()) { it.id }
+            val fileRootId = VaultModel.hexId(source.content.group.uuid)
+            val ownRootId = ownRootOf(own.index)
+            val rename = { id: String -> if (ownRootId.isNotEmpty() && id == fileRootId) ownRootId else id }
+            val groups = tree.filterNot { it.binned }.map { group ->
+                val row = perGroup[group.id]
+                GroupCount(group, row?.get(0) ?: 0, row?.get(1) ?: 0)
+            }
+            return Preview(
+                logins = logins,
+                cards = cards,
+                other = other,
+                hidden = hidden,
+                noApp = noApp,
+                recycleBin = recycleBin,
+                total = views.size,
+                existing = own.index.entries.count { it.id in inFile },
+                vaultEmpty = own.index.entries.isEmpty() && own.index.total == 0,
+                groups = groups,
+                fileRootId = fileRootId,
+                ownRootId = ownRootId,
+                ownRootEntries = ownRootEntries(own.index, ownRootId, inFile),
+                ownUsable = usableHeld(own.index, own.denied, ownRootId, inFile),
+                ownDenied = groups.map { it.group.id }.filterTo(LinkedHashSet()) { rename(it) in own.denied },
+                turnsOnPossible = TurnsOn(logins = !own.switches.agentLogins, cards = !own.switches.agentCards),
+                suggestions = suggestApps(views, own.launchables, allowed),
+            )
+        }
+
+        /** Entries and groups in the tree, root included, without building views. */
+        private fun sizeOf(root: Group): Pair<Int, Int> {
+            var entries = 0
+            var groups = 0
+            val stack = ArrayDeque(listOf(root))
+            while (stack.isNotEmpty()) {
+                val group = stack.removeLast()
+                groups += 1
+                entries += group.entries.size
+                if (entries > MAX_PREVIEW_IDS || groups > MAX_PREVIEW_IDS) break
+                stack.addAll(group.groups)
+            }
+            return entries to groups
+        }
+
+        /** The vault's root group id: the index's root, or the first id of any entry's chain; "" when neither says. */
+        private fun ownRootOf(index: VaultIndex): String =
+            index.groups.firstOrNull { it.parentId == null }?.id
+                ?: index.entries.firstOrNull()?.groupIds?.firstOrNull()
+                ?: ""
+
+        private fun ownRootEntries(index: VaultIndex, rootId: String, inFile: Set<String>): Int {
+            if (rootId.isEmpty()) return 0
+            val listed = index.entries.filter { it.groupId == rootId }
+            val root = index.groups.firstOrNull { it.id == rootId }
+                ?: return listed.count { it.id !in inFile }
+            // The group's count holds every entry in it; the index lists only logins and cards.
+            return (root.entries - listed.count { it.id in inFile }).coerceAtLeast(0)
+        }
+
+        /** FSB's usableHeld over the index: the root counted apart, whatever its own setting. */
+        private fun usableHeld(index: VaultIndex, denied: Set<String>, rootId: String, inFile: Set<String>): Usable {
+            var logins = 0
+            var cards = 0
+            var rootLogins = 0
+            var rootCards = 0
+            for (entry in index.entries) {
+                if (entry.hidden || entry.id in inFile) continue
+                val login = entry.kind == VaultKind.Login
+                if (rootId.isNotEmpty() && entry.groupId == rootId) {
+                    if (login) rootLogins += 1 else rootCards += 1
+                } else if (!VaultModel.inDeniedGroup(entry.groupIds, denied)) {
+                    if (login) logins += 1 else cards += 1
+                }
+            }
+            return Usable(logins, cards, rootLogins, rootCards)
+        }
+    }
+}
+
+/**
+ * The logins and cards agents could use after the import, with the file's groups ticked as on (an id it does not
+ * name is ticked; the root follows its own tick only, as GroupTicks.allowed reads it). Merge adds what the vault
+ * holds now, and its root's entries when the file's root row is ticked. Replace counts the file only, since it
+ * deletes the vault's entries, so a switch is never turned on for entries Replace removes.
+ */
+internal fun usableAfter(preview: Preview, mode: ImportMode, on: Map<String, Boolean>): Usable {
+    val groups = preview.groups.map { it.group }
+    var logins = 0
+    var cards = 0
+    for (row in preview.groups) {
+        if (!GroupTicks.allowed(groups, on, row.group.id)) continue
+        logins += row.logins
+        cards += row.cards
+    }
+    if (mode == ImportMode.Merge) {
+        logins += preview.ownUsable.logins
+        cards += preview.ownUsable.cards
+        if (GroupTicks.allowed(groups, on, preview.fileRootId)) {
+            logins += preview.ownUsable.rootLogins
+            cards += preview.ownUsable.rootCards
+        }
+    }
+    return Usable(logins, cards)
+}
+
+/**
+ * The denied set after an import, pure. The file's root id is first renamed to the vault's root in shown and
+ * unticked, in both modes, as FSB's importVault renames it on write (`vault-service.js:2240`): neither Merge nor
+ * Replace keeps the file's root, so a choice stored under its id would never apply. ownRootId "" (no vault file
+ * yet) leaves the id as it is; VaultOps renames it to the root the import actually writes. Merge: every shown
+ * group follows its tick and the rest keep their setting. Replace: exactly the unticked groups.
+ */
+internal fun deniedAfter(
+    mode: ImportMode,
+    current: Set<String>,
+    shown: Set<String>,
+    unticked: Set<String>,
+    fileRootId: String,
+    ownRootId: String,
+): Set<String> {
+    val rename = { id: String -> if (ownRootId.isNotEmpty() && id == fileRootId) ownRootId else id }
+    val shownHere = shown.mapTo(LinkedHashSet(), rename)
+    val untickedHere = unticked.mapTo(LinkedHashSet(), rename)
+    return when (mode) {
+        ImportMode.Merge -> (current - shownHere) + untickedHere
+        ImportMode.Replace -> untickedHere
+    }
+}
+
+/**
+ * The preview's choices, stored by the import's own run (VaultSequence): denied is the whole denied set after the
+ * import (deniedAfter), and turnOn the agent switches to store, or null to leave them.
+ */
+internal data class ImportChoices(val denied: Set<String>, val turnOn: VaultSwitches?) {
+    /**
+     * FSB's group-choices limit (`groupChoicesOf`), checked before anything runs: null when the choices fit, or
+     * FSB's tooManyGroupsOff when more than VaultStore.MAX_DENIED groups would be off.
+     */
+    fun refusal(): String? = if (denied.size > VaultStore.MAX_DENIED) VaultCopy.TOO_MANY_GROUPS_OFF else null
+
+    override fun toString(): String = "ImportChoices(denied=${denied.size}, turnOn=$turnOn)"
+}
+
+// ---- App suggestions --------------------------------------------------------------
+
+private const val MIN_HOST_LABEL = 3
+private val SECOND_LEVEL = setOf("co", "com", "net", "org", "gov", "edu", "ac", "or", "ne", "go")
+
+/**
+ * A launcher app for each login or card, outside the Recycle Bin, that names no app: the one app whose label equals
+ * the entry's title, ignoring case, or else the one app whose package contains the registrable label of the
+ * entry's first web address (netflix.com and com.netflix.mediaclient). Only apps allowed passes (the save rule,
+ * VaultEntryRules.appAllowed) are offered, and an entry two apps match equally gets none. Each starts unticked.
+ */
+internal fun suggestApps(
+    entries: List<EntryView>,
+    launchables: List<Launchable>,
+    allowed: (String) -> Boolean = VaultEntryRules::appAllowed,
+): List<AppSuggestion> {
+    val apps = launchables.filter { allowed(it.packageName) }.distinctBy { it.packageName }
+    if (apps.isEmpty()) return emptyList()
+    val out = ArrayList<AppSuggestion>()
+    for (view in entries) {
+        if (view.inRecycleBin) continue
+        val kind = VaultModel.classify(view.fields, view.customData) ?: continue
+        if (VaultModel.appsOf(view.fields).isNotEmpty()) continue
+        val title = VaultModel.fieldText(view.fields, VaultModel.Fields.TITLE)
+        val byLabel = if (title.isEmpty()) null else apps.filter { it.label.trim().equals(title, ignoreCase = true) }.singleOrNull()
+        val pick = byLabel ?: hostLabel(view.fields)?.let { label ->
+            apps.filter { it.packageName.lowercase().contains(label) }.singleOrNull()
+        } ?: continue
+        out += AppSuggestion(view.id, kind, title, pick.packageName, pick.label)
+    }
+    return out
+}
+
+/** The registrable label of the entry's first web address ("netflix" for www.netflix.co.uk), or null. */
+private fun hostLabel(fields: Map<String, String>): String? {
+    for (url in VaultModel.siteUrls(fields)) {
+        if (url.startsWith(VaultModel.ANDROID_APP_SCHEME, ignoreCase = true)) continue
+        val host = hostOf(url) ?: continue
+        val labels = host.trimEnd('.').split('.').filter { it.isNotEmpty() }
+        if (labels.size < 2 || labels.all { label -> label.all(Char::isDigit) }) continue
+        val last = labels[labels.size - 1]
+        val second = labels[labels.size - 2]
+        val label = if (labels.size >= 3 && last.length == 2 && second in SECOND_LEVEL) labels[labels.size - 3] else second
+        return label.lowercase().takeIf { it.length >= MIN_HOST_LABEL }
+    }
+    return null
+}
+
+private fun hostOf(url: String): String? {
+    val text = url.trim()
+    val withScheme = if (text.contains("://")) text else "https://$text"
+    return runCatching { URI(withScheme).host }.getOrNull()?.lowercase()?.takeIf { it.isNotEmpty() && ':' !in it }
+}
+
+// ---- Merge and Replace ------------------------------------------------------------
+
+/**
+ * What a merge did, in FSB's mergeInto shape, plus mapped: entries given the app the owner ticked. total counts the
+ * file's entries outside its Recycle Bin; skippedRecycleBin those inside it. toString holds counts only.
+ */
+internal data class ImportStats(
+    val added: Int,
+    val updated: Int,
+    val unchanged: Int,
+    val moved: Int = 0,
+    val inRecycleBin: Int = 0,
+    val skippedRecycleBin: Int = 0,
+    val groupsAdded: Int = 0,
+    val total: Int = 0,
+    val mapped: Int = 0,
+)
+
+/**
+ * A port of FSB's mergeInto (`extension/vault/kdbx-engine.js:1183` at 83b9b3ba) over kotpass's immutable models, in
+ * two passes: the target is indexed into a mutable tree and the file is walked into it, then the tree is rebuilt.
+ * UUIDs are kept. The file's root goes into the target's root. An entry the target holds is merged where it is: the
+ * newer copy by modification time wins and the older goes into its history unless a copy with that time is there,
+ * trimmed to the target's HistoryMaxItems (a new entry keeps all of its own). An entry the file moved more recently
+ * follows it (locationChanged). A newer group of the file gives its data to the target's, except the root. The
+ * file's deletion records are ignored and its Recycle Bin is skipped. Custom icons and database custom data the
+ * target lacks are added, FSB_* data excepted, and every attachment an entry refers to joins the target's pool.
+ * kotpass's entry and group modifiers that reset times or overwrite the deletion records are not used.
+ */
+internal object ImportMerge {
+    private const val FSB_PREFIX = "FSB_"
+
+    /** One group of the target while the merge runs: its own data, and its subgroups and entries in order. */
+    private class Node(var group: Group, val parent: Node?) {
+        val children = ArrayList<Node>()
+        val entries = ArrayList<Entry>()
+        override fun toString(): String = "Node"
+    }
+
+    private fun bare(group: Group): Group = group.copy(groups = emptyList(), entries = emptyList())
+
+    private fun seconds(time: java.time.Instant?): Long = time?.epochSecond?.let { it * 1000L } ?: 0L
+
+    private fun modTime(entry: Entry): Long = VaultModel.modifiedOf(entry)
+
+    private fun modTime(group: Group): Long = seconds(group.times?.lastModificationTime)
+
+    private fun locationTime(entry: Entry): Long = seconds(entry.times?.locationChanged)
+
+    /**
+     * The vault's own database with its content emptied for Replace: a fresh root with the same UUID and name, no
+     * entries, groups, attachments or deletion records, and its meta, header and key as they were.
+     */
+    fun emptied(own: KeePassDatabase): KeePassDatabase {
+        val root = own.content.group
+        return own.modifyContent {
+            copy(group = Group(uuid = root.uuid, name = root.name), deletedObjects = emptyList())
+        }.modifyBinaries { emptyMap() }
+    }
+
+    /**
+     * source merged into target, then appMap (entry id to package) applied to the entries that name no app yet and
+     * sit outside the target's Recycle Bin, through VaultModel's writers. A package allowed refuses is skipped.
+     */
+    fun merge(
+        target: KeePassDatabase,
+        source: KeePassDatabase,
+        appMap: Map<String, String> = emptyMap(),
+        allowed: (String) -> Boolean = VaultEntryRules::appAllowed,
+    ): Pair<KeePassDatabase, ImportStats> {
+        val groups = HashMap<UUID, Node>()
+        val entryAt = HashMap<UUID, Node>()
+        val root = mirror(target.content.group, groups, entryAt)
+        val targetBin = VaultModel.recycleBinOf(target)
+        val sourceBin = VaultModel.recycleBinOf(source)
+        val max = target.content.meta.historyMaxItems
+        var added = 0
+        var updated = 0
+        var unchanged = 0
+        var moved = 0
+        var inRecycleBin = 0
+        var skipped = 0
+        var groupsAdded = 0
+        var total = 0
+
+        fun inTargetBin(node: Node): Boolean {
+            if (targetBin == null) return false
+            var at: Node? = node
+            while (at != null) {
+                if (at.group.uuid == targetBin) return true
+                at = at.parent
+            }
+            return false
+        }
+
+        // FSB's visit, depth first in the same order, without recursion: a group is matched or made when it is
+        // reached, then its entries, then its subgroups one after another.
+        val stack = ArrayDeque<Pair<Group, Node?>>()
+        stack.addLast(source.content.group to null)
+        while (stack.isNotEmpty()) {
+            val (from, parent) = stack.removeLast()
+            val into = if (parent == null) {
+                root
+            } else {
+                val found = groups[from.uuid]
+                when {
+                    found == null -> Node(bare(from), parent).also {
+                        parent.children += it
+                        groups[from.uuid] = it
+                        groupsAdded += 1
+                    }
+                    found !== root && modTime(from) > modTime(found.group) -> found.also {
+                        it.group = bare(from).copy(uuid = it.group.uuid)
+                    }
+                    else -> found
+                }
+            }
+            for (entry in from.entries) {
+                total += 1
+                var node = entryAt[entry.uuid]
+                if (node != null) {
+                    var index = node.entries.indexOfFirst { it.uuid == entry.uuid }
+                    var held = node.entries[index]
+                    // relocateEntry: the file moved its copy more recently, so the target's follows.
+                    if (node !== into && locationTime(entry) > locationTime(held)) {
+                        node.entries.removeAt(index)
+                        held = held.copy(
+                            previousParentGroup = node.group.uuid,
+                            times = (held.times ?: TimeData.create()).copy(locationChanged = entry.times?.locationChanged),
+                        )
+                        into.entries += held
+                        node = into
+                        index = into.entries.size - 1
+                        entryAt[entry.uuid] = into
+                        moved += 1
+                    }
+                    val (merged, newer) = mergeEntry(held, entry, max)
+                    node.entries[index] = merged
+                    if (newer) updated += 1 else unchanged += 1
+                } else {
+                    into.entries += entry.copy(history = entry.history.map { it.copy(history = emptyList()) })
+                    entryAt[entry.uuid] = into
+                    node = into
+                    added += 1
+                }
+                if (inTargetBin(node)) inRecycleBin += 1
+            }
+            for (child in from.groups.asReversed()) {
+                if (sourceBin != null && child.uuid == sourceBin) {
+                    skipped += countEntries(child)
+                    continue
+                }
+                stack.addLast(child to into)
+            }
+        }
+
+        var mapped = 0
+        for ((id, app) in appMap) {
+            val uuid = runCatching { UUID.fromString(id) }.getOrNull() ?: continue
+            val node = entryAt[uuid] ?: continue
+            if (inTargetBin(node) || !allowed(app)) continue
+            val index = node.entries.indexOfFirst { it.uuid == uuid }
+            if (index < 0) continue
+            val entry = node.entries[index]
+            val fields = VaultModel.textOf(entry.fields)
+            if (VaultModel.appsOf(fields).isNotEmpty()) continue
+            val written = when (VaultModel.classify(fields, entry.customData.mapValues { it.value.value })) {
+                VaultKind.Login -> VaultModel.writeLogin(entry, LoginInput(app = app))
+                VaultKind.Card -> VaultModel.writeCard(entry, CardInput(app = app))
+                null -> continue
+            }
+            node.entries[index] = written
+            mapped += 1
+        }
+
+        val rebuilt = rebuild(root)
+        val meta = target.content.meta
+        val icons = LinkedHashMap(meta.customIcons)
+        for ((id, icon) in source.content.meta.customIcons) icons.putIfAbsent(id, icon)
+        val data = LinkedHashMap(meta.customData)
+        for ((key, value) in source.content.meta.customData) {
+            if (!key.startsWith(FSB_PREFIX) && key !in data) data[key] = value
+        }
+        val have = target.binaries
+        val pool = source.binaries
+        val missing = LinkedHashMap<ByteString, BinaryData>()
+        for (hash in referenced(rebuilt)) {
+            if (hash !in have) pool[hash]?.let { missing[hash] = it }
+        }
+        val merged = target.modifyContent { copy(group = rebuilt, meta = meta.copy(customIcons = icons, customData = data)) }
+            .let { db -> if (missing.isEmpty()) db else db.modifyBinaries { it + missing } }
+        return merged to ImportStats(added, updated, unchanged, moved, inRecycleBin, skipped, groupsAdded, total, mapped)
+    }
+
+    /**
+     * FSB's mergeEntry: of two copies of one entry, the newer (by modification time, whole seconds) becomes the
+     * entry and the older goes into its history unless a copy with its time is already there; then the history is
+     * trimmed to max (-1 keeps it all). The second value is true when the file's copy won.
+     */
+    private fun mergeEntry(held: Entry, incoming: Entry, max: Int): Pair<Entry, Boolean> {
+        val local = modTime(held)
+        val remote = modTime(incoming)
+        val (result, newer) = if (remote > local) {
+            val history = mergeHistories(held.history + held.copy(history = emptyList()), incoming.history)
+            incoming.copy(uuid = held.uuid, history = history) to true
+        } else {
+            val remoteHistory = if (remote < local) incoming.history + incoming.copy(history = emptyList()) else incoming.history
+            held.copy(history = mergeHistories(held.history, remoteHistory)) to false
+        }
+        val trimmed = if (max >= 0 && result.history.size > max) result.copy(history = result.history.takeLast(max)) else result
+        return trimmed to newer
+    }
+
+    /**
+     * FSB's mergeHistories: every local copy, then each incoming copy the local ones do not already hold, oldest
+     * first. A copy with no time is told apart by its fields and tags, compared only while the merge runs.
+     */
+    private fun mergeHistories(local: List<Entry>, incoming: List<Entry>): List<Entry> {
+        val seen = HashSet<Any>()
+        local.forEach { seen += keyOf(it) }
+        val merged = ArrayList(local)
+        for (old in incoming) {
+            if (!seen.add(keyOf(old))) continue
+            merged += old.copy(history = emptyList())
+        }
+        return merged.sortedBy { modTime(it) }
+    }
+
+    private fun keyOf(entry: Entry): Any {
+        val time = modTime(entry)
+        if (time != 0L) return time
+        return entry.fields.entries.map { it.key to it.value.content }.sortedBy { it.first } to entry.tags.sorted()
+    }
+
+    private fun countEntries(group: Group): Int {
+        var count = 0
+        val stack = ArrayDeque(listOf(group))
+        while (stack.isNotEmpty()) {
+            val next = stack.removeLast()
+            count += next.entries.size
+            stack.addAll(next.groups)
+        }
+        return count
+    }
+
+    /** The target as a mutable tree, every group and entry indexed by UUID. */
+    private fun mirror(top: Group, groups: HashMap<UUID, Node>, entryAt: HashMap<UUID, Node>): Node {
+        val root = Node(bare(top), null)
+        val stack = ArrayDeque<Pair<Group, Node>>()
+        stack.addLast(top to root)
+        groups[top.uuid] = root
+        while (stack.isNotEmpty()) {
+            val (group, node) = stack.removeLast()
+            node.entries += group.entries
+            for (entry in group.entries) entryAt[entry.uuid] = node
+            for (child in group.groups) {
+                val made = Node(bare(child), node)
+                node.children += made
+                groups[child.uuid] = made
+                stack.addLast(child to made)
+            }
+        }
+        return root
+    }
+
+    /** The tree as kotpass groups again, children before parents, without recursion. */
+    private fun rebuild(root: Node): Group {
+        val order = ArrayList<Node>()
+        val stack = ArrayDeque(listOf(root))
+        while (stack.isNotEmpty()) {
+            val node = stack.removeLast()
+            order += node
+            stack.addAll(node.children)
+        }
+        val built = HashMap<Node, Group>()
+        for (node in order.asReversed()) {
+            built[node] = node.group.copy(groups = node.children.map { built.getValue(it) }, entries = node.entries.toList())
+        }
+        return built.getValue(root)
+    }
+
+    /** Every attachment hash an entry, or a copy in its history, refers to. */
+    private fun referenced(root: Group): Set<ByteString> {
+        val hashes = LinkedHashSet<ByteString>()
+        val stack = ArrayDeque(listOf(root))
+        while (stack.isNotEmpty()) {
+            val group = stack.removeLast()
+            for (entry in group.entries) {
+                entry.binaries.forEach { hashes += it.hash }
+                entry.history.forEach { old -> old.binaries.forEach { hashes += it.hash } }
+            }
+            stack.addAll(group.groups)
+        }
+        return hashes
+    }
+
+    /**
+     * denied with the file's root id renamed to merged's root, when the file's root is not the vault's and no other
+     * group of merged carries that id: the rename deniedAfter makes, done again with the root the import wrote, for
+     * a vault with no file yet whose root did not exist at preview time.
+     */
+    fun rootRenamed(denied: Set<String>, source: KeePassDatabase, merged: KeePassDatabase): Set<String> {
+        val fileRoot = VaultModel.hexId(source.content.group.uuid)
+        val ownRoot = VaultModel.hexId(merged.content.group.uuid)
+        if (fileRoot == ownRoot || fileRoot !in denied) return denied
+        if (VaultIndex.groupsOf(merged).any { it.parentId != null && it.id == fileRoot }) return denied
+        return denied - fileRoot + ownRoot
+    }
+}

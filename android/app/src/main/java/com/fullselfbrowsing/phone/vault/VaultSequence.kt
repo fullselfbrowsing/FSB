@@ -26,13 +26,24 @@ internal interface VaultPorts {
     fun readIndex(): VaultIndex
     fun commitIndex(index: VaultIndex): Boolean
     fun removeLegacy(ids: List<String>): Boolean
+    /** The groups agents may not use, as stored now. */
+    fun readDenied(): Set<String>
+    /**
+     * Stores denied as the groups agents may not use, and switches unless it is null, in one commit. False when
+     * nothing was stored, more than VaultStore.MAX_DENIED groups included.
+     */
+    fun commitChoices(denied: Set<String>, switches: VaultSwitches?): Boolean
 }
 
-/** An operation's answer: value, the database to save when it changed, and legacy entries now safe to delete. */
+/**
+ * An operation's answer: value, the database to save when it changed, legacy entries now safe to delete, and an
+ * import's group choices and switches, stored by the same run (see VaultSequence.run).
+ */
 internal data class OpResult<T>(
     val value: T,
     val changed: KeePassDatabase? = null,
     val legacyIds: List<String> = emptyList(),
+    val choices: ImportChoices? = null,
 )
 
 /** Why a run stopped. None of these is a bridge code. */
@@ -121,17 +132,35 @@ internal object VaultSequence {
                 return Outcome.Failed(VaultFailure.OpError)
             }
 
+            // An import's group choices, as FSB's importVault keeps them: the groups it turns off are off before the
+            // file changes, so no failure or process death past here leaves one open to agents. The exact choice
+            // follows the file, before the index lists what it brought. A file that is not written puts the earlier
+            // set back, so the choices are not kept; a set that cannot be put back stays the stricter one.
+            val choices = answer.choices
+            val before = if (choices == null) null else try {
+                ports.readDenied()
+            } catch (_: Exception) {
+                return Outcome.Failed(VaultFailure.OpError)
+            }
+            if (choices != null && !keep(ports, checkNotNull(before) + choices.denied, null)) {
+                return Outcome.Failed(VaultFailure.OpError)
+            }
+
             var indexed = true
             val changed = answer.changed
+            if (changed == null && choices != null) keep(ports, choices.denied, choices.turnOn)
             if (changed != null) {
                 val written = try {
                     ports.writeFile(changed, unlocked, copies)
                 } catch (_: Exception) {
+                    before?.let { keep(ports, it, null) }
                     return Outcome.Failed(VaultFailure.OpError)
                 } catch (_: OutOfMemoryError) {
                     // The save, or its reopen, ran out of heap; the old file stays.
+                    before?.let { keep(ports, it, null) }
                     return Outcome.Failed(VaultFailure.OpError)
                 }
+                if (choices != null) keep(ports, choices.denied, choices.turnOn)
                 // The file is the truth, and it now holds the change: the operation happened. An index that did
                 // not commit is stale, and the next run rebuilds it from the file's digest. Saying nothing was
                 // saved would only invite the owner to add the same entry twice.
@@ -165,5 +194,12 @@ internal object VaultSequence {
             key?.fill(0)
             copies.close()
         }
+    }
+
+    /** ports.commitChoices, false for a throw as for a refusal. */
+    private fun keep(ports: VaultPorts, denied: Set<String>, switches: VaultSwitches?): Boolean = try {
+        ports.commitChoices(denied, switches)
+    } catch (_: Exception) {
+        false
     }
 }
