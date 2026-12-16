@@ -462,7 +462,8 @@ internal object VaultEntryRules {
      * saveLoginModal. A new login needs an app, then a password or a username (FSB's enterSomething). The
      * username is trimmed and the password is not. A new login sends its password, title and notes only when
      * given, its title falling back to label (the app's name); an edit sends the title, username and notes only
-     * when they changed, so "" clears one, and a blank password keeps the saved one.
+     * when they changed, so "" clears one, a cleared title taking label as a new login's does, and a blank
+     * password keeps the saved one. On an edit, label is the picked app's name, or the first kept app's.
      */
     fun loginForm(
         app: String,
@@ -487,7 +488,13 @@ internal object VaultEntryRules {
             )
         } else {
             LoginInput(
-                title = title.takeIf { it != draft.title },
+                // A cleared title falls back to the app's name, as a new login's does, not to the package name the
+                // writer would store. With no name to hand, "" leaves that to the writer.
+                title = title.takeIf { it != draft.title }?.let { changed ->
+                    changed.ifBlank {
+                        label?.filterNot(Char::isISOControl)?.trim()?.take(VaultModel.MAX_TITLE_LENGTH)?.ifBlank { null } ?: changed
+                    }
+                },
                 username = user.takeIf { it != draft.username },
                 password = password.ifEmpty { null },
                 notes = notes.takeIf { it != draft.notes },

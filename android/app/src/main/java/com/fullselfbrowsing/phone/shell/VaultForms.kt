@@ -83,6 +83,7 @@ internal fun LoginForm(
     var notes by remember { mutableStateOf(draft?.notes.orEmpty()) }
     var groupId by remember { mutableStateOf(draft?.groupId ?: defaultGroup(groups)) }
     var problem by remember { mutableStateOf("") }
+    val keptLabels = appLabels(draft?.apps.orEmpty())
     DisposableEffect(Unit) {
         onDispose {
             app = ""
@@ -112,7 +113,9 @@ internal fun LoginForm(
         PlainField(notes, VaultCopy.NOTES_FIELD, !busy, singleLine = false) { notes = it }
         FormEnd(problem.ifEmpty { error }, VaultCopy.SAVE, saveEnabled = !busy && access != null, cancelEnabled = !busy,
             onCancel = onCancel) {
-            when (val check = VaultEntryRules.loginForm(app, title, username, password, notes, appLabel.ifEmpty { null }, draft)) {
+            // A cleared title on edit takes an app's name: the picked app's, or the first one the entry keeps.
+            val label = appLabel.ifEmpty { null } ?: draft?.apps?.firstNotNullOfOrNull { keptLabels[it] }
+            when (val check = VaultEntryRules.loginForm(app, title, username, password, notes, label, draft)) {
                 is FormCheck.Refused -> problem = check.message
                 is FormCheck.Ok -> {
                     problem = ""

@@ -118,6 +118,25 @@ class VaultEntryRulesTest {
         assertEquals(VaultCopy.NOT_SAVED, refused(card(city = "c".repeat(201))))
     }
 
+    @Test fun aTitleClearedOnEditTakesTheAppsNameAsANewLoginsDoes() {
+        val cleared = ok(login(app = "", title = "", username = "ada", password = "", notes = "first", label = "Mail",
+            draft = loginDraft()))
+        assertEquals("Mail", cleared.title)
+        // A label with a control character in it is cleaned, not refused.
+        assertEquals("Mail", ok(login(app = "", title = "", username = "ada", password = "", notes = "first",
+            label = " Ma\u0007il ", draft = loginDraft())).title)
+        // No name to hand: "" lets the writer fall back, as before.
+        assertEquals("", ok(login(app = "", title = "", username = "ada", password = "", notes = "first", draft = loginDraft())).title)
+        // A title left as it was is not sent, label or not.
+        assertEquals(null, ok(login(app = "", title = "Mail", username = "ada", password = "", notes = "first", label = "Other",
+            draft = loginDraft())).title)
+        // The form passes the picked app's name, or the first kept app's.
+        val forms = java.io.File(System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set"),
+            "android/app/src/main/java/com/fullselfbrowsing/phone/shell/VaultForms.kt").readText()
+        assertTrue(forms.contains("val label = appLabel.ifEmpty { null } ?: draft?.apps?.firstNotNullOfOrNull { keptLabels[it] }"))
+        assertTrue(forms.contains("VaultEntryRules.loginForm(app, title, username, password, notes, label, draft)"))
+    }
+
     @Test fun anEditChecksThePhonesCapsOnlyOnTheFieldsItChanges() {
         // An imported login whose title is longer than the phone's cap and whose username holds a tab.
         val long = "t".repeat(300)
