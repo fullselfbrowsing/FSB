@@ -275,7 +275,14 @@ class SettingsCopyTest {
             "SettingsActions.resetUsage(context)")) {
             assertEquals(call, 1, Regex(Regex.escape(call)).findAll(tab).count())
             assertTrue(call, tab.contains("withContext(Dispatchers.IO) { $call }"))
+            // Review B-IN-01: the action and its toast are not cancelled when the tab leaves the screen.
+            val at = tab.indexOf(call)
+            val held = blocks(tab, "withContext(NonCancellable) {").singleOrNull { at in it }
+            assertTrue("$call runs inside withContext(NonCancellable)", held != null)
+            assertTrue(call, tab.substring(held!!.first, held.last + 1).contains("toast("))
         }
+        assertEquals(3, Regex(Regex.escape("withContext(NonCancellable) {")).findAll(tab).count())
+        assertTrue(tab.contains("Toast.makeText(context.applicationContext, text, Toast.LENGTH_SHORT)"))
         // The Notifications switch asks through the activity's open-ask path, otherwise opens the system page.
         assertTrue(tab.contains("NotificationAsk.askFromSettings("))
         assertTrue(tab.contains("askForNotificationsFromSettings()"))

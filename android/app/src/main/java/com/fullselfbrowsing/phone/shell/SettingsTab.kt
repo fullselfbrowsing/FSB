@@ -55,6 +55,7 @@ import com.fullselfbrowsing.phone.bridge.TokenStore
 import com.fullselfbrowsing.phone.indicator.AgentNotifier
 import com.fullselfbrowsing.phone.record.UsageMeter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
@@ -131,7 +132,8 @@ private fun storedPriceAs(prefs: SharedPreferences): String? =
 internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, now: Long, change: (SettingsDraft) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    // The application's context, so an outcome shown after the tab or the activity has gone still shows.
+    fun toast(text: String) = Toast.makeText(context.applicationContext, text, Toast.LENGTH_SHORT).show()
     fun setPhone(update: PhoneSettings) = change(draft.copy(phone = update))
     fun setLook(update: PhoneAppearance) = change(draft.copy(look = update))
     // The dial and the device id, read again on every pairing and every Unpair. Nothing else of the binding is read.
@@ -190,16 +192,21 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
                 SettingsCopy::storageLabel) { setPhone(draft.phone.copy(storageMb = it)) }
             DangerAction(SettingsCopy.DELETE_ALL, SettingsCopy.DELETE_ALL_TITLE, SettingsCopy.DELETE_ALL_BODY,
                 SettingsCopy.DELETE_ALL_CONFIRM) {
+                // Not cancelled when the tab leaves the screen, so the outcome is always shown (review B-IN-01).
                 scope.launch {
-                    val removed = withContext(Dispatchers.IO) { SettingsActions.deleteAllRecordings(context) }
-                    toast(SettingsCopy.deletedRecordings(removed))
+                    withContext(NonCancellable) {
+                        val removed = withContext(Dispatchers.IO) { SettingsActions.deleteAllRecordings(context) }
+                        toast(SettingsCopy.deletedRecordings(removed))
+                    }
                 }
             }
             DangerAction(SettingsCopy.CLEAR_MEMORY, SettingsCopy.CLEAR_MEMORY_TITLE, SettingsCopy.CLEAR_MEMORY_BODY,
                 SettingsCopy.CLEAR_MEMORY_CONFIRM) {
                 scope.launch {
-                    withContext(Dispatchers.IO) { SettingsActions.clearAppMemory(context) }
-                    toast(SettingsCopy.MEMORY_CLEARED)
+                    withContext(NonCancellable) {
+                        withContext(Dispatchers.IO) { SettingsActions.clearAppMemory(context) }
+                        toast(SettingsCopy.MEMORY_CLEARED)
+                    }
                 }
             }
         }
@@ -219,8 +226,10 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
             DangerAction(SettingsCopy.RESET_USAGE, SettingsCopy.RESET_TITLE, SettingsCopy.RESET_BODY,
                 SettingsCopy.RESET_CONFIRM) {
                 scope.launch {
-                    withContext(Dispatchers.IO) { SettingsActions.resetUsage(context) }
-                    toast(SettingsCopy.USAGE_RESET)
+                    withContext(NonCancellable) {
+                        withContext(Dispatchers.IO) { SettingsActions.resetUsage(context) }
+                        toast(SettingsCopy.USAGE_RESET)
+                    }
                 }
             }
             NotificationsRow(notificationShows)
