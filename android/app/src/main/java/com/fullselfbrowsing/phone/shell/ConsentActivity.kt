@@ -1,8 +1,11 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.content.Intent
+import android.content.res.Resources
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -17,9 +20,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
+import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.bridge.PairingPayload
 import com.fullselfbrowsing.phone.bridge.ParsedQr
 import com.fullselfbrowsing.phone.bridge.PendingPair
@@ -53,10 +58,39 @@ class ConsentActivity : ComponentActivity() {
         blankRecentsPreview()
         HandsetState.restore(this)
         enableEdgeToEdge()
+        // Android 12+: the blank system splash (Theme.Fsb.Launch) goes the moment the first frame draws, so the brand
+        // fold's fade in is seen whole.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setOnExitAnimationListener { it.remove() }
+        val splash = BrandFold.playsSplash(intent?.action, intent?.categories, savedInstanceState != null,
+            getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true)
         setContent {
             FsbProductTheme {
-                Shell()
+                LaunchTheme()
+                // Not `showing`: ConsentActivity.showing is what PhoneAccessibilityService reads.
+                var splashing by remember { mutableStateOf(splash) }
+                val bound by HandsetState.bound.collectAsState()
+                Box(Modifier.fillMaxSize()) {
+                    Box(if (splashing) Modifier.clearAndSetSemantics { } else Modifier) { Shell() }
+                    if (splashing) BrandFoldSplash(bound) { splashing = false }
+                }
             }
+        }
+    }
+
+    /**
+     * Android 12+ draws the next launch's system splash from the theme set here, so it matches the in-app appearance
+     * when that overrides the system's: Light, Dark, or the manifest's day-night theme for System.
+     */
+    @Composable
+    private fun LaunchTheme() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val theme = appearance().theme
+        LaunchedEffect(theme) {
+            splashScreen.setSplashScreenTheme(when (theme) {
+                "Light" -> R.style.Theme_Fsb_Launch_Light
+                "Dark" -> R.style.Theme_Fsb_Launch_Dark
+                else -> Resources.ID_NULL
+            })
         }
     }
 

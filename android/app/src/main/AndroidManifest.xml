@@ -31,7 +31,8 @@
 
         <activity
             android:name="com.fullselfbrowsing.phone.shell.ConsentActivity"
-            android:exported="true">
+            android:exported="true"
+            android:theme="@style/Theme.Fsb.Launch">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

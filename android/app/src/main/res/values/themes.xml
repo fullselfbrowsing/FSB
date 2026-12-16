@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launcher activity's window before its first frame: the product background, in the system's day or night.
+         The app's own screens are Compose and draw their colours from FsbTokens. -->
+    <style name="Base.Theme.Fsb.Launch" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/fsb_launch_background</item>
+        <item name="android:windowLightStatusBar">@bool/fsb_launch_light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/fsb_launch_light_bars</item>
+    </style>
+
+    <!-- Fixed for the in-app appearance, when it overrides the system's (ConsentActivity.LaunchTheme). -->
+    <style name="Base.Theme.Fsb.Launch.Light">
+        <item name="android:windowBackground">@color/fsb_launch_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
+    <style name="Base.Theme.Fsb.Launch.Dark">
+        <item name="android:windowBackground">@color/fsb_launch_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <style name="Theme.Fsb.Launch" parent="Base.Theme.Fsb.Launch" />
+    <style name="Theme.Fsb.Launch.Light" parent="Base.Theme.Fsb.Launch.Light" />
+    <style name="Theme.Fsb.Launch.Dark" parent="Base.Theme.Fsb.Launch.Dark" />
+</resources>
