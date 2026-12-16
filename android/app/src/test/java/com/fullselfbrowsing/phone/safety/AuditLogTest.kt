@@ -133,6 +133,21 @@ class AuditLogTest {
     }
 
     @Test
+    fun aPromptNoOneAnsweredExportsAsTimeoutOrCancelledNotDeclined() {
+        // Review IN-04: a timeout or a dropped socket is not the owner's no, and the export says which it was.
+        val log = log()
+        log.record("com.example.mail", "click", "send", ConfirmationGate.TIMEOUT, "confirmation_denied")
+        now += 1
+        log.record("com.example.mail", "click", "send", ConfirmationGate.CANCELLED, "confirmation_denied")
+        now += 1
+        log.record("com.example.mail", "click", "send", "shrugged", "confirmation_denied")
+        val entries = JSONObject(log.exportJson(now)).getJSONArray("entries")
+        val words = (0 until entries.length()).map { entries.getJSONObject(it).getString("consent") }
+        assertEquals(listOf("timeout", "cancelled", "other"), words)
+        assertEquals(words, AuditLog(tmp.root, direct) { now }.entries().map { it.consent })
+    }
+
+    @Test
     fun theSameRowWithinTenSecondsIsDroppedWhateverCameBetween() {
         val log = log()
         log.record("com.example.a", "click", "ordinary", "off", AppAccess.APP_OFF)

@@ -252,7 +252,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 refreshNotification()
                 approvedAction = null
                 supervisor.gate.clearApproval()
-                if (supervisor.gate.promptId != null) supervisor.gate.resolve(false)
+                // The socket closed the prompt, not the owner: its audit row says cancelled (review IN-04).
+                if (supervisor.gate.promptId != null) supervisor.gate.cancel()
                 vault.disconnect()
                 capabilities.disconnect()
                 // A dropped socket usually comes back, and the session goes on when it does. A stop or an
@@ -404,8 +405,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             val id = EnvelopeCodec.field(pending.raw, "id") ?: return@resolved
             if (!approved) {
                 // Declined, or not answered before the sheet closed: the held call is over, not still waiting.
+                // The row says which: declined, timeout or cancelled (review IN-04).
                 bridge.sendResult(id, HandleResult(false, "confirmation_denied"), pending.generation)
-                auditHeld(pending, "declined", "confirmation_denied")
+                auditHeld(pending, supervisor.gate.closedAs, "confirmation_denied")
                 return@resolved
             }
             approvedAction = pending
@@ -421,7 +423,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                         val result = if (ready) dispatchAction(pending.raw, pending.generation)
                             else HandleResult(false, "confirmation_target_changed")
                         bridge.sendResult(id, result, pending.generation)
-                        auditHeld(pending, "approved", result.errorCode ?: "ok")
+                        auditHeld(pending, ConfirmationGate.APPROVED, result.errorCode ?: "ok")
                     } finally {
                         bridge.withSession(pending.generation) {
                             supervisor.gate.clearApproval()
@@ -781,9 +783,11 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     /**
      * The audit row of a held agent action the owner answered. Capability and vault calls write their own. Only the
-     * package, the tool, the effect kind, the answer and the outcome: never a ref, a label or typed text.
+     * package, the tool, the effect kind, the answer and the outcome: never a ref, a label or typed text. An access
+     * refusal was written where it was noted, so it is not written twice (review IN-04).
      */
     private fun auditHeld(pending: PendingAction, consent: String, outcome: String) {
+        if (outcome in AppAccess.ACCESS_CODES) return
         AuditLog.current?.record(
             pending.targetPackage.orEmpty(),
             EnvelopeCodec.field(pending.raw, "tool") ?: "other",

@@ -106,7 +106,10 @@ class AuditLog(
     @Synchronized
     fun recent(limit: Int): List<Entry> = loaded().asReversed().take(limit.coerceAtLeast(0))
 
-    /** FSB's export envelope: `{"exportedAt": now, "entries": [...]}`, oldest first. */
+    /**
+     * FSB's export envelope: `{"exportedAt": now, "entries": [...]}`, oldest first. Each row's consent is one of
+     * [CONSENTS], so a held action no one answered exports as "timeout" or "cancelled", never as "declined".
+     */
     @Synchronized
     fun exportJson(now: Long): String =
         JSONObject().put("exportedAt", now).put("entries", encode(loaded())).toString(2)
@@ -181,7 +184,14 @@ class AuditLog(
         const val MAX_ENTRIES = 200
         const val MAX_BYTES = 262_144
         const val REPEAT_MS = 10_000L
-        val CONSENTS = setOf("auto", "ask", "off", "blocked", "approved", "declined", "granted", "denied")
+        /**
+         * The consent words a row may carry. "approved" and "declined" are the owner's answer to a held action;
+         * "timeout" is a prompt no one answered in time and "cancelled" one the phone closed, as on a dropped socket,
+         * so neither reads as the owner's no (review IN-04). "granted" and "denied" answer an Ask request.
+         */
+        val CONSENTS = setOf(
+            "auto", "ask", "off", "blocked", "approved", "declined", "timeout", "cancelled", "granted", "denied",
+        )
 
         /** The six keys of a row, in the file and in the export. */
         internal val KEYS = listOf("time", "package", "tool", "effect", "consent", "outcome")

@@ -21,6 +21,14 @@ class ConfirmationGate(
     private var openedAt: Long = 0L
     var onResolved: ((Boolean) -> Unit)? = null
 
+    /**
+     * How the last prompt closed, for its audit row (review IN-04): [APPROVED], [DECLINED] when the owner said no,
+     * [TIMEOUT] when no one answered in time, or [CANCELLED] when the phone closed it, as a dropped socket does. Set
+     * before [onResolved] runs, so that callback reads the word of the prompt it answers.
+     */
+    @Volatile var closedAs: String = DECLINED
+        private set
+
     val isPending: Boolean
         get() = pendingTool != null && now() - openedAt < TIMEOUT_MS
 
@@ -31,6 +39,7 @@ class ConfirmationGate(
         approvedTool = null
         approvedPackage = null
         approvedRef = null
+        closedAs = TIMEOUT
         onResolved?.invoke(false)
         return false
     }
@@ -48,11 +57,26 @@ class ConfirmationGate(
         promptId = java.util.UUID.randomUUID().toString()
     }
 
-    fun resolve(confirm: Boolean) {
+    /** The owner's answer. One that comes after [TIMEOUT_MS] closes the prompt as [TIMEOUT] and approves nothing. */
+    fun resolve(confirm: Boolean) = close(confirm, null)
+
+    /** Closes the prompt unanswered because no one answered before a caller's own deadline. */
+    fun timeOut() = close(false, TIMEOUT)
+
+    /** Closes the prompt unanswered because the phone ended it, as on a dropped socket: not the owner's no. */
+    fun cancel() = close(false, CANCELLED)
+
+    private fun close(confirm: Boolean, reason: String?) {
         val tool = pendingTool
         val pkg = pendingPackage
         val ref = pendingRef
         val open = tool != null && now() - openedAt < TIMEOUT_MS
+        closedAs = reason ?: when {
+            tool == null -> CANCELLED
+            !open -> TIMEOUT
+            confirm -> APPROVED
+            else -> DECLINED
+        }
         clearPending()
         if (confirm && open) {
             approvedTool = tool
@@ -109,6 +133,10 @@ class ConfirmationGate(
 
     companion object {
         const val TIMEOUT_MS = 60_000L
+        const val APPROVED = "approved"
+        const val DECLINED = "declined"
+        const val TIMEOUT = "timeout"
+        const val CANCELLED = "cancelled"
         val process = ConfirmationGate()
     }
 }

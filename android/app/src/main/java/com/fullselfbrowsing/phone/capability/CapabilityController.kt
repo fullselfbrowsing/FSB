@@ -8,6 +8,7 @@ import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.bridge.HandleResult
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AuditLog
+import com.fullselfbrowsing.phone.safety.ConfirmationGate
 import com.fullselfbrowsing.phone.safety.Effect
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.shell.ConfirmationActivity
@@ -135,11 +136,11 @@ internal class CapabilityController(
         }
         pending = approval
         if (runCatching(showGate).isFailure) {
-            gate.resolve(false)
+            gate.cancel()
             return
         }
         main.postDelayed({
-            if (pending === approval && gate.pendingTool == TOOL) gate.resolve(false)
+            if (pending === approval && gate.pendingTool == TOOL) gate.timeOut()
         }, APPROVAL_MS)
     }
 
@@ -147,7 +148,10 @@ internal class CapabilityController(
         val approval = pending ?: return false
         if (!approved || !gate.matches(TOOL, approval.definition.service, approval.ref)) {
             gate.clearApproval()
-            complete(approval.request, failure("confirmation_denied"), approval.audited("declined"))
+            // A timeout or a closed prompt is not the owner's no (review IN-04). An approval that does not match
+            // this call stays declined.
+            val consent = if (approved) ConfirmationGate.DECLINED else gate.closedAs
+            complete(approval.request, failure("confirmation_denied"), approval.audited(consent))
         } else {
             resumeAfterDismissal(approval)
         }
@@ -220,7 +224,7 @@ internal class CapabilityController(
         main.post {
             val approval = pending?.takeIf { it.request.generation == generation } ?: return@post
             if (gate.pendingTool == TOOL) {
-                gate.resolve(false)
+                gate.cancel()
             } else {
                 gate.clearApproval()
                 complete(approval.request, failure("device_disconnected"), approval.audited("approved"))

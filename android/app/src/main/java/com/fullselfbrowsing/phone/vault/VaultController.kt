@@ -16,6 +16,7 @@ import com.fullselfbrowsing.phone.project.VaultField
 import com.fullselfbrowsing.phone.project.WindowFilter
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AuditLog
+import com.fullselfbrowsing.phone.safety.ConfirmationGate
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.shell.VaultActivity
 import org.json.JSONObject
@@ -125,6 +126,9 @@ internal class VaultController(
             fill.approved = true
             showBiometrics(fill)
         } else {
+            // A timeout or a closed prompt is not the owner's no (review IN-04). An approval the fill can no longer
+            // use stays declined.
+            fill.answer = if (approved) ConfirmationGate.DECLINED else gate.closedAs
             finish(fill, "vault_approval_denied")
         }
         return true
@@ -293,7 +297,7 @@ internal class VaultController(
         }
         if (error !in AppAccess.ACCESS_CODES) audit(fill, error)
         fill.cancel.cancel()
-        if (fill.waitingForApproval) gate.resolve(false)
+        if (fill.waitingForApproval) gate.cancel()
         if (service.bridge.connectionGeneration == fill.generation && !service.bridge.dropped) {
             val result = if (error == null) {
                 HandleResult(true, null, mapOf("filled" to true))
@@ -310,7 +314,14 @@ internal class VaultController(
      */
     private fun audit(fill: Fill, error: String?) {
         val login = fill.entry.kind == VaultKind.Login
-        val consent = if (error == "vault_approval_denied") "declined" else if (fill.approved) "approved" else "auto"
+        val consent = when {
+            // The fill ended while its approval was still open: no one declined it (review IN-04).
+            fill.waitingForApproval ->
+                if (error == "vault_timed_out") ConfirmationGate.TIMEOUT else ConfirmationGate.CANCELLED
+            error == "vault_approval_denied" -> fill.answer ?: ConfirmationGate.DECLINED
+            fill.approved -> ConfirmationGate.APPROVED
+            else -> "auto"
+        }
         AuditLog.current?.record(
             fill.target.app,
             if (login) "fill_credential" else "use_payment_method",
@@ -342,6 +353,8 @@ internal class VaultController(
         val cancel: CancellationSignal = CancellationSignal(),
         var waitingForApproval: Boolean = false,
         var approved: Boolean = false,
+        /** How the card's approval closed when it did not approve, for the audit row. */
+        var answer: String? = null,
         var startedBiometrics: Boolean = false,
         var finishedBiometrics: Boolean = false,
     )
