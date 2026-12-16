@@ -650,7 +650,7 @@ vendor/fsb/mcp/test/phone-interruption.test.ts
 | A8 | `TYPE_TOUCH_INTERACTION_START` does not fire without touch exploration | 5 | Pause-on-touch fires on top of the layer. Mitigated by excluding it in Active |
 | A9 | Views with alpha 0 still receive touches, so the quiet layer stays protective | 5 | A touch gap during grabs |
 
-## Open Questions
+## Open Questions (RESOLVED: see CONTEXT.md "Decisions after research", open questions 1 to 3)
 
 1. **Should an interrupted session also trip the pause latch?** Recommend no. Resume agent clears both, and only one control is shown.
 2. **After a Kill with a live session, should the restart path still lock a phone the owner is now holding unlocked?** D-03 says lock first. Recommend following it, and clearing `owed` without Interrupted when no pairing remains.
