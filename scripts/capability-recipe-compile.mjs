@@ -749,6 +749,36 @@ export async function compileHtmlReadCandidate(slug, handler) {
   }
 }
 
+export async function compileDocumentReadCandidate(slug, handler, { samples } = {}) {
+  try {
+    const { documentRead: contract, origin } = handler;
+    if (!contract || handler.sideEffectClass !== 'read' || handler.executionAvailable === false) {
+      reject('unsupported-reviewed-document-contract');
+    }
+    const recipe = {
+      schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET', authStrategy: 'same-origin-cookie',
+      params: structuredClone(handler.params), request: { header: { Accept: contract.accept } },
+      responseDecoder: 'reviewed-document'
+    };
+    for (const args of samples ?? sampleReadArguments(recipe.params)) {
+      const captured = await probeRequest(handler, args, origin);
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      if (!bound.success || !captured || captured.url !== bound.spec.url || captured.origin !== origin
+          || captured.method !== 'GET' || captured.authStrategy !== recipe.authStrategy
+          || captured.body != null || captured.extract != null || captured.followRedirects
+          || captured.csrfSource || captured._authNeed || captured.authSource
+          || captured.credentials && captured.credentials !== 'include'
+          || Object.keys(captured.query || {}).length
+          || !isDeepStrictEqual(captured.headers, bound.spec.headers)) {
+        reject('reviewed-document-request-parity');
+      }
+    }
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
+}
+
 export async function compilePageReadCandidate(slug, handler) {
   try {
     if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false) reject('operation-is-not-a-read');
@@ -824,7 +854,8 @@ export async function compileCatalogReads(slugs = []) {
   const results = [];
   for (const slug of slugs.length ? slugs : Array.from(entries.keys()).sort()) {
     const handler = entries.get(slug);
-    const result = handler ? await compileReadCandidate(slug, handler)
+    const compile = handler?.documentRead ? compileDocumentReadCandidate : compileReadCandidate;
+    const result = handler ? await compile(slug, handler)
       : { slug, status: 'unsupported', reason: 'unknown-read-operation' };
     if (result.reason === 'handler-unavailable') result.unavailableReason = await readUnavailableReason(handler);
     results.push(result);

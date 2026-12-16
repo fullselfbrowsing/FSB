@@ -401,6 +401,55 @@
     return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, spec, recipe) };
   }
 
+  function reviewedDocumentHandler(id) {
+    var app = typeof id === 'string' ? id.split('.')[0] : '';
+    var handlers = app === 'booking' ? global.FsbHandlerBooking
+      : app === 'expedia' ? global.FsbHandlerExpedia
+        : app === 'gmaps' ? global.FsbHandlerGmaps : null;
+    var handler = handlers && owns(handlers, id) && handlers[id];
+    return handler && handler.sideEffectClass === 'read' && handler.documentRead ? handler : null;
+  }
+
+  function reviewedDocumentUrl(handler, args) {
+    var contract = handler.documentRead;
+    var requestUrl = contract.bind(args);
+    if (typeof requestUrl !== 'string' || requestUrl.length > 16384) {
+      throw new Error('invalid-reviewed-document-url');
+    }
+    var url = new URL(requestUrl);
+    var keys = Array.from(url.searchParams.keys());
+    var match = contract.pathPattern ? contract.pathPattern.test(url.pathname) : url.pathname === contract.endpoint;
+    if (!match || url.origin !== handler.origin || url.username || url.password || url.hash
+        || requestUrl.slice(handler.origin.length).split('?')[0] !== url.pathname
+        || new Set(keys).size !== keys.length || keys.some(function(key) { return !contract.queryKeys.includes(key); })) {
+      throw new Error('invalid-reviewed-document-url');
+    }
+    return requestUrl;
+  }
+
+  function bindReviewedDocument(recipe, args, authMod, opts, request) {
+    var handler = reviewedDocumentHandler(recipe.id);
+    var contract = handler && handler.documentRead;
+    if (!contract || recipe.origin !== handler.origin || opts.tabOrigin !== handler.origin
+        || recipe.tenantFamily || recipe.sessionContext || recipe.dashboardRead || recipe.method !== 'GET'
+        || recipe.authStrategy !== 'same-origin-cookie' || recipe.endpoint !== contract.endpoint
+        || Object.keys(request).length !== 1 || Object.keys(request.header || {}).length !== 1
+        || request.header.Accept !== contract.accept) {
+      throw new Error('invalid-reviewed-document-contract');
+    }
+    var spec = {
+      schemaVersion: 3,
+      url: reviewedDocumentUrl(handler, args),
+      origin: handler.origin,
+      method: 'GET',
+      authStrategy: 'same-origin-cookie',
+      headers: { Accept: contract.accept },
+      body: null,
+      reviewedDocument: { id: recipe.id, args: args }
+    };
+    return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, spec, recipe) };
+  }
+
   function bindV3Request(recipe, args, authMod, opts) {
     var origin = recipe.origin;
     if (recipe.tenantFamily === 'atlassian.net') {
@@ -428,6 +477,9 @@
       var targetOrigin = origin;
       if (recipe.responseDecoder === 'pinterest-resource') {
         return bindPinterestResource(recipe, args, authMod, opts, bindings, request);
+      }
+      if (recipe.responseDecoder === 'reviewed-document') {
+        return bindReviewedDocument(recipe, args, authMod, opts, request);
       }
       if (request.pinterestResource) { throw new Error('missing-pinterest-response-decoder'); }
       if (recipe.dashboardRead) {
@@ -1153,7 +1205,9 @@
   var exportsObj = {
     interpretRecipe: interpretRecipe,
     templateEndpoint: templateEndpoint,
-    getFSBJmespath: getFSBJmespath
+    getFSBJmespath: getFSBJmespath,
+    reviewedDocumentHandler: reviewedDocumentHandler,
+    reviewedDocumentUrl: reviewedDocumentUrl
   };
 
   global.FsbCapabilityInterpreter = exportsObj;   // SW importScripts consumer reads this global

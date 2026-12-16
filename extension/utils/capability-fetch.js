@@ -136,6 +136,7 @@
       var linearWebRead = spec && spec.schemaVersion === 3 && spec.linearWebRead === true;
       var dashboardRead = spec && spec.dashboardRead;
       var pinterestRead = spec && spec.pinterestRead === true;
+      var documentRead = spec && spec.schemaVersion === 3 && spec.documentRead === true;
 
       async function readBody(response, maxBytes) {
         var text = '';
@@ -706,7 +707,7 @@
         // Defensive body read (Pitfall 5): read status + url FIRST so the
         // 200-vs-302 signal is never lost to a parse throw on an HTML body.
         var status = resp.status;
-        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead;
+        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead || documentRead;
         var finalUrl = pinnedResponse ? new URL(requestUrl).href : dashboardRead ? requestUrl : resp.url;
         // IN-01: in the default redirect:'manual' mode (init above) a 3xx is surfaced
         // as an opaqueredirect (resp.type === 'opaqueredirect', status 0), so the
@@ -714,7 +715,7 @@
         // numeric (status >= 300 && status < 400) range is kept as a
         // belt-and-suspenders guard so any response that still carries a live 3xx
         // status is reported as redirected too.
-        var redirected = dashboardRead || pinterestRead || storageRead ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
+        var redirected = dashboardRead || pinterestRead || storageRead || documentRead ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
         if (storageRead && !redirected && finalUrl !== storageUrl.href) {
           if (resp.body) { resp.body.cancel().catch(function () {}); }
           return { error: 'request-origin-mismatch', failureKind: 'origin' };
@@ -743,7 +744,7 @@
           ? Math.min(PARSE_LIMIT, Math.max(1024, spec.maxBytes))
           : PARSE_LIMIT;
         var payload = { text: '', exceeded: false };
-        if (!storageRead || (!redirected && resp.ok)) {
+        if ((!storageRead && !documentRead) || (!redirected && resp.ok)) {
           payload = await readBody(resp, maxBytes);
         } else if (resp.body) {
           resp.body.cancel().catch(function () {});
@@ -770,7 +771,7 @@
           return { error: rejectedResponse, failureKind: 'network' };
         }
         var truncated = bodyLimitExceeded;
-        if (!parsed && text && text.length > CAP) {
+        if (!documentRead && !parsed && text && text.length > CAP) {
           text = text.slice(0, CAP);
           truncated = true;
         }
@@ -787,7 +788,7 @@
         };
         if (bodyLimitExceeded) { result.bodyLimitExceeded = true; }
         if (resp.headers && typeof resp.headers.get === 'function') {
-          var link = dashboardRead || pinterestRead || linearWebRead || storageRead ? null : resp.headers.get('link');
+          var link = dashboardRead || pinterestRead || linearWebRead || storageRead || documentRead ? null : resp.headers.get('link');
           var retryAfter = resp.headers.get('retry-after');
           if (retryAfter && containsDashboardCarrier(retryAfter, protectedAuth)) { retryAfter = null; }
           if ((link && link.length <= 8192) || (retryAfter && retryAfter.length <= 128)) {
@@ -6265,6 +6266,25 @@
       });
     }
 
+    var reviewedDocument = spec.reviewedDocument;
+    var documentHandler = null;
+    if (reviewedDocument) {
+      var interpreter = global.FsbCapabilityInterpreter;
+      try {
+        documentHandler = interpreter && interpreter.reviewedDocumentHandler(reviewedDocument.id);
+        if (!documentHandler || documentHandler.origin !== tabOrigin || tabUrl.username || tabUrl.password
+            || spec.schemaVersion !== 3 || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie'
+            || spec.credentials !== 'include' || spec.followRedirects || spec.csrfSource || spec.authSource
+            || spec._authNeed || spec.body != null || !spec.headers || Object.keys(spec.headers).length !== 1
+            || spec.headers.Accept !== documentHandler.documentRead.accept
+            || spec.url !== interpreter.reviewedDocumentUrl(documentHandler, reviewedDocument.args)) {
+          throw new Error('invalid-reviewed-document-spec');
+        }
+      } catch (_err) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-reviewed-document-spec' });
+      }
+    }
+
     var mongoProfile = spec.schemaVersion === 3 && spec.mongodbProfile === true;
     var profileUrl = mongoProfile ? ownedContextDocument(tab, 'https://cloud.mongodb.com') : '';
     if (mongoProfile && (!profileUrl || spec.method !== 'GET' || spec.followRedirects
@@ -6318,6 +6338,13 @@
       delete fetchSpec.mongodbProfile;
     }
     if (starbucksDocument) { fetchSpec.url = tabOrigin + tabUrl.pathname; }
+    if (documentHandler) {
+      fetchSpec = {
+        schemaVersion: 3, documentRead: true,
+        url: spec.url, origin: spec.origin, method: 'GET', credentials: 'include',
+        headers: { Accept: documentHandler.documentRead.accept }
+      };
+    }
     try {
       results = await c.scripting.executeScript({
         target: { tabId: tabId },
@@ -6360,6 +6387,22 @@
     }
     if (r.error) {
       return Object.assign({ success: false, error: r.error }, r.failureKind ? { failureKind: r.failureKind } : {});
+    }
+
+    if (documentHandler) {
+      var documentRedirect = r.redirected === true || r.finalUrl !== new URL(spec.url).href;
+      if (documentRedirect || !Number.isInteger(r.status) || r.status < 200 || r.status >= 300
+          || r.truncated || r.bodyLimitExceeded) {
+        return { success: false, status: r.status, redirected: documentRedirect,
+          bodyLimitExceeded: r.truncated === true || r.bodyLimitExceeded === true };
+      }
+      try {
+        return documentHandler.documentRead.decode({
+          success: true, status: r.status, text: r.text, data: r.json
+        }, reviewedDocument.args, spec.url);
+      } catch (_err) {
+        return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-reviewed-document' });
+      }
     }
 
     if (spec.schemaVersion === 3 && spec.linearWebRead) {

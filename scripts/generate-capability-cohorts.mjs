@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import {
-  compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate
+  compileDocumentReadCandidate, compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate
 } from './capability-recipe-compile.mjs';
 
 const require = createRequire(import.meta.url);
@@ -1262,6 +1262,12 @@ export function todoistCohortCases() {
   });
 }
 
+export function reviewedDocumentCohortCases() {
+  return ['booking', 'expedia', 'gmaps'].flatMap(app => Object.entries(require('../catalog/handlers/' + app + '.js'))
+    .filter(([, handler]) => handler.documentRead)
+    .map(([slug, handler]) => ({ slug, handler })));
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1279,6 +1285,7 @@ async function main(write) {
   const orchestra = starbucksOrchestraCohortCases();
   const atlasProfile = 'mongodb.get_current_user';
   const htmlReads = [...htmlReadCohortCases(), { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] }];
+  const documentReads = reviewedDocumentCohortCases();
   const pinterestReads = pinterestReadCohortCases();
   const pageReads = pageReadCohortCases();
   const linearReads = linearReadCohortCases();
@@ -1307,6 +1314,11 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
+  for (const item of documentReads) {
+    const { slug, status, recipe, reason } = await compileDocumentReadCandidate(item.slug, item.handler);
+    if (status !== 'candidate') throw new Error(slug + ': ' + reason);
+    writeOrCheck(slug, recipe, write);
+  }
   for (const item of pageReads) {
     const { slug, status, recipe, reason } = await compilePageReadCandidate(item.slug, item.handler);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
@@ -1317,7 +1329,7 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
-  console.log('Checked ' + (requests.length + graphql.length + orchestra.length + htmlReads.length + pageReads.length + pinterestReads.length + linearReads.length) + ' reviewed read recipes.');
+  console.log('Checked ' + (requests.length + graphql.length + orchestra.length + htmlReads.length + documentReads.length + pageReads.length + pinterestReads.length + linearReads.length) + ' reviewed read recipes.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

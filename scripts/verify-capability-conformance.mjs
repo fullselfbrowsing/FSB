@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
@@ -6,6 +7,7 @@ import { readRecipeMigration } from './capability-readiness-metadata.mjs';
 import { readDescriptorOverrides, verifyDescriptorOverrides } from './lib/capability-catalog-overrides.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(import.meta.url);
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
 
 function loadJsonDirectory(path) {
@@ -58,7 +60,22 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const lucidRead = reviewedException && slug.startsWith('lucid.') && recipe.origin === 'https://lucid.app'
       && recipe.method === 'GET' && recipe.authStrategy === 'same-origin-cookie'
       && ['users.lucid.app', 'documents.lucid.app', 'userdocslist.lucid.app'].includes(lucidHost);
-    const decoderAccept = atlasProfile ? 'text/html,application/xhtml+xml'
+    const app = slug.split('.')[0];
+    const documentPath = `catalog/handlers/${app}.js`;
+    const reviewedDocument = recipe.responseDecoder === 'reviewed-document';
+    const documentHandler = reviewedDocument && reviewedException && evidence.path === documentPath
+      && ['booking', 'expedia', 'gmaps'].includes(app) && require('../' + documentPath)[slug];
+    const documentRead = documentHandler?.documentRead;
+    if (reviewedDocument && (!documentRead || documentHandler.sideEffectClass !== 'read'
+      || recipe.origin !== documentHandler.origin || recipe.endpoint !== documentRead.endpoint
+      || recipe.authStrategy !== 'same-origin-cookie' || recipe.tenantFamily || recipe.sessionContext
+      || !isDeepStrictEqual(recipe.params, documentHandler.params)
+      || !isDeepStrictEqual(recipe.request, { header: { Accept: documentRead.accept } })
+      || !isDeepStrictEqual(contract.queryKeys, documentRead.queryKeys))) {
+      failures.push(slug + ': document request differs from the reviewed binding');
+    }
+    const decoderAccept = reviewedDocument ? documentRead?.accept
+      : atlasProfile ? 'text/html,application/xhtml+xml'
       : recipe.responseDecoder === 'lucid-role' && lucidRead && slug === 'lucid.get_document_role'
         ? 'text/html,application/json,text/plain,*/*'
       : recipe.responseDecoder === 'hackernews-html' ? 'text/html'
