@@ -48,10 +48,9 @@ function check(cond, msg) {
   check(ganalyticsRows.length === 8 && ganalyticsRows.every(gate.isApprovedGapiBridgeRow),
     'all Google Analytics rows match a reviewed read-only GAPI bridge route');
 
-  const heldReport = ganalyticsRows.find(row => row.slug === 'ganalytics.run_report');
-  check(heldReport?.resolvedTier === 'T1a' && !gate.isApprovedGapiBridgeRow({
-    ...heldReport, authPattern: 'bound-page-read', resolvedTier: 'T1b', proof: 'recipe',
-    hasHandlerProof: false, hasRecipeProof: true
+  const report = ganalyticsRows.find(row => row.slug === 'ganalytics.run_report');
+  check(report?.resolvedTier === 'T1b' && !gate.isApprovedGapiBridgeRow({
+    ...report, slug: 'ganalytics.unreviewed_report'
   }), 'unreviewed Analytics report recipes cannot use the bridge approval');
 
   const supabaseRows = current.report.rows.filter(function(row) { return row && row.app === 'supabase'; });

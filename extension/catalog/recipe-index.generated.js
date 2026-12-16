@@ -5884,6 +5884,74 @@
     },
     {
       "schemaVersion": 3,
+      "id": "coinbase.list_price_alerts",
+      "origin": "https://www.coinbase.com",
+      "endpoint": "/graphql/query",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum alerts to return",
+            "default": 50
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "CB-CLIENT": "CoinbaseWeb",
+          "cb-version": "2021-01-11",
+          "X-CB-Platform": "web",
+          "X-CB-Project-Name": "consumer"
+        },
+        "graphql": {
+          "operationName": "ListPriceAlerts",
+          "query": "query ListPriceAlerts($first: Int!) {\n  viewer { priceAlerts(first: $first) { edges { node { uuid targetPrice direction asset { name symbol } } } totalCount pageInfo { hasNextPage endCursor } } }\n}",
+          "variables": {
+            "first": "{{limit}}"
+          }
+        }
+      },
+      "responseDecoder": "coinbase-graphql"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "coinbase.list_watchlists",
+      "origin": "https://www.coinbase.com",
+      "endpoint": "/graphql/query",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "CB-CLIENT": "CoinbaseWeb",
+          "cb-version": "2021-01-11",
+          "X-CB-Platform": "web",
+          "X-CB-Project-Name": "consumer"
+        },
+        "graphql": {
+          "operationName": "ListWatchlists",
+          "query": "query ListWatchlists {\n  viewer { watchlists { edges { node { uuid name description items { uuid type createdAt } } } } }\n}",
+          "variables": {}
+        }
+      },
+      "responseDecoder": "coinbase-graphql"
+    },
+    {
+      "schemaVersion": 3,
       "id": "confluence.get_page_children",
       "origin": "https://example.atlassian.net",
       "endpoint": "/wiki/api/v2/pages/{{page_id}}/children",
@@ -9203,6 +9271,134 @@
       "pageRead": {
         "namespace": "ganalytics",
         "action": "run_batch_report"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ganalytics.run_realtime_report",
+      "origin": "https://analytics.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "string",
+            "description": "GA4 property ID (numeric string)"
+          },
+          "dimensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Realtime dimension API names"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Realtime metric API names"
+          },
+          "dimension_filter": {
+            "type": "string",
+            "description": "JSON string dimension filter"
+          },
+          "metric_filter": {
+            "type": "string",
+            "description": "JSON string metric filter"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Max rows to return",
+            "minimum": 1,
+            "maximum": 10000
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id",
+          "metrics"
+        ]
+      },
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "run_realtime_report"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ganalytics.run_report",
+      "origin": "https://analytics.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "string",
+            "description": "GA4 property ID (numeric string)"
+          },
+          "dimensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Dimension API names to include"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Metric API names to include"
+          },
+          "start_date": {
+            "type": "string",
+            "description": "Start date"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date"
+          },
+          "dimension_filter": {
+            "type": "string",
+            "description": "JSON string dimension filter"
+          },
+          "metric_filter": {
+            "type": "string",
+            "description": "JSON string metric filter"
+          },
+          "order_by": {
+            "type": "string",
+            "description": "JSON string orderBys array"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Max rows to return",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "offset": {
+            "type": "integer",
+            "description": "Row offset for pagination",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id",
+          "metrics",
+          "start_date",
+          "end_date"
+        ]
+      },
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "run_report"
       }
     },
     {
@@ -134839,7 +135035,9 @@
           "ganalytics.get_current_user",
           "ganalytics.get_metadata",
           "ganalytics.list_accounts",
-          "ganalytics.run_batch_report"
+          "ganalytics.run_batch_report",
+          "ganalytics.run_realtime_report",
+          "ganalytics.run_report"
         ]
       },
       {
@@ -135016,7 +135214,9 @@
           "coinbase.get_asset_networks",
           "coinbase.get_asset_price",
           "coinbase.get_current_user",
-          "coinbase.list_portfolios"
+          "coinbase.list_portfolios",
+          "coinbase.list_price_alerts",
+          "coinbase.list_watchlists"
         ]
       },
       {

@@ -40,7 +40,8 @@ const APPROVED_GAPI_BRIDGE_APPS = new Set(['ganalytics']);
 const APPROVED_GAPI_HEAD_GLOBAL = 'FsbHandlerGanalytics';
 const ANALYTICS_PAGE_RECIPES = new Set([
   'ganalytics.check_compatibility', 'ganalytics.get_active_property', 'ganalytics.get_current_user',
-  'ganalytics.get_metadata', 'ganalytics.list_accounts', 'ganalytics.run_batch_report'
+  'ganalytics.get_metadata', 'ganalytics.list_accounts', 'ganalytics.run_batch_report',
+  'ganalytics.run_realtime_report', 'ganalytics.run_report'
 ]);
 
 function loadCatalog() {

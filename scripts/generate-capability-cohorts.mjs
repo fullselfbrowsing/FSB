@@ -1297,6 +1297,18 @@ const analyticsPageSamples = {
       { metrics: ['eventCount'], dimensions: ['country'], start_date: '7daysAgo', end_date: 'today', limit: 50 },
       { metrics: ['sessions'], start_date: '7daysAgo', end_date: 'yesterday' }
     ] }
+  ],
+  'ganalytics.run_report': [
+    { property_id: '123', metrics: ['activeUsers'], start_date: 'yesterday', end_date: 'today' },
+    { property_id: '456', metrics: ['sessions'], dimensions: ['country'], start_date: '7daysAgo', end_date: 'today',
+      dimension_filter: '{"filter":{"fieldName":"country","stringFilter":{"value":"US"}}}',
+      order_by: '[{"metric":{"metricName":"sessions"},"desc":true}]', offset: 20, limit: 20 }
+  ],
+  'ganalytics.run_realtime_report': [
+    { property_id: '123', metrics: ['activeUsers'] },
+    { property_id: '456', metrics: ['eventCount'], dimensions: ['eventName'],
+      metric_filter: '{"filter":{"fieldName":"eventCount","numericFilter":{"operation":"GREATER_THAN","value":{"int64Value":"0"}}}}',
+      limit: 20 }
   ]
 };
 
@@ -1308,7 +1320,7 @@ export function pageReadCohortCases() {
     cockroachdb: null,
     dockerhub: null,
     ganalytics: ['check_compatibility', 'get_active_property', 'get_current_user', 'get_metadata',
-      'list_accounts', 'run_batch_report'],
+      'list_accounts', 'run_batch_report', 'run_realtime_report', 'run_report'],
     gcal: null,
     gcloud: null,
     glama: null,

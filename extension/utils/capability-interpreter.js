@@ -1566,7 +1566,7 @@
       }
       if (pageRead.namespace === 'ganalytics' && (recipe.origin !== 'https://analytics.google.com'
           || !['check_compatibility', 'get_active_property', 'get_current_user', 'get_metadata',
-            'list_accounts', 'run_batch_report'].includes(pageRead.action))) {
+            'list_accounts', 'run_batch_report', 'run_realtime_report', 'run_report'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-ganalytics-page-read' });
       }
       if (pageRead.namespace === 'snowflake' && (recipe.origin !== 'https://app.snowflake.com' || recipe.endpoint !== '/'

@@ -457,6 +457,11 @@
       "path": "catalog/handlers/ganalytics.js",
       "note": "Review pins OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/google-analytics/src/ga-api.ts, src/tools/check-compatibility.ts, get-active-property.ts, get-current-user.ts, get-metadata.ts, list-accounts.ts, run-batch-report.ts and schemas.ts. The fixed suite entity-header POST is a paginated read scoped to the Analytics session already on the selected tab. The Data API documents metadata GET, compatibility POST, and same-property batch POST with analytics.readonly at https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties. The page-owned GAPI client retains browser authorization. Only projected results cross the page boundary."
     },
+    "ganalytics-single-reports": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/ganalytics.js",
+      "note": "Google documents the read-only report POSTs at https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport and https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runRealtimeReport. FilterExpression and OrderBy define the input unions. OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9 pins ga-api.ts and src/tools/{run-report,run-realtime-report}.ts. Both requests use the selected property and page-owned client. The bridge validates the JSON filter and sort fields, bounds requests and results, and returns the existing report projections."
+    },
     "temporal-page-read": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/temporal.js",
@@ -3030,6 +3035,52 @@
         "variables": {}
       }
     },
+    "coinbase.list_price_alerts": {
+      "origin": "https://www.coinbase.com",
+      "method": "POST",
+      "endpoint": "/graphql/query",
+      "source": "coinbase-web",
+      "queryKeys": [],
+      "contentType": "application/json",
+      "header": {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "CB-CLIENT": "CoinbaseWeb",
+        "cb-version": "2021-01-11",
+        "X-CB-Platform": "web",
+        "X-CB-Project-Name": "consumer"
+      },
+      "responseDecoder": "coinbase-graphql",
+      "graphql": {
+        "operationName": "ListPriceAlerts",
+        "query": "query ListPriceAlerts($first: Int!) {\n  viewer { priceAlerts(first: $first) { edges { node { uuid targetPrice direction asset { name symbol } } } totalCount pageInfo { hasNextPage endCursor } } }\n}",
+        "variables": {
+          "first": "{{limit}}"
+        }
+      }
+    },
+    "coinbase.list_watchlists": {
+      "origin": "https://www.coinbase.com",
+      "method": "POST",
+      "endpoint": "/graphql/query",
+      "source": "coinbase-web",
+      "queryKeys": [],
+      "contentType": "application/json",
+      "header": {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "CB-CLIENT": "CoinbaseWeb",
+        "cb-version": "2021-01-11",
+        "X-CB-Platform": "web",
+        "X-CB-Project-Name": "consumer"
+      },
+      "responseDecoder": "coinbase-graphql",
+      "graphql": {
+        "operationName": "ListWatchlists",
+        "query": "query ListWatchlists {\n  viewer { watchlists { edges { node { uuid name description items { uuid type createdAt } } } } }\n}",
+        "variables": {}
+      }
+    },
     "confluence.get_page": {
       "origin": "https://example.atlassian.net",
       "method": "GET",
@@ -4325,6 +4376,28 @@
       "pageRead": {
         "namespace": "ganalytics",
         "action": "run_batch_report"
+      }
+    },
+    "ganalytics.run_realtime_report": {
+      "origin": "https://analytics.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ganalytics-single-reports",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "run_realtime_report"
+      }
+    },
+    "ganalytics.run_report": {
+      "origin": "https://analytics.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ganalytics-single-reports",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "run_report"
       }
     },
     "gcal.get_calendar": {

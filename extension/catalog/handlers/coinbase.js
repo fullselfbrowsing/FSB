@@ -479,21 +479,21 @@
       function(data) { return { portfolios: list(requireObject(data.viewer).portfolios).map(mapPortfolio) }; }, true),
     'coinbase.list_price_alerts': readHandler('coinbase.list_price_alerts', LIST_ALERTS_PARAMS, 'ListPriceAlerts',
       LIST_PRICE_ALERTS_QUERY,
-      function(args) { return { first: Number.isFinite(Number(args.limit)) ? Math.max(1, Math.min(100, Number(args.limit))) : 50 }; },
+      function(args) { return { first: args.limit ?? 50 }; },
       function(data) {
         var conn = requireObject(requireObject(data.viewer).priceAlerts);
         return {
           alerts: list(conn.edges).map(function(e) { return mapPriceAlert(e && e.node); }),
           total_count: Number.isFinite(Number(conn.totalCount)) ? Number(conn.totalCount) : 0
         };
-      }),
+      }, true),
     'coinbase.list_watchlists': readHandler('coinbase.list_watchlists', EMPTY_PARAMS, 'ListWatchlists',
       LIST_WATCHLISTS_QUERY,
       function() { return {}; },
       function(data) {
         var conn = requireObject(requireObject(data.viewer).watchlists);
         return { watchlists: list(conn.edges).map(function(e) { return mapWatchlist(e && e.node); }) };
-      }),
+      }, true),
 
     'coinbase.add_watchlist_item': guarded('coinbase.add_watchlist_item', 'write', ADD_WATCHLIST_ITEM_PARAMS,
       'unverified-coinbase-add-watchlist-item-mutation'),

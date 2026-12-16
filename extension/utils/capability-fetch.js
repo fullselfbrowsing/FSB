@@ -2722,14 +2722,14 @@
         return fallback('ganalytics-gapi-request-failed');
       }
       function gaGapiRequest(path, body, context) {
-        if (context && !context.selected()) {
+        if (!context.selected()) {
           return Promise.resolve(fallback('ganalytics-page-scope-changed'));
         }
         var payload = body ? JSON.stringify(body) : undefined;
-        if (context && payload && new TextEncoder().encode(payload).length > 65536) {
+        if (payload && new TextEncoder().encode(payload).length > 65536) {
           return Promise.resolve(fallback('ganalytics-request-too-large'));
         }
-        var timeout = context ? context.deadline - Date.now() : 30000;
+        var timeout = context.deadline - Date.now();
         if (timeout <= 0) { return Promise.resolve(fallback('ganalytics-gapi-timeout')); }
         var client = gaGapiClient();
         if (!client || typeof client.request !== 'function') {
@@ -2764,12 +2764,10 @@
             req.then(function(resp) {
               var status = Number((resp && resp.status) || 200);
               var data = (resp && resp.result) || {};
-              if (context) {
-                if (!context.selected()) { return done(fallback('ganalytics-page-scope-changed')); }
-                if (!(status >= 200 && status < 300) || data.error) { return done(gaGapiFailure(resp)); }
-                if (typeof data !== 'object' || Array.isArray(data) || !context.bounded(data)) {
-                  return done(fallback('ganalytics-response-rejected'));
-                }
+              if (!context.selected()) { return done(fallback('ganalytics-page-scope-changed')); }
+              if (!(status >= 200 && status < 300) || data.error) { return done(gaGapiFailure(resp)); }
+              if (typeof data !== 'object' || Array.isArray(data) || !context.bounded(data)) {
+                return done(fallback('ganalytics-response-rejected'));
               }
               done({ success: true, status: status, data: data });
             }, function(err) {
@@ -2968,18 +2966,109 @@
         }
         return result;
       }
-      function gaParseJsonField(value, reason) {
+      function gaIsString(value) {
+        return typeof value === 'string';
+      }
+      function gaIsBoolean(value) {
+        return typeof value === 'boolean';
+      }
+      function gaIsEnum(value) {
+        return gaIsString(value) || Number.isSafeInteger(value);
+      }
+      function gaHasTypedFields(value, fields, required) {
+        return gaObject(value) === value
+          && (required || []).every(function(key) { return Object.hasOwn(value, key); })
+          && Object.keys(value).every(function(key) {
+            return Object.hasOwn(fields, key) && fields[key](value[key]);
+          });
+      }
+      function gaNumericValue(value) {
+        return gaHasTypedFields(value, {
+          int64Value: function(n) { return Number.isSafeInteger(n) || (gaIsString(n) && /^-?\d+$/.test(n)); },
+          doubleValue: Number.isFinite
+        }) && Object.keys(value).length === 1;
+      }
+      function gaReportFilter(filter) {
+        if (gaObject(filter) !== filter || !Object.hasOwn(filter, 'fieldName')
+            || !gaIsString(filter.fieldName) || Object.keys(filter).length !== 2) {
+          return false;
+        }
+        var kind = Object.keys(filter).find(function(key) { return key !== 'fieldName'; });
+        switch (kind) {
+          case 'stringFilter':
+            return gaHasTypedFields(filter.stringFilter, { matchType: gaIsEnum, value: gaIsString, caseSensitive: gaIsBoolean });
+          case 'inListFilter':
+            return gaHasTypedFields(filter.inListFilter, {
+              values: function(items) { return Array.isArray(items) && items.length > 0 && items.every(gaIsString); },
+              caseSensitive: gaIsBoolean
+            }, ['values']);
+          case 'numericFilter':
+            return gaHasTypedFields(filter.numericFilter, { operation: gaIsEnum, value: gaNumericValue }, ['value']);
+          case 'betweenFilter':
+            return gaHasTypedFields(filter.betweenFilter, { fromValue: gaNumericValue, toValue: gaNumericValue }, ['fromValue', 'toValue']);
+          case 'emptyFilter':
+            return gaHasTypedFields(filter.emptyFilter, {});
+          default:
+            return false;
+        }
+      }
+      function gaFilterExpression(expression, depth) {
+        if (depth >= 64 || gaObject(expression) !== expression) { return false; }
+        var keys = Object.keys(expression);
+        if (keys.length !== 1) { return false; }
+        var kind = keys[0];
+        var value = expression[kind];
+        if (kind === 'filter') { return gaReportFilter(value); }
+        if (kind === 'notExpression') { return gaFilterExpression(value, depth + 1); }
+        if (kind !== 'andGroup' && kind !== 'orGroup') { return false; }
+        return gaHasTypedFields(value, {
+          expressions: function(items) {
+            return Array.isArray(items) && items.every(function(item) { return gaFilterExpression(item, depth + 1); });
+          }
+        }, ['expressions']);
+      }
+      function gaOrderBys(value) {
+        return Array.isArray(value) && value.every(function(order) {
+          if (gaObject(order) !== order) { return false; }
+          if (Object.hasOwn(order, 'desc') && !gaIsBoolean(order.desc)) { return false; }
+          var keys = Object.keys(order).filter(function(key) { return key !== 'desc'; });
+          if (keys.length !== 1) { return false; }
+          switch (keys[0]) {
+            case 'metric':
+              return gaHasTypedFields(order.metric, { metricName: gaIsString }, ['metricName']);
+            case 'dimension':
+              return gaHasTypedFields(order.dimension, { dimensionName: gaIsString, orderType: gaIsEnum }, ['dimensionName']);
+            case 'pivot':
+              return gaHasTypedFields(order.pivot, {
+                metricName: gaIsString,
+                pivotSelections: function(items) {
+                  return Array.isArray(items) && items.every(function(item) {
+                    return gaHasTypedFields(item, { dimensionName: gaIsString, dimensionValue: gaIsString }, ['dimensionName', 'dimensionValue']);
+                  });
+                }
+              }, ['metricName']);
+            default:
+              return false;
+          }
+        });
+      }
+      function gaParseJsonField(value, reason, validator) {
         if (value === undefined || value === null || value === '') {
           return { ok: true, present: false, value: undefined };
         }
+        if (!gaIsString(value)) { return { ok: false, error: fallback(reason + '-invalid-shape') }; }
+        if (value.length > 65536) {
+          return { ok: false, error: fallback('ganalytics-request-too-large') };
+        }
         try {
-          return { ok: true, present: true, value: JSON.parse(String(value)) };
+          var parsed = JSON.parse(value);
+          if (!validator(parsed, 0)) { return { ok: false, error: fallback(reason + '-invalid-shape') }; }
+          return { ok: true, present: true, value: parsed };
         } catch (_jsonErr) {
-          return { ok: false, error: fallback(reason) };
+          return { ok: false, error: fallback(reason + '-invalid-json') };
         }
       }
       function gaReportBody(args, realtime) {
-        args = args || {};
         var body = {
           metrics: gaArray(args.metrics).map(function(name) { return { name: gaString(name) }; }),
           limit: String(positiveInt(args.limit, 100, 10000))
@@ -2991,14 +3080,14 @@
           body.dimensions = gaArray(args.dimensions).map(function(name) { return { name: gaString(name) }; });
         }
         if (args.offset !== undefined && !realtime) { body.offset = String(args.offset); }
-        var dimensionFilter = gaParseJsonField(args.dimension_filter, 'ganalytics-dimension-filter-invalid-json');
+        var dimensionFilter = gaParseJsonField(args.dimension_filter, 'ganalytics-dimension-filter', gaFilterExpression);
         if (!dimensionFilter.ok) { return dimensionFilter; }
         if (dimensionFilter.present) { body.dimensionFilter = dimensionFilter.value; }
-        var metricFilter = gaParseJsonField(args.metric_filter, 'ganalytics-metric-filter-invalid-json');
+        var metricFilter = gaParseJsonField(args.metric_filter, 'ganalytics-metric-filter', gaFilterExpression);
         if (!metricFilter.ok) { return metricFilter; }
         if (metricFilter.present) { body.metricFilter = metricFilter.value; }
         if (!realtime) {
-          var orderBy = gaParseJsonField(args.order_by, 'ganalytics-order-by-invalid-json');
+          var orderBy = gaParseJsonField(args.order_by, 'ganalytics-order-by', gaOrderBys);
           if (!orderBy.ok) { return orderBy; }
           if (orderBy.present) { body.orderBys = orderBy.value; }
         }
@@ -3056,7 +3145,12 @@
           reports: gaArray(gaObject(batch.data).reports).map(function(item) { return gaReportResult(item, false); })
         } };
       }
-      async function gaReviewedRead(action, args) {
+      async function gaRead(action, args) {
+        args = args || {};
+        if (!['get_current_user', 'get_active_property', 'list_accounts', 'get_metadata',
+          'check_compatibility', 'run_batch_report', 'run_report', 'run_realtime_report'].includes(action)) {
+          return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-ganalytics-page-read-action' });
+        }
         var context = gaReviewedContext();
         var result;
         if (action === 'get_current_user') {
@@ -3074,36 +3168,25 @@
           if (!universalMetadata && (!selected || args.property_id !== selected[1])) {
             return typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'ganalytics-property-scope' });
           }
-          if (action === 'get_metadata') { result = await gaGetMetadata(args, context); }
-          if (action === 'check_compatibility') { result = await gaCheckCompatibility(args, context); }
-          if (action === 'run_batch_report') { result = await gaBatchReport(args, context); }
+          if (action === 'get_metadata') {
+            result = await gaGetMetadata(args, context);
+          } else if (action === 'check_compatibility') {
+            result = await gaCheckCompatibility(args, context);
+          } else if (action === 'run_batch_report') {
+            result = await gaBatchReport(args, context);
+          } else {
+            var realtime = action === 'run_realtime_report';
+            var reportBody = gaReportBody(args, realtime);
+            if (!reportBody.ok) { return reportBody.error; }
+            var method = realtime ? ':runRealtimeReport' : ':runReport';
+            var report = await gaDataApi('/properties/' + args.property_id + method, reportBody.body, context);
+            result = report.success === true
+              ? { success: true, status: report.status, data: gaReportResult(report.data, !realtime) }
+              : report;
+          }
         }
         if (!context.selected()) { return fallback('ganalytics-page-scope-changed'); }
         return result.success && !context.bounded(result.data) ? fallback('ganalytics-response-rejected') : result;
-      }
-      async function gaRead(action, args) {
-        args = args || {};
-        if (action === 'run_report') {
-          var reportBody = gaReportBody(args, false);
-          if (!reportBody.ok) { return reportBody.error; }
-          var report = await gaDataApi('/properties/' + encodeURIComponent(gaString(args.property_id)) + ':runReport', reportBody.body);
-          return report && report.success === true
-            ? { success: true, status: report.status, data: gaReportResult(report.data, true) }
-            : report;
-        }
-        if (action === 'run_realtime_report') {
-          var realtimeBody = gaReportBody(args, true);
-          if (!realtimeBody.ok) { return realtimeBody.error; }
-          var realtime = await gaDataApi('/properties/' + encodeURIComponent(gaString(args.property_id)) + ':runRealtimeReport', realtimeBody.body);
-          return realtime && realtime.success === true
-            ? { success: true, status: realtime.status, data: gaReportResult(realtime.data, false) }
-            : realtime;
-        }
-        if (['get_current_user', 'get_active_property', 'list_accounts', 'get_metadata',
-          'check_compatibility', 'run_batch_report'].includes(action)) {
-          return gaReviewedRead(action, args);
-        }
-        return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-ganalytics-page-read-action' });
       }
       function readPowerpointDriveId() {
         try {

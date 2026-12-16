@@ -1143,7 +1143,9 @@
         "ganalytics.get_current_user",
         "ganalytics.get_metadata",
         "ganalytics.list_accounts",
-        "ganalytics.run_batch_report"
+        "ganalytics.run_batch_report",
+        "ganalytics.run_realtime_report",
+        "ganalytics.run_report"
       ]
     },
     {
@@ -1320,7 +1322,9 @@
         "coinbase.get_asset_networks",
         "coinbase.get_asset_price",
         "coinbase.get_current_user",
-        "coinbase.list_portfolios"
+        "coinbase.list_portfolios",
+        "coinbase.list_price_alerts",
+        "coinbase.list_watchlists"
       ]
     },
     {

@@ -3511,6 +3511,8 @@ test('Analytics page recipes replay fixed reads on the selected property and kee
       metricCompatibilities: [{ metricMetadata: metric, compatibility: 'INCOMPATIBLE' }]
     };
     if (path === dataApi + '123:batchRunReports') return { reports: body.requests.map(() => report) };
+    if (path === dataApi + '123:runReport') return { ...report, metadata: { currencyCode: 'USD', timeZone: 'UTC' } };
+    if (path === dataApi + '123:runRealtimeReport') return report;
     return assert.fail('Unexpected Analytics path ' + path);
   };
   globalThis.gapi = { client: { async request({ path, method, params, body, headers }) {
@@ -3592,6 +3594,41 @@ test('Analytics page recipes replay fixed reads on the selected property and kee
       } }
     ]);
 
+    const dimensionFilter = { andGroup: { expressions: [
+      { filter: { fieldName: 'country', inListFilter: { values: ['US', 'CA'], caseSensitive: true } } },
+      { notExpression: { filter: { fieldName: 'country', emptyFilter: {} } } }
+    ] } };
+    const metricFilter = { filter: { fieldName: 'activeUsers',
+      betweenFilter: { fromValue: { int64Value: '1' }, toValue: { doubleValue: 10.5 } } } };
+    const orderBys = [
+      { metric: { metricName: 'activeUsers' }, desc: true },
+      { dimension: { dimensionName: 'country', orderType: 'ALPHANUMERIC' } }
+    ];
+    const reportArgs = {
+      property_id: '123', dimensions: ['country'], metrics: ['activeUsers'], start_date: '7daysAgo', end_date: 'today',
+      dimension_filter: JSON.stringify(dimensionFilter), metric_filter: JSON.stringify(metricFilter),
+      order_by: JSON.stringify(orderBys), limit: 25
+    };
+    const reportBody = {
+      dimensions: [{ name: 'country' }], metrics: [{ name: 'activeUsers' }],
+      dateRanges: [{ startDate: '7daysAgo', endDate: 'today' }],
+      dimensionFilter, metricFilter, orderBys, limit: '25'
+    };
+    const reportResult = { ...expectedReport, currency_code: 'USD', time_zone: 'UTC' };
+    for (const offset of [0, 25]) {
+      await replay('run_report', { ...reportArgs, offset }, reportResult, [
+        { path: dataApi + '123:runReport', method: 'POST', body: { ...reportBody, offset: String(offset) } }
+      ]);
+    }
+    const realtimeFilter = { filter: { fieldName: 'activeUsers',
+      numericFilter: { operation: 'GREATER_THAN', value: { int64Value: '0' } } } };
+    await replay('run_realtime_report', {
+      property_id: '123', metrics: ['activeUsers'], metric_filter: JSON.stringify(realtimeFilter)
+    }, expectedReport, [
+      { path: dataApi + '123:runRealtimeReport', method: 'POST',
+        body: { metrics: [{ name: 'activeUsers' }], metricFilter: realtimeFilter, limit: '100' } }
+    ]);
+
     await replay('list_accounts', {}, { accounts: [{ ...account, entity_id: 'acct', status: 'ACTIVE',
       properties: [{ id: '200', name: 'Fixture property', property_id: '123', account_id: '100', service_level: 'STANDARD' }]
     }] }, ['', cursor].map(token => ({
@@ -3611,6 +3648,23 @@ test('Analytics page recipes replay fixed reads on the selected property and kee
     assert.equal((await run('get_current_user')).code, 'RECIPE_ORIGIN_MISMATCH');
     globalThis.location = selection;
     assert.equal((await run('run_batch_report', { ...batchArgs, property_id: '321' })).code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal((await run('run_report', { ...reportArgs, property_id: '321' })).code, 'RECIPE_ORIGIN_MISMATCH');
+    const oversizedFilter = ' '.repeat(65537);
+    for (const [changes, reason] of [
+      [{ dimension_filter: '{' }, 'ganalytics-dimension-filter-invalid-json'],
+      [{ dimension_filter: '{"filter":{"fieldName":"country","unknown":{}}}' }, 'ganalytics-dimension-filter-invalid-shape'],
+      [{ dimension_filter: oversizedFilter }, 'request-data-size'],
+      [{ metric_filter: '{"filter":{"fieldName":"activeUsers","numericFilter":{"value":{"doubleValue":"not a number"}}}}' },
+        'ganalytics-metric-filter-invalid-shape'],
+      [{ order_by: '[{"desc":true,"metric":{"metricName":"activeUsers"},"dimension":{"dimensionName":"country"}}]' },
+        'ganalytics-order-by-invalid-shape']
+    ]) {
+      assert.equal((await run('run_report', { ...reportArgs, ...changes })).reason, reason);
+    }
+    const nestedFilter = Array.from({ length: 64 }).reduce(expression => ({ notExpression: expression }), dimensionFilter);
+    assert.equal((await run('run_realtime_report', {
+      property_id: '123', metrics: ['activeUsers'], dimension_filter: JSON.stringify(nestedFilter)
+    })).reason, 'ganalytics-dimension-filter-invalid-shape');
     assert.equal((await run('get_metadata', { property_id: '123/../../other' })).code, 'RECIPE_ORIGIN_MISMATCH');
     assert.equal((await run('run_batch_report', {
       ...batchArgs, reports: [{ ...batchArgs.reports[0], property: 'properties/321' }]
@@ -3642,7 +3696,13 @@ test('Analytics page recipes replay fixed reads on the selected property and kee
     const rollback = await run('check_compatibility', { property_id: '123' });
     assert.equal(rollback.tier, 'T1a');
     assert.deepEqual(rollback.data, compatibility);
-    assert.deepEqual(calls, [{ path: dataApi + '123:checkCompatibility', method: 'POST', body: {} }]);
+    assert.equal((await run('run_report', reportArgs)).tier, 'T1a');
+    assert.equal((await run('run_report', { ...reportArgs, property_id: '321' })).code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal((await run('run_report', { ...reportArgs, dimension_filter: oversizedFilter })).reason, 'ganalytics-request-too-large');
+    assert.deepEqual(calls, [
+      { path: dataApi + '123:checkCompatibility', method: 'POST', body: {} },
+      { path: dataApi + '123:runReport', method: 'POST', body: reportBody }
+    ]);
   } finally {
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete globalThis[key];
@@ -7665,7 +7725,19 @@ test('Coinbase fixed reads preserve the selected session, projections, and rollb
     GetAssetNetworks: [{ assetByUuid: asset }, { assetByUuid: { networks: [] } }],
     GetAssetPrice: [{ assetByUuid: asset }, { assetByUuid: {} }],
     GetCurrentUser: [{ viewer }, { viewer: { userProperties: {} } }],
-    ListPortfolios: [{ viewer }, { viewer: { portfolios: [] } }]
+    ListPortfolios: [{ viewer }, { viewer: { portfolios: [] } }],
+    ListPriceAlerts: [
+      { viewer: { priceAlerts: { edges: [{ node: { uuid: 'fixture-alert', targetPrice: '1.25',
+        direction: 'ABOVE', asset, extraVendorField: 'excluded' } }], totalCount: 56,
+        pageInfo: { hasNextPage: true, endCursor: 'excluded-cursor' } } } },
+      { viewer: { priceAlerts: { edges: [] } } }
+    ],
+    ListWatchlists: [
+      { viewer: { watchlists: { edges: [{ node: { uuid: 'fixture-watchlist', name: 'Fixture watchlist',
+        description: 'Fixture description', items: [{ uuid: 'fixture-item', type: 'ASSET', createdAt: 'fixture-time' }],
+        extraVendorField: 'excluded' } }] } } },
+      { viewer: { watchlists: { edges: [] } } }
+    ]
   };
   const prior = globalThis.FsbRecipeIndex;
   try {
@@ -7691,8 +7763,23 @@ test('Coinbase fixed reads preserve the selected session, projections, and rollb
           assert.equal(body.operationName, operationName);
           if (handler.params.properties.quote_currency) {
             assert.equal(body.variables.quoteCurrency, args.quote_currency || 'USD');
-          } else if (operationName === 'GetCurrentUser' || operationName === 'ListPortfolios') {
+          } else if (operationName === 'ListPriceAlerts') {
+            assert.deepEqual(body.variables, { first: args.limit ?? 50 });
+            assert.deepEqual(migrated.data, data.viewer.priceAlerts.edges.length ? {
+              alerts: [{ uuid: 'fixture-alert', target_price: '1.25', direction: 'ABOVE',
+                asset_name: asset.name, asset_symbol: asset.symbol }],
+              total_count: 56
+            } : { alerts: [], total_count: 0 });
+          } else if (['GetCurrentUser', 'ListPortfolios', 'ListWatchlists'].includes(operationName)) {
             assert.deepEqual(body.variables, {}, 'viewer uses the selected browser session');
+            if (operationName === 'ListWatchlists') {
+              assert.deepEqual(migrated.data, {
+                watchlists: data.viewer.watchlists.edges.length ? [{
+                  uuid: 'fixture-watchlist', name: 'Fixture watchlist', description: 'Fixture description',
+                  items: [{ uuid: 'fixture-item', type: 'ASSET', created_at: 'fixture-time' }]
+                }] : []
+              });
+            }
           }
         }
       }
@@ -7744,10 +7831,8 @@ test('Coinbase fixed reads preserve the selected session, projections, and rollb
     migration.cohorts.find(cohort => cohort.id === 'coinbase-reads').enabled = false;
     globalThis.FsbRecipeIndex = { ...index, migration };
     for (const { slug } of coinbaseCohortCases()) assert.equal(catalog.resolve(slug, origin).tier, 'T1a', slug);
-    for (const slug of ['coinbase.compare_asset_prices', 'coinbase.list_price_alerts', 'coinbase.list_watchlists']) {
-      assert.equal(catalog.resolve(slug, origin).tier, 'T1a', slug);
-      assert.equal(index.recipes.some(recipe => recipe.id === slug), false, slug);
-    }
+    assert.equal(catalog.resolve('coinbase.compare_asset_prices', origin).tier, 'T1a');
+    assert.equal(index.recipes.some(recipe => recipe.id === 'coinbase.compare_asset_prices'), false);
   } finally {
     if (prior === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = prior;
