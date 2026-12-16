@@ -2,7 +2,7 @@
 
 ## What This Is
 
-FSB for Android is the phone twin of Full Self Browsing. A coding agent already speaking FSB's MCP contract drives a nearby or remote Android phone the way it drives a browser tab: text-first snapshots, `eN` refs, structural verification, and the same tool names. The phone replaces only the last hop, "extension to page." It is an AccessibilityService app plus a device backend on the existing `fsb-mcp-server`, not a Chrome-extension port and not a separate product.
+FSB for Android is the phone twin of Full Self Browsing. A coding agent already speaking FSB's MCP contract drives a nearby Android phone, over the USB cable or the same Wi-Fi, the way it drives a browser tab: text-first snapshots, `eN` refs, structural verification, and the same tool names. The phone replaces only the last hop, "extension to page." It is an AccessibilityService app plus a device backend on the existing `fsb-mcp-server`, not a Chrome-extension port and not a separate product.
 
 The audience is the one FSB already has: a person with a terminal open and an agent in it. Distribution is a signed APK and `install --phone` over ADB. Google Play will not carry the autonomous agent.
 
@@ -21,7 +21,6 @@ A coding agent completes a real cross-app task on the user's own Android phone o
 - [ ] Nearby phone (topology C): `install --phone`, `pair --phone`, or the `pair_phone` tool pair a sideloaded AccessibilityService app to the local hub over `adb reverse`, and a coding agent drives it over stdio. Since Phase 10 the server takes no phone flag: one `fsb-mcp-server` serves browsers and phones, and a paired phone is a browser of kind `android` in `list_browsers`
 - [ ] The phone projects `getWindows()` into FSB's markdown snapshot grammar and executes the phone-meaningful tools back through the existing `{id, type, payload}` envelope
 - [ ] Safety rails ship with the first release: no-go packages, self-disable, pause on user touch, on-phone confirmation gates, human-entered OTPs, visible indicator, kill switch, untrusted tree text
-- [ ] Remote phone (topology B): the same task runs through the existing Fly app `fsb-server`, with OAuth 2.1 and both MCP wire shapes
 - [ ] Parity layer: Keystore vault, live-observe triggers, package-keyed memory, intent/deep-link capabilities, replay, injection classifier
 - [ ] Distribution: signed GitHub Release APK plus the ADB installer as the documented default
 - [ ] Mirror-page spike produces the measurement table (tokens, fidelity, latency, ref stability) and is not the product
@@ -32,12 +31,14 @@ A coding agent completes a real cross-app task on the user's own Android phone o
 - iOS, in any form — no public API lets one app read or drive another; a tethered lab phone is not this release
 - Google Play listing for the autonomous agent — Play policy prohibits an app that autonomously plans and executes via Accessibility
 - Declaring `isAccessibilityTool` — a named enforcement trigger, and this app is not an accessibility tool
-- A new Fly app — the relay is the existing `fsb-server`
+- A new Fly app — there is no relay at all (see the remote phone below)
 - A fork of `fullselfbrowsing/FSB` as the product, and any pull request from this run onto that repo — the owner migrates and opens that PR after testing
-- The dumb-pipe end-to-end-encrypted relay — documented hardening, not this build
+- The dumb-pipe end-to-end-encrypted relay — there is no relay to harden
 - AppFunctions / `EXECUTE_APP_FUNCTIONS` — internal permission; keep the catalog shaped so it can swap later
 - The Play-compliant scripted SKU — a decision point once the autonomous product has users, not a build
 - The ten tools with no phone meaning, implemented or faked — hide them from the phone surface
+- The remote phone (topology B) — dropped by the owner on 2026-12-15: there is no relay server. The relay on `fsb-server`, its OAuth, both MCP wire shapes, the `/phone` page, the `remotes[]` entry, and FCM wake were removed in quick task 261215-v1r. A phone pairs over the USB cable or the same Wi-Fi only
+- A task runner on the phone — dropped by the owner on 2026-12-15: there is no autopilot on the app. `run_task`, `stop_task`, and `get_task_status` are refused on every phone
 - WebRTC as the control channel
 
 ## Context
@@ -46,7 +47,7 @@ The source architecture is `.planning/sources/architecture.md` (copied from the 
 
 FSB today is a Chrome MV3 extension plus `fsb-mcp-server` plus an optional Fly relay. A tool call travels stdio or Streamable HTTP into Node, across a loopback WebSocket on `ws://127.0.0.1:7225`, into the extension, and back as `mcp:result`. The wire format is `{id, type, payload}`. The hub refuses a non-loopback bind. Perception is a markdown snapshot with inline refs like `` `e5: button "Submit" [disabled]` ``, region buckets, a 12,000-character default budget, and refs regenerated per snapshot. Actions return `hadEffect` and a `change_report`. `capture_screenshot` is the only pixel tool.
 
-Of 72 MCP tools, 34 keep their contract, 28 are adapted, and 10 have no phone meaning (`hover`, `drop_file`, `upload_file`, `execute_js`, `set_attribute`, `fill_sheet`, `read_sheet`, `search`, `go_forward`, `refresh`). `run_task`, `stop_task`, and `get_task_status` are hidden in the nearby-phone release and delivered with the remote phone as the long-action pattern. Capabilities on the phone are intents, deep links, app shortcuts, and notification `RemoteInput`, not page-world `fetch`.
+Of 72 MCP tools, 34 keep their contract, 28 are adapted, and 10 have no phone meaning (`hover`, `drop_file`, `upload_file`, `execute_js`, `set_attribute`, `fill_sheet`, `read_sheet`, `search`, `go_forward`, `refresh`). `run_task`, `stop_task`, and `get_task_status` are refused on every phone: there is no task runner on the phone (dropped 2026-12-15). Capabilities on the phone are intents, deep links, app shortcuts, and notification `RemoteInput`, not page-world `fetch`.
 
 The accessibility tree is the DOM of the phone, with three blind spots that are designed around, not denied: framework-dependent fidelity (Views and WebView project well; Compose needs `testTagsAsResourceId`; Flutter, Unity, canvas, and maps may expose nothing), no platform-stable node id (refs are a per-session locator hash; stability is measured, not assumed), and login/payment fields hidden from non-tool services. Screenshot fallback is required. It fires mechanically: zero interactive nodes, target text visible but absent from the tree, unchanged tree after an action that should have changed the screen, or an explicit model request. Expect roughly a third of real-app steps to need it.
 
@@ -56,13 +57,13 @@ The mirror page (accessibility nodes rendered as ARIA DOM so unmodified FSB driv
 
 **Design reference.** Visual language is a requirement, not a polish pass. The final designs live in the open work-in-progress PR [fullselfbrowsing/FSB#173](https://github.com/fullselfbrowsing/FSB/pull/173), branch `while-we-were-here`, title "v0.9.99 — While We Were Here." The PR is unfinished. The designs in it are final. Do not invent a generic Material skin. Do not treat the shipped extension's older UI as the reference when it conflicts with that PR.
 
-**Relay.** Remote topology uses the owner's existing Fly app `fsb-server` (`fsb-server.fly.dev`, also `full-selfbrowsing.com`). Do not create a new Fly app. Start with a terminated relay: the operator can see trees and screenshots, so no persistence and short retention, stated in tool descriptions. The phone holds an outbound WebSocket inside the accessibility-service process. Foreground service type is `connectedDevice` or `specialUse`, not `dataSync`.
+**Relay.** Dropped on 2026-12-15. There is no remote phone and no relay on `fsb-server`; the code Phase 4 built for it was removed in quick task 261215-v1r. The phone holds its one outbound WebSocket inside the accessibility-service process, to the loopback hub over `adb reverse` or to the Wi-Fi listener. Foreground service type is `connectedDevice` or `specialUse`, not `dataSync`.
 
 **Pairing.** A first pairing shows a QR code on any surface that already exists: `install --phone` and `pair --phone` print it in the terminal, and since Phase 10 the `pair_phone` tool shows it in the agent's chat. The server itself takes no phone flag; a client entry that still passes `--phone` is accepted and the flag is ignored. The phone app scans the code. The QR expires in about 60 seconds. The binding it creates is one-time and lasts 60 days, or until the owner revokes it, the pairing secret is wiped, or the local credential cache is cleared, whichever comes first.
 
 **Safety, not optional, ships with the nearby-phone release.** No-go packages by default: banking, payments, authenticators, SMS, email, password managers, health, and children's apps. Self-disable on the phone when Advanced Protection is on, the device is locked, a no-go package is in the foreground, pairing is lost, or an injection classifier flags the screen. Pause on user touch. Confirmation gates for sends, purchases, deletions, account and security changes, installs, and permission grants are on-phone prompts a hijacked model cannot approve. The human enters OTPs. Persistent foreground notification, overlay badge while bound, distinct "agent acting" state, kill switch without the screen. Message bodies from messaging apps are not retained. Tree text is returned as datamarked untrusted content. Password nodes are masked from the first snapshot. Minimum SDK 30. Never `isAccessibilityTool`. Apps enumerated with `queryIntentActivities(MAIN/LAUNCHER)` and `<queries>`, not `QUERY_ALL_PACKAGES`. Screenshots are JPEG, about 720 px wide, on demand, stored with the existing 0600 / 7-day desktop policy.
 
-**Operating mode for this run.** YOLO. One milestone covers the whole architecture, including the remote phone, parity, and distribution. Standard phase size. Sequential execution. Agents inherit this session's model. After the owner said begin, do not stop for grey areas, plan approval, or checks only the owner can perform. Take the recommended decision. A check that needs the owner, a physical device, or an account this run cannot create is executed if an emulator or local SDK can do it; otherwise it is logged and the milestone continues. Stop only if the build cannot proceed at all.
+**Operating mode for this run.** YOLO. One milestone covers the whole architecture, parity, and distribution. The remote phone was part of it until the owner dropped it on 2026-12-15. Standard phase size. Sequential execution. Agents inherit this session's model. After the owner said begin, do not stop for grey areas, plan approval, or checks only the owner can perform. Take the recommended decision. A check that needs the owner, a physical device, or an account this run cannot create is executed if an emulator or local SDK can do it; otherwise it is logged and the milestone continues. Stop only if the build cannot proceed at all.
 
 ## Constraints
 
@@ -73,7 +74,6 @@ The mirror page (accessibility nodes rendered as ARIA DOM so unmodified FSB driv
 - **SDK**: Minimum 30, so `takeScreenshot` exists everywhere the app runs
 - **Secrets**: Raw secrets never traverse the WebSocket bridge — Keystore plus biometric unlock on the phone; the model sees ids and masked metadata only
 - **Design**: PR #173 is the visual source of truth
-- **Relay host**: `fsb-server` only
 - **Tests**: Written beside the code — Nyquist and the verifier, no TDD gate
 - **Review**: Deep code review after each phase, with fixes applied
 - **Device checks**: Log and continue when a Pixel, a Samsung, or a logged-in third-party app is required and not available
@@ -91,8 +91,8 @@ The mirror page (accessibility nodes rendered as ARIA DOM so unmodified FSB driv
 | Screenshot fallback is mandatory and mechanical | About a third of real-app steps lack a usable tree. Text remains the primary perception | — Pending |
 | Ten tools hidden, not faked | No phone meaning. Mobile action vocabularies converge on tap, long press, swipe, type, key, open app, wait, status | — Pending |
 | Mirror page is a spike, not the product | Answers measurement questions, then the Kotlin projector emits the grammar directly | — Pending |
-| Nearby phone is the first shippable slice; remote phone is still this milestone | ADB-installed local topology serves the existing audience. The relay is required by the architecture and is in scope | — Pending |
-| Terminated relay on existing `fsb-server` | Simplest reuse. Operator sees plaintext; mitigate with no persistence and short retention. No new Fly app | — Pending |
+| Nearby phone is the first shippable slice; remote phone is still this milestone | ADB-installed local topology serves the existing audience. The relay is required by the architecture and is in scope | Superseded 2026-12-15: the owner dropped the remote phone |
+| Terminated relay on existing `fsb-server` | Simplest reuse. Operator sees plaintext; mitigate with no persistence and short retention. No new Fly app | Superseded 2026-12-15: the relay was dropped and its code removed |
 | QR pair from the terminal | Owner: show a QR wherever a surface exists; the app scans. QR ~60 seconds. Binding 60 days or until revoke, wipe, or cache clear | — Pending |
 | Design language from PR #173 | Owner: aesthetics are a requirement. That PR's designs are final even though the PR is in progress | — Pending |
 | Safety rails in the nearby-phone release | A phone collapses the separations a browser agent relies on. Rails are on-device, not prompt text | — Pending |
@@ -100,9 +100,10 @@ The mirror page (accessibility nodes rendered as ARIA DOM so unmodified FSB driv
 | YOLO, no stop for owner-only checks | Owner said begin. Log what cannot be run here and continue | — Pending |
 | Phase 10: the vendored server moves to upstream 0.95.0 at `1a9abc52` | PR #173 merged on 2026-12-07 and 0.95.0 became npm `latest`. It already has `list_browsers`, a `browser` argument, and a per-session browser router, so the phone fits into it as a browser. Pins follow upstream: SDK 1.32.2, `ws` 8.23.0, zod 3.25.76. This supersedes the 1.29.0 pin | Done in Phase 10. Not run on a phone. The stock-behaviour requirement (OS-BASE) was left open by plan 10-06 and ticked by plan 10-07 on the evidence named in REQUIREMENTS.md |
 | Quick task 261215-udk: the vendored server follows upstream PR 212's head, 1.0.0 at `83b9b3ba` | The owner asked for the latest server from PR 212. That is the open upstream pull request the 1.0.0 installed on this Mac is built from. Its base is the 0.95.0 pin, so the change is the pull request's alone: three one-line conflicts with the phone edits, and no pin moved. A pull request head is not `main`, which this repository otherwise vendors from | Done 2026-12-15. Vendor again from `main` once PR 212 merges |
-| Phase 10: the phone is a browser slot of kind `android`, never the default | One server and one tool list instead of a second server started with `--phone`. A session names the phone once and stays there. The ten browser-only tools are refused with `TOOL_NOT_ON_PHONE` on the one server, where an earlier build left them out of a phone-only list; the remote relay's list still omits them. The owner has not confirmed "never the default"; the alternative, the phone as the target when it is the only one attached, is a one-line change in `pickDefaultBrowser` | Done in Phase 10 with a fake phone. Waiting on the owner for the default |
+| Phase 10: the phone is a browser slot of kind `android`, never the default | One server and one tool list instead of a second server started with `--phone`. A session names the phone once and stays there. The ten browser-only tools are refused with `TOOL_NOT_ON_PHONE` on the one server, where an earlier build left them out of a phone-only list. The remote relay, which kept its own list, was removed on 2026-12-15. The owner has not confirmed "never the default"; the alternative, the phone as the target when it is the only one attached, is a one-line change in `pickDefaultBrowser` | Done in Phase 10 with a fake phone. Waiting on the owner for the default |
 | Phase 10: pairing from chat | The agent calls `pair_phone` and the QR appears in the conversation, so the owner does not need a second terminal. The code works once for 60 seconds and the phone still asks its owner to allow pairing | Done in Phase 10. Not called from a real MCP client |
 | Phase 10: phone state in its own file, `~/.fsb/phone-auth.json` | A stock FSB server accepts `~/.fsb/bridge-auth.json` only with exactly its five keys, and a running server must see a session that another process stores later. Phone bindings, pairing codes, and the agent cap therefore leave that file, `bridge-auth.ts` and `native-host/bootstrap.ts` return to upstream's bytes, and a file that still holds phone keys from an earlier build is moved once, at the start of every command | Done in plan 10-07, shown by tests. No real stock FSB server was run; the step to run by hand is in `android/DEVICE-GAP.md` |
+| Quick task 261215-v1r: no remote phone and no task runner on the phone | Owner, 2026-12-15: there is no relay server and no autopilot on the app. Asked what to do with the code Phase 4 built for them, the owner chose to remove it. A pairing code or a saved binding that names an internet address is refused, and `run_task`, `stop_task`, and `get_task_status` are refused on every phone | Done: the relay, its OAuth front door, the `/phone` page, `remotes[]`, the FCM wake policy, and the phone's placeholder task handles were removed |
 
 ## Evolution
 
@@ -122,4 +123,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-15 after quick task 261215-udk (vendored server on upstream PR 212, 1.0.0)*
+*Last updated: 2026-12-15 after quick task 261215-v1r (no remote phone and no task runner on the phone)*

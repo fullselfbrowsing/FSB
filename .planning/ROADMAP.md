@@ -2,7 +2,7 @@
 
 ## Overview
 
-One milestone covers the whole architecture. Seven phases split owner slices 0–4. They do not drop the remote phone, parity, or distribution, and they do not add an eighth phase for design, safety, or Play. There is no v2. The nearby-phone release is Phase 3, and that release includes the on-device safety rails. Design tokens from FSB PR #173 ship with the surface that draws them. The relay is the existing Fly app `fsb-server`. This run does not `fly deploy` and does not push or open a pull request against `fullselfbrowsing/FSB`.
+One milestone covers the whole architecture. Seven phases split owner slices 0–4. They do not drop parity or distribution, and they do not add an eighth phase for design, safety, or Play. There is no v2. The nearby-phone release is Phase 3, and that release includes the on-device safety rails. Design tokens from FSB PR #173 ship with the surface that draws them. The owner dropped the remote phone and the task runner on the phone on 2026-12-15, and Phase 4's relay code was removed. This run does not `fly deploy` and does not push or open a pull request against `fullselfbrowsing/FSB`.
 
 Granularity is standard. Mode is mvp. Execution is sequential and YOLO: log a missing Pixel, Samsung, logged-in third-party app, or Fly credential, and continue.
 
@@ -20,7 +20,7 @@ Granularity is standard. Mode is mvp. Execution is sequential and YOLO: log a mi
 - [x] **Phase 1: Measurement spike** - Measure tokens, fidelity, latency, and ref stability; the spike is not the product (completed 2026-12-02)
 - [ ] **Phase 2: Hub seam** - Vendor the server and accept an authenticated device socket on loopback only (open after integration audit)
 - [x] **Phase 3: Nearby phone** - Drive a nearby phone over stdio with the safety rails in this release (completed 2026-12-11)
-- [ ] **Phase 4: Remote phone** - Run the same task through existing fsb-server without deploying (open after integration audit)
+- [x] **Phase 4: Remote phone** - Dropped 2026-12-15: no remote phone and no task runner on the phone. Quick task 261215-v1r removed its code
 - [x] **Phase 5: Vault, triggers, memory** - Keystore vault, live-observe triggers, and package-keyed memory (completed 2026-12-11)
 - [x] **Phase 6: Capabilities, replay, classifier** - Intents, signed replay, and a classifier that can unbind (completed 2026-12-11; Phase 9 replaced the replay with look-only playback)
 - [x] **Phase 7: Distribution record** - Signed APK, ADB as the documented default, Play left as a written decision (completed 2026-12-11)
@@ -149,6 +149,8 @@ Plans:
 This is the safety-rail release. TOOL-A16, TOOL-A17, and TOOL-A18 are mapped to Phase 4. Phase 3 must not advertise them and must not fake them. RD-DESIGN closes here, on every Phase 3 surface. Later surfaces reuse these tokens; they do not get a design phase. Fixtures may be read from spike/. android/ must not import the spike.
 
 ### Phase 4: Remote phone
+
+**Status (2026-12-15):** dropped. The owner said there is no relay server and no autopilot on the app, and chose to remove the code. Quick task 261215-v1r removed `deploy/fsb-server`, `vendor/fsb/mcp/src/relay/`, the `remotes[]` entry, the phone's relay pairing and placeholder task handles, and the FCM wake policy. RD-REMOTE, RD-LONGACTION, and TOOL-A16 to TOOL-A18 were rewritten as refusals; the other eight remote IDs are out of scope. RD-FGS stays: the foreground service holds the cable and Wi-Fi socket too. What follows is the phase as it was planned.
 
 **Goal:** The same cross-app task runs through the existing Fly app fsb-server, the consent screen names the remote agent, and this run does not fly deploy.
 **Mode:** mvp
@@ -386,7 +388,7 @@ Plans:
 
 **Status after the code review (2026-12-12):** the deep review found 48 issues (5 critical, 22 warnings, 21 info) and a re-review of the fixes found 5 more. All critical and warning findings are fixed; 16 of 21 info items are fixed and 5 are left with a reason (10-REVIEW-FIX.md, 10-REVIEW-FIX-2.md). The cable link no longer tunnels the hub port: `adb reverse tcp:7225 tcp:7228` ends at a loopback listener that takes only a phone (D-51 to D-55), so no app on the phone can reach the hub's relay role, and a cable phone attaches whatever owns port 7225. The vendored suite is 431 tests with 0 fail, the relay harness 34 of 34, the Android unit tests 120 with 0 failures and 1 skipped by design, and the Wi-Fi interop check passes. Phase verification (10-VERIFICATION.md) is human_needed: every success criterion holds in the code, and the checks that need a phone or a real stock FSB server are in 10-HUMAN-UAT.md. The phase stays unmarked until the owner approves.
 
-RD-LONGACTION and RD-FCM stay open and are not in this phase. Session playback (Phase 9) removes get_session_replay and replay_session; this phase builds nothing new on those two tools.
+RD-LONGACTION and RD-FCM stay open and are not in this phase. (2026-12-15: both were closed by dropping the task runner and the remote phone in quick task 261215-v1r.) Session playback (Phase 9) removes get_session_replay and replay_session; this phase builds nothing new on those two tools.
 
 ## Coverage
 
@@ -397,7 +399,7 @@ RD-LONGACTION and RD-FCM stay open and are not in this phase. Session playback (
 | 1. Measurement spike | 1/1 | Complete | 2026-12-02 |
 | 2. Hub seam | 3/3 | Audit gaps | - |
 | 3. Nearby phone | 10/10 | Complete | 2026-12-11 |
-| 4. Remote phone | 7/7 | Audit gaps | - |
+| 4. Remote phone | 7/7 | Dropped | 2026-12-15 |
 | 5. Vault, triggers, memory | 2/2 | Complete | 2026-12-11 |
 | 6. Capabilities, replay, classifier | 2/2 | Complete | 2026-12-11 |
 | 7. Distribution record | 2/2 | Complete | 2026-12-11 |
@@ -405,11 +407,11 @@ RD-LONGACTION and RD-FCM stay open and are not in this phase. Session playback (
 | 9. Session playback | 3/3 | Complete    | 2026-12-11 |
 | 10. One server | 7/7 | In Progress | - |
 
-Split work, not a second mapping: The separate listener for TS-LAN is proven in Phase 2; that ID closes in Phase 8, when the listener starts in production and the phone dials it. TS-REPO closes in Phase 2 and is re-checked in Phase 1 and Phase 7. The server half of TS-QR and TS-NEARBY is proven in Phase 2; those IDs close in Phase 3. TOOL-A16, TOOL-A17, and TOOL-A18 close in Phase 4 and stay unadvertised in Phase 3. RD-DESIGN closes in Phase 3; later surfaces reuse those tokens.
+Split work, not a second mapping: The separate listener for TS-LAN is proven in Phase 2; that ID closes in Phase 8, when the listener starts in production and the phone dials it. TS-REPO closes in Phase 2 and is re-checked in Phase 1 and Phase 7. The server half of TS-QR and TS-NEARBY is proven in Phase 2; those IDs close in Phase 3. TOOL-A16, TOOL-A17, and TOOL-A18 stay unadvertised in Phase 3, and were closed on 2026-12-15 as refusals on every phone. RD-DESIGN closes in Phase 3; later surfaces reuse those tokens.
 
 ### Open integration gaps
 
-The GSD integration audit reopened Phase 2 for the cable-free LAN entry point and Phase 4 for provider-backed tasks and FCM wiring. The ADB release candidate and the Phase 5–7 features are complete within the recorded device and account limits. [Milestone audit](v1.0-MILESTONE-AUDIT.md)
+The GSD integration audit reopened Phase 2 for the cable-free LAN entry point and Phase 4 for provider-backed tasks and FCM wiring. The Phase 4 gaps were closed on 2026-12-15 by dropping both: there is no task runner on the phone and no remote phone (quick task 261215-v1r). The ADB release candidate and the Phase 5–7 features are complete within the recorded device and account limits. [Milestone audit](v1.0-MILESTONE-AUDIT.md)
 
 ## Progress
 
@@ -421,7 +423,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 1. Measurement spike | 1/1 | Complete | 2026-12-02 |
 | 2. Hub seam | 3/3 | Audit gaps | - |
 | 3. Nearby phone | 10/10 | Complete | 2026-12-02 |
-| 4. Remote phone | 7/7 | Audit gaps | - |
+| 4. Remote phone | 7/7 | Dropped | 2026-12-15 |
 | 5. Vault, triggers, memory | 2/2 | Complete | 2026-12-11 |
 | 6. Capabilities, replay, classifier | 2/2 | Complete | 2026-12-11 |
 | 7. Distribution record | 2/2 | Complete | 2026-12-11 |

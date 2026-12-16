@@ -5,9 +5,9 @@ milestone_name: Whole architecture
 current_phase: 10
 current_phase_name: One server
 status: verifying
-stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk; qrcode bundled for the Chrome helper by quick task 261215-uvm
-last_updated: "2026-12-16T04:13:56.000Z"
-last_activity: 2026-12-15 -- Quick task 261215-uvm bundled qrcode so the Chrome helper installs from this build
+stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r
+last_updated: "2026-12-16T04:40:00.000Z"
+last_activity: 2026-12-15 -- Quick task 261215-v1r dropped the remote phone and the phone task runner, and removed their code
 progress:
   total_phases: 10
   completed_phases: 9
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 Phase: 10 (One server) — VERIFYING
 Plan: 7 of 7
 Status: Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves. Phase 9 and Phase 10 were built at the same time in two workspaces and merged by quick task 261212-li5. The milestone stays open on the audit gaps.
-Last activity: 2026-12-15 - Completed quick task 261215-uvm: bundled qrcode in the vendored MCP server so the Chrome helper installs from this build
+Last activity: 2026-12-15 - Completed quick task 261215-v1r: dropped the remote phone and the phone task runner, and removed their code
 Progress: [█████████░] 90%
 
 **Current Phase:** 10
@@ -81,12 +81,11 @@ Progress: [█████████░] 90%
 
 ### Decisions
 
-- Milestone v1.0 covers the whole architecture. There is no v2. Do not drop the remote phone, parity, or distribution.
+- Milestone v1.0 covers the whole architecture except the remote phone and a task runner on the phone, which the owner dropped on 2026-12-15 (quick task 261215-v1r). There is no v2. Do not drop parity or distribution.
 - Mode is YOLO. Do not stop for grey areas, plan approval, or checks only the owner can perform. Take the recommended decision.
-- Log device gaps (Pixel, Samsung, a logged-in third-party app) and Fly-credential gaps, then continue. Do not delete the requirement.
+- Log device gaps (Pixel, Samsung, a logged-in third-party app), then continue. Do not delete the requirement.
 - Do not push or open a pull request to fullselfbrowsing/FSB. All code stays in this repository.
 - Design source is FSB PR #173, "While We Were Here." Tokens only. Not that PR's product behavior.
-- Relay is the existing Fly app fsb-server. Do not create a Fly app. This run does not fly deploy.
 - [Phase 10]: Plan 10-01: the vendored server is fsb-mcp-server 0.95.0 at 1a9abc52. The SDK pin the boundary check and the relay harness enforce is 1.32.2. bridge.ts is upstream text plus two stand-ins, and no phone can attach until plans 10-02 to 10-04 land.
 - [Phase 10]: Until plan 10-03 lands, run the vendored suite with --test-force-exit. A red test in lan-listener.test.ts leaves a hub open and the runner otherwise never returns. The red tests are listed by name in 10-01-SUMMARY.md.
 - [Phase 10]: OS-BASE and OS-DIFF stay open after plan 10-01. Later plans share both, and they are closed at the end of the phase.
@@ -122,6 +121,7 @@ Progress: [█████████░] 90%
 - [Phase 10]: Plan 10-07: all seven plans of Phase 10 are executed and the phase is not marked complete. The code review and the phase verification are still to come, with phone-auth.ts, the start call in index.ts, and the known limits as their inputs.
 - [Quick 261215-udk]: At the owner's request on 2026-12-15, vendor/fsb follows the head of upstream PR 212, fsb-mcp-server 1.0.0 at 83b9b3bae898441ee134af7b9fc4cafd6fc0e512. The pull request is open, and its base is the 0.95.0 pin 1a9abc52. Pins are unchanged. Upstream files without phone edits are byte-equal to that head. Vendor again from main once PR 212 merges.
 - [Quick 261215-uvm]: Every dependency of the vendored server is bundled, as upstream's Chrome helper installer requires. qrcode, the phone work's one added dependency, joined bundleDependencies, and native-host/runtime-integrity.json is regenerated from the lock with upstream's rule. test/phone-packaging.test.ts holds the package to the contract; FSB_WRITE_RUNTIME_INTEGRITY=1 regenerates the file.
+- [Quick 261215-v1r]: On 2026-12-15 the owner dropped the remote phone ("we are not doing relay server at all") and the task runner on the phone ("there will be no autopilot on the App"), and chose to remove the code. A phone pairs over the USB cable or the same Wi-Fi only. A pairing code, a pending code, or a saved binding that names any other purpose or address is refused; a saved one is deleted at start-up and before a reconnect, and never dialled. run_task, stop_task and get_task_status are refused on every phone: TOOL_ABSENT from the app, TOOL_NOT_ON_PHONE from the server, which sends nothing. deploy/fsb-server, vendor/fsb/mcp/src/relay, the remotes[] entry in server.json, the app's WakePolicy and docs/hardening/dumb-pipe.md are removed. There is no relay: do not create a Fly app, add routes to fsb-server, or deploy. The Fly app itself, upstream's browser autopilot, and Phase 10's local hub relay are unchanged.
 
 ### Roadmap Evolution
 
@@ -139,11 +139,11 @@ None yet.
 
 ### Blockers/Concerns
 
-The v1.0 audit's open items are provider-backed task execution and FCM wiring. Production LAN closed in Phase 8 on automated and desktop interop evidence; on-device acceptance is open. Device and Fly account gaps are recorded separately. See .planning/v1.0-MILESTONE-AUDIT.md.
+Resolved in quick task 261215-v1r: the v1.0 audit's two open items, provider-backed task execution and FCM wiring, are closed by dropping them, not by building them. The owner dropped the remote phone and the task runner on the phone on 2026-12-15, so RD-LONGACTION, TOOL-A16, TOOL-A17 and TOOL-A18 are refusals, and RD-FCM is out of scope with the other seven remote-phone rows. Production LAN closed in Phase 8 on automated and desktop interop evidence; on-device acceptance is open. Device gaps are recorded separately. See .planning/v1.0-MILESTONE-AUDIT.md.
 
 Resolved in plan 10-07: phone state and a browser FSB install no longer share ~/.fsb/bridge-auth.json. Phone bindings, pairing codes, and the agent cap are in ~/.fsb/phone-auth.json, and no phone path writes the shared file, which keeps upstream's five keys. The problem was present since Phase 2 and found in Phase 8. A shared file that still holds phone keys from an earlier build is moved once, at the start of the next command of this build. What remains is recorded as known limits in docs/android-distribution.md: a stock serve or http start that reaches such a file before this build has run once writes a new session, a process of an earlier build keeps phone state in the shared file until it is stopped, and a phone file that cannot be written at start stops the move. No real stock FSB server was run; the by-hand step is in android/DEVICE-GAP.md.
 
-The signed release candidate in .context/release/ predates Phases 8 to 10 and needs a rebuild to carry Wi-Fi pairing, session playback, and the one-server app changes (the mcp:get-diagnostics answer, the recents key, and the pairing copy).
+The signed release candidate in .context/release/ predates Phases 8 to 10 and quick task 261215-v1r. It needs a rebuild to carry Wi-Fi pairing, session playback, the one-server app changes (the mcp:get-diagnostics answer, the recents key, and the pairing copy), and the refusal of relay pairing codes and saved relay bindings.
 
 RD-PLAYBACK-FPS is unmeasured: session playback's overlay frame rate, the owner's condition for keeping the feature, needs a phone. The six manual checks are in .planning/phases/09-session-playback/09-VALIDATION.md and android/DEVICE-GAP.md.
 
@@ -166,6 +166,7 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 | 261214-f7j | Keep the pairing binding, the pending pairing code and the vault entries out of backup and phone-to-phone transfer | 2026-12-14 | 852aea7 | [261214-f7j-keep-the-pairing-binding-the-pending-pai](./quick/261214-f7j-keep-the-pairing-binding-the-pending-pai/) |
 | 261215-udk | Vendor the MCP server from upstream PR 212 (fsb-mcp-server 1.0.0), keeping the phone changes | 2026-12-15 | 9fa0919, d5f3c19, 9c89295 | [261215-udk-vendor-the-mcp-server-from-upstream-pr-2](./quick/261215-udk-vendor-the-mcp-server-from-upstream-pr-2/) |
 | 261215-uvm | Bundle qrcode in the vendored MCP server so the Chrome helper installs from this build | 2026-12-15 | 9d40f35, 67a5bb2 | [261215-uvm-bundle-qrcode-in-the-vendored-mcp-server](./quick/261215-uvm-bundle-qrcode-in-the-vendored-mcp-server/) |
+| 261215-v1r | Drop the remote phone and the phone task runner, and remove their code | 2026-12-15 | 16472c5, 1ab9add | [261215-v1r-drop-the-remote-phone-and-the-phone-task](./quick/261215-v1r-drop-the-remote-phone-and-the-phone-task/) |
 
 ## Deferred Items
 
@@ -175,6 +176,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-16T04:13:56.000Z
-Stopped at: Quick task 261215-uvm bundled qrcode so the Chrome helper installs from this build; Phase 10 verification human_needed
+Last session: 2026-12-16T04:40:00.000Z
+Stopped at: Quick task 261215-v1r dropped the remote phone and the phone task runner, and removed their code; Phase 10 verification human_needed
 Resume file: None

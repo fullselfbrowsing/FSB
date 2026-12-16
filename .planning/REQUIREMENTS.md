@@ -8,15 +8,15 @@
 - As a coding-agent user, I want `install --phone` to pair my phone with a terminal QR so the agent can drive it over stdio without OAuth.
 - As a coding-agent user, I want the phone to answer FSB's existing tool names so I do not learn a second protocol.
 - As the phone's owner, I want on-device rails a hijacked model cannot approve, so a prompt injection cannot send, pay, or read an OTP.
-- As a remote-client user, I want the same task to run through the existing `fsb-server` without that server storing my screen.
+- As the phone's owner, I want the phone to pair only with my own computer, over the USB cable or the same Wi-Fi, so nothing on the internet can drive it.
 
 ## Acceptance Criteria
 
 - Nearby path: a fake or real device socket authenticates before any forward traffic, and the hub still refuses a non-loopback bind.
 - Nearby path: password values never appear in a snapshot, a ref miss performs no gesture, and an open confirmation gate refuses `click_at`.
-- Remote path: a dropped socket returns `device_disconnected`, and a retry of the same handle does not gesture twice.
+- No remote path: a pairing code or a saved binding that names an internet address is refused, and `run_task`, `stop_task` and `get_task_status` are refused on every phone.
 - Distribution path: the signed APK exists, Play is a written decision and not a submission, and this repo has no remote or PR against `fullselfbrowsing/FSB`.
-- A check that needs a Pixel, a Samsung, a logged-in third-party app, or a Fly credential is logged when that thing is absent. It does not delete the requirement.
+- A check that needs a Pixel, a Samsung, or a logged-in third-party app is logged when that thing is absent. It does not delete the requirement.
 
 ## Definition of Done
 
@@ -27,14 +27,14 @@
 
 ## v1 Requirements
 
-This milestone is the whole architecture. There is no v2 backlog. "Hidden" is a v1 requirement: the tool is absent, not faked.
+This milestone is the whole architecture except the remote phone and the task runner on the phone, which the owner dropped on 2026-12-15 (see Out of Scope). There is no v2 backlog. "Hidden" is a v1 requirement: the tool is absent, not faked.
 
 ### Contract
 
 - [x] **TS-ENVELOPE**: The phone speaks the existing {id, type, payload} envelope, including agent:register, mcp:execute-action, the snapshot and read types, mcp:result, and a 25-second mcp:ping. It is not a new MCP dialect.
   - Phase 10 note: on the one server the bridge answers agent:register for a phone itself and sends the phone no registration. The envelope and the other types are as stated. OS-SLOT is the current rule.
 - [x] **TS-TOOL-SURFACE**: The --phone surface advertises FSB's tool names. Hidden tools are absent, not fake successes. Phase 4–6 tools stay unadvertised until those phases land.
-  - Phase 10 note: the server has no --phone surface any more. One server advertises upstream's tool list to every session, and a browser-only tool called on a phone is refused with TOOL_NOT_ON_PHONE with nothing sent. The remote relay's list on fsb-server still leaves the ten tools out. OS-NOFLAG and OS-REFUSE are the current rule.
+  - Phase 10 note: the server has no --phone surface any more. One server advertises upstream's tool list to every session, and a browser-only tool called on a phone is refused with TOOL_NOT_ON_PHONE with nothing sent. The remote relay and its own list were removed on 2026-12-15. OS-NOFLAG and OS-REFUSE are the current rule.
 - [x] **TS-QUEUE-OWNERSHIP**: The FIFO mutation queue, read-only bypass, ownership cap of 8, and mandatory visual_reason plus allowlisted client keep working. The phone mints window handles in the existing tab shape.
 - [x] **TS-GRAMMAR**: get_page_snapshot emits FSB's markdown grammar: app-identity header, existing region order, one Keyboard line, eN refs, and the 12,000-character / 80-element defaults. Grammar changes only if the spike records a measured reason before the projector is committed.
 - [x] **TS-DISPATCH-FIELDS**: get_page_snapshot returns {success, tool, snapshot, elementCount, url, tabId}. url is app://package/activity. tabId is a window handle.
@@ -58,7 +58,8 @@ This milestone is the whole architecture. There is no v2 backlog. "Hidden" is a 
 - [x] **TS-OTP**: The agent never reads or fills an OTP. The human types it. There is no SMS permission, notification listener, or clipboard tool.
 - [x] **TS-INDICATOR**: A persistent foreground notification, an overlay badge while bound, and a distinct agent-acting state are visible whenever the service is on. The overlay uses the PR #173 overlay palette.
 - [x] **TS-KILL**: A volume chord and a notification action each unbind the service and revoke the session token.
-- [x] **TS-CONSENT**: The consent screen names what will run, the task, allowed packages, and duration. The remote phase names the remote agent on the same screen.
+- [x] **TS-CONSENT**: The consent screen names what will run, the task, allowed packages, and duration.
+  - 2026-12-15 note (quick 261215-v1r): the sentence that the remote phase names the remote agent on the same screen went with the remote phone. Every pairing names a nearby terminal.
 - [x] **TS-DATAMARK**: Tree-derived strings in tool results are marked untrusted content, not bare prose.
 - [x] **TS-NORETAIN**: The recorder's logs, the session journal, and anything that leaves the phone do not retain messaging-app message bodies. Stills of chat apps the agent drives stay in app-private storage under RD-PLAYBACK-GUARD and never leave the phone.
 - [x] **TS-PING**: The phone sends mcp:ping every 25 seconds and reconnects with backoff from 2 seconds to 30 seconds. Reconnect does not replay the last gesture.
@@ -67,6 +68,7 @@ This milestone is the whole architecture. There is no v2 backlog. "Hidden" is a 
 - [x] **TS-VISIBILITY**: Launchable apps come from queryIntentActivities(MAIN/LAUNCHER) and queries. QUERY_ALL_PACKAGES is absent.
 - [x] **TS-SDK-PIN**: The vendored server stays on @modelcontextprotocol/sdk 1.29.0. v2 packages are a relay front door only. No v1-to-v2 codemod.
   - Phase 10 note: superseded by OS-BASE (D-04). The vendored server is on @modelcontextprotocol/sdk 1.32.2, upstream 0.95.0's pin. The other two sentences still hold: v2 packages are the relay front door only, and no codemod was run.
+  - 2026-12-15 note (quick 261215-v1r): the relay front door was removed with the relay, so no v2 package is used anywhere. No codemod was run.
 ### One server
 
 Added 2026-12-11 with Phase 10. The owner chose to move the vendored server to upstream 0.95.0 and make the phone a third browser kind. Where these differ from an earlier requirement (TS-TOOL-SURFACE, TS-SDK-PIN, TOOL-H01 to TOOL-H10), the earlier one keeps its record and this section is the current rule.
@@ -91,17 +93,11 @@ Added 2026-12-11 with Phase 10. The owner chose to move the vendored server to u
 
 - [x] **RD-SPIKE**: A throwaway mirror page produces a measurement table of tokens, fidelity, latency, and RecyclerView ref stability, or a logged device gap. android/ and vendor/fsb/ do not import it.
 - [x] **RD-DESIGN**: Every user-visible surface uses the PR #173 tokens. Product accent is #ff6b35. Overlay accent is #ff8c00. They are not swapped. There is no polish phase and no Material You skin.
-- [x] **RD-REMOTE**: The same cross-app task can run through the existing Fly app fsb-server. This run does not create a Fly app and does not deploy. A missing credential is logged.
-- [x] **RD-OAUTH**: The relay is an OAuth 2.1 resource server: PKCE S256, protected-resource metadata, audience binding, user consent on every connection, no client_credentials. Tokens not issued for this server are rejected.
-- [x] **RD-WIRES**: One relay endpoint speaks legacy Streamable HTTP and the 2026-07-28 stateless shape, modern-first.
-- [x] **RD-DISCONNECT**: A dropped phone socket fails the in-flight call with device_disconnected inside the client timeout.
-- [x] **RD-IDEMPOTENT**: A retry of the same handle returns the stored result and does not gesture again.
-- [ ] **RD-LONGACTION**: run_task, stop_task, and get_task_status are the long-action pattern on the relay. They are hidden, not faked, on the nearby-only surface.
+- [x] **RD-REMOTE**: There is no remote phone. A phone pairs over the USB cable or the same Wi-Fi only. A pairing code or a saved binding that names any other address, the relay's included, is refused, and a saved one is deleted before anything dials it.
+  - 2026-12-15 note (quick 261215-v1r): rewritten. It said the same cross-app task could run through the existing Fly app fsb-server. The owner dropped the remote phone, and the relay code was removed.
+- [x] **RD-LONGACTION**: There is no long-action pattern on a phone. run_task, stop_task, and get_task_status are refused on every phone, never faked: the server answers TOOL_NOT_ON_PHONE and sends nothing, and the phone answers TOOL_ABSENT.
+  - 2026-12-15 note (quick 261215-v1r): rewritten. It said the three were the long-action pattern on the relay. There is no autopilot on the phone.
 - [x] **RD-FGS**: The outbound socket lives in the accessibility-service process. Foreground type is connectedDevice, or specialUse with the subtype property if a device rejects it. Never dataSync.
-- [ ] **RD-FCM**: FCM wake checks priority and falls back to a visible notification. FCM does not carry tool payloads.
-- [x] **RD-DASHBOARD**: A connected-agents page lists bindings and can revoke one. When that surface exists, it can also show the pairing QR.
-- [x] **RD-DIRECTORY**: server.json has a remotes[] entry and tool annotations sufficient for a later directory submission. Acceptance by Anthropic is not an exit criterion.
-- [x] **RD-DUMBPIPE-DOC**: The dumb-pipe alternative is a short document. It is not implemented.
 - [x] **RD-VAULT**: list_credentials, fill_credential, list_payment_methods, and use_payment_method use Android Keystore and biometric unlock. The model sees ids and masked metadata only. Raw secrets never cross the socket.
 - [x] **RD-TRIGGERS**: trigger, stop_trigger, get_trigger_status, and list_triggers run live-observe on the accessibility stream. refresh-poll is not implemented.
 - [x] **RD-MEMORY**: search_memory, get_memory_stats, and get_site_guide are keyed by package. The store is 500 entries, 8 MB, keyword plus recency. Guides exist for a dozen apps chosen in planning.
@@ -175,9 +171,12 @@ Added 2026-12-11 with Phase 10. The owner chose to move the vendored server to u
 - [x] **TOOL-A13**: close_tab sends GLOBAL_ACTION_HOME and does not claim a force-stop.
 - [x] **TOOL-A14**: get_dom_snapshot returns the reduced JSON projection and keeps delta encoding.
 - [x] **TOOL-A15**: capture_screenshot returns a viewport JPEG. full_page, element, and device_mode are dropped.
-- [ ] **TOOL-A16**: run_task starts an on-phone loop and returns a handle. It is hidden until the remote phase.
-- [ ] **TOOL-A17**: stop_task stops that loop. It is hidden until the remote phase.
-- [x] **TOOL-A18**: get_task_status reports the handle. It is hidden until the remote phase.
+- [x] **TOOL-A16**: run_task is refused on a phone: the server answers TOOL_NOT_ON_PHONE and sends nothing, and the phone answers TOOL_ABSENT. There is no on-phone task loop.
+  - 2026-12-15 note (quick 261215-v1r): rewritten. It said run_task starts an on-phone loop once the remote phase lands. There is no autopilot on the phone.
+- [x] **TOOL-A17**: stop_task is refused on a phone the same way. There is no loop to stop.
+  - 2026-12-15 note (quick 261215-v1r): rewritten with TOOL-A16.
+- [x] **TOOL-A18**: get_task_status is refused on a phone the same way. No handle is faked.
+  - 2026-12-15 note (quick 261215-v1r): rewritten with TOOL-A16.
 - [x] **TOOL-A19**: trigger starts live-observe on TYPE_WINDOW_CONTENT_CHANGED, filtered to a locator.
 - [x] **TOOL-A20**: stop_trigger stops a live-observe trigger.
 - [x] **TOOL-A21**: get_trigger_status reports a trigger.
@@ -212,7 +211,7 @@ Added 2026-12-11 with Phase 10. The owner chose to move the vendored server to u
   - Phase 10 note: on the one server refresh is in the tool list, because the list is the browser's too. Called on a phone it is refused with TOOL_NOT_ON_PHONE and nothing is sent. OS-REFUSE is the current rule.
 ## v2 Requirements
 
-None. Do not move the remote phone, parity, or distribution out of this milestone.
+None. Parity and distribution stay in this milestone. The remote phone and the task runner on the phone were not moved here: the owner dropped them on 2026-12-15 (see Out of Scope).
 
 ## Out of Scope
 
@@ -221,9 +220,9 @@ None. Do not move the remote phone, parity, or distribution out of this mileston
 | iOS, including a tethered lab phone | No public API lets one app read or drive another. |
 | Google Play listing of the autonomous agent | Play prohibits autonomous plan-and-execute Accessibility use. |
 | isAccessibilityTool | Named enforcement trigger. This app is not an accessibility tool. |
-| A new Fly app | The relay is the existing fsb-server. |
+| A new Fly app | There is no relay. The remote phone was dropped on 2026-12-15. |
 | Any write or PR to fullselfbrowsing/FSB | The owner migrates and opens that PR after testing. |
-| Dumb-pipe relay implementation | Documented hardening only. |
+| Dumb-pipe relay implementation | There is no relay to harden. Its note was removed with the relay on 2026-12-15. |
 | EXECUTE_APP_FUNCTIONS | Internal permission. The catalog shape can swap later. |
 | Play-compliant scripted SKU | Decision recorded, not built. |
 | WebRTC control or preview channel | No coding-agent client speaks it. WebSocket and on-demand JPEG. |
@@ -232,22 +231,25 @@ None. Do not move the remote phone, parity, or distribution out of this mileston
 | QUERY_ALL_PACKAGES | Not a permitted automation use. |
 | dataSync foreground service | Capped and the wrong process model. |
 | refresh-poll triggers | No phone meaning. live-observe only. |
-| Official MCP Tasks extension | run_task, stop_task, and get_task_status are the pattern. |
+| Official MCP Tasks extension | There is no task runner on the phone. |
 | Cloud phone as the product | The user's phone. An emulator is a check. |
 | Phone-hosted OAuth on the LAN | Claude Code will not send OAuth credentials there. |
 | Reflective stuck detection | Identical-hash stop only. |
 | Raw secrets on the wire, or a PIN/PBKDF2 vault port | Keystore. Ids and masked metadata only. |
 | PR #173 product behavior | Design tokens only. Not the 1Password vault, settings tool, or dashboard sunset. |
-| Persisted trees or screenshots on the relay | In-memory for the call only. Stated in tool descriptions. |
+| Persisted trees or screenshots on the relay | There is no relay. |
 | Agent-read OTPs | The human types the code. |
 | Safety as prompt text only | Rails are on the device. |
 | A capture path around FLAG_SECURE | Return the platform error. |
 | Shizuku as the install product | install --phone. Document the reboot limitation. |
 | close_tab force-stop | GLOBAL_ACTION_HOME, and say so. |
-| Holding a long remote call open | Handle plus poll, plus idempotent retry. |
+| Holding a long remote call open | There is no remote call. |
 | Covert remote access | Indicator, kill switch, and consent. |
 | A second tool protocol | Existing names, existing envelope. |
-| MCP SDK v1-to-v2 codemod of the clone | Pin 1.29.0. v2 packages are the relay front door only. Phase 10 note: the pin is 1.32.2 since OS-BASE; the codemod is still out of scope. |
+| MCP SDK v1-to-v2 codemod of the clone | Pin 1.29.0. v2 packages are the relay front door only. Phase 10 note: the pin is 1.32.2 since OS-BASE; the codemod is still out of scope. The relay front door was removed on 2026-12-15, so no v2 package is used. |
+| Remote phone over the internet: the relay on fsb-server, its OAuth resource server, both wire shapes, the /phone page, and the server.json remotes[] entry (RD-OAUTH, RD-WIRES, RD-DISCONNECT, RD-IDEMPOTENT, RD-DASHBOARD, RD-DIRECTORY, RD-DUMBPIPE-DOC) | Dropped by the owner on 2026-12-15. A phone pairs over the USB cable or the same Wi-Fi only. The code was removed in quick task 261215-v1r. |
+| FCM wake (RD-FCM) | It served only the remote phone and was dropped with it on 2026-12-15. It was never wired. |
+| A task runner on the phone (run_task, stop_task, get_task_status) | Dropped by the owner on 2026-12-15: there is no autopilot on the app. The three are refused on every phone (RD-LONGACTION, TOOL-A16 to TOOL-A18). |
 
 ## Traceability
 
@@ -289,17 +291,17 @@ Every v1 requirement maps to exactly one phase. Split work is not a second mappi
 | TS-SDK-PIN | Phase 2 | Complete |
 | RD-SPIKE | Phase 1 | Complete |
 | RD-DESIGN | Phase 3 | Complete |
-| RD-REMOTE | Phase 4 | Complete |
-| RD-OAUTH | Phase 4 | Complete |
-| RD-WIRES | Phase 4 | Complete |
-| RD-DISCONNECT | Phase 4 | Complete |
-| RD-IDEMPOTENT | Phase 4 | Complete |
-| RD-LONGACTION | Phase 4 | Pending |
+| RD-REMOTE | Phase 4 | Complete, rewritten 2026-12-15 |
+| RD-OAUTH | Phase 4 | Dropped 2026-12-15 |
+| RD-WIRES | Phase 4 | Dropped 2026-12-15 |
+| RD-DISCONNECT | Phase 4 | Dropped 2026-12-15 |
+| RD-IDEMPOTENT | Phase 4 | Dropped 2026-12-15 |
+| RD-LONGACTION | Phase 4 | Complete, rewritten 2026-12-15 |
 | RD-FGS | Phase 4 | Complete |
-| RD-FCM | Phase 4 | Pending |
-| RD-DASHBOARD | Phase 4 | Complete |
-| RD-DIRECTORY | Phase 4 | Complete |
-| RD-DUMBPIPE-DOC | Phase 4 | Complete |
+| RD-FCM | Phase 4 | Dropped 2026-12-15 |
+| RD-DASHBOARD | Phase 4 | Dropped 2026-12-15 |
+| RD-DIRECTORY | Phase 4 | Dropped 2026-12-15 |
+| RD-DUMBPIPE-DOC | Phase 4 | Dropped 2026-12-15 |
 | RD-VAULT | Phase 5 | Complete |
 | RD-TRIGGERS | Phase 5 | Complete |
 | RD-MEMORY | Phase 5 | Complete |
@@ -366,9 +368,9 @@ Every v1 requirement maps to exactly one phase. Split work is not a second mappi
 | TOOL-A13 | Phase 3 | Complete |
 | TOOL-A14 | Phase 3 | Complete |
 | TOOL-A15 | Phase 3 | Complete |
-| TOOL-A16 | Phase 4 | Pending |
-| TOOL-A17 | Phase 4 | Pending |
-| TOOL-A18 | Phase 4 | Complete |
+| TOOL-A16 | Phase 4 | Complete, rewritten 2026-12-15 |
+| TOOL-A17 | Phase 4 | Complete, rewritten 2026-12-15 |
+| TOOL-A18 | Phase 4 | Complete, rewritten 2026-12-15 |
 | TOOL-A19 | Phase 5 | Complete |
 | TOOL-A20 | Phase 5 | Complete |
 | TOOL-A21 | Phase 5 | Complete |
@@ -402,10 +404,10 @@ Every v1 requirement maps to exactly one phase. Split work is not a second mappi
 | OS-PHONE | Phase 10 | Complete |
 
 **Coverage:**
-- v1 requirements: 145 total
-- Mapped to phases: 145
+- v1 requirements: 137 in scope. 145 were written, and 8 were dropped on 2026-12-15 with the remote phone: RD-OAUTH, RD-WIRES, RD-DISCONNECT, RD-IDEMPOTENT, RD-FCM, RD-DASHBOARD, RD-DIRECTORY, RD-DUMBPIPE-DOC.
+- Mapped to phases: 137
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-01*
-*Last updated: 2026-12-15 after quick task 261215-udk vendored the MCP server from upstream PR 212 (1.0.0)*
+*Last updated: 2026-12-15 after quick task 261215-v1r dropped the remote phone and the task runner on the phone*
