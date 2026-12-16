@@ -1,0 +1,67 @@
+package com.fullselfbrowsing.phone.shell
+
+import android.content.Context
+import com.fullselfbrowsing.phone.PhoneAccessibilityService
+import com.fullselfbrowsing.phone.bridge.PendingPair
+import com.fullselfbrowsing.phone.indicator.KillSwitch
+import com.fullselfbrowsing.phone.record.PackageMemory
+import com.fullselfbrowsing.phone.record.RecordingStore
+import com.fullselfbrowsing.phone.record.SessionJournal
+import com.fullselfbrowsing.phone.record.UsageMeter
+import java.io.File
+
+/**
+ * The Settings tab's four actions, each run at once after its confirm. With FSB on in Accessibility, each goes
+ * through the running service, which owns the socket, the session in progress and the stores. With FSB off, the
+ * service is not there to own anything, and each works on the files directly.
+ *
+ * None of them turns FSB off in Accessibility, and each touches only what it names: Unpair never deletes the vault,
+ * the recordings, app memory or usage.
+ */
+internal object SettingsActions {
+    /**
+     * Unpair this phone, on the main thread. Strips only the stored secret and deletes a pending pair; the device id
+     * and the rest of the binding's record stay. With the service running, it also closes the socket, keeping the
+     * bridge for the next pairing, and ends the open session as partial. Either way the shell lands on the pairing
+     * page through [HandsetState.unpairs].
+     */
+    fun unpair(context: Context) {
+        val service = PhoneAccessibilityService.active
+        if (service != null) {
+            service.unpair()
+            return
+        }
+        KillSwitch.revoke(context.filesDir)
+        File(context.filesDir, PendingPair.FILE).delete()
+        HandsetState.unpaired()
+    }
+
+    /**
+     * Delete all recordings, off the main thread: every saved session row and recording. Returns how many saved
+     * sessions were removed. A session being recorded right now goes on and is saved when it ends.
+     */
+    fun deleteAllRecordings(context: Context): Int {
+        PhoneAccessibilityService.active?.let { return it.deleteAllSessions() }
+        val removed = SessionJournal(File(context.filesDir, SessionJournal.FILE)).deleteAll()
+        RecordingStore(File(context.filesDir, RecordingStore.DIRECTORY)).deleteAll(emptySet())
+        return removed
+    }
+
+    /** Clear app memory, off the main thread: only what memory keeps of each app, its file and the file's temporary copy. */
+    fun clearAppMemory(context: Context) {
+        val service = PhoneAccessibilityService.active
+        if (service != null) {
+            service.clearMemory()
+            return
+        }
+        PackageMemory(File(context.filesDir, PackageMemory.FILE)).clear()
+    }
+
+    /**
+     * Reset usage metrics, off the main thread: installing the meter reads its store. Only the usage counts go; the
+     * "Price as" model stays. The meter is the process's one, so this is the same with the service on or off.
+     */
+    fun resetUsage(context: Context) {
+        UsageMeter.install(context).reset()
+    }
+}

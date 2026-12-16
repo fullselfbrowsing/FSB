@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.media.session.MediaSession
 import android.os.Build
@@ -47,6 +48,7 @@ import com.fullselfbrowsing.phone.indicator.OverlayBadge
 import com.fullselfbrowsing.phone.indicator.RequestNotifier
 import com.fullselfbrowsing.phone.indicator.VisualSession
 import com.fullselfbrowsing.phone.indicator.VolumeChord
+import com.fullselfbrowsing.phone.indicator.Attached
 import com.fullselfbrowsing.phone.project.Bounds
 import com.fullselfbrowsing.phone.project.CaptureMask
 import com.fullselfbrowsing.phone.project.Fixture
@@ -65,6 +67,7 @@ import com.fullselfbrowsing.phone.record.RecordingTimeline
 import com.fullselfbrowsing.phone.record.RecordingTools
 import com.fullselfbrowsing.phone.record.RunFollower
 import com.fullselfbrowsing.phone.record.SessionGrace
+import com.fullselfbrowsing.phone.record.SessionJournal
 import com.fullselfbrowsing.phone.record.SessionRecording
 import com.fullselfbrowsing.phone.record.SessionRecorder
 import com.fullselfbrowsing.phone.record.StillWorker
@@ -92,6 +95,7 @@ import com.fullselfbrowsing.phone.vault.VaultController
 import com.fullselfbrowsing.phone.vault.VaultForeground
 import com.fullselfbrowsing.phone.shell.HandsetState
 import com.fullselfbrowsing.phone.shell.PhoneAppearance
+import com.fullselfbrowsing.phone.shell.PhoneSettings
 import com.fullselfbrowsing.phone.shell.ConsentCopy
 import com.fullselfbrowsing.phone.shell.RulesCopy
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -114,8 +118,15 @@ class PhoneAccessibilityService : AccessibilityService() {
     val gestureSink: GestureSink = platformSink
     private val liveTree = LiveTree(this, refs)
     private val projector = Projector(refs, secrets)
-    private val recorder by lazy { SessionRecorder(secrets, File(filesDir, "phone-sessions.json")) }
-    private val recordings by lazy { RecordingStore(File(filesDir, RecordingStore.DIRECTORY)) }
+    private val recorder by lazy { SessionRecorder(secrets, File(filesDir, SessionJournal.FILE)) }
+    /** Its storage limit and retention are the owner's Settings choices, read again at every sweep. */
+    private val recordings by lazy {
+        RecordingStore(
+            File(filesDir, RecordingStore.DIRECTORY),
+            maxTotalBytes = { PhoneSettings.read(this).storageBytes },
+            maxAgeMs = { PhoneSettings.read(this).retentionMs },
+        )
+    }
     private val recording by lazy {
         RecordingTools(checkNotNull(recorder.journal), supervisor.gate, ::recordingBlocked) { recordings.stats(it).wire() }
     }
@@ -141,7 +152,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             now = SystemClock::elapsedRealtime,
         )
     }
-    private val memory by lazy { PackageMemory(File(filesDir, "package-memory.tsv")) }
+    private val memory by lazy { PackageMemory(File(filesDir, PackageMemory.FILE)) }
     private val triggers = LiveTriggers(refs, secrets)
     private val changedPackages = PendingContentChanges()
     private val observationThread = HandlerThread("fsb-screen-observation")
@@ -205,7 +216,10 @@ class PhoneAccessibilityService : AccessibilityService() {
     @Volatile private var approvedAction: PendingAction? = null
     @Volatile private var gateVisible = false
     private lateinit var notifier: AgentNotifier
-    private var mediaSession: MediaSession? = null
+    /** The volume chord's MediaSession, which exists only while Volume down x3 is on in Settings. */
+    private val volumeKill = Attached({ VolumeChord { stopAgent() }.attach(this) }, MediaSession::release)
+    /** Held here: SharedPreferences keeps its listeners weakly, and a listener in a local would stop firing. */
+    private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> settingChanged(key) }
 
     val bridge: BridgeClient by lazy {
         BridgeClient(TokenStore(filesDir), supervisor).also { client ->
@@ -234,6 +248,13 @@ class PhoneAccessibilityService : AccessibilityService() {
                     HandsetState.unreachable.value = true
                 }
             }
+            // Settings, read at every drop. Off, nothing is retried and the Overview offers Reconnect.
+            client.autoReconnect = { PhoneSettings.read(this).reconnect }
+            client.onReconnectSkipped = {
+                HandsetState.waiting.value = HandsetState.bound.value
+                badge.refresh()
+                refreshNotification()
+            }
             client.onPaired = {
                 // A new pairing may be another computer: nothing the last one's agents did carries over.
                 recentApps.clear()
@@ -247,6 +268,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 grace.back()
                 HandsetState.reconnecting.value = false
                 HandsetState.unreachable.value = false
+                HandsetState.waiting.value = false
                 badge.refresh()
                 refreshNotification()
             }
@@ -342,6 +364,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         AuditLog.install(filesDir).warm()
         HandsetState.restore(this)
         HandsetState.paused.value = false
+        HandsetState.waiting.value = false
         if (!observationThread.isAlive) observationThread.start()
         observationHandler = Handler(observationThread.looper)
         // The access prefs load off the main thread. feedLaunchable below takes the same store, waiting only if the
@@ -393,7 +416,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (deviceUiVisible() || vault.containsFilledSecrets) null else {
                 // The extension hides its overlays unless include_fsb_overlays is set, so the phone does too.
                 val quiet: ((resume: () -> Unit) -> Unit) -> Unit = { request -> mainExecutor.execute { badge.quietly(request) } }
-                ScreenshotGrab.grab(this, if (overlays) null else quiet, ::captureMask).takeUnless {
+                ScreenshotGrab.grab(this, if (overlays) null else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx).takeUnless {
                     deviceUiVisible() || vault.containsFilledSecrets || screenRefusal(readWindows()) != null
                 }
             }
@@ -405,6 +428,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             perception.packageName = info.packageName
             perception.passwordVisible = vault.containsFilledSecrets || liveTree.hasSecret()
         }
+        // The process-wide gate reads the owner's approval timeout at each prompt, through the application context so
+        // it never keeps a destroyed service.
+        val app = applicationContext
+        supervisor.gate.timeoutMs = { PhoneSettings.read(app).approvalMs }
         supervisor.gate.onResolved = resolved@{ approved ->
             gateVisible = false
             ConfirmationActivity.finishIfShowing()
@@ -469,8 +496,8 @@ class PhoneAccessibilityService : AccessibilityService() {
             stopAgent("Advanced Protection status could not be verified.")
             return
         }
-        val chord = VolumeChord { stopAgent() }
-        mediaSession = chord.attach(this)
+        volumeKill.apply(PhoneSettings.read(this).volumeKill)
+        PhoneSettings.prefs(this).registerOnSharedPreferenceChangeListener(settingsListener)
         val client = bridge
         // A saved binding this build does not dial, such as one an earlier build made with
         // the relay, is deleted before anything reads it.
@@ -659,8 +686,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         closeSession()
         if (stillThread.isAlive) stillThread.quitSafely()
         capabilities.disconnect()
-        mediaSession?.release()
-        mediaSession = null
+        volumeKill.apply(false)
+        PhoneSettings.prefs(this).unregisterOnSharedPreferenceChangeListener(settingsListener)
         badge.hide()
         if (active === this) {
             active = null
@@ -880,6 +907,74 @@ class PhoneAccessibilityService : AccessibilityService() {
     internal fun deleteSession(id: String) {
         recorder.journal?.delete(id)
         recordings.delete(id)
+    }
+
+    /**
+     * A Settings choice changed, on the main thread. Volume down x3 attaches or releases the chord's MediaSession, a
+     * retention or storage change sweeps the recordings at once, and Reconnect automatically turned back on while
+     * the binding waits dials it. It never touches the pairing, the vault, the recordings' rows or app memory.
+     */
+    private fun settingChanged(key: String?) {
+        when (key) {
+            PhoneSettings.VOLUME_KILL ->
+                if (active === this && !supervisor.selfDisabled) volumeKill.apply(PhoneSettings.read(this).volumeKill)
+            PhoneSettings.RETENTION_DAYS, PhoneSettings.STORAGE_MB -> stills.sweep { recorder.journal?.ids().orEmpty() }
+            PhoneSettings.RECONNECT -> if (PhoneSettings.read(this).reconnect && HandsetState.waiting.value) reconnectNow()
+        }
+    }
+
+    /**
+     * Unpair this phone, from Settings, on the main thread. Only the stored secret and a pending pair are deleted.
+     * The socket closes through the bridge's unbind, which keeps the bridge for the next pairing, and the open
+     * session's journal row is written as partial. FSB stays on in Accessibility, and the agent is not stopped. It
+     * never deletes the vault, the recordings, app memory or usage.
+     */
+    internal fun unpair() {
+        KillSwitch.revoke(filesDir)
+        File(filesDir, PendingPair.FILE).delete()
+        gestureSink.cancelInFlight()
+        bridge.unbind()
+        closeSession()
+        runs.clear()
+        recentApps.clear()
+        // After unbind, whose drop marked the binding as reconnecting.
+        HandsetState.unpaired()
+        badge.endSession()
+        badge.refresh()
+        refreshNotification()
+    }
+
+    /**
+     * The Overview's Reconnect button, with Reconnect automatically off: dials the stored binding once, off the main
+     * thread. When no dial starts, the phone waits again. It never pairs and never changes a setting.
+     */
+    internal fun reconnectNow() {
+        if (!::observationHandler.isInitialized) return
+        HandsetState.waiting.value = false
+        refreshNotification()
+        observationHandler.post {
+            if (!bridge.reconnectNow()) {
+                HandsetState.waiting.value = HandsetState.reconnecting.value
+                refreshNotification()
+            }
+        }
+    }
+
+    /**
+     * Delete all recordings, from Settings, off the main thread: every saved session row and recording, with the
+     * row count. The session being recorded goes on. It never touches the pairing, the vault or app memory.
+     */
+    internal fun deleteAllSessions(): Int {
+        stills.deleteAll()
+        return recorder.journal?.deleteAll() ?: 0
+    }
+
+    /**
+     * Clear app memory, from Settings, off the main thread: only what memory keeps of each app. It never touches the
+     * pairing, the vault or the recordings.
+     */
+    internal fun clearMemory() {
+        memory.clear()
     }
 
     private fun recordingBlocked(foregroundPackage: String = foregroundInfo().packageName): Boolean =

@@ -1,0 +1,168 @@
+package com.fullselfbrowsing.phone.shell
+
+import com.fullselfbrowsing.phone.act.SettledWait
+import com.fullselfbrowsing.phone.safety.ConfirmationGate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Quick task 261216-hhy: the service reads the Settings choices where it acts, and Settings' actions touch only what
+ * they name. Also the approval gate's margins against the server's wait (answer 1) and against the card and
+ * capability controllers' own timers (amendment 17).
+ */
+class SettingsWiringTest {
+    private val main = "android/app/src/main/java/com/fullselfbrowsing/phone"
+    private val service by lazy { repoFile("$main/PhoneAccessibilityService.kt").readText() }
+
+    @Test
+    fun theServiceReadsEachSettingWhereItActs() {
+        for (pin in listOf(
+            "autoReconnect = { PhoneSettings.read(this).reconnect }",
+            "client.onReconnectSkipped = {",
+            "maxTotalBytes = { PhoneSettings.read(this).storageBytes }",
+            "maxAgeMs = { PhoneSettings.read(this).retentionMs }",
+            "supervisor.gate.timeoutMs = { PhoneSettings.read(app).approvalMs }",
+            "volumeKill.apply(PhoneSettings.read(this).volumeKill)",
+            "volumeKill.apply(false)",
+            ".registerOnSharedPreferenceChangeListener(settingsListener)",
+            ".unregisterOnSharedPreferenceChangeListener(settingsListener)",
+            "ScreenshotGrab.grab(this, if (overlays) null else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx)",
+        )) {
+            assertTrue(pin, service.contains(pin))
+        }
+        // The volume chord's MediaSession lives only in the holder, so Volume down x3 off creates none.
+        assertFalse(service.contains("mediaSession"))
+        assertTrue(service.contains("Attached({ VolumeChord { stopAgent() }.attach(this) }, MediaSession::release)"))
+        // The listener is a field: SharedPreferences holds listeners weakly.
+        assertTrue(service.contains("private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener"))
+    }
+
+    @Test
+    fun theListenerIsRegisteredOnceTheHolderAppliesAndUnregisteredOnDestroy() {
+        val connected = service.substringAfter("override fun onServiceConnected() {").substringBefore("\n    }\n")
+        val applied = connected.indexOf("volumeKill.apply(PhoneSettings.read(this).volumeKill)")
+        val registered = connected.indexOf("PhoneSettings.prefs(this).registerOnSharedPreferenceChangeListener(settingsListener)")
+        assertTrue(applied >= 0 && applied < registered)
+        // The first connect when the service starts still happens, whatever Reconnect automatically says.
+        assertTrue(registered < connected.indexOf("client.openAuth(id, secret)"))
+        val destroy = service.substringAfter("override fun onDestroy() {").substringBefore("\n    }\n")
+        assertTrue(destroy.contains("volumeKill.apply(false)"))
+        assertTrue(destroy.contains("PhoneSettings.prefs(this).unregisterOnSharedPreferenceChangeListener(settingsListener)"))
+        // The gate reads the choice through the application context, not the service.
+        assertTrue(connected.contains("val app = applicationContext"))
+    }
+
+    @Test
+    fun aSocketThatOpensAndAStartingServiceClearTheWait() {
+        val opened = service.substringAfter("client.onAuthSocketOpened = {").substringBefore("client.onDisconnected = {")
+        assertTrue(opened.contains("HandsetState.waiting.value = false"))
+        val connected = service.substringAfter("override fun onServiceConnected() {").substringBefore("\n    }\n")
+        assertTrue(connected.contains("HandsetState.waiting.value = false"))
+        val skipped = service.substringAfter("client.onReconnectSkipped = {").substringBefore("\n            }\n")
+        assertTrue(skipped.contains("HandsetState.waiting.value = HandsetState.bound.value"))
+        assertTrue(skipped.contains("refreshNotification()"))
+    }
+
+    @Test
+    fun aChangedSettingActsOnlyOnWhatItNames() {
+        val changed = service.substringAfter("private fun settingChanged(key: String?) {").substringBefore("\n    }\n")
+        assertTrue(changed.contains("PhoneSettings.VOLUME_KILL ->"))
+        assertTrue(changed.contains("if (active === this && !supervisor.selfDisabled) volumeKill.apply(PhoneSettings.read(this).volumeKill)"))
+        assertTrue(changed.contains("PhoneSettings.RETENTION_DAYS, PhoneSettings.STORAGE_MB -> stills.sweep { recorder.journal?.ids().orEmpty() }"))
+        assertTrue(changed.contains("PhoneSettings.RECONNECT -> if (PhoneSettings.read(this).reconnect && HandsetState.waiting.value) reconnectNow()"))
+    }
+
+    @Test
+    fun unpairStripsTheSecretAndKeepsFsbOnAndEverythingElse() {
+        val unpair = service.substringAfter("internal fun unpair()").substringBefore("\n    }\n")
+        val steps = listOf(
+            "KillSwitch.revoke(filesDir)",
+            "File(filesDir, PendingPair.FILE).delete()",
+            "gestureSink.cancelInFlight()",
+            "bridge.unbind()",
+            "closeSession()",
+            "runs.clear()",
+            "recentApps.clear()",
+            "HandsetState.unpaired()",
+            "badge.endSession()",
+            "badge.refresh()",
+            "refreshNotification()",
+        )
+        var last = -1
+        for (step in steps) {
+            val at = unpair.indexOf(step)
+            assertTrue(step, at > last)
+            last = at
+        }
+        // D-05 and Pitfall 1: not the Kill path, and nothing stored is deleted.
+        for (forbidden in listOf(
+            "disableSelf", "stopSelf", "stopForeground", "shutDown", "stills.halt", "selfDisabled",
+            "vault.", "recordings.", "memory.", "UsageMeter",
+        )) {
+            assertFalse(forbidden, unpair.contains(forbidden))
+        }
+        // The open session's row is still written as partial.
+        val close = service.substringAfter("private fun closeSession() {").substringBefore("\n    }\n")
+        assertTrue(close.contains("recorder.close(\"partial_task\")"))
+    }
+
+    @Test
+    fun theClearsTouchOnlyWhatTheyName() {
+        val sessions = service.substringAfter("internal fun deleteAllSessions(): Int {").substringBefore("\n    }\n")
+        assertTrue(sessions.contains("recorder.journal?.deleteAll()"))
+        assertTrue(sessions.contains("stills.deleteAll()"))
+        for (forbidden in listOf("memory.", "KillSwitch", "bridge.")) assertFalse(forbidden, sessions.contains(forbidden))
+        val memory = service.substringAfter("internal fun clearMemory() {").substringBefore("\n    }\n")
+        assertEquals("memory.clear()", memory.trim())
+        val reconnect = service.substringAfter("internal fun reconnectNow() {").substringBefore("\n    }\n")
+        assertTrue(reconnect.contains("bridge.reconnectNow()"))
+        assertFalse(reconnect.contains("PhoneSettings"))
+
+        val actions = repoFile("$main/shell/SettingsActions.kt").readText()
+        val unpair = actions.substringAfter("fun unpair(context: Context) {").substringBefore("\n    }\n")
+        assertTrue(unpair.contains("service.unpair()"))
+        assertTrue(unpair.contains("KillSwitch.revoke(context.filesDir)"))
+        assertFalse(unpair.contains("disableSelf"))
+        assertFalse(unpair.contains("VaultFile"))
+    }
+
+    @Test
+    fun ordinaryApprovalsEndBeforeTheServerStopsWaiting() {
+        val manual = repoFile("vendor/fsb/mcp/src/tools/manual.ts").readText()
+        val serverWaitMs = Regex("""\? 150_000 : ([0-9_]+)""").find(manual)?.groupValues?.get(1)?.replace("_", "")?.toLong()
+        assertEquals("the server's default wait in tools/manual.ts", 30_000L, serverWaitMs)
+        // Up to 1 s for the prompt to open, then 1.5 s of foreground wait and the settle wait after an approval.
+        val margin = 1_000L + 1_500L + SettledWait.MAX_MS
+        assertEquals(5_500L, margin)
+        assertTrue(ConfirmationGate.TIMEOUT_MS + margin <= serverWaitMs!!)
+    }
+
+    @Test
+    fun cardAndCapabilityPromptsOutlastTheirControllersTimers() {
+        val vault = repoFile("$main/vault/VaultController.kt").readText()
+        val capability = repoFile("$main/capability/CapabilityController.kt").readText()
+        val fill = constant(vault, "FILL_TIMEOUT_MS")
+        val approval = constant(capability, "APPROVAL_MS")
+        assertEquals(40_000L, fill)
+        assertEquals(35_000L, approval)
+        assertTrue(ConfirmationGate.OWN_DEADLINE_MS >= fill)
+        assertTrue(ConfirmationGate.OWN_DEADLINE_MS >= approval)
+        // These are the two tools whose prompts keep their own deadline.
+        assertTrue(vault.contains("gate.open(\"use_payment_method\""))
+        assertTrue(capability.contains("const val TOOL = \"invoke_capability\""))
+    }
+
+    /** A private `const val NAME = 12_345L` line's value. */
+    private fun constant(source: String, name: String): Long {
+        val match = Regex("""const val $name = ([0-9_]+)L""").find(source) ?: error("no $name")
+        return match.groupValues[1].replace("_", "").toLong()
+    }
+
+    private fun repoFile(relative: String): File {
+        val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
+        return File(root, relative)
+    }
+}
