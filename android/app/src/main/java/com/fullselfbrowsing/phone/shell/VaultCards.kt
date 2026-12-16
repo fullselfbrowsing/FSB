@@ -99,7 +99,8 @@ private fun Chip(label: String) {
  * "No app"; a card adds its brand, last four, expiry and holder.
  *
  * Show reads one value behind one biometric and displays it for 10 s, one at a time, in monospace: never
- * selectable, never copied, and dropped on leaving the tab, on a lock, and when the lock's generation moves. Edit
+ * selectable, never copied, and dropped on leaving the tab, on a lock, when the lock's generation moves, and when
+ * its row is no longer drawn. Edit
  * reads the entry behind one biometric and opens the form; its save asks again. Delete asks FSB's confirm, then one
  * biometric. No two prompts run back to back: each operation's end waits for its prompt to close before another
  * can start.
@@ -138,6 +139,10 @@ internal fun EntryList(
     val labels = appLabels(remember(status.entries) { status.entries.flatMap { it.apps }.distinct() })
     val matches = remember(ofKind, labels, query) { ofKind.filter { entryMatches(it, labels, query) } }
     val visible = matches.take(rows)
+    // A shown value leaves with its row: a chip switch, a search, or anything else that stops drawing the row drops
+    // it, so coming back never draws it again without a prompt.
+    val visibleIds = visible.map { it.id }
+    LaunchedEffect(visibleIds, shown) { if (shown?.first?.let { it !in visibleIds } == true) shown = null }
     val icons = remember { mutableStateMapOf<String, ImageBitmap>() }
     LaunchedEffect(visible) { loadIcons(context, visible.mapNotNull { it.apps.firstOrNull() }.distinct(), icons) }
 

@@ -141,6 +141,7 @@ class VaultTabSourceTest {
             "delay(10_000)",
             "LaunchedEffect(lock) { if (lock != LockState.Unlocked) shown = null }",
             "DisposableEffect(Unit) { onDispose { shown = null } }",
+            "LaunchedEffect(visibleIds, shown) { if (shown?.first?.let { it !in visibleIds } == true) shown = null }",
             "ops.closed || VaultLock.generation != generation || VaultLock.state.value != LockState.Unlocked -> Unit",
             "VaultOps.reveal(entry.id)",
             "VaultOps.draft(entry.id)",
@@ -158,6 +159,8 @@ class VaultTabSourceTest {
         // One row composable draws logins and cards alike, so both get the icon or letter tile.
         assertTrue(Regex("EntryIcon\\(").findAll(cards).count() == 1)
         assertFalse(cards.contains("kind == VaultKind.Login) EntryIcon"))
+        // The ids the row check reads are the rows drawn, after the chip, the search and Show more.
+        assertTrue(cards.indexOf("val visible = matches.take(rows)") in 0 until cards.indexOf("val visibleIds = visible.map { it.id }"))
         // The shown value never reaches semantics: its only accessibility text is the label (B-CR-01).
         assertTrue(cards.contains("Text(value, Modifier.clearAndSetSemantics { contentDescription = heard }, fontFamily = mono"))
         assertTrue(cards.contains("val heard = if (login) VaultCopy.PASSWORD_SHOWN else VaultCopy.CARD_NUMBER_SHOWN"))
