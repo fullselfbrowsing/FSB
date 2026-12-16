@@ -518,13 +518,17 @@ private fun FingerprintUnlock(say: (String) -> Unit, reload: () -> Unit) {
                     TabPrompt.settled = VaultLock.generation
                 }
                 when (step) {
-                    is KeyPrompt.Authorized ->
+                    is KeyPrompt.Authorized -> {
                         // The proof is a Keystore call, so it runs on the key's own thread, never on main.
-                        if (withContext(VaultTabKey.thread) { VaultTabKey.proved(step.cipher) } &&
-                            VaultLock.unlockByBiometric(context, started)
-                        ) {
-                            say(VaultCopy.VAULT_UNLOCKED)
+                        val proved = withContext(VaultTabKey.thread) { VaultTabKey.proved(step.cipher) }
+                        when {
+                            proved && VaultLock.unlockByBiometric(context, started) -> say(VaultCopy.VAULT_UNLOCKED)
+                            // The tab locked again, or was unlocked, while the prompt was up: a stale success is silent.
+                            VaultLock.generation != started || VaultLock.state.value != LockState.Locked -> Unit
+                            // The owner touched the sensor and the Keystore refused the proof: say so, and point at the PIN.
+                            else -> say(VaultCopy.BIOMETRIC_NOT_NOW)
                         }
+                    }
                     KeyPrompt.Changed -> {
                         changed = true
                         VaultTabKey.deleteLater()

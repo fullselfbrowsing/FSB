@@ -253,6 +253,12 @@ class VaultTabSourceTest {
         assertTrue(unlock.indexOf("VaultTabKey.proved(step.cipher)") in 0 until unlock.indexOf("unlockByBiometric("))
         // The proof is a Keystore call, so it runs on the tab key's own thread, never on main.
         assertTrue(unlock.contains("withContext(VaultTabKey.thread) { VaultTabKey.proved(step.cipher) }"))
+        // A success the Keystore will not prove says so; only a success for a lock that has passed is silent.
+        val authorized = unlock.substringAfter("is KeyPrompt.Authorized -> {").substringBefore("\n                    }\n")
+        assertTrue(authorized.contains("proved && VaultLock.unlockByBiometric(context, started) -> say(VaultCopy.VAULT_UNLOCKED)"))
+        assertTrue(authorized.contains("VaultLock.generation != started || VaultLock.state.value != LockState.Locked -> Unit"))
+        assertTrue(authorized.contains("else -> say(VaultCopy.BIOMETRIC_NOT_NOW)"))
+        assertTrue(authorized.indexOf("-> Unit") < authorized.indexOf("else -> say(VaultCopy.BIOMETRIC_NOT_NOW)"))
         // A prompt that showed while the generation moved settles the new one, so a stop the prompt itself caused
         // cannot reopen it in a loop; a Stale, which never showed, settles nothing.
         val settle = "if ((step is KeyPrompt.Authorized || step == KeyPrompt.Cancelled) && VaultLock.generation != started) {\n" +
