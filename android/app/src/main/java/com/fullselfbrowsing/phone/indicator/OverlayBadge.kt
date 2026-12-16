@@ -62,6 +62,13 @@ class OverlayBadge {
     private var coverSerial = 0
     private val clearWaiters = CopyOnWriteArrayList<CountDownLatch>()
 
+    /** Captures holding the overlay clear right now (main thread). */
+    private var holds = 0
+    /** A render that came in while a capture held the overlay clear (main thread). */
+    private var renderHeld = false
+    /** Highlight and ripple work that came in while a capture held the overlay clear (main thread). */
+    private val heldWork = ArrayList<(FeedbackView) -> Unit>()
+
     fun accentHex() = FsbTokens.overlayAccent
     fun currentHex() = if (synchronized(lock) { session.isActing }) FsbTokens.acting else accentHex()
 
@@ -151,6 +158,7 @@ class OverlayBadge {
             capture {}
             return
         }
+        holds += 1
         var started = false
         var resumed = false
         val resume = Runnable {
@@ -164,6 +172,7 @@ class OverlayBadge {
                     it.alpha = 1f
                     it.invalidate()
                 }
+                endHold()
             }
         }
         val start = Runnable {
@@ -192,6 +201,23 @@ class OverlayBadge {
         }
         main.postDelayed(start, QUIET_FALLBACK_MS)
         main.postDelayed(resume, QUIET_MAX_MS)
+    }
+
+    /**
+     * A capture let the overlay back. What came in while it held the overlay clear starts now, in view:
+     * a pill that spawned behind a slow capture would otherwise come back with its pop already run out.
+     * Main thread.
+     */
+    private fun endHold() {
+        holds = maxOf(0, holds - 1)
+        if (holds > 0) return
+        if (renderHeld) {
+            renderHeld = false
+            pill?.let(::renderNow)
+        }
+        val work = heldWork.toList()
+        heldWork.clear()
+        glow?.let { surface -> work.forEach { it(surface) } }
     }
 
     fun show(context: Context) {
@@ -236,6 +262,8 @@ class OverlayBadge {
             prefListener = null
             drawn.onTarget = null
             drawn.onDrop = null
+            renderHeld = false
+            heldWork.clear()
             drawn.destroy()
             val wm = manager
             handle?.let { wm?.removeView(it) }
@@ -264,36 +292,49 @@ class OverlayBadge {
 
     private fun onMain(block: (FeedbackView) -> Unit) {
         val surface = glow ?: return
-        surface.post { if (surface === glow) block(surface) }
+        surface.post {
+            if (surface !== glow) return@post
+            // A capture is holding the overlay clear: a box or a ripple drawn now would run out unseen.
+            if (holds > 0) heldWork.add(block) else block(surface)
+        }
     }
 
     private fun render() {
         val drawn = pill ?: return
-        drawn.post {
-            if (drawn !== pill) return@post
-            val view = synchronized(lock) {
-                session.advance()
-                session.view()
-            }
-            val appearance = PhoneAppearance.read(drawn.context)
-            // The extension's pill motion follows its animations setting, which is the Highlights switch here.
-            drawn.apply(view, view.pill && !suppressed, PillPosition.of(appearance.pillPosition), appearance.highlights)
-            glow?.let { surface ->
-                if (surface.settings != appearance) {
-                    // A glow held still by reduced motion draws no frame of its own to pick this up.
-                    surface.settings = appearance
-                    surface.invalidate()
-                }
-                val now = SystemClock.uptimeMillis()
-                val state = view.glow.takeIf { !suppressed && (appearance.highlights || appearance.ripples) }
-                if (state == null) surface.dismiss(now) else surface.show(state, now)
-                // Held back (the app's own screen, a confirmation, the lock screen): the highlight goes too.
-                if (suppressed) surface.hideBox(now)
-            }
-            updateHandle()
-            main.removeCallbacks(wake)
-            if (view.wakeAt >= 0) main.postAtTime(wake, view.wakeAt)
+        drawn.post { if (drawn === pill) renderNow(drawn) }
+    }
+
+    /**
+     * Puts the session's current view on the pill and the glow. Main thread. While a capture holds the
+     * overlay clear this waits for [endHold], so a spawn, a fade or a new line starts in view.
+     */
+    private fun renderNow(drawn: PillView) {
+        if (holds > 0) {
+            renderHeld = true
+            return
         }
+        val view = synchronized(lock) {
+            session.advance()
+            session.view()
+        }
+        val appearance = PhoneAppearance.read(drawn.context)
+        // The extension's pill motion follows its animations setting, which is the Highlights switch here.
+        drawn.apply(view, view.pill && !suppressed, PillPosition.of(appearance.pillPosition), appearance.highlights)
+        glow?.let { surface ->
+            if (surface.settings != appearance) {
+                // A glow held still by reduced motion draws no frame of its own to pick this up.
+                surface.settings = appearance
+                surface.invalidate()
+            }
+            val now = SystemClock.uptimeMillis()
+            val state = view.glow.takeIf { !suppressed && (appearance.highlights || appearance.ripples) }
+            if (state == null) surface.dismiss(now) else surface.show(state, now)
+            // Held back (the app's own screen, a confirmation, the lock screen): the highlight goes too.
+            if (suppressed) surface.hideBox(now)
+        }
+        updateHandle()
+        main.removeCallbacks(wake)
+        if (view.wakeAt >= 0) main.postAtTime(wake, view.wakeAt)
     }
 
     /**
