@@ -6068,6 +6068,323 @@
     },
     {
       "schemaVersion": 3,
+      "id": "dockerhub.get_current_user",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.get_repository",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Namespace (user or organization, e.g., \"library\" for official images)"
+          },
+          "repository": {
+            "type": "string",
+            "description": "Repository name (e.g., \"nginx\")"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "namespace",
+          "repository"
+        ]
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_repository"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.get_tag",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Namespace (e.g., \"library\" for official images)"
+          },
+          "repository": {
+            "type": "string",
+            "description": "Repository name (e.g., \"nginx\")"
+          },
+          "tag": {
+            "type": "string",
+            "description": "Tag name (e.g., \"latest\", \"alpine\")"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "namespace",
+          "repository",
+          "tag"
+        ]
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_tag"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.get_user_profile",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "Docker Hub username"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "username"
+        ]
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_user_profile"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.list_organizations",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "list_organizations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.list_repositories",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Namespace (user or org). Defaults to the authenticated user."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (default 25, max 100)"
+          },
+          "ordering": {
+            "type": "string",
+            "enum": [
+              "name",
+              "-name",
+              "last_updated",
+              "-last_updated"
+            ],
+            "description": "Sort order"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "list_repositories"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.list_tags",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Namespace (e.g., \"library\" for official images, or username/org)"
+          },
+          "repository": {
+            "type": "string",
+            "description": "Repository name (e.g., \"nginx\")"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "namespace",
+          "repository"
+        ]
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "list_tags"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.search_catalog",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query"
+          },
+          "from": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination (default 0)"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of results to return (default 25, max 100)"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "image",
+              "model",
+              "extension"
+            ],
+            "description": "Filter by content type"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "official",
+              "verified_publisher",
+              "community"
+            ],
+            "description": "Filter by source type"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "search_catalog"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.search_repositories",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "search_repositories"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "figma.get_file_components",
       "origin": "https://www.figma.com",
       "endpoint": "/api/files/{{file_key}}/components",
@@ -128820,6 +129137,21 @@
           "medium.search_collections",
           "medium.search_posts",
           "medium.search_tags"
+        ]
+      },
+      {
+        "id": "dockerhub-page-reads",
+        "enabled": true,
+        "operations": [
+          "dockerhub.get_current_user",
+          "dockerhub.get_repository",
+          "dockerhub.get_tag",
+          "dockerhub.get_user_profile",
+          "dockerhub.list_organizations",
+          "dockerhub.list_repositories",
+          "dockerhub.list_tags",
+          "dockerhub.search_catalog",
+          "dockerhub.search_repositories"
         ]
       },
       {

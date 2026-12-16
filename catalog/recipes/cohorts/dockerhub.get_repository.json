@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "dockerhub.get_repository",
+  "origin": "https://hub.docker.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "namespace": {
+        "type": "string",
+        "description": "Namespace (user or organization, e.g., \"library\" for official images)"
+      },
+      "repository": {
+        "type": "string",
+        "description": "Repository name (e.g., \"nginx\")"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "namespace",
+      "repository"
+    ]
+  },
+  "pageRead": {
+    "namespace": "dockerhub",
+    "action": "get_repository"
+  }
+}

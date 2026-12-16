@@ -6702,6 +6702,306 @@
       : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'session-context-missing', fellBackToDom: true });
   }
 
+  // Run the fixed Hub profile/read sequence in one isolated injection. Only
+  // projected results cross back into the worker.
+  async function capabilityDockerhubReadInPage(request) {
+    var origin = 'https://hub.docker.com';
+    function failure(reason) {
+      var code = 'RECIPE_DOM_FALLBACK_PENDING';
+      return { success: false, code: code, errorCode: code, error: code, fellBackToDom: true, reason: reason };
+    }
+
+    if (!request || request.origin !== origin || globalThis.location?.origin !== origin) {
+      var mismatch = 'RECIPE_ORIGIN_MISMATCH';
+      return { success: false, code: mismatch, errorCode: mismatch, error: mismatch };
+    }
+
+    function isObject(value) {
+      return !!value && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    function list(value) {
+      return Array.isArray(value) ? value : [];
+    }
+
+    function str(value) {
+      return value === undefined || value === null ? '' : String(value);
+    }
+
+    function num(value) {
+      var n = Number(value);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function bool(value) {
+      return value === true;
+    }
+
+    function mapRepository(r) {
+      return {
+        name: str(r && r.name),
+        namespace: str(r && (r.namespace || r.user)),
+        description: str(r && r.description),
+        is_private: bool(r && r.is_private),
+        star_count: num(r && r.star_count),
+        pull_count: num(r && r.pull_count),
+        last_updated: str(r && r.last_updated),
+        repository_type: str(r && r.repository_type) || 'image',
+        status_description: str(r && r.status_description),
+        content_types: list(r && r.content_types).map(str)
+      };
+    }
+
+    function mapRepositoryDetail(r) {
+      var categories = list(r && r.categories).map(function(c) {
+        return str(c && (c.slug || c.name));
+      }).filter(Boolean);
+      var permissions = isObject(r && r.permissions) ? r.permissions : {};
+      var out = mapRepository(r);
+      out.full_description = str(r && r.full_description);
+      out.date_registered = str(r && r.date_registered);
+      out.hub_user = str(r && r.hub_user);
+      out.is_automated = bool(r && r.is_automated);
+      out.categories = categories;
+      out.permissions = {
+        admin: bool(permissions.admin),
+        read: bool(permissions.read),
+        write: bool(permissions.write)
+      };
+      return out;
+    }
+
+    function mapImage(i) {
+      return {
+        architecture: str(i && i.architecture) || 'unknown',
+        os: str(i && i.os) || 'unknown',
+        size: num(i && i.size),
+        status: str(i && i.status)
+      };
+    }
+
+    function mapTag(t) {
+      return {
+        name: str(t && t.name),
+        digest: str(t && t.digest),
+        full_size: num(t && t.full_size),
+        last_updated: str(t && t.last_updated),
+        tag_status: str(t && t.tag_status),
+        content_type: str(t && t.content_type),
+        media_type: str(t && t.media_type),
+        images: list(t && t.images).filter(function(i) {
+          return str(i && i.architecture) !== 'unknown';
+        }).map(mapImage)
+      };
+    }
+
+    function mapUser(u) {
+      return {
+        id: str(u && (u.id || u.uuid)),
+        username: str(u && u.username),
+        full_name: str(u && u.full_name),
+        location: str(u && u.location),
+        company: str(u && u.company),
+        date_joined: str(u && u.date_joined),
+        type: str(u && u.type),
+        gravatar_url: str(u && u.gravatar_url)
+      };
+    }
+
+    function mapOrganization(o) {
+      return {
+        id: str(o && o.id),
+        orgname: str(o && o.orgname),
+        full_name: str(o && o.full_name),
+        location: str(o && o.location),
+        company: str(o && o.company),
+        date_joined: str(o && o.date_joined)
+      };
+    }
+
+    function mapSearchResult(r) {
+      return {
+        repo_name: str(r && r.repo_name),
+        short_description: str(r && r.short_description),
+        star_count: num(r && r.star_count),
+        pull_count: num(r && r.pull_count),
+        is_official: bool(r && r.is_official),
+        is_automated: bool(r && r.is_automated)
+      };
+    }
+
+    function mapCatalogResult(r) {
+      return {
+        name: str(r && r.name),
+        slug: str(r && r.slug),
+        type: str(r && r.type),
+        source: str(r && r.source),
+        short_description: str(r && r.short_description),
+        star_count: num(r && r.star_count),
+        categories: list(r && r.categories).map(function(c) { return str(c && c.name); }).filter(Boolean),
+        updated_at: str(r && r.updated_at)
+      };
+    }
+
+    function paginated(data, itemKey, mapper) {
+      if (!Array.isArray(data.results) || data.results.length > 100) { return null; }
+      var out = { count: num(data.count) };
+      out[itemKey] = data.results.map(mapper);
+      return out;
+    }
+
+    function isResourceSegment(value) {
+      return typeof value === 'string' && /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,254}$/.test(value);
+    }
+
+    var args = request.args || {};
+    var action = request.action;
+    var routes = {
+      get_current_user: function (username) { return '/v2/users/' + username; },
+      get_user_profile: function () { return '/v2/users/' + args.username; },
+      list_organizations: function () { return '/v2/user/orgs'; },
+      list_repositories: function (username) { return '/v2/namespaces/' + (args.namespace || username) + '/repositories'; },
+      get_repository: function () { return repositoryPath; },
+      list_tags: function () { return repositoryPath + '/tags'; },
+      get_tag: function () { return repositoryPath + '/tags/' + args.tag; },
+      search_catalog: function () { return '/api/search/v3/catalog/search'; },
+      search_repositories: function () { return '/v2/search/repositories'; }
+    };
+    if (!Object.hasOwn(routes, action)) { return failure('dockerhub-unreviewed-read'); }
+    var repositoryAction = ['get_repository', 'get_tag', 'list_tags'].includes(action);
+    if ((repositoryAction && (!isResourceSegment(args.namespace) || !isResourceSegment(args.repository)))
+        || (action === 'get_tag' && !isResourceSegment(args.tag))
+        || (action === 'get_user_profile' && !isResourceSegment(args.username))
+        || (action === 'list_repositories' && args.namespace && !isResourceSegment(args.namespace))) {
+      return failure('dockerhub-invalid-resource');
+    }
+    var repositoryPath = repositoryAction
+      ? '/v2/namespaces/' + args.namespace + '/repositories/' + args.repository : '';
+
+    var query = '';
+    function append(key, value) {
+      if (value !== undefined && value !== null && value !== '') {
+        query += (query ? '&' : '?') + key + '=' + encodeURIComponent(String(value));
+      }
+    }
+
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 15000);
+    var apiLimit = 4 * 1024 * 1024;
+    var phase = 'profile';
+
+    async function readJson(url, token, maxBytes) {
+      var headers = { Accept: 'application/json' };
+      if (token) { headers.Authorization = 'Bearer ' + token; }
+      var response = await fetch(url, {
+        method: 'GET', headers: headers, credentials: 'include', mode: 'same-origin',
+        redirect: 'manual', cache: 'no-store', signal: controller.signal
+      });
+      if (!response.ok || response.redirected || response.type === 'opaqueredirect' || response.url !== url) {
+        if (response.body) { response.body.cancel().catch(function () {}); }
+        return failure('dockerhub-' + phase + '-http-error');
+      }
+      if (!response.body) { return failure('dockerhub-' + phase + '-shape-mismatch'); }
+      var reader = response.body.getReader();
+      var decoder = new TextDecoder();
+      var text = '';
+      var remaining = maxBytes;
+      try {
+        while (true) {
+          var chunk = await reader.read();
+          if (chunk.done) { break; }
+          remaining -= chunk.value.byteLength;
+          if (remaining < 0) {
+            reader.cancel().catch(function () {});
+            return failure('dockerhub-' + phase + '-response-limit');
+          }
+          text += decoder.decode(chunk.value, { stream: true });
+        }
+        var data = JSON.parse(text + decoder.decode());
+        if (!isObject(data) || data.success === false || typeof data.error === 'string'
+            || typeof data.message === 'string' || Array.isArray(data.errors) || isObject(data.detail)) {
+          return failure('dockerhub-' + phase + '-shape-mismatch');
+        }
+        return { success: true, data: data };
+      } catch (_err) {
+        return failure('dockerhub-' + phase + '-shape-mismatch');
+      } finally {
+        reader.releaseLock();
+      }
+    }
+
+    try {
+      if (action === 'search_catalog') {
+        append('query', args.query);
+        append('from', args.from === undefined ? 0 : args.from);
+        append('size', args.size === undefined ? 25 : args.size);
+        append('type', args.type);
+        append('source', args.source);
+      } else if (['list_organizations', 'list_repositories', 'list_tags', 'search_repositories'].includes(action)) {
+        if (action === 'search_repositories') { append('query', args.query); }
+        append('page', args.page);
+        append('page_size', args.page_size === undefined ? 25 : args.page_size);
+        if (action === 'list_repositories') { append('ordering', args.ordering); }
+      }
+      if (query.length > 8192) { return failure('dockerhub-query-limit'); }
+
+      var profile = await readJson(origin + '/auth/profile', null, 64 * 1024);
+      if (!profile.success) { return profile; }
+      var username = profile.data.profile?.username || profile.data.username;
+      var token = profile.data.token;
+      if (!isResourceSegment(username) || typeof token !== 'string'
+          || token.length > 8192 || !/^[A-Za-z0-9_.~+/-]+={0,2}$/.test(token)) {
+        return failure('dockerhub-profile-auth-incomplete');
+      }
+
+      phase = 'api';
+      var path = routes[action](username);
+      var url = new URL(origin + path + query);
+      if (globalThis.location?.origin !== origin || url.origin !== origin || url.pathname !== path) {
+        return failure('dockerhub-request-target-mismatch');
+      }
+      var encodedToken = encodeURIComponent(token);
+      if ((path + query).includes(token) || (path + query).includes(encodedToken)) {
+        return failure('dockerhub-api-session-material');
+      }
+      var result = await readJson(url.href, token, apiLimit);
+      if (!result.success) { return result; }
+      var data = result.data;
+      var projected;
+      if (action === 'get_current_user' || action === 'get_user_profile') {
+        projected = { user: mapUser(data) };
+      } else if (action === 'get_repository') {
+        projected = { repository: mapRepositoryDetail(data) };
+      } else if (action === 'get_tag') {
+        projected = { tag: mapTag(data) };
+      } else if (action === 'list_organizations') {
+        projected = paginated(data, 'organizations', mapOrganization);
+      } else if (action === 'list_repositories') {
+        projected = paginated(data, 'repositories', mapRepository);
+      } else if (action === 'list_tags') {
+        projected = paginated(data, 'tags', mapTag);
+      } else if (action === 'search_catalog') {
+        projected = paginated(data, 'results', mapCatalogResult);
+        if (projected) { projected = { total: num(data.total), results: projected.results }; }
+      } else {
+        projected = paginated(data, 'results', mapSearchResult);
+      }
+      if (!projected) { return failure('dockerhub-api-shape-mismatch'); }
+      var output = JSON.stringify(projected);
+      if (new TextEncoder().encode(output).byteLength > apiLimit) {
+        return failure('dockerhub-api-response-limit');
+      }
+      if (output.includes(token) || output.includes(encodedToken)) {
+        return failure('dockerhub-api-session-material');
+      }
+      return { success: true, data: projected };
+    } catch (_err) {
+      return failure('dockerhub-' + phase + '-request-failed');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function executeBoundPageRead(request, tabId) {
     var c = _getChrome();
     var tab = null;
@@ -6735,8 +7035,8 @@
     try {
       results = await c.scripting.executeScript({
         target: { tabId: tabId },
-        world: request.namespace === 'gemini' ? 'ISOLATED' : 'MAIN',
-        func: capabilityPageReadInPage,
+        world: ['gemini', 'dockerhub'].includes(request.namespace) ? 'ISOLATED' : 'MAIN',
+        func: request.namespace === 'dockerhub' ? capabilityDockerhubReadInPage : capabilityPageReadInPage,
         args: [request]
       });
     } catch (execErr) {

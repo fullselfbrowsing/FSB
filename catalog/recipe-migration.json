@@ -756,6 +756,21 @@
       ]
     },
     {
+      "id": "dockerhub-page-reads",
+      "enabled": true,
+      "operations": [
+        "dockerhub.get_current_user",
+        "dockerhub.get_repository",
+        "dockerhub.get_tag",
+        "dockerhub.get_user_profile",
+        "dockerhub.list_organizations",
+        "dockerhub.list_repositories",
+        "dockerhub.list_tags",
+        "dockerhub.search_catalog",
+        "dockerhub.search_repositories"
+      ]
+    },
+    {
       "id": "snowflake-page-reads",
       "enabled": true,
       "operations": [

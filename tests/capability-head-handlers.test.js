@@ -14169,7 +14169,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
   }
 
   // =========================================================================
-  // Docker Hub T1a handler -- same-origin /auth/profile + /v2 reads
+  // Docker Hub T1a handler delegates both GETs to the selected tab
   // =========================================================================
   const dockerhubPath = path.join(HANDLERS_DIR, 'dockerhub.js');
   check(fs.existsSync(dockerhubPath), 'catalog/handlers/dockerhub.js exists');
@@ -14201,78 +14201,38 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(dockerhubSrc.indexOf('registry-1.docker.io') === -1 && dockerhubSrc.indexOf('api.docker.com') === -1,
       'dockerhub.js stays on hub.docker.com and avoids separate Docker API origins');
 
-    function makeDockerhubCtx(opts) {
-      const options = opts || {};
-      const calls = [];
-      return {
-        calls: calls,
-        tabId: options.tabId || 261,
-        async executeBoundSpec(spec, tabId) {
-          calls.push({ spec: spec, tabId: tabId });
-          if (options.badProfile && spec.url.indexOf('/auth/profile') !== -1) {
-            return { success: true, status: 200, data: { profile: {} } };
-          }
-          if (spec.url.indexOf('/auth/profile') !== -1) {
-            return { success: true, status: 200, data: { token: 'dh-token', profile: { username: 'octo' } } };
-          }
-          if (spec.url.indexOf('/v2/users/octo') !== -1) {
-            return { success: true, status: 200, data: { id: 'u1', username: 'octo', full_name: 'Octo User' } };
-          }
-          if (spec.url.indexOf('/v2/users/docker') !== -1) {
-            return { success: true, status: 200, data: { uuid: 'u2', username: 'docker', type: 'Organization' } };
-          }
-          if (spec.url.indexOf('/v2/namespaces/octo/repositories') !== -1) {
-            return { success: true, status: 200, data: { count: 1, results: [{ name: 'fsb', namespace: 'octo', pull_count: 42, content_types: ['image'] }] } };
-          }
-          if (spec.url.indexOf('/v2/namespaces/library/repositories/nginx/tags/latest') !== -1) {
-            return { success: true, status: 200, data: { name: 'latest', digest: 'sha256:abc', full_size: 123, images: [{ architecture: 'amd64', os: 'linux', size: 100, status: 'active' }] } };
-          }
-          if (spec.url.indexOf('/api/search/v3/catalog/search') !== -1) {
-            return { success: true, status: 200, data: { total: 1, results: [{ name: 'nginx', slug: 'library/nginx', type: 'image', source: 'official', categories: [{ name: 'web' }] }] } };
-          }
-          if (spec.url.indexOf('/v2/search/repositories') !== -1) {
-            return { success: true, status: 200, data: { count: 1, results: [{ repo_name: 'library/nginx', pull_count: 99, is_official: true }] } };
-          }
-          return { success: true, status: 200, data: {} };
-        }
-      };
-    }
+    const dockerhubInvocations = [];
+    const dockerhubArgs = { namespace: 'library', repository: 'nginx', tag: 'latest' };
+    const dockerhubResult = { success: true, data: { tag: { digest: 'sha256:abc' } } };
+    const dockerhubOut = await dockerhub['dockerhub.get_tag'].handle(dockerhubArgs, {
+      tabId: 263,
+      async executeBoundPageRead(request, tabId) {
+        dockerhubInvocations.push({ request, tabId });
+        return dockerhubResult;
+      }
+    });
+    check(dockerhubOut === dockerhubResult
+      && dockerhubInvocations.length === 1 && dockerhubInvocations[0].tabId === 263
+      && dockerhubInvocations[0].request.origin === 'https://hub.docker.com'
+      && dockerhubInvocations[0].request.namespace === 'dockerhub'
+      && dockerhubInvocations[0].request.action === 'get_tag'
+      && dockerhubInvocations[0].request.args === dockerhubArgs,
+      'dockerhub.get_tag preserves the read arguments and the requested tab in the page primitive');
 
-    const dhListCtx = makeDockerhubCtx({ tabId: 262 });
-    const dhList = await dockerhub['dockerhub.list_repositories'].handle({}, dhListCtx);
-    check(dhList && dhList.success === true
-      && dhList.data.repositories[0].name === 'fsb'
-      && dhListCtx.calls.length === 2
-      && dhListCtx.calls[1].spec.origin === 'https://hub.docker.com'
-      && dhListCtx.calls[1].spec.headers.Authorization === 'Bearer dh-token'
-      && dhListCtx.calls[1].spec.url.indexOf('/v2/namespaces/octo/repositories') !== -1,
-      'dockerhub.list_repositories bootstraps auth and uses the authenticated username default');
-
-    const dhTagCtx = makeDockerhubCtx({ tabId: 263 });
-    const dhTag = await dockerhub['dockerhub.get_tag'].handle({ namespace: 'library', repository: 'nginx', tag: 'latest' }, dhTagCtx);
-    check(dhTag && dhTag.success === true
-      && dhTag.data.tag.digest === 'sha256:abc'
-      && dhTag.data.tag.images[0].architecture === 'amd64',
-      'dockerhub.get_tag maps Docker Hub tag details and platform images');
-
-    const dhCatalogCtx = makeDockerhubCtx({ tabId: 264 });
-    const dhCatalog = await dockerhub['dockerhub.search_catalog'].handle({ query: 'nginx', source: 'official' }, dhCatalogCtx);
-    check(dhCatalog && dhCatalog.success === true
-      && dhCatalog.data.total === 1
-      && dhCatalog.data.results[0].slug === 'library/nginx'
-      && dhCatalogCtx.calls[1].spec.url.indexOf('source=official') !== -1,
-      'dockerhub.search_catalog maps catalog results and preserves filters');
-
-    const dhBad = await dockerhub['dockerhub.get_current_user'].handle({}, makeDockerhubCtx({ badProfile: true }));
+    const dhBad = await dockerhub['dockerhub.get_current_user'].handle({}, {
+      tabId: 264,
+      async executeBoundSpec() { throw new Error('Docker Hub read should not cross the worker transport'); }
+    });
     check(dhBad && dhBad.success === false
       && dhBad.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && dhBad.reason === 'dockerhub-profile-auth-incomplete',
-      'dockerhub.get_current_user fails closed when /auth/profile lacks session material');
+      && dhBad.reason === 'dockerhub-page-read-unavailable',
+      'dockerhub.get_current_user fails closed without its page primitive');
 
     const dhGuardCalls = [];
     const dhGuard = await dockerhub['dockerhub.create_repository'].handle({ name: 'fsb' }, {
       tabId: 265,
-      async executeBoundSpec() { dhGuardCalls.push('spec'); }
+      async executeBoundSpec() { dhGuardCalls.push('spec'); },
+      async executeBoundPageRead() { dhGuardCalls.push('page'); }
     });
     check(dhGuard && dhGuard.success === false
       && dhGuard.code === 'RECIPE_DOM_FALLBACK_PENDING'

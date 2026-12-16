@@ -248,6 +248,11 @@
       "path": "catalog/handlers/medium.js",
       "note": "The bundled Medium browser handler supplies the named query, single-request batch structure, operation header and response guard. Fixtures exercise both singleton arrays and direct reply objects."
     },
+    "dockerhub-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/dockerhub.js",
+      "note": "The browser cookie GET /auth/profile and bearer GET per action match the exact Docker Hub OpenTabs snapshot at 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/docker-hub/src/docker-hub-api.ts and src/tools/. Only projected data leaves the selected Hub tab. The Docker Hub API reference also documents the four namespace repository and tag endpoints at https://docs.docker.com/reference/api/hub/latest/."
+    },
     "snowflake-page-read": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/snowflake.js",
@@ -7203,6 +7208,105 @@
         "sortBy"
       ],
       "tenantFamily": "sentry.io"
+    },
+    "dockerhub.get_current_user": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_current_user"
+      }
+    },
+    "dockerhub.get_repository": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_repository"
+      }
+    },
+    "dockerhub.get_tag": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_tag"
+      }
+    },
+    "dockerhub.get_user_profile": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_user_profile"
+      }
+    },
+    "dockerhub.list_organizations": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "list_organizations"
+      }
+    },
+    "dockerhub.list_repositories": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "list_repositories"
+      }
+    },
+    "dockerhub.list_tags": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "list_tags"
+      }
+    },
+    "dockerhub.search_catalog": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "search_catalog"
+      }
+    },
+    "dockerhub.search_repositories": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "search_repositories"
+      }
     },
     "snowflake.diagnose": {
       "origin": "https://app.snowflake.com",

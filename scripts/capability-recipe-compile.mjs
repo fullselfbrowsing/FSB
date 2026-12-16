@@ -50,7 +50,6 @@ const cursorKeys = new Set(['nextpagetoken', 'pagetoken', 'page-token', 'cursor'
 const bootstrapFixtures = new Map([
   ['https://chatgpt.com/api/auth/session', { accessToken: 'fixture-token' }],
   ['https://claude.ai/api/organizations', [{ uuid: 'fixture-organization' }]],
-  ['https://hub.docker.com/auth/profile', { username: 'fixture-user', token: 'fixture-token' }],
   ['https://www.figma.com/api/session/state', { meta: { users: [{ id: 'fixture-user' }], teams: [] } }]
 ]);
 const posthogContextFixtures = new Map([

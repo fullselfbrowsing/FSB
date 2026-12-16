@@ -1100,6 +1100,11 @@
       if (recipe.id !== pageRead.namespace + '.' + pageRead.action) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'page-read-operation' });
       }
+      if (pageRead.namespace === 'dockerhub' && (recipe.origin !== 'https://hub.docker.com' || recipe.endpoint !== '/'
+          || !['get_current_user', 'get_repository', 'get_tag', 'get_user_profile',
+            'list_organizations', 'list_repositories', 'list_tags', 'search_catalog', 'search_repositories'].includes(pageRead.action))) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-dockerhub-page-read' });
+      }
       if (pageRead.namespace === 'snowflake' && (recipe.origin !== 'https://app.snowflake.com' || recipe.endpoint !== '/'
           || !['diagnose', 'get_session', 'list_worksheets', 'list_folders', 'list_dashboards'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-snowflake-page-read' });

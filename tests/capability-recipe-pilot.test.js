@@ -257,7 +257,7 @@ test('the JSON compiler leaves document bootstraps and raw text reads for an ada
 
 test('successful session fixtures expose follow-up requests before GET compilation', async () => {
   const { compileReadCandidate } = await compiler;
-  for (const slug of ['chatgpt.get_current_user', 'claude.list_projects', 'dockerhub.get_current_user', 'figma.list_recent_files']) {
+  for (const slug of ['chatgpt.get_current_user', 'claude.list_projects', 'figma.list_recent_files']) {
     const app = slug.split('.')[0];
     const handlers = require('../catalog/handlers/' + app + '.js');
     const result = await compileReadCandidate(slug, handlers[slug]);
@@ -2508,6 +2508,213 @@ test('packaged Bitbucket code search keeps its pinned browser request, cursor pa
     for (const [name, value] of Object.entries(saved)) {
       if (value === undefined) delete globalThis[name];
       else globalThis[name] = value;
+    }
+  }
+});
+
+test('Docker Hub uses two bounded GETs and projects results on the selected tab', async () => {
+  const { compileReadCandidate } = await compiler;
+  const { randomUUID } = require('node:crypto');
+  const { executeBoundPageRead } = require('../extension/utils/capability-fetch.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const origin = 'https://hub.docker.com';
+  const tabId = 9;
+  const ctx = { origin, tabId, url: origin + '/repositories' };
+  const sessionProof = randomUUID();
+  const saved = Object.fromEntries([
+    'FsbRecipeIndex', 'FsbConsentPolicyStore', 'chrome', 'location', 'fetch'
+  ].map(key => [key, globalThis[key]]));
+  const requests = [];
+  let injected = 0;
+  let profile = { profile: { username: 'fixture-user', ignored: 'private-profile-field' } };
+  let payload;
+  let status = 200;
+  let failureOnProfile = false;
+  let responseUrl;
+  let tabUrl = ctx.url;
+  globalThis.location = { origin, href: ctx.url };
+  globalThis.FsbRecipeIndex = { ...bundle, migration: structuredClone(bundle.migration) };
+  require('../extension/catalog/handlers/dockerhub.js');
+  catalog.seedHeadHandlers();
+  globalThis.chrome = {
+    tabs: { get: async id => {
+      assert.equal(id, tabId);
+      return { id, url: tabUrl };
+    } },
+    scripting: { executeScript: async ({ args, world, target, func }) => {
+      assert.equal(world, 'ISOLATED');
+      assert.deepEqual(target, { tabId });
+      assert.ok(!JSON.stringify(args).includes(sessionProof));
+      injected++;
+      const result = await func(...args);
+      const serialized = JSON.stringify(result);
+      assert.ok(!serialized.includes(sessionProof));
+      assert.ok(!serialized.includes('private-profile-field'));
+      return [{ result }];
+    } }
+  };
+  globalThis.fetch = async (url, init) => {
+    assert.equal(init.method, 'GET');
+    assert.equal(init.credentials, 'include');
+    assert.equal(init.mode, 'same-origin');
+    assert.equal(init.redirect, 'manual');
+    assert.ok(init.signal instanceof AbortSignal);
+    assert.equal(init.body, undefined);
+    assert.equal(init.headers.Accept, 'application/json');
+    const parsed = new URL(url);
+    assert.equal(parsed.origin, origin);
+    const bootstrap = parsed.pathname === '/auth/profile';
+    assert.ok(bootstrap ? init.headers.Authorization === undefined : init.headers.Authorization === 'Bearer ' + sessionProof);
+    requests.push(parsed.pathname + parsed.search);
+    const outcome = (bootstrap === failureOnProfile) ? status : 200;
+    const data = bootstrap ? { token: sessionProof, ...profile } : payload;
+    const response = new Response(JSON.stringify(data), { status: outcome, headers: { 'Content-Type': 'application/json' } });
+    Object.defineProperty(response, 'url', { value: (!bootstrap && responseUrl) || url });
+    return response;
+  };
+
+  try {
+    const commonUser = { id: '42', full_name: 'Fixture user', location: '', company: '', date_joined: '',
+      type: '', gravatar_url: '' };
+    const repository = { name: 'image', namespace: 'fixture-user', description: '', is_private: false,
+      star_count: 0, pull_count: 42, last_updated: '', repository_type: 'image', status_description: '',
+      content_types: ['image'] };
+    const tag = { name: 'latest', digest: 'sha256:abc', full_size: 0, last_updated: '', tag_status: '',
+      content_type: '', media_type: '', images: [{ architecture: 'arm64', os: 'linux', size: 4, status: '' }] };
+    const organization = { id: '12', orgname: 'fixture-org', full_name: '', location: '', company: '', date_joined: '' };
+    const search = { repo_name: 'fixture-user/image', short_description: '', star_count: 1, pull_count: 0,
+      is_official: true, is_automated: false };
+    const content = { name: 'image', slug: 'fixture-user/image', type: 'image', source: 'official',
+      short_description: '', star_count: 3, categories: ['fixture-category'], updated_at: '' };
+    const resource = { namespace: 'fixture-user', repository: 'image' };
+    const repoPath = '/v2/namespaces/fixture-user/repositories';
+    const tagPath = repoPath + '/image/tags';
+    const searchPath = '/v2/search/repositories';
+    const catalogPath = '/api/search/v3/catalog/search';
+    const searchArgs = { query: 'image & OS / test' };
+    const queryPart = '?query=image%20%26%20OS%20%2F%20test';
+    const cases = [
+      ['get_current_user', {}, '/v2/users/fixture-user', { id: 42, username: 'fixture-user', full_name: commonUser.full_name },
+        { user: { ...commonUser, username: 'fixture-user' } }],
+      ['get_user_profile', { username: 'fixture-other' }, '/v2/users/fixture-other',
+        { uuid: '42', username: 'fixture-other', full_name: commonUser.full_name }, { user: { ...commonUser, username: 'fixture-other' } }],
+      ['get_repository', resource, repoPath + '/image', { name: 'image', namespace: 'fixture-user', pull_count: '42',
+        content_types: ['image'], categories: [{ slug: 'fixture-category' }], permissions: { read: true } },
+      { repository: { ...repository, full_description: '', date_registered: '', hub_user: '', is_automated: false,
+        categories: ['fixture-category'], permissions: { admin: false, read: true, write: false } } }],
+      ['get_tag', { ...resource, tag: 'latest' }, tagPath + '/latest', { ...tag,
+        images: [...tag.images, { architecture: 'unknown' }] }, { tag }],
+      ['list_organizations', {}, '/v2/user/orgs?page_size=25', { count: '1', results: [{ id: 12, orgname: 'fixture-org' }] },
+        { count: 1, organizations: [organization] }],
+      ['list_repositories', {}, repoPath + '?page_size=25', { count: 1, results: [repository] },
+        { count: 1, repositories: [repository] }],
+      ['list_tags', resource, tagPath + '?page_size=25', { count: 1, results: [tag] }, { count: 1, tags: [tag] }],
+      ['search_repositories', searchArgs, searchPath + queryPart + '&page_size=25', { count: 1, results: [search] },
+        { count: 1, results: [search] }],
+      ['search_catalog', searchArgs, catalogPath + queryPart + '&from=0&size=25',
+        { total: 1, results: [{ ...content, categories: [{ name: 'fixture-category' }] }] }, { total: 1, results: [content] }],
+      ['list_organizations', { page: 2, page_size: 2 }, '/v2/user/orgs?page=2&page_size=2', { count: 1, results: [] },
+        { count: 1, organizations: [] }],
+      ['list_repositories', { namespace: 'fixture-team', page: 2, page_size: 2, ordering: '-name' },
+        '/v2/namespaces/fixture-team/repositories?page=2&page_size=2&ordering=-name', { count: 1, results: [] },
+        { count: 1, repositories: [] }],
+      ['list_tags', { ...resource, page: 2, page_size: 2 }, tagPath + '?page=2&page_size=2', { count: 1, results: [] },
+        { count: 1, tags: [] }],
+      ['search_repositories', { ...searchArgs, page: 2, page_size: 2 }, searchPath + queryPart + '&page=2&page_size=2',
+        { count: 1, results: [] }, { count: 1, results: [] }],
+      ['search_catalog', { ...searchArgs, from: 25, size: 2, type: 'image', source: 'official' },
+        catalogPath + queryPart + '&from=25&size=2&type=image&source=official', { total: 1, results: [] },
+        { total: 1, results: [] }]
+    ];
+    for (const [action, args, path, fixture, expected] of cases) {
+      payload = { ...fixture, unreturned: sessionProof };
+      const slug = 'dockerhub.' + action;
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.tier, 'T1a', slug);
+      const result = await invoke(slug, args, ctx);
+      assert.deepEqual(result, { success: true, tier: 'T1b', data: expected }, slug);
+      assert.deepEqual(requests.splice(0), ['/auth/profile', path], slug);
+    }
+
+    const slug = 'dockerhub.get_current_user';
+    const entry = catalog.resolve(slug, origin);
+    const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+    assert.equal(consent.method, 'GET');
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal((await compileReadCandidate(slug, entry.legacyHandler.handler)).reason, 'unsupported-request');
+
+    const request = { origin, namespace: 'dockerhub', action: 'get_current_user', args: {} };
+    const interpretation = { trustedProvenance: 'bundled', tabOrigin: origin };
+    const unreviewed = { ...entry.recipe, id: 'dockerhub.create_repository',
+      pageRead: { ...entry.recipe.pageRead, action: 'create_repository' } };
+    assert.equal(interpretRecipe(unreviewed, {}, interpretation).success, false);
+    assert.equal(interpretRecipe({ ...entry.recipe, endpoint: '/v2/users/' }, {}, interpretation).success, false);
+
+    tabUrl = 'https://unrelated.example.test/';
+    const beforeMismatch = injected;
+    assert.equal((await executeBoundPageRead(request, tabId)).code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal(injected, beforeMismatch);
+    tabUrl = ctx.url;
+    globalThis.location = { origin: 'https://unrelated.example.test' };
+    assert.equal((await executeBoundPageRead(request, tabId)).code, 'RECIPE_ORIGIN_MISMATCH');
+    globalThis.location = { origin, href: ctx.url };
+    for (const action of ['create_repository', 'delete_repository', '__proto__']) {
+      assert.equal((await executeBoundPageRead({ ...request, action }, tabId)).reason, 'dockerhub-unreviewed-read');
+    }
+    for (const namespace of ['..', 'fixture/other', 'fixture%2Fother']) {
+      const malformed = await invoke('dockerhub.get_repository', { ...resource, namespace }, ctx);
+      assert.equal(malformed.reason, 'dockerhub-invalid-resource');
+    }
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}),
+      getConsentForOrigin: () => ({ mode: 'off' })
+    };
+    assert.equal((await invoke(slug, {}, ctx)).code, 'RECIPE_CONSENT_REQUIRED');
+    delete globalThis.FsbConsentPolicyStore;
+    assert.deepEqual(requests, []);
+
+    profile = { profile: { username: 'fixture-user' }, token: null };
+    assert.equal((await invoke(slug, {}, ctx)).reason, 'dockerhub-profile-auth-incomplete');
+    assert.deepEqual(requests.splice(0), ['/auth/profile']);
+    profile = { profile: { username: sessionProof } };
+    assert.equal((await invoke(slug, {}, ctx)).reason, 'dockerhub-api-session-material');
+    assert.deepEqual(requests.splice(0), ['/auth/profile']);
+    profile = { profile: { username: 'fixture-user' } };
+    status = 302;
+    failureOnProfile = true;
+    assert.equal((await invoke(slug, {}, ctx)).reason, 'dockerhub-profile-http-error');
+    assert.deepEqual(requests.splice(0), ['/auth/profile']);
+    profile = { username: 'fixture-user' };
+    status = 403;
+    failureOnProfile = false;
+    const denied = await invoke(slug, {}, ctx);
+    assert.equal(denied.reason, 'dockerhub-api-http-error');
+    assert.equal(denied.data, undefined);
+    assert.deepEqual(requests.splice(0), ['/auth/profile', '/v2/users/fixture-user']);
+    status = 200;
+    responseUrl = origin + '/auth/profile';
+    assert.equal((await invoke(slug, {}, ctx)).reason, 'dockerhub-api-http-error');
+    responseUrl = undefined;
+    payload = { message: 'Fixture error envelope' };
+    assert.equal((await invoke(slug, {}, ctx)).reason, 'dockerhub-api-shape-mismatch');
+    payload = { username: sessionProof };
+    assert.equal((await invoke(slug, {}, ctx)).reason, 'dockerhub-api-session-material');
+    payload = { description: 'A'.repeat(4 * 1024 * 1024) };
+    assert.equal((await invoke(slug, {}, ctx)).reason, 'dockerhub-api-response-limit');
+
+    requests.length = 0;
+    payload = { id: '42', username: 'fixture-user', full_name: commonUser.full_name };
+    globalThis.FsbRecipeIndex.migration.cohorts.find(cohort => cohort.id === 'dockerhub-page-reads').enabled = false;
+    const rollback = await invoke(slug, {}, ctx);
+    assert.deepEqual(rollback, { success: true, tier: 'T1a', data: { user: { ...commonUser, username: 'fixture-user' } } });
+    assert.deepEqual(requests, ['/auth/profile', '/v2/users/fixture-user']);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
     }
   }
 });
