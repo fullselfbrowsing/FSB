@@ -34,10 +34,22 @@ internal class SessionJournal(
     private var records = read()
     private val active = ArrayList<SessionStep>()
     private var openId: String? = null
+    private var openedAt = 0L
 
     /** The id of the session in progress. The journal row and the recording directory share it. */
     @Synchronized
-    fun session(): String = openId ?: UUID.randomUUID().toString().also { openId = it }
+    fun session(): String = openId ?: UUID.randomUUID().toString().also {
+        openId = it
+        openedAt = now()
+    }
+
+    /** The session in progress, when it has recorded a step. It is listed as running until it ends. */
+    @Synchronized
+    fun running(): RecordedSessionSummary? {
+        val id = openId ?: return null
+        if (active.isEmpty()) return null
+        return RecordedSessionSummary(id, openedAt, RUNNING, active.first().packageName, active.size)
+    }
 
     /** Returns the sanitized step, also when the journal is full and no longer lists it. */
     @Synchronized
@@ -59,15 +71,7 @@ internal class SessionJournal(
         val id = session()
         openId = null
         if (active.isEmpty()) return null
-        val manifest = JSONObject()
-            .put("kind", KIND)
-            .put("version", 1)
-            .put("provenance", "capture")
-            .put("sessionId", id)
-            .put("recordedAt", now())
-            .put("source", JSONObject().put("mode", "mcp-agent").put("device", "android"))
-            .put("outcome", JSONObject().put("status", status))
-            .put("steps", JSONArray(active.map { it.document() }))
+        val manifest = manifest(id, now(), status)
         val next = (records + JSONObject().put("manifest", manifest)).takeLast(MAX_SESSIONS)
         val saved = persist(next)
         if (saved) records = next
@@ -96,14 +100,18 @@ internal class SessionJournal(
                 steps?.optJSONObject(0)?.optString("package").orEmpty(), steps?.length())
         }
 
-    fun list(limit: Int): List<Map<String, Any?>> = summaries(limit).map {
-        mapOf("sessionId" to it.id, "recordedAt" to it.recordedAt, "status" to it.status, "actionCount" to it.actionCount)
+    /** The saved sessions, newest first, after the one in progress when there is one. */
+    fun list(limit: Int): List<Map<String, Any?>> {
+        val wanted = limit.coerceIn(0, MAX_SESSIONS)
+        return (listOfNotNull(running()) + summaries(wanted)).take(wanted).map {
+            mapOf("sessionId" to it.id, "recordedAt" to it.recordedAt, "status" to it.status, "actionCount" to it.actionCount)
+        }
     }
 
     /** Rows written before playback replaced the action replay carry replay fields. They are not sent on. */
     @Synchronized
     fun detail(id: String): Map<String, Any?>? {
-        val manifest = find(id)?.optJSONObject("manifest")?.toWireMap() ?: return null
+        val manifest = (find(id) ?: open(id))?.optJSONObject("manifest")?.toWireMap() ?: return null
         val steps = (manifest["steps"] as? List<*>)?.map { step ->
             (step as? Map<*, *>)?.filterKeys { it != "replay" && it != "resourceId" } ?: step
         }
@@ -112,7 +120,7 @@ internal class SessionJournal(
 
     @Synchronized
     fun logs(id: String?, limit: Int): List<Map<String, Any?>>? {
-        val selected = if (id == null) records else listOf(find(id) ?: return null)
+        val selected = if (id == null) records + listOfNotNull(openId?.let(::open)) else listOf(find(id) ?: open(id) ?: return null)
         return selected.flatMap { record ->
             val manifest = record.optJSONObject("manifest") ?: return@flatMap emptyList()
             manifest.optJSONArray("steps").objects().map { step ->
@@ -127,6 +135,22 @@ internal class SessionJournal(
 
     private fun find(id: String): JSONObject? =
         records.firstOrNull { it.optJSONObject("manifest")?.optString("sessionId") == id }
+
+    /** The session in progress, in a saved row's shape, with the status running. */
+    private fun open(id: String): JSONObject? {
+        if (id.isEmpty() || id != openId || active.isEmpty()) return null
+        return JSONObject().put("manifest", manifest(id, openedAt, RUNNING))
+    }
+
+    private fun manifest(id: String, recordedAt: Long, status: String): JSONObject = JSONObject()
+        .put("kind", KIND)
+        .put("version", 1)
+        .put("provenance", "capture")
+        .put("sessionId", id)
+        .put("recordedAt", recordedAt)
+        .put("source", JSONObject().put("mode", "mcp-agent").put("device", "android"))
+        .put("outcome", JSONObject().put("status", status))
+        .put("steps", JSONArray(active.map { it.document() }))
 
     private fun read(): List<JSONObject> {
         if (!file.isFile || file.length() > MAX_BYTES) return emptyList()
@@ -150,6 +174,7 @@ internal class SessionJournal(
 
     companion object {
         const val KIND = "fsb-phone-session/v1"
+        const val RUNNING = "running"
         private const val MAX_SESSIONS = 30
         private const val MAX_STEPS = 40
         private const val MAX_BYTES = 3_000_000L

@@ -47,11 +47,13 @@ internal class VaultController(
         val target = foreground()
         if (blocked(target)) return failure("vault_unavailable")
         val choices = vault.entries(target.app, kind)
-        if (choices.isEmpty()) return failure("vault_empty")
         if (type.startsWith("mcp:list-")) {
             val key = if (kind == VaultKind.Login) "credentials" else "paymentMethods"
+            // Nothing saved is an answer, not a failure: the list is empty, as the extension returns it.
+            if (choices.isEmpty()) return HandleResult(true, null, mapOf(key to emptyList<Any>(), "status" to EMPTY_STATUS))
             return HandleResult(true, null, mapOf(key to choices.map(VaultEntry::metadata)))
         }
+        if (choices.isEmpty()) return failure("vault_empty")
         val frame = runCatching { JSONObject(raw) }.getOrNull() ?: return failure("invalid_arguments")
         if (frame.optString("type") != type) return failure("invalid_arguments")
         val args = frame.optJSONObject("payload") ?: return failure("invalid_arguments")
@@ -236,7 +238,7 @@ internal class VaultController(
 
     private fun failure(code: String): HandleResult {
         val status = when (code) {
-            "vault_empty" -> "none saved for this app"
+            "vault_empty" -> EMPTY_STATUS
             "vault_not_unlocked" -> "not unlocked"
             "manual_entry_required" -> "fill stopped, enter the value on the phone"
             else -> null
@@ -257,9 +259,10 @@ internal class VaultController(
         var finishedBiometrics: Boolean = false,
     )
 
-    private companion object {
-        const val FILL_TIMEOUT_MS = 40_000L
-        const val FOREGROUND_TIMEOUT_MS = 2_000L
+    internal companion object {
+        private const val FILL_TIMEOUT_MS = 40_000L
+        private const val FOREGROUND_TIMEOUT_MS = 2_000L
+        const val EMPTY_STATUS = "none saved for this app"
     }
 }
 

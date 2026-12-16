@@ -21,6 +21,7 @@ import com.fullselfbrowsing.phone.act.ActionEnvironment
 import com.fullselfbrowsing.phone.act.ActionExecutor
 import com.fullselfbrowsing.phone.act.ActionResult
 import com.fullselfbrowsing.phone.act.AppCatalog
+import com.fullselfbrowsing.phone.act.RecentApps
 import com.fullselfbrowsing.phone.act.GestureSink
 import com.fullselfbrowsing.phone.act.Perception
 import com.fullselfbrowsing.phone.act.PerceptionResult
@@ -127,6 +128,11 @@ class PhoneAccessibilityService : AccessibilityService() {
     private lateinit var observationHandler: Handler
 
     private val catalog = AppCatalog(emptyList())
+    private val recentApps = RecentApps()
+    /** The server's recording run the open session belongs to. A new run ends the session. */
+    @Volatile private var sessionRun: String? = null
+    /** Ends a session whose socket dropped and did not come back within the grace period. */
+    private val closeAfterDrop = Runnable { closeSession() }
     private val capabilities by lazy {
         CapabilityController(
             this,
@@ -184,6 +190,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 refreshNotification()
             }
             client.onAuthSocketOpened = {
+                // Back within the grace period: the session goes on. A new run id still ends it.
+                if (::observationHandler.isInitialized) observationHandler.removeCallbacks(closeAfterDrop)
                 HandsetState.reconnecting.value = false
                 HandsetState.unreachable.value = false
                 badge.refresh()
@@ -198,8 +206,12 @@ class PhoneAccessibilityService : AccessibilityService() {
                 if (supervisor.gate.promptId != null) supervisor.gate.resolve(false)
                 vault.disconnect()
                 capabilities.disconnect()
-                recorder.close("partial_task")
-                memory.finish(null, "partial")
+                // A dropped socket usually comes back, and the session goes on when it does. A stop or an
+                // unpair ends it now.
+                if (client.isShutDown || !::observationHandler.isInitialized) closeSession() else {
+                    observationHandler.removeCallbacks(closeAfterDrop)
+                    observationHandler.postDelayed(closeAfterDrop, SESSION_GRACE_MS)
+                }
                 changedPackages.clear()
                 triggers.clear()
             }
@@ -360,7 +372,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 }
             }
         }
-        catalog.refresh(packageManager)
+        catalog.refresh(packageManager, SystemClock.elapsedRealtime())
         try {
             if (AdvancedProtectionProbe.enabled(this) == true) {
                 stopAgent("Advanced Protection is enabled.")
@@ -443,6 +455,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 stopAgent("A blocked app came to the front.")
                 return
             }
+            // Only while an agent is connected, and only apps a person can open from the launcher.
+            if (!bridge.dropped && pkg != packageName && catalog.list().any { it.packageName == pkg }) recentApps.note(pkg)
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
             // The status pill's own clock ticks every second and is not a change to the screen being driven.
@@ -579,6 +593,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun dispatchAction(raw: String, generation: Long): HandleResult {
+        followRun(EnvelopeCodec.field(raw, "recordingRunId"))
         val tool = EnvelopeCodec.field(raw, "tool")
         if (tool == "getText" || tool == "getAttribute") return perception.handle(raw).toHandle()
         val ref = EnvelopeCodec.field(raw, "ref")
@@ -609,6 +624,24 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         if (supervisor.selfDisabled) return HandleResult(false, "self_disabled")
         return result.toHandle()
+    }
+
+    /**
+     * The server starts a new recording run after a minute idle or a task result, as the extension's sessions
+     * do. An action under a new run ends the session the last one was recorded in.
+     */
+    private fun followRun(runId: String?) {
+        if (runId.isNullOrBlank() || runId.length > 128) return
+        val previous = sessionRun
+        sessionRun = runId
+        if (previous != null && previous != runId) closeSession()
+    }
+
+    /** Ends the agent's session as partial: its journal row, its recording and what memory keeps of it. */
+    private fun closeSession() {
+        if (::observationHandler.isInitialized) observationHandler.removeCallbacks(closeAfterDrop)
+        recorder.close("partial_task")
+        memory.finish(null, "partial")
     }
 
     internal fun recordManualStep(pkg: String, tool: String) {
@@ -677,9 +710,20 @@ class PhoneAccessibilityService : AccessibilityService() {
                 "active" to window.active,
             )
         }
+        catalog.refreshIfOlder(packageManager, SystemClock.elapsedRealtime())
         val launchable = catalog.list().filter { it.packageName != packageName && !NoGoList.refuses(it.packageName) }
-            .map { mapOf("package" to it.packageName, "title" to DataMark.wrap(secrets.redactVault(it.label))) }
-        return HandleResult(true, null, mapOf("tabs" to tabs, "launchableApps" to launchable))
+        val labels = launchable.associate { it.packageName to it.label }
+        // Newest first, for open_tab. These are not windows, so they carry no tab id.
+        val recent = recentApps.list().mapNotNull { pkg ->
+            val label = labels[pkg] ?: return@mapNotNull null
+            mapOf("package" to pkg, "title" to DataMark.wrap(secrets.redactVault(label)), "url" to "app://$pkg")
+        }
+        val block = AppCatalog.block(launchable.map { it.copy(label = secrets.redactVault(it.label)) })
+        return HandleResult(
+            true,
+            null,
+            mapOf("tabs" to tabs, "recentApps" to recent, "launchableApps" to DataMark.wrap(block)),
+        )
     }
 
     /**
@@ -743,7 +787,8 @@ class PhoneAccessibilityService : AccessibilityService() {
             return HandleResult(false, "observation_unavailable")
         }
         if (gateVisible || supervisor.gate.isPending) return HandleResult(false, "confirmation_pending")
-        val requested = payload.optString("domain").ifBlank { pkg }
+        val domain = payload.optString("domain").ifBlank { null }
+        val requested = domain ?: pkg
         return when (type) {
             "mcp:trigger" -> {
                 if (pauseLatch.paused) return HandleResult(false, "paused")
@@ -756,11 +801,12 @@ class PhoneAccessibilityService : AccessibilityService() {
             "mcp:list-triggers" -> triggers.list(payload)
             "mcp:search-memory" -> {
                 val matches = if (payload.optString("type", "task") == "task") {
-                    memory.search(requested, payload.optString("query"), payload.optInt("topN", 5))
+                    // No domain searches every app, the one in front first.
+                    memory.search(domain, payload.optString("query"), payload.optInt("topN", 5), prefer = pkg)
                 } else emptyList()
                 HandleResult(true, null, mapOf("memories" to matches))
             }
-            "mcp:get-memory" -> HandleResult(true, null, mapOf("stats" to memory.stats(requested)))
+            "mcp:get-memory" -> HandleResult(true, null, mapOf("stats" to memory.stats(domain)))
             else -> {
                 val guide = PackageGuides.text[requested] ?: return HandleResult(false, "guide_not_found")
                 HandleResult(true, null, mapOf("package" to requested, "guide" to DataMark.wrap(guide)))
@@ -838,6 +884,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         HandsetState.stop(this, reason)
         mainExecutor.execute { if (::notifier.isInitialized) notifier.showStopped(reason) }
         supervisor.selfDisabled = true
+        recentApps.clear()
         gestureSink.cancelInFlight()
         // Before the socket closes, so the session it ends is written without waiting for another picture.
         stills.halt()
@@ -922,6 +969,8 @@ private fun hasRoot(window: AccessibilityWindowInfo): Boolean {
 
 private const val ROOTLESS_RETRIES = 3
 private const val ROOTLESS_WAIT_MS = 100L
+/** How long a dropped socket may stay away before its session ends. The server's own idle rule is a minute. */
+private const val SESSION_GRACE_MS = 60_000L
 
 
 

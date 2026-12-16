@@ -54,9 +54,10 @@ function markUntrusted(text: string): string {
 /** What an agent needs to know to use the shared tools on a phone. */
 export const PHONE_USAGE =
   'On a phone, apps are tabs. open_tab or navigate with app://<package> or an https link opens an app. '
-  + 'list_tabs lists the open apps, and switch_tab takes a window id from that list. go_back is Back. '
+  + 'list_tabs lists the open apps, the apps opened recently and every app that can be opened; '
+  + 'switch_tab takes a window id from its tabs. go_back is Back. '
   + 'press_key takes home and recents, and close_tab goes home. '
-  + 'search_capabilities and then invoke_capability reach settings pages, shortcuts, and share. '
+  + 'search_capabilities and then invoke_capability reach settings pages, the open app\'s shortcuts when Android allows them, and message replies. '
   + 'Browser-only tools are refused with TOOL_NOT_ON_PHONE and a hint that names what to use instead.';
 
 export interface PhoneBrowserEntry {

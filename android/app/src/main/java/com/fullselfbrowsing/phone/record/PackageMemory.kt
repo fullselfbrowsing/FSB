@@ -42,8 +42,12 @@ internal class PackageMemory(
         if (persisted != null) entries = persisted
     }
 
+    /**
+     * Entries for [pkg], or for every app when it is null. [prefer] is the app in front: its entries rank
+     * ahead of another app's with the same match.
+     */
     @Synchronized
-    fun search(pkg: String?, query: String, top: Int): List<Map<String, Any>> {
+    fun search(pkg: String?, query: String, top: Int, prefer: String? = null): List<Map<String, Any>> {
         val searchTerms = terms(query)
         val time = now()
         return entries.asSequence()
@@ -51,9 +55,10 @@ internal class PackageMemory(
             .map { entry ->
                 val overlap = terms(entry.text + " " + entry.pkg).intersect(searchTerms).size
                 val age = (time - entry.time).coerceAtLeast(0L) / DAY.toDouble()
-                entry to (overlap + 1.0 / (2.0 + age))
+                Triple(entry, overlap, overlap + 1.0 / (2.0 + age) + if (entry.pkg == prefer) 0.5 else 0.0)
             }
-            .filter { searchTerms.isEmpty() || it.second >= 1.0 }
+            .filter { (_, overlap, _) -> searchTerms.isEmpty() || overlap >= 1 }
+            .map { (entry, _, score) -> entry to score }
             .sortedByDescending { it.second }
             .take(top.coerceIn(1, 25))
             .map { (entry, score) ->
@@ -133,7 +138,11 @@ internal class PackageMemory(
             "type" to "entered text", "type_text" to "entered text", "cdpInsertText" to "entered text",
             "scroll" to "scrolled", "scrollToElement" to "scrolled to control",
             "go_back" to "went back", "back" to "went back", "navigate" to "opened app",
-            "switchTab" to "switched app",
+            "switchTab" to "switched app", "switch_tab" to "switched app", "open_tab" to "opened app",
+            "close_tab" to "went home", "keyPress" to "pressed a key", "pressEnter" to "pressed enter",
+            "cdpScrollAt" to "scrolled", "scrollToTop" to "scrolled", "scrollToBottom" to "scrolled",
+            "cdpDoubleClickAt" to "double-tapped screen", "cdpClickAndHold" to "long-pressed control",
+            "toggleCheckbox" to "toggled control", "clearInput" to "cleared field", "cdpDrag" to "dragged",
         )
 
         private fun terms(text: String): Set<String> =

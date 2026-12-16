@@ -30,6 +30,8 @@ internal data class Capability(
     val parameter: String? = null,
     val shortcutId: String? = null,
     val shortcutRevision: Long? = null,
+    /** Other words a person might search with. Matched, never shown. */
+    val keywords: String = "",
 ) {
     fun descriptor(): Map<String, Any> {
         val properties = parameter?.let { mapOf(it to mapOf("type" to "string")) } ?: emptyMap()
@@ -75,12 +77,7 @@ internal class CapabilityCatalog(private val context: Context) {
                 activity(candidate, "place") != null
         } + shortcuts(service ?: foreground) +
             listOfNotNull(reply?.takeIf { service == null || it.packageName == service }?.capability)
-        val words = query.lowercase(Locale.ROOT).split(Regex("\\W+")).filter { it.isNotBlank() }.toSet()
-        return available.map { item ->
-            val searchable = "${item.description} ${item.slug} ${item.service}".lowercase(Locale.ROOT)
-            item to (words.count { it in searchable } * 2 + if (item.service == foreground) 1 else 0)
-        }.filter { (_, score) -> words.isEmpty() || score >= 2 }
-            .sortedByDescending { it.second }.map { it.first }
+        return rank(available, query, foreground)
     }
 
     fun describe(slug: String, reply: ReplyGrant?): Capability? {
@@ -130,6 +127,18 @@ internal class CapabilityCatalog(private val context: Context) {
         val intent = when (capability.slug) {
             "android.settings.wifi" -> Intent(Settings.ACTION_WIFI_SETTINGS)
             "android.settings.display" -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
+            "android.settings.bluetooth" -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+            "android.settings.network" -> Intent(Settings.ACTION_WIRELESS_SETTINGS)
+            "android.settings.airplane" -> Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+            "android.settings.nfc" -> Intent(Settings.ACTION_NFC_SETTINGS)
+            "android.settings.sound" -> Intent(Settings.ACTION_SOUND_SETTINGS)
+            "android.settings.battery_saver" -> Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)
+            "android.settings.battery_usage" -> Intent(Intent.ACTION_POWER_USAGE_SUMMARY)
+            "android.settings.storage" -> Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
+            "android.settings.date" -> Intent(Settings.ACTION_DATE_SETTINGS)
+            "android.settings.language" -> Intent(Settings.ACTION_LOCALE_SETTINGS)
+            "android.settings.about" -> Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)
+            "android.settings.cast" -> Intent(Settings.ACTION_CAST_SETTINGS)
             "android.maps.search" -> Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(value)}"))
             else -> return null
         }.setPackage(capability.service).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -157,12 +166,66 @@ internal class CapabilityCatalog(private val context: Context) {
         }.toList()
     }
 
-    private companion object {
+    internal companion object {
+        private const val SETTINGS = "com.android.settings"
+
+        /**
+         * Settings pages that only show something. None of them grants a permission, adds an account or
+         * changes who may act on the phone: accessibility, security, privacy, app permission, account,
+         * keyboard and battery optimisation pages are left out on purpose (TS-NOGO).
+         */
         val staticCapabilities = listOf(
-            Capability("android.settings.wifi", "com.android.settings", "Open Wi-Fi settings", Backing.Intent),
-            Capability("android.settings.display", "com.android.settings", "Open display and brightness settings", Backing.Intent),
-            Capability("android.maps.search", "com.google.android.apps.maps", "Find a place in Google Maps", Backing.DeepLink, "query"),
+            Capability("android.settings.wifi", SETTINGS, "Open Wi-Fi settings", Backing.Intent, keywords = "wifi wireless internet network hotspot"),
+            Capability(
+                "android.settings.display", SETTINGS, "Open display and brightness settings", Backing.Intent,
+                keywords = "screen brightness dark mode theme font size timeout",
+            ),
+            Capability("android.settings.bluetooth", SETTINGS, "Open Bluetooth settings", Backing.Intent, keywords = "headphones earbuds pair speaker watch"),
+            Capability(
+                "android.settings.network", SETTINGS, "Open network and internet settings", Backing.Intent,
+                keywords = "mobile data cellular sim internet connections",
+            ),
+            Capability("android.settings.airplane", SETTINGS, "Open airplane mode settings", Backing.Intent, keywords = "flight aeroplane offline"),
+            Capability("android.settings.nfc", SETTINGS, "Open NFC settings", Backing.Intent, keywords = "contactless tap near field"),
+            Capability(
+                "android.settings.sound", SETTINGS, "Open sound and vibration settings", Backing.Intent,
+                keywords = "volume ringtone vibrate silent mute notification sounds",
+            ),
+            Capability("android.settings.battery_saver", SETTINGS, "Open battery saver settings", Backing.Intent, keywords = "power saving mode"),
+            Capability("android.settings.battery_usage", SETTINGS, "Open battery usage", Backing.Intent, keywords = "power drain charge"),
+            Capability("android.settings.storage", SETTINGS, "Open storage settings", Backing.Intent, keywords = "space disk memory files free"),
+            Capability("android.settings.date", SETTINGS, "Open date and time settings", Backing.Intent, keywords = "clock timezone zone"),
+            Capability("android.settings.language", SETTINGS, "Open language settings", Backing.Intent, keywords = "locale languages region"),
+            Capability("android.settings.about", SETTINGS, "Open about phone", Backing.Intent, keywords = "model version build device information android"),
+            Capability("android.settings.cast", SETTINGS, "Open cast settings", Backing.Intent, keywords = "chromecast mirror screen tv"),
+            Capability("android.maps.search", "com.google.android.apps.maps", "Find a place in Google Maps", Backing.DeepLink, "query", keywords = "map directions navigate address"),
         )
+
+        /** Words that say nothing about which capability is wanted. */
+        private val stopWords = setOf(
+            "a", "an", "and", "app", "android", "for", "go", "in", "me", "my", "of", "on", "open", "page",
+            "phone", "please", "setting", "settings", "show", "the", "to", "turn", "with",
+        )
+
+        /**
+         * Orders [items] for [query]: each query word that matches a whole word of the description or the
+         * keywords counts, and so does a word of four letters or more that starts one. The app in front
+         * breaks ties. A query with no meaningful words lists everything, the app in front first.
+         */
+        fun rank(items: List<Capability>, query: String, foreground: String): List<Capability> {
+            val wanted = words(query).filter { it !in stopWords }.toSet()
+            val scored = items.map { item ->
+                val own = words("${item.description} ${item.keywords}").toSet()
+                val hits = wanted.count { word -> word in own || (word.length >= 4 && own.any { it.startsWith(word) }) }
+                Triple(item, hits, if (item.service == foreground) 1 else 0)
+            }
+            return scored.filter { (_, hits, _) -> wanted.isEmpty() || hits > 0 }
+                .sortedWith(compareByDescending<Triple<Capability, Int, Int>> { it.second }.thenByDescending { it.third })
+                .map { it.first }
+        }
+
+        private fun words(text: String): List<String> =
+            text.lowercase(Locale.ROOT).replace("wi-fi", "wifi").split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotBlank() }
     }
 }
 

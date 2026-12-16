@@ -61,6 +61,9 @@ class BridgeClient(
     private var lastActionId: String? = null
     @Volatile private var socket: WebSocket? = null
     @Volatile private var terminated = false
+
+    /** True once [shutDown] has run: the agent was stopped or the phone unpaired, not a dropped socket. */
+    val isShutDown: Boolean get() = terminated
     private var backoffIndex = 0
     private var failedReconnects = 0
     private var reconnectTask: ScheduledFuture<*>? = null

@@ -27,10 +27,12 @@ internal class RecordingTools(
             }))
             "mcp:get-session" -> {
                 val detail = journal.detail(id) ?: return fail("session_not_found")
+                // A session still in progress can grow, so it is not final.
+                val final = (detail["outcome"] as? Map<*, *>)?.get("status") != SessionJournal.RUNNING
                 if (payload.optString("format") == "text") {
                     val text = journal.logs(id, 200).orEmpty().joinToString("\n") { it["text"].toString() }
-                    ok(mapOf("text" to text))
-                } else ok(mapOf("session" to detail + ("recording" to recordingOf(id)), "final" to true))
+                    ok(mapOf("text" to text, "final" to final))
+                } else ok(mapOf("session" to detail + ("recording" to recordingOf(id)), "final" to final))
             }
             else -> {
                 val logs = journal.logs(id.ifBlank { null }, payload.optInt("count", 50))
