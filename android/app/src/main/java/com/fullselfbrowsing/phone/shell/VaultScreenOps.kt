@@ -20,7 +20,11 @@ import com.fullselfbrowsing.phone.vault.VaultFailure
 import com.fullselfbrowsing.phone.vault.VaultMigration
 import com.fullselfbrowsing.phone.vault.VaultStore
 import com.fullselfbrowsing.phone.vault.authenticateVault
+import com.fullselfbrowsing.phone.vault.VaultEntry
 import java.security.UnrecoverableKeyException
+import java.util.Collections
+import java.util.concurrent.Executors
+import javax.crypto.Cipher
 
 /**
  * The Vault tab's operations on the vault file, each behind exactly one biometric prompt, moved here from
@@ -46,7 +50,9 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
 
     /**
      * One vault operation behind one prompt: the cipher (a first write wraps a new key), the prompt, then the
-     * operation on the vault thread. done gets the value, or a sentence saying why nothing was changed.
+     * operation on the vault thread. done gets the value, or a sentence saying why nothing was changed. The cipher
+     * is made off the main thread, since it reads the prefs and the file and asks the Keystore, and the prompt opens
+     * on the main thread only while these operations are still open.
      */
     fun <T : Any> operate(
         prompt: String,
@@ -56,19 +62,38 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         op: (KeePassDatabase) -> OpResult<T>,
         done: (T?, String?) -> Unit,
     ) {
-        if (closed) return done(null, "The screen closed, so nothing was $verb.")
+        if (closed) return done(null, closedSentence(verb))
         val finish = { value: T?, stop: String? -> busy = false; done(value, stop) }
         busy = true
-        val step = try {
-            VaultStore.operationCipher(activity, write)
-        } catch (_: KeyPermanentlyInvalidatedException) {
-            return finish(null, invalidated(verb))
-        } catch (_: UnrecoverableKeyException) {
-            // As VaultKeyWrap.invalidated reads it, so the sentence agrees with the recovery panel.
-            return finish(null, invalidated(verb))
-        } catch (_: Exception) {
-            return finish(null, "Biometric authorization is unavailable, so nothing was $verb.")
+        offMain {
+            val prepared = try {
+                Result.success(VaultStore.operationCipher(activity, write))
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
+            onMain { prompted(prompt, detail, verb, prepared, op, finish) }
         }
+    }
+
+    /** The second half of operate, on the main thread: the prompt over the prepared cipher, then the operation. */
+    private fun <T : Any> prompted(
+        prompt: String,
+        detail: String,
+        verb: String,
+        prepared: Result<KeyStep>,
+        op: (KeePassDatabase) -> OpResult<T>,
+        finish: (T?, String?) -> Unit,
+    ) {
+        val step = prepared.getOrElse { error ->
+            return finish(null, when (error) {
+                is KeyPermanentlyInvalidatedException -> invalidated(verb)
+                // As VaultKeyWrap.invalidated reads it, so the sentence agrees with the recovery panel.
+                is UnrecoverableKeyException -> invalidated(verb)
+                else -> "Biometric authorization is unavailable, so nothing was $verb."
+            })
+        }
+        // The tab locked while the cipher was made: no prompt opens.
+        if (closed || activity.isFinishing || activity.isDestroyed) return finish(null, closedSentence(verb))
         if (step !is KeyStep.Ready) return finish(null, "The vault file on this phone has no key, so nothing was $verb.")
         val signal = CancellationSignal().also { cancel = it }
         try {
@@ -92,47 +117,69 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
      * Moves the earlier vault's entries: one prompt reads each, then one operation writes them all into the vault
      * file. The old copies are deleted by that operation, and only after the file and its index are written. A
      * cancel anywhere, the tab locking or the screen closing stops the move with nothing deleted and the values
-     * read so far dropped.
+     * read so far dropped. The prefs, the Keystore and the package manager are asked off the main thread; only the
+     * prompts run on it.
      */
     fun moveLegacy(done: (String) -> Unit) {
-        val legacy = PhoneVault(activity)
-        val entries = legacy.entries()
-        val records = ArrayList<LegacyRecord>()
-        val finish = { sentence: String -> busy = false; done(sentence) }
+        if (closed) return done(closedSentence("moved"))
         busy = true
+        LegacyMove(done).start()
+    }
 
-        fun write() {
-            if (records.isEmpty()) return finish("No saved entry could be read, so nothing was moved.")
-            val batch = records.toList()
-            records.clear()
-            val labels = batch.map { it.app }.distinct().associateWith(::appLabel)
+    /** One run of moveLegacy. Its fields are read on the main thread, after the work that set them posted back. */
+    private inner class LegacyMove(private val done: (String) -> Unit) {
+        // Added to off the main thread, read on it once that work has posted back.
+        private val records = Collections.synchronizedList(ArrayList<LegacyRecord>())
+        private var legacy: PhoneVault? = null
+        private var entries: List<VaultEntry> = emptyList()
+
+        private fun finish(sentence: String) {
             busy = false
-            operate("Save to phone vault", "${batch.size} saved ${entriesWord(batch.size)}", "moved", write = true,
-                op = { db -> VaultMigration.migrate(db, batch) { labels[it] } }) { _, stop ->
-                if (stop != null) return@operate done(stop)
-                val left = PhoneVault(activity).entries().size
-                // An entry that could not be read, or one whose old copy was kept because the index did not
-                // commit, is still in the earlier vault, and a later move finishes it.
-                done(if (left == 0) "Every saved entry is in the new vault." else "$left saved ${entriesWord(left)} stayed in the earlier vault and can be moved again.")
+            done(sentence)
+        }
+
+        private fun gone(): Boolean = closed || activity.isFinishing || activity.isDestroyed
+
+        fun start() {
+            offMain {
+                // Nothing here may throw on the worker: a failed read moves nothing and still posts back.
+                legacy = runCatching { PhoneVault(activity) }.getOrNull()
+                entries = legacy?.let { vault -> runCatching { vault.entries() }.getOrNull() }.orEmpty()
+                onMain { next(0) }
             }
         }
 
-        fun next(index: Int) {
-            if (closed || activity.isFinishing || activity.isDestroyed) {
+        private fun next(index: Int) {
+            if (gone()) {
                 records.clear()
-                busy = false
-                return done("The screen closed, so nothing was moved.")
+                return finish("The screen closed, so nothing was moved.")
             }
+            // A reader that could not be made read no entries, so this only guards the type.
+            val vault = legacy ?: return write()
             if (index == entries.size) return write()
             val entry = entries[index]
-            val cipher = try {
-                legacy.decryptOperation(entry)
-            } catch (_: KeyPermanentlyInvalidatedException) {
-                // Every earlier entry was under this one key, so none of them can be read again. They stay.
+            offMain {
+                val cipher = try {
+                    Result.success(vault.decryptOperation(entry))
+                } catch (error: Exception) {
+                    // Every earlier entry was under this one key, so none of them can be read again. They stay.
+                    if (error is KeyPermanentlyInvalidatedException) runCatching { VaultStore.markLegacyLost(activity) }
+                    Result.failure(error)
+                }
+                onMain { promptFor(vault, index, entry, cipher) }
+            }
+        }
+
+        private fun promptFor(vault: PhoneVault, index: Int, entry: VaultEntry, prepared: Result<Cipher>) {
+            if (gone()) {
                 records.clear()
-                VaultStore.markLegacyLost(activity)
-                return finish("A new fingerprint enrollment locked the earlier vault's entries on this phone, so they cannot be moved. They stay where they were.")
-            } catch (_: Exception) {
+                return finish("The screen closed, so nothing was moved.")
+            }
+            val cipher = prepared.getOrElse { error ->
+                if (error is KeyPermanentlyInvalidatedException) {
+                    records.clear()
+                    return finish("A new fingerprint enrollment locked the earlier vault's entries on this phone, so they cannot be moved. They stay where they were.")
+                }
                 // This entry cannot be read; it stays where it is and the rest move.
                 return next(index + 1)
             }
@@ -145,14 +192,16 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
                         records.clear()
                         return@authenticateVault finish("Not unlocked, so nothing was moved.")
                     }
-                    runCatching {
-                        legacy.use(entry, authenticated) { username, value ->
-                            records += LegacyRecord(entry.id, entry.app, entry.kind, username, value)
-                            true
+                    offMain {
+                        runCatching {
+                            vault.use(entry, authenticated) { username, value ->
+                                records += LegacyRecord(entry.id, entry.app, entry.kind, username, value)
+                                true
+                            }
                         }
+                        // The next prompt, or the write's, starts only once this one has closed.
+                        onMain { afterPromptCloses { next(index + 1) } }
                     }
-                    // The next prompt, or the write's, starts only once this one has closed.
-                    afterPromptCloses { next(index + 1) }
                 }
             } catch (_: Exception) {
                 cancel = null
@@ -161,7 +210,30 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
             }
         }
 
-        next(0)
+        private fun write() {
+            if (records.isEmpty()) return finish("No saved entry could be read, so nothing was moved.")
+            val batch = records.toList()
+            records.clear()
+            offMain {
+                val labels = batch.map { it.app }.distinct().associateWith(::appLabel)
+                onMain {
+                    busy = false
+                    operate("Save to phone vault", "${batch.size} saved ${entriesWord(batch.size)}", "moved", write = true,
+                        op = { db -> VaultMigration.migrate(db, batch) { labels[it] } }) { _, stop ->
+                        if (stop != null) return@operate done(stop)
+                        busy = true
+                        offMain {
+                            val left = runCatching { PhoneVault(activity).entries().size }.getOrDefault(0)
+                            onMain {
+                                // An entry that could not be read, or one whose old copy was kept because the index did
+                                // not commit, is still in the earlier vault, and a later move finishes it.
+                                finish(if (left == 0) "Every saved entry is in the new vault." else "$left saved ${entriesWord(left)} stayed in the earlier vault and can be moved again.")
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -182,6 +254,18 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         main.postDelayed(check, PromptGap.POLL_MS)
     }
 
+    /** Keystore, prefs and package-manager work, on the one fsb-vault-screen thread, in the order asked. */
+    private fun offMain(work: () -> Unit) {
+        worker.execute(work)
+    }
+
+    /** Back on the main thread, where the prompts and the screen's state live. */
+    private fun onMain(work: () -> Unit) {
+        main.post(work)
+    }
+
+    private fun closedSentence(verb: String): String = "The screen closed, so nothing was $verb."
+
     private fun appLabel(pkg: String): String? = runCatching {
         val pm = activity.packageManager
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
@@ -197,6 +281,8 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
     }
 
     companion object {
+        private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "fsb-vault-screen").apply { isDaemon = true } }
+
         fun entriesWord(count: Int): String = if (count == 1) "entry" else "entries"
     }
 }

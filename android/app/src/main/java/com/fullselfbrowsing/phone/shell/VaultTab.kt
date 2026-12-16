@@ -515,7 +515,10 @@ private fun FingerprintUnlock(say: (String) -> Unit, reload: () -> Unit) {
                     title = VaultCopy.BIOMETRIC_UNLOCK_TITLE, detail = VaultCopy.CARD_TITLE, negative = VaultCopy.USE_PIN)
                 when (step) {
                     is KeyPrompt.Authorized ->
-                        if (VaultTabKey.proved(step.cipher) && VaultLock.unlockByBiometric(context, started)) {
+                        // The proof is a Keystore call, so it runs on the key's own thread, never on main.
+                        if (withContext(VaultTabKey.thread) { VaultTabKey.proved(step.cipher) } &&
+                            VaultLock.unlockByBiometric(context, started)
+                        ) {
                             say(VaultCopy.VAULT_UNLOCKED)
                         }
                     KeyPrompt.Changed -> {
@@ -805,14 +808,15 @@ private fun FingerprintSwitch(status: VaultStatus, say: (String) -> Unit, reload
         say("")
         val started = VaultLock.generation
         scope.launch {
-            val step = try {
-                tabKeyPrompt(activity, started, LockState.Unlocked, TabPrompt.closedAt, fresh = true,
+            val proved = try {
+                val step = tabKeyPrompt(activity, started, LockState.Unlocked, TabPrompt.closedAt, fresh = true,
                     title = VaultCopy.BIOMETRIC_ENABLE_TITLE, detail = VaultCopy.BIOMETRIC_ENABLE_DETAIL, negative = VaultCopy.CANCEL)
+                // The proof is a Keystore call, so it runs on the key's own thread, never on main.
+                step is KeyPrompt.Authorized && withContext(VaultTabKey.thread) { VaultTabKey.proved(step.cipher) }
             } catch (stop: CancellationException) {
                 VaultTabKey.deleteLater()
                 throw stop
             }
-            val proved = step is KeyPrompt.Authorized && VaultTabKey.proved(step.cipher)
             if (proved && VaultLock.generation == started && VaultLock.state.value == LockState.Unlocked) {
                 VaultLock.setBiometric(context, true) { ok ->
                     working = false

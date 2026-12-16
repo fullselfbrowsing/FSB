@@ -251,6 +251,8 @@ class VaultTabSourceTest {
         // The generation is read before the prompt, and the proof comes before the unlock.
         assertTrue(unlock.indexOf("val started = VaultLock.generation") in 0 until unlock.indexOf("tabKeyPrompt("))
         assertTrue(unlock.indexOf("VaultTabKey.proved(step.cipher)") in 0 until unlock.indexOf("unlockByBiometric("))
+        // The proof is a Keystore call, so it runs on the tab key's own thread, never on main.
+        assertTrue(unlock.contains("withContext(VaultTabKey.thread) { VaultTabKey.proved(step.cipher) }"))
         // A switch just turned off is read from the prefs before any prompt opens.
         assertTrue(unlock.indexOf("VaultLock.biometricOn(context)") in 0 until unlock.indexOf("tabKeyPrompt("))
         // One prompt at a time, each after the gap the vault's operations keep, and only in its generation.
@@ -278,6 +280,10 @@ class VaultTabSourceTest {
         assertTrue(on.contains("fresh = true"))
         assertTrue(on.contains("title = VaultCopy.BIOMETRIC_ENABLE_TITLE"))
         assertTrue(on.indexOf("VaultTabKey.proved(") in 0 until on.indexOf("VaultLock.setBiometric(context, true)"))
+        assertTrue(on.contains("withContext(VaultTabKey.thread) { VaultTabKey.proved(step.cipher) }"))
+        // Every proof in the tab, the unlock's and the switch's, is on that thread.
+        assertEquals(2, tab.split("VaultTabKey.proved(").size - 1)
+        assertEquals(2, tab.split("withContext(VaultTabKey.thread) { VaultTabKey.proved(step.cipher) }").size - 1)
         assertTrue(on.contains("VaultLock.generation == started && VaultLock.state.value == LockState.Unlocked"))
         // A cancel, a failure or the tab locking deletes the new key.
         assertTrue(Regex("VaultTabKey\\.deleteLater\\(\\)").findAll(on).count() >= 3)

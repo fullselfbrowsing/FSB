@@ -470,20 +470,33 @@ class VaultSafetyTest {
         assertTrue(PromptGap.POLL_MS in 1 until PromptGap.MIN_MS && PromptGap.MIN_MS < PromptGap.MAX_MS)
 
         val screen = mainSource("shell/VaultScreenOps.kt")
-        val move = screen.substringAfter("fun moveLegacy(").substringBefore("\n    }\n")
+        // The move runs as LegacyMove, which reads the earlier vault off the main thread and prompts on it.
+        assertTrue(screen.substringAfter("fun moveLegacy(").substringBefore("\n    }\n").contains("LegacyMove(done).start()"))
+        val move = screen.substringAfter("private inner class LegacyMove(").substringBefore("\n    }\n")
         // The success callback never starts the next prompt on the next looper turn.
         assertFalse(move.contains("main.post { next("))
+        assertFalse(move.contains("onMain { next(index + 1)"))
         assertTrue(move.contains("afterPromptCloses { next(index + 1) }"))
         val wait = screen.substringAfter("fun afterPromptCloses(").substringBefore("\n    }\n")
         assertTrue(wait.contains("PromptGap.ready(activity.hasWindowFocus(), since)"))
         // A tab that locked, or a closing screen, stops the move rather than waiting on it.
         assertTrue(wait.contains("closed || activity.isFinishing || activity.isDestroyed"))
         assertTrue(move.contains("closed || activity.isFinishing || activity.isDestroyed"))
-        assertTrue(move.contains("return done(\"The screen closed, so nothing was moved.\")"))
+        assertTrue(move.contains("return finish(\"The screen closed, so nothing was moved.\")"))
         // Closed operations start no prompt at all.
         val operate = screen.substringAfter("fun <T : Any> operate(").substringBefore("\n    }\n")
         assertTrue(operate.substringAfter(") {\n").trimStart().startsWith("if (closed) return done("))
         assertTrue(operate.indexOf("if (closed) return done(") < operate.indexOf("VaultStore.operationCipher(activity, write)"))
+        // The cipher reads the prefs and the file and asks the Keystore, so it is made off the main thread, and the
+        // prompt opens back on main only while the screen is still open.
+        assertTrue(operate.indexOf("offMain {") in 0 until operate.indexOf("VaultStore.operationCipher(activity, write)"))
+        val prompted = screen.substringAfter("private fun <T : Any> prompted(").substringBefore("\n    }\n")
+        assertTrue(prompted.indexOf("closed || activity.isFinishing || activity.isDestroyed") in 0 until prompted.indexOf("authenticateVault("))
+        assertTrue(screen.contains("Thread(task, \"fsb-vault-screen\")"))
+        // The earlier vault's reads and the app labels are made on that thread too.
+        for (call in listOf("decryptOperation(entry)", "vault.use(entry, authenticated)", "associateWith(::appLabel)")) {
+            assertTrue(call, move.substringBefore(call).substringAfterLast("onMain {").contains("offMain {"))
+        }
         val close = screen.substringAfter("fun close() {").substringBefore("\n    }\n")
         assertTrue(close.contains("closed = true"))
         assertTrue(close.contains("cancel?.cancel()"))
