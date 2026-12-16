@@ -828,9 +828,10 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
     }));
     const [first, second, omitted] = payloads;
     const used = new Set();
-    const variables = scopedOrg ? options.variables
+    const coinbaseComparison = slug === 'coinbase.compare_asset_prices' && typeof handler.responseContract?.bindVariables === 'function';
+    const variables = scopedOrg ? options.variables : coinbaseComparison ? {}
       : bindGraphqlVariables(first, second, omitted, samples, params, used, options.variableBindings);
-    if (!scopedOrg) {
+    if (!scopedOrg && !coinbaseComparison) {
       const unused = Object.keys(params.properties).filter(name => !used.has(name));
       if (!isDeepStrictEqual(new Set(unused), new Set(options.ignoredArguments || []))) reject('unused-sampled-parameter');
     }

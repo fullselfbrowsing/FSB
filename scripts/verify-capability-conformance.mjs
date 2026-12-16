@@ -164,6 +164,12 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && recipe.responseDecoder === 'coinbase-graphql' && slug.startsWith('coinbase.')
       && recipe.origin === 'https://www.coinbase.com' && recipe.method === 'POST' && recipe.endpoint === '/graphql/query'
       && recipe.authStrategy === 'same-origin-cookie' && isDeepStrictEqual(recipe.request?.header, contract.header);
+    if (slug === 'coinbase.compare_asset_prices') {
+      const comparison = coinbaseRead && require('../' + evidence.path)[slug]?.responseContract;
+      if (typeof comparison?.bindVariables !== 'function' || !comparison.matches(recipe)) {
+        failures.push(slug + ': price comparison differs from the fixed reviewed query and variable binding');
+      }
+    }
     const bitbucketSearch = reviewedException && recipe.responseDecoder === 'bitbucket-code-search'
       && evidence.path === 'catalog/handlers/bitbucket.js' && slug === 'bitbucket.search_code'
       && recipe.origin === 'https://bitbucket.org' && recipe.endpoint === '/!api/2.0/workspaces/{{workspace}}/codesearch'

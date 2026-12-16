@@ -14121,6 +14121,9 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(cbCompareBody.operationName === 'CompareAssetPrices'
       && cbCompareBody.variables.uuid0 === 'asset-btc'
       && cbCompareBody.variables.uuid1 === 'asset-eth'
+      && cbCompareBody.variables.include0 === true
+      && cbCompareBody.variables.include1 === true
+      && cbCompareBody.variables.include2 === false
       && cbCompare && cbCompare.success === true
       && cbCompare.data.assets.length === 2
       && cbCompare.data.assets[1].symbol === 'ETH',

@@ -3201,6 +3201,122 @@ test('Asana project listing binds a first-page cursor on the next request', asyn
   assert.equal(second.migrated.nextCursor, null);
 });
 
+test('Netlify environment reads return metadata across the page boundary in both tiers', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  require('../extension/catalog/handlers/netlify.js');
+  const migration = structuredClone(bundle.migration);
+  const cohort = migration.cohorts.find(row => row.id === 'netlify-reads');
+  const origin = 'https://app.netlify.com';
+  const base = origin + '/access-control/bb-api/api/v1/accounts/fixture-team/env';
+  const key = 'DATABASE_URL';
+  const keyUrl = base + '/' + key + '?site_id=fixture-site';
+  const tabId = 7;
+  const get = 'netlify.get_env_var';
+  const list = 'netlify.list_env_vars';
+  const secret = { key, scopes: ['builds', 'functions'], is_secret: true, updated_at: '2025-01-06T12:00:00Z',
+    values: [{ context: 'dev', value: 'fixture-private-dev' }, { context: 'branch-deploy',
+      context_parameter: 'fixture-branch', value: 'fixture-private-branch', id: 'fixture-private-id' }],
+    oauth_metadata: { token: 'fixture-private-token' }
+  };
+  const secretMetadata = { key, scopes: secret.scopes, is_secret: true, updated_at: secret.updated_at,
+    contexts: [{ context: 'dev' }, { context: 'branch-deploy', context_parameter: 'fixture-branch' }] };
+  const normal = { key: 'UPSTREAM', scopes: ['runtime'], is_secret: false,
+    values: [{ context: 'production', value: 'fixture-private-unmarked' }] };
+  const normalMetadata = { key: normal.key, scopes: normal.scopes, is_secret: false, contexts: [{ context: 'production' }] };
+  const names = ['chrome', 'fetch', 'location', 'FsbRecipeIndex', 'FsbConsentPolicyStore'];
+  const previous = Object.fromEntries(names.map(name => [name, globalThis[name]]));
+
+  async function run(slug, args, url, reply, { tabOrigin = origin, pageOrigin = origin, mode = 'auto' } = {}) {
+    const requests = [];
+    globalThis.location = new URL(pageOrigin + '/projects/fixture');
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode })
+    };
+    globalThis.chrome = {
+      tabs: { get: async id => ({ id, url: tabOrigin + '/projects/fixture' }) },
+      scripting: { executeScript: async ({ world, target, func, args: scriptArgs }) => {
+        assert.deepEqual(target, { tabId });
+        assert.equal(world, 'ISOLATED');
+        const result = await func(...structuredClone(scriptArgs));
+        assert.doesNotMatch(JSON.stringify(result), /fixture-private-/);
+        return [{ result }];
+      } }
+    };
+    globalThis.fetch = async (target, init) => {
+      requests.push({ url: target, method: init.method, mode: init.mode, credentials: init.credentials,
+        redirect: init.redirect, headers: init.headers, body: init.body });
+      assert.equal(target, url);
+      const response = new Response(reply.body ?? JSON.stringify(reply.data), {
+        status: reply.status || 200, headers: { 'Content-Type': 'application/json', ...reply.headers }
+      });
+      Object.defineProperty(response, 'url', { value: reply.url ?? target });
+      return response;
+    };
+    const result = await invoke(slug, args, { origin, tabId, url: origin + '/projects/fixture' });
+    for (const sent of requests) {
+      assert.deepEqual(sent, { url, method: 'GET', mode: 'same-origin', credentials: 'include',
+        redirect: 'manual', headers: { Accept: 'application/json' }, body: undefined });
+    }
+    assert.doesNotMatch(JSON.stringify(result), /fixture-private-/);
+    return { result, requests };
+  }
+
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const args = { account_id: 'fixture-team', site_id: 'fixture-site', key };
+    for (const enabled of [true, false]) {
+      cohort.enabled = enabled;
+      const tier = enabled ? 'T1b' : 'T1a';
+      const single = await run(get, args, keyUrl, { data: secret });
+      assert.equal(single.result.tier, tier, JSON.stringify(single.result));
+      assert.deepEqual(single.result.data, secretMetadata);
+      assert.equal(single.result.text, undefined);
+      assert.equal(single.requests.length, 1);
+      const inventory = await run(list, { account_id: args.account_id }, base, { data: [secret, normal] });
+      assert.equal(inventory.result.tier, tier);
+      assert.deepEqual(inventory.result.data, [secretMetadata, normalMetadata]);
+      assert.equal(inventory.result.text, undefined);
+      assert.equal(inventory.requests.length, 1);
+    }
+
+    cohort.enabled = true;
+    const empty = await run(list, { account_id: args.account_id, site_id: args.site_id },
+      base + '?site_id=fixture-site', { data: [] });
+    assert.deepEqual(empty.result.data, []);
+    for (const response of [
+      { data: normal },
+      { data: { ...secret, error: { message: 'fixture-private-error' } } },
+      { data: secret, url: origin + '/login' },
+      { status: 302, headers: { Location: '/login' }, data: secret },
+      { status: 403, data: { error: 'fixture-private-error' } },
+      { body: '<html>Sign in</html>' },
+      { data: { ...secret, other: 'x'.repeat(4 * 1024 * 1024) } }
+    ]) {
+      const denied = await run(get, args, keyUrl, response);
+      assert.equal(denied.result.success, false);
+      assert.equal(denied.result.data, undefined);
+      assert.equal(denied.result.text, undefined);
+    }
+    for (const options of [{ tabOrigin: 'https://other.example' }, { pageOrigin: 'https://other.example' }, { mode: 'off' }]) {
+      const denied = await run(get, args, keyUrl, { data: secret }, options);
+      assert.equal(denied.result.success, false);
+      assert.equal(denied.requests.length, 0);
+    }
+    const invalidScope = await run(get, { ...args, site_id: '' }, keyUrl, { data: secret });
+    assert.equal(invalidScope.result.code, 'RECIPE_SCHEMA_INVALID');
+    assert.equal(invalidScope.requests.length, 0);
+  } finally {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
 test('Grafana dashboard recipes resolve folders and pin both tiers to the selected Cloud stack', async () => {
   await compiler;
   const catalog = require('../extension/utils/capability-catalog.js');
@@ -8440,6 +8556,13 @@ test('Coinbase fixed reads preserve the selected session, projections, and rollb
       { viewer: { watchlists: { edges: [] } } }
     ]
   };
+  function comparisonData(args) {
+    return Object.fromEntries(args.uuids.map((uuid, index) => [
+      'a' + index, { ...asset, uuid, latestPrice: {
+        ...asset.latestPrice, price: String(10 + index), quoteCurrency: args.quote_currency || 'USD'
+      } }
+    ]));
+  }
   const prior = globalThis.FsbRecipeIndex;
   try {
     catalog.seedHeadHandlers();
@@ -8451,10 +8574,15 @@ test('Coinbase fixed reads preserve the selected session, projections, and rollb
       assert.equal(entry.postRead, true, slug);
       assert.equal(entry.legacyHandler.tier, 'T1a', slug);
       assert.deepEqual((await compileGraphqlReadCandidate(slug, handler, options)).recipe, entry.recipe);
-      const argsList = sampleReadArguments(handler.params, options);
       const { operationName } = handler.queryContract;
+      const comparison = operationName === 'CompareAssetPrices';
+      const argsList = comparison ? [
+        { uuids: ['asset-one'] },
+        { uuids: ['asset-one', 'asset-two'], quote_currency: 'EUR' },
+        { uuids: Array.from({ length: 10 }, (_, i) => 'asset-' + i), quote_currency: 'GBP' }
+      ] : sampleReadArguments(handler.params, options);
       for (const args of argsList) {
-        for (const data of fixtures[operationName]) {
+        for (const data of comparison ? [comparisonData(args)] : fixtures[operationName]) {
           const { request, migrated } = await replayPair(entry.recipe, handler, args, { data, errors: [] }, origin, { invoke });
           assert.equal(migrated.tier, 'T1b', slug);
           assert.equal(migrated.text, undefined);
@@ -8462,7 +8590,18 @@ test('Coinbase fixed reads preserve the selected session, projections, and rollb
           assert.equal(request.redirect, 'manual');
           const body = JSON.parse(request.body);
           assert.equal(body.operationName, operationName);
-          if (handler.params.properties.quote_currency) {
+          if (comparison) {
+            assert.match(body.query, /\$quoteCurrency: TickerSymbol!/);
+            assert.match(body.query, /\$uuid0: Uuid!/);
+            assert.equal(body.variables.quoteCurrency, args.quote_currency || 'USD');
+            for (let i = 0; i < 10; i++) {
+              assert.match(body.query, new RegExp('@include\\(if: \\$include' + i + '\\)'));
+              assert.equal(body.variables['include' + i], i < args.uuids.length);
+              assert.equal(body.variables['uuid' + i], args.uuids[i] ?? args.uuids[0]);
+            }
+            assert.deepEqual(migrated.data.assets.map(row => row.uuid), args.uuids);
+            assert.deepEqual(migrated.data.assets.map(row => row.latest_price.price), args.uuids.map((_, i) => String(10 + i)));
+          } else if (handler.params.properties.quote_currency) {
             assert.equal(body.variables.quoteCurrency, args.quote_currency || 'USD');
           } else if (operationName === 'ListPriceAlerts') {
             assert.deepEqual(body.variables, { first: args.limit ?? 50 });
@@ -8485,11 +8624,19 @@ test('Coinbase fixed reads preserve the selected session, projections, and rollb
         }
       }
       const args = argsList[0];
+      const fixture = comparison ? comparisonData(args) : fixtures[operationName][0];
+      const comparisonErrors = comparison ? [
+        { data: { a0: { ...fixture.a0, uuid: 'other-asset' } } },
+        { data: { a0: { ...fixture.a0, latestPrice: { ...fixture.a0.latestPrice, quoteCurrency: 'JPY' } } } },
+        { data: { a0: { ...fixture.a0, latestPrice: null } } },
+        { data: { ...fixture, a1: fixture.a0 } }
+      ] : [];
       for (const payload of [
-        { data: fixtures[operationName][0], errors: [{ message: 'fixture error' }] },
-        { data: fixtures[operationName][0], errors: { message: 'fixture malformed error' } },
+        { data: fixture, errors: [{ message: 'fixture error' }] },
+        { data: fixture, errors: { message: 'fixture malformed error' } },
         { data: { success: false, extraVendorField: 'excluded' } },
-        { data: {} }
+        { data: {} },
+        ...comparisonErrors
       ]) {
         const { legacy, migrated } = await replayPair(entry.recipe, handler, args, payload, origin, { invoke });
         assert.equal(migrated.code, legacy.code, slug);
@@ -8528,12 +8675,22 @@ test('Coinbase fixed reads preserve the selected session, projections, and rollb
       assert.equal(migrated.data, undefined);
       catalog.clearBundledQuarantine(entry.recipe.id);
     }
+    const comparisonEntry = catalog.resolve('coinbase.compare_asset_prices', origin);
+    const tamperedComparison = structuredClone(comparisonEntry.recipe);
+    tamperedComparison.request.graphql.variables = { uuid0: 'unreviewed-selection' };
+    assert.equal(catalog.isReviewedPostRead(tamperedComparison), false);
+    assert.equal(interpretRecipe(tamperedComparison, { uuids: ['asset-one'] }, options).success, false);
+    assert.equal(interpretRecipe(comparisonEntry.recipe, { uuids: [] }, options).success, false);
+    assert.equal(interpretRecipe(comparisonEntry.recipe, { uuids: Array(11).fill('asset-one') }, options).success, false);
     const migration = structuredClone(index.migration);
     migration.cohorts.find(cohort => cohort.id === 'coinbase-reads').enabled = false;
     globalThis.FsbRecipeIndex = { ...index, migration };
     for (const { slug } of coinbaseCohortCases()) assert.equal(catalog.resolve(slug, origin).tier, 'T1a', slug);
-    assert.equal(catalog.resolve('coinbase.compare_asset_prices', origin).tier, 'T1a');
-    assert.equal(index.recipes.some(recipe => recipe.id === 'coinbase.compare_asset_prices'), false);
+    const compareArgs = { uuids: ['asset-two', 'asset-one'], quote_currency: 'EUR' };
+    const fallback = await replayPair(comparisonEntry.recipe, comparisonEntry.legacyHandler.handler, compareArgs,
+      { data: comparisonData(compareArgs) }, origin, { invoke, rollback: true });
+    assert.equal(fallback.migrated.tier, 'T1a');
+    assert.deepEqual(fallback.migrated.data.assets.map(row => row.uuid), compareArgs.uuids);
   } finally {
     if (prior === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = prior;

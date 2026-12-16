@@ -916,7 +916,10 @@ export function cohortCases() {
 export function coinbaseCohortCases() {
   const handlers = require('../catalog/handlers/coinbase.js');
   return Object.entries(handlers).filter(([, handler]) => handler.responseContract).map(([slug, handler]) => ({
-    slug, handler, options: handler.params.properties.quote_currency ? { emptyAsMissing: ['quote_currency'] } : {}
+    slug, handler, options: {
+      ...(handler.params.properties.quote_currency ? { emptyAsMissing: ['quote_currency'] } : {}),
+      ...(slug === 'coinbase.compare_asset_prices' ? { sampleStringArrays: true } : {})
+    }
   }));
 }
 
@@ -1345,6 +1348,7 @@ export function pageReadCohortCases() {
     gmaps: ['get_current_view', 'get_directions_info'],
     grafana: ['get_dashboard', 'list_dashboards'],
     minimax: ['get_current_user'],
+    netlify: ['get_env_var', 'list_env_vars'],
     snowflake: ['diagnose', 'get_session', 'list_worksheets', 'list_folders', 'list_dashboards'],
     steam: ['get_current_user'],
     supabase: null,

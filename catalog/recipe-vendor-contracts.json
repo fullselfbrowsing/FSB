@@ -622,6 +622,16 @@
       "note": "OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/coinbase/src/coinbase-api.ts and the matching files in src/tools/, pins the Coinbase Web same-origin cookie transport, operation fields, and output mappings. Only the listed fixed query documents are replayed. Viewer queries resolve the signed-in account without a caller-controlled account selector. Coinbase’s public developer APIs use different route and authorization contracts.",
       "documentation": "https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/portfolios"
     },
+    "coinbase-price-comparison": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/coinbase.js",
+      "note": "The pinned OpenTabs get-asset-price tool establishes the Uuid and TickerSymbol inputs for assetByUuid and latestPrice. The comparison uses those scalars in one named query with ten fixed conditional selections. https://spec.graphql.org/September2025/#sec--include defines the field-selection directive. Response aliases must match the input asset order and requested quote currency before returning prices."
+    },
+    "netlify-environment-metadata": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/netlify.js",
+      "note": "The pinned Netlify browser handler uses same-origin cookie GETs at /access-control/bb-api/api/v1/accounts/{account_id}/env and /env/{key} with an optional site_id. https://docs.netlify.com/api-and-cli-guides/api-guides/get-started-with-api/ documents the corresponding team and site resources. https://docs.netlify.com/build/environment-variables/secrets-controller/ documents that some contexts can return unmasked values. Both tiers project keys, scopes, contexts, secret status, and update time in the page before returning data."
+    },
     "ynab-dashboard": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/ynab.js",
@@ -2915,6 +2925,28 @@
       "pageRead": {
         "namespace": "cockroachdb",
         "action": "list_org_users"
+      }
+    },
+    "coinbase.compare_asset_prices": {
+      "origin": "https://www.coinbase.com",
+      "method": "POST",
+      "endpoint": "/graphql/query",
+      "source": "coinbase-price-comparison",
+      "queryKeys": [],
+      "contentType": "application/json",
+      "header": {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "CB-CLIENT": "CoinbaseWeb",
+        "cb-version": "2021-01-11",
+        "X-CB-Platform": "web",
+        "X-CB-Project-Name": "consumer"
+      },
+      "responseDecoder": "coinbase-graphql",
+      "graphql": {
+        "operationName": "CompareAssetPrices",
+        "query": "query CompareAssetPrices($quoteCurrency: TickerSymbol!, $uuid0: Uuid!, $include0: Boolean!, $uuid1: Uuid!, $include1: Boolean!, $uuid2: Uuid!, $include2: Boolean!, $uuid3: Uuid!, $include3: Boolean!, $uuid4: Uuid!, $include4: Boolean!, $uuid5: Uuid!, $include5: Boolean!, $uuid6: Uuid!, $include6: Boolean!, $uuid7: Uuid!, $include7: Boolean!, $uuid8: Uuid!, $include8: Boolean!, $uuid9: Uuid!, $include9: Boolean!) {\n  a0: assetByUuid(uuid: $uuid0) @include(if: $include0) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a1: assetByUuid(uuid: $uuid1) @include(if: $include1) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a2: assetByUuid(uuid: $uuid2) @include(if: $include2) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a3: assetByUuid(uuid: $uuid3) @include(if: $include3) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a4: assetByUuid(uuid: $uuid4) @include(if: $include4) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a5: assetByUuid(uuid: $uuid5) @include(if: $include5) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a6: assetByUuid(uuid: $uuid6) @include(if: $include6) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a7: assetByUuid(uuid: $uuid7) @include(if: $include7) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a8: assetByUuid(uuid: $uuid8) @include(if: $include8) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a9: assetByUuid(uuid: $uuid9) @include(if: $include9) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n}",
+        "variables": {}
       }
     },
     "coinbase.get_asset_by_slug": {
@@ -7818,6 +7850,17 @@
       ],
       "queryKeys": []
     },
+    "netlify.get_env_var": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "netlify-environment-metadata",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "netlify",
+        "action": "get_env_var"
+      }
+    },
     "netlify.get_member": {
       "origin": "https://app.netlify.com",
       "method": "GET",
@@ -7939,6 +7982,17 @@
       "queryKeys": [
         "account_slug"
       ]
+    },
+    "netlify.list_env_vars": {
+      "origin": "https://app.netlify.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "netlify-environment-metadata",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "netlify",
+        "action": "list_env_vars"
+      }
     },
     "netlify.list_form_submissions": {
       "origin": "https://app.netlify.com",

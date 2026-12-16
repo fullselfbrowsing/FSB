@@ -5606,6 +5606,55 @@
     },
     {
       "schemaVersion": 3,
+      "id": "coinbase.compare_asset_prices",
+      "origin": "https://www.coinbase.com",
+      "endpoint": "/graphql/query",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "uuids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 10,
+            "description": "Coinbase asset UUIDs to compare"
+          },
+          "quote_currency": {
+            "type": "string",
+            "description": "Quote currency for prices, default USD"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "uuids"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "CB-CLIENT": "CoinbaseWeb",
+          "cb-version": "2021-01-11",
+          "X-CB-Platform": "web",
+          "X-CB-Project-Name": "consumer"
+        },
+        "graphql": {
+          "operationName": "CompareAssetPrices",
+          "query": "query CompareAssetPrices($quoteCurrency: TickerSymbol!, $uuid0: Uuid!, $include0: Boolean!, $uuid1: Uuid!, $include1: Boolean!, $uuid2: Uuid!, $include2: Boolean!, $uuid3: Uuid!, $include3: Boolean!, $uuid4: Uuid!, $include4: Boolean!, $uuid5: Uuid!, $include5: Boolean!, $uuid6: Uuid!, $include6: Boolean!, $uuid7: Uuid!, $include7: Boolean!, $uuid8: Uuid!, $include8: Boolean!, $uuid9: Uuid!, $include9: Boolean!) {\n  a0: assetByUuid(uuid: $uuid0) @include(if: $include0) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a1: assetByUuid(uuid: $uuid1) @include(if: $include1) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a2: assetByUuid(uuid: $uuid2) @include(if: $include2) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a3: assetByUuid(uuid: $uuid3) @include(if: $include3) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a4: assetByUuid(uuid: $uuid4) @include(if: $include4) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a5: assetByUuid(uuid: $uuid5) @include(if: $include5) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a6: assetByUuid(uuid: $uuid6) @include(if: $include6) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a7: assetByUuid(uuid: $uuid7) @include(if: $include7) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a8: assetByUuid(uuid: $uuid8) @include(if: $include8) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n  a9: assetByUuid(uuid: $uuid9) @include(if: $include9) { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n}",
+          "variables": {}
+        }
+      },
+      "responseDecoder": "coinbase-graphql",
+      "emptyAsMissing": [
+        "quote_currency"
+      ]
+    },
+    {
+      "schemaVersion": 3,
       "id": "coinbase.get_asset_by_slug",
       "origin": "https://www.coinbase.com",
       "endpoint": "/graphql/query",
@@ -17738,6 +17787,37 @@
     },
     {
       "schemaVersion": 3,
+      "id": "netlify.get_env_var",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "site_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "key"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "netlify",
+        "action": "get_env_var"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "netlify.get_member",
       "origin": "https://app.netlify.com",
       "endpoint": "/access-control/bb-api/api/v1/{{account_slug}}/members/{{member_id}}",
@@ -18036,6 +18116,33 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "netlify.list_env_vars",
+      "origin": "https://app.netlify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "site_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "netlify",
+        "action": "list_env_vars"
+      }
     },
     {
       "schemaVersion": 3,
@@ -84764,7 +84871,7 @@
         "get env var in netlify",
         "get environment variable by key in netlify"
       ],
-      "description": "Get a specific environment variable by key for a Netlify account. Optionally scope to a specific site. Returns the variable name, scopes, context-specific values, and secret status.",
+      "description": "Get environment variable metadata by key for a Netlify account or site. Returns scopes, deploy contexts, secret status, and update time.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -85216,7 +85323,7 @@
         "see all my env vars in netlify",
         "list environment variables in netlify"
       ],
-      "description": "List all environment variables for a Netlify account. Optionally scope to a specific site. Returns variable names, scopes, context-specific values, and secret status.",
+      "description": "List environment variable metadata for a Netlify account or site, including keys, scopes, deploy contexts, secret status, and update time.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -134546,6 +134653,7 @@
           "netlify.get_account",
           "netlify.get_deploy",
           "netlify.get_dns_zone",
+          "netlify.get_env_var",
           "netlify.get_member",
           "netlify.get_site",
           "netlify.list_accounts",
@@ -134556,6 +134664,7 @@
           "netlify.list_deploys",
           "netlify.list_dns_records",
           "netlify.list_dns_zones",
+          "netlify.list_env_vars",
           "netlify.list_form_submissions",
           "netlify.list_forms",
           "netlify.list_hooks",
@@ -135818,6 +135927,7 @@
         "id": "coinbase-reads",
         "enabled": true,
         "operations": [
+          "coinbase.compare_asset_prices",
           "coinbase.get_asset_by_slug",
           "coinbase.get_asset_by_symbol",
           "coinbase.get_asset_by_uuid",

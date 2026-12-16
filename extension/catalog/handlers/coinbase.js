@@ -23,6 +23,7 @@
     'X-CB-Project-Name': 'consumer'
   });
   var INT_LIMIT = 9007199254740991;
+  var MAX_COMPARE_ASSETS = 10;
 
   var EMPTY_PARAMS = schema({}, []);
   var UUID_PARAMS = schema({
@@ -45,7 +46,7 @@
       type: 'array',
       items: { type: 'string' },
       minItems: 1,
-      maxItems: 10,
+      maxItems: MAX_COMPARE_ASSETS,
       description: 'Coinbase asset UUIDs to compare'
     },
     quote_currency: { type: 'string', description: 'Quote currency for prices, default USD' }
@@ -151,7 +152,7 @@
     };
   }
 
-  function decodeGraphql(result, slug, mapper) {
+  function decodeGraphql(result, slug, mapper, args) {
     if (!result || result.success !== true) { return result; }
     var status = Number(result.status || 0);
     if (result.redirected || status === 401 || status === 403 || status >= 400) {
@@ -168,7 +169,7 @@
       return fallback(slug, 'coinbase-graphql-data-missing');
     }
     try {
-      return { success: true, status: result.status, data: mapper(envelope.data) };
+      return { success: true, status: result.status, data: mapper(envelope.data, args) };
     } catch (e) {
       return fallback(slug, 'coinbase-graphql-map-failed');
     }
@@ -278,15 +279,50 @@
     };
   }
 
-  function buildCompareQuery(uuids) {
-    var varDefs = uuids.map(function(_uuid, i) { return '$uuid' + i + ': String!'; }).join(', ');
-    var fields = uuids.map(function(_uuid, i) {
-      return 'a' + i + ': assetByUuid(uuid: $uuid' + i + ') { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }';
-    }).join('\n  ');
-    return 'query CompareAssetPrices($quoteCurrency: String!, ' + varDefs + ') {\n  ' + fields + '\n}';
+  function buildCompareQuery() {
+    var definitions = ['$quoteCurrency: TickerSymbol!'];
+    var fields = [];
+    for (var i = 0; i < MAX_COMPARE_ASSETS; i++) {
+      definitions.push('$uuid' + i + ': Uuid!', '$include' + i + ': Boolean!');
+      fields.push('a' + i + ': assetByUuid(uuid: $uuid' + i + ') @include(if: $include' + i + ')'
+        + ' { uuid name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }');
+    }
+    return 'query CompareAssetPrices(' + definitions.join(', ') + ') {\n  ' + fields.join('\n  ') + '\n}';
   }
 
-  function readHandler(slug, params, operationName, queryForArgs, variablesForArgs, mapper, reviewed) {
+  function compareVariables(args) {
+    var uuids = args.uuids;
+    if (!Array.isArray(uuids) || !uuids.length || uuids.length > MAX_COMPARE_ASSETS
+        || !uuids.every(function(uuid) { return typeof uuid === 'string' && !!uuid.trim() && uuid.length <= 128; })) {
+      throw new Error('invalid-coinbase-comparison-assets');
+    }
+    var variables = { quoteCurrency: quoteCurrency(args) };
+    for (var i = 0; i < MAX_COMPARE_ASSETS; i++) {
+      // GraphQL requires values for non-null variables even when a selection is skipped.
+      variables['uuid' + i] = uuids[i] ?? uuids[0];
+      variables['include' + i] = i < uuids.length;
+    }
+    return variables;
+  }
+
+  function mapComparison(data, args) {
+    if (Object.keys(data).length !== args.uuids.length) { throw new Error('comparison selection mismatch'); }
+    var quote = quoteCurrency(args).toUpperCase();
+    return { assets: args.uuids.map(function(uuid, i) {
+      var asset = requireObject(data['a' + i]);
+      var price = requireObject(asset.latestPrice);
+      var validPrice = typeof price.price === 'string'
+        ? /^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(price.price)
+        : Number.isFinite(price.price) && price.price >= 0;
+      if (typeof asset.uuid !== 'string' || asset.uuid.toLowerCase() !== uuid.toLowerCase()
+          || typeof price.quoteCurrency !== 'string' || price.quoteCurrency.toUpperCase() !== quote || !validPrice) {
+        throw new Error('comparison price mismatch');
+      }
+      return { uuid: asset.uuid, name: str(asset.name), symbol: str(asset.symbol), latest_price: mapLatestPrice(price) };
+    }) };
+  }
+
+  function readHandler(slug, params, operationName, query, variablesForArgs, mapper, reviewed) {
     var handler = {
       tier: 'T1a',
       origin: ORIGIN,
@@ -297,20 +333,26 @@
           return fallback(slug, 'coinbase-execute-bound-spec-unavailable');
         }
         var a = args || {};
-        var query = typeof queryForArgs === 'function' ? queryForArgs(a) : queryForArgs;
-        var variables = typeof variablesForArgs === 'function' ? variablesForArgs(a) : {};
+        var variables;
+        try {
+          variables = variablesForArgs(a);
+        } catch (_err) {
+          return typedRecipeError('RECIPE_SCHEMA_INVALID', { slug: slug, reason: 'invalid-coinbase-graphql-arguments' });
+        }
         var result = await ctx.executeBoundSpec(querySpec(operationName, query, variables), ctx.tabId);
-        return decodeGraphql(result, slug, mapper);
+        return decodeGraphql(result, slug, mapper, a);
       }
     };
     if (reviewed) {
       var names = Object.keys(params.properties);
       var templateArgs = Object.fromEntries(names.map(function(name) { return [name, '{{' + name + '}}']; }));
-      var templates = variablesForArgs(templateArgs);
-      handler.queryContract = Object.freeze({ query: queryForArgs, operationName: operationName });
+      var bindVariables = reviewed.bindVariables === true;
+      var templates = bindVariables ? {} : variablesForArgs(templateArgs);
+      handler.queryContract = Object.freeze({ query: query, operationName: operationName });
       handler.responseContract = Object.freeze({
         kind: 'coinbase-graphql',
         endpoint: GRAPHQL_ENDPOINT,
+        ...(bindVariables ? { bindVariables: variablesForArgs } : {}),
         matches(recipe) {
           var request = recipe.request;
           var graphql = request && request.graphql;
@@ -319,10 +361,11 @@
             && recipe.responseDecoder === 'coinbase-graphql' && !recipe.tenantFamily && !recipe.sessionContext
             && !recipe.pageRead && !recipe.dashboardRead && !recipe.extract && !recipe.responseShape && !recipe.pagination
             && request && Object.keys(request).length === 2 && graphql && Object.keys(graphql).length === 3
-            && graphql.operationName === operationName && graphql.query === queryForArgs
+            && graphql.operationName === operationName && graphql.query === query
+            && (!bindVariables || JSON.stringify(recipe.params) === JSON.stringify(params))
             && matchesFields(request.header, GRAPHQL_HEADERS) && matchesFields(graphql.variables, templates);
         },
-        decode(result) { return decodeGraphql(result, slug, mapper); }
+        decode(result, args) { return decodeGraphql(result, slug, mapper, args); }
       });
     }
     return handler;
@@ -401,32 +444,7 @@
 
   var handlers = {
     'coinbase.compare_asset_prices': readHandler('coinbase.compare_asset_prices', COMPARE_PARAMS, 'CompareAssetPrices',
-      function(args) {
-        var uuids = list(args.uuids).slice(0, 10).map(str).filter(Boolean);
-        if (!uuids.length) { uuids = ['']; }
-        return buildCompareQuery(uuids);
-      },
-      function(args) {
-        var uuids = list(args.uuids).slice(0, 10).map(str).filter(Boolean);
-        var vars = { quoteCurrency: quoteCurrency(args) };
-        for (var i = 0; i < uuids.length; i++) { vars['uuid' + i] = uuids[i]; }
-        return vars;
-      },
-      function(data) {
-        var uuids = Object.keys(data).filter(function(k) { return /^a[0-9]+$/.test(k); }).sort();
-        if (!uuids.length) { throw new Error('shape mismatch'); }
-        return {
-          assets: uuids.map(function(k) {
-            var a = requireObject(data[k]);
-            return {
-              uuid: str(a.uuid),
-              name: str(a.name),
-              symbol: str(a.symbol),
-              latest_price: mapLatestPrice(a.latestPrice)
-            };
-          })
-        };
-      }),
+      buildCompareQuery(), compareVariables, mapComparison, { bindVariables: true }),
     'coinbase.get_asset_by_slug': readHandler('coinbase.get_asset_by_slug', SLUG_PARAMS, 'GetAssetBySlug',
       GET_ASSET_BY_SLUG_QUERY,
       function(args) { return { slug: args.slug, quoteCurrency: quoteCurrency(args) }; },

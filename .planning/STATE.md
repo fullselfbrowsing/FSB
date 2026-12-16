@@ -32,7 +32,7 @@ Plan: 79-01
 Status: Offline migration and coverage audit in progress. Browser tests deferred by request.
 Last activity: 2026-12-16. Migrated Medium's three viewer-scoped reads and Airtable's workspace list with account checks.
 
-The migration audit reports 869 fixture-parity routes among 1,166 baseline reads. The remaining 297 reads span 67 apps. It identifies 12 candidates needing contract review, 239 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
+The migration audit reports 872 fixture-parity routes among 1,166 baseline reads. The remaining 294 reads span 65 apps. It identifies 10 candidates needing contract review, 238 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
 
 ## Milestone Continuity
 
@@ -423,7 +423,7 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 ## Session Continuity
 
 Last session: 2026-12-16
-Stopped at: Phase 79 audit with 869 reads migrated toward full coverage and the final browser pass deferred
+Stopped at: Phase 79 audit with 872 reads migrated toward full coverage and the final browser pass deferred
 Resume file: None
 
 ## Next Actions

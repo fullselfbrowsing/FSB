@@ -67,6 +67,7 @@
         "netlify.get_account",
         "netlify.get_deploy",
         "netlify.get_dns_zone",
+        "netlify.get_env_var",
         "netlify.get_member",
         "netlify.get_site",
         "netlify.list_accounts",
@@ -77,6 +78,7 @@
         "netlify.list_deploys",
         "netlify.list_dns_records",
         "netlify.list_dns_zones",
+        "netlify.list_env_vars",
         "netlify.list_form_submissions",
         "netlify.list_forms",
         "netlify.list_hooks",
@@ -1339,6 +1341,7 @@
       "id": "coinbase-reads",
       "enabled": true,
       "operations": [
+        "coinbase.compare_asset_prices",
         "coinbase.get_asset_by_slug",
         "coinbase.get_asset_by_symbol",
         "coinbase.get_asset_by_uuid",

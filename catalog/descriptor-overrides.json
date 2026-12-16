@@ -238,6 +238,20 @@
         }
       }
     },
+    "netlify.get_env_var": {
+      "reason": "The response returned from the selected Netlify tab contains environment variable metadata only.",
+      "changes": {
+        "backing": "handler",
+        "description": "Get environment variable metadata by key for a Netlify account or site. Returns scopes, deploy contexts, secret status, and update time."
+      }
+    },
+    "netlify.list_env_vars": {
+      "reason": "The response returned from the selected Netlify tab contains environment variable metadata only.",
+      "changes": {
+        "backing": "handler",
+        "description": "List environment variable metadata for a Netlify account or site, including keys, scopes, deploy contexts, secret status, and update time."
+      }
+    },
     "opentable.get_restaurant": {
       "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
       "changes": {

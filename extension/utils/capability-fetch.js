@@ -288,6 +288,88 @@
         }
       }
 
+      async function netlifyEnvironmentRead(request) {
+        function failure(reason, code) {
+          code = code || 'RECIPE_DOM_FALLBACK_PENDING';
+          return { success: false, code: code, errorCode: code, error: code, reason: reason,
+            fellBackToDom: code === 'RECIPE_DOM_FALLBACK_PENDING' };
+        }
+
+        function segment(value) {
+          return typeof value === 'string' && value.length > 0 && value.length <= 1024
+            && value !== '.' && value !== '..' && !/[\/\\\x00-\x1f\x7f]|%(?:2f|5c)/i.test(value);
+        }
+
+        function metadata(variable) {
+          if (!variable || typeof variable !== 'object' || Array.isArray(variable)
+              || typeof variable.key !== 'string' || !variable.key || variable.error
+              || typeof variable.message === 'string' || Array.isArray(variable.errors) || variable.success === false) {
+            return null;
+          }
+          // Netlify can return development values even for variables marked secret.
+          var contexts = (Array.isArray(variable.values) ? variable.values : [])
+            .filter(function(entry) { return typeof entry?.context === 'string'; })
+            .map(function(entry) {
+              return typeof entry.context_parameter === 'string' && entry.context_parameter
+                ? { context: entry.context, context_parameter: entry.context_parameter }
+                : { context: entry.context };
+            });
+          var result = { key: variable.key,
+            scopes: (Array.isArray(variable.scopes) ? variable.scopes : []).filter(function(scope) { return typeof scope === 'string'; }),
+            contexts: contexts };
+          if (typeof variable.is_secret === 'boolean') { result.is_secret = variable.is_secret; }
+          if (typeof variable.updated_at === 'string') { result.updated_at = variable.updated_at; }
+          return result;
+        }
+
+        var origin = 'https://app.netlify.com';
+        if (request.origin !== origin || globalThis.location?.origin !== origin) {
+          return failure('netlify-environment-origin', 'RECIPE_ORIGIN_MISMATCH');
+        }
+        var byKey = request.action === 'get_env_var';
+        var args = request.args || {};
+        var keys = byKey ? ['account_id', 'site_id', 'key'] : ['account_id', 'site_id'];
+        if ((!byKey && request.action !== 'list_env_vars') || !segment(args.account_id)
+            || (byKey && !segment(args.key)) || (args.site_id !== undefined && !segment(args.site_id))
+            || Object.keys(args).some(function(key) { return !keys.includes(key); })) {
+          return failure('invalid-netlify-environment-arguments', 'RECIPE_SCHEMA_INVALID');
+        }
+        try {
+          var path = '/access-control/bb-api/api/v1/accounts/' + encodeURIComponent(args.account_id) + '/env';
+          if (byKey) { path += '/' + encodeURIComponent(args.key); }
+          var target = new URL(path, origin);
+          if (args.site_id !== undefined) { target.searchParams.set('site_id', args.site_id); }
+          controller = new AbortController();
+          timer = setTimeout(function() { controller.abort(); }, 15000);
+          var response = await fetch(target.href, { method: 'GET', credentials: 'include', mode: 'same-origin',
+            redirect: 'manual', cache: 'no-store', signal: controller.signal, headers: { Accept: 'application/json' } });
+          var redirected = isRedirect(response);
+          if (!response.ok || redirected || response.url !== target.href) {
+            if (response.body) { response.body.cancel().catch(function() {}); }
+            if (redirected || (response.status >= 400 && response.url === target.href)) {
+              return { success: false, status: response.status, redirected: redirected,
+                headers: { 'retry-after': response.headers.get('retry-after') } };
+            }
+            return failure('netlify-environment-response-url');
+          }
+          var maxBytes = 4 * 1024 * 1024;
+          var body = await readBody(response, maxBytes);
+          if (body.exceeded) { return failure('netlify-environment-response-limit', 'RECIPE_RESPONSE_TOO_LARGE'); }
+          var payload = JSON.parse(body.text);
+          var data = byKey ? metadata(payload) : Array.isArray(payload) ? payload.map(metadata) : null;
+          if (!data || (byKey ? data.key !== args.key : data.includes(null))) {
+            return failure('netlify-environment-response-shape');
+          }
+          if (new TextEncoder().encode(JSON.stringify(data)).byteLength > maxBytes) {
+            return failure('netlify-environment-result-limit', 'RECIPE_RESPONSE_TOO_LARGE');
+          }
+          return { success: true, status: response.status, finalUrl: target.href, data: data };
+        } catch (_err) {
+          return controller?.signal.aborted
+            ? failure('netlify-environment-timeout', 'RECIPE_TIMEOUT') : failure('netlify-environment-read-failed');
+        }
+      }
+
       async function airtableWorkspaceRead(request) {
         function failure(reason, code) {
           code = code || 'RECIPE_DOM_FALLBACK_PENDING';
@@ -601,6 +683,7 @@
       try {
         if (spec?.namespace === 'airtable') { return await airtableWorkspaceRead(spec); }
         if (spec?.namespace === 'bitbucket') { return await bitbucketFileRead(spec); }
+        if (spec?.namespace === 'netlify') { return await netlifyEnvironmentRead(spec); }
         var headers = Object.assign({}, (spec && spec.headers) || {});
         var storageRead = spec && spec.storageRead;
         var storageNeed;
@@ -8039,10 +8122,10 @@
       return grafana.execute(request.args || {}, { origin: tabOrigin, tabId: tabId, executeBoundSpec: executeBoundSpec });
     }
 
-    var world = ['bitbucket', 'dockerhub', 'figma', 'gemini', 'temporal'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';
+    var world = ['bitbucket', 'dockerhub', 'figma', 'gemini', 'netlify', 'temporal'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';
     var pageReader = capabilityPageReadInPage;
     if (request.namespace === 'dockerhub') { pageReader = capabilityDockerhubReadInPage; }
-    if (request.namespace === 'bitbucket') { pageReader = capabilityFetchInPage; }
+    if (request.namespace === 'bitbucket' || request.namespace === 'netlify') { pageReader = capabilityFetchInPage; }
     if (request.namespace === 'airtable') {
       request = Object.assign({}, request, { tabUrl: ownedContextDocument(tab, tabOrigin) });
       pageReader = capabilityFetchInPage;

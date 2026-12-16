@@ -9,7 +9,7 @@
     "get env var in netlify",
     "get environment variable by key in netlify"
   ],
-  "description": "Get a specific environment variable by key for a Netlify account. Optionally scope to a specific site. Returns the variable name, scopes, context-specific values, and secret status.",
+  "description": "Get environment variable metadata by key for a Netlify account or site. Returns scopes, deploy contexts, secret status, and update time.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 869 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 297 replacements across 67 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 872 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 294 replacements across 65 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 869 |
-| Candidate needs response and vendor contract review | 12 |
-| Existing read needs a different recipe binding | 239 |
+| Recipe active with fixture parity | 872 |
+| Candidate needs response and vendor contract review | 10 |
+| Existing read needs a different recipe binding | 238 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -139,6 +139,12 @@ The 867-contract build passed extension validation, archive integrity, and 139 f
 Grafana dashboard details and lists bind their GETs to the selected Grafana Cloud stack in both tiers. Detail results must identify the requested dashboard UID. Search returns dashboard metadata and supports tag and limit filters. Numeric folder IDs bind directly, and a title must resolve to exactly one visible folder before the dashboard request. Fixtures cover a stack change between requests, denied access, ambiguous titles, response scope, and both dashboard schemas. [Grafana Cloud stack hosts](https://grafana.com/docs/grafana-cloud/platform/security-and-account-management/account-management/cloud-stacks/create-update-stacks/) · [Folder and dashboard search](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/api-legacy/folder_dashboard_search/)
 
 The 869-contract build passed a fresh descriptor import, extension validation, archive integrity, and 140 focused Node 20.20.2 checks.
+
+Netlify's environment variable lookup and list bind the team and optional site before requesting data from the selected Netlify tab. Both tiers return keys, scopes, deploy contexts, secret status, and update time. The page projects those fields before sending data back to the extension. Fixtures exercise unmasked values in development and other contexts, malformed responses, and mismatched tabs. [Netlify environment variable API](https://docs.netlify.com/api-and-cli-guides/api-guides/get-started-with-api/#environment-variables) · [Netlify Secrets Controller](https://docs.netlify.com/build/environment-variables/secrets-controller/)
+
+Coinbase price comparison uses the same UUID and currency scalars as the existing single-asset price read. A fixed named query selects up to ten requested assets in one request. The decoder checks the returned UUIDs, prices, and quote currency in input order. Fixtures cover one, two, and ten assets, missing prices, mismatched assets and currency, and legacy rollback. Coinbase and Netlify now have recipe coverage for every read in the pinned baseline. [Pinned Coinbase price query](https://github.com/opentabs-dev/opentabs/blob/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/coinbase/src/tools/get-asset-price.ts) · [GraphQL field selection](https://spec.graphql.org/September2025/#sec--include)
+
+The 872-contract build passed extension validation, archive integrity, and 141 focused Node 20.20.2 checks.
 
 ## Final browser verification
 
