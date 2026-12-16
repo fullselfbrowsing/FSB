@@ -203,6 +203,7 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
             Secondary(SettingsCopy.ACCESSIBILITY) {
                 context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
+            LicencesRow()
             Text("▽" + remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() },
                 Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = mono, letterSpacing = 0.4.em,
                 fontSize = 12.sp, color = colors.onSurfaceVariant)
