@@ -53,6 +53,9 @@ import java.util.Date
 import java.util.Locale
 import java.util.WeakHashMap
 
+/** The Sessions tab with the accessibility service off: the recordings are kept, and listed once FSB is on. */
+internal const val SESSIONS_NEED_SERVICE = "Turn FSB on in Accessibility to list recorded sessions."
+
 internal const val blockedSummary = "The permission screen and the package installer, always. Banking, payments, authenticators, SMS, " +
     "email, password managers, health and children’s apps, until you change them under Rules."
 
@@ -266,16 +269,23 @@ private fun Metric(label: String, value: String, modifier: Modifier, caption: St
 /**
  * The recorded sessions, newest first, with Watch where a recording is kept and Delete on every row.
  * Rows are read and deleted off the main thread: a row's size comes from listing its recording.
+ * They are listed through the accessibility service. With FSB off in Accessibility, as after a Kill, the tab says
+ * so instead of claiming there are no recordings (review WR-06).
  */
 @Composable
 private fun Sessions(watch: (String) -> Unit) {
+    val service = PhoneAccessibilityService.activeState.collectAsState().value
     var version by remember { mutableIntStateOf(0) }
-    val rows by produceState<List<Pair<RecordedSessionSummary, RecordingStats>>?>(null, version) {
-        value = withContext(Dispatchers.IO) { PhoneAccessibilityService.active?.sessionRows().orEmpty() }
+    val rows by produceState<List<Pair<RecordedSessionSummary, RecordingStats>>?>(null, version, service) {
+        value = withContext(Dispatchers.IO) { service?.sessionRows().orEmpty() }
     }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     Text("Recorded on this phone. Playback is look-only.")
+    if (service == null) {
+        Panel { Text(SESSIONS_NEED_SERVICE) }
+        return
+    }
     val list = rows ?: return
     if (list.isEmpty()) Panel { Text("No recorded sessions yet.") }
     list.forEach { (row, recording) ->

@@ -149,6 +149,21 @@ class ShellScreenTest {
         assertTrue(panel.contains("produceState<Pair<Long?, Boolean>?>(null, bound, bindingVersion)"))
     }
 
+    @Test
+    fun theSessionsTabSaysFsbIsOffRatherThanThatThereAreNoRecordings() {
+        // Review WR-06: the panel opens with the service off, after a Kill for one, and the recordings are still kept.
+        assertEquals("Turn FSB on in Accessibility to list recorded sessions.", SESSIONS_NEED_SERVICE)
+        val panel = repoFile("$shell/ControlPanel.kt")
+        val sessions = panel.substringAfter("private fun Sessions(watch: (String) -> Unit) {").substringBefore("\n}\n")
+        assertTrue(sessions.contains("val service = PhoneAccessibilityService.activeState.collectAsState().value"))
+        assertTrue(sessions.contains("service?.sessionRows().orEmpty()"))
+        val off = sessions.indexOf("if (service == null) {")
+        assertTrue(off >= 0)
+        assertTrue(sessions.indexOf("Panel { Text(SESSIONS_NEED_SERVICE) }") > off)
+        // Before the empty list's line, which is only true with the service there to list them.
+        assertTrue(off < sessions.indexOf("No recorded sessions yet."))
+    }
+
     private fun repoFile(relative: String): String {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(root, relative).readText()
