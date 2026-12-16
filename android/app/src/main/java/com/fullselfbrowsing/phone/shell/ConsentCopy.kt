@@ -29,7 +29,8 @@ object ConsentCopy {
     fun pairingStatus(status: String, failed: Boolean): String = if (failed) pairFailed else status
 
     const val allowedPackages =
-        "Apps the person opens, except the no-go list this release refuses."
+        "Apps set to Auto under Rules, which is every app until you change it. Sensitive apps start Off, and the " +
+            "permission screen and the package installer are always blocked."
 
     const val duration = "The binding lasts 60 days or until revoke."
 

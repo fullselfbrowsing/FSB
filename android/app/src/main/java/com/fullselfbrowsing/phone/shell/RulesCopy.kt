@@ -1,0 +1,89 @@
+package com.fullselfbrowsing.phone.shell
+
+import com.fullselfbrowsing.phone.act.Launchable
+import com.fullselfbrowsing.phone.safety.AppAccess
+import com.fullselfbrowsing.phone.safety.AuditLog
+import java.time.Instant
+import java.time.ZoneOffset
+
+/**
+ * The Rules tab's copy and its pure helpers. Rows carry a package so the tab can read its icon and mode, and a
+ * label to show and search. The tab never shows or searches a package name.
+ */
+internal object RulesCopy {
+    data class AppRow(val pkg: String, val label: String)
+
+    const val DEFAULT_TITLE = "Default for new apps"
+    const val DEFAULT_BODY = "How the agent treats an app you have not set. Auto lets it use the app. Off keeps it out " +
+        "until you change that. Ask holds each request until you grant it."
+    const val DEFAULT_HINT = "Sensitive apps, such as banking, email and password managers, start Off whatever this " +
+        "says. The permission screen and the package installer are always blocked."
+    const val PENDING_TITLE = "Pending requests"
+    const val PENDING_BODY = "Requests waiting on your decision. Grant sets the app to Auto, and the agent can try " +
+        "again. Deny clears the request."
+    const val PENDING_EMPTY = "No pending requests. When the agent asks to use an app set to Ask, it shows here."
+    const val APPS_TITLE = "Apps"
+    const val APPS_BODY = "Every app follows the default above unless you set it here."
+    const val BLOCKED_HINT = "The agent never opens this screen."
+    const val AUDIT_TITLE = "Audit log"
+    const val AUDIT_BODY = "A record of the agent's access on this phone: refusals, approvals, capability calls, " +
+        "vault fills, and your grants and denials. It never holds what was typed or what the screen showed."
+    const val AUDIT_EMPTY = "No audit entries yet."
+    const val CLEAR_TITLE = "Clear the audit log?"
+    const val CLEAR_BODY = "This deletes every audit entry on this phone. Export it first if you want a copy."
+
+    /** The two system screens that are always blocked. They have no launcher entry, so they are fixed rows. */
+    val lockedRows = listOf("Permission controller", "Package installer")
+
+    /** The modes in the order the segmented control shows them. */
+    val modes = listOf("Off", "Ask", "Auto")
+
+    /**
+     * One row per package, its launcher names joined as `AppCatalog.block` joins them ("Phone / Contacts"), or the
+     * package when it has none. This app has no row. Sorted by label, ignoring case, then by package.
+     */
+    fun appRows(apps: List<Launchable>, own: String): List<AppRow> =
+        apps.groupBy { it.packageName }
+            .filterKeys { it != own }
+            .map { (pkg, entries) ->
+                val names = entries.map { it.label.replace(blank, " ").trim() }.filter { it.isNotEmpty() }.distinct()
+                AppRow(pkg, names.joinToString(" / ").ifEmpty { pkg })
+            }
+            .sortedWith(compareBy({ it.label.lowercase() }, { it.pkg }))
+
+    /** Rows whose label holds [query], ignoring case. A blank query keeps every row. Package names never match. */
+    fun search(rows: List<AppRow>, query: String): List<AppRow> {
+        val needle = query.trim()
+        if (needle.isEmpty()) return rows
+        return rows.filter { it.label.contains(needle, ignoreCase = true) }
+    }
+
+    /** How long ago a request was made. A time in the future reads as just now. */
+    fun askedAgo(at: Long, now: Long): String {
+        val elapsed = now - at
+        if (elapsed < 60_000L) return "asked just now"
+        val minutes = elapsed / 60_000L
+        if (minutes < 60L) return if (minutes == 1L) "asked 1 min ago" else "asked $minutes min ago"
+        val hours = minutes / 60L
+        return if (hours == 1L) "asked 1 hour ago" else "asked $hours hours ago"
+    }
+
+    /** One audit row as the tab shows it: time, app, tool, consent and outcome. */
+    fun auditLine(time: String, app: String, entry: AuditLog.Entry): String =
+        "$time · $app · ${entry.tool} · ${entry.consent} · ${entry.outcome}"
+
+    /** The export's suggested name, with the UTC date as FSB's own export uses. */
+    fun exportFileName(now: Long): String =
+        "fsb-phone-audit-" + Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).toLocalDate() + ".json"
+
+    fun pendingPill(count: Int): String = "$count pending"
+
+    /** Blocked for the two system screens, Sensitive for an app that starts Off, or no badge. */
+    fun badge(pkg: String): String? = when {
+        AppAccess.locked(pkg) -> "Blocked"
+        AppAccess.sensitive(pkg) -> "Sensitive"
+        else -> null
+    }
+
+    private val blank = Regex("[\\s\\p{Z}\\p{Cc}\\p{Cf}]+")
+}

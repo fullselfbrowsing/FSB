@@ -32,6 +32,7 @@ import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.bridge.PairingPayload
 import com.fullselfbrowsing.phone.bridge.ParsedQr
 import com.fullselfbrowsing.phone.bridge.PendingPair
+import com.fullselfbrowsing.phone.safety.AppAccess
 import kotlinx.coroutines.delay
 
 internal class PairReviewModel : androidx.lifecycle.ViewModel() {
@@ -48,6 +49,9 @@ class ConsentActivity : ComponentActivity() {
         get() = review.status
         set(value) { review.status = value }
 
+    /** Counts the requests to open the Rules tab: a request notification, or a Grant the service turned away. */
+    private var rulesRequest by mutableIntStateOf(0)
+
     private val openScanner = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
             HandsetState.pairFailed.value = false
@@ -59,6 +63,7 @@ class ConsentActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) openRulesFrom(intent)
         blankRecentsPreview()
         HandsetState.restore(this)
         enableEdgeToEdge()
@@ -122,6 +127,7 @@ class ConsentActivity : ComponentActivity() {
         val vault = { startActivity(Intent(this, VaultActivity::class.java)) }
         val stop = { PhoneAccessibilityService.active?.stopAgent(); Unit }
         BackHandler(qr != null || panel) { if (qr != null) scanned = null else panel = false }
+        LaunchedEffect(rulesRequest) { if (rulesRequest > 0) panel = true }
         if (stopped.isNotEmpty() && qr == null) {
             Page {
                 Header("Stopped")
@@ -140,7 +146,7 @@ class ConsentActivity : ComponentActivity() {
                 Secondary("Done") { HandsetState.dismiss(this@ConsentActivity); finish() }
             }
         } else if (panel && qr == null && bound) {
-            ControlPanel(paused, scan, vault, stop) { panel = false }
+            ControlPanel(paused, scan, vault, stop, rulesRequest) { panel = false }
         } else if (bound && qr == null) {
             Page {
                 Header(if (reconnecting) "Reconnecting" else if (paused) "Paused" else "Bound")
@@ -206,6 +212,16 @@ class ConsentActivity : ComponentActivity() {
                 Secondary("Cancel") { scanned = null }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openRulesFrom(intent)
+    }
+
+    private fun openRulesFrom(intent: Intent?) {
+        if (intent?.getBooleanExtra(AppAccess.EXTRA_OPEN_RULES, false) == true) rulesRequest += 1
     }
 
     override fun onStart() {

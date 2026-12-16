@@ -97,6 +97,32 @@ internal fun Badge(label: String) {
     }
 }
 
+/** The product danger hue (decisions 0014 and 0015), softened on the dark background. */
+@Composable
+internal fun dangerHue(): Color =
+    FsbTokens.color(if (colors.background.luminance() < .5f) FsbTokens.darkDanger else FsbTokens.danger)
+
+/** The product warning hue (decisions 0014 and 0015), softened on the dark background. */
+@Composable
+internal fun warningHue(): Color =
+    FsbTokens.color(if (colors.background.luminance() < .5f) FsbTokens.darkWarning else FsbTokens.warning)
+
+/**
+ * A status pill: the hue on the dot, the border and a 10% wash, and the label in the surface's ink, since amber
+ * text fails contrast on white (decision 0014).
+ */
+@Composable
+internal fun StatusBadge(label: String, hue: Color) {
+    Surface(shape = RoundedCornerShape(50), color = hue.copy(alpha = .1f).compositeOver(colors.surface),
+        border = BorderStroke(1.dp, hue)) {
+        Text(buildAnnotatedString {
+            withStyle(SpanStyle(color = hue)) { append("●") }
+            append("  " + label.uppercase())
+        }, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), color = colors.onSurface, fontFamily = mono,
+            fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
 @Composable
 internal fun Hero(first: String, accent: String) {
     Text(buildAnnotatedString { append(first); withStyle(SpanStyle(color = colors.primary)) { append(accent) } },
