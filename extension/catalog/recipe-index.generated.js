@@ -17777,6 +17777,245 @@
     },
     {
       "schemaVersion": 3,
+      "id": "stackoverflow.get_answer",
+      "origin": "https://stackoverflow.com",
+      "endpoint": "/a/{{answer_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "answer_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Answer ID"
+          }
+        },
+        "required": [
+          "answer_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stackoverflow.get_tag_info",
+      "origin": "https://stackoverflow.com",
+      "endpoint": "/questions/tagged/{{tag}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Tag name"
+          }
+        },
+        "required": [
+          "tag"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stackoverflow.list_questions",
+      "origin": "https://stackoverflow.com",
+      "endpoint": "/questions",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "sort": {
+            "description": "Sort order (default: activity)",
+            "type": "string",
+            "enum": [
+              "activity",
+              "creation",
+              "votes",
+              "hot",
+              "week",
+              "month"
+            ]
+          },
+          "order": {
+            "description": "Sort direction (default: desc)",
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "tagged": {
+            "description": "Semicolon-delimited tags to filter by",
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (HTML page size is site-controlled)"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "emptyAsMissing": [
+        "tagged"
+      ],
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stackoverflow.list_tags",
+      "origin": "https://stackoverflow.com",
+      "endpoint": "/tags",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "inname": {
+            "description": "Filter tags containing this string",
+            "type": "string"
+          },
+          "sort": {
+            "description": "Sort order (default: popular)",
+            "type": "string",
+            "enum": [
+              "popular",
+              "activity",
+              "name"
+            ]
+          },
+          "order": {
+            "description": "Sort direction (default: desc)",
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (HTML page size is site-controlled)"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "emptyAsMissing": [
+        "inname"
+      ],
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stackoverflow.list_unanswered_questions",
+      "origin": "https://stackoverflow.com",
+      "endpoint": "/unanswered",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "sort": {
+            "description": "Sort order (default: activity)",
+            "type": "string",
+            "enum": [
+              "activity",
+              "creation",
+              "votes",
+              "hot",
+              "week",
+              "month"
+            ]
+          },
+          "order": {
+            "description": "Sort direction (default: desc)",
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "tagged": {
+            "description": "Semicolon-delimited tags to filter by",
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (HTML page size is site-controlled)"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "emptyAsMissing": [
+        "tagged"
+      ],
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
       "id": "starbucks.find_stores",
       "origin": "https://www.starbucks.com",
       "endpoint": "/apiproxy/v1/locations",
@@ -20435,6 +20674,76 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ticketmaster.get_event",
+      "origin": "https://www.ticketmaster.com",
+      "endpoint": "/event/{{event_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The event ID to fetch"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "event_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html,application/json"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ticketmaster.search_events",
+      "origin": "https://www.ticketmaster.com",
+      "endpoint": "/search",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Artist, team, event, or venue to search for"
+          },
+          "city": {
+            "type": "string",
+            "description": "City to filter events by"
+          },
+          "start_date": {
+            "type": "string",
+            "description": "Earliest event date (YYYY-MM-DD)"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Latest event date (YYYY-MM-DD)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "keyword"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html,application/json"
+        }
+      },
+      "responseDecoder": "reviewed-document"
     },
     {
       "schemaVersion": 3,
@@ -128925,6 +129234,17 @@
         ]
       },
       {
+        "id": "stackoverflow-document-reads",
+        "enabled": true,
+        "operations": [
+          "stackoverflow.get_answer",
+          "stackoverflow.get_tag_info",
+          "stackoverflow.list_questions",
+          "stackoverflow.list_tags",
+          "stackoverflow.list_unanswered_questions"
+        ]
+      },
+      {
         "id": "mongodb-dashboard-reads",
         "enabled": true,
         "operations": [
@@ -129144,6 +129464,14 @@
           "hack2hire.list_question_coding_problems",
           "hack2hire.list_question_comments",
           "hack2hire.list_questions"
+        ]
+      },
+      {
+        "id": "ticketmaster-documents",
+        "enabled": true,
+        "operations": [
+          "ticketmaster.get_event",
+          "ticketmaster.search_events"
         ]
       },
       {
