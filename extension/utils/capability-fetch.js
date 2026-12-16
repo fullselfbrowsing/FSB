@@ -6265,6 +6265,9 @@
       tabOrigin = null;
     }
     if (!tabOrigin || tabOrigin !== (spec && spec.origin)) {
+      if (spec && spec.reviewedDocument) {
+        return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'reviewed-document-tab-origin' });
+      }
       // Dual-field typed error BEFORE any executeScript side effect.
       return _typedError('RECIPE_ORIGIN_MISMATCH', {
         url: spec && spec.url,
