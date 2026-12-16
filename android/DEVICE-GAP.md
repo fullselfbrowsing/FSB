@@ -319,3 +319,16 @@ Task 2b of the same quick task made the PIN 6 digits only, with no length to cho
 24. On the S24 Ultra, the prompt offers the fingerprint only, never Samsung's face unlock, which is Class 2.
 25. After Forgot PIN, Delete vault or Start a new vault, the switch is off, and turning it on asks for a fingerprint again.
 26. On a 360 dp phone, the six PIN boxes on the Setup and Locked tab keep their 44 by 52 dp; inside the Change PIN panel they shrink a little to fit.
+
+Task 3b of the same quick task added Import .kdbx and Export .kdbx to the tab, and Import .kdbx to the Setup tab, after Set Up Vault. The import opens a database and an optional key file through the system file picker, for any type, under the picker hold, reads both capped, and opens the file on its own thread while the screen is kept on; above about 120 s it asks first. Its preview follows FSB's, with Merge or Replace, "Groups agents can use", what agents could use after it, and app suggestions, and the import runs behind one biometric. The export asks for its password, then the PIN again, never a fingerprint, calibrates Argon2d to about a second, makes the file behind one biometric, and only then opens the save picker; a write that fails, or a document that comes back after a lock, is deleted. A run that changes the vault counts one change since the last export, and the nudge, "Save a backup now", follows FSB's needsBackup. Import, Export and the nudge are hidden after a new fingerprint enrollment. No phone or emulator was used, and `adb` was not run. FSB's own engine opened an export the phone's code wrote, on the build machine only. The JVM tests cover the passphrase, the file name, the calibration, the nudge, the export's file, the change count, and the sources' wiring.
+
+27. Import FSB's own export, then a KeePassXC file with no key file and one with a key file. Each preview's counts match the file, and the entries land in the tab and in `list_credentials` as the groups ticked allow.
+28. The time to open the Argon2 and AES-KDF fixtures on the phone, and on a file slow enough to pass 120 s, the question with its minutes, Continue and Cancel.
+29. The screen stays on while a slow file opens, and dims as usual once it is open, refused, cancelled or left.
+30. After the import and export pickers, the tab is still unlocked. Staying away in the picker for 5 minutes or more locks it.
+31. Turning the screen off while a picker is open locks the tab.
+32. The agent is refused while a picker the tab opened is in front.
+33. An export opens in KeePassDX and in FSB with its password, and the save picker offers the FSB-vault-YYYY-MM-DD.kdbx name (RESEARCH A9).
+34. A write that fails, for example to a provider that refuses it, leaves no empty file behind, and the tab says the file was not saved.
+35. "Save a backup now" shows once the vault has entries and no export, and clears after an export. After an export, the line shows its date.
+36. After a new fingerprint enrollment, Import, Export and the nudge are hidden, and the new-vault panel points to importing an earlier export.
