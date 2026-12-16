@@ -4,6 +4,7 @@ class TypedSecrets {
     private val values = LinkedHashSet<String>()
     private val vaultValues = LinkedHashSet<String>()
     private val vaultNumbers = LinkedHashMap<String, Regex>()
+    private val vaultStandalone = LinkedHashSet<String>()
 
     @Synchronized
     fun remember(text: String) {
@@ -16,9 +17,18 @@ class TypedSecrets {
     @Synchronized
     fun snapshot(): Set<String> = values.toSet()
 
+    /**
+     * A vault value to hide in snapshots and logs. A digits value is also hidden however it is spaced or dashed.
+     * A standalone value (a short one, such as a CVV or a PIN) is hidden only where a text, trimmed, is exactly
+     * that value, and never as part of a longer text, so a price that holds the same digits is kept.
+     */
     @Synchronized
-    internal fun rememberVaultValue(text: String, digits: Boolean = false) {
+    internal fun rememberVaultValue(text: String, digits: Boolean = false, standalone: Boolean = false) {
         if (text.isEmpty()) return
+        if (standalone) {
+            text.trim().takeIf { it.isNotEmpty() }?.let(vaultStandalone::add)
+            return
+        }
         vaultValues.add(text)
         if (digits && text.all { it in '0'..'9' }) {
             vaultNumbers[text] = Regex(text.toList().joinToString("[\\s\\p{Pd}]*"))
@@ -27,6 +37,7 @@ class TypedSecrets {
 
     @Synchronized
     fun redactVault(text: String): String {
+        if (vaultStandalone.isNotEmpty() && text.trim() in vaultStandalone) return "••••"
         var redacted = text
         for (value in vaultValues) redacted = redacted.replace(value, "••••")
         for (pattern in vaultNumbers.values) redacted = pattern.replace(redacted, "••••")

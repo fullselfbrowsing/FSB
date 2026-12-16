@@ -7,12 +7,15 @@ import com.fullselfbrowsing.phone.project.DomProjector
 import com.fullselfbrowsing.phone.project.Fixture
 import com.fullselfbrowsing.phone.project.Projector
 import com.fullselfbrowsing.phone.project.UiNode
+import com.fullselfbrowsing.phone.project.VaultField
 import com.fullselfbrowsing.phone.record.SessionRecorder
 import com.fullselfbrowsing.phone.safety.DataMark
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import com.fullselfbrowsing.phone.safety.TypedSecrets
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
@@ -142,20 +145,25 @@ class VaultSafetyTest {
         customData, groupIds, binned,
     )
 
-    private fun cardView(number: String? = "4111111111111111") = view(
+    private fun cardView(number: String? = "4111111111111111", extra: Map<String, String> = emptyMap()) = view(
         cardId,
         buildMap {
             put("Title", "Visa 1111")
             put("URL", "androidapp://$shop")
             put("CardHolderName", "Ada Lovelace")
             if (number != null) put("CardNumber", number)
+            putAll(extra)
         },
         mapOf("KPEX_LayoutType" to "CreditCard"),
     )
 
     private fun check(views: List<EntryView>, id: String = loginId, kind: VaultKind = VaultKind.Login, app: String = mail,
-        denied: Set<String> = emptySet(), switches: VaultSwitches = VaultSwitches(), wantUsername: Boolean = false) =
-        fillCheck(views, id, kind, app, denied, switches, wantUsername)
+        denied: Set<String> = emptySet(), switches: VaultSwitches = VaultSwitches(), wantUsername: Boolean = false,
+        wanted: Set<CardField> = emptySet()) =
+        fillCheck(views, id, kind, app, denied, switches, wantUsername, wanted)
+
+    private fun cardCheck(view: EntryView, wanted: Set<CardField>) =
+        check(listOf(view), id = cardId, kind = VaultKind.Card, app = shop, wanted = wanted)
 
     @Test
     fun theFillCheckFindsOnlyTheEntryTheAgentMayUse() {
@@ -215,8 +223,14 @@ class VaultSafetyTest {
     @Test
     fun theEmptyFieldRefusalAlwaysCarriesItsFieldNames() {
         val source = mainSource("vault/VaultController.kt")
+        // Every vault_field_empty send names its fields: the post-open check's finish with its list, or the
+        // pre-fingerprint failure with unfilled. Nothing else sends the code.
         val sent = Regex("\"vault_field_empty\"").findAll(source).count()
-        assertEquals(1, sent)
+        val afterOpen = Regex("finish\\(fill, \"vault_field_empty\", [a-z][A-Za-z.]*\\)").findAll(source).count()
+        val beforePrompt = Regex("failure\\(\"vault_field_empty\", unfilled = [a-z][A-Za-z]*\\)").findAll(source).count()
+        assertEquals(1, afterOpen)
+        assertEquals(1, beforePrompt)
+        assertEquals(sent, afterOpen + beforePrompt)
         assertTrue(source.contains("finish(fill, \"vault_field_empty\", check.unfilled)"))
         val failure = source.substringAfter("private fun failure(code: String, unfilled: List<String>? = null): HandleResult {")
             .substringBefore("\n    }\n")
@@ -256,6 +270,117 @@ class VaultSafetyTest {
         assertEquals(listOf("VaultFile.kt"), callers)
         assertEquals(1, Regex("KeePassDatabase\\.decode\\(").findAll(source).count())
         assertTrue(source.contains("ByteArrayInputStream(bytes).use { KeePassDatabase.decode(it, credentials) }"))
+    }
+
+    // ---- A card's other fields ---------------------------------------------
+
+    private fun parse(json: String, kind: VaultKind = VaultKind.Card) = VaultFillInput.parse(JSONObject(json), kind)
+
+    @Test
+    fun aCardFillTakesAFieldsMapWithTheServersRules() {
+        val input = parse("""{"payment_method_id":"$cardId","ref":"e9","fields":{"cvv":"e11","expiry":"e10","billing_postal_code":"e14"}}""")!!
+        assertEquals(cardId, input.entryId)
+        assertEquals("e9", input.ref)
+        // In CardField order, whatever order the map came in.
+        assertEquals(listOf(CardField.Expiry, CardField.Cvv, CardField.BillingPostalCode), input.fields.keys.toList())
+        assertEquals(listOf("e10", "e11", "e14"), input.fields.values.toList())
+        assertEquals(emptyMap<CardField, String>(), parse("""{"payment_method_id":"$cardId","ref":"e9"}""")!!.fields)
+        val all = CardField.entries.mapIndexed { index, field -> "\"${field.wire}\":\"e${20 + index}\"" }.joinToString(",")
+        assertEquals(CardField.entries, parse("""{"payment_method_id":"$cardId","ref":"e9","fields":{$all}}""")!!.fields.keys.toList())
+
+        val refused = listOf(
+            """{"cvv":"e11","pin":"e12"}""",            // an unknown key
+            """{"cvv":"#cvv"}""",                       // a bad ref
+            """{"cvv":11}""",                           // not a string
+            """{"cvv":"e11","expiry":"e11"}""",         // a repeated ref
+            """{"cvv":"e9"}""",                         // the number's own ref
+            """{}""",                                   // empty
+            """["e11"]""",                              // an array
+            """null""",                                 // null
+            """"{\"cvv\":\"e11\"}"""",                  // a JSON string
+        )
+        for (fields in refused) {
+            assertNull(fields, parse("""{"payment_method_id":"$cardId","ref":"e9","fields":$fields}"""))
+        }
+        // A login takes no fields map.
+        assertNull(parse("""{"credential_id":"$loginId","ref":"e4","fields":{"cvv":"e11"}}""", VaultKind.Login))
+        assertTrue(parse("""{"credential_id":"$loginId","ref":"e4","username_ref":"e3"}""", VaultKind.Login) != null)
+    }
+
+    @Test
+    fun anEmptyNamedFieldIsRefusedBeforeTheSheetAndTheFingerprint() {
+        val source = mainSource("vault/VaultController.kt")
+        val handle = source.substringAfter("fun handle(raw: String): HandleResult? {").substringBefore("\n    }\n")
+        val entry = handle.indexOf("?: return failure(\"vault_entry_unavailable\")")
+        val refusal = handle.indexOf("return failure(\"vault_field_empty\", unfilled = missing)")
+        val pending = handle.indexOf("pending = fill")
+        assertTrue(entry >= 0)
+        assertTrue(entry < refusal && refusal < pending)
+        // It reads the names-only set in the index, in CardField order.
+        assertTrue(handle.contains("CardField.entries.filter { it in input.fields && it.wire !in entry.has }.map { it.wire }"))
+        // The post-open check is handed the same fields.
+        assertTrue(source.contains("val wanted = fill.input.fields.keys"))
+    }
+
+    @Test
+    fun theOpenedCardIsCheckedForEveryNamedField() {
+        val full = cardView(extra = mapOf("CVV" to "737", "Expiry" to "08/2029", "BillingCity" to "Springfield"))
+        assertEquals(FillCheck.Empty(listOf("cvv")), cardCheck(cardView(), setOf(CardField.Cvv)))
+        assertEquals(FillCheck.Empty(listOf("expiry", "cvv")), cardCheck(cardView(), setOf(CardField.Cvv, CardField.Expiry)))
+        assertEquals(FillCheck.Empty(listOf("number", "cvv")), cardCheck(cardView(number = null), setOf(CardField.Cvv)))
+        // A field present on the card is not named.
+        assertEquals(FillCheck.Empty(listOf("billing_state")),
+            cardCheck(full, setOf(CardField.BillingCity, CardField.BillingState, CardField.Cvv)))
+
+        val ready = cardCheck(full, setOf(CardField.BillingCity, CardField.Cvv, CardField.Expiry, CardField.Holder))
+        val values = (ready as FillCheck.Ready).values
+        assertEquals("4111111111111111", values.secret)
+        assertEquals(listOf(CardField.Expiry, CardField.Cvv, CardField.Holder, CardField.BillingCity), values.extras.keys.toList())
+        assertEquals("08/29", values.extras[CardField.Expiry])
+        assertEquals("737", values.extras[CardField.Cvv])
+        assertEquals("Ada Lovelace", values.extras[CardField.Holder])
+        assertEquals("Springfield", values.extras[CardField.BillingCity])
+        assertFalse(values.toString().contains("737"))
+        // With nothing named, a card fills its number alone.
+        assertEquals(emptyMap<CardField, String>(), (cardCheck(full, emptySet()) as FillCheck.Ready).values.extras)
+    }
+
+    @Test
+    fun eachCardFieldIsCheckedAsItsOwnKindAndTheSheetNamesIt() {
+        assertEquals(VaultField.CardExpiry, fieldKind(CardField.Expiry))
+        assertEquals(VaultField.CardCvv, fieldKind(CardField.Cvv))
+        assertEquals(VaultField.CardHolder, fieldKind(CardField.Holder))
+        assertEquals(VaultField.BillingPostalCode, fieldKind(CardField.BillingPostalCode))
+        assertEquals(CardField.entries.size, CardField.entries.map(::fieldKind).toSet().size)
+        assertEquals("Visa 4242", cardApprovalDetails("Visa 4242", emptySet()))
+        assertEquals("Visa 4242, with expiry, cvv", cardApprovalDetails("Visa 4242", setOf(CardField.Cvv, CardField.Expiry)))
+    }
+
+    @Test
+    fun aCardFillHidesItsValuesWithoutGarblingPrices() {
+        val secrets = TypedSecrets()
+        rememberCard(secrets, FillValues("", "4111111111111111", linkedMapOf(
+            CardField.Expiry to "08/29", CardField.Cvv to "737", CardField.Holder to "Ivy Fixture",
+            CardField.BillingCity to "Rome", CardField.BillingLine1 to "1 Fixture Way",
+        )))
+        // The CVV stands alone only.
+        assertEquals("$1,737.00", secrets.redactVault("$1,737.00"))
+        assertEquals("Order 7370", secrets.redactVault("Order 7370"))
+        assertEquals("••••", secrets.redactVault("737"))
+        assertEquals("••••", secrets.redactVault(" 737 "))
+        // A long holder or billing value is hidden wherever it appears.
+        assertEquals("Ship to ••••", secrets.redactVault("Ship to Ivy Fixture"))
+        assertEquals("••••, Rome", secrets.redactVault("1 Fixture Way, Rome"))
+        // A short one is not remembered, and the expiry is not a secret.
+        assertEquals("Rome", secrets.redactVault("Rome"))
+        assertEquals("Expires 08/29", secrets.redactVault("Expires 08/29"))
+        // The number is hidden however it is spaced.
+        assertEquals("Card ••••", secrets.redactVault("Card 4111 1111-1111 1111"))
+
+        val short = TypedSecrets()
+        rememberCard(short, FillValues("", "4111111111111111", mapOf(CardField.Holder to "Al")))
+        assertEquals("Al", short.redactVault("Al"))
+        assertEquals("Sal paid", short.redactVault("Sal paid"))
     }
 
     private fun mainSource(name: String): String =

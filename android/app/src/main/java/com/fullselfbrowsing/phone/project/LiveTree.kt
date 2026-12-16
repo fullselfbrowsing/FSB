@@ -10,8 +10,6 @@ import android.view.accessibility.AccessibilityWindowInfo
 import com.fullselfbrowsing.phone.safety.MaskNode
 import com.fullselfbrowsing.phone.safety.PasswordMask
 
-internal enum class VaultField { Password, Username, CardNumber }
-
 class LiveTree(
     private val service: AccessibilityService,
     private val refs: RefTable,
@@ -33,14 +31,9 @@ class LiveTree(
                     if (node.isShowingHintText) node.text else null,
                 )
                     .filterNotNull().joinToString(" ")
-                if (PasswordMask.matchesOtp(MaskNode(label))) return@withRoots false
-                val validField = when (field) {
-                    VaultField.Password -> node.isPassword &&
-                        (node.inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_NUMBER
-                    VaultField.Username -> !node.isPassword && loginLabel.containsMatchIn(label)
-                    VaultField.CardNumber -> !node.isPassword && cardLabel.containsMatchIn(label)
-                }
-                if (!validField) return@withRoots false
+                // The whole label decision, one-time codes included, is VaultFieldRules' and tested there.
+                val numberClass = (node.inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_NUMBER
+                if (!vaultFieldAccepts(field, label, node.isPassword, numberClass)) return@withRoots false
                 if (value == null) return@withRoots true
                 val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
                 node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
@@ -411,10 +404,5 @@ class LiveTree(
         } finally {
             windows.forEach { window -> window.recycle() }
         }
-    }
-
-    private companion object {
-        val cardLabel = Regex("card[\\s_-]*(?:number|no\\b)|\\bcc[\\s_-]*number", RegexOption.IGNORE_CASE)
-        val loginLabel = Regex("user[\\s_-]*(?:name|id)|e[\\s_-]*mail|account|login", RegexOption.IGNORE_CASE)
     }
 }

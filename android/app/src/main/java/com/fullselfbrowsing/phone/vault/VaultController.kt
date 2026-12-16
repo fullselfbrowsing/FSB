@@ -63,6 +63,10 @@ internal class VaultController(
         val args = frame.optJSONObject("payload") ?: return failure("invalid_arguments")
         val input = VaultFillInput.parse(args, kind) ?: return failure("invalid_arguments")
         val entry = choices.find { it.id == input.entryId } ?: return failure("vault_entry_unavailable")
+        // A card field the agent named that this card does not hold is refused before the sheet and the fingerprint.
+        // The index knows only which fields a card has; the opened file is checked again.
+        val missing = CardField.entries.filter { it in input.fields && it.wire !in entry.has }.map { it.wire }
+        if (missing.isNotEmpty()) return failure("vault_field_empty", unfilled = missing)
         val replyId = frame.optString("id").takeIf { it.length in 1..128 } ?: return failure("invalid_arguments")
         val fill = Fill(
             replyId,
@@ -93,8 +97,10 @@ internal class VaultController(
         main.postDelayed({ finish(fill, "vault_timed_out") }, (fill.deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0))
         if (fill.entry.kind == VaultKind.Card) {
             fill.waitingForApproval = true
-            // The card's title carries its brand and last four, after FSB's card-number guard.
-            gate.open("use_payment_method", fill.target.app, fill.input.ref, fill.entry.title)
+            // The card's title carries its brand and last four, after FSB's card-number guard, then the other
+            // fields this fill types.
+            val details = cardApprovalDetails(fill.entry.title, fill.input.fields.keys)
+            gate.open("use_payment_method", fill.target.app, fill.input.ref, details)
             try {
                 showGate()
             } catch (_: RuntimeException) {
@@ -174,8 +180,10 @@ internal class VaultController(
         val kind = fill.entry.kind
         val app = fill.target.app
         val wantUsername = fill.input.usernameRef != null
+        val wanted = fill.input.fields.keys
         VaultStore.run(service, step, authenticated, op = { db ->
-            OpResult(fillCheck(VaultFile.views(db), id, kind, app, VaultStore.denied(service), VaultStore.switches(service), wantUsername))
+            OpResult(fillCheck(VaultFile.views(db), id, kind, app, VaultStore.denied(service), VaultStore.switches(service),
+                wantUsername, wanted))
         }) { outcome ->
             val check = when (outcome) {
                 is Outcome.Done -> outcome.value
@@ -222,7 +230,12 @@ internal class VaultController(
             if (!live(fill) || foreground() != fill.target) return@runCatching false
             containsFilledSecrets = true
             val kind = if (fill.entry.kind == VaultKind.Login) VaultField.Password else VaultField.CardNumber
-            service.secrets.rememberVaultValue(value, digits = kind == VaultField.CardNumber)
+            // Every value of a card is remembered for redaction before the first one is typed.
+            if (kind == VaultField.CardNumber) {
+                rememberCard(service.secrets, values)
+            } else {
+                service.secrets.rememberVaultValue(value)
+            }
             val userRef = fill.input.usernameRef
             val tool = if (kind == VaultField.Password) "fill_credential" else "use_payment_method"
             if (userRef != null) {
@@ -232,7 +245,11 @@ internal class VaultController(
             }
             val filled = write(fill, fill.input.ref, kind, value)
             if (filled && userRef == null) service.recordManualStep(fill.target.app, tool)
-            filled
+            // Then a card's other fields, in CardField order, stopping at the first that cannot be typed.
+            filled && CardField.entries.filter { it in values.extras }.all { field ->
+                val ref = fill.input.fields[field] ?: return@all false
+                write(fill, ref, fieldKind(field), values.extras.getValue(field))
+            }
         }.getOrDefault(false)
         finish(fill, if (success) null else "manual_entry_required")
     }
@@ -241,6 +258,9 @@ internal class VaultController(
         val kind = if (fill.entry.kind == VaultKind.Login) VaultField.Password else VaultField.CardNumber
         val target = fill.target
         if (!tree.vaultField(fill.input.ref, target.app, target.window, kind)) return false
+        for ((field, ref) in fill.input.fields) {
+            if (!tree.vaultField(ref, target.app, target.window, fieldKind(field))) return false
+        }
         val user = fill.input.usernameRef ?: return true
         return tree.vaultField(user, target.app, target.window, VaultField.Username)
     }
@@ -308,21 +328,44 @@ internal class VaultController(
     }
 }
 
-internal data class VaultFillInput(val entryId: String, val ref: String, val usernameRef: String?) {
+/** fields maps a card's other fields to their refs, in CardField order. A login has none. */
+internal data class VaultFillInput(
+    val entryId: String,
+    val ref: String,
+    val usernameRef: String?,
+    val fields: Map<CardField, String> = emptyMap(),
+) {
     companion object {
         private val uuid = Regex("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
         private val nodeRef = Regex("e[1-9][0-9]{0,8}")
 
         fun parse(args: JSONObject, kind: VaultKind): VaultFillInput? {
             val idField = if (kind == VaultKind.Login) "credential_id" else "payment_method_id"
-            val allowed = if (kind == VaultKind.Login) setOf(idField, "ref", "username_ref") else setOf(idField, "ref")
+            val allowed = if (kind == VaultKind.Login) setOf(idField, "ref", "username_ref") else setOf(idField, "ref", "fields")
             if (args.keys().asSequence().any { it !in allowed }) return null
             val id = (args.opt(idField) as? String)?.takeIf(uuid::matches) ?: return null
             val ref = (args.opt("ref") as? String)?.takeIf(nodeRef::matches) ?: return null
             val user = if (args.has("username_ref")) {
                 (args.opt("username_ref") as? String)?.takeIf { nodeRef.matches(it) && it != ref } ?: return null
             } else null
-            return VaultFillInput(id, ref, user)
+            val fields = if (args.has("fields")) cardFields(args.opt("fields"), ref) ?: return null else emptyMap()
+            return VaultFillInput(id, ref, user, fields)
+        }
+
+        /** The server's validCardFields: 1 to 10 known keys, each on its own ref, none on the number's ref. */
+        private fun cardFields(value: Any?, ref: String): Map<CardField, String>? {
+            val map = value as? JSONObject ?: return null
+            val keys = map.keys().asSequence().toList()
+            if (keys.isEmpty() || keys.size > CardField.entries.size) return null
+            val named = HashMap<CardField, String>()
+            val seen = hashSetOf(ref)
+            for (key in keys) {
+                val field = CardField.ofWire(key) ?: return null
+                val target = (map.opt(key) as? String)?.takeIf(nodeRef::matches) ?: return null
+                if (!seen.add(target)) return null
+                named[field] = target
+            }
+            return CardField.entries.filter { it in named }.associateWith { named.getValue(it) }
         }
     }
 }

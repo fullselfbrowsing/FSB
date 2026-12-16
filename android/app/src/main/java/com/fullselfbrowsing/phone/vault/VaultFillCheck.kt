@@ -1,10 +1,16 @@
 package com.fullselfbrowsing.phone.vault
 
+import com.fullselfbrowsing.phone.project.VaultField
+import com.fullselfbrowsing.phone.safety.TypedSecrets
+
 /** The owner's two switches for the agent, both on unless turned off. Unit 4 adds their screen. */
 internal data class VaultSwitches(val agentLogins: Boolean = true, val agentCards: Boolean = true)
 
-/** What one fill types: a login's username and password, or a card's number with an empty username. */
-internal class FillValues(val username: String, val secret: String) {
+/**
+ * What one fill types: a login's username and password, or a card's number with an empty username and the
+ * card's other fields the agent named, in CardField order (the expiry as MM/YY).
+ */
+internal class FillValues(val username: String, val secret: String, val extras: Map<CardField, String> = emptyMap()) {
     override fun toString(): String = "FillValues"
 }
 
@@ -14,14 +20,15 @@ internal sealed interface FillCheck {
     data object Missing : FillCheck
     data object LoginsOff : FillCheck
     data object CardsOff : FillCheck
-    /** Field names only: "username" and "password" for a login, "number" for a card. */
+    /** Field names only: "username" and "password" for a login; "number", then CardField wire keys, for a card. */
     data class Empty(val unfilled: List<String>) : FillCheck
 }
 
 /**
  * The fill check against the opened vault file, which decides over the index (it may be stale): the entry is
  * there, of this kind, for this app, visible to agents and outside a denied group; the switch for its kind is on;
- * and the fields it fills hold a value. Values are read as FSB's loginSecrets and cardDetails read them.
+ * and the fields it fills hold a value. Values are read as FSB's loginSecrets and cardDetails read them. For a
+ * card, wanted names the other fields the agent asked for; one that is empty refuses the whole fill.
  */
 internal fun fillCheck(
     views: List<EntryView>,
@@ -31,6 +38,7 @@ internal fun fillCheck(
     denied: Set<String>,
     switches: VaultSwitches,
     wantUsername: Boolean,
+    wanted: Set<CardField> = emptySet(),
 ): FillCheck {
     val view = views.find { it.id == id } ?: return FillCheck.Missing
     if (VaultModel.classify(view.fields, view.customData) != kind) return FillCheck.Missing
@@ -50,7 +58,52 @@ internal fun fillCheck(
         }
         VaultKind.Card -> {
             val number = VaultModel.cardNumber(view)
-            if (number.isEmpty()) FillCheck.Empty(listOf("number")) else FillCheck.Ready(FillValues("", number))
+            val extras = CardField.entries.filter { it in wanted }.associateWith { VaultModel.cardValue(view, it) }
+            val unfilled = buildList {
+                if (number.isEmpty()) add("number")
+                for ((field, value) in extras) if (value.isEmpty()) add(field.wire)
+            }
+            if (unfilled.isNotEmpty()) FillCheck.Empty(unfilled) else FillCheck.Ready(FillValues("", number, extras))
+        }
+    }
+}
+
+/** The field kind a card value is typed into, which LiveTree checks the ref's label against. */
+internal fun fieldKind(field: CardField): VaultField = when (field) {
+    CardField.Expiry -> VaultField.CardExpiry
+    CardField.Cvv -> VaultField.CardCvv
+    CardField.Holder -> VaultField.CardHolder
+    CardField.BillingName -> VaultField.BillingName
+    CardField.BillingLine1 -> VaultField.BillingLine1
+    CardField.BillingLine2 -> VaultField.BillingLine2
+    CardField.BillingCity -> VaultField.BillingCity
+    CardField.BillingState -> VaultField.BillingState
+    CardField.BillingPostalCode -> VaultField.BillingPostalCode
+    CardField.BillingCountry -> VaultField.BillingCountry
+}
+
+/** What the approval sheet says about a card fill: the card's title, then the other fields it fills, if any. */
+internal fun cardApprovalDetails(title: String, fields: Collection<CardField>): String {
+    val named = CardField.entries.filter { it in fields }
+    return if (named.isEmpty()) title else "$title, with ${named.joinToString(", ") { it.wire }}"
+}
+
+/** The shortest holder or billing value hidden wherever it appears in a text. A shorter one is not remembered. */
+internal const val MIN_SUBSTRING_SECRET = 6
+
+/**
+ * Remembers a card fill's values for redaction in snapshots and logs, before any of them is typed (binding Q4).
+ * The number is hidden however it is spaced. The CVV is hidden only where it stands alone, so a price that holds
+ * the same digits is kept. A holder or billing value is hidden as a substring when it is 6 or more characters,
+ * and not remembered when shorter. The expiry is not remembered. A card fill never types a PIN.
+ */
+internal fun rememberCard(secrets: TypedSecrets, values: FillValues) {
+    secrets.rememberVaultValue(values.secret, digits = true)
+    for ((field, value) in values.extras) {
+        when (field) {
+            CardField.Expiry -> Unit
+            CardField.Cvv -> secrets.rememberVaultValue(value, standalone = true)
+            else -> if (value.length >= MIN_SUBSTRING_SECRET) secrets.rememberVaultValue(value)
         }
     }
 }
