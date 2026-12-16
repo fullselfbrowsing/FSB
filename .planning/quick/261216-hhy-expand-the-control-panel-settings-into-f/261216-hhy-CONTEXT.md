@@ -101,3 +101,23 @@ These answers are binding.
     3. licences and docs.
 
     Each task is run by its own fresh executor.
+
+## Amendments after the plan check (orchestrator, 2026-12-16)
+
+These are binding.
+
+15. **Four tasks, overriding answer 14's three.** Task 1 is split as the checker's Q7 proposes. The tasks run in this order, in the same worktree.
+    - **1a: the stores.** Steps 1 to 4 and 12. It creates the SUMMARY.
+    - **1b: the rest of the plumbing.** The bridge, the gate, the screenshot, the volume holder, the service wiring and `SettingsActions`. Steps 5 to 11.
+    - **2: the Settings tab.**
+    - **3: licences and docs.**
+16. **Unpair always lands on the pairing page.** This holds even after Rules was opened from a request, and even with FSB off in Accessibility.
+    - `HandsetState` gains a one-shot `unpairs` counter, which `unpaired()` increments.
+    - `ConsentActivity.Shell()` consumes it and sets `panel = false`. Use the checker's blocker 1 fix, as insertions only.
+17. **Vault card and capability approvals keep their own deadlines.**
+    - In the gate's `open()`, `use_payment_method` and `invoke_capability` prompts get a fixed own deadline of 40 s. Their own 40 s and 35 s timers then close them first, both under their server waits, so an unanswered card approval still ends as `vault_timed_out`, not "declined".
+    - Only the other approval prompts use the Settings timeout.
+    - Pin this with a `ConfirmationGateTest` case.
+    - `APPROVAL_HINT` must not claim a single 30 s wait for every prompt.
+18. **Provenance.** Licence-text provenance goes in a new "Licence texts in the app" section appended to `design/fsb/PROVENANCE.md`, not in a new file. The merge conflict with Unit 4's append is a keep-both. Narrow the Task 3 gate to allow that one file.
+19. **Connection rows** use a private `ConnectionRow` in `SettingsTab.kt` with the monospace font. `ProductUi.kt` stays untouched, and the "Disconnected" header dot stays grey.
