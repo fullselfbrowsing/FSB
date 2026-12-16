@@ -322,6 +322,37 @@ test('a refused request names its status in every format', async (t) => {
   }
 });
 
+// A saved conversation can carry on under another model. pi-ai, inside the
+// host, drops the earlier model's reasoning: its signature is only valid for
+// that model, and the new one would read the text as part of the reply.
+test('a history from another model reaches the new one without that model\'s reasoning', async (t) => {
+  const worker = workerRealm();
+  const offscreen = offscreenRealm();
+  const Pi = worker.global.FsbPi;
+  const local = await provider();
+  t.after(() => local.server.close());
+  const connect = () => {
+    const [workerEnd, hostEnd] = portPair(Pi.PORT_NAME, { id: EXTENSION_ID });
+    offscreen.global.FsbPiHost.serve(hostEnd);
+    return workerEnd;
+  };
+  const model = await Pi.askOverPort(connect, { type: 'model', request: { provider: 'anthropic', id: 'local-claude', baseUrl: local.base } }, 2000);
+  const now = Date.now();
+  const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
+  const messages = [
+    { role: 'user', content: 'Task: read the page', timestamp: now },
+    { role: 'assistant', provider: 'openai', api: 'openai-completions', model: 'gpt-earlier', stopReason: 'toolUse', usage, timestamp: now,
+      content: [{ type: 'thinking', thinking: 'EARLIER-MODEL-REASONING', thinkingSignature: 'sig-from-the-earlier-model' }, { type: 'text', text: 'Reading the page.' }, { type: 'toolCall', id: 'call_1', name: 'read_page', arguments: { full: true } }] },
+    { role: 'toolResult', toolCallId: 'call_1', toolName: 'read_page', content: [{ type: 'text', text: 'ok' }], isError: false, timestamp: now },
+    { role: 'user', content: 'Task: and now?', timestamp: now }
+  ];
+  const final = await Pi.portStreamFn({ connect })(model, { systemPrompt: 'You are a test.', messages }, { apiKey: 'k', maxRetries: 0 }).result();
+  assert.notEqual(final.stopReason, 'error', final.errorMessage);
+  const sent = JSON.stringify(local.requests.find((r) => r.url === '/v1/messages').body);
+  assert.ok(!sent.includes('EARLIER-MODEL-REASONING') && !sent.includes('sig-from-the-earlier-model'), 'the earlier model\'s reasoning and its signature are not sent');
+  assert.ok(sent.includes('Reading the page.') && sent.includes('read_page') && sent.includes('Task: and now?'), 'its words, its call and the new task are');
+});
+
 test('the host answers only this extension, and refuses what it cannot send', async () => {
   const offscreen = offscreenRealm();
   const Host = offscreen.global.FsbPiHost;
