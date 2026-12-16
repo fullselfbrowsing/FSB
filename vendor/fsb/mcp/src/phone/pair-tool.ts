@@ -22,9 +22,17 @@ import {
 
 const require = createRequire(import.meta.url);
 const QRCode = require('qrcode') as {
-  toBuffer: (text: string, options: { type: 'png' }) => Promise<Buffer>;
+  toBuffer: (text: string, options: { type: 'png'; scale?: number; margin?: number }) => Promise<Buffer>;
   toString: (text: string, options: { type: 'utf8'; errorCorrectionLevel: 'M' }) => Promise<string>;
 };
+
+/**
+ * How the pairing image is drawn. A Wi-Fi code is a version 10 QR, 57 modules
+ * wide. At qrcode's default of 4 pixels a module the image is 260 pixels, too
+ * small for a phone to read off a computer screen from a distance its camera
+ * can focus at. Ten pixels a module makes it 650.
+ */
+export const PAIRING_IMAGE_OPTIONS = { type: 'png', scale: 10, margin: 4 } as const;
 
 const PAIRING_DIRECTORY_MODE = 0o700;
 const PAIRING_IMAGE_MODE = 0o600;
@@ -397,7 +405,8 @@ async function issueCode(
   let text: string;
   let path: string;
   try {
-    png = await QRCode.toBuffer(pairingQrText(payload), { type: 'png' });
+    // A copy: qrcode writes a color field into the options it is given.
+    png = await QRCode.toBuffer(pairingQrText(payload), { ...PAIRING_IMAGE_OPTIONS });
     // The text code is for a client that shows no image, so it is plain block
     // characters: the terminal rendering paints with colour codes, which a chat
     // window prints as bracket runs or strips, and neither can be scanned.

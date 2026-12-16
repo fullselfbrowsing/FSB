@@ -45,6 +45,7 @@ import {
   type PairingPayload,
 } from '../src/phone/pair-qr.js';
 import {
+  PAIRING_IMAGE_OPTIONS,
   PAIR_PHONE_DESCRIPTION,
   pairPhone,
   registerPairPhoneTool,
@@ -62,7 +63,7 @@ import { phoneFilePath, seedPhoneState, storedCodes, storedDevices } from './pho
 
 const require = createRequire(import.meta.url);
 const QRCode = require('qrcode') as {
-  toBuffer: (text: string, options: { type: 'png' }) => Promise<Buffer>;
+  toBuffer: (text: string, options: { type: 'png'; scale?: number; margin?: number }) => Promise<Buffer>;
   toString: (
     text: string,
     options: { type: 'terminal'; small?: boolean } | { type: 'utf8'; errorCorrectionLevel?: 'M' },
@@ -333,6 +334,10 @@ describe('pair_phone', { concurrency: false }, () => {
     assert.equal((image as { mimeType: string }).mimeType, 'image/png');
     const png = imageOf(result);
     assert.deepEqual(png.subarray(0, 8), PNG_SIGNATURE, 'the image starts with the PNG signature');
+    // A phone reads the code off a computer screen. At qrcode's default of 4
+    // pixels a module the image was 260 pixels wide, and a phone held where
+    // its camera could focus never read it. The IHDR width is at byte 16.
+    assert.ok(png.readUInt32BE(16) >= 500, 'the image is at least 500 pixels wide');
 
     assert.equal(facts.type, 'text');
     const info = infoOf(result);
@@ -352,7 +357,7 @@ describe('pair_phone', { concurrency: false }, () => {
     // The image and the text carry what pair --phone --usb prints: the same
     // payload. The text is the block-character rendering, not either terminal one.
     const payload = payloadFor(info, { purpose: 'fsb-device-pair' });
-    assert.deepEqual(png, await QRCode.toBuffer(pairingQrText(payload), { type: 'png' }));
+    assert.deepEqual(png, await QRCode.toBuffer(pairingQrText(payload), PAIRING_IMAGE_OPTIONS));
     assert.equal(qr, await QRCode.toString(pairingQrText(payload), { type: 'utf8', errorCorrectionLevel: 'M' }));
     assert.notEqual(qr, await QRCode.toString(pairingQrText(payload), { type: 'terminal', small: true }));
     assert.notEqual(qr, await QRCode.toString(pairingQrText(payload), { type: 'terminal' }));
@@ -508,7 +513,7 @@ describe('pair_phone', { concurrency: false }, () => {
 
     // The code carries the fingerprint of this computer's listener, as pair --phone does.
     const payload = payloadFor(info, { purpose: 'fsb-device-lan', fp: loadOrCreateLanIdentity().fingerprint });
-    assert.deepEqual(imageOf(result), await QRCode.toBuffer(pairingQrText(payload), { type: 'png' }));
+    assert.deepEqual(imageOf(result), await QRCode.toBuffer(pairingQrText(payload), PAIRING_IMAGE_OPTIONS));
     assert.equal(
       (result.content[2] as { text: string }).text,
       await QRCode.toString(pairingQrText(payload), { type: 'utf8', errorCorrectionLevel: 'M' }),
