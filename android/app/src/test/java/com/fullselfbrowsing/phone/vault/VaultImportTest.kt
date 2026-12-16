@@ -206,6 +206,114 @@ class VaultImportTest {
         assertEquals(4 * MIB.toInt(), opened.binaries.getValue(zeros.hash).getContent().size)
     }
 
+    // ---- Nesting --------------------------------------------------------------------
+
+    @Test fun theXmlGuardRefusesNestingPastItsCapAndSkipsWhatHidesNoElement() {
+        fun nested(depth: Int, inner: String = "") = "<a>".repeat(depth) + inner + "</a>".repeat(depth)
+        fun accepted(text: String) = StreamGuard.checkXml(text.toByteArray(), "corrupt")
+        fun refused(text: String) = assertUnreadable("corrupt") { StreamGuard.checkXml(text.toByteArray(), "corrupt") }
+
+        accepted(nested(StreamGuard.MAX_DEPTH))
+        refused(nested(StreamGuard.MAX_DEPTH + 1))
+        refused("<?xml version=\"1.0\"?>" + nested(10_000))
+        // Empty elements open nothing, and comments, CDATA and processing instructions hide no tag.
+        accepted(nested(StreamGuard.MAX_DEPTH, "<b/><c x=\"/\"/>"))
+        accepted(nested(StreamGuard.MAX_DEPTH - 1, "<d></d><e/>"))
+        refused(nested(StreamGuard.MAX_DEPTH, "<d></d>"))
+        accepted(nested(StreamGuard.MAX_DEPTH, "<!-- <e><f> --><![CDATA[<g><h>]]><?pi <i>?>"))
+        // A quoted > does not end a start tag, and a > in text is text.
+        accepted(nested(StreamGuard.MAX_DEPTH - 1, "<j v=\"a>b\" w='c>d'>1 > 0</j>"))
+        refused(nested(StreamGuard.MAX_DEPTH - 1, "<j v=\"a>b\"><k>x</k></j>"))
+        // Markup a parser refuses before it nests deeper is refused here too.
+        for (broken in listOf("</a>", "<a></a></a>", "<a", "<a b=\"></a>", "<a><!-- x", "<a><![CDATA[ x", "<a><?pi", "<a><!ELEMENT a ANY></a>")) {
+            refused(broken)
+        }
+        accepted("<KeePassFile><Root><Group><Name>a &lt;b&gt; c</Name></Group></Root></KeePassFile>")
+    }
+
+    @Test fun aDeeplyNestedKeyFileIsAKeyFileRefusalOnTheImportThread() {
+        // kotpass parses a key file of any size but 32 and 64 as XML, one stack frame and more per element.
+        val deep = ("<?xml version=\"1.0\" encoding=\"UTF-8\"?><KeyFile>" + "<a>".repeat(50_000) + "</a>".repeat(50_000) +
+            "</KeyFile>").toByteArray()
+        assertUnreadable("key_file") { StreamGuard.scanKeyFile(deep.copyOf()) }
+
+        ImportRunner.sampler = { fail("the timing sample ran"); FAST }
+        ImportRunner.execute = EXECUTE
+        val password = KEYFILE_PASSWORD.toCharArray()
+        ImportRunner.open(resource(KEYFILE_DB), password, deep) { EMPTY_OWN }
+        awaitSettled()
+        assertEquals(ImportStage.Failed, ImportRunner.stage.value)
+        assertEquals("key_file", ImportRunner.failure)
+        assertTrue(deep.all { it == 0.toByte() })
+        assertTrue(password.all { it == '\u0000' })
+
+        // Binary key files are opaque: a stray < in them is not markup, and kotpass hashes them.
+        val binary = ByteArray(4096) { (it * 31 + 7).toByte() }.also { it[0] = 0x01 }
+        for (i in 100 until 4000 step 37) binary[i] = '<'.code.toByte()
+        StreamGuard.scanKeyFile(binary)
+        StreamGuard.scanKeyFile(" \r\n\tnot xml </a> <!ELEMENT".toByteArray())
+        assertUnreadable("key_file") { StreamGuard.scanKeyFile(" \n</KeyFile>".toByteArray()) }
+    }
+
+    @Test fun aDatabaseNestedToNearTheCapOpensOnTheImportThreadAndOnePastItIsCorrupt() {
+        val key = newKey()
+        ImportRunner.execute = EXECUTE
+        val near = VaultFile.encode(nestedVault(key, groups = StreamGuard.MAX_DEPTH - 12))
+        ImportRunner.open(near, CharArray(0), key.copyOf()) { EMPTY_OWN }
+        awaitSettled()
+        assertEquals(ImportRunner.failure, ImportStage.Preview, ImportRunner.stage.value)
+        assertEquals(1, checkNotNull(ImportRunner.opened()).preview.logins)
+        ImportRunner.finish()
+
+        val past = VaultFile.encode(nestedVault(key, groups = StreamGuard.MAX_DEPTH))
+        ImportRunner.open(past, CharArray(0), key.copyOf()) { EMPTY_OWN }
+        awaitSettled()
+        assertEquals(ImportStage.Failed, ImportRunner.stage.value)
+        assertEquals("corrupt", ImportRunner.failure)
+        assertUnreadable("corrupt") { VaultFile.decode(VaultFile.encode(nestedVault(key, StreamGuard.MAX_DEPTH)), Credentials.from(key.copyOf()), own = true) }
+    }
+
+    @Test fun aStackOverflowWhileOpeningIsCorruptNotACrash() {
+        ImportRunner.guardOf = { decrypted -> StreamGuard.standard { decrypted(); throw StackOverflowError() } }
+        val bytes = resource(PASSWORD_DB)
+        val password = PASSWORD.toCharArray()
+        ImportRunner.open(bytes, password, null) { EMPTY_OWN }
+        assertEquals(ImportStage.Failed, ImportRunner.stage.value)
+        assertEquals("corrupt", ImportRunner.failure)
+        assertTrue(bytes.all { it == 0.toByte() })
+        assertTrue(password.all { it == '\u0000' })
+
+        ImportRunner.guardOf = { StreamGuard.standard(it) }
+        ImportRunner.forgetSample()
+        ImportRunner.sampler = { throw StackOverflowError() }
+        ImportRunner.open(resource(PASSWORD_DB), PASSWORD.toCharArray(), null) { EMPTY_OWN }
+        assertEquals("corrupt", ImportRunner.failure)
+
+        assertUnreadable("corrupt") {
+            VaultFile.decode(resource(PASSWORD_DB), passwordCredentials(), own = false) { _, _ -> throw StackOverflowError() }
+        }
+    }
+
+    @Test fun aStackOverflowInTheVaultsRunIsAFailureAndPutsTheEarlierChoicesBack() {
+        val ports = ChoicePorts(temp.newFolder())
+        assertEquals(Outcome.Failed(VaultFailure.OpError), VaultSequence.run<Unit>(ports, wrapping = false, op = { throw StackOverflowError() }))
+
+        val before = "a".repeat(32)
+        val writing = ChoicePorts(temp.newFolder()).apply {
+            denied = setOf(before)
+            writeOverflows = true
+        }
+        val outcome = VaultSequence.run(writing, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(setOf(WEB), null)))
+        assertEquals(Outcome.Failed(VaultFailure.OpError), outcome)
+        assertEquals(setOf(before), writing.denied)
+        assertFalse(writing.file.exists())
+
+        // The vault's own file nested past the cap is unreadable, not a crash.
+        val deep = ChoicePorts(temp.newFolder())
+        deep.file.writeBytes(VaultFile.encode(nestedVault(deep.key.copyOf(), StreamGuard.MAX_DEPTH)))
+        assertEquals(Outcome.Failed(VaultFailure.Unreadable), VaultSequence.run(deep, wrapping = false, op = { OpResult(Unit) }))
+    }
+
     // ---- Fixtures -------------------------------------------------------------------
 
     @Test fun everyFixtureOpensThroughTheGuard() {
@@ -719,6 +827,7 @@ class VaultImportTest {
         var switches: VaultSwitches? = null
         var index: VaultIndex = VaultIndex.EMPTY
         var writeFails = false
+        var writeOverflows = false
         var commitsFail = false
 
         val file get() = File(dir, VaultFile.NAME)
@@ -734,6 +843,7 @@ class VaultImportTest {
         override fun writeFile(db: KeePassDatabase, key: ByteArray, copies: KeyCopies): String {
             calls += "writeFile"
             if (writeFails) throw IOException("disk full")
+            if (writeOverflows) throw StackOverflowError()
             return VaultFile.save(db, dir, key, copies)
         }
 
@@ -830,6 +940,27 @@ class VaultImportTest {
 
     private fun String.toUuid(): String =
         "${substring(0, 8)}-${substring(8, 12)}-${substring(12, 16)}-${substring(16, 20)}-${substring(20)}"
+
+    /** Waits, on the test thread, for the runner on its own thread to leave Checking, Opening and Reading. */
+    private fun awaitSettled() {
+        val until = System.nanoTime() + 60_000_000_000L
+        while (ImportRunner.stage.value in setOf(ImportStage.Checking, ImportStage.Opening, ImportStage.Reading)) {
+            if (System.nanoTime() > until) fail("the import thread did not finish")
+            Thread.sleep(10)
+        }
+    }
+
+    /** A vault with one login at the bottom of groups nested groups deep below its root. */
+    private fun nestedVault(key: ByteArray, groups: Int): KeePassDatabase {
+        val base = VaultModel.createLogin(
+            VaultFile.create(key, KeyCopies()),
+            LoginInput(title = "Deep", username = "ada", password = "pw", app = APP),
+        ).db
+        val logins = base.content.group.entries + base.content.group.groups.flatMap { it.entries }
+        var inner = Group(uuid = UUID.randomUUID(), name = "level", entries = logins)
+        repeat(groups - 1) { inner = Group(uuid = UUID.randomUUID(), name = "level", groups = listOf(inner)) }
+        return base.modifyContent { copy(group = group.copy(entries = emptyList(), groups = listOf(inner))) }
+    }
 
     private fun assertUnreadable(reason: String, block: () -> Unit) {
         try {

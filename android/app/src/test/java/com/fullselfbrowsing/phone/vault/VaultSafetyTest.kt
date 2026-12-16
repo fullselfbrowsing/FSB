@@ -282,6 +282,23 @@ class VaultSafetyTest {
         assertEquals(emptyList<String>(), named)
     }
 
+    @Test
+    fun aStructureNestedTooDeepIsARefusalOnEveryParseAndEncodePathNotACrash() {
+        // The two threads that parse and write KeePass files have a stack sized for the guard's nesting cap.
+        assertEquals(16L * 1024 * 1024, VAULT_THREAD_STACK_BYTES)
+        assertTrue(mainSource("vault/VaultImport.kt").contains("Thread(null, task, \"fsb-vault-import\", VAULT_THREAD_STACK_BYTES)"))
+        assertTrue(mainSource("vault/VaultStore.kt").contains("Thread(null, task, \"fsb-vault\", VAULT_THREAD_STACK_BYTES)"))
+        // The import thread's check, open and key file; kotpass's decode; the vault's run; and its open, op and write.
+        val catches = Regex("catch \\(_: StackOverflowError\\)")
+        assertEquals(3, catches.findAll(mainSource("vault/VaultImport.kt")).count())
+        assertEquals(1, catches.findAll(mainSource("vault/VaultFile.kt")).count())
+        assertEquals(1, catches.findAll(mainSource("vault/VaultStore.kt")).count())
+        assertEquals(3, catches.findAll(mainSource("vault/VaultSequence.kt")).count())
+        // checkXml, which the database's XML and every XML key file pass through, ends with the nesting scan.
+        val check = mainSource("vault/VaultImport.kt").substringAfter("internal fun checkXml(").substringBefore("\n        }\n")
+        assertTrue(check.trimEnd().endsWith("scanElements(bytes, reason)"))
+    }
+
     // ---- A card's other fields ---------------------------------------------
 
     private fun parse(json: String, kind: VaultKind = VaultKind.Card) = VaultFillInput.parse(JSONObject(json), kind)

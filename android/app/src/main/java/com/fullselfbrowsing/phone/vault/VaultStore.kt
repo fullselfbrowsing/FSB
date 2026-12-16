@@ -31,7 +31,9 @@ internal sealed interface KeyStep {
  * read-modify-writes overlap and a first write's key is committed only while none is stored.
  */
 internal object VaultStore {
-    private val executor = Executors.newSingleThreadExecutor { task -> Thread(task, "fsb-vault").apply { isDaemon = true } }
+    private val executor = Executors.newSingleThreadExecutor { task ->
+        Thread(null, task, "fsb-vault", VAULT_THREAD_STACK_BYTES).apply { isDaemon = true }
+    }
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private val random = SecureRandom()
     private val GROUP_ID = Regex("[0-9a-f]{32}")
@@ -240,8 +242,9 @@ internal object VaultStore {
 
     /**
      * Runs op on the vault thread with the cipher the prompt released, then gives the outcome on the main thread.
-     * done always runs: an OutOfMemoryError from opening the file or its KDF is the unreadable outcome, not a
-     * crash of the process and the accessibility service with it. A run that changed the file counts one change
+     * done always runs: an OutOfMemoryError from opening the file or its KDF, or a StackOverflowError from a
+     * structure nested too deep, is the unreadable outcome, not a crash of the process and the accessibility service
+     * with it. A run that changed the file counts one change
      * since the last export, for the backup nudge (FSB's changesSinceExport): VaultSequence answers Done for a
      * changed database only once the file was written.
      */
@@ -261,6 +264,8 @@ internal object VaultStore {
             } catch (_: Exception) {
                 Outcome.Failed(VaultFailure.OpError)
             } catch (_: OutOfMemoryError) {
+                Outcome.Failed(VaultFailure.Unreadable)
+            } catch (_: StackOverflowError) {
                 Outcome.Failed(VaultFailure.Unreadable)
             }
             if (outcome is Outcome.Done && changed) countChange(prefs(app))

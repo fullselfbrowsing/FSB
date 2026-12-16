@@ -123,6 +123,9 @@ internal object VaultFile {
         } catch (error: Exception) {
             // A guard's refusal that kotpass wrapped on its way out keeps its own reason.
             throw unreadableIn(error) ?: VaultUnreadable("corrupt")
+        } catch (_: StackOverflowError) {
+            // A structure nested deeper than the reader's stack: corrupt, as FSB calls a file it cannot parse.
+            throw VaultUnreadable("corrupt")
         }
     }
 

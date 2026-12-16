@@ -119,6 +119,9 @@ internal object VaultSequence {
             } catch (_: OutOfMemoryError) {
                 // A file, or a KDF, too large for this heap: the vault cannot be opened here, and the process lives.
                 return Outcome.Failed(VaultFailure.Unreadable)
+            } catch (_: StackOverflowError) {
+                // A file nested deeper than the reader's stack holds: unreadable here, and the process lives.
+                return Outcome.Failed(VaultFailure.Unreadable)
             }
             val digest = bytes?.let(VaultFile::digest).orEmpty()
             val stored = ports.readIndex()
@@ -129,6 +132,9 @@ internal object VaultSequence {
             val answer = try {
                 op(opened)
             } catch (_: Exception) {
+                return Outcome.Failed(VaultFailure.OpError)
+            } catch (_: StackOverflowError) {
+                // An export's encode or an import's merge of a structure too deep for this stack.
                 return Outcome.Failed(VaultFailure.OpError)
             }
 
@@ -157,6 +163,10 @@ internal object VaultSequence {
                     return Outcome.Failed(VaultFailure.OpError)
                 } catch (_: OutOfMemoryError) {
                     // The save, or its reopen, ran out of heap; the old file stays.
+                    before?.let { keep(ports, it, null) }
+                    return Outcome.Failed(VaultFailure.OpError)
+                } catch (_: StackOverflowError) {
+                    // The save, or its reopen, nested deeper than the stack holds; the old file stays.
                     before?.let { keep(ports, it, null) }
                     return Outcome.Failed(VaultFailure.OpError)
                 }

@@ -49,6 +49,14 @@ private const val MIB = 1024L * 1024
 private const val FIRST_READ = 64 * 1024
 
 /**
+ * The stack of the two threads that parse and write KeePass files, fsb-vault and fsb-vault-import. kotpass's XML
+ * reader and writer, and the DOM builder and copy under them, recurse once per element; the stream guard caps the
+ * nesting (StreamGuard.MAX_DEPTH), and this stack holds a file nested up to that cap with room to spare, where
+ * Android's default of about 1 MiB might not.
+ */
+internal const val VAULT_THREAD_STACK_BYTES = 16L * MIB
+
+/**
  * At most max bytes of stream, read in full; one byte more is VaultUnreadable("too_large"), with nothing returned.
  * Every buffer it grew through is zeroed, so a key file's bytes are left only in the array it returns, which the
  * caller zeroes. The UI reads a database with KdbxHeaderCheck.Limits.MAX_FILE_BYTES and a key file with
@@ -139,6 +147,19 @@ internal class StreamGuard(val maxInflated: Long, val maxXml: Long, val onDecryp
         private const val MAX_XML = 64 * MIB
         private const val MAX_DECLARATION = 1024
         private const val INFLATE_CHUNK = 64 * 1024
+        private const val LT = '<'.code.toByte()
+        private const val GT = '>'.code.toByte()
+        private const val SLASH = '/'.code.toByte()
+        private const val QUOTE = '"'.code.toByte()
+        private const val APOSTROPHE = '\''.code.toByte()
+        private val XML_SPACE = byteArrayOf(0x20, 0x09, 0x0D, 0x0A)
+
+        /**
+         * The deepest element nesting a file may have. A KeePass file nests about 9 elements below its deepest
+         * group (KeePassFile, Root, the groups, Entry, History, Entry, AutoType, Association, Window), so this
+         * leaves room for over 240 levels of groups.
+         */
+        const val MAX_DEPTH = 256
         private val ENCODING = Regex("encoding\\s*=\\s*[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
 
         /**
@@ -170,19 +191,31 @@ internal class StreamGuard(val maxInflated: Long, val maxXml: Long, val onDecryp
 
         /**
          * A key file kotpass would parse as XML, checked as the database's XML is: kotpass reads one with the same
-         * unhardened reader. A refusal is VaultUnreadable("key_file"). A 32-byte key, or a 64-byte one, is read as
-         * raw bytes or hex and never parsed, so it is not scanned.
+         * unhardened reader, nesting included. A refusal is VaultUnreadable("key_file"). A 32-byte key, or a 64-byte
+         * one, is read as raw bytes or hex and never parsed, so it is not scanned. Nor is one whose first byte past
+         * an optional UTF-8 mark and white space is not `<`: a parser stops at that byte, before any DTD or element,
+         * and kotpass hashes the file, so the element scan never refuses a binary key file for a stray `<`.
          */
         fun scanKeyFile(bytes: ByteArray) {
             if (bytes.size == 32 || bytes.size == 64) return
+            if (WIDE_STARTS.any { startsWith(bytes, 0, it) }) throw VaultUnreadable("key_file")
+            if (!looksLikeXml(bytes)) return
             checkXml(bytes, "key_file")
+        }
+
+        /** Whether the first byte past an optional UTF-8 byte-order mark and XML white space is `<`. */
+        private fun looksLikeXml(bytes: ByteArray): Boolean {
+            var at = if (startsWith(bytes, 0, UTF8_BOM)) UTF8_BOM.size else 0
+            while (at < bytes.size && bytes[at] in XML_SPACE) at += 1
+            return at < bytes.size && bytes[at] == LT
         }
 
         /**
          * Refuses, as VaultUnreadable(reason): a document a parser would read as UTF-16, UTF-32 or EBCDIC; an XML
-         * declaration (the text from `<?xml` up to the first `?>`) that names an encoding other than UTF-8; and
-         * `<!DOCTYPE` or `<!ENTITY` anywhere, in any case. Only the declaration is read for the encoding, so a value
-         * that mentions one, such as a note, is left alone. KeePass escapes `<` inside values.
+         * declaration (the text from `<?xml` up to the first `?>`) that names an encoding other than UTF-8;
+         * `<!DOCTYPE` or `<!ENTITY` anywhere, in any case; and elements nested deeper than MAX_DEPTH. Only the
+         * declaration is read for the encoding, so a value that mentions one, such as a note, is left alone. KeePass
+         * escapes `<` inside values.
          */
         internal fun checkXml(bytes: ByteArray, reason: String) {
             if (WIDE_STARTS.any { startsWith(bytes, 0, it) }) throw VaultUnreadable(reason)
@@ -195,6 +228,79 @@ internal class StreamGuard(val maxInflated: Long, val maxXml: Long, val onDecryp
                 if (encoding != null && !encoding.equals("utf-8", ignoreCase = true)) throw VaultUnreadable(reason)
             }
             if (containsAscii(bytes, "<!DOCTYPE") || containsAscii(bytes, "<!ENTITY")) throw VaultUnreadable(reason)
+            scanElements(bytes, reason)
+        }
+
+        /**
+         * The element nesting of bytes, refused past MAX_DEPTH as VaultUnreadable(reason) before any parser sees
+         * them: kotpass's XML path (the DOM builder, the copy of its tree, and kotpass's own reader and writer)
+         * recurses once per element, so a deep enough file would overflow the stack of the thread that reads it.
+         * Comments, CDATA sections and processing instructions are skipped whole and quoted attribute values are
+         * honoured, so neither can hide a tag, and an empty element (`<a/>`) opens nothing. Markup a parser would
+         * refuse before it nests anything deeper (an unclosed tag or section, an end tag with no start, or another
+         * `<!` declaration) is refused here too.
+         */
+        private fun scanElements(bytes: ByteArray, reason: String) {
+            var depth = 0
+            var at = indexOfByte(bytes, LT, 0)
+            while (at >= 0) {
+                val next = when {
+                    exactAt(bytes, at, "<!--") -> after(bytes, at + 4, "-->", reason)
+                    exactAt(bytes, at, "<![CDATA[") -> after(bytes, at + 9, "]]>", reason)
+                    exactAt(bytes, at, "<?") -> after(bytes, at + 2, "?>", reason)
+                    exactAt(bytes, at, "<!") -> throw VaultUnreadable(reason)
+                    exactAt(bytes, at, "</") -> {
+                        depth -= 1
+                        if (depth < 0) throw VaultUnreadable(reason)
+                        after(bytes, at + 2, ">", reason)
+                    }
+                    else -> {
+                        val close = tagEnd(bytes, at + 1)
+                        if (close < 0) throw VaultUnreadable(reason)
+                        if (bytes[close - 1] != SLASH) {
+                            depth += 1
+                            if (depth > MAX_DEPTH) throw VaultUnreadable(reason)
+                        }
+                        close + 1
+                    }
+                }
+                at = indexOfByte(bytes, LT, next)
+            }
+        }
+
+        /** The index of the `>` that ends the start tag whose name begins at from, outside quoted values, or -1. */
+        private fun tagEnd(bytes: ByteArray, from: Int): Int {
+            var quote: Byte = 0
+            for (i in from until bytes.size) {
+                val byte = bytes[i]
+                if (quote != 0.toByte()) {
+                    if (byte == quote) quote = 0
+                } else if (byte == QUOTE || byte == APOSTROPHE) {
+                    quote = byte
+                } else if (byte == GT) {
+                    return i
+                }
+            }
+            return -1
+        }
+
+        /** The index just past the first text at or after from, ASCII and exact; none is VaultUnreadable(reason). */
+        private fun after(bytes: ByteArray, from: Int, text: String, reason: String): Int {
+            for (i in from..bytes.size - text.length) {
+                if (exactAt(bytes, i, text)) return i + text.length
+            }
+            throw VaultUnreadable(reason)
+        }
+
+        private fun exactAt(bytes: ByteArray, at: Int, text: String): Boolean {
+            if (at < 0 || bytes.size - at < text.length) return false
+            for (i in text.indices) if (bytes[at + i] != text[i].code.toByte()) return false
+            return true
+        }
+
+        private fun indexOfByte(bytes: ByteArray, byte: Byte, from: Int): Int {
+            for (i in from until bytes.size) if (bytes[i] == byte) return i
+            return -1
         }
 
         private fun startsWith(bytes: ByteArray, at: Int, prefix: ByteArray): Boolean {
@@ -403,7 +509,7 @@ internal object ImportRunner {
     const val FAILED = "failed"
 
     private val executor = Executors.newSingleThreadExecutor { task ->
-        Thread(task, "fsb-vault-import").apply { isDaemon = true }
+        Thread(null, task, "fsb-vault-import", VAULT_THREAD_STACK_BYTES).apply { isDaemon = true }
     }
     private val generation = AtomicInteger()
     private val lock = Any()
@@ -577,6 +683,9 @@ internal object ImportRunner {
             endWith(job, refused.reason)
         } catch (_: OutOfMemoryError) {
             endWith(job, "kdf_limits")
+        } catch (_: StackOverflowError) {
+            // Nesting past what the stream guard lets through: the file's structure, not its size or key.
+            endWith(job, "corrupt")
         } catch (_: Exception) {
             endWith(job, FAILED)
         } finally {
@@ -607,6 +716,8 @@ internal object ImportRunner {
         } catch (_: OutOfMemoryError) {
             // Before the payload was decrypted, the key derivation ran out of heap; after it, the file's content did.
             endWith(job, if (decrypted.get()) "too_large" else "kdf_limits")
+        } catch (_: StackOverflowError) {
+            endWith(job, "corrupt")
         } catch (_: Exception) {
             endWith(job, FAILED)
         } finally {
@@ -637,10 +748,12 @@ internal object ImportRunner {
         }
     }
 
-    /** A key file kotpass cannot read (a broken XML key file) is FSB's badKeyFile. */
+    /** A key file kotpass cannot read (a broken or too deeply nested XML key file) is FSB's badKeyFile. */
     private fun credentials(make: () -> Credentials): Credentials = try {
         make()
     } catch (_: Exception) {
+        throw VaultUnreadable("key_file")
+    } catch (_: StackOverflowError) {
         throw VaultUnreadable("key_file")
     }
 
