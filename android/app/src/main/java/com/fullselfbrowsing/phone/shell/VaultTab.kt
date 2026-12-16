@@ -1099,11 +1099,13 @@ private fun EntrySection(
         }, onCancel = back)
         is EntryMode.Edit -> {
             val draft = current.draft
+            // The group goes only when the owner changed it: an untouched select never moves the entry back from
+            // wherever it is now.
             if (draft.kind == VaultKind.Login) {
                 LoginForm(draft, status.groups, ops.busy, formError, onSave = { ok, groupId ->
                     formError = ""
                     ops.operate(VaultCopy.SAVE_PROMPT, draft.title, "updated", write = true,
-                        op = VaultOps.edit(draft.id, ok.value, null, groupId, draft.modified)) { result, stop ->
+                        op = VaultOps.edit(draft.id, ok.value, null, groupId?.takeIf { it != draft.groupId }, draft.modified)) { result, stop ->
                         edited(result, stop, VaultCopy.LOGIN_UPDATED, VaultKind.Login)
                     }
                 }, onCancel = back)
@@ -1111,7 +1113,7 @@ private fun EntrySection(
                 CardForm(draft, status.groups, ops.busy, formError, onSave = { ok, groupId ->
                     formError = ""
                     ops.operate(VaultCopy.SAVE_PROMPT, draft.nickname.ifEmpty { VaultCopy.CARD }, "updated", write = true,
-                        op = VaultOps.edit(draft.id, null, ok.value, groupId, draft.modified)) { result, stop ->
+                        op = VaultOps.edit(draft.id, null, ok.value, groupId?.takeIf { it != draft.groupId }, draft.modified)) { result, stop ->
                         edited(result, stop, VaultCopy.CARD_UPDATED, VaultKind.Card)
                     }
                 }, onCancel = back)

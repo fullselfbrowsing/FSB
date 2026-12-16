@@ -183,8 +183,8 @@ class VaultTabSourceTest {
         assertTrue(panel.contains("loadIcons(context, shown.map { it.pkg }, icons)"))
         val tab = source("shell/VaultTab.kt")
         for (expression in listOf("EntryList(", "LoginForm(", "CardForm(", "GroupsScreen(", "Secondary(VaultCopy.GROUPS)",
-            "VaultOps.edit(draft.id, ok.value, null, groupId, draft.modified)",
-            "VaultOps.edit(draft.id, null, ok.value, groupId, draft.modified)",
+            "VaultOps.edit(draft.id, ok.value, null, groupId?.takeIf { it != draft.groupId }, draft.modified)",
+            "VaultOps.edit(draft.id, null, ok.value, groupId?.takeIf { it != draft.groupId }, draft.modified)",
             "VaultOps.addLogin(input, groupId)", "VaultOps.addCard(input, groupId)", "groups = index?.groups ?: last?.groups.orEmpty()")) {
             assertTrue(expression, tab.contains(expression))
         }

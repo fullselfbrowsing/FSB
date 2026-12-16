@@ -195,6 +195,18 @@ class VaultEditTest {
         assertEquals("Springfield", VaultModel.cardValue(view(next), CardField.BillingCity))
     }
 
+    @Test fun anEditThatLeavesTheGroupAloneKeepsAMoveMadeSinceItsDraft() {
+        val vault = vault()
+        val id = vault.logins[0]
+        // Read for the form while in the save group, then moved to Work elsewhere; no entry time moves with it.
+        val draft = checkNotNull(VaultEdits.draftOf(vault.db, id))
+        val movedSince = GroupTree.moveEntry(vault.db, vault.save, UUID.fromString(id), vault.work)
+        // The form sends no group when its select was not touched, so the save leaves the entry in Work.
+        val next = edited(movedSince, id, login = LoginInput(username = "ada2"), groupId = null, expected = draft.modified)
+        assertTrue(group(next, vault.work).entries.any { it.uuid.toString() == id })
+        assertFalse(group(next, vault.save).entries.any { it.uuid.toString() == id })
+    }
+
     @Test fun aStaleTimeOrAMissingGroupIsAConflictAndAnUnknownOrBinnedEntryIsGone() {
         val vault = vault()
         val id = vault.logins[0]
