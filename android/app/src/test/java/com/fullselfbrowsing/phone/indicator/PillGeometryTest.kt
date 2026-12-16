@@ -57,33 +57,24 @@ class PillGeometryTest {
     }
 
     @Test
-    fun sixSlotsWithTheCentreClamped() {
+    fun twoEdgesBothCentredWithTheCentreClamped() {
         val w = 100f
         val h = 36f
-        fun at(position: PillPosition) = PillGeometry.slot(position, area, w, h, 206f)
-        assertEquals(Point(0f, 0f), at(PillPosition.TOP_LEFT))
-        assertEquals(Point(140f, 0f), at(PillPosition.TOP_CENTER))
-        assertEquals(Point(280f, 0f), at(PillPosition.TOP_RIGHT))
-        assertEquals(Point(0f, 807f), at(PillPosition.BOTTOM_LEFT))
-        assertEquals(Point(140f, 807f), at(PillPosition.BOTTOM_CENTER))
-        assertEquals(Point(280f, 807f), at(PillPosition.BOTTOM_RIGHT))
+        assertEquals(Point(140f, 0f), PillGeometry.slot(PillPosition.TOP, area, w, h, 206f))
+        assertEquals(Point(140f, 807f), PillGeometry.slot(PillPosition.BOTTOM, area, w, h, 206f))
         // A centre that would push the pill out of the area is kept inside it.
         val lopsided = Area(300f, 24f, 396f, 867f)
-        assertEquals(0f, PillGeometry.slot(PillPosition.TOP_CENTER, lopsided, 80f, h, 206f).x, 0f)
+        assertEquals(0f, PillGeometry.slot(PillPosition.TOP, lopsided, 80f, h, 206f).x, 0f)
     }
 
     @Test
-    fun thePillGrowsAwayFromItsDock() {
-        assertEquals(Point(28f, 0f), PillGeometry.origin(PillPosition.TOP_LEFT, 200f, 58f))
-        assertEquals(Point(100f, 0f), PillGeometry.origin(PillPosition.TOP_CENTER, 200f, 58f))
-        assertEquals(Point(172f, 58f), PillGeometry.origin(PillPosition.BOTTOM_RIGHT, 200f, 58f))
-        assertEquals(-16f, PillGeometry.enterY(PillPosition.TOP_RIGHT), 0f)
-        assertEquals(16f, PillGeometry.enterY(PillPosition.BOTTOM_LEFT), 0f)
-        assertEquals(-6f, PillGeometry.detailY(PillPosition.TOP_CENTER), 0f)
-        assertEquals(6f, PillGeometry.detailY(PillPosition.BOTTOM_CENTER), 0f)
-        assertEquals(-10f, PillGeometry.revealX(PillPosition.BOTTOM_LEFT), 0f)
-        assertEquals(0f, PillGeometry.revealX(PillPosition.TOP_CENTER), 0f)
-        assertEquals(10f, PillGeometry.revealX(PillPosition.TOP_RIGHT), 0f)
+    fun thePillGrowsAwayFromItsEdge() {
+        assertEquals(Point(100f, 0f), PillGeometry.origin(PillPosition.TOP, 200f, 58f))
+        assertEquals(Point(100f, 58f), PillGeometry.origin(PillPosition.BOTTOM, 200f, 58f))
+        assertEquals(-16f, PillGeometry.enterY(PillPosition.TOP), 0f)
+        assertEquals(16f, PillGeometry.enterY(PillPosition.BOTTOM), 0f)
+        assertEquals(-6f, PillGeometry.detailY(PillPosition.TOP), 0f)
+        assertEquals(6f, PillGeometry.detailY(PillPosition.BOTTOM), 0f)
     }
 
     @Test
@@ -97,12 +88,11 @@ class PillGeometryTest {
     }
 
     @Test
-    fun theNearestSlotWinsAndTheFirstWinsATie() {
-        assertEquals(PillPosition.BOTTOM_LEFT, PillGeometry.nearest(Point(30f, 700f), area, 100f, 36f, 206f))
-        assertEquals(PillPosition.TOP_CENTER, PillGeometry.nearest(Point(150f, 40f), area, 100f, 36f, 206f))
-        // As wide as the area: every top slot is the same spot, and the first is kept.
-        val tight = Area(16f, 24f, 116f, 867f)
-        assertEquals(PillPosition.TOP_LEFT, PillGeometry.nearest(Point(0f, 0f), tight, 100f, 36f, 206f))
+    fun theNearestEdgeWinsAndTheTopWinsATie() {
+        assertEquals(PillPosition.BOTTOM, PillGeometry.nearest(Point(30f, 700f), area, 100f, 36f, 206f))
+        assertEquals(PillPosition.TOP, PillGeometry.nearest(Point(150f, 40f), area, 100f, 36f, 206f))
+        assertEquals(PillPosition.TOP, PillGeometry.nearest(Point(140f, 403.5f), area, 100f, 36f, 206f))
+        assertEquals(PillPosition.BOTTOM, PillGeometry.nearest(Point(140f, 404f), area, 100f, 36f, 206f))
     }
 
     @Test
@@ -112,16 +102,22 @@ class PillGeometryTest {
     }
 
     @Test
-    fun theSavedPositionAndTheOldTopOrBottomSetting() {
-        assertEquals(PillPosition.TOP_RIGHT, PillPosition.DEFAULT)
-        assertEquals(PillPosition.BOTTOM_LEFT, PillPosition.stored("bottom-left", false))
-        assertEquals(PillPosition.BOTTOM_LEFT, PillPosition.stored("bottom-left", true))
-        assertEquals(PillPosition.BOTTOM_CENTER, PillPosition.stored(null, true))
-        assertEquals(PillPosition.TOP_RIGHT, PillPosition.stored(null, false))
-        assertEquals(PillPosition.TOP_RIGHT, PillPosition.stored("middle", false))
-        assertEquals(PillPosition.TOP_RIGHT, PillPosition.of("middle"))
-        assertEquals(listOf("top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"),
-            PillPosition.entries.map { it.key })
+    fun theSavedEdgeAndTheEarlierSettings() {
+        assertEquals(PillPosition.TOP, PillPosition.DEFAULT)
+        assertEquals(listOf("top", "bottom"), PillPosition.entries.map { it.key })
+        assertEquals(PillPosition.BOTTOM, PillPosition.stored("bottom", false))
+        assertEquals(PillPosition.TOP, PillPosition.stored("top", true))
+        // The six keys a build kept for a few hours on 2026-12-16 read as their edge.
+        assertEquals(PillPosition.BOTTOM, PillPosition.stored("bottom-center", false))
+        assertEquals(PillPosition.BOTTOM, PillPosition.stored("bottom-left", false))
+        assertEquals(PillPosition.TOP, PillPosition.stored("top-right", true))
+        // Before that, a switch.
+        assertEquals(PillPosition.BOTTOM, PillPosition.stored(null, true))
+        assertEquals(PillPosition.TOP, PillPosition.stored(null, false))
+        assertEquals(PillPosition.TOP, PillPosition.stored("middle", false))
+        assertEquals(PillPosition.BOTTOM, PillPosition.stored("middle", true))
+        assertEquals(PillPosition.TOP, PillPosition.of("middle"))
+        assertEquals(PillPosition.BOTTOM, PillPosition.of("bottom"))
     }
 
     @Test
