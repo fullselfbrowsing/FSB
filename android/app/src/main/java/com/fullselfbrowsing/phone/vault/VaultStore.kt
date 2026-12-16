@@ -9,7 +9,7 @@ import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.modifiers.removeEntry
 import app.keemobile.kotpass.models.Entry
 import com.fullselfbrowsing.phone.project.WindowFilter
-import com.fullselfbrowsing.phone.safety.NoGoList
+import com.fullselfbrowsing.phone.safety.AppAccess
 import org.json.JSONArray
 import java.io.File
 import java.security.SecureRandom
@@ -246,14 +246,15 @@ internal object VaultOps {
 
 /**
  * What the settings screen accepts before it asks for a fingerprint. The earlier vault's rules stay: a valid
- * package that is neither on the no-go list nor this app, a username and password within their lengths and
- * free of control characters; a card number, expiry and security code by FSB's writeCard rules.
+ * package that is neither this app nor one that answers no_go (a no-go app the owner switched to Ask or Auto may
+ * be saved), a username and password within their lengths and free of control characters; a card number, expiry
+ * and security code by FSB's writeCard rules.
  */
 internal object VaultEntryRules {
     const val MAX_PASSWORD_LENGTH = 512
 
     fun appAllowed(app: String): Boolean =
-        VaultModel.PACKAGE.matches(app) && !NoGoList.refuses(app) && app != WindowFilter.OWN_PACKAGE
+        VaultModel.PACKAGE.matches(app) && AppAccess.answer(app) != AppAccess.NO_GO && app != WindowFilter.OWN_PACKAGE
 
     /** The login to add, or null. A blank title falls back to label, then to the package. */
     fun login(app: String, title: String, username: String, password: String, label: String?): LoginInput? {

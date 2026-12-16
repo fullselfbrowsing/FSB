@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.keemobile.kotpass.database.KeePassDatabase
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
+import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.vault.IndexEntry
 import com.fullselfbrowsing.phone.vault.KeyStep
 import com.fullselfbrowsing.phone.vault.LegacyRecord
@@ -63,6 +64,8 @@ class VaultActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The save rule reads the owner's app modes, even when the service is not running.
+        AppAccess.install(this)
         // A password or card number is typed here, so this one screen stays out of every capture, the owner's too.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()

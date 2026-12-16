@@ -8,9 +8,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Process
 import android.provider.Settings
+import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.DataMark
 import com.fullselfbrowsing.phone.safety.Effect
-import com.fullselfbrowsing.phone.safety.NoGoList
 import org.json.JSONObject
 import java.util.Locale
 import java.util.UUID
@@ -77,7 +77,8 @@ internal class CapabilityCatalog(private val context: Context) {
                 activity(candidate, "place") != null
         } + shortcuts(service ?: foreground) +
             listOfNotNull(reply?.takeIf { service == null || it.packageName == service }?.capability)
-        return rank(available, query, foreground)
+        // Only apps that answer Auto are offered, so an Off or Ask app's shortcuts never show up in a search.
+        return rank(offered(available), query, foreground)
     }
 
     fun describe(slug: String, reply: ReplyGrant?): Capability? {
@@ -90,7 +91,8 @@ internal class CapabilityCatalog(private val context: Context) {
 
     fun resolve(capability: Capability, parameter: String, reply: ReplyGrant?): ResolvedCapability? {
         val service = capability.service
-        if (!packageNamePattern.matches(service) || NoGoList.refuses(service)) return null
+        // A backstop behind the controller's own check of the target.
+        if (!packageNamePattern.matches(service) || AppAccess.answerTarget(service) != null) return null
         return when (capability.backing) {
             Backing.Intent, Backing.DeepLink -> {
                 val intent = activity(capability, parameter) ?: return null
@@ -148,7 +150,10 @@ internal class CapabilityCatalog(private val context: Context) {
     }
 
     private fun shortcuts(service: String): List<Capability> {
-        if (!packageNamePattern.matches(service) || NoGoList.refuses(service) || service == context.packageName) {
+        // An Off or Ask app's shortcut is still described, so its invoke answers app_off or app_ask with words.
+        if (!packageNamePattern.matches(service) || AppAccess.answerTarget(service) == AppAccess.NO_GO ||
+            service == context.packageName
+        ) {
             return emptyList()
         }
         val source = launcher?.takeIf { it.hasShortcutHostPermission() } ?: return emptyList()
@@ -168,6 +173,26 @@ internal class CapabilityCatalog(private val context: Context) {
 
     internal companion object {
         private const val SETTINGS = "com.android.settings"
+
+        /** The code a capability that cannot be reached answers, by how it is backed. */
+        fun unavailableCode(definition: Capability): String = when (definition.backing) {
+            Backing.Reply -> "remote_input_unavailable"
+            Backing.Shortcut -> "app_shortcut_unavailable"
+            else -> "capability_unavailable"
+        }
+
+        /** The capabilities whose app answers Auto. A capability follows its target app's mode. */
+        fun offered(available: List<Capability>): List<Capability> =
+            available.filter { AppAccess.answerTarget(it.service) == null }
+
+        /**
+         * Why the agent may not reach [definition]'s app, or null when it may. A no-go app keeps the code it
+         * answered before the owner could switch apps; an Off or Ask app answers app_off or app_ask.
+         */
+        fun targetRefusal(definition: Capability): String? {
+            val code = AppAccess.answerTarget(definition.service) ?: return null
+            return if (code == AppAccess.NO_GO) unavailableCode(definition) else code
+        }
 
         /**
          * Settings pages a person asks for by name. The pages that grant a permission, add an account or

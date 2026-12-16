@@ -14,7 +14,7 @@ import com.fullselfbrowsing.phone.indicator.VisualSession
 import com.fullselfbrowsing.phone.project.LiveTree
 import com.fullselfbrowsing.phone.project.VaultField
 import com.fullselfbrowsing.phone.project.WindowFilter
-import com.fullselfbrowsing.phone.safety.NoGoList
+import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.shell.VaultActivity
 import org.json.JSONObject
@@ -46,6 +46,12 @@ internal class VaultController(
         }
         val target = foreground()
         if (blocked(target)) return failure("vault_unavailable")
+        accessCode(target.app)?.let { code ->
+            val tool = type.removePrefix("mcp:").replace('-', '_')
+            val effect = if (tool.startsWith("list_")) "read" else "ordinary"
+            AppAccess.noteRefusal(target.app, tool, if (code == "vault_unavailable") AppAccess.NO_GO else code, effect)
+            return failure(code)
+        }
         val switches = VaultStore.switches(service)
         if (kind == VaultKind.Login && !switches.agentLogins) return failure("vault_logins_disabled")
         if (kind == VaultKind.Card && !switches.agentCards) return failure("vault_cards_disabled")
@@ -276,8 +282,7 @@ internal class VaultController(
             !service.supervisor.selfDisabled && !service.pauseLatch.paused && !locked()
 
     private fun blocked(target: VaultForeground): Boolean =
-        target.app == WindowFilter.OWN_PACKAGE || NoGoList.refuses(target.app) ||
-            locked() || service.bridge.dropped || service.supervisor.selfDisabled
+        target.app == WindowFilter.OWN_PACKAGE || locked() || service.bridge.dropped || service.supervisor.selfDisabled
 
     private fun finish(fill: Fill, error: String?, unfilled: List<String>? = null) {
         synchronized(this) {
@@ -325,6 +330,15 @@ internal class VaultController(
         private const val FILL_TIMEOUT_MS = 40_000L
         private const val FOREGROUND_TIMEOUT_MS = 2_000L
         const val EMPTY_STATUS = "none saved for this app"
+
+        /**
+         * Why the vault answers nothing for [app], or null when it may. A no-go app keeps vault_unavailable, the
+         * code it answered before the owner could switch apps; an Off or Ask app answers app_off or app_ask.
+         */
+        fun accessCode(app: String): String? {
+            val code = AppAccess.answer(app) ?: return null
+            return if (code == AppAccess.NO_GO) "vault_unavailable" else code
+        }
     }
 }
 

@@ -6,8 +6,8 @@ import android.os.SystemClock
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.bridge.HandleResult
+import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.Effect
-import com.fullselfbrowsing.phone.safety.NoGoList
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.shell.ConfirmationActivity
 import org.json.JSONObject
@@ -49,7 +49,7 @@ internal class CapabilityController(
         if (locked() || !connected(generation) || supervisor.selfDisabled) return failure("capability_unavailable")
         if (type == SEARCH) {
             val origin = foreground().packageName
-            if (NoGoList.refuses(origin)) return failure("capability_unavailable")
+            if (AppAccess.answer(origin) == AppAccess.NO_GO) return failure("capability_unavailable")
             return search(payload, origin, generation)
         }
         val slug = (payload.opt("slug") as? String)?.takeIf { it.matches(slugPattern) }
@@ -83,7 +83,11 @@ internal class CapabilityController(
             return
         }
         val source = foreground()
-        if (source.packageName == service.packageName || NoGoList.refuses(source.packageName) || source.windowId == 0) {
+        // An Off or Ask app in front may still reach an Auto app's capability: that leaves the app. The target
+        // is checked next.
+        if (source.packageName == service.packageName || AppAccess.answer(source.packageName) == AppAccess.NO_GO ||
+            source.windowId == 0
+        ) {
             complete(request, failure("capability_unavailable"))
             return
         }
@@ -95,6 +99,11 @@ internal class CapabilityController(
                 request.slug.startsWith("shortcut.") -> "app_shortcut_unavailable"
                 else -> "capability_not_found"
             }
+            complete(request, failure(code))
+            return
+        }
+        CapabilityCatalog.targetRefusal(definition)?.let { code ->
+            AppAccess.noteRefusal(definition.service, TOOL, AppAccess.answerTarget(definition.service) ?: code, "unsure")
             complete(request, failure(code))
             return
         }
@@ -238,11 +247,7 @@ internal class CapabilityController(
         service.bridge.sendResult(request.id, result, request.generation)
     }
 
-    private fun unavailable(definition: Capability): String = when (definition.backing) {
-        Backing.Reply -> "remote_input_unavailable"
-        Backing.Shortcut -> "app_shortcut_unavailable"
-        else -> "capability_unavailable"
-    }
+    private fun unavailable(definition: Capability): String = CapabilityCatalog.unavailableCode(definition)
 
     private data class Request(val id: String, val generation: Long, val slug: String, val params: JSONObject?)
     private data class Pending(

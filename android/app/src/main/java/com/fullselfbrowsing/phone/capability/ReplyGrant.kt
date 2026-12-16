@@ -8,7 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.os.SystemClock
-import com.fullselfbrowsing.phone.safety.NoGoList
+import com.fullselfbrowsing.phone.safety.AppAccess
 import java.util.UUID
 
 internal class ReplyGrant private constructor(
@@ -56,7 +56,7 @@ internal class ReplyGrant private constructor(
 
         private fun verifiedCreator(context: Context, owner: String, action: PendingIntent): Boolean {
             if (Build.VERSION.SDK_INT < 31 || !packageNamePattern.matches(owner) || owner == context.packageName ||
-                NoGoList.refuses(owner) || action.creatorPackage != owner ||
+                AppAccess.hidden(owner) || action.creatorPackage != owner ||
                 action.creatorUserHandle != Process.myUserHandle() || action.isImmutable || !action.isBroadcast
             ) return false
             return runCatching { context.packageManager.getPackageUid(owner, 0) == action.creatorUid }
