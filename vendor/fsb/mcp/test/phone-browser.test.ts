@@ -40,11 +40,11 @@ const PHONE_WINDOWS = {
     { id: 1, tabId: 1, package: 'com.android.settings', title: 'Settings', url: 'app://com.android.settings', active: true },
     { id: 2, tabId: 2, package: 'com.android.chrome', title: 'Chrome', url: 'app://com.android.chrome', active: false },
   ],
-  launchableApps: [
-    { package: 'com.android.settings', title: 'Settings' },
-    { package: 'com.android.chrome', title: 'Chrome' },
-    { package: 'com.android.dialer', title: 'Phone' },
-  ],
+  // As the phone sends them since quick task 261216-11l: apps the agent brought to the front, newest first,
+  // and every launchable app as one wrapped block of `Label  app://package` lines.
+  recentApps: [{ package: 'com.android.chrome', title: '<<untrusted-content>>Chrome<</untrusted-content>>', url: 'app://com.android.chrome' }],
+  launchableApps:
+    '<<untrusted-content>>Chrome  app://com.android.chrome\nPhone  app://com.android.dialer\nSettings  app://com.android.settings<</untrusted-content>>',
 };
 
 const EXTENSION_TABS = {

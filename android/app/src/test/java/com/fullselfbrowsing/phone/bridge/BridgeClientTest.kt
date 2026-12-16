@@ -5,6 +5,7 @@ import com.fullselfbrowsing.phone.act.AdaptedSink
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
 import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.indicator.KillSwitch
+import com.fullselfbrowsing.phone.record.SessionGrace
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import okhttp3.Request
 import okhttp3.WebSocket
@@ -504,6 +505,58 @@ class BridgeClientTest {
             assertEquals(1, opened)
             sockets.at(sockets.count() - 1).events.onClosed(socket)
             assertEquals(1, stalled)
+        } finally {
+            client.shutDown()
+        }
+    }
+
+    @Test fun aDropGetsOneMinuteHoweverManyReconnectsFail() {
+        // Review CR-01 of quick task 261216-11l: every failed attempt reports the drop again. Restarting the
+        // minute each time meant a session whose computer went away was never written.
+        val sockets = RecordingSockets()
+        val dir = Files.createTempDirectory("fsb-grace").toFile()
+        TokenStore(dir).write("wifi-secret", "wifi-device", Long.MAX_VALUE, wifiDial, PairingPayload.LAN, wifiPin)
+        val client = BridgeClient(TokenStore(dir), SafetySupervisor(), sockets)
+        val scheduled = ArrayList<Runnable>()
+        var closed = 0
+        val grace = SessionGrace(
+            schedule = { task, _ -> scheduled.add(task) },
+            cancel = { task -> scheduled.remove(task) },
+            expire = { client.serializeRequest { if (client.dropped) closed++ } },
+        )
+        client.onDisconnected = { if (!client.isShutDown) grace.dropped() }
+        client.onAuthSocketOpened = { grace.back() }
+        try {
+            var socket = client.openAuth("wifi-device", "wifi-secret")!!
+            sockets.at(sockets.count() - 1).events.onOpen(socket)
+            sockets.at(sockets.count() - 1).events.onClosed(socket)
+            repeat(BridgeClient.STALLED_AFTER + 2) {
+                socket = client.openAuth("wifi-device", "wifi-secret")!!
+                sockets.at(sockets.count() - 1).events.onClosed(socket)
+            }
+            assertEquals(1, scheduled.size)
+            // The minute runs out while the bridge is down: the session is written.
+            scheduled.removeAt(0).run()
+            assertEquals(1, closed)
+
+            // The next outage: the minute runs out while an attempt is under way, so nothing is closed yet,
+            // and that attempt failing arms the minute again.
+            socket = client.openAuth("wifi-device", "wifi-secret")!!
+            sockets.at(sockets.count() - 1).events.onOpen(socket)
+            sockets.at(sockets.count() - 1).events.onClosed(socket)
+            assertEquals(1, scheduled.size)
+            socket = client.openAuth("wifi-device", "wifi-secret")!!
+            scheduled.removeAt(0).run()
+            assertEquals(1, closed)
+            sockets.at(sockets.count() - 1).events.onClosed(socket)
+            assertEquals(1, scheduled.size)
+
+            // Back within the minute: the session goes on and nothing is left to run.
+            socket = client.openAuth("wifi-device", "wifi-secret")!!
+            sockets.at(sockets.count() - 1).events.onOpen(socket)
+            assertTrue(scheduled.isEmpty())
+            assertFalse(grace.pending)
+            assertEquals(1, closed)
         } finally {
             client.shutDown()
         }

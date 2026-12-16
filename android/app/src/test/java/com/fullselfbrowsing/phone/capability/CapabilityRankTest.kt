@@ -47,6 +47,30 @@ class CapabilityRankTest {
     }
 
     @Test
+    fun aQueryThatNamesTheAppFindsItsShortcutsAndReplies() {
+        // Review WR-04: shortcuts and replies have no keywords and do not name the app in their description.
+        val shortcut = Capability("shortcut.com.spotify.music.1", "com.spotify.music", "Liked songs", Backing.Shortcut, shortcutId = "1")
+        val reply = Capability("reply.com.whatsapp", "com.whatsapp", "Send a reply to the shared conversation", Backing.Reply)
+        val items = all + shortcut + reply
+        assertEquals(listOf(shortcut.slug), CapabilityCatalog.rank(items, "spotify", "com.example.app").map { it.slug })
+        assertEquals(listOf(reply.slug), CapabilityCatalog.rank(items, "whatsapp", "com.example.app").map { it.slug })
+        // The filler of package names still names nothing.
+        assertEquals(items.size, CapabilityCatalog.rank(items, "com google android", "com.example.app").size)
+    }
+
+    @Test
+    fun pluralsMatchAndAShortWordIsNotAPrefixOfAnother() {
+        // Review IN-01.
+        assertEquals(listOf("android.settings.bluetooth"), slugs("speakers"))
+        assertEquals(listOf("android.settings.sound"), slugs("ringtones"))
+        assertEquals(listOf("android.settings.date"), slugs("timezones"))
+        assertEquals(listOf("android.settings.wifi"), slugs("wi fi"))
+        val flight = slugs("flight mode")
+        assertEquals("android.settings.airplane", flight.first())
+        assertFalse(flight.toString(), "android.settings.about" in flight)
+    }
+
+    @Test
     fun noPageGrantsAnything() {
         // TS-NOGO: the catalog never opens a page that grants a permission, an account or control of the phone.
         val forbidden = listOf("accessibility", "security", "privacy", "permission", "account", "keyboard", "optimi", "admin", "install", "usage_access")

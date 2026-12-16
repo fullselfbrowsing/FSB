@@ -59,7 +59,8 @@ const EXTENSION_DIAGNOSTICS = {
 const PHONE_WINDOWS = {
   success: true,
   tabs: [{ id: 1, tabId: 1, package: 'com.android.settings', title: 'Settings', url: 'app://com.android.settings', active: true }],
-  launchableApps: [{ package: 'com.android.settings', title: 'Settings' }],
+  recentApps: [],
+  launchableApps: '<<untrusted-content>>Settings  app://com.android.settings<</untrusted-content>>',
 };
 
 // The names of profiles come from this machine's files. The tests read none.

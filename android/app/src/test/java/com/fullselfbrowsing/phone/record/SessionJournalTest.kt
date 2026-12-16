@@ -167,31 +167,29 @@ class SessionJournalTest {
         assertEquals(true, tools.handle("""{"id":"3","type":"mcp:get-session","payload":{"sessionId":"$open"}}""")!!.payload["final"])
     }
 
-    @Test fun aDroppedSocketWaitsAndANewRunEndsTheSession() {
+    @Test fun aStopOrTeardownWritesTheSessionEvenAfterTheSocketDropped() {
+        // Review WR-01 of quick task 261216-11l: shutDown reports no drop when the socket is already down, so
+        // the stop and the teardown end the session themselves. closeSession writes nothing a second time.
         val service = File(
             System.getProperty("fsb.repo.root"),
             "android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt",
         ).readText()
-        val dropped = service.substringAfter("client.onDisconnected = {").substringBefore("client.onConfirmation")
-        assertTrue(dropped.contains("if (client.isShutDown || !::observationHandler.isInitialized) closeSession()"))
-        assertTrue(dropped.contains("observationHandler.postDelayed(closeAfterDrop, SESSION_GRACE_MS)"))
-        assertFalse(dropped.contains("recorder.close("))
-        val opened = service.substringAfter("client.onAuthSocketOpened = {").substringBefore("client.onDisconnected")
-        assertTrue(opened.contains("observationHandler.removeCallbacks(closeAfterDrop)"))
-        assertTrue(service.contains("private const val SESSION_GRACE_MS = 60_000L"))
-        val action = service.substringAfter("private fun dispatchAction(").substringBefore("\n    }\n")
-        assertTrue(action.trimStart().lines()[1].contains("followRun(EnvelopeCodec.field(raw, \"recordingRunId\"))"))
-        val close = service.substringAfter("private fun closeSession() {").substringBefore("\n    }\n")
-        assertTrue(close.contains("recorder.close(\"partial_task\")"))
-        assertTrue(close.contains("memory.finish(null, \"partial\")"))
         val stop = service.substringAfter("internal fun stopAgent(").substringBefore("\n    }\n")
-        // A stop ends the session at once: shutDown marks the bridge before it reports the drop.
-        assertTrue(stop.contains("bridge.shutDown()"))
-        val bridge = File(
-            System.getProperty("fsb.repo.root"),
-            "android/app/src/main/java/com/fullselfbrowsing/phone/bridge/BridgeClient.kt",
-        ).readText().substringAfter("fun shutDown() {").substringBefore("\n    }\n")
-        assertTrue(bridge.indexOf("terminated = true") < bridge.indexOf("endSession()"))
+        assertTrue(stop.indexOf("bridge.shutDown()") in 0 until stop.indexOf("closeSession()"))
+        val destroy = service.substringAfter("override fun onDestroy() {").substringBefore("\n    }\n")
+        assertTrue(destroy.contains("closeSession()"))
+        assertFalse(destroy.contains("recorder.close("))
+        val close = service.substringAfter("private fun closeSession() {").substringBefore("\n    }\n")
+        assertTrue(close.contains("memory.finish(null, \"partial\")"))
+    }
+
+    @Test fun twoClosesInARowWriteOneRow() {
+        val journal = SessionJournal(File(tmp.root, "twice"))
+        journal.session()
+        journal.record("com.example.app", "click", Effect.Ordinary, null)
+        assertTrue(journal.finish("partial") != null)
+        assertEquals(null, journal.finish("partial"))
+        assertEquals(1, journal.list(5).size)
     }
 
     @Test fun anUnreadableFileIsAnEmptyJournal() {

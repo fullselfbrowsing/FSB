@@ -47,7 +47,8 @@ const DIAGNOSTICS = {
 const PHONE_WINDOWS = {
   success: true,
   tabs: [{ id: 7, tabId: 7, package: 'com.android.settings', title: 'Settings', url: 'app://com.android.settings', active: true }],
-  launchableApps: [{ package: 'com.android.settings', title: 'Settings' }],
+  recentApps: [],
+  launchableApps: '<<untrusted-content>>Settings  app://com.android.settings<</untrusted-content>>',
 };
 
 const BROWSER_TABS = {
