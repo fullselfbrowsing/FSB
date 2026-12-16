@@ -34,7 +34,7 @@
     "ebay-storefront": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/ebay.js",
-      "note": "Pin OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/ebay/src/ebay-api.ts and src/tools/{get-current-user,get-deals,get-seller-profile,get-watchlist,search-items,search-suggestions}.ts. The exact requests and projections follow the previously shipped FSB handler at dac6fe0b7. Its same-origin homepage request reads the GHpre fields reviewed by the vendored getCurrentUser helper. Catalog search preserves the FSB sort and default category bindings. The watchlist request reads an account page and projects only item IDs and their listing URLs. The autocomplete response is metadata only. Its returned module URL is never fetched or executed."
+      "note": "Pin OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/ebay/src/ebay-api.ts and src/tools/{get-deals,get-seller-profile,get-watchlist,search-items,search-suggestions}.ts. The exact requests and projections follow the previously shipped FSB handler at dac6fe0b7. Catalog search preserves the FSB sort and default category bindings. The watchlist request reads an account page and projects only item IDs and their listing URLs. The autocomplete response is metadata only. Its returned module URL is never fetched or executed."
     },
     "wikipedia": {
       "kind": "reviewed-handler",
@@ -2860,16 +2860,6 @@
         "query",
         "tags_query"
       ]
-    },
-    "ebay.get_current_user": {
-      "origin": "https://www.ebay.com",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "ebay-storefront",
-      "queryKeys": [],
-      "responseDecoder": "storefront-get",
-      "accept": "text/html",
-      "maxBytes": 2097152
     },
     "ebay.get_deals": {
       "origin": "https://www.ebay.com",

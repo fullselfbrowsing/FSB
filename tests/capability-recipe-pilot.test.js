@@ -2321,9 +2321,6 @@ test('eBay storefront reads replay first-party requests and projected results th
   const watchlistUrl = origin + '/itm/10000001';
   const suggestions = { url: 'https://static.example.test/autocomplete.js', activeFactors: { mode: 'fixture' }, unrelated: 'ignore' };
   const cases = [
-    ['get_current_user', {}, '/', '<script>GHpre.userId="fixture-ebay-user";</script>', {
-      user: { user_id: 'fixture-ebay-user', first_name: '' }
-    }],
     ['get_deals', {}, '/deals', '<article class="deal-card"><a href="/itm/10000002"><span role="heading">Fixture deal</span></a></article>', {
       deals: [{ title: 'Fixture deal', url: origin + '/itm/10000002', price: '', original_price: '', discount: '', image: '' }]
     }],
@@ -2372,8 +2369,9 @@ test('eBay storefront reads replay first-party requests and projected results th
       assert.equal(request.url, origin + path, slug);
       assert.equal(request.redirect, 'manual', slug);
     }
-    const profile = catalog.resolve('ebay.get_current_user', origin);
-    const malformed = await replayPair(profile.recipe, profile.legacyHandler.handler, {}, null, origin,
+    assert.equal(catalog.resolve('ebay.get_current_user', origin).tier, 'T1a');
+    const watchlist = catalog.resolve('ebay.get_watchlist', origin);
+    const malformed = await replayPair(watchlist.recipe, watchlist.legacyHandler.handler, {}, null, origin,
       { invoke, body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' } });
     assert.equal(malformed.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
     const suggest = catalog.resolve('ebay.search_suggestions', origin);

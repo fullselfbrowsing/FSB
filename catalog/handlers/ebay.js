@@ -518,14 +518,15 @@
   var JSON_HEADERS = jsonSpec('/').headers;
 
   var handlers = {
-    'ebay.get_current_user': makeStorefrontRead('ebay.get_current_user', EMPTY_PARAMS, {
-      endpoint: '/', query: {}, headers: HTML_HEADERS, maxBytes: DOCUMENT_BYTES,
-      bind: function () { return htmlSpec('/'); }
-    }, function (payload) {
-      var user = parseGhpre(payload.text);
-      return user ? { success: true, data: { user: user } }
-        : fallback('ebay.get_current_user', 'ebay-auth-shape-missing');
-    }),
+    'ebay.get_current_user': makeHandler('ebay.get_current_user', EMPTY_PARAMS, 'read',
+      async function (_args, ctx) {
+        var res = await execute('ebay.get_current_user', htmlSpec('/'), ctx, 'html');
+        if (res.error) { return res.error; }
+        var user = parseGhpre(res.text);
+        if (!user) { return fallback('ebay.get_current_user', 'ebay-auth-shape-missing'); }
+        return { success: true, data: { user: user } };
+      }
+    ),
 
     'ebay.get_deals': makeStorefrontRead('ebay.get_deals', EMPTY_PARAMS, {
       endpoint: DEALS_ENDPOINT, query: {}, headers: HTML_HEADERS, maxBytes: DOCUMENT_BYTES,

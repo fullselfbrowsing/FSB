@@ -1030,7 +1030,6 @@
       "id": "ebay-reads",
       "enabled": true,
       "operations": [
-        "ebay.get_current_user",
         "ebay.get_deals",
         "ebay.get_seller_profile",
         "ebay.get_watchlist",
