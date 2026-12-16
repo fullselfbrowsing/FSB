@@ -19,3 +19,5 @@ The phone does not load Google Fonts. `fonts.css` still records the specimen `@i
 Product accent is `#ff6b35`. Overlay accent is `#ff8c00`. They are not swapped.
 
 The Android launcher foreground and Google Play listing icon use the version-free mark from `mcp/assets/fsb-mcp-icon.png` in Full Self Browsing at `1a9abc52d`. The adaptive foreground preserves the white lettering on transparency. The listing export fills the corners with black and carries an sRGB profile. The notification glyph follows the drawn B used in the FSB wordmark.
+
+The README logo, `docs/assets/fsb-logo-light.svg` and `docs/assets/fsb-logo-dark.svg`, is a read-only copy of `docs/assets/` in Full Self Browsing at `1a9abc52d`.
