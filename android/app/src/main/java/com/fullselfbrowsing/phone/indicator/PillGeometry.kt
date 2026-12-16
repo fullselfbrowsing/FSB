@@ -3,34 +3,29 @@ package com.fullselfbrowsing.phone.indicator
 import kotlin.math.hypot
 
 /**
- * Where the status pill docks: the extension's six positions (`utils/pill-position.js`), with its
- * storage keys. Top right is the default and the fallback for anything unknown.
+ * Where the status pill docks: the top or the bottom of the screen, centred. The extension has six
+ * positions (`utils/pill-position.js`); a phone has these two (owner, 2026-12-16). Top is the
+ * default and the fallback for anything unknown.
  */
 internal enum class PillPosition(val key: String, val label: String) {
-    TOP_LEFT("top-left", "Top left"),
-    TOP_CENTER("top-center", "Top center"),
-    TOP_RIGHT("top-right", "Top right"),
-    BOTTOM_LEFT("bottom-left", "Bottom left"),
-    BOTTOM_CENTER("bottom-center", "Bottom center"),
-    BOTTOM_RIGHT("bottom-right", "Bottom right");
+    TOP("top", "Top"),
+    BOTTOM("bottom", "Bottom");
 
-    enum class Side { LEFT, CENTER, RIGHT }
-
-    val top: Boolean get() = ordinal < 3
-    val side: Side get() = Side.entries[ordinal % 3]
+    val top: Boolean get() = this == TOP
 
     companion object {
-        val DEFAULT = TOP_RIGHT
+        val DEFAULT = TOP
 
         fun of(key: String?): PillPosition = entries.firstOrNull { it.key == key } ?: DEFAULT
 
         /**
-         * The saved position. Before the six positions the phone stored only top or bottom, both
-         * centred; a saved bottom with no position reads as bottom centre.
+         * The saved position. Earlier builds saved a bottom switch, and for a few hours one of the
+         * extension's six keys (`top-right`, `bottom-center` and so on): each reads as its edge.
          */
         fun stored(key: String?, legacyBottom: Boolean): PillPosition = when {
-            entries.any { it.key == key } -> of(key)
-            legacyBottom -> BOTTOM_CENTER
+            key != null && key.startsWith(BOTTOM.key) -> BOTTOM
+            key != null && key.startsWith(TOP.key) -> TOP
+            legacyBottom -> BOTTOM
             else -> DEFAULT
         }
     }
@@ -56,10 +51,8 @@ internal object PillGeometry {
     const val DRAG_THRESHOLD = 6f
     /** The dock's hit area is at least 44 px tall (`.pill-dock.draggable::before`). */
     const val HIT_MIN_H = 44f
-    const val ORIGIN_INSET = 28f
     const val ENTER_Y = 16f
     const val DETAIL_Y = 6f
-    const val REVEAL_X = 10f
 
     // The row, left to right: padding, the wordmark's slot, the divider and its margins, the gap's
     // minimum, the check mark and its margin, and the right padding.
@@ -137,39 +130,20 @@ internal object PillGeometry {
 
     fun clamp(value: Float, max: Float): Float = maxOf(0f, minOf(value, max))
 
-    /** The dock's top-left for [position], relative to the safe area (`slot()`). */
-    fun slot(position: PillPosition, area: Area, w: Float, h: Float, screenCenterX: Float): Point {
-        val room = maxOf(0f, area.width - w)
-        val x = when (position.side) {
-            PillPosition.Side.LEFT -> 0f
-            PillPosition.Side.RIGHT -> room
-            PillPosition.Side.CENTER -> clamp(screenCenterX - area.left - w / 2f, room)
-        }
-        return Point(x, if (position.top) 0f else maxOf(0f, area.height - h))
-    }
-
-    /** The point the pill scales about, inside its own box (`--pill-origin-x`, `--pill-origin-y`). */
-    fun origin(position: PillPosition, w: Float, h: Float): Point = Point(
-        when (position.side) {
-            PillPosition.Side.LEFT -> ORIGIN_INSET
-            PillPosition.Side.CENTER -> w / 2f
-            PillPosition.Side.RIGHT -> w - ORIGIN_INSET
-        },
-        if (position.top) 0f else h,
+    /** The dock's top-left for [position], relative to the safe area: centred on the screen, at its edge (`slot()`). */
+    fun slot(position: PillPosition, area: Area, w: Float, h: Float, screenCenterX: Float): Point = Point(
+        clamp(screenCenterX - area.left - w / 2f, maxOf(0f, area.width - w)),
+        if (position.top) 0f else maxOf(0f, area.height - h),
     )
+
+    /** The point the pill scales about, inside its own box (`--pill-origin-x`, `--pill-origin-y` of a centred dock). */
+    fun origin(position: PillPosition, w: Float, h: Float): Point = Point(w / 2f, if (position.top) 0f else h)
 
     /** `--pill-enter-y`: the entrance comes from the docked edge. */
     fun enterY(position: PillPosition): Float = if (position.top) -ENTER_Y else ENTER_Y
 
     /** `--pill-detail-y`: the status slides toward the docked edge as it hides. */
     fun detailY(position: PillPosition): Float = if (position.top) -DETAIL_Y else DETAIL_Y
-
-    /** `--pill-reveal-x`: the top line slides out from the docked side. */
-    fun revealX(position: PillPosition): Float = when (position.side) {
-        PillPosition.Side.LEFT -> -REVEAL_X
-        PillPosition.Side.CENTER -> 0f
-        PillPosition.Side.RIGHT -> REVEAL_X
-    }
 
     /** True once a press has moved far enough to be a drag. */
     fun dragging(startX: Float, startY: Float, x: Float, y: Float): Boolean = hypot(x - startX, y - startY) >= DRAG_THRESHOLD
@@ -180,7 +154,7 @@ internal object PillGeometry {
         clamp(pointerY - minOf(offsetY, h) - area.top, area.height - h),
     )
 
-    /** The slot nearest a dragged pill at [at], by the distance between top-left corners. Ties keep the first. */
+    /** The edge nearest a dragged pill at [at], by the distance between top-left corners. Ties keep the top. */
     fun nearest(at: Point, area: Area, w: Float, h: Float, screenCenterX: Float): PillPosition {
         var best = PillPosition.DEFAULT
         var distance = Float.POSITIVE_INFINITY

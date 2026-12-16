@@ -8,7 +8,7 @@ import com.fullselfbrowsing.phone.indicator.PillPosition
 
 internal data class PhoneAppearance(
     val theme: String = "System",
-    /** Where the agent's status pill docks: one of [PillPosition]'s keys, top right by default. */
+    /** Where the agent's status pill docks: [PillPosition]'s key, top or bottom, top by default. */
     val pillPosition: String = PillPosition.DEFAULT.key,
     val highlights: Boolean = true,
     val ripples: Boolean = true,
@@ -22,7 +22,7 @@ internal data class PhoneAppearance(
 
     companion object {
         const val PILL_POSITION = "pillPosition"
-        /** Before the six positions the pill was only at the top or the bottom, both centred. */
+        /** Where builds before 2026-12-16 kept the same choice, as a switch. */
         private const val LEGACY_BOTTOM = "bottom"
 
         fun prefs(context: Context): SharedPreferences = context.getSharedPreferences("phone-appearance", Context.MODE_PRIVATE)

@@ -35,8 +35,9 @@ import kotlin.math.roundToInt
  * The status pill, drawn the way the Chrome extension's `ProgressOverlay` draws it
  * (`content/visual-feedback.js`): the seed pops in and opens in two beats, shape changes morph,
  * status lines cross-fade, the track sweeps and a bead orbits, and the exit runs the spawn
- * backwards. It docks in one of six slots and can be dragged to another, as `pill-placement.js`
- * allows. Lengths are the extension's CSS pixels read as dp.
+ * backwards. It docks at the top or the bottom of the screen, centred, and can be dragged to the
+ * other edge the way `pill-placement.js` drags the extension's pill between its slots. Lengths are
+ * the extension's CSS pixels read as dp.
  *
  * It lives in a full-screen window that takes no touches. A separate small window over the pill
  * takes the drag and passes its events to [touch]. Main thread only.
@@ -354,11 +355,11 @@ internal class PillView(context: Context) : View(context) {
         go(goneMix, if (gone) 1f else 0f, at, 300L, 0L, CssMotion.EXIT)
         go(goneBlur, if (gone) 6f else 0f, at, 260L, 0L, CssMotion.EASE_IN)
         go(ring, tone.ring, at, 400L, 0L, CssMotion.EASE)
-        val reveal = PillGeometry.revealX(position)
-        divider.style(named, seed, reveal, at, 140L, 80L)
-        agent.style(named, seed, reveal, at, 140L, 80L)
-        check.style(done, seed, reveal, at, 140L, 80L)
-        clock.style(true, seed, reveal, at, 240L, 160L)
+        // A centred dock opens the top line in place (`--pill-reveal-x: 0px`): it fades, with no slide.
+        divider.style(named, seed, 0f, at, 140L, 80L)
+        agent.style(named, seed, 0f, at, 140L, 80L)
+        check.style(done, seed, 0f, at, 140L, 80L)
+        clock.style(true, seed, 0f, at, 240L, 160L)
         // In the seed the name's width has no transition of its own.
         if (seed) agentWidth.snap(nameW) else go(agentWidth, nameW, at, GROW_MS, 0L, CssMotion.MORPH)
         val hidden = stage != PillGeometry.Stage.FULL

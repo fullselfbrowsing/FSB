@@ -105,7 +105,7 @@ private fun ConfirmationSheet(
     val title = when { payment -> "Fill your card?"; details?.endsWith("?") == true -> details; else -> "Confirm this action?" }
     val confirm = when { payment -> "Fill card"; details == "Send this message?" -> "Send"; else -> "Allow" }
     Box(Modifier.fillMaxSize().background(Color(0x2E14120E)).safeDrawingPadding().padding(12.dp),
-        // The sheet sits where the pill does: the same edge and side.
+        // The sheet sits at the pill's edge.
         contentAlignment = PillPosition.of(appearance().pillPosition).alignment()) {
         Surface(Modifier.widthIn(max = 300.dp).fillMaxWidth(), shape = RoundedCornerShape(24.dp),
             color = Color.Black, contentColor = Color.White, border = BorderStroke(1.dp, Color(0x99FF8C00))) {

@@ -28,79 +28,74 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fullselfbrowsing.phone.indicator.CssMotion
 import com.fullselfbrowsing.phone.indicator.PillPosition
 
 /**
- * Where the agent's status pill docks: six radio targets laid out as the screen they control, the
- * extension control panel's picker (`.pill-position-picker` in `ui/options.css`). The chosen slot
- * shows a miniature pill whose status line steps and whose light pings twice. A drag on the pill
- * during a run saves its slot as well.
+ * Where the agent's status pill docks: a small phone, whose top or bottom half is tapped to choose
+ * that edge. The chosen edge shows a miniature pill whose status line steps and whose light pings
+ * twice, and the other edge its dashed outline, as the markers of the extension control panel's
+ * picker do (`.pill-position-marker` in `ui/options.css`). A drag on the pill during a run saves
+ * its edge as well.
  */
 @Composable
 internal fun PillPositionPicker(selected: String, select: (String) -> Unit) {
     val chosen = PillPosition.of(selected)
     val dark = colors.background.luminance() < .5f
     val look = if (dark) PickerLook.DARK else PickerLook.LIGHT
+    val shape = RoundedCornerShape(18.dp)
     Column {
-        Text("Pill position", fontWeight = FontWeight.SemiBold)
-        Text("Choose a position, or drag the pill during a run.", Modifier.padding(top = 8.dp),
+        Text("Pill position")
+        Text("Choose an edge, or drag the pill during a run.", Modifier.padding(top = 4.dp),
             fontSize = 12.sp, color = colors.onSurfaceVariant)
         Column(
-            Modifier.padding(top = 12.dp).widthIn(max = 304.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .border(1.dp, look.borderStrong, RoundedCornerShape(12.dp)).background(look.elevated),
+            Modifier.padding(top = 12.dp).size(104.dp, 200.dp).clip(shape)
+                .border(1.dp, look.borderStrong, shape).background(look.elevated).selectableGroup(),
         ) {
-            Toolbar(look)
-            Column(Modifier.selectableGroup().padding(horizontal = 8.dp)) {
-                listOf(PillPosition.entries.take(3), PillPosition.entries.drop(3)).forEachIndexed { row, positions ->
-                    if (row > 0) Spacer(Modifier.height(12.dp))
-                    Row(Modifier.fillMaxWidth()) {
-                        positions.forEach { position ->
-                            Slot(position, position == chosen, look) { select(position.key) }
-                        }
-                    }
-                }
+            StatusBar(look)
+            PillPosition.entries.forEach { position ->
+                Slot(position, position == chosen, look) { select(position.key) }
             }
+            HomeHandle(look)
         }
         Text(chosen.label, Modifier.padding(top = 8.dp), fontSize = 13.sp, color = colors.onSurfaceVariant)
     }
 }
 
-/** The corner or edge centre a slot names, for Compose layouts that follow the pill. */
-internal fun PillPosition.alignment(): Alignment = when (this) {
-    PillPosition.TOP_LEFT -> Alignment.TopStart
-    PillPosition.TOP_CENTER -> Alignment.TopCenter
-    PillPosition.TOP_RIGHT -> Alignment.TopEnd
-    PillPosition.BOTTOM_LEFT -> Alignment.BottomStart
-    PillPosition.BOTTOM_CENTER -> Alignment.BottomCenter
-    PillPosition.BOTTOM_RIGHT -> Alignment.BottomEnd
-}
+/** The edge a pill docks at, for Compose layouts that follow it. */
+internal fun PillPosition.alignment(): Alignment = if (top) Alignment.TopCenter else Alignment.BottomCenter
 
-/** The miniature's top strip: three dots and a bar, as the extension's miniature browser has. */
+/** The phone's status bar: the clock, the camera and the battery, as faint marks. */
 @Composable
-private fun Toolbar(look: PickerLook) {
-    // 18 px tall with its 1 px bottom border inside, as `box-sizing: border-box` lays it out.
-    Canvas(Modifier.fillMaxWidth().height(18.dp).background(look.muted)) {
+private fun StatusBar(look: PickerLook) {
+    Canvas(Modifier.fillMaxWidth().height(14.dp)) {
         val unit = 1.dp.toPx()
-        val strip = 17 * unit
-        for (i in 0..2) drawCircle(look.borderStrong, 2 * unit, Offset((8 + 2 + 6 * i) * unit, strip / 2))
-        val inner = size.width - 16 * unit
-        drawRoundRect(look.borderSubtle, Offset(32 * unit, strip / 2 - 2.5f * unit), Size(inner * .42f, 5 * unit),
-            CornerRadius(2.5f * unit))
-        drawRect(look.borderSubtle, Offset(0f, strip), Size(size.width, unit))
+        val middle = 7 * unit
+        drawRoundRect(look.borderStrong, Offset(12 * unit, middle - 1.5f * unit), Size(10 * unit, 3 * unit), CornerRadius(1.5f * unit))
+        drawCircle(look.borderStrong, 2.5f * unit, Offset(size.width / 2, middle))
+        drawRoundRect(look.borderStrong, Offset(size.width - 20 * unit, middle - 1.5f * unit), Size(8 * unit, 3 * unit), CornerRadius(1.5f * unit))
     }
 }
 
+/** The gesture handle at the foot of the screen. */
 @Composable
-private fun RowScope.Slot(position: PillPosition, chosen: Boolean, look: PickerLook, select: () -> Unit) {
+private fun HomeHandle(look: PickerLook) {
+    Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+        val unit = 1.dp.toPx()
+        drawRoundRect(look.borderStrong, Offset(size.width / 2 - 14 * unit, 5 * unit), Size(28 * unit, 3 * unit), CornerRadius(1.5f * unit))
+    }
+}
+
+/** One half of the phone: the whole half is the target, and its marker sits at that edge. */
+@Composable
+private fun ColumnScope.Slot(position: PillPosition, chosen: Boolean, look: PickerLook, select: () -> Unit) {
     Box(
-        Modifier.weight(1f).heightIn(min = 44.dp)
+        Modifier.weight(1f).fillMaxWidth()
             .selectable(chosen, onClick = select, role = Role.RadioButton)
             .semantics { contentDescription = position.label }
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         contentAlignment = position.alignment(),
     ) {
         Marker(chosen, look)
@@ -108,7 +103,7 @@ private fun RowScope.Slot(position: PillPosition, chosen: Boolean, look: PickerL
 }
 
 /**
- * One slot's marker: a dashed outline, or for the chosen slot the miniature pill, which grows over
+ * One edge's marker: a dashed outline, or for the chosen edge the miniature pill, which grows over
  * 250 ms. Its status line steps and its light pings, twice over two seconds each (`pill-position-step`
  * and `pill-position-ping`). With animations off it holds still.
  */
@@ -150,7 +145,7 @@ private fun Marker(chosen: Boolean, look: PickerLook) {
     }
 }
 
-/** The picker's two keyframe animations, as functions of one iteration's progress. */
+/** The marker's two keyframe animations, as functions of one iteration's progress. */
 internal object PickerMotion {
     /** `pill-position-step`: 1 to 25%, down to 0.65 by 50%, held to 75%, back to 1, ease-in-out per step. */
     fun step(p: Float): Float = when {
@@ -169,16 +164,14 @@ internal object PickerMotion {
 }
 
 /** The product tokens the picker draws with (`design/fsb/tokens/product-surface.css`). */
-private class PickerLook(
-    val elevated: Color, val muted: Color, val ink: Color, val borderStrong: Color, val borderSubtle: Color,
-) {
+private class PickerLook(val elevated: Color, val ink: Color, val borderStrong: Color) {
     val primary = orange
     val glow = Color(0x66FF6B35)
     val gray100 = Color(0xFFF5F1ED)
     val gray400 = Color(0xFFA79383)
 
     companion object {
-        val LIGHT = PickerLook(Color.White, Color(0xFFF8F4EF), Color(0xFF201917), Color(0x29291D14), Color(0x1A291D14))
-        val DARK = PickerLook(Color(0xFF0D0D0D), Color(0xFF121212), Color.Black, Color(0x24FFFFFF), Color(0x14FFFFFF))
+        val LIGHT = PickerLook(Color.White, Color(0xFF201917), Color(0x29291D14))
+        val DARK = PickerLook(Color(0xFF0D0D0D), Color.Black, Color(0x24FFFFFF))
     }
 }
