@@ -139,6 +139,32 @@ class UsageMeterTest {
     }
 
     @Test
+    fun theFrameScanTellsBytesThatRanOutFromBytesThatAreNotAJpeg() {
+        // Review IN-05: only bytes that ran out are worth decoding again in full.
+        fun bytes(vararg b: Int) = ByteArray(b.size) { b[it].toByte() }
+        assertEquals(FrameScan.Found(720, 1600), sofBounds(jpeg(720, 1600)))
+        val whole = jpeg(720, 1600)
+        for (cut in listOf(0, 1, 2, 3, 5, 2 + 18, 2 + 18 + 6)) {
+            assertEquals("cut at $cut", FrameScan.NeedMore, sofBounds(whole.copyOf(cut)))
+        }
+        // A segment longer than the bytes read so far.
+        assertEquals(FrameScan.NeedMore, sofBounds(jpeg(720, 1560, app = 20_000).copyOf(12_288)))
+        // Not a JPEG at all: a PNG's signature, or a first byte that is not FF, or FF then not D8.
+        assertEquals(FrameScan.NotJpeg, sofBounds(bytes(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)))
+        assertEquals(FrameScan.NotJpeg, sofBounds(bytes(0x00)))
+        assertEquals(FrameScan.NotJpeg, sofBounds(bytes(0xFF, 0x00)))
+        // A JPEG that can never reach a frame header: a scan or the end first, a short segment, or a bad marker.
+        assertEquals(FrameScan.NotJpeg, sofBounds(bytes(0xFF, 0xD8, 0xFF, 0xDA, 0, 4, 0, 0)))
+        assertEquals(FrameScan.NotJpeg, sofBounds(bytes(0xFF, 0xD8, 0xFF, 0xD9, 0, 0, 0, 0)))
+        assertEquals(FrameScan.NotJpeg, sofBounds(bytes(0xFF, 0xD8, 0xFF, 0xE0, 0, 1, 0, 0)))
+        assertEquals(FrameScan.NotJpeg, sofBounds(bytes(0xFF, 0xD8, 0x00, 0xE0, 0, 4, 0, 0)))
+        // A long string that is not a JPEG still reads as none.
+        val png = b64(bytes(0x89, 0x50, 0x4E, 0x47) + ByteArray(30_000))
+        assertTrue(png.length > 16_384)
+        assertNull(jpegBounds(png))
+    }
+
+    @Test
     fun aLargeSegmentBeforeTheFrameHeaderIsReadThroughTheFullDecode() {
         val text = b64(jpeg(720, 1560, app = 20_000))
         assertTrue("the frame header lies past the prefix", text.length > 16_384)

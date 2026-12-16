@@ -62,12 +62,18 @@ private const val BOUNDS_PREFIX = 16_384
 
 /**
  * Width to height from the first frame marker of base64 JPEG data, or null when it is not a JPEG. A prefix is
- * decoded first; the whole string is decoded once more only when the prefix ran out before the frame marker.
+ * decoded first. The whole string is decoded once more only when the prefix ran out before the frame marker, never
+ * when the prefix already shows it is not a JPEG (review IN-05).
  */
 internal fun jpegBounds(base64: String): Pair<Int, Int>? {
     val prefix = minOf(base64.length, BOUNDS_PREFIX) / 4 * 4
-    sofBounds(decodeBase64(base64.substring(0, prefix)) ?: return null)?.let { return it }
-    return if (prefix < base64.length) decodeBase64(base64)?.let(::sofBounds) else null
+    return when (val head = sofBounds(decodeBase64(base64.substring(0, prefix)) ?: return null)) {
+        is FrameScan.Found -> head.w to head.h
+        FrameScan.NotJpeg -> null
+        FrameScan.NeedMore ->
+            if (prefix < base64.length) (decodeBase64(base64)?.let(::sofBounds) as? FrameScan.Found)?.let { it.w to it.h }
+            else null
+    }
 }
 
 private fun decodeBase64(text: String): ByteArray? =
@@ -77,28 +83,40 @@ private fun decodeBase64(text: String): ByteArray? =
         null
     }
 
-private fun sofBounds(b: ByteArray): Pair<Int, Int>? {
+/** What reading JPEG bytes up to the frame header found. */
+internal sealed interface FrameScan {
+    data class Found(val w: Int, val h: Int) : FrameScan
+
+    /** The bytes ran out first: more of the image may still hold the frame header. */
+    data object NeedMore : FrameScan
+
+    /** Not a JPEG, or a scan or the end of the image came before any frame header: more bytes cannot help. */
+    data object NotJpeg : FrameScan
+}
+
+internal fun sofBounds(b: ByteArray): FrameScan {
     fun u(i: Int) = b[i].toInt() and 0xFF
-    if (b.size < 4 || u(0) != 0xFF || u(1) != 0xD8) return null
+    if ((b.isNotEmpty() && u(0) != 0xFF) || (b.size > 1 && u(1) != 0xD8)) return FrameScan.NotJpeg
+    if (b.size < 4) return FrameScan.NeedMore
     var i = 2
     while (i + 3 < b.size) {
-        if (u(i) != 0xFF) return null
+        if (u(i) != 0xFF) return FrameScan.NotJpeg
         while (i < b.size && u(i) == 0xFF) i++
-        if (i >= b.size) return null
+        if (i >= b.size) return FrameScan.NeedMore
         val marker = u(i++)
         if (marker == 0x01 || marker in 0xD0..0xD7) continue
         // The scan or the end of the image: no frame header came first.
-        if (marker == 0xD9 || marker == 0xDA) return null
-        if (i + 1 >= b.size) return null
+        if (marker == 0xD9 || marker == 0xDA) return FrameScan.NotJpeg
+        if (i + 1 >= b.size) return FrameScan.NeedMore
         val length = (u(i) shl 8) or u(i + 1)
-        if (length < 2) return null
+        if (length < 2) return FrameScan.NotJpeg
         if (marker in SOF) {
-            if (i + 6 >= b.size) return null
-            return ((u(i + 5) shl 8) or u(i + 6)) to ((u(i + 3) shl 8) or u(i + 4))
+            if (i + 6 >= b.size) return FrameScan.NeedMore
+            return FrameScan.Found((u(i + 5) shl 8) or u(i + 6), (u(i + 3) shl 8) or u(i + 4))
         }
         i += length
     }
-    return null
+    return FrameScan.NeedMore
 }
 
 /**
