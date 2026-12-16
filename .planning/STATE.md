@@ -7,7 +7,7 @@ current_phase_name: One server
 status: verifying
 stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r; pairing scanner fixed for the Wi-Fi QR by quick task 261215-vs5 and paired on the owner's phone; overlay made to follow the extension's visual session by quick task 261215-wu5 and checked on the owner's phone; screenshots allowed on every app screen but the vault by quick task 261216-0bo, not yet checked on a phone; overlay motion copied 1:1 from the extension and the pill made draggable by quick task 261216-10h, spun twice on the owner's phone, its edge bead dropped, and the spawn pop and glow fade-in made to start on their first frame on screen, that last fix installed but not yet seen on the phone
 last_updated: "2026-12-16T10:03:16.000Z"
-last_activity: 2026-12-16 -- Quick task 261216-cvu gave the vault its own tab with FSB's icon, a 6-digit PIN, optional fingerprint unlock, forms, groups, import and export
+last_activity: 2026-12-16 -- Quick task 261216-hhy expanded the control panel's Settings tab into five groups
 progress:
   total_phases: 10
   completed_phases: 9
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 Phase: 10 (One server) — VERIFYING
 Plan: 7 of 7
 Status: Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves. Phase 9 and Phase 10 were built at the same time in two workspaces and merged by quick task 261212-li5. The milestone stays open on the audit gaps.
-Last activity: 2026-12-16 - Completed quick task 261216-cvu: the vault is a tab of the control panel with FSB's vault icon, a 6-digit PIN that locks the tab only, an optional fingerprint unlock, login and card forms with groups, CVV, expiry and billing, and .kdbx import and export; device checks pending
+Last activity: 2026-12-16 - Completed quick task 261216-hhy: the Settings tab has five groups, Appearance, Connection, Sessions and storage, Agent and safety, and Data and about, with Unpair, Reconnect automatically, recording retention and storage, the volume kill switch, the approval window, screenshot detail, Price as, the data resets, notifications and open-source licences, and the centred version; device checks pending
 Progress: [█████████░] 90%
 
 **Current Phase:** 10
@@ -183,6 +183,7 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 | 261216-9nc | Open straight on the control panel, show tokens, cost, requests, success rate and binding expiry on Overview, rename the stop a red Kill Switch, make the notification red with Kill and re-post it after a swipe, and centre the version; device check pending | 2026-12-16 | 8c7105e..d4f9789 | [261216-9nc-open-straight-on-the-control-panel-show-](./quick/261216-9nc-open-straight-on-the-control-panel-show-/) |
 | 261216-fhw | Fix the pairing page, control panel, vault, QR scan and reply-grant screens to portrait, leave the approval sheet free so it never rotates the app the agent drives, and pin it with a manifest test; device check pending | 2026-12-16 | 05ef86f..4371f8c | [261216-fhw-lock-the-fsb-app-to-portrait](./quick/261216-fhw-lock-the-fsb-app-to-portrait/) |
 | 261216-cvu | Give the vault its own tab with FSB's vault icon, a 6-digit PIN that locks the tab only, an optional fingerprint unlock on its own key, login and card forms in FSB's order with groups, CVV, expiry and billing, KeePass .kdbx import and export that FSB's engine opens, and every shown secret kept out of the accessibility tree; device checks pending | 2026-12-16 | 7ad8a3a..f2ed0ef | [261216-cvu-give-the-vault-its-own-tab-with-fsb-s-ic](./quick/261216-cvu-give-the-vault-its-own-tab-with-fsb-s-ic/) |
+| 261216-hhy | Expand the control panel's Settings tab into five groups: Appearance; Connection with the paired terminal, binding expiry, Reconnect automatically and Unpair; Sessions and storage with retention, a storage limit, Delete all recordings and Clear app memory; Agent and safety with the volume kill, a 10 to 20 s approval window that never outlives the server's wait, screenshot detail and Price as; Data and about with Reset usage metrics, notifications, Accessibility settings, every open-source licence in the app, and the centred version; device checks pending | 2026-12-16 | b0094c9..4af32a8 | [261216-hhy-expand-the-control-panel-settings-into-f](./quick/261216-hhy-expand-the-control-panel-settings-into-f/) |
 
 ## Deferred Items
 

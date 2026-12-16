@@ -1,3 +1,12 @@
+---
+quick_id: 261216-hhy
+status: complete
+verification: human_needed
+date: 2026-12-16
+subsystem: android-shell
+tags: [settings, licences, unpair, reconnect, approval-timeout, screenshots, recordings]
+---
+
 # Quick task 261216-hhy: the control panel's Settings tab in five groups
 
 ## For the owner
@@ -458,7 +467,7 @@ Task 3's `<verify>` line, run as written with the literal `70da43f` after both c
 | `mit-kotpass.txt` | same tag, `LICENSE.txt` | `67d2dd2de476750a80d5f86d03a1f98195c59cc4e033f69f4cd8f79d5a59fb1e` |
 | `bouncycastle.txt` | same tag, `Argon2Engine.kt` lines 2 to 20, comment markers and `<p>` tags removed | `176580c5c17bc7430aef245da0aba30825265150c87b8fe786da46f0c27a809b` |
 | `go-re2j.txt` | `google/re2j` tag `re2j-1.9`, `LICENSE` | `26a6133577cc8e48d7c002ac4d4a554786e7c0e1732e10f2db205e5e494c411b` |
-| `mlkit-third-party-licenses.txt` | `third_party_licenses.txt` in `barcode-scanning-17.3.0.aar`, Gradle cache, 1,147,454 bytes, ASCII | `e9b45ff61aa848676acbf17cc816b2bc3dbf9ae1b57b92ea4018bb0a44347614` |
+| `mlkit-third-party-licenses.txt` | `third_party_licenses.txt` in `barcode-scanning-17.3.0.aar`, Gradle cache, 1,147,454 bytes, byte for byte; it carries 8 Unicode replacement characters from the original | `e9b45ff61aa848676acbf17cc816b2bc3dbf9ae1b57b92ea4018bb0a44347614` |
 | `ofl-1.1-poppins.txt` | `design/fsb/fonts/poppins-license.txt` | `6be04893d770899a015649c7aa3b582f871b272f8747a92b78b17c3e5c8b2573` |
 
 Everything was fetched into a fresh `mktemp -d` folder and only the final texts were copied in. Each was scanned for the 12 `check-forbidden.mjs` needles, for emoji, and for any non-printable byte: none.
