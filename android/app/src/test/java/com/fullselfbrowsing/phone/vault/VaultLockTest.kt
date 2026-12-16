@@ -16,6 +16,8 @@ import org.junit.Before
 import org.junit.Test
 import java.security.SecureRandom
 import java.util.Base64
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
@@ -53,12 +55,154 @@ class VaultLockTest {
     @Before fun keepTheSurface() {
         defaultClock = VaultSurface.clock
         defaultPicker = VaultSurface.pickerOpen
+        VaultLock.resetForTest()
     }
 
     @After fun restoreTheSurface() {
         repeat(8) { VaultSurface.leave() }
         VaultSurface.clock = defaultClock
         VaultSurface.pickerOpen = defaultPicker
+        // The lock is process-wide: put it back, so no test's lock or seams leak into the next.
+        VaultLock.resetForTest()
+    }
+
+    /** A Context over the memory prefs, for VaultLock itself. */
+    private val context = object : ContextWrapper(null) {
+        override fun getApplicationContext(): Context = this
+        override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
+    }
+
+    /** What VaultLock posted to the main thread, held until the test runs it. */
+    private val posted = LinkedBlockingQueue<Runnable>()
+
+    private fun nextPosted(): Runnable = posted.poll(10, TimeUnit.SECONDS) ?: error("nothing was posted")
+
+    /** VaultLock with its posts held for the test, and a receiver call that counts. */
+    private var registers = 0
+    private var unregisters = 0
+
+    private fun heldLock(registers: Boolean = true) {
+        VaultLock.post = { posted.put(it) }
+        VaultLock.register = { _, _ -> this.registers++; registers }
+        VaultLock.unregister = { _, _ -> unregisters++ }
+        VaultLock.elapsed = { clock }
+        VaultLock.bootCount = { boot }
+    }
+
+    /** A PIN stored with the real PBKDF2 at 1,000 iterations, so VaultLock's own verify matches it. */
+    private fun realPin(pin: String = "123456") {
+        assertTrue(VaultLockStore(prefs, { clock }, { boot }, VaultLock::pbkdf2, { 1_000 }, SecureRandom()).set(pin.toCharArray()))
+    }
+
+    @Test fun aRightPinThatArrivesAfterAScreenOffOrALeaveDoesNotUnlock() {
+        heldLock()
+        realPin()
+        VaultLock.install(context)
+        assertEquals(LockState.Locked, VaultLock.state.value)
+        val results = mutableListOf<PinResult>()
+        for (departure in listOf<() -> Unit>({ VaultLock.screenOff() }, { VaultLock.leave(0L) }, { VaultLock.lock() })) {
+            VaultLock.unlock(context, "123456".toCharArray()) { results += it }
+            // The right PIN was checked on the lock's thread; its answer waits for the main thread.
+            val late = nextPosted()
+            departure()
+            late.run()
+            assertEquals(PinResult.Ok, results.last())
+            assertEquals(LockState.Locked, VaultLock.state.value)
+            assertFalse(VaultLock.receiverRegistered)
+        }
+        assertEquals(0, registers)
+        // With nothing in between, the same answer unlocks.
+        VaultLock.unlock(context, "123456".toCharArray()) { results += it }
+        nextPosted().run()
+        assertEquals(LockState.Unlocked, VaultLock.state.value)
+        assertTrue(VaultLock.receiverRegistered)
+        // A wrong PIN never unlocks, late or not.
+        VaultLock.lock()
+        VaultLock.unlock(context, "000000".toCharArray()) { results += it }
+        nextPosted().run()
+        assertTrue(results.last() is PinResult.Wrong)
+        assertEquals(LockState.Locked, VaultLock.state.value)
+    }
+
+    @Test fun aSetUpThatFinishesAfterALeaveStoresThePinAndEndsLocked() {
+        heldLock()
+        VaultLock.install(context)
+        assertEquals(LockState.NotSetUp, VaultLock.state.value)
+        var stored: Boolean? = null
+        VaultLock.setUp(context, "123456".toCharArray()) { stored = it }
+        val late = nextPosted()
+        VaultLock.leave(0L)
+        late.run()
+        assertEquals(true, stored)
+        assertEquals(LockState.Locked, VaultLock.state.value)
+        assertEquals(6, store().length())
+        assertFalse(VaultLock.receiverRegistered)
+        assertEquals(0, registers)
+
+        // Set up with nothing in between, it unlocks.
+        VaultLock.resetForTest()
+        prefs.edit().clear().commit()
+        heldLock()
+        VaultLock.install(context)
+        VaultLock.setUp(context, "123456".toCharArray()) { stored = it }
+        nextPosted().run()
+        assertEquals(LockState.Unlocked, VaultLock.state.value)
+        assertTrue(VaultLock.receiverRegistered)
+    }
+
+    @Test fun theScreenOffReceiverIsRegisteredExactlyWhileUnlocked() {
+        heldLock()
+        realPin()
+        VaultLock.install(context)
+        assertFalse(VaultLock.receiverRegistered)
+        assertTrue(VaultLock.unlockByBiometric(context, VaultLock.generation))
+        assertEquals(1, registers)
+        assertTrue(VaultLock.receiverRegistered)
+        // Unlocked again, nothing registers twice.
+        assertFalse(VaultLock.unlockByBiometric(context, VaultLock.generation))
+        assertEquals(1, registers)
+        // Every way the tab locks unregisters it, once.
+        val locks = listOf<() -> Unit>({ VaultLock.lock() }, { VaultLock.screenOff() }, { VaultLock.leave(0L) })
+        for ((n, lock) in locks.withIndex()) {
+            lock()
+            assertEquals(LockState.Locked, VaultLock.state.value)
+            assertFalse(VaultLock.receiverRegistered)
+            assertEquals(n + 1, unregisters)
+            lock()
+            assertEquals(n + 1, unregisters)
+            assertTrue(VaultLock.unlockByBiometric(context, VaultLock.generation))
+            assertEquals(n + 2, registers)
+        }
+        VaultLock.forget(context) {}
+        nextPosted().run()
+        assertEquals(LockState.NotSetUp, VaultLock.state.value)
+        assertFalse(VaultLock.receiverRegistered)
+        assertEquals(4, unregisters)
+    }
+
+    @Test fun aHoldIsRefusedWithoutTheReceiverSoTheNextDepartureLocks() {
+        heldLock(registers = false)
+        realPin()
+        VaultLock.install(context)
+        assertTrue(VaultLock.unlockByBiometric(context, VaultLock.generation))
+        assertEquals(LockState.Unlocked, VaultLock.state.value)
+        assertFalse(VaultLock.receiverRegistered)
+        VaultLock.holdForPicker(1_000L)
+        VaultLock.leave(1_500L)
+        assertEquals(LockState.Locked, VaultLock.state.value)
+        assertFalse(VaultLock.pickerOpen(1_600L))
+
+        // With the receiver registered, the same hold keeps the tab unlocked through the picker, and a screen-off
+        // still locks it.
+        heldLock(registers = true)
+        assertTrue(VaultLock.unlockByBiometric(context, VaultLock.generation))
+        VaultLock.holdForPicker(2_000L)
+        VaultLock.leave(2_500L)
+        assertEquals(LockState.Unlocked, VaultLock.state.value)
+        assertTrue(VaultLock.pickerOpen(2_600L))
+        VaultLock.screenOff()
+        assertEquals(LockState.Locked, VaultLock.state.value)
+        assertFalse(VaultLock.pickerOpen(2_700L))
     }
 
     @Test fun theThrottleIsFsbs() {
@@ -372,10 +516,6 @@ class VaultLockTest {
      * JVM test does not run, so this checks what happens at once and what its thread writes to the prefs.
      */
     @Test fun aFingerprintUnlocksOnlyFromLockedAndOnlyInTheGenerationItStartedIn() {
-        val context = object : ContextWrapper(null) {
-            override fun getApplicationContext(): Context = this
-            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
-        }
         assertTrue(store().set("123456".toCharArray()))
         // A wrong-PIN wait in force by the clocks VaultLock reads, which a fingerprint does not wait for.
         VaultLock.elapsed = { clock }
@@ -385,9 +525,9 @@ class VaultLockTest {
         assertTrue(store().setBiometric(true))
         assertTrue(VaultLock.biometricOn(context))
 
-        // Only this test moves the process-wide lock. It starts at Checking, and install finds the stored PIN.
-        if (VaultLock.state.value == LockState.Checking) VaultLock.install(context)
-        if (VaultLock.state.value == LockState.Unlocked) VaultLock.lock()
+        // Every test starts the process-wide lock at Checking, and install finds the stored PIN.
+        assertEquals(LockState.Checking, VaultLock.state.value)
+        VaultLock.install(context)
         assertEquals(LockState.Locked, VaultLock.state.value)
 
         // A success from an earlier generation does not unlock: the tab locked, or the app was left, meanwhile.

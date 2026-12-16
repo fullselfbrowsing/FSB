@@ -391,6 +391,35 @@ internal object VaultLock {
 
     private val executor = Executors.newSingleThreadExecutor { task -> Thread(task, "fsb-vault-lock").apply { isDaemon = true } }
     private val main by lazy { Handler(Looper.getMainLooper()) }
+
+    /**
+     * Runs a done on the main thread: the main looper's post on a phone. A test sets it, and can run what was posted
+     * after it moved the lock, to see that a late result does not unlock.
+     */
+    @Volatile
+    internal var post: (Runnable) -> Unit = ::mainPost
+
+    /**
+     * Registers the screen-off receiver on the application context: true when it is registered. A test sets it, and
+     * unregister, to see that the receiver is held exactly while Unlocked.
+     */
+    @Volatile
+    internal var register: (Context, BroadcastReceiver) -> Boolean = ::registerScreenOff
+
+    @Volatile
+    internal var unregister: (Context, BroadcastReceiver) -> Unit = ::unregisterScreenOff
+
+    private fun mainPost(task: Runnable) {
+        main.post(task)
+    }
+
+    private fun registerScreenOff(app: Context, receiver: BroadcastReceiver): Boolean = runCatching {
+        ContextCompat.registerReceiver(app, receiver, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }.isSuccess
+
+    private fun unregisterScreenOff(app: Context, receiver: BroadcastReceiver) {
+        runCatching { app.unregisterReceiver(receiver) }
+    }
     private val random by lazy { SecureRandom() }
     private val session = LockSession()
 
@@ -425,7 +454,7 @@ internal object VaultLock {
             } finally {
                 pin.fill('\u0000')
             }
-            main.post {
+            post {
                 if (ok) {
                     // A lock or a departure while it was stored leaves the new PIN set and the tab locked.
                     moveTo(app, if (generation == started) LockState.Unlocked else LockState.Locked)
@@ -441,7 +470,7 @@ internal object VaultLock {
         val started = generation
         executor.execute {
             val result = verify(app, pin)
-            main.post {
+            post {
                 if (result == PinResult.Ok && generation == started && mutableState.value == LockState.Locked) {
                     moveTo(app, LockState.Unlocked)
                 }
@@ -455,7 +484,7 @@ internal object VaultLock {
         val app = context.applicationContext
         executor.execute {
             val result = verify(app, pin)
-            main.post { done(result) }
+            post { done(result) }
         }
     }
 
@@ -470,7 +499,7 @@ internal object VaultLock {
                 current.fill('\u0000')
                 next.fill('\u0000')
             }
-            main.post { done(result) }
+            post { done(result) }
         }
     }
 
@@ -508,7 +537,7 @@ internal object VaultLock {
             } catch (_: Exception) {
                 false
             }
-            main.post { done(ok) }
+            post { done(ok) }
         }
     }
 
@@ -524,7 +553,7 @@ internal object VaultLock {
             } catch (_: Exception) {
                 false
             }
-            main.post {
+            post {
                 session.screenOff()
                 lockNow()
                 if (ok) moveTo(app, LockState.NotSetUp)
@@ -561,6 +590,29 @@ internal object VaultLock {
     }
 
     fun pickerOpen(now: Long): Boolean = session.pickerOpen(now)
+
+    /** Whether the screen-off receiver is registered now. For tests. */
+    internal val receiverRegistered: Boolean
+        @Synchronized get() = registered != null
+
+    /**
+     * Tests only: back to Checking, with no hold, the receiver unregistered, and the phone's clocks, poster and
+     * receiver calls put back, so one test's lock never leaks into the next. The generation keeps counting.
+     */
+    @Synchronized
+    internal fun resetForTest() {
+        session.screenOff()
+        val was = registered
+        registered = null
+        if (was != null) runCatching { unregister(was, screenOffReceiver) }
+        generation++
+        mutableState.value = LockState.Checking
+        post = ::mainPost
+        register = ::registerScreenOff
+        unregister = ::unregisterScreenOff
+        elapsed = { SystemClock.elapsedRealtime() }
+        bootCount = ::phoneBootCount
+    }
 
     /** The stored PIN's length, 6, or 0 with none. Reads prefs, so not on the main thread. */
     fun pinLength(context: Context): Int = store(context.applicationContext).length()
@@ -605,10 +657,11 @@ internal object VaultLock {
     internal var elapsed: () -> Long = { SystemClock.elapsedRealtime() }
 
     @Volatile
-    internal var bootCount: (Context) -> Int = { app ->
+    internal var bootCount: (Context) -> Int = ::phoneBootCount
+
+    private fun phoneBootCount(app: Context): Int =
         runCatching { Settings.Global.getInt(app.contentResolver, Settings.Global.BOOT_COUNT, PinThrottle.UNKNOWN_BOOT) }
             .getOrDefault(PinThrottle.UNKNOWN_BOOT)
-    }
 
     private fun store(app: Context): VaultLockStore = VaultLockStore(
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE),
@@ -631,15 +684,13 @@ internal object VaultLock {
         mutableState.value = next
         if (next == LockState.Unlocked) {
             if (registered == null && app != null) {
-                val ok = runCatching {
-                    ContextCompat.registerReceiver(app, screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
-                }.isSuccess
+                val ok = runCatching { register(app, screenOffReceiver) }.getOrDefault(false)
                 if (ok) registered = app
             }
         } else {
             val was = registered
             registered = null
-            if (was != null) runCatching { was.unregisterReceiver(screenOffReceiver) }
+            if (was != null) runCatching { unregister(was, screenOffReceiver) }
         }
     }
 }
