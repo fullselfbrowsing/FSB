@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 3,
+  "id": "stripe.list_payment_intents",
+  "origin": "https://dashboard.stripe.com",
+  "endpoint": "/v1/payment_intents",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "starting_after": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2048
+      },
+      "customer": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "limit": "{{limit?}}",
+      "starting_after": "{{starting_after?}}",
+      "customer": "{{customer?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "dashboardRead": "stripe",
+  "emptyAsMissing": [
+    "starting_after",
+    "customer"
+  ],
+  "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'",
+  "pagination": {
+    "param": "starting_after",
+    "next": "has_more == `true` && data[-1].id || `null`"
+  }
+}

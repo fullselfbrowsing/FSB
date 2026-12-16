@@ -133,6 +133,177 @@
     return (async function () {
       var controller;
       var timer;
+      var dashboardRead = spec && spec.dashboardRead;
+
+      async function readBody(response, maxBytes) {
+        var text = '';
+        var exceeded = false;
+        if (response.body) {
+          var reader = response.body.getReader();
+          var decoder = new TextDecoder();
+          var remaining = maxBytes;
+          try {
+            while (true) {
+              var chunk = await reader.read();
+              if (chunk.done) { break; }
+              if (chunk.value.byteLength > remaining) {
+                text += decoder.decode(chunk.value.subarray(0, remaining), { stream: true });
+                exceeded = true;
+                reader.cancel().catch(function () {});
+                break;
+              }
+              remaining -= chunk.value.byteLength;
+              text += decoder.decode(chunk.value, { stream: true });
+            }
+            if (!exceeded) { text += decoder.decode(); }
+          } finally {
+            reader.releaseLock();
+          }
+        } else if (response.body === undefined) {
+          // Lightweight fetch adapters may return only a text accessor.
+          var bytes = new TextEncoder().encode(await response.text());
+          exceeded = bytes.byteLength > maxBytes;
+          text = new TextDecoder().decode(bytes.subarray(0, maxBytes), { stream: exceeded });
+        }
+        return { text: text, exceeded: exceeded };
+      }
+
+      function isRedirect(response) {
+        return response.redirected === true || response.type === 'opaqueredirect'
+          || (response.status >= 300 && response.status < 400);
+      }
+
+      function dashboardUrl(value) {
+        var url = new URL(value);
+        if (url.username || url.password) { throw new Error('invalid-dashboard-url'); }
+        url.hash = '';
+        return url;
+      }
+
+      function dashboardQuery(path) {
+        if (dashboardRead === 'cloudflare') {
+          if (path === '/api/v4/user') { return []; }
+          if (path === '/api/v4/zones') { return ['name', 'status', 'page', 'per_page']; }
+          if (/^\/api\/v4\/zones\/[a-f0-9]{32}\/dns_records$/i.test(path)) { return ['type', 'name', 'page', 'per_page']; }
+          if (/^\/api\/v4\/zones\/[a-f0-9]{32}(?:\/(?:settings|email\/routing\/rules|pagerules|rulesets(?:\/[a-f0-9]{32})?|ssl\/certificate_packs|waiting_rooms|workers\/routes))?$/i.test(path)) {
+            return [];
+          }
+          return null;
+        }
+        if (path === '/v1/account' || path === '/v1/balance') { return []; }
+        var match = /^\/v1\/(balance_transactions|customers|events|invoices|payment_intents|prices|products|subscriptions)(?:\/([A-Za-z0-9_]+))?$/.exec(path);
+        if (!match) { return null; }
+        if (match[2] === 'search') {
+          return ['customers', 'invoices', 'payment_intents', 'subscriptions'].includes(match[1]) ? ['limit', 'query'] : null;
+        }
+        if (match[2]) { return match[1] === 'balance_transactions' ? null : []; }
+        var filters = {
+          balance_transactions: ['type'], customers: ['email'], events: ['type'], invoices: ['customer', 'status'],
+          payment_intents: ['customer'], prices: ['product', 'active', 'type'], products: ['active'],
+          subscriptions: ['customer', 'status']
+        };
+        return ['limit', 'starting_after'].concat(filters[match[1]]);
+      }
+
+      function firstDashboardValue(text, patterns) {
+        for (var i = 0; i < patterns.length; i++) {
+          var match = patterns[i].exec(text);
+          if (match && match[1]) { return match[1]; }
+        }
+        return '';
+      }
+
+      function containsDashboardCarrier(text, auth) {
+        return auth && auth.carriers.some(function (value) {
+          return text.includes(value) || text.includes(JSON.stringify(value).slice(1, -1));
+        });
+      }
+
+      async function dashboardHeaders(headers, requestUrl) {
+        var stripe = dashboardRead === 'stripe';
+        var origin = stripe ? 'https://dashboard.stripe.com' : 'https://dash.cloudflare.com';
+        var page = dashboardUrl(location.href);
+        var target = new URL(requestUrl);
+        var account = stripe && /^\/(acct_[A-Za-z0-9]+)(?:\/|$)/.exec(page.pathname);
+        var query = dashboardQuery(target.pathname);
+        if ((!stripe && dashboardRead !== 'cloudflare') || spec.schemaVersion !== 3 || spec.method !== 'GET'
+            || spec.origin !== origin || page.origin !== origin || target.origin !== origin
+            || page.href !== dashboardUrl(spec.dashboardPageUrl).href || target.username || target.password || target.hash
+            || spec.authStrategy !== 'same-origin-cookie' || (spec.credentials && spec.credentials !== 'include')
+            || spec.body != null || spec.followRedirects || spec.csrfSource || spec.authSource || spec._authNeed
+            || Object.keys(headers).length !== 1 || headers.Accept !== 'application/json'
+            || !query || Array.from(target.searchParams.keys()).some(function (name) {
+              return !query.includes(name) || target.searchParams.getAll(name).length !== 1;
+            }) || (stripe ? !account : /^\/api(?:\/|$)/.test(page.pathname))) {
+          return { failure: { error: 'dashboard-context-mismatch', failureKind: 'origin' } };
+        }
+
+        var bootstrap = await fetch(page.href, {
+          method: 'GET', mode: 'same-origin', credentials: 'include', redirect: 'manual',
+          headers: { Accept: stripe ? 'text/html,application/json' : 'text/html' }, signal: controller.signal
+        });
+        var redirected = isRedirect(bootstrap);
+        if (redirected || !bootstrap.ok || bootstrap.url !== page.href) {
+          if (bootstrap.body) { bootstrap.body.cancel().catch(function () {}); }
+          var retryAfter = bootstrap.headers && bootstrap.headers.get('retry-after');
+          var failure = { status: bootstrap.status, redirected: redirected || bootstrap.url !== page.href, json: null, text: null };
+          if (retryAfter && retryAfter.length <= 128) { failure.headers = { 'retry-after': retryAfter }; }
+          return { failure: failure };
+        }
+        var pageBody = await readBody(bootstrap, 4 * 1024 * 1024);
+        if (pageBody.exceeded) {
+          return { failure: { status: bootstrap.status, bodyLimitExceeded: true, truncated: true } };
+        }
+        if (page.href !== dashboardUrl(location.href).href) {
+          return { failure: { error: 'dashboard-context-changed', failureKind: 'origin' } };
+        }
+
+        // Session carriers stay inside this isolated-world invocation.
+        var text = pageBody.text;
+        var validCarrier = /^[!-~]{1,4096}$/;
+        var authFailure = { failure: { error: 'dashboard-session-unavailable', failureKind: 'auth' } };
+        if (!stripe) {
+          var atok = firstDashboardValue(text, [
+            /"atok"\s*:\s*"([^"]+)"/, /\batok\b\s*:\s*"([^"]+)"/, /bootstrap\.atok\s*=\s*"([^"]+)"/
+          ]);
+          if (!validCarrier.test(atok)) { return authFailure; }
+          headers['x-atok'] = atok;
+          return { carriers: [atok] };
+        }
+        var session = firstDashboardValue(text, [
+          /["']session_api_key["']\s*:\s*["']([^"']+)["']/,
+          /["']sessionApiKey["']\s*:\s*["']([^"']+)["']/,
+          /PRELOADED\.session_api_key\s*=\s*["']([^"']+)["']/
+        ]);
+        var csrf = firstDashboardValue(text, [
+          /["']csrf_token["']\s*:\s*["']([^"']+)["']/,
+          /["']csrfToken["']\s*:\s*["']([^"']+)["']/,
+          /PRELOADED\.csrf_token\s*=\s*["']([^"']+)["']/
+        ]);
+        var merchant = firstDashboardValue(text, [
+          /["']merchant["']\s*:\s*\{[\s\S]{0,800}?["']id["']\s*:\s*["']([^"']+)["']/,
+          /["']merchant_id["']\s*:\s*["']([^"']+)["']/,
+          /["']account_id["']\s*:\s*["']([^"']+)["']/,
+          /["']stripe_account["']\s*:\s*["']([^"']+)["']/
+        ]);
+        var version = firstDashboardValue(text, [
+          /["']STRIPE_VERSION["']\s*:\s*["']([^"']+)["']/,
+          /STRIPE_VERSION\s*=\s*["']([^"']+)["']/
+        ]) || '2025-06-30.basil';
+        if (!validCarrier.test(session) || !validCarrier.test(csrf) || merchant !== account[1]
+            || !/^\d{4}-\d{2}-\d{2}(?:\.[a-z0-9.-]+)?$/.test(version)) {
+          return authFailure;
+        }
+        headers.Authorization = 'Bearer ' + session;
+        headers['Content-Type'] = 'application/x-www-form-urlencoded';
+        headers['X-Requested-With'] = 'XMLHttpRequest';
+        headers['Stripe-Account'] = merchant;
+        headers['Stripe-Livemode'] = String(!page.pathname.split('/').includes('test'));
+        headers['Stripe-Version'] = version;
+        headers['x-stripe-csrf-token'] = csrf;
+        return { carriers: [session, csrf] };
+      }
+
       try {
         var headers = Object.assign({}, (spec && spec.headers) || {});
         var publicAppView = spec && spec.schemaVersion === 3 && spec.publicAppView === true;
@@ -149,7 +320,7 @@
         }
 
         // FETCH-02 (D-05): live CSRF scrape, in-page, BEFORE the request.
-        if (spec && spec.csrfSource && spec.csrfSource.header) {
+        if (!dashboardRead && spec && spec.csrfSource && spec.csrfSource.header) {
           var token = null;
           var src = spec.csrfSource;
           if (src.from === 'meta' && src.selector) {
@@ -179,7 +350,7 @@
           if (token) { headers[src.header] = token; }
         }
 
-        if (spec && spec._authNeed && spec._authNeed.kind === 'bearer') {
+        if (!dashboardRead && spec && spec._authNeed && spec._authNeed.kind === 'bearer') {
           var need = spec._authNeed;
           var storage = need.storage === 'sessionStorage' ? sessionStorage : localStorage;
           function readJsonPath(root, jsonPath) {
@@ -247,7 +418,7 @@
           }
         }
 
-        if (spec && spec.authSource && spec.authSource.from === 'discord-webpack-token'
+        if (!dashboardRead && spec && spec.authSource && spec.authSource.from === 'discord-webpack-token'
             && spec.authSource.header) {
           var discordToken = null;
           try {
@@ -310,6 +481,8 @@
           : 15000;
         controller = new AbortController();
         timer = setTimeout(function () { controller.abort(); }, timeoutMs);
+        var dashboardAuth = dashboardRead && await dashboardHeaders(headers, requestUrl);
+        if (dashboardAuth && dashboardAuth.failure) { return dashboardAuth.failure; }
         var init = {
           method: method,
           headers: headers,
@@ -335,14 +508,15 @@
         // Defensive body read (Pitfall 5): read status + url FIRST so the
         // 200-vs-302 signal is never lost to a parse throw on an HTML body.
         var status = resp.status;
-        var finalUrl = resp.url;
+        // The reviewed dashboard fetch has no followed redirects.
+        var finalUrl = dashboardRead ? requestUrl : resp.url;
         // IN-01: in the default redirect:'manual' mode (init above) a 3xx is surfaced
         // as an opaqueredirect (resp.type === 'opaqueredirect', status 0), so the
         // opaqueredirect disjunct is what actually fires for a login redirect. The
         // numeric (status >= 300 && status < 400) range is kept as a
         // belt-and-suspenders guard so any response that still carries a live 3xx
         // status is reported as redirected too.
-        var redirected = resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
+        var redirected = dashboardRead ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
         // A followed response must also have a valid final URL on the tab origin.
         if (followRedirects) {
           var landedOrigin = null;
@@ -362,34 +536,11 @@
         var maxBytes = spec && Number.isInteger(spec.maxBytes)
           ? Math.min(PARSE_LIMIT, Math.max(1024, spec.maxBytes))
           : PARSE_LIMIT;
-        var text = '';
-        var bodyLimitExceeded = false;
-        if (resp.body) {
-          var reader = resp.body.getReader();
-          var decoder = new TextDecoder();
-          var remaining = maxBytes;
-          try {
-            while (true) {
-              var chunk = await reader.read();
-              if (chunk.done) { break; }
-              if (chunk.value.byteLength > remaining) {
-                text += decoder.decode(chunk.value.subarray(0, remaining), { stream: true });
-                bodyLimitExceeded = true;
-                reader.cancel().catch(function () {});
-                break;
-              }
-              remaining -= chunk.value.byteLength;
-              text += decoder.decode(chunk.value, { stream: true });
-            }
-            if (!bodyLimitExceeded) { text += decoder.decode(); }
-          } finally {
-            reader.releaseLock();
-          }
-        } else if (resp.body === undefined) {
-          // Lightweight fetch adapters may return only a text accessor.
-          var bytes = new TextEncoder().encode(await resp.text());
-          bodyLimitExceeded = bytes.byteLength > maxBytes;
-          text = new TextDecoder().decode(bytes.subarray(0, maxBytes), { stream: bodyLimitExceeded });
+        var payload = await readBody(resp, maxBytes);
+        var text = payload.text;
+        var bodyLimitExceeded = payload.exceeded;
+        if (containsDashboardCarrier(text, dashboardAuth)) {
+          return { error: 'dashboard-response-rejected', failureKind: 'network' };
         }
 
         var json = null;
@@ -401,6 +552,9 @@
           } catch (parseErr) {
             json = null;
           }
+        }
+        if (dashboardAuth && parsed && text.includes('\\') && containsDashboardCarrier(JSON.stringify(json), dashboardAuth)) {
+          return { error: 'dashboard-response-rejected', failureKind: 'network' };
         }
         var truncated = bodyLimitExceeded;
         if (!parsed && text && text.length > CAP) {
@@ -415,13 +569,14 @@
           finalUrl: finalUrl,
           redirected: redirected,
           json: json,
-          text: json ? null : text,
+          text: json || dashboardRead ? null : text,
           truncated: truncated
         };
         if (bodyLimitExceeded) { result.bodyLimitExceeded = true; }
         if (resp.headers && typeof resp.headers.get === 'function') {
-          var link = resp.headers.get('link');
+          var link = dashboardRead ? null : resp.headers.get('link');
           var retryAfter = resp.headers.get('retry-after');
+          if (retryAfter && containsDashboardCarrier(retryAfter, dashboardAuth)) { retryAfter = null; }
           if ((link && link.length <= 8192) || (retryAfter && retryAfter.length <= 128)) {
             result.headers = {};
             if (link && link.length <= 8192) { result.headers.link = link; }
@@ -433,7 +588,7 @@
         if (controller && controller.signal.aborted) {
           return { error: 'request-timeout', failureKind: 'timeout' };
         }
-        return { error: (err && err.message) ? err.message : String(err), failureKind: 'network' };
+        return { error: dashboardRead ? 'dashboard-request-failed' : ((err && err.message) ? err.message : String(err)), failureKind: 'network' };
       } finally {
         clearTimeout(timer);
       }
@@ -5869,6 +6024,9 @@
     // Keep redirected requests in an isolated world with the browser's fetch.
     var results;
     var fetchSpec = spec;
+    if (spec.dashboardRead) {
+      fetchSpec = Object.assign({}, spec, { dashboardPageUrl: tab.url });
+    }
     if (spec.hackernewsHtml || spec.reviewedDecoder) {
       fetchSpec = Object.assign({}, spec);
       delete fetchSpec.hackernewsHtml;

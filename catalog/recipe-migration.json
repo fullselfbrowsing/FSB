@@ -793,6 +793,51 @@
         "starbucks.get_rewards",
         "starbucks.get_store_menu"
       ]
+    },
+    {
+      "id": "stripe-dashboard-reads",
+      "enabled": true,
+      "operations": [
+        "stripe.get_account",
+        "stripe.get_balance",
+        "stripe.get_customer",
+        "stripe.get_event",
+        "stripe.get_invoice",
+        "stripe.get_payment_intent",
+        "stripe.get_price",
+        "stripe.get_product",
+        "stripe.get_subscription",
+        "stripe.list_balance_transactions",
+        "stripe.list_customers",
+        "stripe.list_events",
+        "stripe.list_invoices",
+        "stripe.list_payment_intents",
+        "stripe.list_prices",
+        "stripe.list_products",
+        "stripe.list_subscriptions",
+        "stripe.search_customers",
+        "stripe.search_invoices",
+        "stripe.search_payment_intents",
+        "stripe.search_subscriptions"
+      ]
+    },
+    {
+      "id": "cloudflare-dashboard-reads",
+      "enabled": true,
+      "operations": [
+        "cloudflare.get_ruleset",
+        "cloudflare.get_user",
+        "cloudflare.get_zone",
+        "cloudflare.get_zone_settings",
+        "cloudflare.list_dns_records",
+        "cloudflare.list_email_routing_rules",
+        "cloudflare.list_page_rules",
+        "cloudflare.list_rulesets",
+        "cloudflare.list_ssl_certificates",
+        "cloudflare.list_waiting_rooms",
+        "cloudflare.list_worker_routes",
+        "cloudflare.list_zones"
+      ]
     }
   ]
 }

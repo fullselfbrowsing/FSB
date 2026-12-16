@@ -827,6 +827,57 @@ export function mongodbSessionCohortCases() {
   }));
 }
 
+export function commerceDashboardCohortCases() {
+  const stripe = require('../catalog/handlers/stripe.js');
+  const cloudflare = require('../catalog/handlers/cloudflare.js');
+  const stripeSuccess = "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error)";
+  const cfSuccess = "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string'";
+  const cfObjects = ['get_user', 'get_zone', 'get_ruleset'];
+  const cfLists = ['get_zone_settings', 'list_dns_records', 'list_email_routing_rules', 'list_page_rules', 'list_rulesets',
+    'list_ssl_certificates', 'list_waiting_rooms', 'list_worker_routes', 'list_zones'];
+  const stripeActions = [
+    'get_account', 'get_balance', 'get_customer', 'get_event', 'get_invoice', 'get_payment_intent', 'get_price',
+    'get_product', 'get_subscription', 'list_balance_transactions', 'list_customers', 'list_events', 'list_invoices',
+    'list_payment_intents', 'list_prices', 'list_products', 'list_subscriptions', 'search_customers', 'search_invoices',
+    'search_payment_intents', 'search_subscriptions'
+  ];
+  const stripeCases = stripeActions.map(action => {
+    const slug = 'stripe.' + action;
+    const handler = stripe[slug];
+    const list = /^(?:list|search)_/.test(action);
+    const cursor = action.startsWith('list_');
+    const emptyAsMissing = Object.entries(handler.params.properties).filter(([name, property]) =>
+      property.type === 'string' && !property.enum && !(handler.params.required || []).includes(name)).map(([name]) => name);
+    const responseShape = stripeSuccess + (list ? " && type(data) == 'array'"
+      : action === 'get_balance' ? '' : " && type(id) == 'string'");
+    const payloads = list
+      ? [{ object: 'list', data: [{ id: 'resource_P1' }], has_more: true }, { object: 'list', data: [], has_more: false }]
+      : [action === 'get_balance' ? { object: 'balance', available: [], pending: [] } : { id: 'resource_A' }];
+    return {
+      slug, handler, payloads,
+      invalidPayload: { ...payloads[0], error: { message: 'Fixture bad request' } },
+      options: {
+        dashboardRead: 'stripe', responseShape,
+        ...(emptyAsMissing.length ? { emptyAsMissing } : {}),
+        ...(cursor ? { pagination: { param: 'starting_after', next: 'has_more == `true` && data[-1].id || `null`' } } : {})
+      }
+    };
+  });
+  const cfCases = [...cfObjects, ...cfLists].map(action => {
+    const slug = 'cloudflare.' + action;
+    const list = cfLists.includes(action);
+    const payloads = list
+      ? [{ success: true, result: [{ id: 'resource_A' }], result_info: { page: 1, per_page: 20 } }, { success: true, result: [] }]
+      : [{ success: true, result: { id: 'resource_A' } }];
+    return {
+      slug, handler: cloudflare[slug], payloads,
+      invalidPayload: { ...payloads[0], success: false, errors: [{ code: 10000, message: 'Fixture rejected' }] },
+      options: { dashboardRead: 'cloudflare', responseShape: cfSuccess + " && type(result) == '" + (list ? 'array' : 'object') + "'" }
+    };
+  });
+  return [...stripeCases, ...cfCases];
+}
+
 export function posthogSessionCohortCases() {
   const handlers = require('../catalog/handlers/posthog.js');
   const reads = {
@@ -964,7 +1015,8 @@ function writeOrCheck(slug, recipe, write) {
 async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
   const requests = [
-    ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(), ...consumerReadCohortCases()
+    ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
+    ...consumerReadCohortCases(), ...commerceDashboardCohortCases()
   ];
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases()];
   const atlasProfile = 'mongodb.get_current_user';

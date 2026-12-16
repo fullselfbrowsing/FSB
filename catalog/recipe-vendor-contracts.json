@@ -257,6 +257,20 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/starbucks.js",
       "note": "Bounded reads of the selected first-party account, cart, or rewards document reuse the shipped bootstrap parser and reviewed response fields. Vendor context for Rewards is https://www.starbucks.com/rewards."
+    },
+    "stripe-dashboard-read": {
+      "kind": "openapi",
+      "url": "https://raw.githubusercontent.com/stripe/openapi/1729cb1360263b054abb3c5146548630a86fb68c/openapi/spec3.json",
+      "sha256": "c55f77e7fe6a49149b4318c58191d22eed77f7c62650bd8a8db174dfe6b8ed1f",
+      "reviewedSnapshot": "Version 2025-06-30.basil, checked 2026-12-16 against pinned revision 1729cb136026",
+      "note": "API paths and fields match the 2025-06-30.basil reference. The existing browser session is scoped to the selected Stripe Dashboard account and mode."
+    },
+    "cloudflare-dashboard-read": {
+      "kind": "openapi",
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/135328df767e370722a4e3d2d1440b3b77368797/openapi.json",
+      "sha256": "24a8b1db5827a38ca74b39c671fc320dc9f73fa5d982f0b80b15b5459c6ef979",
+      "reviewedSnapshot": "Version 4.0.0, checked 2026-12-16 against pinned revision 135328df767e",
+      "note": "API v4 paths and fields match the public reference. The existing authenticated Dashboard proxy uses the same paths under /api/v4."
     }
   },
   "contracts": {
@@ -1441,6 +1455,149 @@
         "namespace": "clickhouse",
         "action": "query_metrics"
       }
+    },
+    "cloudflare.get_ruleset": {
+      "origin": "https://dash.cloudflare.com",
+      "method": "GET",
+      "endpoint": "/api/v4/zones/{{zone_id}}/rulesets/{{ruleset_id}}",
+      "source": "cloudflare-dashboard-read",
+      "specPaths": [
+        "/zones/{zone_id}/rulesets/{ruleset_id}"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "cloudflare"
+    },
+    "cloudflare.get_user": {
+      "origin": "https://dash.cloudflare.com",
+      "method": "GET",
+      "endpoint": "/api/v4/user",
+      "source": "cloudflare-dashboard-read",
+      "specPaths": [
+        "/user"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "cloudflare"
+    },
+    "cloudflare.get_zone": {
+      "origin": "https://dash.cloudflare.com",
+      "method": "GET",
+      "endpoint": "/api/v4/zones/{{zone_id}}",
+      "source": "cloudflare-dashboard-read",
+      "specPaths": [
+        "/zones/{zone_id}"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "cloudflare"
+    },
+    "cloudflare.get_zone_settings": {
+      "origin": "https://dash.cloudflare.com",
+      "method": "GET",
+      "endpoint": "/api/v4/zones/{{zone_id}}/settings",
+      "source": "cloudflare-dashboard-read",
+      "specPaths": [
+        "/zones/{zone_id}/settings"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "cloudflare",
+      "note": "Cloudflare documents the batch GET through March 31, 2027. Its per-setting replacement has a different request and response contract. https://developers.cloudflare.com/fundamentals/api/reference/deprecations/"
+    },
+    "cloudflare.list_dns_records": {
+      "origin": "https://dash.cloudflare.com",
+      "method": "GET",
+      "endpoint": "/api/v4/zones/{{zone_id}}/dns_records",
+      "source": "cloudflare-dashboard-read",
+      "specPaths": [
+        "/zones/{zone_id}/dns_records"
+      ],
+      "queryKeys": [
+        "name",
+        "page",
+        "per_page",
+        "type"
+      ],
+      "dashboardRead": "cloudflare"
+    },
+    "cloudflare.list_email_routing_rules": {
+      "origin": "https://dash.cloudflare.com",
+      "method": "GET",
+      "endpoint": "/api/v4/zones/{{zone_id}}/email/routing/rules",
+      "source": "cloudflare-dashboard-read",
+      "specPaths": [
+        "/zones/{zone_id}/email/routing/rules"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "cloudflare"
+    },
+    "cloudflare.list_page_rules": {
+      "origin": "https://dash.cloudflare.com",
+      "method": "GET",
+      "endpoint": "/api/v4/zones/{{zone_id}}/pagerules",
+      "source": "cloudflare-dashboard-read",
+      "specPaths": [
+        "/zones/{zone_id}/pagerules"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "cloudflare"
+    },
+    "cloudflare.list_rulesets": {
+      "origin": "https://dash.cloudflare.com",
+      "method": "GET",
+      "endpoint": "/api/v4/zones/{{zone_id}}/rulesets",
+      "source": "cloudflare-dashboard-read",
+      "specPaths": [
+        "/zones/{zone_id}/rulesets"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "cloudflare"
+    },
+    "cloudflare.list_ssl_certificates": {
+      "origin": "https://dash.cloudflare.com",
+      "method": "GET",
+      "endpoint": "/api/v4/zones/{{zone_id}}/ssl/certificate_packs",
+      "source": "cloudflare-dashboard-read",
+      "specPaths": [
+        "/zones/{zone_id}/ssl/certificate_packs"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "cloudflare"
+    },
+    "cloudflare.list_waiting_rooms": {
+      "origin": "https://dash.cloudflare.com",
+      "method": "GET",
+      "endpoint": "/api/v4/zones/{{zone_id}}/waiting_rooms",
+      "source": "cloudflare-dashboard-read",
+      "specPaths": [
+        "/zones/{zone_id}/waiting_rooms"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "cloudflare"
+    },
+    "cloudflare.list_worker_routes": {
+      "origin": "https://dash.cloudflare.com",
+      "method": "GET",
+      "endpoint": "/api/v4/zones/{{zone_id}}/workers/routes",
+      "source": "cloudflare-dashboard-read",
+      "specPaths": [
+        "/zones/{zone_id}/workers/routes"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "cloudflare"
+    },
+    "cloudflare.list_zones": {
+      "origin": "https://dash.cloudflare.com",
+      "method": "GET",
+      "endpoint": "/api/v4/zones",
+      "source": "cloudflare-dashboard-read",
+      "specPaths": [
+        "/zones"
+      ],
+      "queryKeys": [
+        "name",
+        "page",
+        "per_page",
+        "status"
+      ],
+      "dashboardRead": "cloudflare"
     },
     "cockroachdb.get_cluster": {
       "origin": "https://cockroachlabs.cloud",
@@ -5747,6 +5904,285 @@
         "namespace": "steam",
         "action": "get_current_user"
       }
+    },
+    "stripe.get_account": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/account",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/account"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "stripe"
+    },
+    "stripe.get_balance": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/balance",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/balance"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "stripe"
+    },
+    "stripe.get_customer": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/customers/{{customer_id}}",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/customers/{customer}"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "stripe"
+    },
+    "stripe.get_event": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/events/{{event_id}}",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/events/{id}"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "stripe"
+    },
+    "stripe.get_invoice": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/invoices/{{invoice_id}}",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/invoices/{invoice}"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "stripe"
+    },
+    "stripe.get_payment_intent": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/payment_intents/{{payment_intent_id}}",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/payment_intents/{intent}"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "stripe"
+    },
+    "stripe.get_price": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/prices/{{price_id}}",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/prices/{price}"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "stripe"
+    },
+    "stripe.get_product": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/products/{{product_id}}",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/products/{id}"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "stripe"
+    },
+    "stripe.get_subscription": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/subscriptions/{{subscription_id}}",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/subscriptions/{subscription_exposed_id}"
+      ],
+      "queryKeys": [],
+      "dashboardRead": "stripe"
+    },
+    "stripe.list_balance_transactions": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/balance_transactions",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/balance_transactions"
+      ],
+      "queryKeys": [
+        "limit",
+        "starting_after",
+        "type"
+      ],
+      "dashboardRead": "stripe"
+    },
+    "stripe.list_customers": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/customers",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/customers"
+      ],
+      "queryKeys": [
+        "email",
+        "limit",
+        "starting_after"
+      ],
+      "dashboardRead": "stripe"
+    },
+    "stripe.list_events": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/events",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/events"
+      ],
+      "queryKeys": [
+        "limit",
+        "starting_after",
+        "type"
+      ],
+      "dashboardRead": "stripe"
+    },
+    "stripe.list_invoices": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/invoices",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/invoices"
+      ],
+      "queryKeys": [
+        "customer",
+        "limit",
+        "starting_after",
+        "status"
+      ],
+      "dashboardRead": "stripe"
+    },
+    "stripe.list_payment_intents": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/payment_intents",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/payment_intents"
+      ],
+      "queryKeys": [
+        "customer",
+        "limit",
+        "starting_after"
+      ],
+      "dashboardRead": "stripe"
+    },
+    "stripe.list_prices": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/prices",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/prices"
+      ],
+      "queryKeys": [
+        "active",
+        "limit",
+        "product",
+        "starting_after",
+        "type"
+      ],
+      "dashboardRead": "stripe"
+    },
+    "stripe.list_products": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/products",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/products"
+      ],
+      "queryKeys": [
+        "active",
+        "limit",
+        "starting_after"
+      ],
+      "dashboardRead": "stripe"
+    },
+    "stripe.list_subscriptions": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/subscriptions",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/subscriptions"
+      ],
+      "queryKeys": [
+        "customer",
+        "limit",
+        "starting_after",
+        "status"
+      ],
+      "dashboardRead": "stripe"
+    },
+    "stripe.search_customers": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/customers/search",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/customers/search"
+      ],
+      "queryKeys": [
+        "limit",
+        "query"
+      ],
+      "dashboardRead": "stripe"
+    },
+    "stripe.search_invoices": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/invoices/search",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/invoices/search"
+      ],
+      "queryKeys": [
+        "limit",
+        "query"
+      ],
+      "dashboardRead": "stripe"
+    },
+    "stripe.search_payment_intents": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/payment_intents/search",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/payment_intents/search"
+      ],
+      "queryKeys": [
+        "limit",
+        "query"
+      ],
+      "dashboardRead": "stripe"
+    },
+    "stripe.search_subscriptions": {
+      "origin": "https://dashboard.stripe.com",
+      "method": "GET",
+      "endpoint": "/v1/subscriptions/search",
+      "source": "stripe-dashboard-read",
+      "specPaths": [
+        "/v1/subscriptions/search"
+      ],
+      "queryKeys": [
+        "limit",
+        "query"
+      ],
+      "dashboardRead": "stripe"
     },
     "supabase.generate_types": {
       "origin": "https://supabase.com",

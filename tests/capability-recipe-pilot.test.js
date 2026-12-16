@@ -6,7 +6,7 @@ const wikipedia = require('../catalog/recipes/pilot/wikipedia.get_article_sectio
 const jira = require('../catalog/recipes/pilot/jira.search_issues.json');
 const wikipediaHandler = require('../extension/catalog/handlers/wikipedia.js')[wikipedia.id];
 const jiraHandler = require('../extension/catalog/handlers/jira.js')[jira.id];
-const { executeBoundSpec } = require('../extension/utils/capability-fetch.js');
+const { capabilityFetchInPage, executeBoundSpec } = require('../extension/utils/capability-fetch.js');
 const { interpretRecipe } = require('../extension/utils/capability-interpreter.js');
 const { classifyRecipeBroken } = require('../extension/utils/capability-rot-detector.js');
 const compiler = import('../scripts/capability-recipe-compile.mjs');
@@ -29,15 +29,27 @@ const posthogContextHtml = '<script>' + JSON.stringify({
   current_project: { organization_id: posthogOrganization },
   other_account_metadata: 'internal fixture data'
 }) + '</script>';
+const dashboardFixtures = {
+  stripe: {
+    path: '/acct_FixtureMerchant/test/payments',
+    document: { session_api_key: 'fixture-stripe-session', csrf_token: 'fixture-stripe-csrf',
+      merchant: { id: 'acct_FixtureMerchant' }, STRIPE_VERSION: '2025-06-30.basil' }
+  },
+  cloudflare: {
+    path: '/0123456789abcdef0123456789abcdef/example.test',
+    document: { bootstrap: { atok: 'fixture-cloudflare-atok' } }
+  }
+};
 
 async function replayPair(recipe, handler, args, payload, origin = recipe.origin, http = {}) {
   const tabId = 7;
-  const tabUrl = origin + (http.tabPath || '/current-tab');
+  const dashboard = dashboardFixtures[recipe.dashboardRead];
+  const tabUrl = origin + (http.tabPath || http.dashboardPath || dashboard?.path || '/current-tab');
   const accountLookup = recipe.sessionContext === 'posthog-account-organization';
   const requests = [];
   const worlds = [];
   const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location, document: globalThis.document };
-  globalThis.location = { origin };
+  globalThis.location = { origin, href: tabUrl };
   if (recipe.request.csrf === 'leetcode-cookie') globalThis.document = { cookie: 'csrftoken=fixture-csrf' };
   if (recipe.request.csrf === 'redfin-cookie') globalThis.document = { cookie: 'RF_AUTH=fixture-csrf' };
   if (recipe.request.csrf === 'retool-cookie') globalThis.document = { cookie: 'xsrfToken=fixture-csrf' };
@@ -49,8 +61,8 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       ? new Response(JSON.stringify({ organization: { id: posthogOrganization }, sensitive_field: 'unreturned' }), {
         headers: { 'Content-Type': 'application/json' }
       })
-      : recipe.sessionContext && url === tabUrl
-      ? new Response(http.bootstrapBody ?? posthogContextHtml, {
+      : (recipe.sessionContext || dashboard) && url === tabUrl
+      ? new Response(http.bootstrapBody ?? (dashboard ? '<script>' + JSON.stringify(dashboard.document) + '</script>' : posthogContextHtml), {
         status: http.bootstrapStatus, headers: { 'Content-Type': 'text/html', ...http.bootstrapHeaders }
       })
       : new Response(http.body ?? JSON.stringify(payload), {
@@ -78,7 +90,13 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       ? await http.invoke(recipe.id, args, { origin, tabId, url: tabUrl })
       : await executeBoundSpec(bound.spec, tabId);
 
-    if (accountLookup) {
+    if (dashboard) {
+      assert.deepEqual(worlds, ['MAIN', 'MAIN', 'ISOLATED']);
+      assert.equal(requests.length, 4, recipe.id);
+      assert.deepEqual(requests[2], { ...requests[0], mode: 'same-origin' });
+      requests.splice(2, 1);
+      requests.shift();
+    } else if (accountLookup) {
       assert.equal(bound.sessionLookup, recipe.sessionContext);
       assert.equal(bound.spec, undefined);
       assert.equal(requests.length, 3);
@@ -453,6 +471,119 @@ test('the packaged Medium read sends one named query through the capability rout
   } finally {
     if (previous === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Stripe and Cloudflare dashboard recipes retain read parity through the packaged router', async () => {
+  const { compileReadCandidate, sampleReadArguments } = await compiler;
+  const { commerceDashboardCohortCases } = await cohortGuide;
+  const cases = commerceDashboardCohortCases();
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    for (const { slug, handler, options, payloads, invalidPayload } of cases) {
+      const entry = catalog.resolve(slug, handler.origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.ok(entry.legacyHandler, slug);
+      assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe, slug);
+      for (const args of sampleReadArguments(handler.params, options)) {
+        for (const data of payloads) {
+          const { migrated, request } = await replayPair(entry.recipe, handler, args, data, handler.origin, { invoke });
+          assert.equal(migrated.tier, 'T1b');
+          assert.equal(migrated.text, undefined);
+          assert.equal(request.headers['stripe-livemode'], options.dashboardRead === 'stripe' ? 'false' : undefined);
+          assert.doesNotMatch(JSON.stringify(migrated), /fixture-(?:stripe-session|stripe-csrf|cloudflare-atok)/);
+        }
+      }
+      const args = sampleReadArguments(handler.params, options)[0];
+      const invalid = await replayPair(entry.recipe, handler, args, invalidPayload);
+      assert.equal(invalid.migrated.responseShapeMismatch, true, slug);
+      assert.equal(invalid.migrated.data, undefined, slug);
+    }
+    const stripeOrigin = 'https://dashboard.stripe.com';
+    const stripe = catalog.resolve('stripe.list_customers', stripeOrigin);
+    const first = await replayPair(stripe.recipe, stripe.legacyHandler.handler, { limit: 1 },
+      { object: 'list', has_more: true, data: [{ id: 'cus_fixture_Page1' }] }, stripeOrigin, { invoke });
+    const second = await replayPair(stripe.recipe, stripe.legacyHandler.handler,
+      { limit: 1, starting_after: first.migrated.nextCursor },
+      { object: 'list', has_more: false, data: [{ id: 'cus_fixture_Page2' }] }, stripeOrigin, {
+        invoke, dashboardPath: '/acct_FixtureMerchant/payments'
+      });
+    assert.equal(new URL(second.request.url).searchParams.get('starting_after'), 'cus_fixture_Page1');
+    assert.equal(second.request.headers['stripe-livemode'], 'true');
+    assert.equal(second.migrated.nextCursor, null);
+    const cloudflareOrigin = 'https://dash.cloudflare.com';
+    const cloudflare = catalog.resolve('cloudflare.list_zones', cloudflareOrigin);
+    const next = await replayPair(cloudflare.recipe, cloudflare.legacyHandler.handler, { page: 2, per_page: 10 },
+      { success: true, result: [{ id: 'zone_fixture_2' }], result_info: { page: 2, per_page: 10 } }, cloudflareOrigin, { invoke });
+    assert.equal(new URL(next.request.url).search, '?page=2&per_page=10');
+    assert.equal(next.migrated.data.result_info.page, 2);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('dashboard bootstrap fails closed on unsafe destinations, account changes, and missing context', async () => {
+  await compiler;
+  const stripe = require('../catalog/recipes/cohorts/stripe.list_customers.json');
+  const cloudflare = require('../catalog/recipes/cohorts/cloudflare.list_dns_records.json');
+  const original = { location: globalThis.location, fetch: globalThis.fetch };
+  const cases = [
+    { recipe: stripe, url: 'https://api.stripe.com/v1/customers', calls: 0, failure: 'origin' },
+    { recipe: stripe, url: stripe.origin + '/v1/refunds', calls: 0, failure: 'origin' },
+    { recipe: stripe, url: stripe.origin + '/v1/customers?account=acct_FixtureOther', calls: 0, failure: 'origin' },
+    { recipe: stripe, method: 'POST', calls: 0, failure: 'origin' },
+    { recipe: cloudflare, args: { zone_id: 'bad%2Fsegment' }, calls: 0, failure: 'origin' },
+    { recipe: stripe, document: { ...dashboardFixtures.stripe.document, merchant: { id: 'acct_FixtureOther' } }, calls: 1, failure: 'auth' },
+    { recipe: stripe, moved: true, calls: 1, failure: 'origin' },
+    { recipe: stripe, reflect: true, calls: 2, failure: 'network' },
+    { recipe: cloudflare, status: 401, calls: 1, code: 'RECIPE_LOGGED_OUT' },
+    { recipe: stripe, status: 429, calls: 1, code: 'RECIPE_RATE_LIMITED' },
+    { recipe: cloudflare, document: { bootstrap: {} }, calls: 1, failure: 'auth' }
+  ];
+  try {
+    for (const row of cases) {
+      const recipe = row.recipe;
+      const dashboard = dashboardFixtures[recipe.dashboardRead];
+      const page = recipe.origin + dashboard.path;
+      globalThis.location = { href: page, origin: recipe.origin };
+      const args = row.args || (recipe.dashboardRead === 'cloudflare' ? { zone_id: '1'.repeat(32) } : {});
+      const { success, spec } = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: recipe.origin });
+      assert.equal(success, true);
+      let calls = 0;
+      globalThis.fetch = async (url, init) => {
+        calls++;
+        assert.equal(init.method, 'GET');
+        assert.equal(init.redirect, 'manual');
+        assert.equal(init.mode, 'same-origin');
+        if (calls === 1) {
+          assert.equal(url, page);
+          assert.equal(init.headers.Authorization, undefined);
+          assert.equal(init.headers['x-atok'], undefined);
+          if (row.moved) globalThis.location.href = page.replace('/test/', '/');
+        }
+        const text = calls === 1 ? '<script>' + JSON.stringify(row.document || dashboard.document) + '</script>'
+          : JSON.stringify({ data: [], value: 'fixture-stripe-session' });
+        const response = new Response(text, { status: row.status || 200 });
+        Object.defineProperty(response, 'url', { value: url });
+        return response;
+      };
+      const outcome = await capabilityFetchInPage({ ...spec, dashboardPageUrl: page,
+        url: row.url || spec.url, method: row.method || spec.method });
+      assert.equal(calls, row.calls);
+      assert.equal(outcome.failureKind, row.failure);
+      if (row.code) assert.equal(classifyRecipeBroken({ ...outcome, success: false }, recipe).code, row.code);
+      assert.doesNotMatch(JSON.stringify(outcome), /fixture-(?:stripe-session|stripe-csrf|cloudflare-atok)/);
+    }
+  } finally {
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
   }
 });
 

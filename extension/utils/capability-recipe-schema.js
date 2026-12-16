@@ -199,6 +199,7 @@
       },
       method: { enum: ['GET', 'POST'] },
       authStrategy: { enum: ['none', 'same-origin-cookie'] },
+      dashboardRead: { enum: ['stripe', 'cloudflare'] },
       sessionContext: { enum: [
         'posthog-project', 'posthog-organization', 'posthog-account-organization', 'mongodb-project', 'mongodb-organization'
       ] },
@@ -294,10 +295,18 @@
         then: { properties: { request: { not: { anyOf: [{ required: ['body'] }, { required: ['graphql'] }] } } } }
       },
       {
+        if: { required: ['dashboardRead'] },
+        then: {
+          required: ['request', 'responseShape'],
+          properties: { method: { const: 'GET' }, authStrategy: { const: 'same-origin-cookie' } },
+          not: { anyOf: ['pageRead', 'sessionContext', 'responseDecoder', 'tenantFamily'].map(function (key) { return { required: [key] }; }) }
+        }
+      },
+      {
         if: { required: ['pageRead'] },
         then: {
           properties: { method: { const: 'GET' }, endpoint: { const: '/' }, authStrategy: { const: 'none' } },
-          not: { anyOf: ['request', 'tenantFamily', 'sessionContext', 'emptyAsMissing', 'pagination', 'extract', 'responseShape', 'expectedShape', 'maxBytes', 'timeoutMs']
+          not: { anyOf: ['request', 'tenantFamily', 'sessionContext', 'dashboardRead', 'emptyAsMissing', 'pagination', 'extract', 'responseShape', 'expectedShape', 'maxBytes', 'timeoutMs']
             .map(function (key) { return { required: [key] }; }) }
         }
       }

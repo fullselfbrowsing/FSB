@@ -62,6 +62,12 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         || recipe.request?.header?.Accept !== decoderAccept))) {
       failures.push(slug + ': read differs from the reviewed decoder');
     }
+    if (recipe.dashboardRead !== contract.dashboardRead || (recipe.dashboardRead
+      && (!pinnedSpec || !slug.startsWith(recipe.dashboardRead + '.') || recipe.method !== 'GET'
+        || recipe.authStrategy !== 'same-origin-cookie' || !recipe.responseShape
+        || !isDeepStrictEqual(recipe.request?.header, { Accept: 'application/json' })))) {
+      failures.push(slug + ': dashboard read differs from the reviewed transport');
+    }
     const atlasContext = /^mongodb-(?:project|organization)$/.test(recipe.sessionContext)
       && slug.startsWith('mongodb.') && recipe.origin === 'https://cloud.mongodb.com'
       && reviewedException && recipe.endpoint.split('/').includes('{{context_id}}');

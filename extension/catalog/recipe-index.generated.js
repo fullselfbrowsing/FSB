@@ -3066,6 +3066,429 @@
     },
     {
       "schemaVersion": 3,
+      "id": "cloudflare.get_ruleset",
+      "origin": "https://dash.cloudflare.com",
+      "endpoint": "/api/v4/zones/{{zone_id}}/rulesets/{{ruleset_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "string",
+            "description": "Zone ID (32-char hex string)"
+          },
+          "ruleset_id": {
+            "type": "string",
+            "description": "Ruleset ID"
+          }
+        },
+        "required": [
+          "zone_id",
+          "ruleset_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "cloudflare",
+      "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cloudflare.get_user",
+      "origin": "https://dash.cloudflare.com",
+      "endpoint": "/api/v4/user",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "cloudflare",
+      "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cloudflare.get_zone_settings",
+      "origin": "https://dash.cloudflare.com",
+      "endpoint": "/api/v4/zones/{{zone_id}}/settings",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "string",
+            "description": "Zone ID (32-char hex string)"
+          }
+        },
+        "required": [
+          "zone_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "cloudflare",
+      "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cloudflare.get_zone",
+      "origin": "https://dash.cloudflare.com",
+      "endpoint": "/api/v4/zones/{{zone_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "string",
+            "description": "Zone ID (32-char hex string)"
+          }
+        },
+        "required": [
+          "zone_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "cloudflare",
+      "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cloudflare.list_dns_records",
+      "origin": "https://dash.cloudflare.com",
+      "endpoint": "/api/v4/zones/{{zone_id}}/dns_records",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "string",
+            "description": "Zone ID (32-char hex string)"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "A",
+              "AAAA",
+              "CNAME",
+              "MX",
+              "TXT",
+              "NS",
+              "SRV",
+              "CAA",
+              "PTR",
+              "SOA"
+            ],
+            "description": "Filter by record type"
+          },
+          "name": {
+            "type": "string",
+            "description": "Filter by record name (e.g., \"www.example.com\")"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)",
+            "default": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 100,
+            "description": "Results per page (default 50, max 100)",
+            "default": 50
+          }
+        },
+        "required": [
+          "zone_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "type": "{{type?}}",
+          "name": "{{name?}}",
+          "page": "{{page}}",
+          "per_page": "{{per_page}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "cloudflare",
+      "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cloudflare.list_email_routing_rules",
+      "origin": "https://dash.cloudflare.com",
+      "endpoint": "/api/v4/zones/{{zone_id}}/email/routing/rules",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "string",
+            "description": "Zone ID (32-char hex string)"
+          }
+        },
+        "required": [
+          "zone_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "cloudflare",
+      "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cloudflare.list_page_rules",
+      "origin": "https://dash.cloudflare.com",
+      "endpoint": "/api/v4/zones/{{zone_id}}/pagerules",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "string",
+            "description": "Zone ID (32-char hex string)"
+          }
+        },
+        "required": [
+          "zone_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "cloudflare",
+      "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cloudflare.list_rulesets",
+      "origin": "https://dash.cloudflare.com",
+      "endpoint": "/api/v4/zones/{{zone_id}}/rulesets",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "string",
+            "description": "Zone ID (32-char hex string)"
+          }
+        },
+        "required": [
+          "zone_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "cloudflare",
+      "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cloudflare.list_ssl_certificates",
+      "origin": "https://dash.cloudflare.com",
+      "endpoint": "/api/v4/zones/{{zone_id}}/ssl/certificate_packs",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "string",
+            "description": "Zone ID (32-char hex string)"
+          }
+        },
+        "required": [
+          "zone_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "cloudflare",
+      "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cloudflare.list_waiting_rooms",
+      "origin": "https://dash.cloudflare.com",
+      "endpoint": "/api/v4/zones/{{zone_id}}/waiting_rooms",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "string",
+            "description": "Zone ID (32-char hex string)"
+          }
+        },
+        "required": [
+          "zone_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "cloudflare",
+      "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cloudflare.list_worker_routes",
+      "origin": "https://dash.cloudflare.com",
+      "endpoint": "/api/v4/zones/{{zone_id}}/workers/routes",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "string",
+            "description": "Zone ID (32-char hex string)"
+          }
+        },
+        "required": [
+          "zone_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "cloudflare",
+      "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cloudflare.list_zones",
+      "origin": "https://dash.cloudflare.com",
+      "endpoint": "/api/v4/zones",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Filter by domain name (supports partial match)"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "pending",
+              "initializing",
+              "moved"
+            ],
+            "description": "Filter by zone status"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)",
+            "default": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 50,
+            "description": "Results per page (default 20, max 50)",
+            "default": 20
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "name": "{{name?}}",
+          "status": "{{status?}}",
+          "page": "{{page}}",
+          "per_page": "{{per_page}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "cloudflare",
+      "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
       "id": "cockroachdb.get_cluster_usage",
       "origin": "https://cockroachlabs.cloud",
       "endpoint": "/",
@@ -14099,6 +14522,814 @@
         "namespace": "steam",
         "action": "get_current_user"
       }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.get_account",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/account",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(id) == 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.get_balance",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/balance",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error)"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.get_customer",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/customers/{{customer_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "customer_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(id) == 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.get_event",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/events/{{event_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "event_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(id) == 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.get_invoice",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/invoices/{{invoice_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "invoice_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(id) == 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.get_payment_intent",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/payment_intents/{{payment_intent_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "payment_intent_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "payment_intent_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(id) == 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.get_price",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/prices/{{price_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "price_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "price_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(id) == 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.get_product",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/products/{{product_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "product_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(id) == 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.get_subscription",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/subscriptions/{{subscription_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subscription_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(id) == 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.list_balance_transactions",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/balance_transactions",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "starting_after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "starting_after": "{{starting_after?}}",
+          "type": "{{type?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "emptyAsMissing": [
+        "starting_after",
+        "type"
+      ],
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'",
+      "pagination": {
+        "param": "starting_after",
+        "next": "has_more == `true` && data[-1].id || `null`"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.list_customers",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/customers",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "starting_after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "starting_after": "{{starting_after?}}",
+          "email": "{{email?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "emptyAsMissing": [
+        "starting_after",
+        "email"
+      ],
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'",
+      "pagination": {
+        "param": "starting_after",
+        "next": "has_more == `true` && data[-1].id || `null`"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.list_events",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/events",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "starting_after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "starting_after": "{{starting_after?}}",
+          "type": "{{type?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "emptyAsMissing": [
+        "starting_after",
+        "type"
+      ],
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'",
+      "pagination": {
+        "param": "starting_after",
+        "next": "has_more == `true` && data[-1].id || `null`"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.list_invoices",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/invoices",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "starting_after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "customer": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "starting_after": "{{starting_after?}}",
+          "customer": "{{customer?}}",
+          "status": "{{status?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "emptyAsMissing": [
+        "starting_after",
+        "customer",
+        "status"
+      ],
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'",
+      "pagination": {
+        "param": "starting_after",
+        "next": "has_more == `true` && data[-1].id || `null`"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.list_payment_intents",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/payment_intents",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "starting_after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "customer": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "starting_after": "{{starting_after?}}",
+          "customer": "{{customer?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "emptyAsMissing": [
+        "starting_after",
+        "customer"
+      ],
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'",
+      "pagination": {
+        "param": "starting_after",
+        "next": "has_more == `true` && data[-1].id || `null`"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.list_prices",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/prices",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "starting_after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "product": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "starting_after": "{{starting_after?}}",
+          "product": "{{product?}}",
+          "active": "{{active?}}",
+          "type": "{{type?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "emptyAsMissing": [
+        "starting_after",
+        "product",
+        "type"
+      ],
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'",
+      "pagination": {
+        "param": "starting_after",
+        "next": "has_more == `true` && data[-1].id || `null`"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.list_products",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/products",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "starting_after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "starting_after": "{{starting_after?}}",
+          "active": "{{active?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "emptyAsMissing": [
+        "starting_after"
+      ],
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'",
+      "pagination": {
+        "param": "starting_after",
+        "next": "has_more == `true` && data[-1].id || `null`"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.list_subscriptions",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/subscriptions",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "starting_after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "customer": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "starting_after": "{{starting_after?}}",
+          "customer": "{{customer?}}",
+          "status": "{{status?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "emptyAsMissing": [
+        "starting_after",
+        "customer",
+        "status"
+      ],
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'",
+      "pagination": {
+        "param": "starting_after",
+        "next": "has_more == `true` && data[-1].id || `null`"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.search_customers",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/customers/search",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "query": "{{query}}",
+          "limit": "{{limit?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.search_invoices",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/invoices/search",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "query": "{{query}}",
+          "limit": "{{limit?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.search_payment_intents",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/payment_intents/search",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "query": "{{query}}",
+          "limit": "{{limit?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stripe.search_subscriptions",
+      "origin": "https://dashboard.stripe.com",
+      "endpoint": "/v1/subscriptions/search",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "query": "{{query}}",
+          "limit": "{{limit?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "dashboardRead": "stripe",
+      "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'"
     },
     {
       "schemaVersion": 3,
@@ -122888,6 +124119,51 @@
           "starbucks.get_product",
           "starbucks.get_rewards",
           "starbucks.get_store_menu"
+        ]
+      },
+      {
+        "id": "stripe-dashboard-reads",
+        "enabled": true,
+        "operations": [
+          "stripe.get_account",
+          "stripe.get_balance",
+          "stripe.get_customer",
+          "stripe.get_event",
+          "stripe.get_invoice",
+          "stripe.get_payment_intent",
+          "stripe.get_price",
+          "stripe.get_product",
+          "stripe.get_subscription",
+          "stripe.list_balance_transactions",
+          "stripe.list_customers",
+          "stripe.list_events",
+          "stripe.list_invoices",
+          "stripe.list_payment_intents",
+          "stripe.list_prices",
+          "stripe.list_products",
+          "stripe.list_subscriptions",
+          "stripe.search_customers",
+          "stripe.search_invoices",
+          "stripe.search_payment_intents",
+          "stripe.search_subscriptions"
+        ]
+      },
+      {
+        "id": "cloudflare-dashboard-reads",
+        "enabled": true,
+        "operations": [
+          "cloudflare.get_ruleset",
+          "cloudflare.get_user",
+          "cloudflare.get_zone",
+          "cloudflare.get_zone_settings",
+          "cloudflare.list_dns_records",
+          "cloudflare.list_email_routing_rules",
+          "cloudflare.list_page_rules",
+          "cloudflare.list_rulesets",
+          "cloudflare.list_ssl_certificates",
+          "cloudflare.list_waiting_rooms",
+          "cloudflare.list_worker_routes",
+          "cloudflare.list_zones"
         ]
       }
     ]

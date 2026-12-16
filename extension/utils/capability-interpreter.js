@@ -363,6 +363,19 @@
       var bindings = { properties: properties, args: args, optional: new Set() };
       var request = recipe.request || {};
       var targetOrigin = origin;
+      if (recipe.dashboardRead) {
+        var stripeDashboard = recipe.dashboardRead === 'stripe';
+        var dashboardOrigin = stripeDashboard ? 'https://dashboard.stripe.com' : 'https://dash.cloudflare.com';
+        var dashboardPrefix = stripeDashboard ? '/v1/' : '/api/v4/';
+        if (recipe.origin !== dashboardOrigin || opts.tabOrigin !== dashboardOrigin || recipe.tenantFamily
+            || !recipe.id.startsWith(recipe.dashboardRead + '.') || !recipe.endpoint.startsWith(dashboardPrefix)
+            || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie' || !recipe.responseShape
+            || recipe.sessionContext || recipe.pageRead || recipe.responseDecoder
+            || Object.keys(request).some(function (key) { return key !== 'header' && key !== 'query'; })
+            || Object.keys(request.header || {}).length !== 1 || request.header.Accept !== 'application/json') {
+          throw new Error('invalid-dashboard-read');
+        }
+      }
       var contextId = opts.sessionContextId;
       if (recipe.sessionContext && recipe.sessionContext.startsWith('posthog-')) {
         var posthog = global.FsbHandlerPosthog;
@@ -566,6 +579,7 @@
         expectedShape: recipe.expectedShape || null
       };
       if (recipe.responseShape !== undefined) { spec.responseShape = recipe.responseShape; }
+      if (recipe.dashboardRead) { spec.dashboardRead = recipe.dashboardRead; }
       if (recipe.responseDecoder === 'mongodb-current-user') { spec.mongodbProfile = true; }
       if (recipe.responseDecoder === 'hackernews-html') {
         spec.hackernewsHtml = { id: recipe.id, args: args };

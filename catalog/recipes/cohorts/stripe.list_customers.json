@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 3,
+  "id": "stripe.list_customers",
+  "origin": "https://dashboard.stripe.com",
+  "endpoint": "/v1/customers",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "starting_after": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2048
+      },
+      "email": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "limit": "{{limit?}}",
+      "starting_after": "{{starting_after?}}",
+      "email": "{{email?}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "dashboardRead": "stripe",
+  "emptyAsMissing": [
+    "starting_after",
+    "email"
+  ],
+  "responseShape": "type(@) == 'object' && contains(`[null,false,0,\"\"]`, error) && type(data) == 'array'",
+  "pagination": {
+    "param": "starting_after",
+    "next": "has_more == `true` && data[-1].id || `null`"
+  }
+}

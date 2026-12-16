@@ -45,6 +45,30 @@ const atlasContextFixture = '<script>var PARAMS = ' + JSON.stringify({
   currentOrganization: { id: atlasContextFixtures.get('mongodb-organization') },
   appUser: { id: 'fixture-user', firstName: 'Fixture', lastName: 'Atlas' }
 }) + ';</script>';
+const dashboardFixtures = new Map([
+  ['stripe', {
+    origin: 'https://dashboard.stripe.com',
+    page: '/acct_FixtureMerchant/test/payments',
+    accept: 'text/html,application/json',
+    document: {
+      session_api_key: 'fixture-stripe-session', csrf_token: 'fixture-stripe-csrf',
+      merchant: { id: 'acct_FixtureMerchant' }, STRIPE_VERSION: '2025-06-30.basil'
+    },
+    headers: {
+      Accept: 'application/json', Authorization: 'Bearer fixture-stripe-session',
+      'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest',
+      'Stripe-Account': 'acct_FixtureMerchant', 'Stripe-Livemode': 'false', 'Stripe-Version': '2025-06-30.basil',
+      'x-stripe-csrf-token': 'fixture-stripe-csrf'
+    }
+  }],
+  ['cloudflare', {
+    origin: 'https://dash.cloudflare.com',
+    page: '/0123456789abcdef0123456789abcdef/example.test',
+    accept: 'text/html',
+    document: { bootstrap: { atok: 'fixture-cloudflare-atok' } },
+    headers: { Accept: 'application/json', 'x-atok': 'fixture-cloudflare-atok' }
+  }]
+]);
 class UnsupportedRead extends Error {}
 
 runInThisContext(readFileSync(new URL('extension/lib/cfworker-json-schema.min.js', root), 'utf8'));
@@ -81,7 +105,7 @@ function sampleParam(name, property, variant, slot) {
   return reject('unsupported-parameter');
 }
 
-export function sampleReadArguments(params, { npmPackageName, circleciProjectSlug, redditPath, emptyAsMissing,
+export function sampleReadArguments(params, { npmPackageName, circleciProjectSlug, redditPath, emptyAsMissing, dashboardRead,
   sampleStringArrays, sampleBooleanCombinations, repeatQuery } = {}) {
   const names = Object.keys(params.properties);
   const sample = variant => Object.fromEntries(names.map((name, slot) => {
@@ -91,7 +115,13 @@ export function sampleReadArguments(params, { npmPackageName, circleciProjectSlu
       return [name, [sampleParam(name, property.items, variant, slot)]];
     }
     const index = variant === 2 && (property.type !== 'string' || property.enum) ? 0 : variant;
-    return [name, sampleParam(name, property, index, slot)];
+    let value = sampleParam(name, property, index, slot);
+    if (dashboardRead === 'cloudflare' && ['zone_id', 'ruleset_id'].includes(name)) {
+      value = (variant * 2 + slot + 1).toString(16).repeat(32);
+    } else if (dashboardRead === 'stripe' && name.endsWith('_id')) {
+      value = 'resource_' + variant + '_' + name;
+    }
+    return [name, value];
   }));
   const variants = [sample(0), sample(1)];
   const required = new Set(params.required || []);
@@ -110,14 +140,18 @@ export function sampleReadArguments(params, { npmPackageName, circleciProjectSlu
   return [...variants, requiredOnly, escaped, ...empty, ...mixedBooleans, ...repeated, ...prefixed];
 }
 
-async function probeRequest(handler, args, origin, sessionContext, contextUrl = origin + '/') {
+async function probeRequest(handler, args, origin, sessionContext, { contextUrl, dashboard } = {}) {
   const requests = [];
+  const pageUrl = contextUrl || origin + (dashboard?.page || '/');
   await handler.handle(args, {
     origin,
     tabId: 1,
-    url: contextUrl,
+    url: pageUrl,
     executeBoundSpec: async spec => {
       requests.push(spec);
+      if (dashboard && requests.length === 1) {
+        return { success: true, status: 200, text: '<script>' + JSON.stringify(dashboard.document) + '</script>' };
+      }
       if (atlasContextFixtures.has(sessionContext) && requests.length === 1) {
         return { success: true, status: 200, text: atlasContextFixture };
       }
@@ -135,6 +169,17 @@ async function probeRequest(handler, args, origin, sessionContext, contextUrl = 
       return { success: true, data: {} };
     }
   });
+  if (dashboard) {
+    const [bootstrap, api] = requests;
+    if (requests.length !== 2 || bootstrap?.url !== pageUrl || bootstrap.origin !== origin
+        || bootstrap.method !== 'GET' || bootstrap.authStrategy !== 'same-origin-cookie' || bootstrap.body != null
+        || bootstrap.followRedirects || bootstrap.csrfSource || bootstrap.authSource || bootstrap._authNeed
+        || !isDeepStrictEqual(bootstrap.headers, { Accept: dashboard.accept })
+        || !isDeepStrictEqual(api.headers, dashboard.headers)) {
+      reject('dashboard-request-parity');
+    }
+    return { ...api, headers: { Accept: 'application/json' } };
+  }
   if (sessionContext && sessionContext !== 'posthog-account-organization') {
     const [bootstrap, api] = requests;
     const accept = atlasContextFixtures.has(sessionContext) ? atlasContextAccept : 'text/html,application/json';
@@ -150,8 +195,8 @@ async function probeRequest(handler, args, origin, sessionContext, contextUrl = 
   return requests[0];
 }
 
-async function capture(handler, args, origin, { csrfSource, publicAppView, repeatQuery, sessionContext, documentUrl }) {
-  const spec = await probeRequest(handler, args, origin, sessionContext, documentUrl);
+async function capture(handler, args, origin, { csrfSource, publicAppView, repeatQuery, sessionContext, documentUrl, dashboard }) {
+  const spec = await probeRequest(handler, args, origin, sessionContext, { contextUrl: documentUrl, dashboard });
   if (!spec || spec.method !== 'GET' || spec.body != null || spec.followRedirects || !isDeepStrictEqual(spec.csrfSource, csrfSource)
       || spec.authSource || spec._authNeed || !['none', 'same-origin-cookie'].includes(spec.authStrategy)
       || spec.credentials && spec.credentials !== (spec.authStrategy === 'none' ? 'omit' : 'include')
@@ -210,9 +255,13 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (handler.sideEffectClass !== 'read') reject('operation-is-not-a-read');
     if (handler.executionAvailable === false) reject('handler-unavailable');
     const { origin = handler.origin, tenantFamily, expectedShape, responseShape, responseDecoder, extract = '@', pagination,
-      emptyAsMissing, npmPackageName, circleciProjectSlug, redditPath, omitEmptyQuery, csrf, publicAppView, repeatQuery, sessionContext } = options;
+      emptyAsMissing, npmPackageName, circleciProjectSlug, redditPath, omitEmptyQuery, csrf, publicAppView, repeatQuery, sessionContext, dashboardRead } = options;
     const atlasContext = atlasContextFixtures.has(sessionContext);
     const sessionContextId = atlasContext ? atlasContextFixtures.get(sessionContext) : posthogContextFixtures.get(sessionContext);
+    const dashboard = dashboardFixtures.get(dashboardRead);
+    if (dashboardRead && (sessionContext || !dashboard || dashboard.origin !== origin || !slug.startsWith(dashboardRead + '.'))) {
+      reject('unsupported-dashboard-read');
+    }
     if (sessionContext && (handler.sessionContext !== sessionContext || !sessionContextId
         || (atlasContext ? origin !== atlasContextOrigin || !slug.startsWith('mongodb.')
           : origin !== 'https://us.posthog.com' || !slug.startsWith('posthog.')))) {
@@ -231,7 +280,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     const csrfSource = csrfSources[csrf];
     const documentUrl = responseDecoder === 'starbucks-html' && handler.responseContract?.kind === responseDecoder
       ? origin + handler.responseContract.endpoint : undefined;
-    const transport = { csrfSource, publicAppView, repeatQuery, sessionContext, documentUrl };
+    const transport = { csrfSource, publicAppView, repeatQuery, sessionContext, documentUrl, dashboard };
     const requests = await Promise.all(samples.map(input => capture(handler, input, origin, transport)));
     const [first, second, omitted] = requests;
 
@@ -311,6 +360,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       extract
     };
     if (tenantFamily) recipe.tenantFamily = tenantFamily;
+    if (dashboardRead) recipe.dashboardRead = dashboardRead;
     if (sessionContext) recipe.sessionContext = sessionContext;
     if (csrf) recipe.request.csrf = csrf;
     if (npmPackageName) recipe.request.npmPackageName = npmPackageName;

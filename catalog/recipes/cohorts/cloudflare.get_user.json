@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "cloudflare.get_user",
+  "origin": "https://dash.cloudflare.com",
+  "endpoint": "/api/v4/user",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "dashboardRead": "cloudflare",
+  "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'object'"
+}
