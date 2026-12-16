@@ -91,6 +91,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
   if (recipe.request.csrf === 'retool-cookie') globalThis.document = { cookie: 'xsrfToken=fixture-csrf' };
   if (recipe.responseDecoder === 'pinterest-resource') globalThis.document = { cookie: 'csrftoken=fixture-pinterest-csrf' };
   globalThis.fetch = async (url, init) => {
+    url = new URL(url).href;
     const { method, headers, credentials, body, redirect, mode } = init;
     const normalized = Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]));
     requests.push({ url, method, headers: normalized, credentials, body, redirect, mode });
@@ -2116,5 +2117,123 @@ test('Todoist storage transport stays on the selected browser origin and require
       if (value === undefined) delete globalThis[name];
       else globalThis[name] = value;
     }
+  }
+});
+
+test('Facebook Marketplace replays the pinned Relay listing document', async () => {
+  const recipe = require('../catalog/recipes/cohorts/facebook.search_marketplace.json');
+  const handler = require('../catalog/handlers/facebook.js')[recipe.id];
+  const { compileHtmlReadCandidate } = await compiler;
+  assert.deepEqual((await compileHtmlReadCandidate(recipe.id, handler)).recipe, recipe);
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const originalIndex = globalThis.FsbRecipeIndex;
+  const originalGate = globalThis.FsbConsentGate;
+  const originalChrome = globalThis.chrome;
+  const args = { query: "  O'Brien café & lamp  " };
+  const fixtureListing = {
+    id: 'fixture-lamp',
+    marketplace_listing_title: 'Desk lamp',
+    listing_price: { formatted_amount: '$20', amount: '20.00' },
+    location: { reverse_geocode: { city: 'Fixture', state: 'IL' } },
+    marketplace_listing_seller: { name: 'Fixture seller' },
+    primary_listing_photo: { image: { uri: 'https://image.example.test/lamp.jpg' } },
+    marketplace_listing_category_id: 'fixture-category'
+  };
+  const row = listing => ({ node: { listing } });
+  const edges = [
+    row(fixtureListing),
+    row({ ...fixtureListing, id: 'fixture-chair', marketplace_listing_title: 'Desk chair', is_sold: true }),
+    row(fixtureListing)
+  ];
+  const script = data => '<script type="application/json">' + JSON.stringify(data) + '</script>';
+  const preloader = (list, errors) => script({ require: [
+    ['ScheduledServerJS', null, null, [{ __bbox: { require: [
+      ['RelayPrefetchedStreamCache', 'next', null, ['MarketplaceSearchContentContainer', {
+        __bbox: { result: { ...(errors ? { errors } : {}), data: { marketplace_search: { feed_units: { edges: list } } } } }
+      }]]
+    ] } }]]
+  ], outside_projection: 'fixture-unreturned' });
+  const body = preloader(edges);
+  const headers = { 'Content-Type': 'text/html' };
+  const opts = { trustedProvenance: 'bundled', tabOrigin: recipe.origin };
+  const bound = interpretRecipe(recipe, args, opts);
+  assert.equal(bound.success, true);
+  assert.equal(interpretRecipe(recipe, { query: '  ' }, opts).reason, 'facebook-invalid-args');
+  assert.equal(interpretRecipe(recipe, {}, opts).success, false);
+  assert.equal(interpretRecipe(recipe, args, { ...opts, tabOrigin: 'https://example.test' }).success, false);
+  assert.equal(interpretRecipe(recipe, args, { ...opts, trustedProvenance: 'learned' }).success, false);
+  assert.equal(interpretRecipe({ ...recipe, endpoint: '/login' }, args, opts).success, false);
+
+  try {
+    const bundle = require('../extension/catalog/recipe-index.generated.js');
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(recipe.id, recipe.origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(entry.legacyHandler.handler, handler);
+    const { migrated, request } = await replayPair(entry.recipe, handler, args, null, recipe.origin, { invoke, body, headers });
+    assert.equal(request.credentials, 'include');
+    assert.equal(request.redirect, 'manual');
+    assert.deepEqual(request.headers, { accept: 'text/html' });
+    assert.equal(new URL(request.url).searchParams.get('query'), args.query.trim());
+    assert.equal(migrated.tier, 'T1b');
+    assert.deepEqual(migrated.data.listings.map(listing => listing.id), ['fixture-lamp', 'fixture-chair']);
+    assert.equal(migrated.data.listings[1].is_sold, true);
+    assert.equal(migrated.data.listings[0].location, 'Fixture, IL');
+    assert.doesNotMatch(JSON.stringify(migrated), /fixture-unreturned/);
+    assert.equal(migrated.text, undefined);
+
+    const empty = await replayPair(recipe, handler, args, null, recipe.origin, { body: preloader([]), headers });
+    assert.equal(empty.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    const forbidden = await replayPair(recipe, handler, args, null, recipe.origin, { body, headers, status: 403 });
+    assert.equal(forbidden.migrated.status, 403);
+    assert.equal(forbidden.migrated.data, undefined);
+
+    let executions = 0;
+    let document = body + script({ marker: 'Marketplace', listing: { ...fixtureListing, id: 'unrelated-listing' } });
+    let finalUrl = new URL(bound.spec.url).href;
+    const installedChrome = tabUrl => ({
+      tabs: { get: async id => ({ id, url: tabUrl }) },
+      scripting: { executeScript: async ({ args: [spec] }) => {
+        executions++;
+        assert.equal(spec.htmlDecode, undefined);
+        return [{ result: { text: document, status: 200, redirected: false, finalUrl, truncated: document.length > 256 * 1024 } }];
+      } }
+    });
+    globalThis.chrome = installedChrome(recipe.origin + '/marketplace/');
+    const mixed = await executeBoundSpec(bound.spec, 12);
+    assert.equal(mixed.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    assert.equal(mixed.data, undefined);
+    document = preloader(edges, [{ message: 'Fixture error' }]);
+    assert.equal((await executeBoundSpec(bound.spec, 12)).code, 'RECIPE_DOM_FALLBACK_PENDING');
+    document = body + '<html>' + ' '.repeat(256 * 1024) + '</html>';
+    const oversized = await executeBoundSpec(bound.spec, 12);
+    assert.equal(oversized.bodyLimitExceeded, true);
+    assert.equal(oversized.data, undefined);
+    document = body;
+    finalUrl = recipe.origin + '/login/';
+    const redirected = await executeBoundSpec(bound.spec, 12);
+    assert.equal(redirected.redirected, true);
+    assert.equal(redirected.data, undefined);
+    globalThis.chrome = installedChrome('https://example.test/');
+    assert.equal((await executeBoundSpec(bound.spec, 12)).code, 'RECIPE_ORIGIN_MISMATCH');
+    globalThis.FsbConsentGate = { evaluate: async () => ({ decision: 'deny' }) };
+    assert.equal((await invoke(recipe.id, args, { origin: recipe.origin, tabId: 12 })).code, 'RECIPE_CONSENT_REQUIRED');
+    assert.equal(executions, 4);
+    globalThis.FsbConsentGate = originalGate;
+
+    migration.cohorts.find(cohort => cohort.id === 'facebook-marketplace-reads').enabled = false;
+    const rolledBack = catalog.resolve(recipe.id, recipe.origin);
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.equal(rolledBack.handler, handler);
+  } finally {
+    if (originalIndex === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = originalIndex;
+    if (originalGate === undefined) delete globalThis.FsbConsentGate;
+    else globalThis.FsbConsentGate = originalGate;
+    if (originalChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = originalChrome;
   }
 });

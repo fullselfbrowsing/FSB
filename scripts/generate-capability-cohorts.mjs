@@ -1278,7 +1278,12 @@ async function main(write) {
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases()];
   const orchestra = starbucksOrchestraCohortCases();
   const atlasProfile = 'mongodb.get_current_user';
-  const htmlReads = [...htmlReadCohortCases(), { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] }];
+  const marketplace = 'facebook.search_marketplace';
+  const htmlReads = [
+    ...htmlReadCohortCases(),
+    { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] },
+    { slug: marketplace, handler: require('../catalog/handlers/facebook.js')[marketplace] }
+  ];
   const pinterestReads = pinterestReadCohortCases();
   const pageReads = pageReadCohortCases();
   const linearReads = linearReadCohortCases();

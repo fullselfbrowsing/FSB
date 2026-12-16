@@ -201,6 +201,11 @@
       "path": "catalog/handlers/claude.js",
       "note": "The shipped handler pins the browser session endpoint and the fields exposed from its response. Fixture replay covers the vendor envelope and resulting data shape."
     },
+    "facebook-marketplace": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/facebook.js",
+      "note": "The OpenTabs snapshot at 4b17021637d2cac12b8d84d21c40e765aa7b85e9 pins the same-origin HTML GET, MarketplaceSearchContentContainer preloader, and listing projection in vendor/opentabs-snapshot/plugins/facebook/src/tools/search-marketplace.ts and schemas.ts. The handler takes a search term and has no pagination argument."
+    },
     "figma-web": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/figma.js",
@@ -2845,6 +2850,17 @@
         "query",
         "tags_query"
       ]
+    },
+    "facebook.search_marketplace": {
+      "origin": "https://www.facebook.com",
+      "method": "GET",
+      "endpoint": "/marketplace/search/",
+      "source": "facebook-marketplace",
+      "queryKeys": [
+        "query"
+      ],
+      "authStrategy": "same-origin-cookie",
+      "responseDecoder": "facebook-marketplace-html"
     },
     "figma.get_file": {
       "origin": "https://www.figma.com",

@@ -5975,6 +5975,37 @@
     },
     {
       "schemaVersion": 3,
+      "id": "facebook.search_marketplace",
+      "origin": "https://www.facebook.com",
+      "endpoint": "/marketplace/search/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search keywords"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "query": "{{query}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "facebook-marketplace-html"
+    },
+    {
+      "schemaVersion": 3,
       "id": "figma.get_file_components",
       "origin": "https://www.figma.com",
       "endpoint": "/api/files/{{file_key}}/components",
@@ -128666,6 +128697,13 @@
           "snowflake.list_dashboards",
           "snowflake.list_folders",
           "snowflake.list_worksheets"
+        ]
+      },
+      {
+        "id": "facebook-marketplace-reads",
+        "enabled": true,
+        "operations": [
+          "facebook.search_marketplace"
         ]
       },
       {

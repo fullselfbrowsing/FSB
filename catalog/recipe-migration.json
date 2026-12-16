@@ -757,6 +757,13 @@
       ]
     },
     {
+      "id": "facebook-marketplace-reads",
+      "enabled": true,
+      "operations": [
+        "facebook.search_marketplace"
+      ]
+    },
+    {
       "id": "hackernews-reads",
       "enabled": true,
       "operations": [

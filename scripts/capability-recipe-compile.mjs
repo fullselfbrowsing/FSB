@@ -713,15 +713,17 @@ export async function compileLinearReadCandidate(slug, handler) {
 export function sampleHtmlReadArguments(params) {
   const samples = sampleReadArguments(params);
   if (params.properties.username) samples.push({ username: '  fixture &é  ' });
+  if (params.properties.query) samples.push({ query: '  fixture &é  ' });
   return samples;
 }
 
 export async function compileHtmlReadCandidate(slug, handler) {
   try {
     const atlasProfile = slug === 'mongodb.get_current_user' && handler.origin === atlasContextOrigin;
+    const facebookMarketplace = slug === 'facebook.search_marketplace' && handler.origin === 'https://www.facebook.com';
     const contract = atlasProfile ? { endpoint: '/', query: {} } : handler.htmlContract;
     if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false || !contract
-        || (!atlasProfile && !slug.startsWith('hackernews.'))) {
+        || (!atlasProfile && !facebookMarketplace && !slug.startsWith('hackernews.'))) {
       reject('unsupported-document-contract');
     }
     const origin = handler.origin;
@@ -729,14 +731,15 @@ export async function compileHtmlReadCandidate(slug, handler) {
       schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET', authStrategy: 'same-origin-cookie',
       params: structuredClone(handler.params),
       request: { query: { ...contract.query }, header: { Accept: atlasProfile ? atlasContextAccept : 'text/html' } },
-      responseDecoder: atlasProfile ? 'mongodb-current-user' : 'hackernews-html'
+      responseDecoder: atlasProfile ? 'mongodb-current-user' : facebookMarketplace ? 'facebook-marketplace-html' : 'hackernews-html'
     };
     for (const args of sampleHtmlReadArguments(recipe.params)) {
       const captured = await probeRequest(handler, args, origin);
       const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
       if (!bound.success || !captured || captured.url !== bound.spec.url || captured.origin !== origin
           || captured.method !== 'GET' || captured.authStrategy !== recipe.authStrategy
-          || captured.body != null || (atlasProfile ? captured.extract !== '@' : captured.extract != null) || captured.followRedirects
+          || captured.body != null || (atlasProfile || facebookMarketplace ? captured.extract !== '@' : captured.extract != null)
+          || captured.followRedirects
           || captured.csrfSource || captured._authNeed || captured.authSource
           || captured.query && Object.keys(captured.query).length
           || !isDeepStrictEqual(captured.headers, bound.spec.headers)) {

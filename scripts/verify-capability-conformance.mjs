@@ -61,7 +61,7 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const decoderAccept = atlasProfile ? 'text/html,application/xhtml+xml'
       : recipe.responseDecoder === 'lucid-role' && lucidRead && slug === 'lucid.get_document_role'
         ? 'text/html,application/json,text/plain,*/*'
-      : recipe.responseDecoder === 'hackernews-html' ? 'text/html'
+      : ['facebook-marketplace-html', 'hackernews-html'].includes(recipe.responseDecoder) ? 'text/html'
       : recipe.responseDecoder === 'starbucks-html' ? 'text/html,application/json' : 'application/json';
     const orchestraRead = reviewedException && recipe.responseDecoder === 'starbucks-orchestra'
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'

@@ -6306,9 +6306,9 @@
     if (spec.dashboardRead) {
       fetchSpec = Object.assign({}, spec, { dashboardPageUrl: tab.url });
     }
-    if (spec.hackernewsHtml || spec.reviewedDecoder || spec.pinterestDecoder || spec.linearDecode) {
+    if (spec.htmlDecode || spec.reviewedDecoder || spec.pinterestDecoder || spec.linearDecode) {
       fetchSpec = Object.assign({}, fetchSpec);
-      delete fetchSpec.hackernewsHtml;
+      delete fetchSpec.htmlDecode;
       delete fetchSpec.reviewedDecoder;
       delete fetchSpec.pinterestDecoder;
       delete fetchSpec.linearDecode;
@@ -6378,13 +6378,16 @@
       return linearContract.decode({ success: true, status: r.status, data: r.json }, linearDecode.args);
     }
 
-    if (spec.schemaVersion === 3 && spec.hackernewsHtml) {
-      if (r.redirected || r.status >= 400 || r.truncated) {
-        return { success: false, status: r.status, redirected: r.redirected, headers: r.headers,
+    if (spec.schemaVersion === 3 && spec.htmlDecode) {
+      var html = spec.htmlDecode;
+      var facebookMarketplace = html.kind === 'facebook-marketplace-html';
+      var unexpectedUrl = facebookMarketplace && r.status < 400 && r.finalUrl !== new URL(spec.url).href;
+      if (r.redirected || r.status >= 400 || r.truncated || unexpectedUrl) {
+        return { success: false, status: r.status, redirected: r.redirected || unexpectedUrl, headers: r.headers,
           bodyLimitExceeded: r.truncated === true };
       }
-      var html = spec.hackernewsHtml;
-      var handlers = global.FsbHandlerHackernews;
+      var handlers = facebookMarketplace ? global.FsbHandlerFacebook
+        : html.kind === 'hackernews-html' ? global.FsbHandlerHackernews : null;
       var handler = handlers && Object.prototype.hasOwnProperty.call(handlers, html.id) && handlers[html.id];
       if (!handler || !handler.htmlContract || spec.origin !== handler.origin || spec.method !== 'GET') {
         return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-response-decoder' });
