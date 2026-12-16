@@ -20,6 +20,7 @@ class AppAccessTest {
     @After
     fun reset() {
         AppAccess.use(null)
+        AuditLog.use(null)
     }
 
     @Test
@@ -278,6 +279,24 @@ class AppAccessTest {
         assertTrue(store.pending().isEmpty())
         AppAccess.noteRefusal("com.example.ask", "click", AppAccess.APP_ASK, "ordinary")
         assertEquals(listOf("com.example.ask"), store.pending().map { it.pkg })
+    }
+
+    @Test
+    fun everyRefusalWritesOneAuditRowWithItsConsentWord() {
+        val log = AuditLog(java.nio.file.Files.createTempDirectory("fsb-audit").toFile(), { it.run() }) { now }
+        store.setMode("com.example.off", AppAccess.Mode.Off)
+        store.setMode("com.example.ask", AppAccess.Mode.Ask)
+        AppAccess.use(store)
+        AuditLog.use(log)
+        AppAccess.noteRefusal("com.google.android.gm", "click", AppAccess.NO_GO, "ordinary")
+        AppAccess.noteRefusal("com.example.off", "open_tab", AppAccess.APP_OFF, "ordinary")
+        AppAccess.noteRefusal("com.example.ask", "get_page_snapshot", AppAccess.APP_ASK, "read")
+        val rows = log.entries()
+        assertEquals(listOf("com.google.android.gm", "com.example.off", "com.example.ask"), rows.map { it.pkg })
+        assertEquals(listOf("blocked", "off", "ask"), rows.map { it.consent })
+        assertEquals(listOf(AppAccess.NO_GO, AppAccess.APP_OFF, AppAccess.APP_ASK), rows.map { it.outcome })
+        assertEquals(listOf("click", "open_tab", "get_page_snapshot"), rows.map { it.tool })
+        assertEquals(listOf("ordinary", "ordinary", "read"), rows.map { it.effect })
     }
 
     @Test

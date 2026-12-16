@@ -63,6 +63,7 @@ import com.fullselfbrowsing.phone.record.StillWorker
 import com.fullselfbrowsing.phone.safety.AdvancedProtectionProbe
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AdvancedProtectionQueryFailed
+import com.fullselfbrowsing.phone.safety.AuditLog
 import com.fullselfbrowsing.phone.safety.ConfirmationGate
 import com.fullselfbrowsing.phone.safety.DataMark
 import com.fullselfbrowsing.phone.safety.Effect
@@ -168,7 +169,12 @@ class PhoneAccessibilityService : AccessibilityService() {
             showGate = ::showGate,
         )
     }
-    private data class PendingAction(val raw: String, val generation: Long, val targetPackage: String?)
+    private data class PendingAction(
+        val raw: String,
+        val generation: Long,
+        val targetPackage: String?,
+        val effect: Effect? = null,
+    )
     @Volatile private var pendingAction: PendingAction? = null
     @Volatile private var approvedAction: PendingAction? = null
     @Volatile private var gateVisible = false
@@ -234,7 +240,11 @@ class PhoneAccessibilityService : AccessibilityService() {
                 triggers.clear()
             }
             client.onConfirmation = { raw ->
-                if (pendingAction == null) pendingAction = PendingAction(raw, client.connectionGeneration, supervisor.gate.pendingPackage)
+                if (pendingAction == null) {
+                    pendingAction = PendingAction(
+                        raw, client.connectionGeneration, supervisor.gate.pendingPackage, supervisor.gate.pendingEffect,
+                    )
+                }
                 showGate()
             }
             client.onActivity = { form -> badge.noteActivity(form) }
@@ -296,6 +306,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         active = this
         AppAccess.install(this)
+        AuditLog.install(filesDir)
         HandsetState.restore(this)
         HandsetState.paused.value = false
         if (!observationThread.isAlive) observationThread.start()
@@ -354,6 +365,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (!approved) {
                 // Declined, or not answered before the sheet closed: the held call is over, not still waiting.
                 bridge.sendResult(id, HandleResult(false, "confirmation_denied"), pending.generation)
+                auditHeld(pending, "declined", "confirmation_denied")
                 return@resolved
             }
             approvedAction = pending
@@ -369,6 +381,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                         val result = if (ready) dispatchAction(pending.raw, pending.generation)
                             else HandleResult(false, "confirmation_target_changed")
                         bridge.sendResult(id, result, pending.generation)
+                        auditHeld(pending, "approved", result.errorCode ?: "ok")
                     } finally {
                         bridge.withSession(pending.generation) {
                             supervisor.gate.clearApproval()
@@ -643,7 +656,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             bridge.withSession(generation) {
                 val outcome = operation()
                 if (outcome.errorCode == "confirmation_pending" && supervisor.gate.isPending && pendingAction == null) {
-                    pendingAction = PendingAction(raw, generation, supervisor.gate.pendingPackage)
+                    pendingAction = PendingAction(raw, generation, supervisor.gate.pendingPackage, supervisor.gate.pendingEffect)
                 }
                 outcome
             }
@@ -651,6 +664,20 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (supervisor.selfDisabled) return HandleResult(false, "self_disabled")
         noteRecent(result.success)
         return result.toHandle()
+    }
+
+    /**
+     * The audit row of a held agent action the owner answered. Capability and vault calls write their own. Only the
+     * package, the tool, the effect kind, the answer and the outcome: never a ref, a label or typed text.
+     */
+    private fun auditHeld(pending: PendingAction, consent: String, outcome: String) {
+        AuditLog.current?.record(
+            pending.targetPackage.orEmpty(),
+            EnvelopeCodec.field(pending.raw, "tool") ?: "other",
+            pending.effect?.name?.lowercase() ?: "unsure",
+            consent = consent,
+            outcome = outcome,
+        )
     }
 
     /** The app in front after the agent's action goes on the recent list, for a later open_tab. */

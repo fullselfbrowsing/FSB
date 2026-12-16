@@ -154,9 +154,13 @@ object AppAccess {
         return code == NO_GO || code == APP_OFF
     }
 
-    /** The one hook every access refusal at an agent call goes through. An Ask queues a request. */
+    /**
+     * The one hook every access refusal at an agent call goes through. An Ask queues a request, and every
+     * refusal writes one audit row: the package, the tool, the effect kind, the consent word and the code.
+     */
     fun noteRefusal(packageName: String, tool: String, code: String, effect: String) {
         if (code == APP_ASK) current?.noteAsk(packageName)
+        AuditLog.current?.record(packageName, tool, effect, consent = consentFor(code), outcome = code)
     }
 }
 

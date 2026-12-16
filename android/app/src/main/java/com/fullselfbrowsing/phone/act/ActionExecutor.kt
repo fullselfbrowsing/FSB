@@ -285,7 +285,7 @@ class ActionExecutor(
             }
         }
         if (effect != Effect.Ordinary) {
-            supervisor.gate.open(tool, packageName)
+            supervisor.gate.open(tool, packageName, effect = effect)
             return ActionResult(success = false, errorCode = "confirmation_pending", tool = tool)
         }
         if (http) sink.openUrl(url) else if (packageName != null) sink.launch(packageName) else {

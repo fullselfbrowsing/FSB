@@ -7,4 +7,6 @@
     <exclude domain="sharedpref" path="fsb-phone-vault.xml" />
     <exclude domain="file" path="fsb-phone-vault.kdbx" />
     <exclude domain="file" path="fsb-phone-vault.kdbx.tmp" />
+    <exclude domain="file" path="phone-audit.json" />
+    <exclude domain="file" path="phone-audit.json.new" />
 </full-backup-content>

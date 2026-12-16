@@ -31,6 +31,7 @@ class AccessSitesTest {
     @After
     fun reset() {
         AppAccess.use(null)
+        AuditLog.use(null)
     }
 
     @Test

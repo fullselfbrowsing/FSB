@@ -9,6 +9,7 @@
       never leaves this phone, so a copy could never be filled.
     - fsb-phone-vault.kdbx and its .tmp: the vault file. Its key is wrapped by a Keystore key that never leaves
       this phone, so a copy could never be opened.
+    - phone-audit.json and its .new: the record of which apps the agent was refused or allowed. It stays on this phone.
     backup_rules.xml holds the same list for Android 11.
 -->
 <data-extraction-rules>
@@ -19,6 +20,8 @@
         <exclude domain="sharedpref" path="fsb-phone-vault.xml" />
         <exclude domain="file" path="fsb-phone-vault.kdbx" />
         <exclude domain="file" path="fsb-phone-vault.kdbx.tmp" />
+        <exclude domain="file" path="phone-audit.json" />
+        <exclude domain="file" path="phone-audit.json.new" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="recordings" />
@@ -27,5 +30,7 @@
         <exclude domain="sharedpref" path="fsb-phone-vault.xml" />
         <exclude domain="file" path="fsb-phone-vault.kdbx" />
         <exclude domain="file" path="fsb-phone-vault.kdbx.tmp" />
+        <exclude domain="file" path="phone-audit.json" />
+        <exclude domain="file" path="phone-audit.json.new" />
     </device-transfer>
 </data-extraction-rules>

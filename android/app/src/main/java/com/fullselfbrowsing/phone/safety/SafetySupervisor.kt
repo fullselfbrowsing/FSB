@@ -106,7 +106,7 @@ class SafetySupervisor(
                 Effect.PermissionGrant -> "Allow this permission change?"
                 else -> "Review the requested action on your phone."
             }
-            gate.open(action.tool, action.packageName, action.ref, description)
+            gate.open(action.tool, action.packageName, action.ref, description, effect)
             return Decision.refuse("confirmation_pending")
         }
         if (isMutating(action.tool)) sink()

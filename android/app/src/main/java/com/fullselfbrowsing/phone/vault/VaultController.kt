@@ -15,6 +15,7 @@ import com.fullselfbrowsing.phone.project.LiveTree
 import com.fullselfbrowsing.phone.project.VaultField
 import com.fullselfbrowsing.phone.project.WindowFilter
 import com.fullselfbrowsing.phone.safety.AppAccess
+import com.fullselfbrowsing.phone.safety.AuditLog
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.shell.VaultActivity
 import org.json.JSONObject
@@ -121,6 +122,7 @@ internal class VaultController(
         val fill = pending?.takeIf { it.waitingForApproval } ?: return false
         fill.waitingForApproval = false
         if (approved && gate.consumeApproval("use_payment_method", fill.target.app, fill.input.ref) && live(fill)) {
+            fill.approved = true
             showBiometrics(fill)
         } else {
             finish(fill, "vault_approval_denied")
@@ -289,6 +291,7 @@ internal class VaultController(
             if (pending !== fill) return
             pending = null
         }
+        if (error !in AppAccess.ACCESS_CODES) audit(fill, error)
         fill.cancel.cancel()
         if (fill.waitingForApproval) gate.resolve(false)
         if (service.bridge.connectionGeneration == fill.generation && !service.bridge.dropped) {
@@ -299,6 +302,22 @@ internal class VaultController(
             else service.badge.finish(VisualSession.Result.STOPPED, "Vault fill stopped")
             service.bridge.sendResult(fill.replyId, result, fill.generation)
         }
+    }
+
+    /**
+     * The fill's one audit row: the app, the tool, the effect kind, the consent and the outcome. Never the entry
+     * id, the username, a masked value or a field name. An access refusal was written where it was noted.
+     */
+    private fun audit(fill: Fill, error: String?) {
+        val login = fill.entry.kind == VaultKind.Login
+        val consent = if (error == "vault_approval_denied") "declined" else if (fill.approved) "approved" else "auto"
+        AuditLog.current?.record(
+            fill.target.app,
+            if (login) "fill_credential" else "use_payment_method",
+            if (login) "ordinary" else "purchase",
+            consent = consent,
+            outcome = error ?: "ok",
+        )
     }
 
     /** unfilled names the empty fields of a vault_field_empty refusal. Names only, never a value. */
@@ -322,6 +341,7 @@ internal class VaultController(
         val deadline: Long,
         val cancel: CancellationSignal = CancellationSignal(),
         var waitingForApproval: Boolean = false,
+        var approved: Boolean = false,
         var startedBiometrics: Boolean = false,
         var finishedBiometrics: Boolean = false,
     )

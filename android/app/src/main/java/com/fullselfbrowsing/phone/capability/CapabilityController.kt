@@ -7,6 +7,7 @@ import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.bridge.HandleResult
 import com.fullselfbrowsing.phone.safety.AppAccess
+import com.fullselfbrowsing.phone.safety.AuditLog
 import com.fullselfbrowsing.phone.safety.Effect
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.shell.ConfirmationActivity
@@ -107,28 +108,29 @@ internal class CapabilityController(
             complete(request, failure(code))
             return
         }
+        val audited = Audited(definition.service, "unsure", "auto")
         val parameter = definition.parseParameter(request.params)
         if (parameter == null) {
-            complete(request, failure("invalid_arguments"))
+            complete(request, failure("invalid_arguments"), audited)
             return
         }
         val resolved = runCatching { catalog.resolve(definition, parameter, reply) }.getOrNull()
         if (resolved == null) {
-            complete(request, failure(unavailable(definition)))
+            complete(request, failure(unavailable(definition)), audited)
             return
         }
         service.screenRefusal(service.readWindows())?.let {
-            complete(request, failure(it))
+            complete(request, failure(it), audited)
             return
         }
         val approval = Pending(
             request, definition, parameter, resolved.identity, resolved.details, source,
-            UUID.randomUUID().toString(), SystemClock.elapsedRealtime() + APPROVAL_MS,
+            UUID.randomUUID().toString(), SystemClock.elapsedRealtime() + APPROVAL_MS, resolved.effect,
         )
         val decision = supervisor.decide(action(approval, resolved))
         if (decision.code != "confirmation_pending" || gate.pendingTool != TOOL) {
             // A capability always asks the owner, so a decision that lets it through unasked is refused too.
-            complete(request, failure(if (decision.success) "confirmation_required" else decision.code))
+            complete(request, failure(if (decision.success) "confirmation_required" else decision.code), audited)
             return
         }
         pending = approval
@@ -145,7 +147,7 @@ internal class CapabilityController(
         val approval = pending ?: return false
         if (!approved || !gate.matches(TOOL, approval.definition.service, approval.ref)) {
             gate.clearApproval()
-            complete(approval.request, failure("confirmation_denied"))
+            complete(approval.request, failure("confirmation_denied"), approval.audited("declined"))
         } else {
             resumeAfterDismissal(approval)
         }
@@ -158,7 +160,7 @@ internal class CapabilityController(
             !connected(approval.request.generation) || locked() || supervisor.selfDisabled || supervisor.latch.paused
         ) {
             gate.clearApproval()
-            complete(approval.request, failure("approval_expired"))
+            complete(approval.request, failure("approval_expired"), approval.audited("approved"))
             return
         }
         val current = foreground()
@@ -168,38 +170,39 @@ internal class CapabilityController(
         }
         if (current != approval.source) {
             gate.clearApproval()
-            complete(approval.request, failure("foreground_changed"))
+            complete(approval.request, failure("foreground_changed"), approval.audited("approved"))
             return
         }
         service.bridge.withSession(approval.request.generation) { execute(approval) }
-            ?: complete(approval.request, failure("device_disconnected"))
+            ?: complete(approval.request, failure("device_disconnected"), approval.audited("approved"))
     }
 
     private fun execute(approval: Pending) {
         val request = approval.request
+        val audited = approval.audited("approved")
         val reply = activeReply(request.generation)
         val resolved = runCatching { catalog.resolve(approval.definition, approval.parameter, reply) }.getOrNull()
         if (resolved == null || resolved.identity != approval.targetIdentity || resolved.details != approval.details) {
             gate.clearApproval()
-            complete(request, failure(unavailable(approval.definition)))
+            complete(request, failure(unavailable(approval.definition)), audited)
             return
         }
         val screenError = service.screenRefusal(service.readWindows())
         if (screenError != null || !gate.matches(TOOL, approval.definition.service, approval.ref)) {
             gate.clearApproval()
-            complete(request, failure(screenError ?: "confirmation_required"))
+            complete(request, failure(screenError ?: "confirmation_required"), audited)
             return
         }
         val decision = supervisor.decide(action(approval, resolved))
         if (!decision.success) {
             gate.clearApproval()
-            complete(request, failure(decision.code))
+            complete(request, failure(decision.code), audited)
             return
         }
         if (foreground() != approval.source || !connected(request.generation) ||
             locked() || supervisor.selfDisabled || supervisor.latch.paused
         ) {
-            complete(request, failure("capability_unavailable"))
+            complete(request, failure("capability_unavailable"), audited)
             return
         }
         if (resolved.effect == Effect.Send) offeredReply = null
@@ -208,7 +211,7 @@ internal class CapabilityController(
             service.recordManualStep(approval.definition.service, TOOL)
             HandleResult(true, null, mapOf("slug" to approval.definition.slug, "service" to approval.definition.service))
         } else failure(unavailable(approval.definition))
-        complete(request, result)
+        complete(request, result, audited)
     }
 
     fun disconnect() {
@@ -220,7 +223,7 @@ internal class CapabilityController(
                 gate.resolve(false)
             } else {
                 gate.clearApproval()
-                complete(approval.request, failure("device_disconnected"))
+                complete(approval.request, failure("device_disconnected"), approval.audited("approved"))
             }
         }
     }
@@ -241,10 +244,24 @@ internal class CapabilityController(
     private fun activeReply(generation: Long): ReplyGrant? =
         offeredReply?.takeIf { it.generation == generation && it.isValid(service) }
 
-    private fun complete(request: Request, result: HandleResult) {
+    /**
+     * The single exit of every invoke. Once the capability is known, [audited] writes its one audit row. An access
+     * refusal was already written where it was noted, so it is not written twice.
+     */
+    private fun complete(request: Request, result: HandleResult, audited: Audited? = null) {
         pending = null
         inFlight.set(false)
         service.bridge.sendResult(request.id, result, request.generation)
+        if (audited != null && result.errorCode !in AppAccess.ACCESS_CODES) {
+            AuditLog.current?.record(
+                audited.service,
+                AuditLog.capabilityTool(request.slug),
+                audited.effect,
+                consent = audited.consent,
+                outcome = result.errorCode ?: "ok",
+                capability = true,
+            )
+        }
     }
 
     private fun unavailable(definition: Capability): String = CapabilityCatalog.unavailableCode(definition)
@@ -259,7 +276,13 @@ internal class CapabilityController(
         val source: CapabilityForeground,
         val ref: String,
         val expiresAt: Long,
-    )
+        val effect: Effect,
+    ) {
+        fun audited(consent: String) = Audited(definition.service, effect.name.lowercase(), consent)
+    }
+
+    /** What an invoke's audit row names besides its tool and outcome: never the shortcut's label or id. */
+    private data class Audited(val service: String, val effect: String, val consent: String)
 
     private companion object {
         const val SEARCH = "mcp:capabilities-search"

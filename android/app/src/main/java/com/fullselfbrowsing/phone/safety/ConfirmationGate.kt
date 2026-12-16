@@ -11,6 +11,9 @@ class ConfirmationGate(
         private set
     var pendingDetails: String? = null
         private set
+    /** The effect kind of the action waiting for the owner, for the audit row of its answer. */
+    var pendingEffect: Effect? = null
+        private set
     private var pendingRef: String? = null
     private var approvedTool: String? = null
     private var approvedPackage: String? = null
@@ -32,11 +35,12 @@ class ConfirmationGate(
         return false
     }
 
-    fun open(tool: String, packageName: String? = null, ref: String? = null, details: String? = null) {
+    fun open(tool: String, packageName: String? = null, ref: String? = null, details: String? = null, effect: Effect? = null) {
         pendingTool = tool
         pendingPackage = packageName
         pendingRef = ref
         pendingDetails = details
+        pendingEffect = effect
         approvedTool = null
         approvedPackage = null
         approvedRef = null
@@ -100,6 +104,7 @@ class ConfirmationGate(
         pendingPackage = null
         pendingRef = null
         pendingDetails = null
+        pendingEffect = null
     }
 
     companion object {
