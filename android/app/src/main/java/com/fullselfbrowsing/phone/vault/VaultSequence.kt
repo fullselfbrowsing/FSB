@@ -20,9 +20,9 @@ internal interface VaultPorts {
     /**
      * Writes db as the vault file and returns the SHA-256 of the bytes written. The new bytes replace the file
      * only after they open under key and hold what db holds (VaultFile.save); otherwise it throws and the old
-     * file stays.
+     * file stays. That reopen takes its key copy from copies.
      */
-    fun writeFile(db: KeePassDatabase, key: ByteArray): String
+    fun writeFile(db: KeePassDatabase, key: ByteArray, copies: KeyCopies): String
     fun readIndex(): VaultIndex
     fun commitIndex(index: VaultIndex): Boolean
     fun removeLegacy(ids: List<String>): Boolean
@@ -63,10 +63,16 @@ internal object VaultSequence {
 
     /**
      * Runs op on the vault file under the key the prompt released. wrapping is a first write: it makes a key, wraps
-     * it and commits it only while no key is stored. The key array is zeroed and the database dropped when the run
-     * ends, however it ends.
+     * it and commits it only while no key is stored. When the run ends, however it ends, the database is dropped,
+     * and the key array and every copy of it handed to kotpass (copies: the open's, and the save's reopen) are
+     * zeroed.
      */
-    fun <T> run(ports: VaultPorts, wrapping: Boolean, op: (KeePassDatabase) -> OpResult<T>): Outcome<T> {
+    fun <T> run(
+        ports: VaultPorts,
+        wrapping: Boolean,
+        op: (KeePassDatabase) -> OpResult<T>,
+        copies: KeyCopies = KeyCopies(),
+    ): Outcome<T> {
         // The database, the answer and the key are this call's locals: nothing of them outlives the run.
         var key: ByteArray? = null
         try {
@@ -96,7 +102,7 @@ internal object VaultSequence {
             try {
                 bytes = ports.readFile()
                 // A key with no file is an empty vault; the file is made on its first change.
-                opened = if (bytes == null) VaultFile.create(unlocked) else VaultFile.open(bytes, unlocked)
+                opened = if (bytes == null) VaultFile.create(unlocked, copies) else VaultFile.open(bytes, unlocked, copies)
             } catch (_: Exception) {
                 return Outcome.Failed(VaultFailure.Unreadable)
             }
@@ -115,7 +121,7 @@ internal object VaultSequence {
             val changed = answer.changed
             if (changed != null) {
                 try {
-                    val written = ports.writeFile(changed, unlocked)
+                    val written = ports.writeFile(changed, unlocked, copies)
                     if (!ports.commitIndex(VaultIndex.build(VaultFile.views(changed), written))) {
                         return Outcome.Failed(VaultFailure.OpError)
                     }
@@ -140,7 +146,9 @@ internal object VaultSequence {
             }
             return Outcome.Done(answer.value)
         } finally {
+            // After the save and its reopen: the databases are this call's locals and are dropped here.
             key?.fill(0)
+            copies.close()
         }
     }
 }

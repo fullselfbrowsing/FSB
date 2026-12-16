@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.vault
 
+import app.keemobile.kotpass.cryptography.EncryptedValue
 import app.keemobile.kotpass.database.Credentials
 import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.modifiers.modifyCredentials
@@ -79,10 +80,10 @@ class VaultSequenceTest {
             return if (file.exists()) file.readBytes() else null
         }
 
-        override fun writeFile(db: KeePassDatabase, key: ByteArray): String {
+        override fun writeFile(db: KeePassDatabase, key: ByteArray, copies: KeyCopies): String {
             calls += "writeFile"
             if (writeFails) throw IOException("disk full")
-            return VaultFile.save(db, dir, key)
+            return VaultFile.save(db, dir, key, copies)
         }
 
         override fun readIndex(): VaultIndex {
@@ -167,7 +168,7 @@ class VaultSequenceTest {
         assertEquals(listOf(id), ports.index.entries.map { it.id })
         assertEquals(listOf(APP), ports.index.entries.single().apps)
         // The key it committed opens the file it wrote.
-        val opened = VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey))
+        val opened = VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey), KeyCopies())
         assertEquals(listOf(id), VaultFile.views(opened).map { it.id })
     }
 
@@ -224,13 +225,13 @@ class VaultSequenceTest {
     @Test fun aKeyWithNoFileOpensAsAnEmptyVault() {
         val ports = ports()
         ports.storedKey = ByteArray(VaultFile.KEY_BYTES) { 3 }
-        val outcome = VaultSequence.run(ports, wrapping = false) { db -> OpResult(VaultFile.views(db).size) }
+        val outcome = VaultSequence.run(ports, wrapping = false, op = { db -> OpResult(VaultFile.views(db).size) })
         assertEquals(Outcome.Done(0), outcome)
         assertFalse("writeFile" in ports.calls)
         assertFalse(ports.file.exists())
         // Its first change makes the file under the same key.
         val id = (VaultSequence.run(ports, wrapping = false, login()) as Outcome.Done).value
-        val opened = VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey))
+        val opened = VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey), KeyCopies())
         assertEquals(listOf(id), VaultFile.views(opened).map { it.id })
     }
 
@@ -257,7 +258,7 @@ class VaultSequenceTest {
     @Test fun nothingIsRemovedWhenTheOperationThrows() {
         val ports = ports()
         seeded(ports)
-        val outcome = VaultSequence.run<Int>(ports, wrapping = false) { throw IllegalStateException("op") }
+        val outcome = VaultSequence.run<Int>(ports, wrapping = false, op = { throw IllegalStateException("op") })
         assertEquals(Outcome.Failed(VaultFailure.OpError), outcome)
         assertTrue(ports.removed.isEmpty())
         assertFalse("writeFile" in ports.calls)
@@ -327,7 +328,7 @@ class VaultSequenceTest {
         assertTrue(ports.removed.isEmpty())
         assertFalse("removeLegacy" in ports.calls)
         // The vault key still opens the file it had.
-        VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey))
+        VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey), KeyCopies())
     }
 
     @Test fun nothingIsRemovedWhenTheIndexCommitFails() {
@@ -387,7 +388,7 @@ class VaultSequenceTest {
         val ports = ports()
         seeded(ports)
         ports.file.delete()
-        VaultSequence.run(ports, wrapping = false) { db -> OpResult(VaultFile.views(db).size) }
+        VaultSequence.run(ports, wrapping = false, op = { db -> OpResult(VaultFile.views(db).size) })
         assertEquals(VaultIndex.EMPTY, ports.index)
     }
 
@@ -401,8 +402,50 @@ class VaultSequenceTest {
 
         val failing = ports()
         seeded(failing)
-        VaultSequence.run<Int>(failing, wrapping = false) { throw IllegalStateException("op") }
+        VaultSequence.run<Int>(failing, wrapping = false, op = { throw IllegalStateException("op") })
         assertZeroed(failing)
+    }
+
+    /** The array kotpass keeps as db's key file: its masked storage, which a zeroed copy leaves all zero. */
+    private fun keptKey(db: KeePassDatabase): ByteArray {
+        val value = EncryptedValue::class.java.getDeclaredField("value").apply { isAccessible = true }
+        return value.get(checkNotNull(db.credentials.key)) as ByteArray
+    }
+
+    private fun assertAllZero(copies: KeyCopies, count: Int) {
+        assertEquals(count, copies.taken.size)
+        copies.taken.forEach { copy -> assertTrue("a key copy kotpass held was left set", copy.all { it == 0.toByte() }) }
+    }
+
+    @Test fun everyKeyCopyKotpassKeepsIsZeroedWhenTheRunEnds() {
+        // A first write: the copy the new database keeps, then the copy the save's reopen keeps.
+        val ports = ports()
+        var seen: KeePassDatabase? = null
+        val first = KeyCopies()
+        VaultSequence.run(ports, wrapping = true, { db -> seen = db; login()(db) }, first)
+        assertAllZero(first, 2)
+        assertTrue(first.taken[0] === keptKey(checkNotNull(seen)))
+        val key = checkNotNull(ports.storedKey).copyOf()
+        // The credentials the database held no longer give the key, and the file still opens under it.
+        assertFalse(checkNotNull(seen).credentials.key!!.getBinary().contentEquals(key))
+        VaultFile.open(ports.file.readBytes(), key, KeyCopies())
+
+        // A later write opens the file instead.
+        val write = KeyCopies()
+        VaultSequence.run(ports, wrapping = false, { db -> seen = db; login(username = "bob")(db) }, write)
+        assertAllZero(write, 2)
+        assertTrue(write.taken[0] === keptKey(checkNotNull(seen)))
+
+        // A read, and an operation that throws, each hand kotpass one copy.
+        val read = KeyCopies()
+        VaultSequence.run(ports, wrapping = false, { db -> seen = db; OpResult(VaultFile.views(db).size) }, read)
+        assertAllZero(read, 1)
+        assertTrue(read.taken.single() === keptKey(checkNotNull(seen)))
+        val failed = KeyCopies()
+        VaultSequence.run<Int>(ports, wrapping = false, { db -> seen = db; throw IllegalStateException("op") }, failed)
+        assertAllZero(failed, 1)
+        assertTrue(failed.taken.single() === keptKey(checkNotNull(seen)))
+        VaultFile.open(ports.file.readBytes(), key, KeyCopies())
     }
 
     @Test fun aDeleteOfAnIdTheFileDoesNotHoldChangesNothing() {
@@ -414,7 +457,7 @@ class VaultSequenceTest {
         assertArrayEquals(bytes, ports.file.readBytes())
         assertEquals(Outcome.Done(true), VaultSequence.run(ports, wrapping = false, VaultOps.delete(id)))
         assertTrue(ports.index.entries.isEmpty())
-        val opened = VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey))
+        val opened = VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey), KeyCopies())
         assertTrue(VaultFile.views(opened).isEmpty())
         // Removed for good, as FSB's delete: kotpass records it as a deleted object.
         assertTrue(opened.content.deletedObjects.any { it.id.toString() == id })

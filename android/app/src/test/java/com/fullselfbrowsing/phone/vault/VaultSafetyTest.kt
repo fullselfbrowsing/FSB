@@ -261,7 +261,7 @@ class VaultSafetyTest {
         val check = decode.indexOf("KdbxHeaderCheck.check(bytes, own)")
         assertTrue(check >= 0)
         assertTrue(check < decode.indexOf("decoder(bytes, credentials)"))
-        val open = source.substringAfter("fun open(bytes: ByteArray, key: ByteArray): KeePassDatabase {").substringBefore("\n    }\n")
+        val open = source.substringAfter("fun open(bytes: ByteArray, key: ByteArray, copies: KeyCopies): KeePassDatabase {").substringBefore("\n    }\n")
         assertTrue(open.contains("decode(bytes, Credentials.from(copy), own = true)"))
         // kotpass's decode is called in one place, the decoder that decode hands checked bytes to.
         val main = java.io.File(System.getProperty("fsb.repo.root"), "android/app/src/main/java")

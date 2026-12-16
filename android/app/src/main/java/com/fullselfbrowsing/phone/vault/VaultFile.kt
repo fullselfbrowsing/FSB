@@ -23,13 +23,34 @@ import java.security.SecureRandom
 internal class VaultUnreadable(val reason: String) : Exception(reason)
 
 /**
+ * The copies of the vault key that one operation hands kotpass. For a 32-byte key file kotpass keeps the very
+ * array it is given, masked in place, as the database's credentials, and an encode still reads it. So a copy
+ * cannot be zeroed when the open returns, only when the operation is over and its databases are dropped: close
+ * zeroes every copy taken, the save's verify copy included.
+ */
+internal class KeyCopies : AutoCloseable {
+    private val copies = ArrayList<ByteArray>()
+
+    /** Every copy taken, for a test to check after close. */
+    internal val taken: List<ByteArray> get() = copies.toList()
+
+    /** A new copy of key, zeroed at close. */
+    fun of(key: ByteArray): ByteArray = key.copyOf().also { copies += it }
+
+    override fun close() {
+        for (copy in copies) copy.fill(0)
+    }
+}
+
+/**
  * The phone vault's file, `filesDir/fsb-phone-vault.kdbx`, in FSB's own-file format: KDBX 4.0, AES-256, GZip and
  * AES-KDF at one round, keyed by a random 32-byte vault key used as a raw key file (FSB's createInternal). Pure
  * JVM calls on raw key bytes; the Keystore wrap of that key lives elsewhere.
  *
- * kotpass keeps the array it is given for a 32-byte key and masks it in place, so every call hands it a copy.
- * The copy then belongs to the database's credentials until the database is dropped; it is zeroed here only when
- * no database comes back.
+ * kotpass keeps the array it is given for a 32-byte key and masks it in place, so every call hands it a copy
+ * taken from the caller's KeyCopies. The copy then belongs to the database's credentials until the database is
+ * dropped, and the caller closes its KeyCopies after that. A copy is zeroed here at once when no database comes
+ * back.
  */
 internal object VaultFile {
     const val NAME = "fsb-phone-vault.kdbx"
@@ -40,9 +61,9 @@ internal object VaultFile {
     private const val SEED_BYTES = 32
 
     /** An empty vault keyed by key, with FSB's own-file header in place of kotpass's defaults (4.1, Argon2). */
-    fun create(key: ByteArray, random: SecureRandom = SecureRandom()): KeePassDatabase {
+    fun create(key: ByteArray, copies: KeyCopies, random: SecureRandom = SecureRandom()): KeePassDatabase {
         require(key.size == KEY_BYTES) { "the vault key is $KEY_BYTES bytes" }
-        val copy = key.copyOf()
+        val copy = copies.of(key)
         try {
             val created = KeePassDatabase.Ver4x.create(
                 DATABASE_NAME,
@@ -59,19 +80,19 @@ internal object VaultFile {
                     kdfParameters = KdfParameters.Aes(rounds = 1UL, seed = seed.toByteString()),
                 ),
             )
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
             copy.fill(0)
             throw error
         }
     }
 
     /** Opens the vault's own file. The header is checked in own-file mode before any key derivation. */
-    fun open(bytes: ByteArray, key: ByteArray): KeePassDatabase {
+    fun open(bytes: ByteArray, key: ByteArray, copies: KeyCopies): KeePassDatabase {
         if (key.size != KEY_BYTES) throw VaultUnreadable("bad_key")
-        val copy = key.copyOf()
+        val copy = copies.of(key)
         try {
             return decode(bytes, Credentials.from(copy), own = true)
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
             copy.fill(0)
             throw error
         }
@@ -117,12 +138,13 @@ internal object VaultFile {
      * revision counts, the temp file is read back and opened under key, after the header check, and must hold the
      * same entries, by id and kind, and the same groups as db. Only then is it renamed over dir/NAME. A crash, or a
      * save that does not reopen as written, leaves the old file as it was: on any failure the temp file goes and
-     * the error is thrown. Returns the SHA-256 of the bytes on disk.
+     * the error is thrown. Returns the SHA-256 of the bytes on disk. The reopen takes its own key copy from copies.
      */
     fun save(
         db: KeePassDatabase,
         dir: File,
         key: ByteArray,
+        copies: KeyCopies,
         random: SecureRandom = SecureRandom(),
         encoder: (KeePassDatabase, SecureRandom) -> ByteArray = ::encode,
     ): String {
@@ -136,7 +158,7 @@ internal object VaultFile {
                 out.fd.sync()
             }
             val written = temp.readBytes()
-            verify(written, key, db)
+            verify(written, key, copies, db)
             if (!temp.renameTo(File(dir, NAME))) throw IOException("the vault file could not be renamed into place")
             placed = true
             return digest(written)
@@ -149,8 +171,8 @@ internal object VaultFile {
      * FSB's verifyInternal: bytes open under key as the vault's own file, and hold what db holds. Throws
      * VaultUnreadable when they do not open, and VaultUnreadable("verify") when they open to something else.
      */
-    private fun verify(bytes: ByteArray, key: ByteArray, db: KeePassDatabase) {
-        val reopened = open(bytes, key)
+    private fun verify(bytes: ByteArray, key: ByteArray, copies: KeyCopies, db: KeePassDatabase) {
+        val reopened = open(bytes, key, copies)
         if (contents(reopened) != contents(db)) throw VaultUnreadable("verify")
     }
 

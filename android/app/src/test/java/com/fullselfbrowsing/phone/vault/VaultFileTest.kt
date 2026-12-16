@@ -37,13 +37,13 @@ class VaultFileTest {
 
     @Test fun theOwnFileIsKdbx40AesAesKdfAtOneRoundAndGzip() {
         val key = newKey()
-        val bytes = VaultFile.encode(VaultFile.create(key))
+        val bytes = VaultFile.encode(VaultFile.create(key, KeyCopies()))
         val info = (KdbxHeaderCheck.check(bytes, own = true) as KdbxHeaderCheck.Verdict.Ok).info
         assertEquals("4.0", info.version)
         assertEquals("aes", info.cipher)
         assertEquals(KdfInfo(name = "aes", rounds = 1), info.kdf)
 
-        val opened = VaultFile.open(bytes, key)
+        val opened = VaultFile.open(bytes, key, KeyCopies())
         val header = opened.header as DatabaseHeader.Ver4x
         assertEquals(FormatVersion(4, 0), header.version)
         assertEquals(BaseCiphers.Aes.uuid, header.cipherId)
@@ -55,30 +55,30 @@ class VaultFileTest {
 
     @Test fun itReopensWithItsKeyAndNotWithAnother() {
         val key = newKey()
-        val bytes = VaultFile.encode(VaultFile.create(key))
-        VaultFile.open(bytes, key)
-        assertUnreadable("bad_key") { VaultFile.open(bytes, newKey()) }
-        assertUnreadable("bad_key") { VaultFile.open(bytes, ByteArray(16)) }
-        assertUnreadable("not_kdbx") { VaultFile.open(ByteArray(64), key) }
+        val bytes = VaultFile.encode(VaultFile.create(key, KeyCopies()))
+        VaultFile.open(bytes, key, KeyCopies())
+        assertUnreadable("bad_key") { VaultFile.open(bytes, newKey(), KeyCopies()) }
+        assertUnreadable("bad_key") { VaultFile.open(bytes, ByteArray(16), KeyCopies()) }
+        assertUnreadable("not_kdbx") { VaultFile.open(ByteArray(64), key, KeyCopies()) }
         // A byte inside the one data block; kotpass does not check the final, empty block.
         val at = bytes.size - 36 - 40
         val damaged = bytes.copyOf().also { it[at] = (it[at].toInt() xor 0x55).toByte() }
-        assertUnreadable("corrupt") { VaultFile.open(damaged, key) }
+        assertUnreadable("corrupt") { VaultFile.open(damaged, key, KeyCopies()) }
     }
 
     @Test fun theCallersKeyIsUnchangedAndAnOpenedVaultStillSavesUnderIt() {
         val key = newKey()
         val original = key.copyOf()
         val dir = temp.newFolder()
-        VaultFile.save(VaultFile.create(key), dir, key)
+        VaultFile.save(VaultFile.create(key, KeyCopies()), dir, key, KeyCopies())
         assertArrayEquals("create", original, key)
 
-        val opened = VaultFile.open(File(dir, VaultFile.NAME).readBytes(), key)
+        val opened = VaultFile.open(File(dir, VaultFile.NAME).readBytes(), key, KeyCopies())
         assertArrayEquals("open", original, key)
         // kotpass keeps the array it is handed; a zeroed copy would save a file nothing opens.
         val added = VaultModel.createLogin(opened, LoginInput(username = "alice", password = "pw", app = "com.example.app"))
-        VaultFile.save(added.db, dir, key)
-        val again = VaultFile.open(File(dir, VaultFile.NAME).readBytes(), key)
+        VaultFile.save(added.db, dir, key, KeyCopies())
+        val again = VaultFile.open(File(dir, VaultFile.NAME).readBytes(), key, KeyCopies())
         assertEquals(listOf(added.id), VaultFile.views(again).map { it.id })
         assertArrayEquals("second open", original, key)
     }
@@ -86,18 +86,18 @@ class VaultFileTest {
     @Test fun aSaveReplacesTheFileThroughItsTempFileAndReturnsTheDigestOfTheBytesOnDisk() {
         val key = newKey()
         val dir = temp.newFolder()
-        val first = VaultFile.save(VaultFile.create(key), dir, key)
+        val first = VaultFile.save(VaultFile.create(key, KeyCopies()), dir, key, KeyCopies())
         val file = File(dir, VaultFile.NAME)
         assertEquals(VaultFile.digest(file.readBytes()), first)
         assertFalse(File(dir, VaultFile.TEMP_NAME).exists())
         assertTrue(first.matches(Regex("[0-9a-f]{64}")))
 
-        val db = VaultFile.open(file.readBytes(), key)
-        val second = VaultFile.save(VaultModel.createLogin(db, LoginInput(username = "bob", app = "com.example.app")).db, dir, key)
+        val db = VaultFile.open(file.readBytes(), key, KeyCopies())
+        val second = VaultFile.save(VaultModel.createLogin(db, LoginInput(username = "bob", app = "com.example.app")).db, dir, key, KeyCopies())
         assertNotEquals(first, second)
         assertEquals(VaultFile.digest(file.readBytes()), second)
         assertFalse(File(dir, VaultFile.TEMP_NAME).exists())
-        assertEquals(1, VaultFile.views(VaultFile.open(file.readBytes(), key)).size)
+        assertEquals(1, VaultFile.views(VaultFile.open(file.readBytes(), key, KeyCopies())).size)
         assertEquals(
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
             VaultFile.digest(ByteArray(0)),
@@ -108,21 +108,21 @@ class VaultFileTest {
         val missing = File(temp.root, "missing")
         try {
             val lost = newKey()
-            VaultFile.save(VaultFile.create(lost), missing, lost)
+            VaultFile.save(VaultFile.create(lost, KeyCopies()), missing, lost, KeyCopies())
             fail("saved into a folder that does not exist")
         } catch (expected: java.io.IOException) {
             assertFalse(File(missing, VaultFile.TEMP_NAME).exists())
         }
         val dir = temp.newFolder()
         val key = newKey()
-        VaultFile.save(VaultFile.create(key), dir, key)
+        VaultFile.save(VaultFile.create(key, KeyCopies()), dir, key, KeyCopies())
         val before = File(dir, VaultFile.NAME).readBytes()
         // A directory where the file goes makes the rename fail.
         val blocked = temp.newFolder()
         File(blocked, VaultFile.NAME).mkdirs()
         File(File(blocked, VaultFile.NAME), "keep").writeText("x")
         try {
-            VaultFile.save(VaultFile.create(key), blocked, key)
+            VaultFile.save(VaultFile.create(key, KeyCopies()), blocked, key, KeyCopies())
             fail("renamed over a directory")
         } catch (expected: java.io.IOException) {
             assertFalse(File(blocked, VaultFile.TEMP_NAME).exists())
@@ -139,10 +139,10 @@ class VaultFileTest {
     private fun saved(): Saved {
         val key = newKey()
         val dir = temp.newFolder()
-        val login = VaultModel.createLogin(VaultFile.create(key), LoginInput(username = "ada", password = "pw", app = "com.example.app"))
+        val login = VaultModel.createLogin(VaultFile.create(key, KeyCopies()), LoginInput(username = "ada", password = "pw", app = "com.example.app"))
         val card = VaultModel.createCard(login.db, CardInput(cardNumber = "4242424242424242", expiryMonth = "4",
             expiryYear = "2031", app = "com.example.shop"))
-        VaultFile.save(card.db, dir, key)
+        VaultFile.save(card.db, dir, key, KeyCopies())
         return Saved(dir, key, card.db, login.id, card.id)
     }
 
@@ -150,14 +150,14 @@ class VaultFileTest {
     private fun assertRefusedSave(vault: Saved, db: KeePassDatabase, encoder: (KeePassDatabase, SecureRandom) -> ByteArray) {
         val before = vault.file.readBytes()
         try {
-            VaultFile.save(db, vault.dir, vault.key, encoder = encoder)
+            VaultFile.save(db, vault.dir, vault.key, KeyCopies(), encoder = encoder)
             fail("a save that does not reopen as written replaced the file")
         } catch (expected: VaultUnreadable) {
             // FSB's commit fails the same way: vault_storage_error, reason verify.
         }
         assertArrayEquals(before, vault.file.readBytes())
         assertFalse(vault.temp.exists())
-        assertEquals(setOf(vault.login, vault.card), VaultFile.views(VaultFile.open(vault.file.readBytes(), vault.key)).map { it.id }.toSet())
+        assertEquals(setOf(vault.login, vault.card), VaultFile.views(VaultFile.open(vault.file.readBytes(), vault.key, KeyCopies())).map { it.id }.toSet())
     }
 
     @Test fun aSaveThatTheVaultKeyCannotOpenNeverReplacesTheFile() {
@@ -183,13 +183,24 @@ class VaultFileTest {
         val withGroup = changed.modifyParentGroup { copy(groups = groups + Group(uuid = UUID.randomUUID(), name = "Work")) }
         assertRefusedSave(vault, withGroup) { _, random -> VaultFile.encode(changed, random) }
         // The same database saves.
-        VaultFile.save(withGroup, vault.dir, vault.key)
-        assertEquals(3, VaultFile.views(VaultFile.open(vault.file.readBytes(), vault.key)).size)
+        VaultFile.save(withGroup, vault.dir, vault.key, KeyCopies())
+        assertEquals(3, VaultFile.views(VaultFile.open(vault.file.readBytes(), vault.key, KeyCopies())).size)
+    }
+
+    @Test fun keyCopiesZeroedBeforeTheSaveAreCaughtByItsReopen() {
+        val vault = saved()
+        val copies = KeyCopies()
+        val db = VaultFile.open(vault.file.readBytes(), vault.key, copies)
+        val changed = VaultModel.createLogin(db, LoginInput(username = "bob", app = "com.example.app")).db
+        // Too early: kotpass keeps the copy as the database's key file, which now encodes under another key.
+        copies.close()
+        assertArrayEquals(ByteArray(VaultFile.KEY_BYTES), copies.taken.single())
+        assertRefusedSave(vault, changed) { d, random -> VaultFile.encode(d, random) }
     }
 
     @Test fun aSaveReturnsTheDigestOfTheBytesItReadBack() {
         val vault = saved()
-        val digest = VaultFile.save(vault.db, vault.dir, vault.key)
+        val digest = VaultFile.save(vault.db, vault.dir, vault.key, KeyCopies())
         assertEquals(VaultFile.digest(vault.file.readBytes()), digest)
     }
 
@@ -248,7 +259,7 @@ class VaultFileTest {
      */
     @Test fun writesAPasswordExportForFsbsEngine() {
         val key = newKey()
-        var db = VaultFile.create(key)
+        var db = VaultFile.create(key, KeyCopies())
         db = VaultModel.createLogin(
             db,
             LoginInput(title = "Phone login", username = "phone-user@example.com", password = "phone-password",
@@ -272,8 +283,8 @@ class VaultFileTest {
 
         // As the phone keeps it: saved, then opened with its key.
         val dir = temp.newFolder()
-        VaultFile.save(db, dir, key)
-        val own = VaultFile.open(File(dir, VaultFile.NAME).readBytes(), key) as KeePassDatabase.Ver4x
+        VaultFile.save(db, dir, key, KeyCopies())
+        val own = VaultFile.open(File(dir, VaultFile.NAME).readBytes(), key, KeyCopies()) as KeePassDatabase.Ver4x
         val salt = ByteArray(32).also(random::nextBytes)
         val export = own.copy(
             credentials = Credentials.from(EncryptedValue.fromString(EXPORT_PASSWORD)),

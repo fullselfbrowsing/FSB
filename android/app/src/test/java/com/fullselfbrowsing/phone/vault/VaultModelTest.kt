@@ -247,7 +247,7 @@ class VaultModelTest {
     // ---- Writers ------------------------------------------------------------
 
     @Test fun createLoginWritesFsbsFieldsTheAppAndTheLegacyKey() {
-        val db = VaultFile.create(ByteArray(32) { 7 })
+        val db = VaultFile.create(ByteArray(32) { 7 }, KeyCopies())
         val created = model.createLogin(
             db,
             LoginInput(title = " Mail ", username = "alice", password = "hunter2", notes = "n", app = "com.example.mail",
@@ -302,7 +302,7 @@ class VaultModelTest {
     }
 
     @Test fun createCardInFsbsModeNeedsAValidNumberAndAnExpiry() {
-        val db = VaultFile.create(ByteArray(32) { 3 })
+        val db = VaultFile.create(ByteArray(32) { 3 }, KeyCopies())
         assertInvalid("cardNumber") { model.createCard(db, CardInput(cardNumber = "4111111111111112", expiryMonth = "4", expiryYear = "2031")) }
         assertInvalid("cardNumber") { model.createCard(db, CardInput(expiryMonth = "4", expiryYear = "2031")) }
         assertInvalid("expiry") { model.createCard(db, CardInput(cardNumber = "4242424242424242")) }
@@ -335,7 +335,7 @@ class VaultModelTest {
     }
 
     @Test fun legacyCardsKeepAnyTwelveToNineteenDigitsWithNoExpiry() {
-        val db = VaultFile.create(ByteArray(32) { 5 })
+        val db = VaultFile.create(ByteArray(32) { 5 }, KeyCopies())
         val created = model.createCard(db, CardInput(cardNumber = "4111111111111112", app = "com.example.shop"), legacy = true)
         val entry = entryOf(created.db, created.id)
         assertEquals("CreditCard", entry.customData["KPEX_LayoutType"]?.value)
@@ -360,7 +360,7 @@ class VaultModelTest {
     }
 
     @Test fun aRefusedWriteLeavesTheDatabaseAsItWas() {
-        val db = VaultFile.create(ByteArray(32) { 9 })
+        val db = VaultFile.create(ByteArray(32) { 9 }, KeyCopies())
         assertInvalid("cardNumber") { model.createCard(db, CardInput(cardNumber = "1", expiryMonth = "1", expiryYear = "30")) }
         assertTrue(db.content.group.groups.isEmpty())
         assertInvalid("group") { model.createLogin(db, LoginInput(username = "a"), group = UUID.randomUUID()) }

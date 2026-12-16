@@ -107,7 +107,7 @@ class VaultIndexTest {
     }
 
     @Test fun aNumberInTheTitleOrHolderNeverReachesTheIndex() {
-        var db = VaultFile.create(ByteArray(32) { 2 })
+        var db = VaultFile.create(ByteArray(32) { 2 }, KeyCopies())
         db = VaultModel.createCard(
             db,
             CardInput(nickname = "My 4242 4242 4242 4242", cardholderName = "Ivy 4242424242424242",

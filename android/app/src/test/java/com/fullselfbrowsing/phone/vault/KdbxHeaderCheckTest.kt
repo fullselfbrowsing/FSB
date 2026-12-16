@@ -37,7 +37,7 @@ class KdbxHeaderCheckTest {
     }
 
     @Test fun inOwnFileModeOnlyAFileThePhoneWroteIsAccepted() {
-        val own = VaultFile.encode(VaultFile.create(ByteArray(32) { 1 }))
+        val own = VaultFile.encode(VaultFile.create(ByteArray(32) { 1 }, KeyCopies()))
         val verdict = KdbxHeaderCheck.check(own, own = true)
         assertTrue("$verdict", verdict is KdbxHeaderCheck.Verdict.Ok)
         val info = (verdict as KdbxHeaderCheck.Verdict.Ok).info

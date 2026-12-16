@@ -13,7 +13,7 @@ import java.util.UUID
 class VaultMigrationTest {
     private val random = SecureRandom()
 
-    private fun empty(): KeePassDatabase = VaultFile.create(ByteArray(VaultFile.KEY_BYTES).also(random::nextBytes))
+    private fun empty(): KeePassDatabase = VaultFile.create(ByteArray(VaultFile.KEY_BYTES).also(random::nextBytes), KeyCopies())
 
     private fun id() = UUID.randomUUID().toString()
 
