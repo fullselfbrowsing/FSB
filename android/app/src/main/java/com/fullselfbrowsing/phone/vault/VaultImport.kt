@@ -521,6 +521,14 @@ internal object ImportRunner {
     /** Set only by a job of the current generation, or by open, cancel and finish. */
     val stage: StateFlow<ImportStage> = mutableStage
 
+    private val mutableBehind = MutableStateFlow(false)
+
+    /**
+     * True while the current job waits on the import thread behind an earlier one, such as a dropped import whose
+     * key derivation still runs; false once the current job's turn comes, and on cancel.
+     */
+    val behind: StateFlow<Boolean> = mutableBehind
+
     /** Why the last import failed, while stage is Failed. */
     @Volatile var failure: String? = null
         private set
@@ -622,6 +630,7 @@ internal object ImportRunner {
             held = null
             failure = null
             estimate = 0L
+            mutableBehind.value = false
             mutableStage.value = ImportStage.Idle
         }
     }
@@ -639,7 +648,11 @@ internal object ImportRunner {
     }
 
     private fun submit(job: Job, work: () -> Unit) {
-        synchronized(lock) { live += job }
+        synchronized(lock) {
+            // An earlier job still on the thread, a dropped one finishing its key derivation, goes first.
+            if (generation.get() == job.generation) mutableBehind.value = live.any { it !== job }
+            live += job
+        }
         try {
             execute(Runnable { runLive(job, work) })
         } catch (_: RejectedExecutionException) {
@@ -656,6 +669,7 @@ internal object ImportRunner {
                     job.wipe()
                     return
                 }
+                mutableBehind.value = false
             }
             work()
         } finally {

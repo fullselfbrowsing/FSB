@@ -531,6 +531,29 @@ class VaultImportTest {
         assertNull(heldFile())
     }
 
+    @Test fun anOpenQueuedBehindAnEarlierJobIsBehindUntilItsTurn() {
+        val queue = ArrayList<Runnable>()
+        ImportRunner.execute = { queue += it }
+        assertFalse(ImportRunner.behind.value)
+        ImportRunner.open(resource(PASSWORD_DB), PASSWORD.toCharArray(), null) { EMPTY_OWN }
+        assertFalse("nothing is ahead of the first", ImportRunner.behind.value)
+        ImportRunner.open(resource(PASSWORD_DB), PASSWORD.toCharArray(), null) { EMPTY_OWN }
+        assertTrue(ImportRunner.behind.value)
+        queue[0].run()
+        assertTrue("the dropped job's end is not the newer one's turn", ImportRunner.behind.value)
+        queue[1].run()
+        assertFalse(ImportRunner.behind.value)
+        assertEquals(ImportStage.Preview, ImportRunner.stage.value)
+
+        ImportRunner.open(resource(PASSWORD_DB), PASSWORD.toCharArray(), null) { EMPTY_OWN }
+        ImportRunner.open(resource(PASSWORD_DB), PASSWORD.toCharArray(), null) { EMPTY_OWN }
+        assertTrue(ImportRunner.behind.value)
+        ImportRunner.cancel()
+        assertFalse(ImportRunner.behind.value)
+        queue.forEach { it.run() }
+        assertFalse(ImportRunner.behind.value)
+    }
+
     @Test fun runningOutOfHeapIsTheKdfBeforeDecryptionAndTheContentAfter() {
         ImportRunner.guardOf = { throw OutOfMemoryError("Java heap space") }
         ImportRunner.open(resource(PASSWORD_DB), PASSWORD.toCharArray(), null) { EMPTY_OWN }

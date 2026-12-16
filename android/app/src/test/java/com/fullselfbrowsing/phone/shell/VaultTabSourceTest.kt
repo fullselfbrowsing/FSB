@@ -476,6 +476,22 @@ class VaultTabSourceTest {
     }
 
     /**
+     * The sentence that the phone finishes the work in the background shows only while the key derivation runs, not at
+     * the consent question, where Cancel drops a job that never started; a job queued behind a dropped one says so.
+     */
+    @Test fun theBackgroundSentenceShowsOnlyWhileTheKeyDerivationRuns() {
+        val transfer = source("shell/VaultTransfer.kt")
+        val consent = transfer.substringAfter("stage == ImportStage.NeedsConsent -> {").substringBefore("\n            }\n")
+        assertTrue(consent.contains("VaultCopy.slowOpen(minutes)"))
+        assertFalse(consent.contains("SLOW_CANCEL"))
+        val running = transfer.substringAfter("stage == ImportStage.Opening || stage == ImportStage.Reading -> {").substringBefore("\n            }\n")
+        assertTrue(running.contains("Text(VaultCopy.SLOW_CANCEL"))
+        assertEquals(1, Regex("VaultCopy\\.SLOW_CANCEL").findAll(transfer).count())
+        assertTrue(transfer.contains("val behind by ImportRunner.behind.collectAsState()"))
+        assertTrue(transfer.contains("behind && (stage == ImportStage.Checking || stage == ImportStage.Opening) ->\n                Text(WAITING_FOR_EARLIER"))
+    }
+
+    /**
      * The export asks for the password first, then the PIN as a counted try and never a fingerprint, then calibrates,
      * makes the file behind one biometric, and only then opens the save picker. The passphrase is monospace.
      */

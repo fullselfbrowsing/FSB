@@ -99,6 +99,9 @@ private const val TRANSFER_ROWS = 30
 /** No picker answer is awaited. Lock generations start at 0. */
 private const val NO_PICK = -1
 
+/** Shown while an import waits on the import thread behind an earlier, dropped one whose key derivation runs on. */
+private const val WAITING_FOR_EARLIER = "Waiting for the previous file to finish opening..."
+
 /**
  * The import screen that is open, if any. Closing it drops the import, and a file read that ends after it closed is
  * dropped rather than handed to ImportRunner.
@@ -215,6 +218,7 @@ internal fun ImportPanel(status: VaultStatus, ops: VaultScreenOps, say: (String)
         onDispose { ImportSession.end(token) }
     }
     val stage by ImportRunner.stage.collectAsState()
+    val behind by ImportRunner.behind.collectAsState()
     var file by remember { mutableStateOf<Uri?>(null) }
     var fileName by remember { mutableStateOf("") }
     var keyFile by remember { mutableStateOf<Uri?>(null) }
@@ -347,15 +351,21 @@ internal fun ImportPanel(status: VaultStatus, ops: VaultScreenOps, say: (String)
         Text(VaultCopy.KEY_FILE_HELP, fontSize = 13.sp, color = colors.onSurfaceVariant)
         when {
             stage == ImportStage.NeedsConsent -> {
+                // Nothing runs yet: Cancel here drops the file outright, so the background sentence waits for Opening.
                 val minutes = (ImportRunner.estimate + 59_999L) / 60_000L
                 Text(VaultCopy.slowOpen(minutes))
-                Text(VaultCopy.SLOW_CANCEL, fontSize = 13.sp, color = colors.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Secondary(VaultCopy.CANCEL, Modifier.weight(1f)) { ImportRunner.cancel() }
                     Box(Modifier.weight(1f)) { Primary(VaultCopy.CONTINUE) { ImportRunner.proceed() } }
                 }
             }
-            stage == ImportStage.Reading -> Text(VaultCopy.READING, color = colors.onSurfaceVariant)
+            behind && (stage == ImportStage.Checking || stage == ImportStage.Opening) ->
+                Text(WAITING_FOR_EARLIER, color = colors.onSurfaceVariant)
+            // The key derivation cannot be stopped: from here, Cancel stops waiting and the work runs on, discarded.
+            stage == ImportStage.Opening || stage == ImportStage.Reading -> {
+                Text(if (stage == ImportStage.Reading) VaultCopy.READING else VaultCopy.OPENING, color = colors.onSurfaceVariant)
+                Text(VaultCopy.SLOW_CANCEL, fontSize = 13.sp, color = colors.onSurfaceVariant)
+            }
             busy -> Text(VaultCopy.OPENING, color = colors.onSurfaceVariant)
         }
         val problem = error.ifEmpty { failure }
