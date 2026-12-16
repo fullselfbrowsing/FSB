@@ -110,3 +110,4 @@ Both X HTML fixtures are synthetic. [Handler fixtures](../../../tests/capability
 - The pre- and post-package audits contain the same 1,166 baseline slugs. All 686 previously active baseline reads kept fixture parity and their existing rollback status. The batch's one newly active read has a legacy handler.
 - The standalone `tests/t1-readiness-report.test.js` passed 42 checks and failed its existing Hacker News Chrome runtime-stamp assertion on both the pinned base and the batch branch. The readiness gate in extension validation passed.
 - The serialized baseline `npm test` stopped in `browser-editing-actions.test.mjs` when the MV3 public-navigation assertion received `net::ERR_ABORTED`. The same assertion passed in an isolated retry.
+- The integrated `npm test` run passed in full with exit code 0 on Node 20.20.2 and npm 10.8.2. It acquired the shared test locks and verified that port 7226 was free before starting.
