@@ -942,6 +942,98 @@ test('shadow clicks pass real readiness and post-click failures never invite ano
     } finally { await close(); }
   });
 
+// The real readiness checks scroll each target into view first. After that
+// scroll an action keeps the node it found, looks a plain selector up again
+// only when that node left the page, and never re-targets a snapshot ref.
+test('actions keep their element after readiness scrolls the page, and refuse a ref whose node is gone',
+  { skip: !chrome }, async () => {
+    const { ws, close } = await openFixture('scroll-refetch.html');
+    try {
+      const results = await evaluate(ws, `(async () => {
+        const out = {};
+        const run = async (name, call) => {
+          await resetPage();
+          const result = await call();
+          out[name] = { result, events: events.slice(), scrollY: Math.round(scrollY) };
+        };
+        await run('clickText', () => FSB.tools.click({ text: 'Load more results' }));
+        await run('type', () => FSB.tools.type({ selector: '#name.fresh', text: 'Ada', clear_first: true }));
+        out.type.value = document.getElementById('name').value;
+        await run('select', () => FSB.tools.selectOption({ selector: '#size.fresh', value: 'm' }));
+        out.select.value = document.getElementById('size').value;
+        await run('check', () => FSB.tools.toggleCheckbox({ selector: '#agree.fresh', checked: true }));
+        out.check.checked = document.getElementById('agree').checked;
+        await run('focus', () => FSB.tools.focus({ selector: '#menu.fresh' }));
+        out.focus.active = document.activeElement.id;
+        await run('hover', () => FSB.tools.hover({ selector: '#menu.fresh' }));
+        await run('rightClick', () => FSB.tools.rightClick({ selector: '#menu.fresh' }));
+        await run('doubleClick', () => FSB.tools.doubleClick({ selector: '#menu.fresh' }));
+
+        const ready = FSB.smartEnsureReady;
+        try {
+          // A re-render replaced the node while readiness ran: the same
+          // selector finds its replacement, which gets the click.
+          await run('replaced', () => {
+            FSB.smartEnsureReady = async element => {
+              const fresh = element.cloneNode(true);
+              fresh.addEventListener('click', () => events.push('click:replacement'));
+              element.replaceWith(fresh);
+              return { ready: true, scrolled: true };
+            };
+            return FSB.tools.click({ selector: '#more' });
+          });
+          // A ref names one node. Its generated selector now finds the second
+          // row, which must not get the click.
+          await run('staleRef', () => {
+            FSB.smartEnsureReady = async element => { element.remove(); return { ready: true, scrolled: true }; };
+            return FSB.tools.click({ ref: 'e7', selector: '.row button' });
+          });
+          await run('staleRefType', () => FSB.tools.type({ ref: 'e8', selector: '#name', text: 'x' }));
+          // The node under a select_option selector is no longer a select.
+          await run('notSelect', () => {
+            FSB.smartEnsureReady = async element => {
+              const input = document.createElement('input'); input.id = element.id;
+              element.replaceWith(input);
+              return { ready: true, scrolled: true };
+            };
+            return FSB.tools.selectOption({ selector: '#size', value: 'm' });
+          });
+        } finally {
+          FSB.smartEnsureReady = ready;
+        }
+        return out;
+      })()`);
+
+      const scrolledFor = ['clickText', 'type', 'select', 'check', 'focus', 'hover', 'rightClick', 'doubleClick'];
+      for (const name of scrolledFor) {
+        const { result, scrollY } = results[name];
+        assert.equal(result.success, true, `${name}: ${result.error}`);
+        assert.ok(scrollY > 1000, `${name}: readiness scrolled the target into view`);
+      }
+      assert.deepEqual(results.clickText.events, ['click:more']);
+      assert.equal(results.clickText.result.scrolled, true);
+      assert.equal(results.type.value, 'Ada');
+      assert.equal(results.select.value, 'm');
+      assert.equal(results.check.checked, true);
+      assert.equal(results.focus.active, 'menu');
+      assert.ok(results.hover.events.includes('mouseover:menu'), JSON.stringify(results.hover.events));
+      assert.deepEqual(results.rightClick.events, ['contextmenu:menu']);
+      assert.deepEqual(results.doubleClick.events, ['dblclick:menu']);
+
+      assert.equal(results.replaced.result.success, true, results.replaced.result.error);
+      assert.deepEqual(results.replaced.events, ['click:replacement']);
+
+      assert.equal(results.staleRef.result.success, false);
+      assert.match(results.staleRef.result.error, /ref "e7" no longer names a node on the page/);
+      assert.deepEqual(results.staleRef.events, [], 'the other row was not clicked');
+      assert.equal(results.staleRefType.result.success, false);
+      assert.match(JSON.stringify(results.staleRefType.result), /ref \\"e8\\" no longer names a node on the page/);
+
+      assert.equal(results.notSelect.result.success, false);
+      assert.match(JSON.stringify(results.notSelect.result), /Select element not found with selector: #size/);
+    } finally { await close(); }
+  });
+
 test('native email and number inputs append at the end and replace with one insertion',
   { skip: !chrome }, async () => {
     const { ws, close } = await openFixture('editing-regressions.html');

@@ -1590,6 +1590,83 @@ async function waitForStability(profile = 'click', overrides = {}) {
 }
 
 /**
+ * Find the element whose rendered text contains `text`: the last match in page
+ * order that has a size, which is the innermost one. (The click tool's old
+ * "first visible match" fallback could never find one the last-match pass had
+ * missed, so it is gone.)
+ * @param {string} text
+ * @returns {{element: Element|null, candidateCount: number}}
+ */
+function findVisibleElementByText(text) {
+  const searchText = String(text || '').toLowerCase();
+  const candidates = [];
+  if (!searchText || !document.body) return { element: null, candidateCount: 0 };
+
+  // Use TreeWalker for efficient traversal of all elements
+  const walker = document.createTreeWalker(
+    document.body,
+    NodeFilter.SHOW_ELEMENT,
+    {
+      acceptNode: (node) => {
+        // Skip invisible containers early
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') {
+          return NodeFilter.FILTER_REJECT; // Skip node and its children
+        }
+        // Check if this element's own text content matches
+        // Use innerText (rendered text only) for accuracy
+        const nodeText = (node.innerText || node.textContent || '').toLowerCase();
+        if (nodeText.includes(searchText)) {
+          return NodeFilter.FILTER_ACCEPT;
+        }
+        return NodeFilter.FILTER_SKIP; // Skip node but check children
+      }
+    }
+  );
+
+  let node;
+  while ((node = walker.nextNode())) {
+    candidates.push(node);
+  }
+
+  // Find the most specific match: prefer the deepest (most nested) element
+  // whose text matches, as it is closest to the actual text content.
+  // Filter for visibility: non-zero dimensions.
+  for (let i = candidates.length - 1; i >= 0; i--) {
+    const rect = candidates[i].getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) return { element: candidates[i], candidateCount: candidates.length };
+  }
+  return { element: null, candidateCount: candidates.length };
+}
+
+/**
+ * The element to act on after readiness scrolled the page. Scrolling moves
+ * nodes and does not replace them, so the node already found stays the target
+ * while it is in the page. A snapshot ref names one node and is never
+ * re-targeted. Anything else is looked up again with `reresolve`.
+ * @param {Element|null} element
+ * @param {Object} params
+ * @param {function(): (Element|null)} reresolve
+ * @returns {{element: Element|null, error?: string}}
+ */
+function refetchAfterScroll(element, params, reresolve) {
+  if (element && element.isConnected) return { element };
+  if (params && params.ref) {
+    return {
+      element: null,
+      error: `Element became stale after scrolling: ref "${params.ref}" no longer names a node on the page. Take a new snapshot and use its refs.`
+    };
+  }
+  let again = null;
+  try {
+    again = reresolve();
+  } catch (_error) {
+    again = null;
+  }
+  return again ? { element: again } : { element: null, error: 'Element became stale after scrolling' };
+}
+
+/**
  * Find the submit button within a form element using priority-ordered selectors.
  * Priority: button[type=submit] > input[type=submit] > last non-reset button > input[type=image]
  * @param {HTMLFormElement} formElement - The form to search within
@@ -2372,68 +2449,15 @@ const tools = {
     // This handles dynamic apps (LinkedIn/Ember, Facebook/React) where IDs
     // regenerate and CSS classes are shared across list items.
     if (params.text && typeof params.text === 'string') {
-      const searchText = params.text.toLowerCase();
-      const candidates = [];
-
-      // Use TreeWalker for efficient traversal of all elements
-      const walker = document.createTreeWalker(
-        document.body,
-        NodeFilter.SHOW_ELEMENT,
-        {
-          acceptNode: (node) => {
-            // Skip invisible containers early
-            const style = window.getComputedStyle(node);
-            if (style.display === 'none' || style.visibility === 'hidden') {
-              return NodeFilter.FILTER_REJECT; // Skip node and its children
-            }
-            // Check if this element's own text content matches
-            // Use innerText (rendered text only) for accuracy
-            const nodeText = (node.innerText || node.textContent || '').toLowerCase();
-            if (nodeText.includes(searchText)) {
-              return NodeFilter.FILTER_ACCEPT;
-            }
-            return NodeFilter.FILTER_SKIP; // Skip node but check children
-          }
-        }
-      );
-
-      let node;
-      while ((node = walker.nextNode())) {
-        candidates.push(node);
-      }
-
-      // Find the most specific match: prefer the deepest (most nested) element
-      // whose text matches, as it is closest to the actual text content.
-      // Filter for visibility: non-zero dimensions.
-      let textMatchElement = null;
-      for (let i = candidates.length - 1; i >= 0; i--) {
-        const el = candidates[i];
-        const rect = el.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
-          textMatchElement = el;
-          break;
-        }
-      }
-
-      // D-05: If no "deepest visible" found, fall back to first visible match
-      if (!textMatchElement) {
-        for (const el of candidates) {
-          const rect = el.getBoundingClientRect();
-          if (rect.width > 0 && rect.height > 0) {
-            textMatchElement = el;
-            break;
-          }
-        }
-      }
+      const textSearch = findVisibleElementByText(params.text);
+      const textMatchElement = textSearch.element;
 
       if (textMatchElement) {
         // Found element by text -- skip the selector cascade and proceed
-        // directly to the readiness/click logic below.
+        // directly to the readiness/click logic below. The marker below only
+        // reports how the element was found; it is never queried.
         element = textMatchElement;
         selectorUsed = `[text-match: "${params.text}"]`;
-        // Cache element for potential re-use
-        const textSelector = `[text-match-${Date.now()}]`;
-        FSB.elementCache?.set(textSelector, element);
       } else {
         // No visible element matches the text
         actionRecorder.record(null, 'click', params, {
@@ -2449,10 +2473,10 @@ const tools = {
         });
         return {
           success: false,
-          error: `No visible element found containing text "${params.text}". ${candidates.length} hidden/zero-dimension elements matched. Try scrolling the page or using a CSS selector instead.`,
+          error: `No visible element found containing text "${params.text}". ${textSearch.candidateCount} hidden/zero-dimension elements matched. Try scrolling the page or using a CSS selector instead.`,
           tool: 'click',
           textSearched: params.text,
-          hiddenMatches: candidates.length
+          hiddenMatches: textSearch.candidateCount
         };
       }
     }
@@ -2539,7 +2563,7 @@ const tools = {
             if (!element.isConnected) {
               return buildFailureReport('click', selectorUsed, null, 'Element no longer in DOM');
             }
-            if (selectorUsed && !selectorUsed.startsWith('[text-match:') &&
+            if (selectorUsed && !selectorUsed.startsWith('[text-match:') && !params.ref &&
                 FSB.querySelectorWithShadow(selectorUsed) !== element) {
               return buildFailureReport('click', selectorUsed, null, 'Selector changed before click');
             }
@@ -2579,9 +2603,13 @@ const tools = {
 
     // Re-fetch element after scroll (may have become stale)
     if (readiness.scrolled) {
-      element = FSB.querySelectorWithShadow(selectorUsed);
+      const foundByText = !!selectorUsed && selectorUsed.startsWith('[text-match:');
+      const refetched = refetchAfterScroll(element, params, () => (foundByText
+        ? findVisibleElementByText(params.text).element
+        : FSB.querySelectorWithShadow(selectorUsed)));
+      element = refetched.element;
       if (!element) {
-        return buildFailureReport('click', params.selector, null, 'Element became stale after scrolling');
+        return buildFailureReport('click', params.selector, null, refetched.error);
       }
     }
 
@@ -2593,7 +2621,9 @@ const tools = {
       if (!element.isConnected) {
         return buildFailureReport('click', params.selector, null, 'Element no longer in DOM');
       }
-      if (selectorUsed && !selectorUsed.startsWith('[text-match:') &&
+      // A ref names one node, so a different first match for its generated
+      // selector says nothing about it.
+      if (selectorUsed && !selectorUsed.startsWith('[text-match:') && !params.ref &&
           FSB.querySelectorWithShadow(selectorUsed) !== element) {
         return buildFailureReport('click', selectorUsed, null, 'Selector changed before click');
       }
@@ -2985,9 +3015,10 @@ const tools = {
 
       // Re-fetch element after potential scroll (may have become stale)
       if (readiness.scrolled) {
-        element = FSB.querySelectorWithShadow(currentSelector);
+        const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(currentSelector));
+        element = refetched.element;
         if (!element) {
-          lastAttemptError = 'Element became stale after scrolling';
+          lastAttemptError = refetched.error;
           continue; // Try next selector
         }
       }
@@ -3835,9 +3866,10 @@ const tools = {
         }
 
         if (readiness.scrolled) {
-          element = FSB.querySelectorWithShadow(currentSelector);
+          const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(currentSelector));
+          element = refetched.element;
           if (!element) {
-            lastAttemptError = 'Element became stale after scrolling';
+            lastAttemptError = refetched.error;
             continue;
           }
         }
@@ -4410,10 +4442,11 @@ const tools = {
     }
 
     if (readiness.scrolled) {
-      element = FSB.querySelectorWithShadow(params.selector);
+      const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(params.selector));
+      element = refetched.element;
       if (!element) {
-        actionRecorder.record(null, 'rightClick', params, { selectorTried: params.selector, elementFound: false, success: false, error: 'Element became stale after scrolling', diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
-        return { success: false, error: 'Element became stale after scrolling', selector: params.selector };
+        actionRecorder.record(null, 'rightClick', params, { selectorTried: params.selector, elementFound: false, success: false, error: refetched.error, diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
+        return { success: false, error: refetched.error, selector: params.selector };
       }
     }
 
@@ -4444,10 +4477,11 @@ const tools = {
     }
 
     if (readiness.scrolled) {
-      element = FSB.querySelectorWithShadow(params.selector);
+      const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(params.selector));
+      element = refetched.element;
       if (!element) {
-        actionRecorder.record(null, 'doubleClick', params, { selectorTried: params.selector, elementFound: false, success: false, error: 'Element became stale after scrolling', diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
-        return { success: false, error: 'Element became stale after scrolling', selector: params.selector };
+        actionRecorder.record(null, 'doubleClick', params, { selectorTried: params.selector, elementFound: false, success: false, error: refetched.error, diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
+        return { success: false, error: refetched.error, selector: params.selector };
       }
     }
 
@@ -4870,10 +4904,11 @@ const tools = {
     }
 
     if (readiness.scrolled) {
-      element = FSB.querySelectorWithShadow(params.selector);
+      const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(params.selector));
+      element = refetched.element;
       if (!element) {
-        actionRecorder.record(null, 'focus', params, { selectorTried: params.selector, elementFound: false, success: false, error: 'Element became stale after scrolling', diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
-        return { success: false, error: 'Element became stale after scrolling', selector: params.selector };
+        actionRecorder.record(null, 'focus', params, { selectorTried: params.selector, elementFound: false, success: false, error: refetched.error, diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
+        return { success: false, error: refetched.error, selector: params.selector };
       }
     }
 
@@ -4921,10 +4956,11 @@ const tools = {
     }
 
     if (readiness.scrolled) {
-      element = FSB.querySelectorWithShadow(params.selector);
+      const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(params.selector));
+      element = refetched.element;
       if (!element) {
-        actionRecorder.record(null, 'hover', params, { selectorTried: params.selector, elementFound: false, success: false, error: 'Element became stale after scrolling', diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
-        return { success: false, error: 'Element became stale after scrolling', selector: params.selector };
+        actionRecorder.record(null, 'hover', params, { selectorTried: params.selector, elementFound: false, success: false, error: refetched.error, diagnostic: generateDiagnostic('elementNotFound', { selector: params.selector }), duration: Date.now() - startTime });
+        return { success: false, error: refetched.error, selector: params.selector };
       }
     }
 
@@ -4981,7 +5017,12 @@ const tools = {
 
         const readiness = await FSB.smartEnsureReady(element, 'selectOption');
         if (!readiness.ready) { lastAttemptError = `Element not ready: ${readiness.failureReason}`; continue; }
-        if (readiness.scrolled) { element = FSB.querySelectorWithShadow(currentSelector); if (!element) { lastAttemptError = 'Element became stale after scrolling'; continue; } }
+        if (readiness.scrolled) {
+          const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(currentSelector));
+          element = refetched.element;
+          if (!element) { lastAttemptError = refetched.error; continue; }
+          if (element.tagName !== 'SELECT') { lastAttemptError = `Select element not found with selector: ${currentSelector}`; continue; }
+        }
 
         const preState = captureActionState(element, 'selectOption');
 
@@ -5037,7 +5078,12 @@ const tools = {
 
         const readiness = await FSB.smartEnsureReady(element, 'toggleCheckbox');
         if (!readiness.ready) { lastAttemptError = `Element not ready: ${readiness.failureReason}`; continue; }
-        if (readiness.scrolled) { element = FSB.querySelectorWithShadow(currentSelector); if (!element) { lastAttemptError = 'Element became stale after scrolling'; continue; } }
+        if (readiness.scrolled) {
+          const refetched = refetchAfterScroll(element, params, () => FSB.querySelectorWithShadow(currentSelector));
+          element = refetched.element;
+          if (!element) { lastAttemptError = refetched.error; continue; }
+          if (element.type !== 'checkbox' && element.type !== 'radio') { lastAttemptError = `Checkbox/radio element not found with selector: ${currentSelector}`; continue; }
+        }
 
         const preState = captureActionState(element, 'toggleCheckbox');
         if (params.checked !== undefined) { element.checked = params.checked; } else { element.checked = !element.checked; }
