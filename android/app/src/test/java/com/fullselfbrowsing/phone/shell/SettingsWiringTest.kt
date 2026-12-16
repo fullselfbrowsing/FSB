@@ -85,11 +85,13 @@ class SettingsWiringTest {
     @Test
     fun unpairStripsTheSecretAndKeepsFsbOnAndEverythingElse() {
         val unpair = service.substringAfter("internal fun unpair()").substringBefore("\n    }\n")
+        // Review A-IN-01: the bridge unbinds before the secret goes, so a pairing that completes in between cannot
+        // leave a fresh secret on disk after the revoke.
         val steps = listOf(
-            "KillSwitch.revoke(filesDir)",
-            "File(filesDir, PendingPair.FILE).delete()",
             "gestureSink.cancelInFlight()",
             "bridge.unbind()",
+            "KillSwitch.revoke(filesDir)",
+            "File(filesDir, PendingPair.FILE).delete()",
             "closeSession()",
             "runs.clear()",
             "recentApps.clear()",

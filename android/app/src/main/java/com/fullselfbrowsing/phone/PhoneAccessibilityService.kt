@@ -950,10 +950,12 @@ class PhoneAccessibilityService : AccessibilityService() {
      * never deletes the vault, the recordings, app memory or usage.
      */
     internal fun unpair() {
+        gestureSink.cancelInFlight()
+        // Before the secret goes: unbind moves the bridge to a new generation under its lock, so a device:paired
+        // already on its way writes no new secret after the revoke, and a queued retry dials nothing (review A-IN-01).
+        bridge.unbind()
         KillSwitch.revoke(filesDir)
         File(filesDir, PendingPair.FILE).delete()
-        gestureSink.cancelInFlight()
-        bridge.unbind()
         closeSession()
         runs.clear()
         recentApps.clear()

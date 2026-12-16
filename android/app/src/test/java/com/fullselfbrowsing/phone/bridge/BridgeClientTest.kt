@@ -658,6 +658,29 @@ class BridgeClientTest {
         }
     }
 
+    @Test fun aPairingThatLandsAfterUnbindWritesNoSecret() {
+        // Review A-IN-01: Unpair unbinds before it revokes, so a device:paired already on its way stores nothing
+        // after the revoke and dials nothing.
+        val sockets = RecordingSockets()
+        val dir = Files.createTempDirectory("fsb-unbind-pairing").toFile()
+        val client = BridgeClient(TokenStore(dir), SafetySupervisor(), sockets)
+        var paired = 0
+        client.onPaired = { paired++ }
+        try {
+            val pairing = client.openPair("pair-token")!!
+            client.unbind()
+            sockets.at(0).events.onMessage(
+                pairing,
+                """{"id":"pair","type":"device:paired","payload":{"deviceId":"device-9","secret":"late-secret","expiresAt":${Long.MAX_VALUE}}}""",
+            )
+            assertEquals(null, client.store.readSecret())
+            assertEquals(0, paired)
+            assertEquals(1, sockets.count())
+        } finally {
+            client.shutDown()
+        }
+    }
+
     @Test fun unbindCancelsARetryThatWasWaiting() {
         val sockets = RecordingSockets()
         val client = BridgeClient(TokenStore(loopbackBinding("fsb-unbind-retry")), SafetySupervisor(), sockets)
