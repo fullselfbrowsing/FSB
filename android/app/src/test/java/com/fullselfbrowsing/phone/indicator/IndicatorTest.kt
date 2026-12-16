@@ -184,6 +184,32 @@ class IndicatorTest {
     }
 
     @Test
+    fun theSpawnAndTheGlowStartOnTheirFirstFrameInView() {
+        // The spin after that fix (S24, 2026-12-16): the glow's window came up from GONE about 130 ms after
+        // the spawn was asked for. Its first frame on screen showed the pop run out and vgIn at 28%.
+        val dir = "android/app/src/main/java/com/fullselfbrowsing/phone/indicator"
+        val pill = repoFile("$dir/PillView.kt").readText()
+        // Every time the pill reads goes through its clock; nothing takes the frame clock directly.
+        assertEquals(0, Regex("val now = (drawingTime|SystemClock\\.uptimeMillis\\(\\))").findAll(pill).count())
+        val apply = pill.substringAfter("fun apply(view: VisualSession.View").substringBefore("if (!visible) {")
+        assertTrue(apply.contains("if (visible && !exists) pillClock.start(frameTime)"))
+        assertTrue(apply.indexOf("pillClock.start(") in 0 until apply.indexOf("val now = pillClock.at(frameTime)"))
+        assertTrue(pill.substringAfter("override fun onDraw(canvas: Canvas) {").substringBefore("runBeats(now)")
+            .contains("val now = pillClock.frame(drawingTime, inView = alpha >= 1f)"))
+        assertTrue(pill.substringAfter("fun touch(event: MotionEvent)").substringBefore("when (event.actionMasked)")
+            .contains("pillClock.at(SystemClock.uptimeMillis())"))
+        // The sweep and the orbit keep their phase on the frame clock their start comes from.
+        assertTrue(pill.substringAfter("private fun cycle(").substringBefore("\n\n").contains("now + pillClock.lag - formStart"))
+        // The glow: vgIn starts again on its first frame that is not quiet, before that frame is drawn.
+        val badge = repoFile("$dir/OverlayBadge.kt").readText()
+        val show = badge.substringAfter("fun show(state: VisualSession.Glow, now: Long) {").substringBefore("setState(state, now)")
+        assertTrue(show.indexOf("glowAt = now") in 0 until show.indexOf("glowUnseen = true"))
+        val draw = badge.substringAfter("if (!quiet) {").substringBefore("getLocationOnScreen(origin)")
+        assertTrue(draw.indexOf("if (glowUnseen && glowState != null) {") in 0 until draw.indexOf("drawGlow(canvas, now)"))
+        assertTrue(draw.substringBefore("drawGlow(canvas, now)").contains("glowAt = now"))
+    }
+
+    @Test
     fun anActionWithoutASidecarLeavesNoSessionBehind() {
         val badge = OverlayBadge()
         badge.setActing()
