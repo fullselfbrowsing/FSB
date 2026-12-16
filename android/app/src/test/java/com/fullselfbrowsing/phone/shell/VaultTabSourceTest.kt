@@ -193,7 +193,7 @@ class VaultTabSourceTest {
         val forms = source("shell/VaultForms.kt")
         for (expression in listOf("PasswordVisualTransformation()", "KeyboardType.NumberPassword", "autoCorrectEnabled = false",
             "VaultEntryRules.loginForm(", "VaultEntryRules.cardForm(", "AppCatalog().query(", "VaultEntryRules.appAllowed(",
-            "VaultModel.detectBrand(number)", "DropdownMenu(", "onDispose {")) {
+            "brandAsTyped(number)", "DropdownMenu(", "onDispose {")) {
             assertTrue(expression, forms.contains(expression))
         }
         // The secret fields are password fields whatever the eye says (B-WR-01): bullets in semantics, and no Copy or

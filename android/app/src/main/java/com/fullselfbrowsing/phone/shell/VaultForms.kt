@@ -190,7 +190,7 @@ internal fun CardForm(
         PlainField(nickname, VaultCopy.NICKNAME_FIELD, open, help = VaultCopy.NICKNAME_HELP) { nickname = it }
         PlainField(holder, VaultCopy.HOLDER_FIELD, open, placeholder = VaultCopy.HOLDER_PLACEHOLDER) { holder = it }
         // The badge follows the number as it is typed; on edit, until one is typed, the saved card's brand.
-        val brand = if (number.isNotBlank()) VaultModel.detectBrand(number) else draft?.cardBrand ?: "unknown"
+        val brand = if (number.isNotBlank()) brandAsTyped(number) else draft?.cardBrand ?: "unknown"
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(VaultCopy.NUMBER_FIELD, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
             BrandPill(brandLabel(brand))
@@ -268,6 +268,24 @@ private fun PlainField(
         supportingText = help?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
     )
+}
+
+/**
+ * The card form's live badge: FSB's brandOf (vault-page.js), read from the leading digits as they are typed, so
+ * "Card brand is detected automatically as you type" holds from the first digit. For the badge only: what is stored
+ * is still VaultModel.detectBrand's, from the whole number.
+ */
+internal fun brandAsTyped(text: String): String {
+    val digits = VaultModel.cardDigits(text)
+    return when {
+        digits.startsWith("4") -> "visa"
+        Regex("^(5[1-5]|2[2-7])").containsMatchIn(digits) -> "mastercard"
+        Regex("^3[47]").containsMatchIn(digits) -> "amex"
+        Regex("^(6011|65|64[4-9])").containsMatchIn(digits) -> "discover"
+        Regex("^3(0[0-5]|[689])").containsMatchIn(digits) -> "diners"
+        digits.startsWith("35") -> "jcb"
+        else -> "unknown"
+    }
 }
 
 /**
