@@ -719,9 +719,11 @@ export function sampleHtmlReadArguments(params) {
 export async function compileHtmlReadCandidate(slug, handler) {
   try {
     const atlasProfile = slug === 'mongodb.get_current_user' && handler.origin === atlasContextOrigin;
-    const contract = atlasProfile ? { endpoint: '/', query: {} } : handler.htmlContract;
+    const tiktokProfile = slug === 'tiktok.get_user_profile' && handler.origin === 'https://www.tiktok.com'
+      && handler.responseContract?.kind === 'tiktok-profile-html';
+    const contract = atlasProfile ? { endpoint: '/', query: {} } : tiktokProfile ? handler.responseContract : handler.htmlContract;
     if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false || !contract
-        || (!atlasProfile && !slug.startsWith('hackernews.'))) {
+        || (!atlasProfile && !tiktokProfile && !slug.startsWith('hackernews.'))) {
       reject('unsupported-document-contract');
     }
     const origin = handler.origin;
@@ -729,14 +731,17 @@ export async function compileHtmlReadCandidate(slug, handler) {
       schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET', authStrategy: 'same-origin-cookie',
       params: structuredClone(handler.params),
       request: { query: { ...contract.query }, header: { Accept: atlasProfile ? atlasContextAccept : 'text/html' } },
-      responseDecoder: atlasProfile ? 'mongodb-current-user' : 'hackernews-html'
+      responseDecoder: atlasProfile ? 'mongodb-current-user' : tiktokProfile ? contract.kind : 'hackernews-html'
     };
-    for (const args of sampleHtmlReadArguments(recipe.params)) {
+    const argsSamples = sampleHtmlReadArguments(recipe.params);
+    if (tiktokProfile) argsSamples.push({ username: '@@/fixture.name/' });
+    for (const args of argsSamples) {
       const captured = await probeRequest(handler, args, origin);
       const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
       if (!bound.success || !captured || captured.url !== bound.spec.url || captured.origin !== origin
           || captured.method !== 'GET' || captured.authStrategy !== recipe.authStrategy
-          || captured.body != null || (atlasProfile ? captured.extract !== '@' : captured.extract != null) || captured.followRedirects
+          || captured.body != null || ((atlasProfile || tiktokProfile) ? captured.extract !== '@' : captured.extract != null)
+          || captured.followRedirects
           || captured.csrfSource || captured._authNeed || captured.authSource
           || captured.query && Object.keys(captured.query).length
           || !isDeepStrictEqual(captured.headers, bound.spec.headers)) {

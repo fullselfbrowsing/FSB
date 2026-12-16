@@ -554,11 +554,14 @@
       if ((request.orchestra || starbucksOrchestra) && (!global.FsbStarbucksOrchestra || !global.FsbStarbucksOrchestra.matches(recipe))) {
         throw new Error('invalid-starbucks-orchestra-read');
       }
-      var reviewedDecoder = starbucksOrchestra || ['redfin-stingray', 'starbucks-html', 'starbucks-json'].includes(recipe.responseDecoder);
+      var tiktokProfile = recipe.responseDecoder === 'tiktok-profile-html';
+      var reviewedDecoder = starbucksOrchestra || tiktokProfile
+        || ['redfin-stingray', 'starbucks-html', 'starbucks-json'].includes(recipe.responseDecoder);
       if (reviewedDecoder) {
         var redfin = recipe.responseDecoder === 'redfin-stingray';
         var starbucksHtml = recipe.responseDecoder === 'starbucks-html';
-        var reviewedHandlers = redfin ? global.FsbHandlerRedfin : global.FsbHandlerStarbucks;
+        var reviewedHandlers = tiktokProfile ? global.FsbHandlerTiktok
+          : redfin ? global.FsbHandlerRedfin : global.FsbHandlerStarbucks;
         var reviewedHandler = reviewedHandlers && owns(reviewedHandlers, recipe.id) && reviewedHandlers[recipe.id];
         var reviewedContract = reviewedHandler && reviewedHandler.responseContract;
         if (!reviewedContract || reviewedHandler.origin !== origin || reviewedHandler.sideEffectClass !== 'read'
@@ -567,8 +570,10 @@
             || opts.tabOrigin !== origin || recipe.tenantFamily || recipe.method !== (starbucksOrchestra ? 'POST' : 'GET')
             || recipe.authStrategy !== 'same-origin-cookie' || !request.header
             || Object.keys(request.header).length !== (starbucksOrchestra ? 2 : 1)
-            || request.header.Accept !== (starbucksHtml ? 'text/html,application/json' : 'application/json')
+            || request.header.Accept !== (tiktokProfile ? 'text/html' : starbucksHtml ? 'text/html,application/json' : 'application/json')
             || (starbucksHtml && (Object.keys(properties).length || Object.keys(request.query || {}).length))
+            || (tiktokProfile && (recipe.sessionContext || Object.keys(request.query || {}).length
+              || Object.keys(request).some(function(key) { return key !== 'header' && key !== 'query'; })))
             || Object.keys(request).some(function(key) {
               return !['query', 'header', 'csrf', 'omitEmptyQuery', 'orchestra'].includes(key);
             })) {
@@ -633,6 +638,10 @@
           throw new Error('invalid-endpoint-param');
         }
         var value = String(args[name]);
+        if (tiktokProfile) {
+          value = reviewedContract.normalizeUsername(value);
+          if (!value) { throw new Error('empty-tiktok-username'); }
+        }
         if (request.storageRead && /[\\/]|%[a-f0-9]{2}/i.test(value)) { throw new Error('invalid-storage-read-id'); }
         var bound = encodeURIComponent(value);
         if (name === request.npmPackageName) {

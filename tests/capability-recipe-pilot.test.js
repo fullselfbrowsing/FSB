@@ -1332,6 +1332,113 @@ test('Hacker News recipes parse the same documents and preserve page and usernam
   }
 });
 
+test('TikTok profile recipes bind one same-origin document and project only the reviewed profile', async () => {
+  const { compileHtmlReadCandidate } = await compiler;
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const recipe = require('../catalog/recipes/cohorts/tiktok.get_user_profile.json');
+  const handler = require('../catalog/handlers/tiktok.js')[recipe.id];
+  const origin = recipe.origin;
+  const profile = {
+    user: {
+      id: 'test-id', uniqueId: 'fixture.name', nickname: 'Fixture Name', signature: 'Fixture bio',
+      verified: true, avatarMedium: 'https://avatar.example.test/fixture.jpg', isOrganization: 1,
+      secUid: 'public-opaque-id', bioLink: { link: 'https://bio.example.test/' }, createTime: '42',
+      unprojected: 'fixture-unprojected'
+    },
+    stats: { followerCount: 16, followingCount: 2, heart: 3000000000, heartCount: 1, videoCount: 3 }
+  };
+  const document = detail => '<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">'
+    + JSON.stringify({ __DEFAULT_SCOPE__: { 'webapp.user-detail': detail, other: 'fixture-unprojected' } })
+    + '</script>';
+  const html = document({ statusCode: 0, userInfo: profile });
+  const headers = { 'Content-Type': 'text/html' };
+  const args = { username: '@@/fixture.name/' };
+  const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+  assert.deepEqual((await compileHtmlReadCandidate(recipe.id, handler)).recipe, recipe);
+  const globals = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex, FsbServiceDenylist: globalThis.FsbServiceDenylist, chrome: globalThis.chrome
+  };
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(recipe.id, origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.deepEqual(entry.recipe, recipe);
+    const legacy = entry.legacyHandler.handler;
+    const consent = await FsbConsentGate.evaluate({ slug: recipe.id, origin, entry });
+    assert.equal(consent.method, 'GET');
+    assert.equal(consent.sideEffectClass, 'read');
+
+    const read = await replayPair(recipe, legacy, args, null, origin, { invoke, body: html, headers });
+    assert.equal(read.request.url, origin + '/@fixture.name');
+    assert.equal(read.request.redirect, 'manual');
+    assert.deepEqual(read.request.headers, { accept: 'text/html' });
+    assert.equal(read.migrated.tier, 'T1b');
+    assert.equal(read.migrated.text, undefined);
+    assert.deepEqual(read.migrated.data, {
+      user: {
+        id: 'test-id', unique_id: 'fixture.name', nickname: 'Fixture Name', signature: 'Fixture bio',
+        verified: true, avatar_url: 'https://avatar.example.test/fixture.jpg', private_account: false,
+        is_organization: true, sec_uid: 'public-opaque-id', bio_link: 'https://bio.example.test/', create_time: 42
+      },
+      stats: { follower_count: 16, following_count: 2, heart_count: 3000000000, video_count: 3, digg_count: 0, friend_count: 0 }
+    });
+    const sparse = await replayPair(recipe, legacy, { username: ' fixture &é ' }, null, origin, {
+      body: document({ userInfo: { user: { id: 'minimal' } } }), headers
+    });
+    assert.equal(sparse.request.url, origin + '/@fixture%20%26%C3%A9');
+    assert.equal(sparse.migrated.data.user.nickname, '');
+    assert.equal(sparse.migrated.data.stats.follower_count, 0);
+    assert.equal(sparse.migrated.data.user.verified, false);
+
+    for (const [status, body, code] of [
+      [200, '<html>Sign in</html>', 'RECIPE_DOM_FALLBACK_PENDING'],
+      [200, '<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">Definitely not JSON</script>', 'RECIPE_DOM_FALLBACK_PENDING'],
+      [200, document({ statusCode: 10221, userInfo: profile }), 'RECIPE_DOM_FALLBACK_PENDING'],
+      [200, document({ userInfo: { user: { id: 'fixture', signature: ['unprojected'] } } }), 'RECIPE_DOM_FALLBACK_PENDING'],
+      [200, html + ' '.repeat(256 * 1024), 'RECIPE_RESPONSE_TOO_LARGE'],
+      [302, html, 'RECIPE_LOGGED_OUT'],
+      [403, html, 'RECIPE_FORBIDDEN']
+    ]) {
+      const failed = await replayPair(recipe, legacy, args, null, origin, { status, body, headers });
+      assert.equal(failed.migrated.code || classifyRecipeBroken(failed.migrated, recipe).code, code);
+      assert.equal(failed.migrated.data, undefined);
+      assert.equal(failed.migrated.text, undefined);
+    }
+
+    assert.equal(interpretRecipe(recipe, args, { ...opts, trustedProvenance: 'learned' }).success, false);
+    assert.equal(interpretRecipe(recipe, args, { ...opts, tabOrigin: 'https://www.tiktok.com.example.test' }).success, false);
+    assert.equal(interpretRecipe({ ...recipe, endpoint: '/api/user/detail/' }, args, opts).success, false);
+    assert.equal(interpretRecipe({ ...recipe, request: { ...recipe.request, query: { unrelated: 'fixture' } } }, args, opts).success, false);
+    assert.equal(interpretRecipe(recipe, { username: '@@//' }, opts).success, false);
+
+    let injected = 0;
+    globalThis.chrome = {
+      tabs: { get: async () => ({ id: 7, url: 'https://www.tiktok.com.example.test/' }) },
+      scripting: { executeScript: async () => { injected++; } }
+    };
+    const bound = interpretRecipe(recipe, args, opts);
+    assert.equal(bound.success, true);
+    assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+    globalThis.FsbServiceDenylist = { isDenied: candidate => ({ denied: candidate === origin }) };
+    assert.equal((await invoke(recipe.id, args, { origin, tabId: 7 })).code, 'RECIPE_CONSENT_BLOCKED');
+    assert.equal(injected, 0);
+
+    migration.cohorts.find(cohort => cohort.id === 'tiktok-profile-document').enabled = false;
+    const rollback = catalog.resolve(recipe.id, origin);
+    assert.equal(rollback.tier, 'T1a');
+    assert.equal(rollback.handler, legacy);
+  } finally {
+    for (const [name, value] of Object.entries(globals)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
 test('Zendesk recipes bind to the selected tenant origin and reject unrelated tab origins', async () => {
   await compiler;
   const recipe = require('../catalog/recipes/cohorts/zendesk.get_ticket.json');

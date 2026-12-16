@@ -236,6 +236,11 @@
       "path": "catalog/handlers/snowflake.js",
       "note": "Snowsight lists worksheets and folders in the current session (https://docs.snowflake.com/en/user-guide/ui-snowsight-worksheets). The page actions and fixed relative entity-list request use the OpenTabs snapshot at 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/snowflake/src/snowflake-api.ts and src/tools/. Only the page URL path, server origin, and explicit session or entity fields cross the page boundary."
     },
+    "tiktok-profile-document": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/tiktok.js",
+      "note": "TikTok documents the public creator URL at https://developers.tiktok.com/docs/en/embed-creator-profiles. The exact reviewed SSR contract is OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/tiktok/src/tiktok-api.ts and src/tools/{get-user-profile,schemas}.ts. The profile read uses the existing tab's same-origin browser cookies and projects __DEFAULT_SCOPE__['webapp.user-detail'].userInfo from the rehydration script. The OAuth Display and Research endpoints use different authorization and response contracts. https://developers.tiktok.com/docs/en/tiktok-api-v2-get-user-info and https://developers.tiktok.com/docs/en/research-api-specs-query-user-info"
+    },
     "hackernews": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/hackernews.js",
@@ -3894,6 +3899,14 @@
       "storageRead": "hack2hire",
       "targetOrigin": "https://api.hack2hire.com",
       "authStrategy": "none"
+    },
+    "tiktok.get_user_profile": {
+      "origin": "https://www.tiktok.com",
+      "method": "GET",
+      "endpoint": "/@{{username}}",
+      "source": "tiktok-profile-document",
+      "queryKeys": [],
+      "responseDecoder": "tiktok-profile-html"
     },
     "hackernews.get_item": {
       "origin": "https://news.ycombinator.com",
