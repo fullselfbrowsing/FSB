@@ -319,7 +319,9 @@ class ShellScreenTest {
         assertTrue(panel.contains("var draft by remember(saved) { mutableStateOf(saved) }"))
         assertTrue(panel.contains("                    else -> {\n                        SettingsTab(draft, binding, now) { draft = it }\n                    }\n"))
         assertTrue(panel.contains("if (draft != saved)"))
-        assertTrue(panel.contains("draft.save(context); Toast.makeText(context, \"Settings saved\", Toast.LENGTH_SHORT).show()"))
+        // Save writes off the main thread, then says so.
+        assertTrue(panel.contains("val saving = draft\n                    scope.launch {\n                        withContext(Dispatchers.IO) { saving.save(context) }\n                        Toast.makeText(context, \"Settings saved\", Toast.LENGTH_SHORT).show()"))
+        assertFalse(panel.contains("draft.save(context)"))
         // The Overview: Disconnected and Reconnect while a drop waits for the owner.
         val overview = panel.substringAfter("private fun Overview(").substringBefore("\n}\n")
         assertTrue(overview.contains("val waiting by HandsetState.waiting.collectAsState()"))

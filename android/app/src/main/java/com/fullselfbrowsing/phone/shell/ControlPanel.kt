@@ -88,6 +88,7 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
     // The Overview's saved-logins row opens the Vault tab.
     val openVault = { tab = "Vault" }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val bound by HandsetState.bound.collectAsState()
     val paused by HandsetState.paused.collectAsState()
     val reconnecting by HandsetState.reconnecting.collectAsState()
@@ -153,7 +154,14 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
             if (draft != saved) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Unsaved changes", Modifier.weight(1f))
                 TextButton({ draft = saved }) { Text("Discard") }
-                Button({ draft.save(context); Toast.makeText(context, "Settings saved", Toast.LENGTH_SHORT).show() }) { Text("Save") }
+                Button({
+                    // Off the main thread: Price as writes the usage store, which may wait on the disk.
+                    val saving = draft
+                    scope.launch {
+                        withContext(Dispatchers.IO) { saving.save(context) }
+                        Toast.makeText(context, "Settings saved", Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("Save") }
             }
             NavigationBar(containerColor = colors.surface) {
                 listOf("Overview", "Sessions", "Rules", "Vault", "Settings").forEachIndexed { i, name ->
