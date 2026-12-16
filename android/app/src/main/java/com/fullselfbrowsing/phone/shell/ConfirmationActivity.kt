@@ -54,7 +54,7 @@ class ConfirmationActivity : ComponentActivity() {
         val gate = ConfirmationGate.process
         window.decorView.postDelayed({
             if (!isDestroyed && gate.promptId == id) gate.refresh()
-        }, ConfirmationGate.TIMEOUT_MS)
+        }, gate.remainingMs())
         setContent {
             FsbProductTheme {
                 ConfirmationSheet(

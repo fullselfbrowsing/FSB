@@ -28,26 +28,28 @@ object ScreenshotGrab {
      * With [quietly], the request runs on the main thread with FSB's overlay cleared, the way the extension hides
      * its overlays unless the agent asks for them. [mask] is read before the request and again once the picture is
      * back: every window either read names is painted black before the picture is encoded, and a refusal from either
-     * read means no picture.
+     * read means no picture. [shortEdge] is the picture's short side from Settings; a smaller screen is never scaled up.
      */
     fun grab(
         service: AccessibilityService,
         quietly: (((resume: () -> Unit) -> Unit) -> Unit)? = null,
         mask: () -> CaptureMask = { CaptureMask.NONE },
+        shortEdge: Int = ScreenshotPolicy.WIDTH,
     ): String? {
         if (Looper.myLooper() == Looper.getMainLooper()) return null
         val before = mask() as? CaptureMask.Paint ?: return null
+        val size = { w: Int, h: Int -> ScreenshotPolicy.agentSize(w, h, shortEdge) }
         var shot = Shot.NONE
         for (attempt in 0 until 3) {
             gate.acquire()
             val pending = Pending()
             if (quietly == null) {
-                send(service, service.mainExecutor, pending::deliver)
+                send(service, service.mainExecutor, size, pending::deliver)
             } else {
                 quietly { resume ->
                     // The request goes out once the overlay has cleared, which may be after the reserved slot.
                     gate.stamp()
-                    send(service, direct) { taken ->
+                    send(service, direct, size) { taken ->
                         resume()
                         pending.deliver(taken)
                     }
@@ -81,7 +83,7 @@ object ScreenshotGrab {
         val pending = Pending()
         quietly { resume ->
             gate.stamp()
-            send(service, direct) { shot ->
+            send(service, direct, ScreenshotPolicy::stillSize) { shot ->
                 resume()
                 taken()
                 pending.deliver(shot)
@@ -125,14 +127,19 @@ object ScreenshotGrab {
         return target
     }
 
-    private fun send(service: AccessibilityService, executor: Executor, deliver: (Shot) -> Unit) {
+    private fun send(
+        service: AccessibilityService,
+        executor: Executor,
+        size: (Int, Int) -> Pair<Int, Int>,
+        deliver: (Shot) -> Unit,
+    ) {
         try {
             service.takeScreenshot(
                 Display.DEFAULT_DISPLAY,
                 executor,
                 object : AccessibilityService.TakeScreenshotCallback {
                     override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
-                        deliver(runCatching { scaled(screenshot) }.getOrDefault(Shot.NONE))
+                        deliver(runCatching { scaled(screenshot, size) }.getOrDefault(Shot.NONE))
                     }
 
                     override fun onFailure(errorCode: Int) {
@@ -145,7 +152,8 @@ object ScreenshotGrab {
         }
     }
 
-    private fun scaled(screenshot: AccessibilityService.ScreenshotResult): Shot {
+    /** The screenshot as a software bitmap at [size]'s answer for the screen's size, unscaled when that is the same. */
+    private fun scaled(screenshot: AccessibilityService.ScreenshotResult, size: (Int, Int) -> Pair<Int, Int>): Shot {
         val buffer = screenshot.hardwareBuffer
         val hardware = try {
             Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
@@ -156,9 +164,8 @@ object ScreenshotGrab {
         if (software !== hardware) hardware.recycle()
         val sourceWidth = software.width
         val sourceHeight = software.height
-        val width = ScreenshotPolicy.WIDTH
-        val height = ((sourceHeight * (width.toFloat() / sourceWidth.coerceAtLeast(1))).toInt()).coerceAtLeast(1)
-        val scaled = if (sourceWidth == width) software else software.scale(width, height)
+        val (width, height) = size(sourceWidth, sourceHeight)
+        val scaled = if (sourceWidth == width && sourceHeight == height) software else software.scale(width, height)
         if (scaled !== software) software.recycle()
         return Shot(scaled, false, sourceWidth, sourceHeight)
     }

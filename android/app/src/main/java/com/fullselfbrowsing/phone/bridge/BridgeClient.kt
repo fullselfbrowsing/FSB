@@ -45,6 +45,13 @@ class BridgeClient(
     var onPairFailed: () -> Unit = {}
     /** The binding has dropped and [STALLED_AFTER] reconnects in a row have not opened a socket. */
     var onReconnectStalled: () -> Unit = {}
+    /**
+     * Read at every drop: false when the owner turned Reconnect automatically off in Settings, and then no retry is
+     * scheduled. The first connect when the service starts, and [reconnectNow], are not retries and always dial.
+     */
+    var autoReconnect: () -> Boolean = { true }
+    /** A drop of the stored binding was not retried because [autoReconnect] said no. A pairing socket never calls it. */
+    var onReconnectSkipped: () -> Unit = {}
     var onDisconnected: () -> Unit = {}
     var onConfirmation: ((String) -> Unit)? = null
     /**
@@ -74,11 +81,13 @@ class BridgeClient(
     @Volatile private var socket: WebSocket? = null
     @Volatile private var terminated = false
 
-    /** True once [shutDown] has run: the agent was stopped or the phone unpaired, not a dropped socket. */
+    /** True once [shutDown] has run: the agent was stopped, not a dropped socket or an Unpair ([unbind]). */
     val isShutDown: Boolean get() = terminated
     private var backoffIndex = 0
     private var failedReconnects = 0
     private var reconnectTask: ScheduledFuture<*>? = null
+    /** A retry after a drop is waiting to run. */
+    internal val reconnectScheduled: Boolean get() = reconnectTask?.isDone == false
     private var pingTask: ScheduledFuture<*>? = null
     val backoffMs = listOf(2_000L, 4_000L, 8_000L, 16_000L, 30_000L)
     private val scheduler by lazy {
@@ -370,6 +379,14 @@ class BridgeClient(
     private fun scheduleReconnect() {
         dropped = true
         stopPing()
+        if (!autoReconnect()) {
+            // Reconnect automatically is off: nothing is retried, and a skipped retry is neither counted toward a
+            // stall nor reported as unreachable. Only a stored binding has anything to wait for.
+            reconnectTask?.cancel(false)
+            reconnectTask = null
+            if (reconnectAuth().ok) runCatching { onReconnectSkipped() }
+            return
+        }
         failedReconnects += 1
         if (failedReconnects == STALLED_AFTER && reconnectAuth().ok) onReconnectStalled()
         val delay = backoffMs[backoffIndex.coerceAtMost(backoffMs.lastIndex)]
@@ -399,6 +416,40 @@ class BridgeClient(
     private fun endSession() {
         dropped = true
         onDisconnected()
+    }
+
+    /**
+     * Dials the stored binding once, as the Reconnect button asks. False after [shutDown], while a socket is live, or
+     * when there is no binding to dial: no secret, an expired one, or no device id.
+     */
+    @Synchronized
+    fun reconnectNow(): Boolean {
+        if (terminated || (socket != null && !dropped) || !reconnectAuth().ok) return false
+        val deviceId = store.readDeviceId() ?: return false
+        val secret = store.readSecret() ?: return false
+        store.readPurpose()?.let { sessionPurpose = it }
+        return openAuth(deviceId, secret) != null
+    }
+
+    /**
+     * Ends the binding's socket and keeps the client usable for the next pairing. Unlike shutDown, nothing here is
+     * terminal: the scheduler stays, and a later [openPair] or [openAuth] opens a new socket. A live session ends
+     * once, through [onDisconnected], and the old socket's close schedules no retry.
+     */
+    @Synchronized
+    fun unbind() {
+        if (terminated) return
+        reconnectTask?.cancel(false)
+        reconnectTask = null
+        stopPing()
+        if (socket != null && !dropped) endSession()
+        dropped = true
+        connectionGeneration += 1
+        val old = socket
+        socket = null
+        old?.close(1000, "unpaired")
+        backoffIndex = 0
+        failedReconnects = 0
     }
 
     @Synchronized

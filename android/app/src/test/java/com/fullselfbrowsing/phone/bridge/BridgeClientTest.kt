@@ -510,6 +510,170 @@ class BridgeClientTest {
         }
     }
 
+    // Quick task 261216-hhy: Reconnect automatically, the Reconnect button and Unpair.
+
+    private fun loopbackBinding(name: String): File =
+        Files.createTempDirectory(name).toFile().also { TokenStore(it).write("stored-secret", "device-1", Long.MAX_VALUE) }
+
+    @Test fun withReconnectOffADropIsNotRetriedAndTheOwnerIsToldOnce() {
+        val sockets = RecordingSockets()
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-no-retry")), SafetySupervisor(), sockets)
+        var skipped = 0
+        var stalled = 0
+        client.autoReconnect = { false }
+        client.onReconnectSkipped = { skipped++ }
+        client.onReconnectStalled = { stalled++ }
+        try {
+            val socket = client.openAuth("device-1", "stored-secret")!!
+            sockets.at(0).events.onOpen(socket)
+            sockets.at(0).events.onClosed(socket)
+            assertFalse(client.reconnectScheduled)
+            assertEquals(1, skipped)
+            assertTrue(client.dropped)
+            assertFalse(client.isShutDown)
+            assertEquals(1, sockets.count())
+            // A skipped retry is not a failed one: however many drops, there is no stall.
+            repeat(BridgeClient.STALLED_AFTER + 1) {
+                val again = client.openAuth("device-1", "stored-secret")!!
+                sockets.at(sockets.count() - 1).events.onClosed(again)
+            }
+            assertEquals(0, stalled)
+            assertEquals(BridgeClient.STALLED_AFTER + 2, skipped)
+            assertFalse(client.reconnectScheduled)
+        } finally {
+            client.shutDown()
+        }
+    }
+
+    @Test fun withTheDefaultADropSchedulesARetry() {
+        val sockets = RecordingSockets()
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-retry")), SafetySupervisor(), sockets)
+        var skipped = 0
+        client.onReconnectSkipped = { skipped++ }
+        try {
+            val socket = client.openAuth("device-1", "stored-secret")!!
+            sockets.at(0).events.onClosed(socket)
+            assertTrue(client.reconnectScheduled)
+            assertEquals(0, skipped)
+        } finally {
+            client.shutDown()
+        }
+        assertFalse(client.reconnectScheduled)
+    }
+
+    @Test fun aFailedPairingWithReconnectOffHasNoBindingToWaitFor() {
+        val sockets = RecordingSockets()
+        val client = wifiClient(sockets)
+        var skipped = 0
+        var failed = 0
+        client.autoReconnect = { false }
+        client.onReconnectSkipped = { skipped++ }
+        client.onPairFailed = { failed++ }
+        try {
+            val pairing = client.openPair("wifi-token")!!
+            sockets.at(0).events.onClosed(pairing)
+            assertEquals(1, failed)
+            assertEquals(0, skipped)
+            assertFalse(client.reconnectScheduled)
+        } finally {
+            client.shutDown()
+        }
+    }
+
+    @Test fun reconnectNowDialsTheStoredBindingOnce() {
+        val sockets = RecordingSockets()
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-reconnect-now")), SafetySupervisor(), sockets)
+        client.autoReconnect = { false }
+        try {
+            assertTrue(client.reconnectNow())
+            assertEquals(1, sockets.count())
+            assertEquals(PairingPayload.LOOPBACK, sockets.at(0).url)
+            // A live socket is not dialled again.
+            assertFalse(client.reconnectNow())
+            assertEquals(1, sockets.count())
+            // After a drop that was not retried, the button dials once more.
+            sockets.at(0).events.onClosed(sockets.at(0).socket)
+            assertTrue(client.reconnectNow())
+            assertEquals(2, sockets.count())
+        } finally {
+            client.shutDown()
+        }
+        // After a stop it dials nothing.
+        assertFalse(client.reconnectNow())
+        assertEquals(2, sockets.count())
+    }
+
+    @Test fun reconnectNowNeedsAStoredSecret() {
+        val sockets = RecordingSockets()
+        val dir = loopbackBinding("fsb-reconnect-revoked")
+        KillSwitch.revoke(dir) {}
+        val revoked = BridgeClient(TokenStore(dir), SafetySupervisor(), sockets)
+        val none = BridgeClient(TokenStore(Files.createTempDirectory("fsb-reconnect-none").toFile()), SafetySupervisor(), sockets)
+        try {
+            assertFalse(revoked.reconnectNow())
+            assertFalse(none.reconnectNow())
+            assertEquals(0, sockets.count())
+        } finally {
+            revoked.shutDown()
+            none.shutDown()
+        }
+    }
+
+    @Test fun unbindEndsTheSessionOnceAndKeepsTheClientForTheNextPairing() {
+        val sockets = RecordingSockets()
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-unbind")), SafetySupervisor(), sockets)
+        var disconnected = 0
+        var paired = 0
+        client.onDisconnected = { disconnected++ }
+        client.onPaired = { paired++ }
+        try {
+            val socket = client.openAuth("device-1", "stored-secret")!!
+            sockets.at(0).events.onOpen(socket)
+            val generation = client.connectionGeneration
+            client.unbind()
+            client.unbind()
+            assertEquals(1, disconnected)
+            assertFalse(client.isShutDown)
+            assertTrue(client.dropped)
+            assertTrue(client.connectionGeneration > generation)
+            // The old socket reporting its close afterwards schedules nothing and reports nothing.
+            sockets.at(0).events.onClosed(socket)
+            assertFalse(client.reconnectScheduled)
+            assertEquals(1, disconnected)
+            // The same client pairs again and authenticates on the new binding's socket.
+            val pairing = client.openPair("next-token")!!
+            assertEquals(2, sockets.count())
+            sockets.at(1).events.onMessage(
+                pairing,
+                """{"id":"pair","type":"device:paired","payload":{"deviceId":"device-2","secret":"new-secret","expiresAt":${Long.MAX_VALUE}}}""",
+            )
+            assertEquals(1, paired)
+            assertEquals(3, sockets.count())
+            val auth = client.openAuth("device-2", "new-secret")
+            assertTrue(auth != null)
+            assertEquals(4, sockets.count())
+            assertFalse(client.dropped)
+        } finally {
+            client.shutDown()
+        }
+    }
+
+    @Test fun unbindCancelsARetryThatWasWaiting() {
+        val sockets = RecordingSockets()
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-unbind-retry")), SafetySupervisor(), sockets)
+        try {
+            val socket = client.openAuth("device-1", "stored-secret")!!
+            sockets.at(0).events.onClosed(socket)
+            assertTrue(client.reconnectScheduled)
+            client.unbind()
+            assertFalse(client.reconnectScheduled)
+            assertFalse(client.isShutDown)
+            assertEquals(1, sockets.count())
+        } finally {
+            client.shutDown()
+        }
+    }
+
     @Test fun aDropGetsOneMinuteHoweverManyReconnectsFail() {
         // Review CR-01 of quick task 261216-11l: every failed attempt reports the drop again. Restarting the
         // minute each time meant a session whose computer went away was never written.

@@ -34,7 +34,7 @@ class ConfirmationGateTest {
         gate.open("click", "com.example.mail")
         now += ConfirmationGate.TIMEOUT_MS
         assertFalse(gate.refresh())
-        // An answer after the minute approves nothing and is a timeout too.
+        // An answer after the window approves nothing and is a timeout too.
         gate.open("click", "com.example.mail")
         now += ConfirmationGate.TIMEOUT_MS
         gate.resolve(true)
@@ -43,6 +43,94 @@ class ConfirmationGateTest {
         gate.open("invoke_capability", "com.example.mail")
         gate.timeOut()
         assertEquals(List(3) { false to ConfirmationGate.TIMEOUT }, heard)
+    }
+
+    // Quick task 261216-hhy (answer 1, amendment 17): the gate never outlives the server's wait.
+
+    @Test
+    fun anOrdinaryPromptClosesAtTheOwnersTimeoutAndNeverAfterTwentySeconds() {
+        assertEquals(20_000L, ConfirmationGate.TIMEOUT_MS)
+        gate.open("click", "com.example.mail")
+        now += ConfirmationGate.TIMEOUT_MS - 1
+        assertTrue(gate.isPending)
+        now += 1
+        assertFalse(gate.refresh())
+
+        gate.timeoutMs = { 10_000L }
+        gate.open("click", "com.example.mail")
+        now += 9_999
+        assertTrue(gate.refresh())
+        now += 1
+        assertFalse(gate.refresh())
+
+        // A longer value is clamped to the default.
+        gate.timeoutMs = { 60_000L }
+        gate.open("click", "com.example.mail")
+        assertEquals(ConfirmationGate.TIMEOUT_MS, gate.remainingMs())
+        now += ConfirmationGate.TIMEOUT_MS
+        assertFalse(gate.refresh())
+        assertEquals(List(3) { false to ConfirmationGate.TIMEOUT }, heard)
+
+        // A value that cannot be read is the default, and one under a second is a second.
+        gate.timeoutMs = { error("unreadable") }
+        gate.open("click", "com.example.mail")
+        assertEquals(ConfirmationGate.TIMEOUT_MS, gate.remainingMs())
+        gate.timeoutMs = { 0L }
+        gate.open("click", "com.example.mail")
+        assertEquals(1_000L, gate.remainingMs())
+    }
+
+    @Test
+    fun aSaveWhileAPromptIsOpenDoesNotMoveItsDeadline() {
+        gate.timeoutMs = { 10_000L }
+        gate.open("click", "com.example.mail")
+        gate.timeoutMs = { 20_000L }
+        now += 10_000
+        assertFalse(gate.isPending)
+        assertFalse(gate.refresh())
+
+        gate.open("click", "com.example.mail")
+        gate.timeoutMs = { 10_000L }
+        now += 15_000
+        assertTrue(gate.isPending)
+        gate.resolve(true)
+        assertTrue(gate.consumeApproval("click", "com.example.mail"))
+        assertEquals(listOf(false to ConfirmationGate.TIMEOUT, true to ConfirmationGate.APPROVED), heard)
+    }
+
+    @Test
+    fun cardPaymentAndCapabilityPromptsKeepTheirOwnDeadline() {
+        // Their controllers' own 40 s and 35 s timers close them first, so a card approval ends as vault_timed_out.
+        assertEquals(40_000L, ConfirmationGate.OWN_DEADLINE_MS)
+        gate.timeoutMs = { 10_000L }
+        for (tool in listOf("use_payment_method", "invoke_capability")) {
+            gate.open(tool, "com.example.shop")
+            assertEquals(tool, ConfirmationGate.OWN_DEADLINE_MS, gate.remainingMs())
+            now += 39_000
+            assertTrue(tool, gate.refresh())
+            now += ConfirmationGate.OWN_DEADLINE_MS - 39_000
+            assertFalse(tool, gate.refresh())
+        }
+        assertEquals(List(2) { false to ConfirmationGate.TIMEOUT }, heard)
+        // Any other tool takes the owner's choice.
+        gate.open("click", "com.example.shop")
+        assertEquals(10_000L, gate.remainingMs())
+    }
+
+    @Test
+    fun theTimeLeftCountsDownToZero() {
+        assertEquals(0L, gate.remainingMs())
+        gate.open("click", "com.example.mail")
+        assertEquals(ConfirmationGate.TIMEOUT_MS, gate.remainingMs())
+        now += 5_000
+        assertEquals(ConfirmationGate.TIMEOUT_MS - 5_000, gate.remainingMs())
+        now += ConfirmationGate.TIMEOUT_MS
+        assertEquals(0L, gate.remainingMs())
+        gate.resolve(false)
+        assertEquals(0L, gate.remainingMs())
+        gate.open("click", "com.example.mail")
+        gate.resolve(true)
+        assertEquals(0L, gate.remainingMs())
     }
 
     @Test
