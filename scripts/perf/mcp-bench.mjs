@@ -125,7 +125,11 @@ function caller(client) {
     const elapsed = performance.now() - started;
     const text = (result.content || []).filter((part) => part.type === 'text').map((part) => part.text).join('\n');
     let json = null;
-    try { json = JSON.parse(text); } catch (_) { /* not JSON */ }
+    try { json = JSON.parse(text); } catch (_) {
+      // An answer the server words for the agent, such as an outcome it could
+      // not confirm, ends with its details as JSON on the last line.
+      try { json = JSON.parse(text.trim().split('\n').pop()); } catch (_) { /* not JSON */ }
+    }
     return { ms: elapsed, text, json, error: result.isError === true };
   };
 }
