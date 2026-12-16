@@ -206,3 +206,22 @@ The checks to make by hand, after installing a debug APK built from this source:
 11. The two system screens show as Blocked with disabled controls, and on the S24 Ultra the permission controller's package ends in `permissioncontroller`.
 12. Export log writes `fsb-phone-audit-<date>.json` where the owner picks, and Clear log asks first.
 13. A Grant from the notification reaches `onStartCommand` (RESEARCH assumption A2).
+
+On 2026-12-16, the review fixes of quick task 261216-600 widened the access check past the window in front. A screenshot or a still paints black over every shown window whose app is Off, Ask or a no-go app, using the window list the snapshot uses, and refuses with that app's code when a window's bounds or its contents cannot be read. A coordinate tap, scroll or drag is hit-tested against the same list, the drag at both ends, and refused with the code of the app under the point. Recents is recognised by Launcher3's `overview_panel` id and refuses a capture. An app installed after the last catalog read is covered by the default through a cached `getLaunchIntentForPackage` check, and a package-added receiver reads the catalog again. Grant and Deny from the notification stop the service they started. A dropped socket or a prompt no one answered writes `cancelled` or `timeout` to the audit log instead of `declined`. No phone or emulator was used, and `adb` was not run. The JVM tests cover the mask and hit-test helpers, the launcher check, the request routing and the audit words.
+
+Not checked:
+
+- Whether `AccessibilityWindowInfo.getBoundsInScreen` matches the screenshot's pixels in split screen, a pop-up window and picture in picture, on the S24 Ultra and a Pixel, including with display cutouts and a taskbar.
+- Whether `overview_panel` is the Recents id on One UI Home and on the Pixel launcher. If it is not, Recents thumbnails are not refused, only masked where an app's window is listed.
+- How often a split-screen or pop-up window has no root node on One UI, which refuses the capture after the retries.
+- The package-added receiver firing for an install from Play, from `adb install` and from a file manager, and `getLaunchIntentForPackage` resolving a new app under the `<queries>` launcher entry.
+- The "Request no longer pending" toast shown from the service, and the service stopping after a notification Grant or Deny while the accessibility service stays bound.
+
+The checks to make by hand, after installing a debug APK built from this source:
+
+14. With an Auto app and an Off app in split screen, `get_screenshot` shows the Auto app and a black Off half; a `cdpClickAt` on the Off half is refused `app_off` and nothing is tapped.
+15. With an Ask app in a pop-up window over an Auto app, a drag that starts in the Auto app and ends in the pop-up is refused `app_ask`.
+16. With Recents open, `get_screenshot` is refused.
+17. Install a new app from Play while the agent is paired, with the default set to Off. Bring it to the front: it is refused `app_off` without opening the Rules tab first.
+18. A Grant from the notification on a request that already expired shows "Request no longer pending" and clears the notification.
+19. A held send left unanswered for a minute writes `timeout`, and one held when the connection drops writes `cancelled`, in the exported audit log, never `declined`.
