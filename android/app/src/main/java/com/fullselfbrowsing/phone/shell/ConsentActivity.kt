@@ -2,7 +2,6 @@ package com.fullselfbrowsing.phone.shell
 
 import android.content.Intent
 import android.content.res.Resources
-import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -25,6 +24,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.core.graphics.drawable.toDrawable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
@@ -72,7 +72,7 @@ class ConsentActivity : ComponentActivity() {
                 LaunchTheme()
                 // The window behind the screens follows the in-app appearance too, for the frames a resize shows it.
                 val background = colors.background
-                SideEffect { window.setBackgroundDrawable(ColorDrawable(background.toArgb())) }
+                SideEffect { window.setBackgroundDrawable(background.toArgb().toDrawable()) }
                 // Not `showing`: ConsentActivity.showing is what PhoneAccessibilityService reads.
                 var splashing by remember { mutableStateOf(splash) }
                 val bound by HandsetState.bound.collectAsState()
