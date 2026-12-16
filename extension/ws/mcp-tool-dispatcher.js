@@ -4640,6 +4640,90 @@ async function handleFailTaskRoute({ params, payload }) {
 }
 
 // =============================================================================
+// Where an MCP action's time goes (internal)
+// =============================================================================
+//
+// Stage durations of the last MCP_STAGE_TIMING_LIMIT change-reported actions
+// and content-script sends, kept in the service worker's memory to find the
+// slow stages. An entry holds a tool or message name and milliseconds, never
+// a URL, a parameter or page text. Nothing is stored, sent anywhere or
+// returned to the caller. In the worker's console:
+// fsbMcpStageTimings.summary() or fsbMcpStageTimings.recent(20).
+
+const MCP_STAGE_TIMING_LIMIT = 200;
+const _mcpStageTimings = [];
+
+function _mcpStageNow() {
+  return (typeof performance !== 'undefined' && typeof performance.now === 'function')
+    ? performance.now() : Date.now();
+}
+
+// kind: 'action' or 'send'. stages: { name: ms }. extra: flags and counts.
+function recordMcpStageTiming(kind, name, stages, extra) {
+  try {
+    const entry = { kind: String(kind), name: typeof name === 'string' ? name.slice(0, 64) : '', stages: {}, at: Date.now() };
+    for (const key of Object.keys(stages || {})) {
+      const ms = stages[key];
+      if (typeof ms === 'number' && Number.isFinite(ms)) entry.stages[key] = Math.round(ms * 10) / 10;
+    }
+    for (const key of Object.keys(extra || {})) {
+      const value = extra[key];
+      if (typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) entry[key] = value;
+    }
+    _mcpStageTimings.push(entry);
+    if (_mcpStageTimings.length > MCP_STAGE_TIMING_LIMIT) _mcpStageTimings.shift();
+  } catch (_) { /* timing never affects an action */ }
+}
+
+// One action's clock: lap(stage) adds the time since the previous lap.
+function _mcpStageClock() {
+  const startedAt = _mcpStageNow();
+  let last = startedAt;
+  const stages = {};
+  return {
+    stages,
+    lap(stage) {
+      const now = _mcpStageNow();
+      stages[stage] = (stages[stage] || 0) + (now - last);
+      last = now;
+    },
+    total() { return _mcpStageNow() - startedAt; }
+  };
+}
+
+// Count, median, p95 and max of every stage, per kind and name.
+function _summarizeMcpStageTimings() {
+  const groups = new Map();
+  for (const entry of _mcpStageTimings) {
+    const key = `${entry.kind}:${entry.name}`;
+    if (!groups.has(key)) groups.set(key, {});
+    const group = groups.get(key);
+    for (const [stage, ms] of Object.entries(entry.stages)) {
+      (group[stage] || (group[stage] = [])).push(ms);
+    }
+  }
+  const at = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+  const summary = {};
+  for (const [key, group] of groups) {
+    summary[key] = {};
+    for (const [stage, values] of Object.entries(group)) {
+      const sorted = values.slice().sort((a, b) => a - b);
+      summary[key][stage] = { n: sorted.length, median: at(sorted, 0.5), p95: at(sorted, 0.95), max: sorted[sorted.length - 1] };
+    }
+  }
+  return summary;
+}
+
+if (typeof globalThis !== 'undefined') {
+  globalThis.fsbMcpStageTimings = {
+    record: recordMcpStageTiming,
+    recent: (count) => _mcpStageTimings.slice(-(Number.isFinite(count) && count > 0 ? count : 20)),
+    summary: _summarizeMcpStageTimings,
+    clear: () => { _mcpStageTimings.length = 0; }
+  };
+}
+
+// =============================================================================
 // Phase 245 -- change_report harvest wrap-around (D-01 / D-04 / D-07 / D-09)
 // =============================================================================
 //
@@ -5091,9 +5175,14 @@ async function wrapWithChangeReport(ctx) {
   const openDialog = () => (dialogWatch && typeof dialogWatch.current === 'function' ? dialogWatch.current(tabId) : null);
   if (openDialog()) return execute();
 
+  const clock = _mcpStageClock();
+  const finishTiming = (flags) => recordMcpStageTiming('action', toolName,
+    { ...clock.stages, total: clock.total() }, flags);
+
   // Begin harvest. If injection fails (cross-origin start, restricted page,
   // missing chrome.scripting), skip wrap and run action without change_report.
   const beforeUrl = await _safeGetTabUrl(tabId);
+  clock.lap('tabUrl');
   const targetSelector = _resolveTargetSelector(params);
   const harvestToken = `${Date.now()}-${++_changeReportSeq}`;
   const startResult = await _injectFn(tabId, _fsbHarvestStartInPage,
@@ -5102,6 +5191,7 @@ async function wrapWithChangeReport(ctx) {
   // A start that timed out can still run once the page is idle. Queue its
   // stop behind it so that observer is torn down as soon as it exists.
   if (!startedHarvest) _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken]);
+  clock.lap('harvestStart');
 
   let response;
   try {
@@ -5110,6 +5200,7 @@ async function wrapWithChangeReport(ctx) {
     // Surface the error; harvest cleanup happens below.
     response = { success: false, error: err && err.message ? err.message : String(err) };
   }
+  clock.lap('execute');
 
   // The action opened a dialog: report it and leave the page alone. A started
   // harvest stops once the dialog is answered.
@@ -5117,10 +5208,14 @@ async function wrapWithChangeReport(ctx) {
   if (dialog) {
     if (startedHarvest) _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken]);
     if (response && typeof response === 'object') response.change_report = _dialogChangeReport(beforeUrl, dialog);
+    finishTiming({ dialog: true });
     return response;
   }
 
-  if (!startedHarvest) return response;
+  if (!startedHarvest) {
+    finishTiming({ harvested: false });
+    return response;
+  }
 
   // Race waitStable vs 500ms safety net. partial:true on safety hit.
   let partial = false;
@@ -5130,22 +5225,27 @@ async function wrapWithChangeReport(ctx) {
     const winner = await Promise.race([stableP, safetyP]);
     partial = (winner === 'safety');
   } catch (_) { partial = true; }
+  clock.lap('settle');
 
+  let reportCrossOrigin = false;
   try {
     const afterUrl = await _safeGetTabUrl(tabId);
     const beforeOrigin = _originOf(beforeUrl);
     const afterOrigin = _originOf(afterUrl);
     const crossOrigin = !!(beforeOrigin && afterOrigin && beforeOrigin !== afterOrigin);
+    reportCrossOrigin = crossOrigin;
 
     let stop = null;
     if (!crossOrigin) {
       stop = await _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken]);
     }
+    clock.lap('stop');
 
     const builders = _resolveChangeReportBuilders();
     if (!builders) {
       // Builder unavailable; clean up the page-side handle and skip.
       if (!crossOrigin) await _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken]);
+      finishTiming({ built: false });
       return response;
     }
 
@@ -5177,6 +5277,7 @@ async function wrapWithChangeReport(ctx) {
       response.change_report = report;
       if (truncated) response.change_report_hint = 'truncated; call read_page for full state';
     }
+    clock.lap('report');
   } catch (err) {
     // Never block tool response on report failure.
     try {
@@ -5186,6 +5287,7 @@ async function wrapWithChangeReport(ctx) {
     } catch (_) { /* logging never throws */ }
   }
 
+  finishTiming({ partial, crossOrigin: reportCrossOrigin });
   return response;
 }
 

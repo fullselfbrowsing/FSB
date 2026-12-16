@@ -10054,6 +10054,19 @@ async function fsbRestoreLatticeReplayCheckpoints() {
 
 // Enhanced message sending with automatic retry and fallback
 async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}) {
+  // Where the time goes, for fsbMcpStageTimings (ws/mcp-tool-dispatcher.js):
+  // names and milliseconds only.
+  const timingNow = () => (typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now() : Date.now());
+  const timing = { startedAt: timingNow(), prep: 0, health: 0, inject: 0, send: 0 };
+  const recordTiming = (attempt) => {
+    try {
+      globalThis.fsbMcpStageTimings?.record?.('send', String(message.tool || message.action || ''), {
+        prep: timing.prep, health: timing.health, inject: timing.inject, send: timing.send,
+        total: timingNow() - timing.startedAt
+      }, { attempt });
+    } catch (_) { /* timing never affects a send */ }
+  };
   // A fill's secrets are noted before they leave for the page, so what FSB
   // reads back from the tab leaves them out (vault/secret-registry.js).
   globalThis.fsbSecretRegistry?.noteFillMessage?.(tabId, message);
@@ -10076,6 +10089,7 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
   } catch (e) {
     // Tab might not exist, continue anyway
   }
+  timing.prep = timingNow() - timing.startedAt;
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     // Per attempt: an earlier dispatch only reaches a retry after the
@@ -10083,10 +10097,14 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
     let messageDispatched = false;
     try {
       // Check content script health before every attempt (not just the first)
+      let stageStart = timingNow();
       const isHealthy = await checkContentScriptHealth(tabId);
+      timing.health += timingNow() - stageStart;
       if (!isHealthy) {
         automationLogger.logComm(null, 'health', 'pre_message', false, { tabId, attempt, action: 're-inject' });
+        stageStart = timingNow();
         await ensureContentScriptInjected(tabId);
+        timing.inject += timingNow() - stageStart;
       }
 
       if (message.action === 'executeAction' && Number.isFinite(message._fsbDeadlineAt)
@@ -10099,8 +10117,11 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
       // This prevents responding from iframes (like Google's RotateCookiesPage iframe)
       messageDispatched = true;
       options.onDeliveryState?.('dispatching');
+      const sendStart = timingNow();
       const response = await chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
-      
+      timing.send += timingNow() - sendStart;
+      recordTiming(attempt);
+
       // Success - reset health tracking
       contentScriptHealth.set(tabId, {
         lastCheck: Date.now(),
@@ -10126,6 +10147,7 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
         && !/receiving end does not exist|no tab with id/i.test(error.message || '')) {
         // The caller can then check whether the tab navigated.
         options.onDeliveryState?.('closed');
+        recordTiming(attempt);
         return {
           success: false,
           outcome: 'unknown',
