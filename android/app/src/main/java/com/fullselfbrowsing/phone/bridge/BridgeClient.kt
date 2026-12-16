@@ -47,7 +47,14 @@ class BridgeClient(
     var onReconnectStalled: () -> Unit = {}
     var onDisconnected: () -> Unit = {}
     var onConfirmation: ((String) -> Unit)? = null
+    /**
+     * A refusal the phone acts on, such as a lock that stops the agent. A frame's refusal runs it only after the
+     * frame's reply is written: the stop shuts the socket, and the agent would otherwise read a dropped connection
+     * instead of the reason.
+     */
     var onRefusal: ((String) -> Unit)? = null
+    /** Set while [accept] handles a frame, under its lock: the refusals that wait for the frame's reply. */
+    private var refusalsAfterReply: MutableList<String>? = null
     /** What kind of work a frame starts, for the pill's motion (`_noteIconActivity`). Never gates the frame. */
     internal var onActivity: (IconActivity.Form) -> Unit = {}
     var contextProvider: (String) -> ActionContext = { ActionContext() }
@@ -101,7 +108,10 @@ class BridgeClient(
         }
         // As the extension's router does before its switch: whatever the frame's outcome.
         IconActivity.of(type, tool)?.let { form -> runCatching { onActivity(form) } }
-        if (privateSurfaceVisible()) return HandleResult(false, "confirmation_pending")
+        // Nothing was asked of the owner here, so the words say what is in the way instead of an approval.
+        if (privateSurfaceVisible()) {
+            return HandleResult(false, "confirmation_pending", ResultWords.fieldsOf(ResultWords.OWN_SCREEN))
+        }
         if (supervisor.selfDisabled) return HandleResult(false, "self_disabled")
         // The question about the phone itself carries no screen content, so it reads no
         // screen: the guard would read every window and can stop the agent and unpair.
@@ -153,7 +163,7 @@ class BridgeClient(
                 onConfirmation?.invoke(raw)
                 HandleResult(false, decision.code, hold = true)
             } else {
-                if (decision.code != "confirmation_pending") onRefusal?.invoke(decision.code)
+                if (decision.code != "confirmation_pending") refused(decision.code)
                 HandleResult(false, decision.code)
             }
         } ?: return disconnected
@@ -167,6 +177,11 @@ class BridgeClient(
         } ?: disconnected
     }
 
+    private fun refused(code: String) {
+        val waiting = refusalsAfterReply
+        if (waiting != null) waiting += code else onRefusal?.invoke(code)
+    }
+
     private fun guardRead(raw: String, type: String): HandleResult? {
         val context = contextProvider(raw)
         val decision = supervisor.decide(
@@ -178,7 +193,7 @@ class BridgeClient(
             ),
         )
         if (!decision.success) {
-            onRefusal?.invoke(decision.code)
+            refused(decision.code)
             return HandleResult(success = false, errorCode = decision.code)
         }
         if (context.packageName != null && NoGoList.refuses(context.packageName)) {
@@ -295,16 +310,26 @@ class BridgeClient(
             return
         }
         if (pairingPurpose != null || type == "mcp:pong") return
+        val refusals = mutableListOf<String>()
         val result = serializeRequest {
             if (webSocket !== socket || terminated || dropped) return@serializeRequest null
-            when (type) {
-                "mcp:execute-action", "mcp:capture-screenshot" -> handle(text, generation)
-                else -> withSession(generation) { handle(text, generation) }
+            refusalsAfterReply = refusals
+            try {
+                when (type) {
+                    "mcp:execute-action", "mcp:capture-screenshot" -> handle(text, generation)
+                    else -> withSession(generation) { handle(text, generation) }
+                }
+            } finally {
+                refusalsAfterReply = null
             }
-        } ?: return
-        if (result.hold || webSocket !== socket || dropped || (supervisor.selfDisabled && result.success)) return
-        val id = EnvelopeCodec.field(text, "id") ?: return
-        webSocket.send(resultJson(id, result))
+        }
+        try {
+            if (result == null || result.hold || webSocket !== socket || dropped || (supervisor.selfDisabled && result.success)) return
+            val id = EnvelopeCodec.field(text, "id") ?: return
+            webSocket.send(resultJson(id, result))
+        } finally {
+            refusals.forEach { code -> onRefusal?.invoke(code) }
+        }
     }
 
     private fun startPing(webSocket: WebSocket) {
