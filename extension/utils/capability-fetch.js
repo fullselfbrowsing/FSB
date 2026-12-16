@@ -641,8 +641,8 @@
         // Defensive body read (Pitfall 5): read status + url FIRST so the
         // 200-vs-302 signal is never lost to a parse throw on an HTML body.
         var status = resp.status;
-        // The reviewed dashboard fetch has no followed redirects.
-        var finalUrl = dashboardRead ? requestUrl : resp.url;
+        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead;
+        var finalUrl = pinnedResponse ? new URL(requestUrl).href : dashboardRead ? requestUrl : resp.url;
         // IN-01: in the default redirect:'manual' mode (init above) a 3xx is surfaced
         // as an opaqueredirect (resp.type === 'opaqueredirect', status 0), so the
         // opaqueredirect disjunct is what actually fires for a login redirect. The
@@ -650,7 +650,7 @@
         // belt-and-suspenders guard so any response that still carries a live 3xx
         // status is reported as redirected too.
         var redirected = dashboardRead || pinterestRead ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
-        if (dashboardRead === 'tumblr' && (redirected || resp.url !== requestUrl)) {
+        if (pinnedResponse && (redirected || resp.url !== finalUrl)) {
           if (resp.body) { resp.body.cancel().catch(function () {}); }
           return { status: status, redirected: true, json: null, text: null };
         }

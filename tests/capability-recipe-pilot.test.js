@@ -1206,18 +1206,42 @@ test('Pinterest binds exact first-party resources and preserves normalized resul
     assert.equal(bound.success, true);
     const globals = { fetch: globalThis.fetch, document: globalThis.document, location: globalThis.location };
     let requests = 0;
+    let status = 200;
+    let data = ['fixture-pinterest-csrf'];
     globalThis.location = { origin };
     globalThis.document = { cookie: 'csrftoken=fixture-pinterest-csrf' };
-    globalThis.fetch = async () => {
+    globalThis.fetch = async (url, init) => {
       requests++;
-      return new Response(JSON.stringify({ resource_response: { data: ['fixture-pinterest-csrf'] } }));
+      assert.equal(init.redirect, 'manual');
+      assert.equal(init.mode, 'same-origin');
+      const response = new Response(JSON.stringify({ resource_response: { data } }), {
+        status, headers: { Location: 'https://elsewhere.example/' }
+      });
+      Object.defineProperty(response, 'url', { value: new URL(url).href });
+      return response;
     };
     try {
       assert.equal((await capabilityFetchInPage({ ...bound.spec, method: 'POST' })).failureKind, 'origin');
+      assert.equal((await capabilityFetchInPage({
+        ...bound.spec, url: bound.spec.url.replace('/UserHomefeedResource/get/', '/UserHomefeedResource/delete/')
+      })).failureKind, 'origin');
       assert.equal(requests, 0);
       const echoed = await capabilityFetchInPage(bound.spec);
       assert.equal(echoed.error, 'pinterest-response-rejected');
       assert.equal(JSON.stringify(echoed).includes('fixture-pinterest-csrf'), false);
+      status = 302;
+      const redirected = await capabilityFetchInPage(bound.spec);
+      assert.deepEqual(redirected, { status, redirected: true, json: null, text: null });
+      assert.equal(requests, 2);
+      status = 200;
+      data = { results: [] };
+      const search = catalog.resolve('pinterest.search_pins', origin);
+      const searchBound = interpretRecipe(search.recipe, { query: "owner's pins" }, opts);
+      assert.equal(searchBound.success, true);
+      const escaped = await capabilityFetchInPage(searchBound.spec);
+      assert.equal(escaped.redirected, false);
+      assert.equal(escaped.finalUrl, new URL(searchBound.spec.url).href);
+      assert.deepEqual(escaped.json, { resource_response: { data } });
     } finally {
       for (const [name, value] of Object.entries(globals)) {
         if (value === undefined) delete globalThis[name];
