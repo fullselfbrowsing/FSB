@@ -287,7 +287,7 @@ A call that names no browser goes to a browser. Naming `browser: "android"`, or 
 
 The phone is yours, so the guardrails run on the phone, where a misled model cannot approve them.
 
-- **Never opened by the agent:** banking, payments, authenticators, SMS, email, password managers, health, and children’s apps. A blocked app that comes to the front stops the agent.
+- **Your rules for each app:** under Rules in the app, each app is Auto, Ask or Off, and new apps follow a default you choose. Ask holds the agent’s request until you tap Grant under Rules or in its notification. Tapping Grant in the notification also pauses the agent until you resume it; if FSB cannot tell that you tapped it, Grant opens Rules instead, so only you can grant. Banking, payments, authenticators, SMS, email, password managers, health and children’s apps start Off, and one that comes to the front while Off stops the agent. The permission screen and the package installer are always blocked. A log of the agent’s access stays on the phone, and you can export or clear it.
 - **You stay in charge:** a touch on the screen pauses the agent until you choose **Resume agent**. Sends, purchases, deletions, installs, permission grants, and account changes wait for your approval on the phone.
 - **Codes are yours to type:** the agent cannot fill a one-time code. Saved logins and cards never cross the connection.
 - **Kill switch:** press volume down three times fast, or tap **Stop** in the notification. Stopping removes the pairing and turns the accessibility service off.

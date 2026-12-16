@@ -176,3 +176,33 @@ The check to make by hand, after installing a debug APK built from this source:
 6. Open the phone vault. It says a new fingerprint enrollment locked the vault and offers "Start a new vault". Cancel the dialog: nothing changes. Confirm it: the list empties, and adding a login takes one fingerprint and works.
 
 `VaultSequenceTest` checks the order of an operation, the one cipher use, the first-write key race and the orphan rules. `VaultRecoveryTest` checks when the key is replaced and when a new vault is offered, and the reset's order. `VaultMigrationTest` checks the move, and `VaultSafetyTest` the list keys, the switches and the fill check.
+
+On 2026-12-16, quick task 261216-600 replaced the fixed no-go list with a mode for each app: Auto, Ask or Off, set under Rules in the app, with a default for new apps. An app set to Off is refused as `app_off` and one set to Ask as `app_ask`; neither stops the agent. Ask queues a request with a notification, "Agent asks to use <label>", whose Grant sets the app to Auto and whose Deny clears it. Banking, payments, authenticators, SMS, email, password managers, health and children's apps start Off, and while Off they still answer `no_go` and stop the agent. The permission controller and the package installer are always blocked. Every access refusal, held-action answer, capability call, vault fill, Grant and Deny writes one row to a redacted audit log of 200 entries in `phone-audit.json`, which the Rules tab can export or clear. No phone or emulator was used, and `adb` was not run. The JVM tests cover the access answers, the action sites, the capability and vault checks, the audit log, the backup rules and the Rules tab's copy and helpers.
+
+Not checked:
+
+- Package visibility on a real phone: whether the new `<queries>` entries let `launchableFrom` resolve the default home app (One UI Home on the S24, the Pixel launcher) and the enabled keyboards (Samsung Keyboard, Gboard). If home does not resolve, it is still not a launcher app and stays at Auto; only an `open_tab` that names the home package directly would meet a default of Off.
+- `UrlHandlers.of` on a phone with one default browser, with no default (the chooser), and with a verified App Link, for example a mail.google.com link that Gmail opens.
+- Grant and Deny from the notification reaching the bound accessibility service through `PendingIntent.getService`, the path Stop already uses (RESEARCH assumption A2).
+- The owner's tap on Grant tripping the pause latch while the shade is open (`TYPE_TOUCH_INTERACTION_START` with System UI in front). If One UI does not deliver it, every Grant during a live session opens Rules instead, which is the safe side.
+- `openRules()` starting FSB from the service, and `GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE` closing the shade, on Android 12 and later.
+- On Android 13 and later without the notification permission, the request notification is dropped, and the Rules tab's pending row is the only place to answer.
+- On Android 11 the request notification is hidden from the lock screen entirely, because a lock-screen action cannot ask for the unlock there.
+- `phone-audit.json` written under the app's files, and left out of a cloud backup and a phone-to-phone transfer.
+- The Rules tab's look on a phone: icon loading while scrolling, the 30-row cap, and the Blocked and Sensitive badges in light and dark.
+
+The checks to make by hand, after installing a debug APK built from this source:
+
+1. The Rules tab lists launcher apps with their icons and no package names. Search filters by label. The home app and the keyboard have no row.
+2. An app set to Off is refused as `app_off`, is missing from `list_tabs`, and does not stop the agent.
+3. An app set to Ask is refused as `app_ask`, and the notification "Agent asks to use <label>" appears once.
+4. On the lock screen the notification hides the label, and Grant asks for the unlock (Android 12 and later).
+5. With the agent connected and not paused, a Grant from the notification grants nothing and opens FSB on Rules over a closed shade, on Android 12 and later as well (the service start from a notification action, then the activity start). A Grant tapped by the owner, which trips the pause latch, grants at once.
+6. The agent, expanding the shade and clicking Grant itself, does not grant.
+7. After Grant the app is Auto and the agent's retry works.
+8. After Deny, a looping agent posts no notification for 10 minutes.
+9. `open_tab` to an https URL whose default handler is set to Off is refused `app_off`, and a URL that would show the chooser is refused unless every candidate is Auto.
+10. Gmail at its default Off stops the agent when it comes to the front, as before. Set to Auto it does not, and its session stills are recorded (binding answer 3).
+11. The two system screens show as Blocked with disabled controls, and on the S24 Ultra the permission controller's package ends in `permissioncontroller`.
+12. Export log writes `fsb-phone-audit-<date>.json` where the owner picks, and Clear log asks first.
+13. A Grant from the notification reaches `onStartCommand` (RESEARCH assumption A2).
