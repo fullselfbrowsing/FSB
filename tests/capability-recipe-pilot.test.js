@@ -2276,6 +2276,123 @@ test('packaged Todoist reads preserve browser requests and mapped task data thro
   }
 });
 
+test('Walmart search replays both pages on the selected storefront and retains rollback', async () => {
+  const { compileStorefrontReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const index = require('../extension/catalog/recipe-index.generated.js');
+  const slug = 'walmart.search_products';
+  const handler = require('../extension/catalog/handlers/walmart.js')[slug];
+  const origin = 'https://www.walmart.com';
+  const tabId = 7;
+  const tabPath = '/store/1234-fixture';
+  const query = { query: '  café & tea  ' };
+  const fixture = (id, name) => '<script id="__NEXT_DATA__" type="application/json">' + JSON.stringify({
+    props: { pageProps: { initialData: { searchResult: {
+      count: 2,
+      paginationV2: { maxPage: 2 },
+      itemStacks: [{ items: [{ usItemId: id, name, priceInfo: { currentPrice: { price: 4.5, priceString: '$4.50' } },
+        availabilityStatusV2: { value: 'IN_STOCK' }, snapEligible: true, unrelated: 'fixture-unreturned' },
+      { name: 'Non-product card' }] }]
+    } } } }
+  }) + '</script>';
+  const firstPage = fixture('123456', 'Fixture tea');
+  const secondPage = fixture('789012', 'Fixture coffee');
+  const previous = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex,
+    FsbServiceDenylist: globalThis.FsbServiceDenylist,
+    FsbCapabilityFetch: globalThis.FsbCapabilityFetch,
+    chrome: globalThis.chrome
+  };
+  try {
+    globalThis.FsbRecipeIndex = index;
+    catalog.seedHeadHandlers();
+    const { tier, recipe, legacyHandler } = catalog.resolve(slug, origin);
+    assert.equal(tier, 'T1b');
+    assert.equal(legacyHandler.handler, handler);
+    assert.deepEqual((await compileStorefrontReadCandidate(slug, legacyHandler.handler)).recipe, recipe);
+    const consent = await FsbConsentGate.evaluate({ slug, origin, entry: catalog.resolve(slug, origin) });
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal(consent.method, 'GET');
+
+    const first = await replayPair(recipe, legacyHandler.handler, query, null, origin,
+      { invoke, tabPath, body: firstPage, headers: { 'Content-Type': 'text/html' } });
+    assert.deepEqual(first.request, {
+      url: origin + '/search?q=caf%C3%A9%20%26%20tea&page=1&sort=best_match',
+      method: 'GET', headers: { accept: 'text/html' }, credentials: 'include',
+      body: undefined, redirect: 'manual', mode: 'same-origin'
+    });
+    assert.equal(first.migrated.tier, 'T1b');
+    assert.deepEqual(first.migrated.data, {
+      items: [{
+        us_item_id: '123456', name: 'Fixture tea', brand: '', price: '$4.50', price_value: 4.5, was_price: '',
+        average_rating: 0, num_reviews: 0, image_url: '', url: '/ip/item/123456', availability: 'IN_STOCK',
+        fulfillment_badge: '', seller_name: '', snap_eligible: true
+      }],
+      total_results: 2, max_page: 2, current_page: 1
+    });
+    assert.equal(first.migrated.text, undefined);
+
+    const nextArgs = { ...query, page: first.migrated.data.current_page + 1 };
+    const next = await replayPair(recipe, legacyHandler.handler, nextArgs, null, origin,
+      { invoke, tabPath, body: secondPage, headers: { 'Content-Type': 'text/html' } });
+    assert.equal(next.request.url, origin + '/search?q=caf%C3%A9%20%26%20tea&page=2&sort=best_match');
+    assert.equal(next.migrated.data.current_page, 2);
+    assert.equal(next.migrated.data.items[0].us_item_id, '789012');
+
+    for (const [body, status] of [['<html>No search data</html>', 200], [firstPage, 403], [firstPage, 302]]) {
+      const { migrated } = await replayPair(recipe, legacyHandler.handler, query, null, origin,
+        { invoke, tabPath, body, status, headers: { 'Content-Type': 'text/html' } });
+      assert.equal(migrated.success, false);
+      assert.equal(migrated.data, undefined);
+      assert.doesNotMatch(JSON.stringify(migrated), /fixture-unreturned/);
+    }
+
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    const bound = interpretRecipe(recipe, query, opts);
+    assert.equal(bound.success, true);
+    assert.equal(interpretRecipe(recipe, { ...nextArgs, sort: 'price_low' }, opts).spec.url,
+      origin + '/search?q=caf%C3%A9%20%26%20tea&page=2&sort=price_asc');
+    assert.equal(interpretRecipe(recipe, { query: '  ' }, opts).success, false);
+    assert.equal(interpretRecipe({ ...recipe, endpoint: '/cart' }, query, opts).success, false);
+    assert.equal(interpretRecipe(recipe, { ...query, store_id: '1234' }, opts).success, false);
+    assert.equal(interpretRecipe(recipe, query, { ...opts, tabOrigin: 'https://www.walmart.ca' }).success, false);
+    let activeUrl = 'https://www.walmart.ca/';
+    globalThis.chrome = {
+      tabs: { get: async () => ({ url: activeUrl }) },
+      scripting: { executeScript: async () => assert.fail('Denied Walmart request must not inject a script') }
+    };
+    assert.equal((await executeBoundSpec(bound.spec, tabId)).code, 'RECIPE_ORIGIN_MISMATCH');
+    activeUrl = origin + tabPath;
+    assert.equal((await executeBoundSpec({ ...bound.spec, url: origin + '/cart' }, tabId)).code, 'RECIPE_SCHEMA_INVALID');
+
+    globalThis.FsbServiceDenylist = { isDenied: value => ({ denied: value === origin, reason: 'fixture denied' }) };
+    assert.equal((await invoke(slug, query, { origin, tabId })).code, 'RECIPE_CONSENT_BLOCKED');
+    if (previous.FsbServiceDenylist === undefined) delete globalThis.FsbServiceDenylist;
+    else globalThis.FsbServiceDenylist = previous.FsbServiceDenylist;
+
+    globalThis.FsbRecipeIndex = { ...index, migration: { ...index.migration, cohorts: index.migration.cohorts.map(cohort =>
+      cohort.id === 'walmart-reads' ? { ...cohort, enabled: false } : cohort) } };
+    assert.equal(catalog.resolve(slug, origin).handler, legacyHandler.handler);
+    globalThis.FsbCapabilityFetch = {
+      executeBoundSpec: async (spec, selectedTab) => {
+        assert.equal(selectedTab, tabId);
+        assert.equal(spec.url, first.request.url);
+        assert.equal(spec.authStrategy, 'same-origin-cookie');
+        return { success: true, status: 200, text: firstPage };
+      }
+    };
+    const rollback = await invoke(slug, query, { origin, tabId });
+    assert.equal(rollback.tier, 'T1a');
+    assert.deepEqual(rollback.data, first.migrated.data);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
 test('Todoist storage transport stays on the selected browser origin and requires a valid User object', async () => {
   await cohortGuide;
   require('../catalog/handlers/todoist.js');

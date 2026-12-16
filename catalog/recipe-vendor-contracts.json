@@ -48,6 +48,11 @@
       "path": "catalog/handlers/ebay.js",
       "note": "Pin OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/ebay/src/ebay-api.ts and src/tools/{get-deals,get-seller-profile,get-watchlist,search-items,search-suggestions}.ts. The exact requests and projections follow the previously shipped FSB handler at dac6fe0b7. Catalog search preserves the FSB sort and default category bindings. The watchlist request reads an account page and projects only item IDs and their listing URLs. The autocomplete response is metadata only. Its returned module URL is never fetched or executed."
     },
+    "walmart-storefront": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/walmart.js",
+      "note": "Pin OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9 at vendor/opentabs-snapshot/plugins/walmart/src/walmart-api.ts (fetchPageData) and src/tools/{search-products,schemas}.ts. The selected first-party storefront reads /search with q, page, and sort. The HTML __NEXT_DATA__ document contains pageProps.initialData.searchResult with item stacks and pagination. Keep the shipped projection and first-party browser cookies."
+    },
     "wikipedia": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/wikipedia.js",
@@ -9236,6 +9241,20 @@
         "namespace": "whatsapp",
         "action": "list_messages"
       }
+    },
+    "walmart.search_products": {
+      "origin": "https://www.walmart.com",
+      "method": "GET",
+      "endpoint": "/search",
+      "source": "walmart-storefront",
+      "queryKeys": [
+        "q",
+        "page",
+        "sort"
+      ],
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 4194304
     },
     "wikipedia.compare_revisions": {
       "origin": "https://en.wikipedia.org",

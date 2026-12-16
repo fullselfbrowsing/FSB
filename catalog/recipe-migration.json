@@ -1054,6 +1054,13 @@
         "ebay.search_items",
         "ebay.search_suggestions"
       ]
+    },
+    {
+      "id": "walmart-reads",
+      "enabled": true,
+      "operations": [
+        "walmart.search_products"
+      ]
     }
   ]
 }
