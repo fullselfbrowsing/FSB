@@ -1,3 +1,4 @@
+import { AsyncResource } from 'node:async_hooks';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -74,7 +75,8 @@ export class TaskQueue {
   enqueueMutation<T>(fn: () => Promise<T>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       this.queue.push({
-        execute: fn as () => Promise<unknown>,
+        // The previous mutation drains the queue in its own async context.
+        execute: AsyncResource.bind(fn),
         resolve: resolve as (value: unknown) => void,
         reject,
       });

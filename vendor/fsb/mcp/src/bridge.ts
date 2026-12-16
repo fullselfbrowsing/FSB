@@ -179,6 +179,13 @@ const LEGACY_RELAY_BINDING_GRACE_MS = 60_000;
 // (a current build attached under the wrong name until it reconnects) and
 // being slow is not: only those older builds ever wait it out.
 const EXTENSION_IDENTIFY_TIMEOUT_MS = 4_000;
+// Safari is given longer. On 2026-12-14 a Safari 1.0.0 worker that had just
+// been started sent its state frame more than 4s after the upgrade, twice, so
+// it was attached as safari-legacy and kept that name until it reconnected.
+// No Safari build predates the frame, and each one sends it again with every
+// 25s keepalive, so the wait runs past the first keepalive. A socket waits
+// here only while it has not said which install it is.
+const SAFARI_IDENTIFY_TIMEOUT_MS = 30_000;
 // A browser that comes back this soon after going away is the one that was
 // here before (a worker restart, an extension reload), and keeps its place in
 // the order the default is chosen by.
@@ -206,6 +213,16 @@ const NO_DEVICE_SECRET = 'A'.repeat(43);
 
 function browserKindOf(origin: string): BrowserKind {
   return origin.startsWith('safari-web-extension://') ? 'safari' : 'chrome';
+}
+
+/** A Chromium extension pin restricts Chromium peers, not Safari automation.
+ * Safari retains its separate admission/default-routing rules and gains no
+ * reverse-channel authority from another browser's pairing.
+ */
+function outsideBrowserPin(origin: string, pinnedOrigin: string | null): boolean {
+  return pinnedOrigin !== null
+    && browserKindOf(origin) === browserKindOf(pinnedOrigin)
+    && origin !== pinnedOrigin;
 }
 
 interface AcceptedSocketMetadata {
@@ -486,6 +503,7 @@ export class WebSocketBridge {
   private maxReconnectDelayMs: number;
   private legacyRelayBindingGraceMs: number;
   private extensionIdentifyTimeoutMs: number;
+  private safariIdentifyTimeoutMs: number;
   private browserRefusalTtlMs: number;
   private allowedBrowserOrigins: string[];
   private capabilities: Set<BridgeCapability>;
@@ -596,11 +614,16 @@ export class WebSocketBridge {
     this.promotionJitterMs = options.promotionJitterMs ?? 500;
     this.maxReconnectDelayMs = options.maxReconnectDelayMs ?? 30_000;
     this.legacyRelayBindingGraceMs = options.legacyRelayBindingGraceMs ?? LEGACY_RELAY_BINDING_GRACE_MS;
+    const validWait = (value: unknown): value is number => typeof value === 'number'
+      && Number.isFinite(value) && value >= 0;
     const identifyTimeout = options.extensionIdentifyTimeoutMs;
-    this.extensionIdentifyTimeoutMs = typeof identifyTimeout === 'number'
-      && Number.isFinite(identifyTimeout) && identifyTimeout >= 0
+    this.extensionIdentifyTimeoutMs = validWait(identifyTimeout)
       ? identifyTimeout
       : EXTENSION_IDENTIFY_TIMEOUT_MS;
+    const safariTimeout = options.safariIdentifyTimeoutMs;
+    this.safariIdentifyTimeoutMs = validWait(safariTimeout)
+      ? safariTimeout
+      : validWait(identifyTimeout) ? identifyTimeout : SAFARI_IDENTIFY_TIMEOUT_MS;
     const refusalTtl = options.browserRefusalTtlMs;
     this.browserRefusalTtlMs = typeof refusalTtl === 'number'
       && Number.isFinite(refusalTtl) && refusalTtl >= 0
@@ -1141,7 +1164,7 @@ export class WebSocketBridge {
     if ([...this.browserRefusals.values()].some((refusal) => refusal.reason === PIN_REFUSAL)) {
       const pinnedOrigin = readBridgeAuthState()?.allowedExtensionOrigin ?? null;
       for (const [origin, refusal] of this.browserRefusals) {
-        if (refusal.reason === PIN_REFUSAL && (pinnedOrigin === null || pinnedOrigin === origin)) {
+        if (refusal.reason === PIN_REFUSAL && !outsideBrowserPin(origin, pinnedOrigin)) {
           this.browserRefusals.delete(origin);
         }
       }
@@ -1545,7 +1568,7 @@ export class WebSocketBridge {
     if (browserOrigin === false) return null;
     const state = readBridgeAuthState();
 
-    if (browserOrigin && state?.allowedExtensionOrigin && state.allowedExtensionOrigin !== browserOrigin) {
+    if (browserOrigin && outsideBrowserPin(browserOrigin, state?.allowedExtensionOrigin ?? null)) {
       // This rejection is a bare 403 with no WebSocket, no close code and no
       // reason, so the extension sees an indistinguishable generic failure and
       // retries forever. Naming the pin and its cure here is the only place the
@@ -1555,11 +1578,11 @@ export class WebSocketBridge {
         event: 'upgrade_rejected_origin_pin',
         instanceId: this.instanceId,
         origin: browserOrigin,
-        pinnedOrigin: state.allowedExtensionOrigin,
+        pinnedOrigin: state?.allowedExtensionOrigin,
       })) {
         console.error(
           `[FSB Bridge ${this.instanceId}] Refusing upgrade from ${browserOrigin}: `
-          + `bridge pairing is bound to ${state.allowedExtensionOrigin}. `
+          + `bridge pairing is bound to ${state?.allowedExtensionOrigin}. `
           + 'Cure: npx -y fsb-mcp-server@latest pair --reset',
         );
       }
@@ -1756,7 +1779,10 @@ export class WebSocketBridge {
       this._abortRoutesForOrigin(ws);
     });
 
-    if (this.extensionIdentifyTimeoutMs <= 0) {
+    const identifyTimeout = browserKindOf(origin) === 'safari'
+      ? this.safariIdentifyTimeoutMs
+      : this.extensionIdentifyTimeoutMs;
+    if (identifyTimeout <= 0) {
       this._attachExtension(ws, origin, null);
       return;
     }
@@ -1765,7 +1791,7 @@ export class WebSocketBridge {
       if (!waiting) return;
       waiting.timer = null;
       this._attachExtension(ws, origin, null);
-    }, this.extensionIdentifyTimeoutMs);
+    }, identifyTimeout);
     timer.unref?.();
     this.pendingExtensions.set(ws, { origin, timer });
   }
@@ -1808,7 +1834,7 @@ export class WebSocketBridge {
     // pin here, when it would become a browser, so the outcome is the same
     // whichever of them came first.
     const pinnedOrigin = readBridgeAuthState()?.allowedExtensionOrigin ?? null;
-    if (pinnedOrigin !== null && pinnedOrigin !== origin) {
+    if (outsideBrowserPin(origin, pinnedOrigin)) {
       this._refuseExtension(ws, origin, 'extension_origin_pin_mismatch', 'Bridge pairing is bound to another browser');
       // Relays learn why at once, as they do for a refused upgrade.
       this._broadcastRelayState();
@@ -1828,8 +1854,8 @@ export class WebSocketBridge {
     // told to be FSB. Even that one may be another extension, which is why a
     // Safari install never takes the default from a Chromium browser, however
     // recently it says it was focused (pickDefaultBrowser). A paired socket is
-    // past this: it has proved itself, and attaching it closes whatever is
-    // outside its pin.
+    // past this: it has proved itself, and attaching it closes same-family
+    // origins outside its pin. A Chromium pin grants Safari no authority.
     const stranger = [...this.slots.values()].some((slot) => slot.kind === kind
       && (kind === 'safari' ? slot.identity !== identity : slot.origin !== origin));
     if (stranger && !this._isCurrentExtAuthority(ws)) {
@@ -1974,9 +2000,9 @@ export class WebSocketBridge {
   }
 
   /**
-   * A paired browser owns the bridge: once its origin is pinned, the upgrade
-   * gate refuses every other origin. A browser that attached before the pin
-   * was bound is closed here, so the outcome is the same whoever came first.
+   * Pairing excludes other extension origins in the same browser family.
+   * Close those that attached before the pin was bound as well. Safari keeps
+   * its ordinary automation slot when Chromium pairs, whichever came first.
    * One still saying which install it is is held to the pin in
    * _attachExtension, when it would become a browser.
    */
@@ -1989,7 +2015,7 @@ export class WebSocketBridge {
       // has no browser Origin to compare, and is not closed for lacking one.
       if (other.kind === 'android') continue;
       const origin = this.acceptedSocketMetadata.get(other.socket)?.browserOrigin ?? null;
-      if (origin === pinnedOrigin) continue;
+      if (!origin || !outsideBrowserPin(origin, pinnedOrigin)) continue;
       other.closeCause = 'extension_origin_pin_mismatch';
       if (origin) this._noteBrowserRefusal(origin, 'extension_origin_pin_mismatch');
       logBridgeEvent({

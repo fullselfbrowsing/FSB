@@ -4,7 +4,7 @@ description: Drives the user's own Chrome, Edge or Brave through the FSB (Full S
 license: MIT
 compatibility: Needs the FSB extension in Chrome, Edge or Brave and the fsb-mcp-server MCP server (Node 18.20+). Works in any agent that supports MCP tools.
 metadata:
-  version: "0.9.99"
+  version: "1.0.0"
   homepage: "https://full-selfbrowsing.com"
 ---
 
@@ -44,18 +44,19 @@ Manual browser actions (`navigate`, `open_tab`, `click`, `type_text`, `execute_j
   | Claude Code, Claude Desktop, claude.ai | `Claude` |
   | Codex (CLI, app, IDE) | `Codex` |
   | ChatGPT | `ChatGPT` |
-  | Cursor | `Cursor` |
+  | Cursor, now the Grok Build desktop app | `Cursor` |
   | Gemini CLI | `Gemini` |
   | GitHub Copilot | `Copilot` |
   | Other agents in VS Code | `VS Code` |
-  | Grok Build | `Grok` |
+  | Grok Build in the terminal (`grok`) | `Grok` |
   | Grok Bot | `Grok Bot` |
 
   Other accepted labels include Antigravity, Cline, Cody, Continue, Dots, Eclipse, Goose,
   Hermes, JetBrains, Kiro, Muse, OpenClaw, OpenCode, Perplexity, Roo Code, Xcode and Zed.
   A rejected label returns the accepted names. Hosts without a label of their own
   (Amp, BoltAI, Warp, Windsurf, Amazon Q, Kilo Code) use their model family's label, such as `Claude`, `Codex`, `Gemini` or `Grok`. "Claude Code" and "claude-code" are
-  rejected.
+  rejected. In T3 Code, use the label of the agent running the thread, such as `Codex` or
+  `Claude`.
 - `visual_reason`: a few words the user reads in the pill, such as "Opening the billing page".
 - Optional `is_final: true` on the last action of a task clears the pill at once; otherwise it
   fades 60 seconds after your last action.
@@ -80,11 +81,14 @@ Send booleans as JSON booleans.
 - A link or script that opens a new tab makes it your current tab without saying so. Once you
   have more than one tab, pass `tab_id` whenever the tool accepts it. Check `list_tabs`
   after a click that may open a tab.
-- Background tabs work for reading and for clicking or typing into elements already in view.
-  Native keyboard and coordinate input needs the foreground (your tab active and its
-  window focused). Foreground the tab for screenshots and rich editor typing too, since
-  background rendering can stall. Tell the user, then call `switch_tab` with `tabId`
-  and `active: true` immediately before the operation.
+- Your tabs keep rendering while the user works in another tab when `open_tab` and
+  `switch_tab` report `rendersInBackground: true`. Then reading, clicking, typing, native
+  input (`press_key`, `click_at`, `drag`, `scroll_at` and the like) and screenshots all work
+  without bringing the tab forward. When it is `false` (background rendering is off in FSB
+  settings, or another debugger holds the tab), the page is hidden: content drawn only while
+  visible can be missing, and native input, rich editor typing and screenshots need the
+  foreground. Tell the user, then call `switch_tab` with `tabId` and `active: true`
+  immediately before the operation.
 - `close_tab` refuses the active tab unless you pass `allow_active: true`.
 - If the user named a browser or profile, first call `list_browsers` and pass its `browser` value to
   `open_tab`.
@@ -101,8 +105,7 @@ Send booleans as JSON booleans.
 | A CSS selector or coordinates for something on screen | `get_dom_snapshot` (an element's `selectors[0]` and `position`) |
 | Text or a plain input's live value | `get_text` returns rendered text, falling back to the field value. Use `get_attribute` for HTML attributes |
 | Lists, tables, counts, many attributes, or the site's API with the user's login | `execute_js` |
-| What a page or section looks like | Foreground the tab, then `capture_screenshot`. For a section pass `mode: "element"` and its CSS `selector`. |
-| Known selectors and pitfalls for a site | `get_site_guide` with `domain`, e.g. `docs.google.com/spreadsheets` |
+| What a page or section looks like | `capture_screenshot`. For a section pass `mode: "element"` and its CSS `selector`. A tab that does not render in the background must be in front. |
 
 ### Act
 
@@ -112,14 +115,15 @@ Send booleans as JSON booleans.
 | Click a labelled button or link | `click` with `text` | Case-insensitive substring; it picks the last visible match, so use text unique on the page |
 | Click anything else | `click` with a CSS `selector` | Snapshot refs such as `e12` are not selectors |
 | Type into a field | `type_text` (`selector`, `text`) | Direct assignment to .value can leave the framework unaware of the edit |
-| Submit a form | `click` its submit button | With no button, focus the field and use foreground `press_key` with Enter. `press_enter` sends synthetic events and can leave submission unconfirmed |
+| Submit a form | `click` its submit button | With no button, focus the field and use `press_key` with Enter. `press_enter` sends synthetic events and can leave submission unconfirmed |
 | Choose in a native select | `select_option` with the option's `value` | Visible text that is not a value selects nothing yet reports success |
 | Choose in a custom dropdown | `click` it open, then `click` the option by `text` | |
 | Tick a checkbox | `click` the box or its label | `check_box` only toggles plain HTML checkboxes |
 | Upload a file | `upload_file` (`selector`, absolute `file_path`) | |
-| Press a shortcut | `press_key` (foreground) | Ctrl, Shift and Alt only; no Cmd |
+| Press a shortcut | `press_key` (native input) | Ctrl, Shift and Alt only; no Cmd |
+| Answer an alert, confirm, prompt or "Leave site?" | `press_key` with Enter (accept) or Escape (dismiss) | An action that opens one returns its `dialog`, and other calls on that tab fail until it is answered. For a prompt, `insert_text` the reply first |
 | Scroll | `scroll`, `scroll_to_element`, `scroll_to_bottom` | `scroll` moves one screen; inner panes need `execute_js` or `scroll_at` |
-| Canvas, maps, sliders, cross-origin frames | `click_at`, `drag`, `scroll_at` (foreground) | Coordinates from `get_dom_snapshot` `position` or `getBoundingClientRect()`; `insert_text` types at the caret without the foreground |
+| Canvas, maps, sliders, cross-origin frames | `click_at`, `drag`, `scroll_at` (native input) | Coordinates from `get_dom_snapshot` `position` or `getBoundingClientRect()`; `insert_text` types at the caret even in a hidden tab |
 | Many cells in Google Sheets | `fill_sheet`, `read_sheet` | |
 
 ### Verify
@@ -174,14 +178,21 @@ Why for the detail.
   that navigated. Read the page first, unless Why says the page stopped responding; then
   `navigate` or `close_tab` first. Never repeat a submit, payment, post or delete until you
   have confirmed it did not happen.
-- "Page navigation" is the catch-all, so read Why. "not found" or "stale": the page changed;
-  re-read and use a fresh selector or `text`. "allow_active": pass `allow_active: true`.
-  "unsafe-eval" or "TrustedScript": the site blocks `execute_js`. `ERR_ABORTED` from
-  `navigate`: the browser may have handed the URL to its download manager. Check for the expected
-  file in Downloads before retrying or claiming success.
+- "Page state" is the catch-all, so read Why. "not found" or "stale": the page changed;
+  re-read and use a fresh selector or `text`. "unsafe-eval" or "TrustedScript": the site
+  blocks `execute_js`.
+- "Page navigation": the URL did not load, the history step has no page to go to, or no tab
+  is active. `ERR_ABORTED` from `navigate`: the browser may have handed the URL to its download
+  manager. Check for the expected file in Downloads before retrying or claiming success.
+- "Active tab guard": `close_tab` refused the tab in the foreground. Pass `allow_active: true`
+  only if you mean to close it.
+- "Capability": Why holds the RECIPE_ code. Do the Next action: open the site it names, ask the
+  user for consent in FSB, or continue with `read_page`, `click` and `type_text`.
 - "Agent scope": "foreground" means `switch_tab` with `active: true`, then retry; "does not
   currently own any tabs" means `open_tab`; "owns multiple tabs" means pass `tab_id`; an
   agent cap means release an idle agent session, or ask the user about the cap.
+- "Tab visibility": the element was not drawn because its tab is hidden. Call `switch_tab`
+  with `active: true`, then retry; reading the page again will not change it.
 - "Tab ownership": the tab is not yours (or is incognito, or in another window); use
   `open_tab`.
 - "Visual session contract": fix `client` or `visual_reason`. If an FSB automation holds the

@@ -28,11 +28,16 @@ is ambiguous, report that to the user and leave the action pending.
 | Action response deadline | ACTION_RESPONSE_TIMEOUT means work may still be running. Inspect its effect before retrying. |
 | Action outcome unknown | Verify the actual state using the protocol above. |
 | Tool routing | The direct route is unavailable. Read the recovery hint. For "No current window", open a normal window. |
-| Agent scope | Supply an owned tab, disambiguate multiple tabs, or use foreground input as directed. For an agent cap, release an idle session. |
+| Agent scope | Supply an owned tab, disambiguate multiple tabs, or bring the tab forward for native input as directed. For an agent cap, release an idle session. |
+| Tab visibility | The element was not drawn because its tab is hidden. Bring the tab forward with `switch_tab` and `active: true`, then retry. Reading again does not change it. |
 | Tab ownership | Choose an owned tab in the session's normal window. |
 | Browser choice | Inspect `list_browsers` and choose the requested profile. See [Browser routing](multi-agent-contract.md). |
 | Restricted page | Browser and extension pages block injection. Open a normal HTTP(S) site. |
-| Page navigation | This can describe an unreachable URL, stale selector, CSP denial, download or active-tab close refusal. Read Why before choosing a recovery. |
+| Page navigation | The URL did not load (or the browser downloaded it instead), the history step has no page to go to, or no tab is active. |
+| Page state | The catch-all: a stale selector, an element that is not there, a CSP denial or any other refusal without a label of its own. Read Why before choosing a recovery. |
+| Page dialog | A JavaScript alert, confirm, prompt or "Leave site?" dialog holds the page, and nothing else runs there until it is answered. `press_key` with Enter accepts it and with Escape dismisses it; `insert_text` gives a prompt its reply first. `close_tab` closes the tab instead. |
+| Active tab guard | `close_tab` refused the tab in the foreground. Pass `allow_active: true` only when closing it is intended. |
+| Capability | A capability call was refused. Why holds the RECIPE_ code; Next action names the site to open or the consent to ask for, or the DOM tools to continue with. |
 | Visual session contract | Fix the client label or missing reason. Omit stale tokens. If autopilot owns the surface, wait for it or cancel your own task when appropriate. |
 | Session lookup | Get a fresh ID from `list_sessions` or check the running task. |
 | Settings | Read the setting with only its key and inspect its type and allowed values. |
@@ -45,8 +50,8 @@ is ambiguous, report that to the user and leave the action pending.
 - INVALID_SCREENSHOT_ARGUMENTS or SCREENSHOT_REGION_OUT_OF_BOUNDS: check mode and
   CSS-pixel bounds. For a section, use element mode. SCREENSHOT_TARGET_NOT_FOUND:
   refresh its selector. SCREENSHOT_TOO_LARGE: narrow the region. SCREENSHOT_DEBUGGER_BUSY:
-  resolve the debugger conflict. SCREENSHOT_CAPTURE_FAILED: inspect the target and
-  foreground it before a fresh capture.
+  resolve the debugger conflict. SCREENSHOT_CAPTURE_FAILED: inspect the target and,
+  if it does not render in the background, bring it forward before a fresh capture.
 - RECIPE_DOM_FALLBACK_PENDING, RECIPE_LEARN_PENDING or RECIPE_EXPIRED: continue with
   the site's UI. RECIPE_CONSENT_REQUIRED and RECIPE_CONSENT_MUTATING_REQUIRED: check
   origin and consent. Respect any denial. See [Capabilities](capabilities-and-watchers.md).

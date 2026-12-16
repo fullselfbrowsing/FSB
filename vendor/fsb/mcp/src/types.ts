@@ -10,6 +10,7 @@ export interface MCPMessage {
 }
 
 export type MCPMessageType =
+  | 'mcp:task-accounting'
   | 'mcp:start-automation'    // Autopilot: run a task
   | 'mcp:stop-automation'     // Cancel running task
   | 'mcp:get-status'          // Query task status
@@ -98,6 +99,10 @@ export interface BridgeOptions {
   // under that name, which is how the hub behaved before it kept one browser
   // per install.
   extensionIdentifyTimeoutMs?: number;
+  // The same allowance for a Safari socket. Unset, it is the value given for
+  // extensionIdentifyTimeoutMs, or the longer Safari default when that is
+  // unset too.
+  safariIdentifyTimeoutMs?: number;
   // How long a browser that was turned away for any reason but the pin stays
   // listed after its last try. Tests shorten it.
   browserRefusalTtlMs?: number;

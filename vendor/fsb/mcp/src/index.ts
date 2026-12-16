@@ -144,7 +144,7 @@ Usage:
   fsb-mcp-server doctor             Diagnose the primary MCP failure layer
   fsb-mcp-server setup              Print install snippets for common MCP clients
   fsb-mcp-server wait-for-extension Wait until the extension connects
-  fsb-mcp-server install             Install FSB to an MCP client config (21 platforms)
+  fsb-mcp-server install             Install FSB to an MCP client config (22 platforms)
   fsb-mcp-server install --phone [--serial <id>] [--apk <path>] [--usb] [--host <ipv4>]
                                  Install the phone APK, reverse tcp:7225 on the phone to tcp:7228 here, and print a 60-second QR.
                                  A connected phone gets a Wi-Fi code. An emulator, or --usb, gets the cable code.
@@ -435,13 +435,15 @@ export function formatDoctor(diagnostics: DiagnosticsSnapshot): string {
 }
 
 function buildCursorDeeplink(): string {
+  // An install link carries one server's config, base64-encoded, with the
+  // server name in its own parameter. Grok Build, formerly Cursor, kept the
+  // cursor:// scheme and handler id when it was renamed.
   const config = {
-    fsb: {
-      command: 'npx',
-      args: ['-y', 'fsb-mcp-server@latest'],
-    },
+    command: 'npx',
+    args: ['-y', 'fsb-mcp-server@latest'],
   };
-  return `cursor://anysphere.cursor-deeplink/mcp/install?name=fsb&config=${encodeURIComponent(JSON.stringify(config))}`;
+  const encoded = Buffer.from(JSON.stringify(config)).toString('base64');
+  return `cursor://anysphere.cursor-deeplink/mcp/install?name=fsb&config=${encodeURIComponent(encoded)}`;
 }
 
 function printSetup(): void {

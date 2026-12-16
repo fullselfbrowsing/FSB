@@ -668,8 +668,11 @@ describe('a phone as one of the browsers', { concurrency: false }, () => {
       assert.equal(payload.vaultProtocol, 2);
       assert.equal(payload.credentialId, 'login-1');
       assert.equal(payload.tab_id, 41);
-      // And what the agent bridge adds to every agent-scoped call. Nothing else.
+      // And what the agent bridge adds to every agent-scoped call, with the two
+      // task-report fields upstream 1.0.0 adds (task-accounting.ts). Nothing else.
       assert.deepEqual(Object.keys(payload).sort(), [
+        'accountingAgent',
+        'accountingTool',
         'agentId',
         'credentialId',
         'domain',
@@ -686,6 +689,8 @@ describe('a phone as one of the browsers', { concurrency: false }, () => {
       const bare = await fixture.call('fill_credential', {});
       assert.equal(bare.isError, false, bare.text);
       assert.deepEqual(Object.keys(payloadOf(extension.last('mcp:fill-credential'))).sort(), [
+        'accountingAgent',
+        'accountingTool',
         'agentId',
         'recordingCallId',
         'recordingLeaseMs',
