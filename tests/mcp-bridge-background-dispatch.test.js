@@ -3585,10 +3585,11 @@ function runSourceContractCase() {
   assert(authorityBranch >= 0, 'legacy start reloads background-authoritative provider config');
   // The follow-up reuse check (conversationSessions.has) and runAgentLoop went
   // with the old autopilot loop; the conversation is now recorded with .set
-  // and every task runs FsbLoop.run.
+  // and every task runs loopEngine.run: FsbLoop, or FsbPiLoop when the
+  // fsbLoopEngine setting picks the pi engine.
   for (const mutation of [
     'chrome.sidePanel.setOptions', 'conversationSessions.set', 'chrome.tabs.get',
-    'activeSessions.set', 'FsbLoop.run('
+    'activeSessions.set', 'loopEngine.run('
   ]) {
     assert(authorityBranch < legacyStart.indexOf(mutation),
       `agent provider branch precedes ${mutation}`);
