@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class HandsetStateTest {
     private val prefs = MemoryPrefs()
@@ -40,8 +41,14 @@ class HandsetStateTest {
         HandsetState.unpairs.value = unpairs
     }
 
+    /**
+     * The flow is one object for the process and other tests move it without putting it back, so its value here says
+     * nothing about how it starts (review A-IN-10). The declaration does.
+     */
     @Test fun nothingIsWaitingAtFirst() {
-        assertFalse(waiting)
+        val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
+        val source = File(root, "android/app/src/main/java/com/fullselfbrowsing/phone/shell/HandsetState.kt").readText()
+        assertTrue(source.contains("\n    val waiting = MutableStateFlow(false)\n"))
     }
 
     @Test fun unpairingClearsTheConnectionStateAndMovesBothCountersOnByOne() {

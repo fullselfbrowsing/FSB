@@ -37,7 +37,9 @@ class SettingsActionsTest {
         override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
     }
     private val recording = UUID.randomUUID().toString()
-    private val meter = UsageMeter(PrefsUsageStore(MemoryPrefs()), Pricing.parse("{}"))
+    // The meter's store is held, so a test can read what reset leaves in it.
+    private val usagePrefs = MemoryPrefs()
+    private val meter = UsageMeter(PrefsUsageStore(usagePrefs), Pricing.parse("{}"))
 
     // HandsetState is one object for the process, so each flow is put back as it was found.
     private val bound = HandsetState.bound.value
@@ -214,6 +216,8 @@ class SettingsActionsTest {
         meter.inbound("call-1", "mcp:read-page", 400, null)
         meter.resultSent("call-1", true, "{\"success\":true}", null)
         assertEquals(1L, meter.totals(UsageRange.Today).requests)
+        val buckets = { usagePrefs.all.keys.filter { it.startsWith("d/") } }
+        assertTrue(buckets().isNotEmpty())
         val before = files()
 
         SettingsActions.resetUsage(context)
@@ -221,7 +225,12 @@ class SettingsActionsTest {
         val totals = meter.totals(UsageRange.Today)
         assertEquals(0L, totals.requests)
         assertEquals(0L, totals.tokens)
-        assertEquals("claude-opus-5-5", meter.priceAs())
+        // Review A-IN-10: the store itself, not the meter's field. Every count is gone and Price as stays, so a meter
+        // that reads the store again prices as before.
+        assertEquals(emptyList<String>(), buckets())
+        assertEquals(setOf(UsageMeter.PRICE_AS), usagePrefs.all.keys)
+        assertEquals("claude-opus-5-5", UsageMeter(PrefsUsageStore(usagePrefs), Pricing.parse("{}")).priceAs())
+        // Nothing under the files directory changes: the pairing, the vault, recordings and memory stay.
         assertEquals(before, files())
     }
 }

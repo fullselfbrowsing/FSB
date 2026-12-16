@@ -53,6 +53,9 @@ class SettingsWiringTest {
         val destroy = service.substringAfter("override fun onDestroy() {").substringBefore("\n    }\n")
         assertTrue(destroy.contains("volumeKill.apply(false)"))
         assertTrue(destroy.contains("PhoneSettings.prefs(this).unregisterOnSharedPreferenceChangeListener(settingsListener)"))
+        // Review A-IN-10: once, counted over the whole service, and taken off once.
+        assertEquals(1, service.split(".registerOnSharedPreferenceChangeListener(settingsListener)").size - 1)
+        assertEquals(1, service.split(".unregisterOnSharedPreferenceChangeListener(settingsListener)").size - 1)
         // The gate reads the choice through the application context, not the service.
         assertTrue(connected.contains("val app = applicationContext"))
     }
