@@ -7649,3 +7649,43 @@ test('YNAB keeps the session carrier in the selected tab and rejects altered sco
     }
   }
 });
+
+test('Datadog metric inventory keeps the legacy time window and local prefix filter', async () => {
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const slug = 'datadog.list_metrics';
+  const origin = 'https://app.datadoghq.com';
+  const originalIndex = globalThis.FsbRecipeIndex;
+  const now = Date.now;
+  try {
+    Date.now = () => 1700003600123;
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(slug, origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.ok(entry.legacyHandler);
+    const payload = { from: '1700000000', metrics: ['system.cpu', 'system.memory', 'app.latency'] };
+    for (const [args, timestamp, metrics] of [
+      [{ query: 'system.*' }, 1700000000, ['system.cpu', 'system.memory']],
+      [{ query: 'app.', from: 1699999999 }, 1699999999, ['app.latency']],
+      [{ query: '*', from: 0 }, 1700000000, payload.metrics],
+      [{ query: 'SYSTEM.' }, 1700000000, []]
+    ]) {
+      const { migrated, request } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, payload, origin, { invoke });
+      assert.equal(request.url, origin + '/api/v1/metrics?from=' + timestamp);
+      assert.equal(request.credentials, 'include');
+      assert.equal(request.redirect, 'manual');
+      assert.deepEqual(migrated.data.metrics, metrics);
+    }
+    const denied = await replayPair(entry.recipe, entry.legacyHandler.handler, { query: 'system.' },
+      { errors: ['fixture forbidden'] }, origin, { invoke, status: 403 });
+    assert.equal(denied.migrated.code, 'RECIPE_FORBIDDEN');
+    const extraSelector = { ...entry.recipe, request: { ...entry.recipe.request, query: { from: '{{from?}}', host: 'fixture' } } };
+    assert.equal(interpretRecipe(extraSelector, { query: 'system.' },
+      { trustedProvenance: 'bundled', tabOrigin: origin }).success, false);
+  } finally {
+    Date.now = now;
+    if (originalIndex === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = originalIndex;
+  }
+});

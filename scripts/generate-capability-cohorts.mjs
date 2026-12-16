@@ -1723,6 +1723,8 @@ export function datadogWebCohortCases() {
   return [{
     slug: 'datadog.search_services', handler: handlers['datadog.search_services'], options: { responseDecoder: 'datadog-web' },
     payloads: [services, { data: [] }, {}, { data: { id: 'fixture-object' } }]
+  }, {
+    slug: 'datadog.list_metrics', handler: handlers['datadog.list_metrics'], options: { responseDecoder: 'datadog-web' }
   }];
 }
 

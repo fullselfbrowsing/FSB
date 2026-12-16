@@ -465,6 +465,20 @@ async function compileDatadogDowntimes(slug, handler, options) {
   return verifyReadVariant(recipe, handler, sampleReadArguments(params));
 }
 
+async function compileDatadogMetricList(slug, handler) {
+  const recipe = {
+    schemaVersion: 3, id: slug, origin: 'https://app.datadoghq.com', endpoint: '/api/v1/metrics',
+    method: 'GET', authStrategy: 'same-origin-cookie', params: structuredClone(handler.params),
+    request: { query: { from: '{{from?}}' }, header: { Accept: 'application/json' } },
+    responseDecoder: 'datadog-web'
+  };
+  // Fixtures exercise the moving default. Fixed timestamps make compilation deterministic.
+  return verifyReadVariant(recipe, handler, [
+    { query: 'fixture.*', from: 1700000000 },
+    { query: 'fixture &é', from: 1700000010 }
+  ]);
+}
+
 async function verifyReadVariant(recipe, handler, samples) {
   const { origin, id: slug } = recipe;
   for (const args of samples) {
@@ -484,6 +498,9 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (options.confluenceRoute) return await compileConfluenceRoute(slug, handler, options);
     if (options.gitlabUserProfile) return await compileGitlabUserProfile(slug, handler, options);
     if (options.datadogCurrentDowntimes) return await compileDatadogDowntimes(slug, handler, options);
+    if (slug === 'datadog.list_metrics' && options.responseDecoder === 'datadog-web') {
+      return await compileDatadogMetricList(slug, handler);
+    }
     const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination,
       emptyAsMissing, npmPackageName, circleciProjectSlug, circleciPipelineMine, redditPath, wikipediaRest, omitEmptyQuery, csrf,
       publicAppView, repeatQuery, sessionContext, lucidHost, responseDecoder, dashboardRead, storageRead, requiredEither } = options;

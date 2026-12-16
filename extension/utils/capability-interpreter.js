@@ -1122,6 +1122,14 @@
         queryInput = Object.assign({}, queryInput, { userId: contextId || '0' });
       }
       var query = yelpRead ? {} : bindV3Json(queryInput, budget, bindings, 0);
+      if (recipe.id === 'datadog.list_metrics' && recipe.responseDecoder === 'datadog-web') {
+        if (recipe.sessionContext || recipe.dashboardRead || Object.keys(request).length !== 2
+            || Object.keys(queryInput).length !== 1 || queryInput.from !== '{{from?}}'
+            || typeof reviewedContract.metricsFrom !== 'function') {
+          throw new Error('invalid-datadog-metric-list-request');
+        }
+        query.from = reviewedContract.metricsFrom(args);
+      }
       var queryPairs = [];
       for (var name of Object.keys(query)) {
         // The mine route takes a page token. Its branch filter runs on that page.

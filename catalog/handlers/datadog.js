@@ -168,6 +168,7 @@
         kind: 'datadog-web',
         endpoint: reviewed.endpoint,
         responseParams: Object.freeze(reviewed.responseParams || []),
+        ...(reviewed.metricsFrom ? { metricsFrom: reviewed.metricsFrom } : {}),
         decode: function(result, args) {
           if (!result || result.success !== true) { return fallback(slug, 'datadog-http-auth-or-rot'); }
           // The recipe result keeps the status, final URL and projection only.
@@ -178,8 +179,11 @@
     return handler;
   }
 
-  // GET /api/v1/metrics accepts only from, host and tag_filter, so the metric
-  // name prefix is applied here. A trailing "*" is ignored; "*" alone keeps all.
+  function metricsFrom(args) {
+    return args.from || Math.floor(Date.now() / 1000) - 3600;
+  }
+
+  // The server filters by time. Apply the caller's metric prefix to the result.
   function filterMetricNames(data, a) {
     if (!isObject(data) || !Array.isArray(data.metrics)) { return data; }
     var prefix = String(a.query == null ? '' : a.query).replace(/\*+$/, '');
@@ -424,8 +428,8 @@
       function(a) { return '/api/ui/metrics/all-tags/' + encodePath(a.metric_name); }, null, arrayKey('tags')),
     'datadog.list_metrics': readHandler('datadog.list_metrics', params.listMetrics,
       '/api/v1/metrics',
-      function(a) { return { from: a.from || (Math.floor(Date.now() / 1000) - 3600) }; },
-      arrayKey('metrics'), filterMetricNames),
+      function(a) { return { from: metricsFrom(a) }; }, arrayKey('metrics'), filterMetricNames,
+      { endpoint: '/api/v1/metrics', responseParams: ['query'], metricsFrom: metricsFrom }),
     'datadog.list_monitor_downtimes': readHandler('datadog.list_monitor_downtimes', params.monitorId,
       function(a) { return '/api/v1/monitor/' + encodePath(a.monitor_id); },
       { with_downtimes: true }, objOrArray),

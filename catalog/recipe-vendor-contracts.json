@@ -504,6 +504,11 @@
       "path": "catalog/handlers/datadog.js",
       "note": "GET /api/v2/services/definitions is ListServiceDefinitions in the pinned datadog-v2 OpenAPI (https://raw.githubusercontent.com/DataDog/datadog-api-client-typescript/600fdb27515d2bb29def979da8bc9a461cdd6277/.generator/schemas/v2/openapi.yaml, sha256 dd2e963ac44e0b166cc7546b929f20cd1b5a3521fda55e6fe509a764fe4b25b7). It accepts only page[size] (at most 100), page[number] and schema_version, and has no name filter. The recipe sends the handler's fixed page[size]=100 and never sends query or page_size. The shipped handler's filterServiceDefinitions decodes the response with those two arguments: a case-insensitive substring match on dd-service that drops unnamed definitions, cut to page_size (default 25). As in the handler, only the first 100 definitions are searched. Browser validation is deferred."
     },
+    "datadog-active-metrics": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/datadog.js",
+      "note": "The published active metrics GET documents the from timestamp and metrics array at https://docs.datadoghq.com/api/latest/metrics/get-active-metrics-list/. The existing dashboard read sends from to its same-origin route and filters metric names locally."
+    },
     "datadog-web": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/datadog.js",
@@ -3601,6 +3606,15 @@
       "endpoint": "/api/ui/metrics/all-tags/{{metric_name}}",
       "source": "datadog-web",
       "queryKeys": []
+    },
+    "datadog.list_metrics": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/metrics",
+      "source": "datadog-active-metrics",
+      "queryKeys": ["from"],
+      "fixedQuery": { "from": "{{from?}}" },
+      "responseDecoder": "datadog-web"
     },
     "datadog.list_monitor_downtimes": {
       "origin": "https://app.datadoghq.com",

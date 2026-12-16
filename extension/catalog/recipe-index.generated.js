@@ -7209,6 +7209,43 @@
     },
     {
       "schemaVersion": 3,
+      "id": "datadog.list_metrics",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/metrics",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Metric name prefix"
+          },
+          "from": {
+            "type": "number",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Active since epoch seconds"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "from": "{{from?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "datadog-web"
+    },
+    {
+      "schemaVersion": 3,
       "id": "datadog.list_monitor_downtimes",
       "origin": "https://app.datadoghq.com",
       "endpoint": "/api/v1/monitor/{{monitor_id}}",
@@ -133503,6 +133540,7 @@
           "datadog.list_hosts",
           "datadog.list_incidents",
           "datadog.list_metric_tags",
+          "datadog.list_metrics",
           "datadog.list_monitor_downtimes",
           "datadog.list_monitor_tags",
           "datadog.list_monitors",

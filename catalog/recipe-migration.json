@@ -253,6 +253,7 @@
         "datadog.list_hosts",
         "datadog.list_incidents",
         "datadog.list_metric_tags",
+        "datadog.list_metrics",
         "datadog.list_monitor_downtimes",
         "datadog.list_monitor_tags",
         "datadog.list_monitors",
