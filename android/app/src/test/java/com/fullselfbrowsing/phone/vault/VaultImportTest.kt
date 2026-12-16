@@ -948,6 +948,23 @@ class VaultImportTest {
 
     // ---- Group choices ------------------------------------------------------------------
 
+    @Test fun replaceLeavesNoRecycleBinNamedThatIsNoLongerThere() {
+        val key = newKey()
+        val created = ownWithRootAndSavedLogins(key)
+        val bin = Group(uuid = UUID.randomUUID(), name = "Recycle Bin")
+        val at = Instant.parse("2026-12-16T10:00:00Z")
+        val own = created.modifyContent { copy(group = group.copy(groups = group.groups + bin)) }
+            .modifyMeta { copy(recycleBinUuid = bin.uuid, recycleBinChanged = Instant.parse("2026-01-01T00:00:00Z")) }
+        assertEquals(bin.uuid, VaultModel.recycleBinOf(own))
+        val emptied = ImportMerge.emptied(own, at)
+        assertNull(emptied.content.meta.recycleBinUuid)
+        assertEquals(at, emptied.content.meta.recycleBinChanged)
+        val replaced = checkNotNull(VaultOps.replace(keepass(), emptyMap(), ImportChoices(emptySet()))(own).changed)
+        assertNull(VaultModel.recycleBinOf(replaced))
+        // A vault that names no bin keeps its meta as it was.
+        assertEquals(created.content.meta, ImportMerge.emptied(created, at).content.meta)
+    }
+
     @Test fun deniedAfterReadsTheFilesRootAsTheVaultsInBothModes() {
         val own = "a".repeat(32)
         val file = "b".repeat(32)

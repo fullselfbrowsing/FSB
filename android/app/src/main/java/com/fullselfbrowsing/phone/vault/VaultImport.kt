@@ -1430,11 +1430,18 @@ internal object ImportMerge {
      * The vault's own database with its content emptied for Replace: its root with the root's own data kept (UUID,
      * name, times and the rest) and no entries or groups, no attachments or deletion records, and its meta, header
      * and key as they were. Keeping the root's data means Replace with what the vault already holds changes nothing.
+     * A Recycle Bin the meta names goes with the groups, so the meta names none after it (the merge skips the file's
+     * bin), and the time it changed is now.
      */
-    fun emptied(own: KeePassDatabase): KeePassDatabase {
+    fun emptied(own: KeePassDatabase, now: java.time.Instant = java.time.Instant.now()): KeePassDatabase {
         val root = own.content.group
         return own.modifyContent {
-            copy(group = bare(root), deletedObjects = emptyList())
+            val bin = meta.recycleBinUuid
+            copy(
+                group = bare(root),
+                deletedObjects = emptyList(),
+                meta = if (bin == null) meta else meta.copy(recycleBinUuid = null, recycleBinChanged = now),
+            )
         }.modifyBinaries { emptyMap() }
     }
 
