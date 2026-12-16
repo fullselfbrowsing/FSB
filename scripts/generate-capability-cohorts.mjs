@@ -1268,6 +1268,18 @@ export function storefrontReadCohortCases() {
     .map(([slug, handler]) => ({ slug, handler })));
 }
 
+export function craigslistReadCohortCase() {
+  const slug = 'craigslist.get_saved_search_counts';
+  return {
+    slug,
+    handler: require('../catalog/handlers/craigslist.js')[slug],
+    options: {
+      responseShape: array,
+      extract: '{searches: ' + mapRows('@', { id: numberField, count: numberField }) + '}'
+    }
+  };
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1279,7 +1291,8 @@ async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
   const requests = [
     ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
-    ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases()
+    ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases(),
+    craigslistReadCohortCase()
   ];
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases()];
   const orchestra = starbucksOrchestraCohortCases();

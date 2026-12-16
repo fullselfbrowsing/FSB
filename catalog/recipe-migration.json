@@ -994,6 +994,13 @@
       ]
     },
     {
+      "id": "craigslist-reads",
+      "enabled": true,
+      "operations": [
+        "craigslist.get_saved_search_counts"
+      ]
+    },
+    {
       "id": "todoist-reads",
       "enabled": true,
       "operations": [

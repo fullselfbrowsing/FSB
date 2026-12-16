@@ -2118,3 +2118,97 @@ test('Todoist storage transport stays on the selected browser origin and require
     }
   }
 });
+
+test('Craigslist saved-search counts replay only on the selected account origin', async () => {
+  const { craigslistReadCohortCase } = await cohortGuide;
+  const { slug, handler } = craigslistReadCohortCase();
+  const origin = handler.origin;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const prior = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex, FsbServiceDenylist: globalThis.FsbServiceDenylist,
+    FsbCapabilityFetch: globalThis.FsbCapabilityFetch, chrome: globalThis.chrome
+  };
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(slug, origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(entry.legacyHandler.handler.sideEffectClass, 'read');
+    const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal(consent.method, 'GET');
+
+    for (const [payload, searches] of [
+      [[{ id: 7, count: 3, unused: 'fixture-unreturned' }, { id: '12' }, {}, null],
+        [{ id: 7, count: 3 }, { id: 12, count: 0 }, { id: 0, count: 0 }, { id: 0, count: 0 }]],
+      [[], []]
+    ]) {
+      const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, {},
+        payload, origin, { invoke, tabPath: '/login/home?show_tab=searches' });
+      assert.deepEqual(request, {
+        url: origin + '/savesearch/counts', method: 'GET', headers: { accept: 'application/json' },
+        credentials: 'include', body: undefined, redirect: 'manual', mode: 'same-origin'
+      });
+      assert.equal(migrated.tier, 'T1b');
+      assert.deepEqual(migrated.data, { searches });
+      assert.equal(migrated.text, undefined);
+    }
+
+    const forbidden = await replayPair(entry.recipe, entry.legacyHandler.handler, {},
+      { error: 'fixture-unreturned' }, origin, { invoke, status: 403 });
+    assert.equal(forbidden.migrated.success, false);
+    assert.equal(forbidden.migrated.data, undefined);
+    assert.doesNotMatch(JSON.stringify(forbidden.migrated), /fixture-unreturned/);
+
+    const redirect = await replayPair(entry.recipe, entry.legacyHandler.handler, {},
+      { error: 'fixture-unreturned' }, origin, { invoke, status: 302,
+        headers: { Location: 'https://www.craigslist.org/' } });
+    assert.equal(redirect.migrated.success, false);
+    assert.equal(redirect.migrated.data, undefined);
+    assert.doesNotMatch(JSON.stringify(redirect.migrated), /fixture-unreturned/);
+
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    const bound = interpretRecipe(entry.recipe, {}, opts);
+    assert.equal(bound.success, true);
+    assert.equal(interpretRecipe(entry.recipe, { account: 'other' }, opts).success, false);
+    for (const tabOrigin of ['https://www.craigslist.org', 'https://wapi.craigslist.org',
+      'https://capi.craigslist.org', 'https://accounts.craigslist.org.example.test']) {
+      globalThis.chrome = {
+        tabs: { get: async () => ({ url: tabOrigin + '/' }) },
+        scripting: { executeScript: async () => assert.fail('Navigated tab must be rejected before injection') }
+      };
+      assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH', tabOrigin);
+    }
+
+    globalThis.FsbServiceDenylist = {
+      isDenied: value => ({ denied: value === origin, reason: 'fixture blocked account' })
+    };
+    globalThis.FsbCapabilityFetch = {
+      executeBoundSpec: async () => assert.fail('Consent denial must be checked before the request')
+    };
+    assert.equal((await invoke(slug, {}, { origin, tabId: 7 })).code, 'RECIPE_CONSENT_BLOCKED');
+    delete globalThis.FsbServiceDenylist;
+
+    migration.cohorts.find(cohort => cohort.id === 'craigslist-reads').enabled = false;
+    assert.equal(catalog.resolve(slug, origin).handler, entry.legacyHandler.handler);
+    globalThis.FsbCapabilityFetch = {
+      executeBoundSpec: async (spec, tabId) => {
+        assert.equal(tabId, 7);
+        assert.equal(spec.origin, origin);
+        assert.equal(spec.url, origin + '/savesearch/counts');
+        return { success: true, status: 200, data: [{ id: 7, count: 3 }] };
+      }
+    };
+    const rolledBack = await invoke(slug, {}, { origin, tabId: 7 });
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.deepEqual(rolledBack.data, { searches: [{ id: 7, count: 3 }] });
+  } finally {
+    for (const [key, value] of Object.entries(prior)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});

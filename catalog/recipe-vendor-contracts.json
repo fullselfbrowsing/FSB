@@ -317,6 +317,11 @@
       "path": "catalog/handlers/hack2hire.js",
       "note": "Pinned OpenTabs 4b17021637d2 Hack2Hire API and tools document these browser GET requests from www.hack2hire.com to the first-party API with its existing bearer and user-ID headers, no cookies, and an envelope containing data. Browser validation is deferred."
     },
+    "craigslist-accounts": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/craigslist.js",
+      "note": "OpenTabs commit 4b17021637d2cac12b8d84d21c40e765aa7b85e9 pins the exact accounts host, GET /savesearch/counts and the count response in vendor/opentabs-snapshot/plugins/craigslist/src/craigslist-api.ts and src/tools/get-saved-search-counts.ts and schemas.ts. The shipped handler binds this request to the Craigslist account tab. Craigslist documents the signed-in account feature at https://www.craigslist.org/about/help/account/features/searches/."
+    },
     "todoist": {
       "kind": "openapi",
       "url": "https://developer.todoist.com/openapi.json",
@@ -8136,6 +8141,13 @@
         "search[name]"
       ],
       "contentType": "application/vnd.api+json"
+    },
+    "craigslist.get_saved_search_counts": {
+      "origin": "https://accounts.craigslist.org",
+      "method": "GET",
+      "endpoint": "/savesearch/counts",
+      "source": "craigslist-accounts",
+      "queryKeys": []
     },
     "todoist.get_comment": {
       "origin": "https://app.todoist.com",
