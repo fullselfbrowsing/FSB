@@ -159,9 +159,12 @@ internal object KdbxHeaderCheck {
     /** kdbxweb's VarDictionary.read, with its errors. */
     private fun readVariants(bytes: ByteArray): Map<String, Variant> {
         val stream = Reader(bytes)
+        // A minor byte, which both readers ignore, then a major byte. kdbxweb's VarDictionary.readVersion, which
+        // FSB's engine runs, refuses a major of 0 or over 1. kotpass refuses (version and 0xFF00) > 0x0100 compared
+        // as signed shorts, so it takes 0, 1 and 0x80 to 0xFF. Only 1 opens in both, so only 1 is taken.
         stream.u8()
         val major = stream.u8()
-        if (major == 0 || major > 1) reject("version")
+        if (major != 1) reject("version")
         val items = LinkedHashMap<String, Variant>()
         while (true) {
             val type = stream.u8()

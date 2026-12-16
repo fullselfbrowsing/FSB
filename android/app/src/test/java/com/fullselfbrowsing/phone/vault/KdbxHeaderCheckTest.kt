@@ -72,6 +72,21 @@ class KdbxHeaderCheckTest {
         assertRefused("compression 2", "kdf", check(header(compression = 2)))
         assertRefused("short cipher id", "cipher", check(header(cipher = ByteArray(15))))
         assertRefused("dictionary version 2", "version", check(header(kdf = variants(major = 2) { bytes("\$UUID", AES_KDF); u64("R", 1) })))
+    }
+
+    @Test fun theDictionaryVersionIsTakenOnlyWhereFsbsEngineAndKotpassBothTakeIt() {
+        fun dictionary(major: Int, minor: Int = 0) =
+            check(header(kdf = variants(major = major, minor = minor) { bytes("\$UUID", AES_KDF); u64("R", 1) }))
+        // kdbxweb refuses a major of 0; kotpass would read it.
+        assertRefused("dictionary 0.0", "version", dictionary(0))
+        assertRefused("dictionary 0.1", "version", dictionary(0, minor = 1))
+        // kotpass compares signed shorts, so it would read 0x80 to 0xFF; kdbxweb refuses them.
+        assertRefused("dictionary 0x80", "version", dictionary(0x80))
+        assertRefused("dictionary 0xFF", "version", dictionary(0xFF))
+        assertRefused("dictionary 2", "version", dictionary(2))
+        // Both read major 1 and ignore the minor byte.
+        assertRefused("dictionary 1.0", null, dictionary(1))
+        assertRefused("dictionary 1.255", null, dictionary(1, minor = 0xFF))
         assertRefused("over 25 MiB", "too_large", check(header() + ByteArray(25 * 1024 * 1024)))
     }
 
@@ -188,9 +203,9 @@ class KdbxHeaderCheckTest {
         fun bytes(name: String, value: ByteArray) { key(0x42, name, value.size); out.raw(value) }
     }
 
-    private fun variants(major: Int = 1, block: Variants.() -> Unit): ByteArray {
+    private fun variants(major: Int = 1, minor: Int = 0, block: Variants.() -> Unit): ByteArray {
         val out = Out()
-        out.u8(0)
+        out.u8(minor)
         out.u8(major)
         Variants(out).block()
         out.u8(0)
