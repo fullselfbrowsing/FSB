@@ -881,7 +881,9 @@ export async function compileCatalogReads(slugs = []) {
   const results = [];
   for (const slug of slugs.length ? slugs : Array.from(entries.keys()).sort()) {
     const handler = entries.get(slug);
-    const compile = handler?.documentRead ? compileDocumentReadCandidate : compileReadCandidate;
+    let compile = compileReadCandidate;
+    if (handler?.documentRead) compile = compileDocumentReadCandidate;
+    if (slug.startsWith('airbnb.') && handler?.persistedRead) compile = compileAirbnbReadCandidate;
     const result = handler ? await compile(slug, handler)
       : { slug, status: 'unsupported', reason: 'unknown-read-operation' };
     if (result.reason === 'handler-unavailable') result.unavailableReason = await readUnavailableReason(handler);

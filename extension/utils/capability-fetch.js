@@ -6264,9 +6264,13 @@
     } catch (originErr) {
       tabOrigin = null;
     }
-    if (!tabOrigin || tabOrigin !== (spec && spec.origin)) {
-      if (spec && spec.reviewedDocument) {
-        return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'reviewed-document-tab-origin' });
+    var reviewedDocument = spec && spec.reviewedDocument;
+    var reviewedDecoder = spec && spec.reviewedDecoder;
+    var airbnbDecoder = reviewedDecoder && reviewedDecoder.kind === 'airbnb-persisted' && reviewedDecoder;
+    if (!tabOrigin || tabOrigin !== (spec && spec.origin)
+        || ((reviewedDocument || airbnbDecoder) && (tabUrl.username || tabUrl.password))) {
+      if (reviewedDocument || airbnbDecoder) {
+        return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'reviewed-read-tab-origin' });
       }
       // Dual-field typed error BEFORE any executeScript side effect.
       return _typedError('RECIPE_ORIGIN_MISMATCH', {
@@ -6276,13 +6280,12 @@
       });
     }
 
-    var reviewedDocument = spec.reviewedDocument;
     var documentHandler = null;
     if (reviewedDocument) {
       var interpreter = global.FsbCapabilityInterpreter;
       try {
         documentHandler = interpreter && interpreter.reviewedDocumentHandler(reviewedDocument.id);
-        if (!documentHandler || documentHandler.origin !== tabOrigin || tabUrl.username || tabUrl.password
+        if (!documentHandler || documentHandler.origin !== tabOrigin
             || spec.schemaVersion !== 3 || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie'
             || spec.credentials !== 'include' || spec.followRedirects || spec.csrfSource || spec.authSource
             || spec._authNeed || spec.body != null || !spec.headers || Object.keys(spec.headers).length !== 1
@@ -6295,7 +6298,6 @@
       }
     }
 
-    var airbnbDecoder = spec.reviewedDecoder && spec.reviewedDecoder.kind === 'airbnb-persisted' && spec.reviewedDecoder;
     var airbnbContract;
     var airbnbSpec;
     if (airbnbDecoder) {
