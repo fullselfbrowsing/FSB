@@ -13,6 +13,7 @@ const supportedHeaderNames = new Map([
 ]);
 const csrfSources = {
   'leetcode-cookie': { from: 'cookie', selector: 'csrftoken', header: 'x-csrftoken' },
+  'redfin-cookie': { from: 'cookie', selector: 'RF_AUTH', header: 'x-rf-secure' },
   'retool-cookie': { from: 'cookie', selector: 'xsrfToken', header: 'X-Xsrf-Token' }
 };
 const graphqlTransports = new Map([
@@ -207,7 +208,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
   try {
     if (handler.sideEffectClass !== 'read') reject('operation-is-not-a-read');
     if (handler.executionAvailable === false) reject('handler-unavailable');
-    const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination,
+    const { origin = handler.origin, tenantFamily, expectedShape, responseShape, responseDecoder, extract = '@', pagination,
       emptyAsMissing, npmPackageName, circleciProjectSlug, redditPath, omitEmptyQuery, csrf, publicAppView, repeatQuery, sessionContext } = options;
     const atlasContext = atlasContextFixtures.has(sessionContext);
     const sessionContextId = atlasContext ? atlasContextFixtures.get(sessionContext) : posthogContextFixtures.get(sessionContext);
@@ -283,7 +284,12 @@ export async function compileReadCandidate(slug, handler, options = {}) {
         query[key] = value;
       }
     }
-    if (names.some(name => !used.has(name))) reject('unused-sampled-parameter');
+    const responseContract = responseDecoder ? handler.responseContract : null;
+    if (responseDecoder && (!responseContract || responseContract.kind !== responseDecoder
+        || responseContract.endpoint !== endpoint)) reject('unsupported-response-decoder');
+    if (names.some(name => !used.has(name) && !responseContract?.responseParams?.includes(name))) {
+      reject('unused-sampled-parameter');
+    }
     if (pagination) {
       const cursor = params.properties[pagination.param];
       if (!cursor || cursor.type !== 'string') reject('invalid-cursor-schema');
@@ -320,6 +326,10 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       }
     }
     if (emptyAsMissing) recipe.emptyAsMissing = emptyAsMissing;
+    if (responseDecoder) {
+      delete recipe.extract;
+      recipe.responseDecoder = responseDecoder;
+    }
     if (responseShape) recipe.responseShape = responseShape;
     if (expectedShape) recipe.expectedShape = expectedShape;
     if (pagination) recipe.pagination = pagination;

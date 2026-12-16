@@ -39,6 +39,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
   const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location, document: globalThis.document };
   globalThis.location = { origin };
   if (recipe.request.csrf === 'leetcode-cookie') globalThis.document = { cookie: 'csrftoken=fixture-csrf' };
+  if (recipe.request.csrf === 'redfin-cookie') globalThis.document = { cookie: 'RF_AUTH=fixture-csrf' };
   if (recipe.request.csrf === 'retool-cookie') globalThis.document = { cookie: 'xsrfToken=fixture-csrf' };
   globalThis.fetch = async (url, init) => {
     const { method, headers, credentials, body, redirect, mode } = init;
@@ -123,6 +124,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       assert.deepEqual(payload, JSON.parse(previous.body));
     }
     if (recipe.request.csrf === 'leetcode-cookie') assert.equal(current.headers['x-csrftoken'], 'fixture-csrf');
+    if (recipe.request.csrf === 'redfin-cookie') assert.equal(current.headers['x-rf-secure'], 'fixture-csrf');
     if (recipe.request.csrf === 'retool-cookie') assert.equal(current.headers['x-xsrf-token'], 'fixture-csrf');
     const oldUrl = new URL(previous.url);
     if (recipe.request.publicAppView) assert.equal(oldUrl.origin, 'https://api.bsky.app');
@@ -565,6 +567,63 @@ test('Atlas recipes use the selected dashboard IDs and return only the profile p
   } finally {
     if (prior === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = prior;
+  }
+});
+
+test('Redfin and Starbucks keep fixed first-party GETs and normalized response parity', async () => {
+  const { compileReadCandidate, sampleReadArguments } = await compiler;
+  const { consumerReadCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const before = globalThis.FsbRecipeIndex;
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    for (const { slug, handler, options, payloads } of consumerReadCohortCases()) {
+      const entry = catalog.resolve(slug, handler.origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.ok(entry.legacyHandler, slug);
+      assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe, slug);
+      const samples = sampleReadArguments(handler.params, options);
+      if (slug === 'redfin.get_favorites') samples.push({ market_status: 'off_market' });
+      for (const args of samples) {
+        for (const payload of payloads) {
+          const body = slug.startsWith('redfin.') ? '{}&&' + JSON.stringify(payload) : undefined;
+          const { migrated } = await replayPair(entry.recipe, handler, args, payload, handler.origin, { invoke, body });
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(migrated.text, undefined, slug);
+          assert.equal(migrated.headers, undefined, slug);
+        }
+        const refused = await replayPair(entry.recipe, handler, args, { resultCode: 4, payload: {} }, handler.origin, { invoke });
+        assert.equal(refused.migrated.success, false, slug);
+        assert.equal(refused.migrated.data, undefined, slug);
+      }
+      const args = samples[0];
+      const trusted = { trustedProvenance: 'bundled', tabOrigin: handler.origin };
+      assert.equal(interpretRecipe({ ...entry.recipe, endpoint: '/unreviewed' }, args, trusted).success, false, slug);
+      assert.equal(interpretRecipe(entry.recipe, args, { ...trusted, tabOrigin: 'https://example.invalid' }).success, false, slug);
+    }
+    const redfin = catalog.resolve('redfin.get_current_user', 'https://www.redfin.com');
+    const user = await replayPair(redfin.recipe, redfin.legacyHandler.handler, {}, {
+      resultCode: '0', payload: { data: { loginId: 17 }, vendorField: 'not-projected' }
+    }, redfin.recipe.origin, { invoke });
+    assert.deepEqual(user.migrated.data, { user: { login_id: 17, first_name: '', photo_url: '' } });
+    const malformed = await replayPair(redfin.recipe, redfin.legacyHandler.handler, {}, undefined, redfin.recipe.origin,
+      { invoke, body: '{}&&<invalid>' });
+    assert.equal(malformed.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    const request = { ...redfin.recipe.request, csrf: 'retool-cookie' };
+    assert.equal(interpretRecipe({ ...redfin.recipe, request }, {}, {
+      trustedProvenance: 'bundled', tabOrigin: redfin.recipe.origin
+    }).success, false);
+    const authorize = require('../extension/utils/capability-catalog.js').isReviewedPostRead;
+    for (const slug of ['starbucks.price_order', 'starbucks.navigate_to_checkout']) {
+      const entry = catalog.resolve(slug, 'https://www.starbucks.com');
+      assert.equal(entry.tier, 'T1a');
+      assert.equal(authorize({ id: slug, method: 'POST', origin: 'https://www.starbucks.com' }), false);
+    }
+  } finally {
+    if (before === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = before;
   }
 });
 

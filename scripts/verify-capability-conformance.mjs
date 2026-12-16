@@ -53,11 +53,13 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       failures.push(slug + ': page read differs from the reviewed action');
     }
     const atlasProfile = recipe.responseDecoder === 'mongodb-current-user'
-      && slug === 'mongodb.get_current_user' && recipe.origin === 'https://cloud.mongodb.com'
-      && recipe.request?.header?.Accept === 'text/html,application/xhtml+xml';
+      && slug === 'mongodb.get_current_user' && recipe.origin === 'https://cloud.mongodb.com';
+    const decoderAccept = atlasProfile ? 'text/html,application/xhtml+xml'
+      : recipe.responseDecoder === 'hackernews-html' ? 'text/html' : 'application/json';
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
-      && (!reviewedException || recipe.method !== 'GET' || (!atlasProfile && recipe.request?.header?.Accept !== 'text/html')))) {
-      failures.push(slug + ': document read differs from the reviewed decoder');
+      && (!reviewedException || recipe.method !== 'GET'
+        || recipe.request?.header?.Accept !== decoderAccept))) {
+      failures.push(slug + ': read differs from the reviewed decoder');
     }
     const atlasContext = /^mongodb-(?:project|organization)$/.test(recipe.sessionContext)
       && slug.startsWith('mongodb.') && recipe.origin === 'https://cloud.mongodb.com'

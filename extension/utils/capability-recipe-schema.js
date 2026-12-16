@@ -239,7 +239,7 @@
           circleciProjectSlug: { const: true },
           publicAppView: { const: true },
           repeatQuery: { type: 'array', items: { enum: ['actors', 'uris'] }, uniqueItems: true, minItems: 1, maxItems: 2 },
-          csrf: { enum: ['leetcode-cookie', 'retool-cookie'] },
+          csrf: { enum: ['leetcode-cookie', 'redfin-cookie', 'retool-cookie'] },
           header: {
             type: 'object',
             additionalProperties: false,
@@ -267,7 +267,7 @@
         not: { required: ['body', 'graphql'] }
       },
       extract: projection,
-      responseDecoder: { enum: ['hackernews-html', 'mongodb-current-user'] },
+      responseDecoder: { enum: ['hackernews-html', 'mongodb-current-user', 'redfin-stingray', 'starbucks-json'] },
       responseShape: projection,
       expectedShape: projection,
       pagination: {

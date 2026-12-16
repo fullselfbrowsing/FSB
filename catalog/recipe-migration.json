@@ -761,6 +761,34 @@
         "mongodb.list_organization_projects",
         "mongodb.list_organization_teams"
       ]
+    },
+    {
+      "id": "redfin-reads",
+      "enabled": true,
+      "operations": [
+        "redfin.get_comparable_rentals",
+        "redfin.get_current_user",
+        "redfin.get_favorites",
+        "redfin.get_property_amenities",
+        "redfin.get_property_details",
+        "redfin.get_property_estimate",
+        "redfin.get_property_history",
+        "redfin.get_property_parcel_info",
+        "redfin.get_property_risk_factors",
+        "redfin.get_property_schools",
+        "redfin.search_locations",
+        "redfin.search_properties"
+      ]
+    },
+    {
+      "id": "starbucks-reads",
+      "enabled": true,
+      "operations": [
+        "starbucks.find_stores",
+        "starbucks.get_feed",
+        "starbucks.get_product",
+        "starbucks.get_store_menu"
+      ]
     }
   ]
 }

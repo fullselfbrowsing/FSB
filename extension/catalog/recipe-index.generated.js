@@ -12638,6 +12638,497 @@
     },
     {
       "schemaVersion": 3,
+      "id": "redfin.get_comparable_rentals",
+      "origin": "https://www.redfin.com",
+      "endpoint": "/stingray/api/home/comparable-rentals",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Redfin property ID"
+          },
+          "latitude": {
+            "type": "number",
+            "description": "Property latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "description": "Property longitude"
+          },
+          "rent_estimate": {
+            "type": "number",
+            "description": "Estimated monthly rent in dollars",
+            "default": 3000
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id",
+          "latitude",
+          "longitude"
+        ]
+      },
+      "request": {
+        "query": {
+          "propertyId": "{{property_id}}",
+          "latitude": "{{latitude}}",
+          "longitude": "{{longitude}}",
+          "rentEstimateLow": "{{rent_estimate}}",
+          "rentEstimateHigh": "{{rent_estimate}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "csrf": "redfin-cookie"
+      },
+      "responseDecoder": "redfin-stingray"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "redfin.get_current_user",
+      "origin": "https://www.redfin.com",
+      "endpoint": "/stingray/do/api-get-header-user-menu",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "csrf": "redfin-cookie"
+      },
+      "responseDecoder": "redfin-stingray"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "redfin.get_favorites",
+      "origin": "https://www.redfin.com",
+      "endpoint": "/stingray/do/api-get-favorites",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "market_status": {
+            "type": "string",
+            "enum": [
+              "all",
+              "on_market",
+              "off_market"
+            ],
+            "description": "Filter by market status"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "csrf": "redfin-cookie"
+      },
+      "responseDecoder": "redfin-stingray"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "redfin.get_property_amenities",
+      "origin": "https://www.redfin.com",
+      "endpoint": "/stingray/api/home/details/belowTheFold",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Redfin property ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "propertyId": "{{property_id}}",
+          "accessLevel": "3"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "csrf": "redfin-cookie"
+      },
+      "responseDecoder": "redfin-stingray"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "redfin.get_property_details",
+      "origin": "https://www.redfin.com",
+      "endpoint": "/stingray/api/home/details/aboveTheFold",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Redfin property ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "propertyId": "{{property_id}}",
+          "accessLevel": "3"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "csrf": "redfin-cookie"
+      },
+      "responseDecoder": "redfin-stingray"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "redfin.get_property_estimate",
+      "origin": "https://www.redfin.com",
+      "endpoint": "/stingray/api/home/details/avm",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Redfin property ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "propertyId": "{{property_id}}",
+          "accessLevel": "3"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "csrf": "redfin-cookie"
+      },
+      "responseDecoder": "redfin-stingray"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "redfin.get_property_history",
+      "origin": "https://www.redfin.com",
+      "endpoint": "/stingray/api/home/details/belowTheFold",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Redfin property ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "propertyId": "{{property_id}}",
+          "accessLevel": "3"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "csrf": "redfin-cookie"
+      },
+      "responseDecoder": "redfin-stingray"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "redfin.get_property_parcel_info",
+      "origin": "https://www.redfin.com",
+      "endpoint": "/stingray/api/home/details/propertyParcelInfo",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Redfin property ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "propertyId": "{{property_id}}",
+          "accessLevel": "3"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "csrf": "redfin-cookie"
+      },
+      "responseDecoder": "redfin-stingray"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "redfin.get_property_risk_factors",
+      "origin": "https://www.redfin.com",
+      "endpoint": "/stingray/api/home/details/belowTheFold",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Redfin property ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "propertyId": "{{property_id}}",
+          "accessLevel": "3"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "csrf": "redfin-cookie"
+      },
+      "responseDecoder": "redfin-stingray"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "redfin.get_property_schools",
+      "origin": "https://www.redfin.com",
+      "endpoint": "/stingray/api/home/details/belowTheFold",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Redfin property ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "propertyId": "{{property_id}}",
+          "accessLevel": "3"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "csrf": "redfin-cookie"
+      },
+      "responseDecoder": "redfin-stingray"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "redfin.search_locations",
+      "origin": "https://www.redfin.com",
+      "endpoint": "/stingray/do/location-autocomplete",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Location search text"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Maximum number of results",
+            "default": 10
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "location": "{{query}}",
+          "v": "2",
+          "count": "{{count}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "csrf": "redfin-cookie"
+      },
+      "responseDecoder": "redfin-stingray"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "redfin.search_properties",
+      "origin": "https://www.redfin.com",
+      "endpoint": "/stingray/api/gis",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "region_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Region ID from search_locations"
+          },
+          "region_type": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Region type from search_locations"
+          },
+          "num_homes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of results",
+            "default": 20
+          },
+          "status": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Listing status filter",
+            "default": 9
+          },
+          "min_price": {
+            "type": "number",
+            "description": "Minimum listing price in dollars"
+          },
+          "max_price": {
+            "type": "number",
+            "description": "Maximum listing price in dollars"
+          },
+          "min_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bedrooms"
+          },
+          "max_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Maximum bedrooms"
+          },
+          "min_baths": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bathrooms"
+          },
+          "min_sqft": {
+            "type": "number",
+            "description": "Minimum square footage"
+          },
+          "max_sqft": {
+            "type": "number",
+            "description": "Maximum square footage"
+          },
+          "property_type": {
+            "type": "string",
+            "description": "Property type filter codes, comma-separated",
+            "default": "1,2,3,4,5,6,7"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "region_id",
+          "region_type"
+        ]
+      },
+      "request": {
+        "query": {
+          "al": "1",
+          "region_id": "{{region_id}}",
+          "region_type": "{{region_type}}",
+          "num_homes": "{{num_homes}}",
+          "status": "{{status}}",
+          "sf": "{{property_type}}",
+          "min_price": "{{min_price?}}",
+          "max_price": "{{max_price?}}",
+          "min_beds": "{{min_beds?}}",
+          "max_beds": "{{max_beds?}}",
+          "min_baths": "{{min_baths?}}",
+          "min_sqft": "{{min_sqft?}}",
+          "max_sqft": "{{max_sqft?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "csrf": "redfin-cookie"
+      },
+      "emptyAsMissing": [
+        "property_type"
+      ],
+      "responseDecoder": "redfin-stingray"
+    },
+    {
+      "schemaVersion": 3,
       "id": "retool.get_app_state",
       "origin": "https://retool.com",
       "endpoint": "/api/pages/uuids/{{page_uuid}}",
@@ -13352,6 +13843,165 @@
         "cursor"
       ],
       "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "starbucks.find_stores",
+      "origin": "https://www.starbucks.com",
+      "endpoint": "/apiproxy/v1/locations",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "description": "Latitude coordinate"
+          },
+          "lng": {
+            "type": "number",
+            "description": "Longitude coordinate"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of stores to return",
+            "default": 10
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "lat",
+          "lng"
+        ]
+      },
+      "request": {
+        "query": {
+          "lat": "{{lat}}",
+          "lng": "{{lng}}",
+          "limit": "{{limit}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "starbucks-json"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "starbucks.get_feed",
+      "origin": "https://www.starbucks.com",
+      "endpoint": "/apiproxy/v1/stream-items",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of feed items to return",
+            "default": 10
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset",
+            "default": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "offset": "{{offset}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "starbucks-json"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "starbucks.get_product",
+      "origin": "https://www.starbucks.com",
+      "endpoint": "/apiproxy/v1/ordering/{{product_number}}/{{form}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "product_number": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Product number"
+          },
+          "form": {
+            "type": "string"
+          },
+          "store_number": {
+            "type": "string",
+            "description": "Starbucks store number"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "product_number",
+          "form",
+          "store_number"
+        ]
+      },
+      "request": {
+        "query": {
+          "storeNumber": "{{store_number}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "omitEmptyQuery": [
+          "storeNumber"
+        ]
+      },
+      "responseDecoder": "starbucks-json"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "starbucks.get_store_menu",
+      "origin": "https://www.starbucks.com",
+      "endpoint": "/apiproxy/v1/ordering/menu",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "store_number": {
+            "type": "string",
+            "description": "Starbucks store number"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "store_number"
+        ]
+      },
+      "request": {
+        "query": {
+          "storeNumber": "{{store_number}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "omitEmptyQuery": [
+          "storeNumber"
+        ]
+      },
+      "responseDecoder": "starbucks-json"
     },
     {
       "schemaVersion": 3,
@@ -122126,6 +122776,34 @@
           "mongodb.list_organization_members",
           "mongodb.list_organization_projects",
           "mongodb.list_organization_teams"
+        ]
+      },
+      {
+        "id": "redfin-reads",
+        "enabled": true,
+        "operations": [
+          "redfin.get_comparable_rentals",
+          "redfin.get_current_user",
+          "redfin.get_favorites",
+          "redfin.get_property_amenities",
+          "redfin.get_property_details",
+          "redfin.get_property_estimate",
+          "redfin.get_property_history",
+          "redfin.get_property_parcel_info",
+          "redfin.get_property_risk_factors",
+          "redfin.get_property_schools",
+          "redfin.search_locations",
+          "redfin.search_properties"
+        ]
+      },
+      {
+        "id": "starbucks-reads",
+        "enabled": true,
+        "operations": [
+          "starbucks.find_stores",
+          "starbucks.get_feed",
+          "starbucks.get_product",
+          "starbucks.get_store_menu"
         ]
       }
     ]

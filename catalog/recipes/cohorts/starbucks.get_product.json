@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 3,
+  "id": "starbucks.get_product",
+  "origin": "https://www.starbucks.com",
+  "endpoint": "/apiproxy/v1/ordering/{{product_number}}/{{form}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "product_number": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Product number"
+      },
+      "form": {
+        "type": "string"
+      },
+      "store_number": {
+        "type": "string",
+        "description": "Starbucks store number"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "product_number",
+      "form",
+      "store_number"
+    ]
+  },
+  "request": {
+    "query": {
+      "storeNumber": "{{store_number}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "omitEmptyQuery": [
+      "storeNumber"
+    ]
+  },
+  "responseDecoder": "starbucks-json"
+}

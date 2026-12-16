@@ -12,6 +12,7 @@
 
   var REDFIN_ORIGIN = 'https://www.redfin.com';
   var REDFIN_SERVICE = 'redfin.com';
+  var REDFIN_CSRF_SOURCE = Object.freeze({ from: 'cookie', selector: 'RF_AUTH', header: 'x-rf-secure' });
   var INT_LIMIT = 9007199254740991;
 
   var EMPTY_PARAMS = schema({}, []);
@@ -133,7 +134,7 @@
       body: null,
       query: {},
       authStrategy: 'same-origin-cookie',
-      csrfSource: { from: 'cookie', selector: 'RF_AUTH', header: 'x-rf-secure' },
+      csrfSource: REDFIN_CSRF_SOURCE,
       origin: REDFIN_ORIGIN,
       extract: null
     };
@@ -180,15 +181,10 @@
     if (!Object.prototype.hasOwnProperty.call(envelope, 'payload')) {
       return fallback(slug, 'redfin-stingray-payload-missing');
     }
-    return envelope.payload || {};
-  }
-
-  async function readPayload(slug, ctx, path, pairs) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'redfin-execute-bound-spec-unavailable');
+    if (envelope.payload && envelope.payload.success === false) {
+      return fallback(slug, 'redfin-stingray-payload-error');
     }
-    var result = await ctx.executeBoundSpec(buildApiSpec(path, pairs || []), ctx.tabId);
-    return payloadFromResult(result, slug);
+    return envelope.payload || {};
   }
 
   function mapLocation(raw) {
@@ -448,15 +444,30 @@
   }
 
   function redfinRead(slug, params, path, pairsForArgs, mapper) {
+    function decode(result, args) {
+      var payload = payloadFromResult(result, slug);
+      if (payload && payload.success === false) { return payload; }
+      return { success: true, data: mapper(payload || {}, args) };
+    }
     return {
       tier: 'T1a',
       origin: REDFIN_ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      responseContract: Object.freeze({
+        kind: 'redfin-stingray',
+        endpoint: path,
+        csrfSource: REDFIN_CSRF_SOURCE,
+        responseParams: Object.freeze(slug === 'redfin.get_favorites' ? ['market_status'] : []),
+        decode: decode
+      }),
       async handle(args, ctx) {
-        var payload = await readPayload(slug, ctx, path, pairsForArgs ? pairsForArgs(args || {}) : []);
-        if (payload && payload.success === false) { return payload; }
-        return { success: true, data: mapper ? mapper(payload || {}, args || {}) : (payload || {}) };
+        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
+          return fallback(slug, 'redfin-execute-bound-spec-unavailable');
+        }
+        var input = args || {};
+        var result = await ctx.executeBoundSpec(buildApiSpec(path, pairsForArgs ? pairsForArgs(input) : []), ctx.tabId);
+        return decode(result, input);
       }
     };
   }

@@ -876,6 +876,77 @@ export function pageReadCohortCases() {
     .map(([slug, handler]) => ({ slug, handler })));
 }
 
+export function consumerReadCohortCases() {
+  const address = { assembledAddress: '100 Fixture St' };
+  const coordinates = { latitude: 38.25, longitude: -85.75 };
+  const listing = {
+    propertyId: 41, streetLine: { value: '100 Fixture St' }, price: { value: 525000 },
+    sqFt: { value: 1800 }, latLong: { value: coordinates }, listingRemarks: 'A'.repeat(550), isHot: true
+  };
+  const product = { productNumber: 79, name: 'Latte', formCode: 'iced', starCost: 200 };
+  const fixtures = {
+    redfin: {
+      get_current_user: { data: { loginId: 17, firstName: 'Reader', userPhotoUrl: '/profile.png' } },
+      get_favorites: {
+        onMarket: [{ property: { id: 41 }, address_data: { display: '100 Fixture St' }, price: 525000 }],
+        offMarket: [{ id: 42, address_data: { streetAddress: '200 Fixture St' }, listing: { price: 400000 } }]
+      },
+      get_property_details: {
+        addressSectionInfo: { streetAddress: address, latLong: coordinates, priceInfo: { amount: 525000 }, sqFt: { value: 1800 } },
+        mediaBrowserInfo: { photos: { cover: {} } }
+      },
+      get_property_estimate: {
+        predictedValue: 530000, streetAddress: address, comparables: [{ propertyId: 42, lastSoldPrice: { value: 500000 } }]
+      },
+      get_property_amenities: { amenitiesInfo: { totalAmenities: 1, superGroups: [
+        { titleString: 'Interior', amenityGroups: [{ amenityEntries: [{ amenityName: 'Flooring', amenityValues: ['Wood'] }] }] }
+      ] } },
+      get_property_history: { propertyHistoryInfo: { hasPropertyHistory: true, events: [
+        { eventDescription: 'Listed', price: 525000, priceDisplayLevel: 1 },
+        { eventDescription: 'Restricted', price: 500000, priceDisplayLevel: 0 }
+      ] } },
+      get_property_parcel_info: { fipsCode: '21111', apn: 'fixture-parcel', latLong: coordinates, timeZone: 'America/New_York' },
+      get_property_risk_factors: { riskFactorData: { floodData: { floodFactor: 1, expandableHeading: 'Minimal' } } },
+      get_property_schools: { schoolsAndDistrictsInfo: {
+        totalSchoolsServiced: 1, servingThisHomeSchools: [{ name: 'Fixture School', rating: 8, distanceInMiles: 0.4 }]
+      } },
+      search_locations: { exactMatch: { id: 'region-1', name: 'Fixture' }, sections: [{ rows: [
+        { id: 'region-2', name: 'Fixture West', active: true }
+      ] }] },
+      search_properties: { homes: [listing], searchMedian: { homePrice: 450000, sqFt: 1700, dom: 8 } },
+      get_comparable_rentals: { homes: [{
+        homeData: { propertyId: 'rent-1', addressInfo: { formattedStreetLine: '300 Fixture St' } },
+        rentalExtension: { rentPriceRange: { min: 1800, max: 2400 }, description: 'A'.repeat(350) }
+      }], numMatchedHomes: 1 }
+    },
+    starbucks: {
+      find_stores: [[{ distance: 1.2, isFavorite: true, store: {
+        storeNumber: 'fixture-store', coordinates, amenities: [{ name: 'Pickup' }], mobileOrdering: { availability: 'READY' }
+      } }], []],
+      get_store_menu: [{ menus: [{ id: 'drinks', children: [{ id: 'espresso', products: [product] }] }] }, { menus: [] }],
+      get_product: [{ products: [product] }, { products: [] }],
+      get_feed: [
+        { streamItems: [{ streamItemId: 'fixture-item', rank: 1, content: { item: { title: 'Fixture Post' } } }], paging: { total: 12 } },
+        { streamItems: [], paging: { total: 0 } }
+      ]
+    }
+  };
+  return Object.entries(fixtures).flatMap(([app, rows]) => {
+    const handlers = require('../catalog/handlers/' + app + '.js');
+    return Object.entries(rows).map(([action, fixture]) => {
+      const slug = app + '.' + action;
+      const handler = handlers[slug];
+      const options = { responseDecoder: handler.responseContract.kind };
+      const redfin = app === 'redfin';
+      if (redfin) options.csrf = 'redfin-cookie';
+      if (slug === 'redfin.search_properties') options.emptyAsMissing = ['property_type'];
+      if (['starbucks.get_store_menu', 'starbucks.get_product'].includes(slug)) options.omitEmptyQuery = ['storeNumber'];
+      const payloads = redfin ? [fixture, {}].map(payload => ({ resultCode: 0, payload })) : fixture;
+      return { slug, handler, options, payloads };
+    });
+  });
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -885,7 +956,9 @@ function writeOrCheck(slug, recipe, write) {
 
 async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
-  const requests = [...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases()];
+  const requests = [
+    ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(), ...consumerReadCohortCases()
+  ];
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases()];
   const atlasProfile = 'mongodb.get_current_user';
   const htmlReads = [...htmlReadCohortCases(), { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] }];

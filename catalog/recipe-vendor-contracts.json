@@ -242,6 +242,16 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/mongodb.js",
       "note": "The browser cookie GETs and current-profile projection match the Atlas dashboard reads in the pinned OpenTabs snapshot at https://github.com/opentabs-dev/opentabs/tree/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/mongodb-atlas. The public Atlas Administration API at https://www.mongodb.com/docs/atlas/api/atlas-admin-api/ uses a different authentication contract."
+    },
+    "redfin-stingray": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/redfin.js",
+      "note": "The same-origin Stingray GET routes, query selectors, and anti-XSSI envelope are pinned to the vendored OpenTabs Redfin tool sources at 4b17021637d2cac12b8d84d21c40e765aa7b85e9 and exercised with synthetic data."
+    },
+    "starbucks-storefront": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/starbucks.js",
+      "note": "The same-origin storefront GET paths and projections match the vendored OpenTabs Starbucks tools and existing handler fixtures. Vendor context for the storefront is https://www.starbucks.com/stores-and-ordering."
     }
   },
   "contracts": {
@@ -5188,6 +5198,186 @@
         "q"
       ]
     },
+    "redfin.get_comparable_rentals": {
+      "origin": "https://www.redfin.com",
+      "method": "GET",
+      "endpoint": "/stingray/api/home/comparable-rentals",
+      "source": "redfin-stingray",
+      "queryKeys": [
+        "propertyId",
+        "latitude",
+        "longitude",
+        "rentEstimateLow",
+        "rentEstimateHigh"
+      ],
+      "responseDecoder": "redfin-stingray",
+      "csrf": "redfin-cookie"
+    },
+    "redfin.get_current_user": {
+      "origin": "https://www.redfin.com",
+      "method": "GET",
+      "endpoint": "/stingray/do/api-get-header-user-menu",
+      "source": "redfin-stingray",
+      "queryKeys": [],
+      "responseDecoder": "redfin-stingray",
+      "csrf": "redfin-cookie"
+    },
+    "redfin.get_favorites": {
+      "origin": "https://www.redfin.com",
+      "method": "GET",
+      "endpoint": "/stingray/do/api-get-favorites",
+      "source": "redfin-stingray",
+      "queryKeys": [],
+      "responseDecoder": "redfin-stingray",
+      "csrf": "redfin-cookie"
+    },
+    "redfin.get_property_amenities": {
+      "origin": "https://www.redfin.com",
+      "method": "GET",
+      "endpoint": "/stingray/api/home/details/belowTheFold",
+      "source": "redfin-stingray",
+      "queryKeys": [
+        "propertyId",
+        "accessLevel"
+      ],
+      "responseDecoder": "redfin-stingray",
+      "csrf": "redfin-cookie",
+      "fixedQuery": {
+        "accessLevel": "3"
+      }
+    },
+    "redfin.get_property_details": {
+      "origin": "https://www.redfin.com",
+      "method": "GET",
+      "endpoint": "/stingray/api/home/details/aboveTheFold",
+      "source": "redfin-stingray",
+      "queryKeys": [
+        "propertyId",
+        "accessLevel"
+      ],
+      "responseDecoder": "redfin-stingray",
+      "csrf": "redfin-cookie",
+      "fixedQuery": {
+        "accessLevel": "3"
+      }
+    },
+    "redfin.get_property_estimate": {
+      "origin": "https://www.redfin.com",
+      "method": "GET",
+      "endpoint": "/stingray/api/home/details/avm",
+      "source": "redfin-stingray",
+      "queryKeys": [
+        "propertyId",
+        "accessLevel"
+      ],
+      "responseDecoder": "redfin-stingray",
+      "csrf": "redfin-cookie",
+      "fixedQuery": {
+        "accessLevel": "3"
+      }
+    },
+    "redfin.get_property_history": {
+      "origin": "https://www.redfin.com",
+      "method": "GET",
+      "endpoint": "/stingray/api/home/details/belowTheFold",
+      "source": "redfin-stingray",
+      "queryKeys": [
+        "propertyId",
+        "accessLevel"
+      ],
+      "responseDecoder": "redfin-stingray",
+      "csrf": "redfin-cookie",
+      "fixedQuery": {
+        "accessLevel": "3"
+      }
+    },
+    "redfin.get_property_parcel_info": {
+      "origin": "https://www.redfin.com",
+      "method": "GET",
+      "endpoint": "/stingray/api/home/details/propertyParcelInfo",
+      "source": "redfin-stingray",
+      "queryKeys": [
+        "propertyId",
+        "accessLevel"
+      ],
+      "responseDecoder": "redfin-stingray",
+      "csrf": "redfin-cookie",
+      "fixedQuery": {
+        "accessLevel": "3"
+      }
+    },
+    "redfin.get_property_risk_factors": {
+      "origin": "https://www.redfin.com",
+      "method": "GET",
+      "endpoint": "/stingray/api/home/details/belowTheFold",
+      "source": "redfin-stingray",
+      "queryKeys": [
+        "propertyId",
+        "accessLevel"
+      ],
+      "responseDecoder": "redfin-stingray",
+      "csrf": "redfin-cookie",
+      "fixedQuery": {
+        "accessLevel": "3"
+      }
+    },
+    "redfin.get_property_schools": {
+      "origin": "https://www.redfin.com",
+      "method": "GET",
+      "endpoint": "/stingray/api/home/details/belowTheFold",
+      "source": "redfin-stingray",
+      "queryKeys": [
+        "propertyId",
+        "accessLevel"
+      ],
+      "responseDecoder": "redfin-stingray",
+      "csrf": "redfin-cookie",
+      "fixedQuery": {
+        "accessLevel": "3"
+      }
+    },
+    "redfin.search_locations": {
+      "origin": "https://www.redfin.com",
+      "method": "GET",
+      "endpoint": "/stingray/do/location-autocomplete",
+      "source": "redfin-stingray",
+      "queryKeys": [
+        "location",
+        "v",
+        "count"
+      ],
+      "responseDecoder": "redfin-stingray",
+      "csrf": "redfin-cookie",
+      "fixedQuery": {
+        "v": "2"
+      }
+    },
+    "redfin.search_properties": {
+      "origin": "https://www.redfin.com",
+      "method": "GET",
+      "endpoint": "/stingray/api/gis",
+      "source": "redfin-stingray",
+      "queryKeys": [
+        "al",
+        "region_id",
+        "region_type",
+        "num_homes",
+        "status",
+        "sf",
+        "min_price",
+        "max_price",
+        "min_beds",
+        "max_beds",
+        "min_baths",
+        "min_sqft",
+        "max_sqft"
+      ],
+      "responseDecoder": "redfin-stingray",
+      "csrf": "redfin-cookie",
+      "fixedQuery": {
+        "al": "1"
+      }
+    },
     "retool.get_app": {
       "origin": "https://retool.com",
       "method": "GET",
@@ -5460,6 +5650,55 @@
         "sortBy"
       ],
       "tenantFamily": "sentry.io"
+    },
+    "starbucks.find_stores": {
+      "origin": "https://www.starbucks.com",
+      "method": "GET",
+      "endpoint": "/apiproxy/v1/locations",
+      "source": "starbucks-storefront",
+      "queryKeys": [
+        "lat",
+        "lng",
+        "limit"
+      ],
+      "responseDecoder": "starbucks-json"
+    },
+    "starbucks.get_feed": {
+      "origin": "https://www.starbucks.com",
+      "method": "GET",
+      "endpoint": "/apiproxy/v1/stream-items",
+      "source": "starbucks-storefront",
+      "queryKeys": [
+        "limit",
+        "offset"
+      ],
+      "responseDecoder": "starbucks-json"
+    },
+    "starbucks.get_product": {
+      "origin": "https://www.starbucks.com",
+      "method": "GET",
+      "endpoint": "/apiproxy/v1/ordering/{{product_number}}/{{form}}",
+      "source": "starbucks-storefront",
+      "queryKeys": [
+        "storeNumber"
+      ],
+      "responseDecoder": "starbucks-json",
+      "omitEmptyQuery": [
+        "storeNumber"
+      ]
+    },
+    "starbucks.get_store_menu": {
+      "origin": "https://www.starbucks.com",
+      "method": "GET",
+      "endpoint": "/apiproxy/v1/ordering/menu",
+      "source": "starbucks-storefront",
+      "queryKeys": [
+        "storeNumber"
+      ],
+      "responseDecoder": "starbucks-json",
+      "omitEmptyQuery": [
+        "storeNumber"
+      ]
     },
     "steam.get_current_user": {
       "origin": "https://store.steampowered.com",

@@ -419,6 +419,24 @@
           throw new Error('invalid-hackernews-document-request');
         }
       }
+      var reviewedDecoder = recipe.responseDecoder === 'redfin-stingray' || recipe.responseDecoder === 'starbucks-json';
+      if (reviewedDecoder) {
+        var redfin = recipe.responseDecoder === 'redfin-stingray';
+        var reviewedHandlers = redfin ? global.FsbHandlerRedfin : global.FsbHandlerStarbucks;
+        var reviewedHandler = reviewedHandlers && owns(reviewedHandlers, recipe.id) && reviewedHandlers[recipe.id];
+        var reviewedContract = reviewedHandler && reviewedHandler.responseContract;
+        if (!reviewedContract || reviewedHandler.origin !== origin || reviewedHandler.sideEffectClass !== 'read'
+            || reviewedContract.kind !== recipe.responseDecoder || recipe.endpoint !== reviewedContract.endpoint
+            || (redfin ? request.csrf !== 'redfin-cookie' : request.csrf !== undefined)
+            || opts.tabOrigin !== origin || recipe.tenantFamily || recipe.method !== 'GET'
+            || recipe.authStrategy !== 'same-origin-cookie' || !request.header
+            || Object.keys(request.header).length !== 1 || request.header.Accept !== 'application/json'
+            || Object.keys(request).some(function(key) {
+              return !['query', 'header', 'csrf', 'omitEmptyQuery'].includes(key);
+            })) {
+          throw new Error('invalid-reviewed-response-decoder');
+        }
+      }
       if (request.publicAppView) {
         if (!recipe.id.startsWith('bsky.') || origin !== 'https://bsky.app' || recipe.method !== 'GET'
             || recipe.authStrategy !== 'none' || !/^\/xrpc\/app\.bsky\.[a-z]+\.[A-Za-z]+$/.test(recipe.endpoint)) {
@@ -549,6 +567,9 @@
       if (recipe.responseDecoder === 'hackernews-html') {
         spec.hackernewsHtml = { id: recipe.id, args: args };
       }
+      if (reviewedDecoder) {
+        spec.reviewedDecoder = { kind: recipe.responseDecoder, id: recipe.id, args: args };
+      }
       if (request.publicAppView) { spec.publicAppView = true; }
       if (request.csrf === 'leetcode-cookie') {
         if (!recipe.id.startsWith('leetcode.') || origin !== 'https://leetcode.com' || recipe.method !== 'POST'
@@ -562,6 +583,11 @@
           throw new Error('invalid-retool-request');
         }
         spec.csrfSource = { from: 'cookie', selector: 'xsrfToken', header: 'X-Xsrf-Token' };
+      } else if (request.csrf === 'redfin-cookie') {
+        if (!reviewedDecoder || recipe.responseDecoder !== 'redfin-stingray' || !reviewedContract.csrfSource) {
+          throw new Error('invalid-redfin-request');
+        }
+        spec.csrfSource = reviewedContract.csrfSource;
       }
       if (recipe.maxBytes !== undefined) { spec.maxBytes = recipe.maxBytes; }
       if (recipe.timeoutMs !== undefined) { spec.timeoutMs = recipe.timeoutMs; }

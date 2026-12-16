@@ -5860,9 +5860,10 @@
     // Keep redirected requests in an isolated world with the browser's fetch.
     var results;
     var fetchSpec = spec;
-    if (spec.hackernewsHtml) {
+    if (spec.hackernewsHtml || spec.reviewedDecoder) {
       fetchSpec = Object.assign({}, spec);
       delete fetchSpec.hackernewsHtml;
+      delete fetchSpec.reviewedDecoder;
     }
     if (mongoProfile) {
       fetchSpec = Object.assign({}, spec, { url: profileUrl });
@@ -5934,6 +5935,27 @@
       var profile = atlasContext && atlasContext.currentUser({ data: r.json, text: r.text });
       return profile ? { success: true, data: profile }
         : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'mongodb-user-context-unavailable', fellBackToDom: true });
+    }
+
+    if (spec.schemaVersion === 3 && spec.reviewedDecoder) {
+      if (r.redirected || r.status >= 400 || r.truncated) {
+        return contextReadFailure(r);
+      }
+      var decoder = spec.reviewedDecoder;
+      var candidates = decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
+        : decoder.kind === 'starbucks-json' ? global.FsbHandlerStarbucks : null;
+      var candidate = candidates && Object.prototype.hasOwnProperty.call(candidates, decoder.id) && candidates[decoder.id];
+      var decoderContract = candidate && candidate.responseContract;
+      if (!decoderContract || decoderContract.kind !== decoder.kind || spec.origin !== candidate.origin || spec.method !== 'GET') {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-response-decoder' });
+      }
+      try {
+        return decoderContract.decode({
+          success: true, status: r.status, data: r.json, text: r.text
+        }, decoder.args);
+      } catch (_err) {
+        return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-reviewed-response-envelope' });
+      }
     }
 
     // ---- 5. Service-worker-side read-only extract (D-07). -------------------

@@ -620,18 +620,20 @@
     };
   }
 
-  function apiRead(slug, params, specBuilder, resultReader) {
+  function apiRead(slug, params, specBuilder, resultReader, endpoint) {
+    function decode(result) { return resultReader(result, slug); }
     return {
       tier: 'T1a',
       origin: STARBUCKS_ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      responseContract: endpoint ? Object.freeze({ kind: 'starbucks-json', endpoint: endpoint, decode: decode }) : undefined,
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'starbucks-execute-bound-spec-unavailable');
         }
         var res = await ctx.executeBoundSpec(specBuilder(args || {}), ctx.tabId);
-        return resultReader(res, slug);
+        return decode(res);
       }
     };
   }
@@ -783,21 +785,21 @@
         ['lng', a.lng],
         ['limit', a.limit === undefined ? 10 : a.limit]
       ]);
-    }, function(res, slug) { return readArrayResult(res, slug, 'stores', mapStore); }),
+    }, function(res, slug) { return readArrayResult(res, slug, 'stores', mapStore); }, '/apiproxy/v1/locations'),
     'starbucks.get_store_menu': apiRead('starbucks.get_store_menu', STORE_NUMBER_PARAMS, function(a) {
       return buildApiSpec('/ordering/menu', [['storeNumber', a.store_number]]);
-    }, readMenuResult),
+    }, readMenuResult, '/apiproxy/v1/ordering/menu'),
     'starbucks.get_product': apiRead('starbucks.get_product', GET_PRODUCT_PARAMS, function(a) {
       return buildApiSpec('/ordering/' + encodeSegment(a.product_number) + '/' + encodeSegment(a.form), [
         ['storeNumber', a.store_number]
       ]);
-    }, readProductResult),
+    }, readProductResult, '/apiproxy/v1/ordering/{{product_number}}/{{form}}'),
     'starbucks.get_feed': apiRead('starbucks.get_feed', FEED_PARAMS, function(a) {
       return buildApiSpec('/stream-items', [
         ['limit', a.limit === undefined ? 10 : a.limit],
         ['offset', a.offset === undefined ? 0 : a.offset]
       ]);
-    }, readFeedResult),
+    }, readFeedResult, '/apiproxy/v1/stream-items'),
     'starbucks.get_favorite_products': apiRead('starbucks.get_favorite_products', FAVORITE_PRODUCTS_PARAMS, function(a) {
       return buildOrchestraSpec('get-favorite-products', {
         storeNumber: a.store_number,
