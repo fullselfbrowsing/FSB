@@ -866,17 +866,12 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun listAppWindows(): HandleResult {
         if (recordingBlocked()) return HandleResult(false, "observation_unavailable")
         val tabs = appWindows().map { window ->
-            val label = runCatching {
-                packageManager.getApplicationLabel(packageManager.getApplicationInfo(window.pkg, 0)).toString()
-            }.getOrDefault(window.pkg)
-            mapOf(
-                "id" to window.id,
-                "tabId" to window.id,
-                "package" to window.pkg,
-                "title" to DataMark.wrap(secrets.redactVault(label)),
-                "url" to "app://${window.pkg}",
-                "active" to window.active,
-            )
+            tabRow(window.id, window.pkg, window.active, AppAccess.answer(window.pkg) == AppAccess.APP_ASK) {
+                val label = runCatching {
+                    packageManager.getApplicationLabel(packageManager.getApplicationInfo(window.pkg, 0)).toString()
+                }.getOrDefault(window.pkg)
+                DataMark.wrap(secrets.redactVault(label))
+            }
         }
         catalog.refreshIfOlder(packageManager, SystemClock.elapsedRealtime())
         feedLaunchable()
@@ -1012,7 +1007,9 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         if (gateVisible || supervisor.gate.isPending) return HandleResult(false, "confirmation_pending")
         val domain = payload.optString("domain").ifBlank { null }
-        val requested = domain ?: pkg
+        // With no domain, the app in front is the default only while it is Auto (review WR-04).
+        val front = pkg.takeIf { answer == null }
+        val requested = domain ?: front
         return when (type) {
             "mcp:trigger" -> {
                 if (answer != null) {
@@ -1030,14 +1027,15 @@ class PhoneAccessibilityService : AccessibilityService() {
             "mcp:search-memory" -> {
                 val matches = if (payload.optString("type", "task") == "task") {
                     // No domain searches every app, the one in front first.
-                    memory.search(domain, payload.optString("query"), payload.optInt("topN", 5), prefer = pkg)
+                    memory.search(domain, payload.optString("query"), payload.optInt("topN", 5), prefer = front)
                 } else emptyList()
                 HandleResult(true, null, mapOf("memories" to matches))
             }
             "mcp:get-memory" -> HandleResult(true, null, mapOf("stats" to memory.stats(domain)))
             else -> {
-                val guide = PackageGuides.text[requested] ?: return HandleResult(false, "guide_not_found")
-                HandleResult(true, null, mapOf("package" to requested, "guide" to DataMark.wrap(guide)))
+                val named = requested ?: return HandleResult(false, "guide_not_found")
+                val guide = PackageGuides.text[named] ?: return HandleResult(false, "guide_not_found")
+                HandleResult(true, null, mapOf("package" to named, "guide" to DataMark.wrap(guide)))
             }
         }
     }
@@ -1176,6 +1174,18 @@ internal class PendingContentChanges {
 }
 
 private data class AppWindow(val id: Int, val pkg: String, val active: Boolean)
+
+/**
+ * One window as list_tabs names it. A window of an app set to Ask is not named, and never marked active, until the
+ * owner grants it, as the diagnostics blank it (binding answer 6, review WR-04). Its id stays, so switch_tab to it
+ * is refused as app_ask and queues the request. [title] is read only for a window that is named.
+ */
+internal fun tabRow(id: Int, pkg: String, active: Boolean, asked: Boolean, title: () -> String): Map<String, Any?> =
+    if (asked) {
+        mapOf("id" to id, "tabId" to id, "package" to "", "title" to "", "url" to "", "active" to false)
+    } else {
+        mapOf("id" to id, "tabId" to id, "package" to pkg, "title" to title(), "url" to "app://$pkg", "active" to active)
+    }
 
 object PhoneEventWiring {
     fun onAccessibilityEvent(eventType: Int, sink: GestureSink, latch: PauseLatch) {
