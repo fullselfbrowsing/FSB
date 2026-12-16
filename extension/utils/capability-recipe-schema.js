@@ -300,7 +300,9 @@
       },
       extract: projection,
       responseDecoder: { enum: [
-        'dominos-graphql', 'facebook-marketplace-html', 'hackernews-html', 'lucid-role', 'mongodb-current-user', 'pinterest-resource', 'redfin-stingray', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra', 'storefront-get'
+        'dominos-graphql', 'facebook-marketplace-html', 'hackernews-html', 'lucid-role', 'mongodb-current-user',
+        'pandaexpress-olo', 'pinterest-resource', 'redfin-stingray', 'starbucks-html', 'starbucks-json',
+        'starbucks-orchestra', 'storefront-get', 'yelp-read'
       ] },
       responseShape: projection,
       expectedShape: projection,

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "pandaexpress.get_restaurant_menu",
+  "origin": "https://www.pandaexpress.com",
+  "endpoint": "/restaurants/{{restaurant_id}}/menu",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "restaurant_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Restaurant ID (from find_restaurants)"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "restaurant_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "responseDecoder": "pandaexpress-olo"
+}

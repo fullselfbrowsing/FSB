@@ -4,7 +4,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import {
-  compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate, compileStorefrontReadCandidate
+  compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate,
+  compilePandaExpressRestaurantCandidate, compilePinterestReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate,
+  compileStorefrontReadCandidate, compileYelpReadCandidate
 } from './capability-recipe-compile.mjs';
 
 const require = createRequire(import.meta.url);
@@ -1286,6 +1288,31 @@ export function dominosGraphqlReadCohortCases() {
     .map(([slug, handler]) => ({ slug, handler }));
 }
 
+export function pandaExpressCohortCases() {
+  const handlers = require('../catalog/handlers/pandaexpress.js');
+  const restaurant = { id: '41', name: 'Fixture Restaurant', slug: 'fixture-store', isopen: true,
+    canpickup: true, candeliver: 'true', distance: '1.2', vendor_extra: 'fixture-internal' };
+  const product = { id: 19, name: 'Fixture Meal', cost: '8.50', basecalories: 350, images: [{ filename: 'meal.jpg' }] };
+  const menu = { categories: [
+    { id: 10, name: 'Meals', products: [product, { id: 20 }] },
+    { id: 11, name: 'Other', products: [{ id: 21 }] }
+  ], imagepath: 'https://images.example.test/' };
+  const modifier = { id: 5, description: 'Size', mandatory: true, options: [
+    { id: 6, name: 'Small', isdefault: true }, { id: 7, name: 'Large', cost: '1.50' }, null
+  ] };
+  const fixtures = {
+    find_restaurants: [{ restaurants: [restaurant, null] }, { restaurants: [] }],
+    get_product_modifiers: [{ optiongroups: [modifier, {}] }, { optiongroups: [] }],
+    get_restaurant: [restaurant, { restaurants: [restaurant, { id: 42 }] }],
+    get_restaurant_menu: [menu, { categories: [] }]
+  };
+  return Object.entries(fixtures).map(([action, payloads]) => {
+    const slug = 'pandaexpress.' + action;
+    const handler = handlers[slug];
+    return { slug, handler, options: { responseDecoder: handler.responseContract.kind }, payloads };
+  });
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1298,7 +1325,8 @@ async function main(write) {
   const requests = [
     ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
     ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases(),
-    craigslistReadCohortCase()
+    craigslistReadCohortCase(),
+    ...pandaExpressCohortCases()
   ];
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases(), ...dominosGraphqlReadCohortCases()];
   const orchestra = starbucksOrchestraCohortCases();
@@ -1313,8 +1341,11 @@ async function main(write) {
   const pageReads = pageReadCohortCases();
   const linearReads = linearReadCohortCases();
   const storefrontReads = storefrontReadCohortCases();
+  const yelpReads = Object.entries(require('../catalog/handlers/yelp.js'));
   for (const item of requests) {
-    const { slug, status, recipe, reason } = await compileReadCandidate(item.slug, item.handler, item.options);
+    const { slug, status, recipe, reason } = item.slug === 'pandaexpress.get_restaurant'
+      ? await compilePandaExpressRestaurantCandidate(item.handler)
+      : await compileReadCandidate(item.slug, item.handler, item.options);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
@@ -1353,7 +1384,12 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
-  console.log('Checked ' + (storefrontReads.length + requests.length + graphql.length + orchestra.length + htmlReads.length + pageReads.length + pinterestReads.length + linearReads.length) + ' reviewed read recipes.');
+  for (const [slug, handler] of yelpReads) {
+    const { status, recipe, reason } = await compileYelpReadCandidate(slug, handler);
+    if (status !== 'candidate') throw new Error(slug + ': ' + reason);
+    writeOrCheck(slug, recipe, write);
+  }
+  console.log('Checked ' + (storefrontReads.length + yelpReads.length + requests.length + graphql.length + orchestra.length + htmlReads.length + pageReads.length + pinterestReads.length + linearReads.length) + ' reviewed read recipes.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
