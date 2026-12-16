@@ -594,7 +594,8 @@ class VaultSequenceTest {
         assertTrue(count.contains("putInt(VaultIndex.BACKUP_CHANGES, changes + 1).commit()"))
         val record = store.substringAfter("fun recordBackup(").substringBefore("\n    }\n")
         assertTrue(record.contains("executor.execute {"))
-        assertTrue(record.contains("putLong(VaultIndex.BACKUP_AT, at).putInt(VaultIndex.BACKUP_CHANGES, 0).commit()"))
+        assertTrue(record.contains("val left = changesLeft(prefs.getInt(VaultIndex.BACKUP_CHANGES, 0), exported)"))
+        assertTrue(record.contains("putLong(VaultIndex.BACKUP_AT, at).putInt(VaultIndex.BACKUP_CHANGES, left).commit()"))
         // The export changes nothing, so it is never counted.
         val export = store.substringAfter("fun export(").substringBefore("\n    }\n")
         assertTrue(export, export.contains("OpResult(VaultExport.write(db, password, iterations))"))

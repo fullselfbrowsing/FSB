@@ -111,6 +111,15 @@ class VaultExportTest {
         out.writeText("one-iteration-ms=$ms iterations=$iterations\n")
     }
 
+    @Test fun recordingAnExportSubtractsTheChangesItHolds() {
+        // Three changes when the export was made, one more while the picker was open: one is left.
+        assertEquals(1, changesLeft(now = 4, exported = 3))
+        assertEquals(0, changesLeft(now = 3, exported = 3))
+        // Never below 0, whatever was read.
+        assertEquals(0, changesLeft(now = 2, exported = 5))
+        assertEquals(2, changesLeft(now = 2, exported = -1))
+    }
+
     @Test fun theBackupNudgeFollowsFsbsNeedsBackup() {
         val now = 1_800_000_000_000L
         val day = 24L * 60 * 60 * 1000

@@ -572,25 +572,31 @@ private fun ModeRow(label: String, help: String, selected: Boolean, enabled: Boo
 private object ExportHolder {
     private var file: ExportFile? = null
     private var generation = NO_PICK
+    private var changes = 0
 
     var waiting by mutableStateOf(false)
 
-    fun hold(made: ExportFile, at: Int) {
+    /** made, the export, in the tab's generation at, holding the changes counted since the last export then. */
+    fun hold(made: ExportFile, at: Int, changes: Int) {
         file?.wipe()
         file = made
         generation = at
+        this.changes = changes
         waiting = true
     }
 
-    /** The held bytes, once, while the tab is still in the generation they were made in; otherwise zeroed and null. */
-    fun take(now: Int): ExportFile? {
+    /**
+     * The held bytes and the changes counted when they were made, once, while the tab is still in the generation
+     * they were made in; otherwise zeroed and null.
+     */
+    fun take(now: Int): Pair<ExportFile, Int>? {
         val held = file ?: return null
         file = null
         if (generation != now) {
             held.wipe()
             return null
         }
-        return held
+        return held to changes
     }
 
     fun drop() {
@@ -649,7 +655,9 @@ internal fun rememberExportPicker(say: (String) -> Unit, saved: () -> Unit): Act
     return rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         VaultLock.releaseHold()
         // Taken whatever came back: bytes made before a lock, or none at all, are never written.
-        val file = ExportHolder.take(VaultLock.generation)
+        val taken = ExportHolder.take(VaultLock.generation)
+        val file = taken?.first
+        val exported = taken?.second ?: 0
         if (uri == null) {
             file?.wipe()
             ExportHolder.waiting = false
@@ -661,7 +669,7 @@ internal fun rememberExportPicker(say: (String) -> Unit, saved: () -> Unit): Act
                 say(VaultCopy.NOT_SAVED)
                 return@write
             }
-            VaultStore.recordBackup(context, System.currentTimeMillis()) { recorded ->
+            VaultStore.recordBackup(context, System.currentTimeMillis(), exported) { recorded ->
                 ExportHolder.waiting = false
                 if (recorded) BackupNudge.armed = false
                 say(VaultCopy.exportDone(name, file.entries))
@@ -704,6 +712,9 @@ internal fun ExportPanel(ops: VaultScreenOps, exportPicker: ActivityResultLaunch
 
     fun exportWith(chosen: String, started: Int) {
         scope.launch {
+            // The changes the export will hold, read before it is made: recording it subtracts them, so a change
+            // made while the picker is open still counts. One made in between is counted twice, never lost.
+            val changes = withContext(Dispatchers.IO) { VaultStore.backupChanges(context) }
             val iterations = try {
                 withContext(Dispatchers.IO) { calibrateIterations(measureOneIteration()) }
             } catch (stop: CancellationException) {
@@ -731,7 +742,7 @@ internal fun ExportPanel(ops: VaultScreenOps, exportPicker: ActivityResultLaunch
                     made.wipe()
                     return@operate
                 }
-                ExportHolder.hold(made, started)
+                ExportHolder.hold(made, started, changes)
                 VaultLock.holdForPicker(SystemClock.elapsedRealtime())
                 try {
                     exportPicker.launch(exportFileName(LocalDate.now()))

@@ -283,16 +283,23 @@ internal object VaultStore {
         }
     }
 
+    /** BACKUP_CHANGES now, read when an export is made so that recording it subtracts what the file holds. */
+    fun backupChanges(context: Context): Int =
+        runCatching { prefs(context).getInt(VaultIndex.BACKUP_CHANGES, 0) }.getOrDefault(0).coerceAtLeast(0)
+
     /**
-     * Records an export the owner saved as the last backup: BACKUP_AT is at (epoch ms) and BACKUP_CHANGES goes back
-     * to 0, in one commit on the vault thread, so a change counted by a run cannot fall between the two. done runs on
-     * main.
+     * Records an export the owner saved as the last backup: BACKUP_AT is at (epoch ms) and BACKUP_CHANGES loses the
+     * exported changes counted when the export was made (changesLeft), in one commit on the vault thread, so a
+     * change counted by a run cannot fall between the two, and one made while the picker was open still counts.
+     * done runs on main.
      */
-    fun recordBackup(context: Context, at: Long, done: (Boolean) -> Unit) {
+    fun recordBackup(context: Context, at: Long, exported: Int, done: (Boolean) -> Unit) {
         val app = context.applicationContext
         executor.execute {
             val saved = try {
-                prefs(app).edit().putLong(VaultIndex.BACKUP_AT, at).putInt(VaultIndex.BACKUP_CHANGES, 0).commit()
+                val prefs = prefs(app)
+                val left = changesLeft(prefs.getInt(VaultIndex.BACKUP_CHANGES, 0), exported)
+                prefs.edit().putLong(VaultIndex.BACKUP_AT, at).putInt(VaultIndex.BACKUP_CHANGES, left).commit()
             } catch (_: Exception) {
                 false
             }

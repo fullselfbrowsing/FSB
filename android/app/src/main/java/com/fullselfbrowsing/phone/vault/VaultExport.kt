@@ -279,6 +279,13 @@ internal object BackupNudge {
 }
 
 /**
+ * The changes since the last export left once an export is saved (FSB's recordExport subtracts the count pending at
+ * export): now, the count when the export is recorded, less exported, the count read when the export was made. A
+ * change made while the save picker was open is not in the file, so it still counts. Never below 0.
+ */
+internal fun changesLeft(now: Int, exported: Int): Int = (now - exported.coerceAtLeast(0)).coerceAtLeast(0)
+
+/**
  * Whether "Save a backup now" shows (amendment 14, FSB's needsBackup at `vault-page.js:496`): only with entries in
  * the vault, then always before the first export, and after one only once something changed since, armed by
  * nudge, or 10 changes, or more than 30 days. An empty vault never shows it, even when armed.

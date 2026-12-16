@@ -445,7 +445,7 @@ class VaultTabSourceTest {
         assertEquals(3, Regex("\\{ uri ->\\s+VaultLock\\.releaseHold\\(\\)").findAll(transfer).count())
         assertTrue(transfer.contains("if (uri == null || pending != VaultLock.generation) {"))
         assertTrue(transfer.contains("if (uri == null || pending != VaultLock.generation) return@rememberLauncherForActivityResult"))
-        assertTrue(transfer.contains("val file = ExportHolder.take(VaultLock.generation)"))
+        assertTrue(transfer.contains("val taken = ExportHolder.take(VaultLock.generation)"))
         // The import's files are read capped and off the main thread.
         assertTrue(transfer.contains("readCapped(it, max)"))
         assertTrue(transfer.contains("read(context, file, KdbxHeaderCheck.Limits.MAX_FILE_BYTES)"))
@@ -531,7 +531,10 @@ class VaultTabSourceTest {
         val export = panel.substringAfter("fun exportWith(").substringBefore("\n    }\n")
         val measure = export.indexOf("calibrateIterations(measureOneIteration())")
         val operate = export.indexOf("ops.operate(VaultCopy.EXPORT_PROMPT")
-        val held = export.indexOf("ExportHolder.hold(made, started)")
+        val held = export.indexOf("ExportHolder.hold(made, started, changes)")
+        // The changes the export holds are read before it is made, and the record subtracts them.
+        assertTrue(export.indexOf("val changes = withContext(Dispatchers.IO) { VaultStore.backupChanges(context) }") in 0 until operate)
+        assertTrue(transfer.contains("VaultStore.recordBackup(context, System.currentTimeMillis(), exported) { recorded ->"))
         val launch = export.indexOf("exportPicker.launch(exportFileName(LocalDate.now()))")
         assertTrue(export, measure in 0 until operate && operate < held && held < launch)
         assertTrue(export.contains("write = false"))
