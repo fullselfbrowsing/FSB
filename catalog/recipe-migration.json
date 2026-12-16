@@ -801,6 +801,16 @@
       ]
     },
     {
+      "id": "pandaexpress-reads",
+      "enabled": true,
+      "operations": [
+        "pandaexpress.find_restaurants",
+        "pandaexpress.get_product_modifiers",
+        "pandaexpress.get_restaurant",
+        "pandaexpress.get_restaurant_menu"
+      ]
+    },
+    {
       "id": "redfin-reads",
       "enabled": true,
       "operations": [
@@ -1016,6 +1026,15 @@
         "todoist.list_sections",
         "todoist.list_shared_labels",
         "todoist.list_tasks"
+      ]
+    },
+    {
+      "id": "yelp-web-reads",
+      "enabled": true,
+      "operations": [
+        "yelp.autocomplete",
+        "yelp.get_business",
+        "yelp.search_businesses"
       ]
     }
   ]

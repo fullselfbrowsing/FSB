@@ -258,6 +258,11 @@
       "path": "catalog/handlers/mongodb.js",
       "note": "The browser cookie GETs and current-profile projection match the Atlas dashboard reads in the pinned OpenTabs snapshot at https://github.com/opentabs-dev/opentabs/tree/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/mongodb-atlas. The public Atlas Administration API at https://www.mongodb.com/docs/atlas/api/atlas-admin-api/ uses a different authentication contract."
     },
+    "pandaexpress-olo": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/pandaexpress.js",
+      "note": "The store, menu, and modifier GET paths and output fields are pinned to the MIT OpenTabs snapshot at 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/panda-express/src/tools/{find-restaurants,get-restaurant,get-restaurant-menu,get-product-modifiers,schemas}.ts and src/panda-api.ts. The reviewed FSB handler at dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426 pins the anonymous selected-tab transport with credentials omitted."
+    },
     "redfin-stingray": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/redfin.js",
@@ -328,6 +333,11 @@
       "sha256": "7423572f69edfd40710bd7037a149443cd894e144c9d80b7791be9399238000e",
       "reviewedSnapshot": "fetched 2026-12-16",
       "note": "The public spec documents paths, queries and envelopes on api.todoist.com. The same-origin app.todoist.com browser transport and selected-session bearer match pinned OpenTabs 4b17021637d2 and the existing handler. Browser alias behavior remains unverified."
+    },
+    "yelp-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/yelp.js",
+      "note": "The first-party GETs use vendor/opentabs-snapshot/plugins/yelp/src/yelp-api.ts and src/tools/{autocomplete,get-business,search-businesses,schemas}.ts from OpenTabs commit 4b17021637d2cac12b8d84d21c40e765aa7b85e9. The checked-in handler defines FSB request defaults and projections, including thumbnail and price_range. The HTML reads parse the server-rendered react_root_props data without evaluating the returned script or navigating the tab."
     }
   },
   "contracts": {
@@ -6703,6 +6713,45 @@
         "q"
       ]
     },
+    "pandaexpress.find_restaurants": {
+      "origin": "https://www.pandaexpress.com",
+      "method": "GET",
+      "endpoint": "/restaurants/near",
+      "source": "pandaexpress-olo",
+      "authStrategy": "none",
+      "queryKeys": ["lat", "long", "radius", "limit"],
+      "requiredQuery": ["lat", "long", "radius", "limit"],
+      "responseDecoder": "pandaexpress-olo"
+    },
+    "pandaexpress.get_product_modifiers": {
+      "origin": "https://www.pandaexpress.com",
+      "method": "GET",
+      "endpoint": "/products/{{product_id}}/modifiers",
+      "source": "pandaexpress-olo",
+      "authStrategy": "none",
+      "queryKeys": [],
+      "responseDecoder": "pandaexpress-olo"
+    },
+    "pandaexpress.get_restaurant": {
+      "origin": "https://www.pandaexpress.com",
+      "method": "GET",
+      "endpoint": "/restaurants/byslug/{{slug}}",
+      "alternateEndpoint": "/restaurants/byref/{{ext_ref}}",
+      "emptyAsMissing": ["slug", "ext_ref"],
+      "source": "pandaexpress-olo",
+      "authStrategy": "none",
+      "queryKeys": [],
+      "responseDecoder": "pandaexpress-olo"
+    },
+    "pandaexpress.get_restaurant_menu": {
+      "origin": "https://www.pandaexpress.com",
+      "method": "GET",
+      "endpoint": "/restaurants/{{restaurant_id}}/menu",
+      "source": "pandaexpress-olo",
+      "authStrategy": "none",
+      "queryKeys": [],
+      "responseDecoder": "pandaexpress-olo"
+    },
     "redfin.get_comparable_rentals": {
       "origin": "https://www.redfin.com",
       "method": "GET",
@@ -9561,6 +9610,53 @@
         "per_page": "The shared offset pagination contract applies to this route. https://developer.zendesk.com/api-reference/introduction/pagination/"
       },
       "tenantFamily": "zendesk.com"
+    },
+    "yelp.autocomplete": {
+      "origin": "https://www.yelp.com",
+      "method": "GET",
+      "endpoint": "/search_suggest/v2/prefetch",
+      "source": "yelp-web",
+      "queryKeys": [
+        "prefix",
+        "loc"
+      ],
+      "requiredQuery": [
+        "prefix",
+        "loc"
+      ],
+      "responseDecoder": "yelp-read"
+    },
+    "yelp.get_business": {
+      "origin": "https://www.yelp.com",
+      "method": "GET",
+      "endpoint": "/biz/{{alias}}",
+      "source": "yelp-web",
+      "queryKeys": [],
+      "requiredQuery": [],
+      "responseDecoder": "yelp-read"
+    },
+    "yelp.search_businesses": {
+      "origin": "https://www.yelp.com",
+      "method": "GET",
+      "endpoint": "/search",
+      "source": "yelp-web",
+      "queryKeys": [
+        "find_desc",
+        "find_loc",
+        "start",
+        "sortby",
+        "attrs",
+        "open_now"
+      ],
+      "requiredQuery": [
+        "find_desc",
+        "find_loc",
+        "start",
+        "sortby",
+        "attrs",
+        "open_now"
+      ],
+      "responseDecoder": "yelp-read"
     }
   }
 }

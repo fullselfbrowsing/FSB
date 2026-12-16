@@ -793,7 +793,8 @@
     // gate is the SINGLE chokepoint both front doors share (D-01/INV-02) and must
     // run on every invoke, even one that will ultimately miss the catalog.
     var entry = (catalog && typeof catalog.resolve === 'function') ? catalog.resolve(slug, c.origin) : null;
-    if (entry && entry.legacyHandler && !entry.recipe?.request?.linearGraphql && Object.entries(args || {}).some(function(pair) {
+    var reviewedEmptyArgs = entry?.recipe?.request?.linearGraphql || entry?.recipe?.responseDecoder === 'yelp-read';
+    if (entry && entry.legacyHandler && !reviewedEmptyArgs && Object.entries(args || {}).some(function(pair) {
       return pair[1] === '' && !entry.recipe?.emptyAsMissing?.includes(pair[0]);
     })) {
       // Preserve the legacy omission for parameters the recipe doesn't normalize.

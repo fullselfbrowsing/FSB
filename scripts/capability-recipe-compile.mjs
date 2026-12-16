@@ -490,6 +490,35 @@ export async function compileReadCandidate(slug, handler, options = {}) {
   }
 }
 
+export async function compilePandaExpressRestaurantCandidate(handler) {
+  const slug = 'pandaexpress.get_restaurant';
+  try {
+    const origin = 'https://www.pandaexpress.com';
+    const contract = handler.responseContract;
+    if (handler.origin !== origin || handler.sideEffectClass !== 'read' || contract?.kind !== 'pandaexpress-olo'
+        || contract.endpoint !== '/restaurants/byslug/{{slug}}'
+        || contract.alternateEndpoint !== '/restaurants/byref/{{ext_ref}}') reject('unsupported-pandaexpress-restaurant-read');
+    const recipe = {
+      schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET', authStrategy: 'none',
+      params: structuredClone(handler.params), emptyAsMissing: [...contract.emptyAsMissing],
+      request: { query: {}, header: { Accept: 'application/json' } },
+      responseDecoder: contract.kind
+    };
+    const escaped = 'fixture /&é%';
+    const samples = [{ slug: escaped }, { ext_ref: escaped }, { slug: '', ext_ref: escaped },
+      { slug: 'preferred-slug', ext_ref: 'unused-ref' }];
+    for (const args of samples) {
+      const captured = await capture(handler, args, origin, {});
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      if (!bound.success || bound.spec.url !== captured.url.href || bound.spec.authStrategy !== captured.auth
+          || !isDeepStrictEqual(bound.spec.headers, captured.headers)) reject('request-parity');
+    }
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
+}
+
 function bindGraphqlVariables(first, second, omitted, [arg1, arg2], params, used, explicitBindings) {
   return Object.fromEntries(Object.entries(first).map(([key, value]) => {
     const explicit = explicitBindings?.[key];
@@ -752,6 +781,45 @@ export async function compileHtmlReadCandidate(slug, handler) {
   }
 }
 
+export async function compileYelpReadCandidate(slug, handler) {
+  try {
+    const contract = handler.responseContract;
+    const origin = handler.origin;
+    if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false
+        || contract?.kind !== 'yelp-read' || origin !== 'https://www.yelp.com' || !slug.startsWith('yelp.')) {
+      reject('unsupported-yelp-read');
+    }
+    const recipe = {
+      schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET', authStrategy: 'same-origin-cookie',
+      params: structuredClone(handler.params),
+      request: { query: { ...contract.query }, header: { Accept: contract.accept } },
+      responseDecoder: contract.kind
+    };
+    const samples = slug === 'yelp.get_business' ? [{ alias: 'fixture-diner' }, { alias: "café-d'alex" }]
+      : sampleReadArguments(recipe.params, { sampleBooleanCombinations: true });
+    if (slug === 'yelp.search_businesses') {
+      samples.push({ query: '', location: '', start: 0, price: '', open_now: false });
+      samples.push({ query: 'fixture & brunch', location: 'Test City', start: 10, price: '1,2', open_now: true });
+    } else if (slug === 'yelp.autocomplete') {
+      samples.push({ prefix: 'fixture', location: '' });
+    }
+    for (const args of samples) {
+      const captured = await probeRequest(handler, args, origin);
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      if (!bound.success || !captured || new URL(captured.url).href !== bound.spec.url || captured.origin !== origin
+          || captured.method !== 'GET' || captured.authStrategy !== recipe.authStrategy || captured.extract !== '@'
+          || captured.body != null || captured.followRedirects || captured.csrfSource || captured._authNeed || captured.authSource
+          || captured.query && Object.keys(captured.query).length
+          || !isDeepStrictEqual(captured.headers, bound.spec.headers)) {
+        reject('yelp-read-request-parity');
+      }
+    }
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
+}
+
 export async function compilePageReadCandidate(slug, handler) {
   try {
     if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false) reject('operation-is-not-a-read');
@@ -827,7 +895,8 @@ export async function compileCatalogReads(slugs = []) {
   const results = [];
   for (const slug of slugs.length ? slugs : Array.from(entries.keys()).sort()) {
     const handler = entries.get(slug);
-    const result = handler ? await compileReadCandidate(slug, handler)
+    const result = handler ? await (handler.responseContract?.kind === 'yelp-read'
+      ? compileYelpReadCandidate(slug, handler) : compileReadCandidate(slug, handler))
       : { slug, status: 'unsupported', reason: 'unknown-read-operation' };
     if (result.reason === 'handler-unavailable') result.unavailableReason = await readUnavailableReason(handler);
     results.push(result);
