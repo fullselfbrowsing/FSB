@@ -126,6 +126,13 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       || (contract.contentType && request.header?.['Content-Type'] !== contract.contentType)) {
       failures.push(slug + ': request header or parameter encoding differs from the reviewed contract');
     }
+    const confluenceRoute = request.confluenceRoute;
+    if (confluenceRoute !== contract.confluenceRoute || (confluenceRoute
+      && (!pinnedSpec || !slug.startsWith('confluence.') || recipe.tenantFamily !== 'atlassian.net'
+        || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+        || !isDeepStrictEqual(request.header, { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' })))) {
+      failures.push(slug + ': Confluence variants differ from the reviewed tenant read');
+    }
     const query = request.query || {};
     const exceptions = Object.entries(contract.queryExceptions || {});
     if (exceptions.some(([key, reason]) => !Object.hasOwn(query, key) || typeof reason !== 'string' || !/https:\/\/\S+/.test(reason))) {

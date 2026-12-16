@@ -236,6 +236,7 @@
             additionalProperties: { type: ['string', 'number', 'boolean'], maxLength: 8192 }
           },
           omitEmptyQuery: { type: 'array', items: parameterName, uniqueItems: true, minItems: 1, maxItems: 32 },
+          confluenceRoute: { const: true },
           npmPackageName: { const: 'name' },
           redditPath: { enum: ['subreddit', 'username'] },
           circleciProjectSlug: { const: true },

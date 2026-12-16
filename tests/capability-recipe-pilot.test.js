@@ -1401,6 +1401,103 @@ test('Hacker News recipes parse the same documents and preserve page and usernam
   }
 });
 
+test('Confluence selects only reviewed read variants on the owned tenant', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const handlers = require('../extension/catalog/handlers/confluence.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const previousChrome = globalThis.chrome;
+  const origin = 'https://docs-team.atlassian.net';
+  const page = { id: '314', title: 'Fixture page', spaceId: '42' };
+  const profile = { accountId: 'fixture:account', displayName: 'Fixture user' };
+  const fixtures = [
+    ['get_page', { page_id: '314' }, '/wiki/api/v2/pages/314', page],
+    ['get_page', { page_id: '314', include_body: false }, '/wiki/api/v2/pages/314', page],
+    ['get_page', { page_id: '314', include_body: true }, '/wiki/api/v2/pages/314?body-format=storage',
+      { ...page, body: { storage: { value: '<p>Fixture</p>', representation: 'storage' } } }],
+    ['get_page_children', { page_id: '314', cursor: '' }, '/wiki/api/v2/pages/314/children?limit=25',
+      { results: [{ ...page, id: '315', childPosition: 1 }] }],
+    ['get_user_profile', {}, '/wiki/rest/api/user/current', profile],
+    ['get_user_profile', { account_id: '' }, '/wiki/rest/api/user/current', profile],
+    ['get_user_profile', { account_id: profile.accountId }, '/wiki/rest/api/user?accountId=fixture%3Aaccount', profile],
+    ['list_comment_replies', { comment_id: '52', comment_type: 'footer' },
+      '/wiki/api/v2/footer-comments/52/children?limit=25&body-format=storage', { results: [{ id: '53' }] }],
+    ['list_comment_replies', { comment_id: '52', comment_type: 'inline', body_format: 'atlas_doc_format', limit: 2 },
+      '/wiki/api/v2/inline-comments/52/children?limit=2&body-format=atlas_doc_format', { results: [{ id: '53' }] }],
+    ['list_pages', { space_id: '', cursor: '' }, '/wiki/api/v2/pages?limit=25', { results: [page] }],
+    ['list_pages', { space_id: '42', sort: '-modified-date' },
+      '/wiki/api/v2/spaces/42/pages?limit=25&sort=-modified-date', { results: [page] }]
+  ];
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const [action, args, path, data] of fixtures) {
+      const slug = 'confluence.' + action;
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b');
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read');
+      assert.equal(consent.method, 'GET');
+
+      const cursor = 'page+2/=&fixture';
+      const http = { invoke, tabPath: '/wiki/spaces/42/pages/314' };
+      const next = new URL(path, origin);
+      next.searchParams.set('cursor', cursor);
+      const paginated = Array.isArray(data.results);
+      const firstData = paginated ? { ...data, _links: { next: next.pathname + next.search } } : data;
+      const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, firstData, origin, http);
+      assert.equal(request.url, origin + path);
+      assert.equal(request.credentials, 'include');
+      assert.deepEqual(request.headers, { accept: 'application/json', 'x-requested-with': 'XMLHttpRequest' });
+      assert.equal(migrated.tier, 'T1b');
+      assert.equal(migrated.headers, undefined);
+      if (paginated) {
+        const nextCursor = new URL(migrated.data._links.next, origin).searchParams.get('cursor');
+        const second = await replayPair(entry.recipe, entry.legacyHandler.handler, { ...args, cursor: nextCursor },
+          { results: [], _links: {} }, origin, http);
+        assert.equal(new URL(second.request.url).pathname, next.pathname);
+        assert.equal(new URL(second.request.url).searchParams.get('cursor'), cursor);
+      }
+
+      const denied = await replayPair(entry.recipe, entry.legacyHandler.handler, args, { message: 'Fixture forbidden' },
+        origin, { ...http, status: 403 });
+      assert.equal(denied.legacy.success, false);
+      assert.equal(denied.migrated.code, 'RECIPE_FORBIDDEN');
+      assert.equal(denied.migrated.data, undefined);
+    }
+
+    const entry = catalog.resolve('confluence.list_pages', origin);
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    assert.equal(interpretRecipe(entry.recipe, {}, { ...opts, tabOrigin: 'https://docs-team.atlassian.net.example.test' }).code,
+      'RECIPE_ORIGIN_MISMATCH');
+    const changed = { ...entry.recipe, endpoint: '/wiki/rest/api/user' };
+    assert.equal(interpretRecipe(changed, {}, opts).success, false);
+    const bound = interpretRecipe(entry.recipe, {}, opts);
+    globalThis.chrome = {
+      tabs: { get: async () => ({ url: 'https://other-team.atlassian.net/wiki/' }) },
+      scripting: { executeScript: async () => assert.fail('A different tenant must not receive the request') }
+    };
+    const denied = await executeBoundSpec(bound.spec, 7);
+    assert.equal(denied.code, 'RECIPE_ORIGIN_MISMATCH');
+
+    migration.cohorts.find(cohort => cohort.id === 'confluence-reads').enabled = false;
+    for (const [action] of fixtures) {
+      const slug = 'confluence.' + action;
+      const rolledBack = catalog.resolve(slug, origin);
+      assert.equal(rolledBack.tier, 'T1a');
+      assert.equal(rolledBack.handler, handlers[slug]);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+    if (previousChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = previousChrome;
+  }
+});
+
 test('Zendesk recipes bind to the selected tenant origin and reject unrelated tab origins', async () => {
   await compiler;
   const recipe = require('../catalog/recipes/cohorts/zendesk.get_ticket.json');

@@ -163,12 +163,17 @@
       "id": "confluence-reads",
       "enabled": true,
       "operations": [
+        "confluence.get_page",
+        "confluence.get_page_children",
         "confluence.get_space",
+        "confluence.get_user_profile",
+        "confluence.list_comment_replies",
         "confluence.list_comments",
         "confluence.list_inline_comments",
         "confluence.list_labels",
         "confluence.list_page_attachments",
         "confluence.list_page_versions",
+        "confluence.list_pages",
         "confluence.list_spaces",
         "confluence.search"
       ]

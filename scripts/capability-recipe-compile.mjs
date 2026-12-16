@@ -314,10 +314,46 @@ function addDefault(params, name, value) {
   property.default = sample;
 }
 
+async function compileConfluenceRoute(slug, handler, options) {
+  const { endpoint, query, defaults = {} } = options.confluenceRoute;
+  const origin = 'https://example.atlassian.net';
+  const params = structuredClone(handler.params);
+  for (const [name, value] of Object.entries(defaults)) {
+    addDefault(params, name, String(value));
+  }
+  const recipe = {
+    schemaVersion: 3,
+    id: slug,
+    origin,
+    endpoint,
+    method: 'GET',
+    authStrategy: 'same-origin-cookie',
+    params,
+    request: {
+      confluenceRoute: true,
+      query,
+      header: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+    },
+    extract: '@',
+    tenantFamily: 'atlassian.net',
+    responseShape: options.responseShape
+  };
+  if (options.emptyAsMissing) recipe.emptyAsMissing = options.emptyAsMissing;
+  for (const sample of sampleReadArguments(handler.params, options)) {
+    const request = await capture(handler, sample, origin, {});
+    const bound = interpretRecipe(recipe, sample, { trustedProvenance: 'bundled', tabOrigin: origin });
+    if (!bound.success) reject('invalid-confluence-recipe');
+    if (bound.spec.url !== request.url.href || bound.spec.authStrategy !== request.auth
+        || !isDeepStrictEqual(bound.spec.headers, request.headers)) reject('request-parity');
+  }
+  return { slug, status: 'candidate', recipe };
+}
+
 export async function compileReadCandidate(slug, handler, options = {}) {
   try {
     if (handler.sideEffectClass !== 'read') reject('operation-is-not-a-read');
     if (handler.executionAvailable === false) reject('handler-unavailable');
+    if (options.confluenceRoute) return await compileConfluenceRoute(slug, handler, options);
     const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination,
       emptyAsMissing, npmPackageName, circleciProjectSlug, redditPath, omitEmptyQuery, csrf, publicAppView, repeatQuery,
       sessionContext, lucidHost, responseDecoder, dashboardRead, storageRead, requiredEither } = options;
