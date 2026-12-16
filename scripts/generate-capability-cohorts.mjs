@@ -698,6 +698,16 @@ const groups = {
     get_article_links: wikiPages,
     get_backlinks: wikiList('backlinks'),
     get_category_members: wikiList('categorymembers'),
+    get_featured_content: {
+      wikipediaRest: true, emptyAsMissing: ['date'],
+      responseShape: wikiEnvelope + ' && ' + knownKeys(['tfa', 'mostread', 'onthisday']),
+      payloads: [{ tfa: { title: 'Fixture' } }, { mostread: { articles: [] } }, { onthisday: [] }]
+    },
+    get_page_summary: {
+      wikipediaRest: true,
+      responseShape: wikiEnvelope + " && (type(title) == 'string' || type(extract) == 'string' || type(pageid) == 'number')",
+      payloads: [{ title: 'Fixture', pageid: 42, extract: 'Fixture extract' }, { pageid: 42 }, { extract: '' }]
+    },
     get_random_articles: wikiList('random'),
     get_recent_changes: wikiList('recentchanges'),
     get_revisions: wikiPages,
@@ -731,6 +741,7 @@ export function cohortCases() {
           emptyAsMissing: app === 'bsky' && handlers[slug].params.properties.cursor ? ['cursor'] : contract.emptyAsMissing,
           npmPackageName: contract.npmPackageName,
           redditPath: contract.redditPath,
+          wikipediaRest: contract.wikipediaRest,
           circleciProjectSlug: contract.circleciProjectSlug,
           publicAppView: app === 'bsky' ? true : undefined,
           repeatQuery: contract.repeatQuery,

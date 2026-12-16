@@ -151,7 +151,7 @@ function sampleParam(name, property, variant, slot) {
 }
 
 export function sampleReadArguments(params, { npmPackageName, circleciProjectSlug, redditPath, emptyAsMissing, dashboardRead,
-  sampleStringArrays, sampleBooleanCombinations, repeatQuery, requiredEither, storageRead, responseDecoder } = {}) {
+  sampleStringArrays, sampleBooleanCombinations, repeatQuery, requiredEither, storageRead, responseDecoder, wikipediaRest } = {}) {
   const names = Object.keys(params.properties);
   const sample = variant => Object.fromEntries(names.map((name, slot) => {
     const property = params.properties[name];
@@ -160,6 +160,7 @@ export function sampleReadArguments(params, { npmPackageName, circleciProjectSlu
       return [name, [sampleParam(name, property.items, variant, slot)]];
     }
     const index = variant === 2 && (property.type !== 'string' || property.enum) ? 0 : variant;
+    if (wikipediaRest && name === 'date') return [name, ['2024/02/29', '2026/12/15', '2026/01/01'][index]];
     let value = sampleParam(name, property, index, slot);
     if (responseDecoder === 'mastodon-status' && name === 'status_id') {
       value = '900719925474099' + String(7 + variant);
@@ -322,7 +323,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (handler.sideEffectClass !== 'read') reject('operation-is-not-a-read');
     if (handler.executionAvailable === false) reject('handler-unavailable');
     const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination,
-      emptyAsMissing, npmPackageName, circleciProjectSlug, redditPath, omitEmptyQuery, csrf, publicAppView, repeatQuery,
+      emptyAsMissing, npmPackageName, circleciProjectSlug, redditPath, wikipediaRest, omitEmptyQuery, csrf, publicAppView, repeatQuery,
       sessionContext, lucidHost, responseDecoder, dashboardRead, storageRead, requiredEither } = options;
     const atlasContext = atlasContextFixtures.has(sessionContext);
     const lucidContext = lucidContextFixtures.has(sessionContext);
@@ -367,10 +368,13 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     const requests = await Promise.all(samples.map(input => capture(handler, input, origin, transport)));
     const [first, second, omitted] = requests;
 
-    const used = new Set();
+    const wikiContract = wikipediaRest ? handler.wikipediaRest : undefined;
+    if (wikipediaRest && (!wikiContract || !Object.hasOwn(params.properties, wikiContract.param)
+        || requests.some(item => Object.keys(item.query).length))) reject('unsupported-wikipedia-rest');
+    const used = new Set(wikiContract ? [wikiContract.param] : []);
     const paths = [first, second, omitted].map(item => item.url.pathname.split('/'));
-    if (paths.some(path => path.length !== paths[0].length)) reject('varying-path');
-    const endpoint = paths[0].map((part, i) => {
+    if (!wikiContract && paths.some(path => path.length !== paths[0].length)) reject('varying-path');
+    const endpoint = wikiContract ? wikiContract.endpoint : paths[0].map((part, i) => {
       const values = [part, paths[1][i]];
       if (sessionContext && (atlasContext || lucidContext || i === 3) && [...values, paths[2][i]].every(value => value === sessionContextId)) {
         return '{{context_id}}';
@@ -456,6 +460,10 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (csrf) recipe.request.csrf = csrf;
     if (npmPackageName) recipe.request.npmPackageName = npmPackageName;
     if (redditPath) recipe.request.redditPath = redditPath;
+    if (wikiContract) {
+      delete recipe.request.query;
+      recipe.request.wikipediaRest = true;
+    }
     if (circleciProjectSlug) recipe.request.circleciProjectSlug = circleciProjectSlug;
     if (publicAppView) recipe.request.publicAppView = publicAppView;
     if (lucidHost) recipe.request.lucidHost = lucidHost;

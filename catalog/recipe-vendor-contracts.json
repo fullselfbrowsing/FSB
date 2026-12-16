@@ -36,6 +36,11 @@
       "path": "catalog/handlers/wikipedia.js",
       "note": "No pinned machine-readable Action API spec is checked in. Pin the existing action, module selectors and query names as a reviewed request exception."
     },
+    "wikipedia-rest": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/wikipedia.js",
+      "note": "Wikimedia documents the per-wiki featured feed in https://wikitech.wikimedia.org/w/index.php?title=Wikifeeds&oldid=2266040 and the stable summary in https://www.mediawiki.org/wiki/Page_Content_Service. OpenTabs revision 4b17021637d2cac12b8d84d21c40e765aa7b85e9 pins the two path transforms in get-featured-content.ts and get-page-summary-rest.ts under vendor/opentabs-snapshot/plugins/wikipedia/src/tools/. Fixtures preserve the bundled FSB raw JSON and error guard."
+    },
     "newrelic": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/newrelic.js",
@@ -9173,6 +9178,25 @@
         "action": "query",
         "list": "categorymembers"
       }
+    },
+    "wikipedia.get_featured_content": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/api/rest_v1/feed/featured/{{date}}",
+      "source": "wikipedia-rest",
+      "authStrategy": "same-origin-cookie",
+      "queryKeys": [],
+      "wikipediaRest": true,
+      "emptyAsMissing": ["date"]
+    },
+    "wikipedia.get_page_summary": {
+      "origin": "https://en.wikipedia.org",
+      "method": "GET",
+      "endpoint": "/api/rest_v1/page/summary/{{title}}",
+      "source": "wikipedia-rest",
+      "authStrategy": "same-origin-cookie",
+      "queryKeys": [],
+      "wikipediaRest": true
     },
     "wikipedia.get_random_articles": {
       "origin": "https://en.wikipedia.org",

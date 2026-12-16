@@ -633,9 +633,23 @@
           || recipe.method !== 'GET' || !/^\/api\/v2\/(?:project|insights)\/\{\{project_slug\}\}(?:\/|$)/.test(recipe.endpoint))) {
         throw new Error('invalid-circleci-project-endpoint');
       }
+      var wikipediaRest = null;
+      if (request.wikipediaRest) {
+        var wikipedia = global.FsbHandlerWikipedia;
+        var handler = wikipedia && owns(wikipedia, recipe.id) && wikipedia[recipe.id];
+        wikipediaRest = handler && handler.wikipediaRest;
+        if (!wikipediaRest || origin !== 'https://en.wikipedia.org' || opts.tabOrigin !== origin
+            || recipe.endpoint !== wikipediaRest.endpoint || recipe.method !== 'GET'
+            || recipe.authStrategy !== 'same-origin-cookie' || recipe.tenantFamily || recipe.sessionContext
+            || recipe.pageRead || recipe.dashboardRead || recipe.responseDecoder
+            || Object.keys(request).length !== 2 || Object.keys(request.header || {}).length !== 1
+            || request.header.Accept !== 'application/json') {
+          throw new Error('invalid-wikipedia-rest-request');
+        }
+      }
       var budget = v3Budget();
       var pathLength = recipe.endpoint.length;
-      var path = recipe.endpoint.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, function(match, name) {
+      var path = wikipediaRest ? wikipediaRest.bindPath(args) : recipe.endpoint.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, function(match, name) {
         if (recipe.sessionContext && name === 'context_id') { return contextId || '0'; }
         if (!owns(args, name) || (typeof args[name] !== 'string' && typeof args[name] !== 'number')) {
           throw new Error('invalid-endpoint-param');
@@ -663,6 +677,7 @@
         if (pathLength > 16384) { throw new Error('request-url-size'); }
         return bound;
       });
+      if (wikipediaRest && !path) { throw new Error('invalid-wikipedia-rest-argument'); }
       if (/[{}]/.test(path)) { throw new Error('invalid-endpoint-template'); }
       var url = new URL(path, targetOrigin);
       if (url.origin !== targetOrigin || url.pathname !== path) {

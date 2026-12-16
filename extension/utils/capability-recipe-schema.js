@@ -238,6 +238,7 @@
           omitEmptyQuery: { type: 'array', items: parameterName, uniqueItems: true, minItems: 1, maxItems: 32 },
           npmPackageName: { const: 'name' },
           redditPath: { enum: ['subreddit', 'username'] },
+          wikipediaRest: { const: true },
           circleciProjectSlug: { const: true },
           publicAppView: { const: true },
           lucidHost: { enum: ['users.lucid.app', 'documents.lucid.app', 'userdocslist.lucid.app'] },
