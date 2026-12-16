@@ -777,7 +777,9 @@ class VaultImportTest {
         val choices = ImportChoices(emptySet(), null)
         val result = VaultOps.replace(keepass(), emptyMap(), choices)(own)
         val replaced = checkNotNull(result.changed)
-        assertEquals(choices, result.choices)
+        // The switches come from the file Replace wrote; the vault held logins before it, so only cards could turn on.
+        val turnOn = TurnOnOnce(VaultModel.hexId(own.content.group.uuid), logins = true, cards = true, heldLogins = true)
+        assertEquals(choices.copy(turnOn = turnOn), result.choices)
         assertEquals(11, result.value.added)
         assertEquals(own.header, replaced.header)
         assertEquals(own.content.group.uuid, replaced.content.group.uuid)
@@ -834,16 +836,21 @@ class VaultImportTest {
         val before = "a".repeat(32)
         val after = "b".repeat(32)
         val ports = ChoicePorts(temp.newFolder()).apply { denied = setOf(before) }
-        val switches = VaultSwitches(agentLogins = true, agentCards = true)
-        val outcome = VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(setOf(after), switches)))
+        val outcome = VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(setOf(after))))
         assertEquals(11, (outcome as Outcome.Done).value.added)
         assertEquals(
             listOf("readDenied", "commitChoices", "writeFile", "commitChoices", "commitIndex"),
             ports.calls.filter { it in setOf("readDenied", "commitChoices", "writeFile", "commitIndex") },
         )
-        assertEquals(listOf(setOf(before, after) to null, setOf(after) to switches), ports.commits)
+        val root = VaultModel.hexId(VaultFile.open(ports.file.readBytes(), ports.key.copyOf(), KeyCopies()).content.group.uuid)
+        // The switches come from the file the run wrote: both kinds are usable there, and the vault held neither.
+        val turnOn = TurnOnOnce(root, logins = true, cards = true)
+        assertEquals(listOf(setOf(before, after) to null, setOf(after) to turnOn), ports.commits)
         assertEquals(setOf(after), ports.denied)
-        assertEquals(switches, ports.switches)
+        assertEquals(
+            mapOf(TurnOnOnce.LOGINS_MARK to root, VaultIndex.AGENT_LOGINS to true, TurnOnOnce.CARDS_MARK to root, VaultIndex.AGENT_CARDS to true),
+            ports.stored,
+        )
         // The index lists the nine logins and cards, of eleven entries.
         assertEquals(9, ports.index.entries.size)
         assertEquals(11, ports.index.total)
@@ -856,11 +863,11 @@ class VaultImportTest {
             denied = setOf(before)
             writeFails = true
         }
-        val outcome = VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(setOf(after), VaultSwitches())))
+        val outcome = VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(setOf(after))))
         assertEquals(Outcome.Failed(VaultFailure.OpError), outcome)
         assertEquals(listOf(setOf(before, after) to null, setOf(before) to null), ports.commits)
         assertEquals(setOf(before), ports.denied)
-        assertNull(ports.switches)
+        assertTrue(ports.stored.isEmpty())
         assertFalse(ports.calls.contains("commitIndex"))
 
         // A stricter set that cannot be stored stops the import before the file changes.
@@ -868,6 +875,71 @@ class VaultImportTest {
         val refused = VaultSequence.run(refusing, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(setOf(after), null)))
         assertEquals(Outcome.Failed(VaultFailure.OpError), refused)
         assertFalse(refusing.calls.contains("writeFile"))
+    }
+
+    @Test fun anImportTurnsASwitchOnOnlyTheFirstTimeForThisVaultAndALaterOffSticks() {
+        // writes is pure: a first time marks the vault and turns the switch on; a marked vault changes nothing.
+        val once = TurnOnOnce(root = WEB, logins = true, cards = false)
+        assertEquals(mapOf(TurnOnOnce.LOGINS_MARK to WEB, VaultIndex.AGENT_LOGINS to true), once.writes { null })
+        assertEquals(emptyMap<String, Any>(), once.writes { if (it == TurnOnOnce.LOGINS_MARK) WEB else null })
+        // Another vault, such as a new one after a reset, has a root of its own: a first time again.
+        assertEquals(
+            mapOf(TurnOnOnce.LOGINS_MARK to WEB, VaultIndex.AGENT_LOGINS to true),
+            once.writes { if (it == TurnOnOnce.LOGINS_MARK) CARDS else null },
+        )
+        // A kind the vault held before was turned on by its save, as FSB marks it: marked, the switch left alone.
+        assertEquals(mapOf<String, Any>(TurnOnOnce.LOGINS_MARK to WEB), once.copy(heldLogins = true).writes { null })
+        assertEquals(emptyMap<String, Any>(), TurnOnOnce(WEB, logins = false, cards = false).writes { null })
+
+        // Through the run: the first import marks both kinds and turns them on.
+        val ports = ChoicePorts(temp.newFolder())
+        assertTrue(VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(emptySet()))) is Outcome.Done)
+        val root = VaultModel.hexId(VaultFile.open(ports.file.readBytes(), ports.key.copyOf(), KeyCopies()).content.group.uuid)
+        assertEquals(true, ports.stored[VaultIndex.AGENT_LOGINS])
+        assertEquals(root, ports.stored[TurnOnOnce.LOGINS_MARK])
+        // The owner turns logins off; the next import, with new logins in it, leaves the switch off.
+        ports.stored[VaultIndex.AGENT_LOGINS] = false
+        val more = keepass().mapEntries { it.copy(uuid = UUID.randomUUID()) }
+        val again = VaultSequence.run(ports, wrapping = false, VaultOps.merge(more, emptyMap(), ImportChoices(emptySet())))
+        assertTrue((again as Outcome.Done).value.added > 0)
+        assertEquals(false, ports.stored[VaultIndex.AGENT_LOGINS])
+        // Replace keeps the vault's root, so it is the same vault: the off sticks there too.
+        assertTrue(VaultSequence.run(ports, wrapping = false, VaultOps.replace(more, emptyMap(), ImportChoices(emptySet()))) is Outcome.Done)
+        assertEquals(false, ports.stored[VaultIndex.AGENT_LOGINS])
+
+        // A vault that held logins before its first import keeps the owner's off: its save turned them on once.
+        val held = ChoicePorts(temp.newFolder())
+        VaultFile.save(ownWithRootAndSavedLogins(held.key.copyOf()), held.dir, held.key.copyOf(), KeyCopies())
+        held.stored[VaultIndex.AGENT_LOGINS] = false
+        assertTrue(VaultSequence.run(held, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(emptySet()))) is Outcome.Done)
+        assertEquals(false, held.stored[VaultIndex.AGENT_LOGINS])
+        assertEquals(true, held.stored[VaultIndex.AGENT_CARDS])
+
+        // The preview says so too: a switch that is off but marked for this vault, or whose kind the vault holds,
+        // is not one the import turns on.
+        val source = keepass()
+        val emptyOwn = VaultFile.create(newKey(), KeyCopies())
+        val emptyRoot = VaultModel.hexId(emptyOwn.content.group.uuid)
+        val offEmpty = ownOf(emptyOwn).copy(switches = VaultSwitches(agentLogins = false, agentCards = false))
+        assertEquals(emptyRoot, Preview.of(source, offEmpty).ownRootId)
+        assertEquals(TurnsOn(logins = true, cards = true), Preview.of(source, offEmpty).turnsOnPossible)
+        assertEquals(TurnsOn(logins = false, cards = true), Preview.of(source, offEmpty.copy(loginsMark = emptyRoot)).turnsOnPossible)
+        assertEquals(TurnsOn(logins = true, cards = true), Preview.of(source, offEmpty.copy(loginsMark = WEB)).turnsOnPossible)
+        val offHeld = ownOf(ownWithRootAndSavedLogins()).copy(switches = VaultSwitches(agentLogins = false, agentCards = false))
+        assertEquals(TurnsOn(logins = false, cards = true), Preview.of(source, offHeld).turnsOnPossible)
+    }
+
+    @Test fun theTurnOnMarksAreReservedKeysOfTheirOwn() {
+        val legacyKey = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+        val reserved = listOf(VaultIndex.KEY, VaultIndex.INDEX, VaultIndex.DENIED, VaultIndex.AGENT_LOGINS, VaultIndex.AGENT_CARDS,
+            VaultIndex.LEGACY_LOST, VaultIndex.BACKUP_AT, VaultIndex.BACKUP_CHANGES)
+        for (key in listOf(TurnOnOnce.LOGINS_MARK, TurnOnOnce.CARDS_MARK)) {
+            assertTrue(key, key.contains('.'))
+            assertFalse(key, key.contains('-'))
+            assertFalse(key, legacyKey.matches(key))
+            assertFalse(key, key in reserved)
+        }
+        assertTrue(TurnOnOnce.LOGINS_MARK != TurnOnOnce.CARDS_MARK)
     }
 
     @Test fun theFilesRootIsStoredAsTheRootTheImportWrote() {
@@ -900,7 +972,8 @@ class VaultImportTest {
             preview.groups.joinToString(),
             ImportStats(1, 2, 3).toString(),
             Opened(source, preview, 0).toString(),
-            ImportChoices(setOf(WEB), VaultSwitches()).toString(),
+            ImportChoices(setOf(WEB), TurnOnOnce(FILE_ROOT, logins = true, cards = true)).toString(),
+            TurnOnOnce(WEB, logins = true, cards = false, heldLogins = true).toString(),
             EMPTY_OWN.toString(),
         ).joinToString("\n")
         for (secret in listOf("Example", "Web", "Notes", "KeePassXC fixture", FILE_ROOT, WEB, EXAMPLE.toString(), "canary")) {
@@ -914,9 +987,10 @@ class VaultImportTest {
     private class ChoicePorts(val dir: File) : VaultPorts {
         val key = ByteArray(VaultFile.KEY_BYTES).also(SecureRandom()::nextBytes)
         val calls = mutableListOf<String>()
-        val commits = mutableListOf<Pair<Set<String>, VaultSwitches?>>()
+        val commits = mutableListOf<Pair<Set<String>, TurnOnOnce?>>()
         var denied: Set<String> = emptySet()
-        var switches: VaultSwitches? = null
+        /** The switches and marks the choices wrote, as the vault's prefs would hold them. */
+        val stored = HashMap<String, Any>()
         var index: VaultIndex = VaultIndex.EMPTY
         var writeFails = false
         var writeOverflows = false
@@ -951,12 +1025,12 @@ class VaultImportTest {
 
         override fun readDenied(): Set<String> = denied.also { calls += "readDenied" }
 
-        override fun commitChoices(denied: Set<String>, switches: VaultSwitches?): Boolean {
+        override fun commitChoices(denied: Set<String>, turnOn: TurnOnOnce?): Boolean {
             calls += "commitChoices"
             if (commitsFail || denied.size > VaultStore.MAX_DENIED) return false
-            commits += denied to switches
+            commits += denied to turnOn
             this.denied = denied
-            if (switches != null) this.switches = switches
+            turnOn?.writes { stored[it] as? String }?.let(stored::putAll)
             return true
         }
     }

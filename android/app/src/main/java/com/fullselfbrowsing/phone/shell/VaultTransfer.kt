@@ -66,7 +66,6 @@ import com.fullselfbrowsing.phone.vault.PinResult
 import com.fullselfbrowsing.phone.vault.VaultLock
 import com.fullselfbrowsing.phone.vault.VaultOps
 import com.fullselfbrowsing.phone.vault.VaultStore
-import com.fullselfbrowsing.phone.vault.VaultSwitches
 import com.fullselfbrowsing.phone.vault.VaultUnreadable
 import com.fullselfbrowsing.phone.vault.calibrateIterations
 import com.fullselfbrowsing.phone.vault.deniedAfter
@@ -419,17 +418,9 @@ private fun ImportPreview(
         }
         val shown = current.preview.groups.mapTo(LinkedHashSet()) { it.group.id }
         val unticked = GroupTicks.deniedFrom(groups, on)
-        val turnOn = if (turnLogins || turnCards) {
-            VaultSwitches(
-                agentLogins = !current.preview.turnsOnPossible.logins || turnLogins,
-                agentCards = !current.preview.turnsOnPossible.cards || turnCards,
-            )
-        } else {
-            null
-        }
+        // The switches are not set from here: the import's run turns one on, once per vault, from what it wrote.
         val choices = ImportChoices(
             deniedAfter(mode, status.denied, shown, unticked, current.preview.fileRootId, current.preview.ownRootId),
-            turnOn,
         )
         choices.refusal()?.let {
             error = it

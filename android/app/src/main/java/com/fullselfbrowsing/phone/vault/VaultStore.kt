@@ -336,14 +336,18 @@ internal object VaultStore {
 
             override fun readDenied(): Set<String> = denied(context)
 
-            // One commit for both, so the groups and the switches an import chose land together or not at all.
-            override fun commitChoices(denied: Set<String>, switches: VaultSwitches?): Boolean {
+            // One commit for all, so the groups, the switches and their marks an import chose land together or not
+            // at all. The marks are read here, on the vault thread, not from the preview.
+            override fun commitChoices(denied: Set<String>, turnOn: TurnOnOnce?): Boolean {
                 val kept = denied.filter(GROUP_ID::matches).sorted()
                 if (kept.size > MAX_DENIED) return false
                 val edit = prefs.edit().putString(VaultIndex.DENIED, JSONArray(kept).toString())
-                if (switches != null) {
-                    edit.putBoolean(VaultIndex.AGENT_LOGINS, switches.agentLogins)
-                    edit.putBoolean(VaultIndex.AGENT_CARDS, switches.agentCards)
+                val writes = turnOn?.writes { key -> runCatching { prefs.getString(key, null) }.getOrNull() }.orEmpty()
+                for ((key, value) in writes) {
+                    when (value) {
+                        is String -> edit.putString(key, value)
+                        is Boolean -> edit.putBoolean(key, value)
+                    }
                 }
                 return edit.commit()
             }
@@ -412,7 +416,7 @@ internal object VaultOps {
      * refuse the import before anything is merged or written.
      */
     fun merge(source: KeePassDatabase, appMap: Map<String, String>, choices: ImportChoices):
-        (KeePassDatabase) -> OpResult<ImportStats> = { db -> imported(db, source, appMap, choices) }
+        (KeePassDatabase) -> OpResult<ImportStats> = { db -> imported(db, db, source, appMap, choices) }
 
     /**
      * Import's Replace (binding answer 1): a fresh vault with the same key, header and root, source merged into it
@@ -420,9 +424,14 @@ internal object VaultOps {
      * old per-entry store are not touched; the move picks them up as before.
      */
     fun replace(source: KeePassDatabase, appMap: Map<String, String>, choices: ImportChoices):
-        (KeePassDatabase) -> OpResult<ImportStats> = { db -> imported(ImportMerge.emptied(db), source, appMap, choices) }
+        (KeePassDatabase) -> OpResult<ImportStats> = { db -> imported(db, ImportMerge.emptied(db), source, appMap, choices) }
 
+    /**
+     * own is the vault as it was, target what the import merges into (own, or Replace's emptied copy). The agent
+     * switches to turn on come from the file written, never from the preview (TurnOnOnce.of).
+     */
     private fun imported(
+        own: KeePassDatabase,
         target: KeePassDatabase,
         source: KeePassDatabase,
         appMap: Map<String, String>,
@@ -431,7 +440,8 @@ internal object VaultOps {
         if (choices.refusal() != null) throw VaultInvalid("groups")
         val (merged, stats) = ImportMerge.merge(target, source, appMap)
         val denied = ImportMerge.rootRenamed(choices.denied, source, merged)
-        return OpResult(stats, merged, choices = choices.copy(denied = denied))
+        val turnOn = TurnOnOnce.of(own, merged, denied)
+        return OpResult(stats, merged, choices = choices.copy(denied = denied, turnOn = turnOn))
     }
 }
 

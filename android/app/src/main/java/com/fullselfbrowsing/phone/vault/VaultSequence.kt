@@ -29,10 +29,10 @@ internal interface VaultPorts {
     /** The groups agents may not use, as stored now. */
     fun readDenied(): Set<String>
     /**
-     * Stores denied as the groups agents may not use, and switches unless it is null, in one commit. False when
-     * nothing was stored, more than VaultStore.MAX_DENIED groups included.
+     * Stores denied as the groups agents may not use, and turnOn's switches and marks (TurnOnOnce.writes) unless it
+     * is null, in one commit. False when nothing was stored, more than VaultStore.MAX_DENIED groups included.
      */
-    fun commitChoices(denied: Set<String>, switches: VaultSwitches?): Boolean
+    fun commitChoices(denied: Set<String>, turnOn: TurnOnOnce?): Boolean
 }
 
 /**
@@ -207,8 +207,8 @@ internal object VaultSequence {
     }
 
     /** ports.commitChoices, false for a throw as for a refusal. */
-    private fun keep(ports: VaultPorts, denied: Set<String>, switches: VaultSwitches?): Boolean = try {
-        ports.commitChoices(denied, switches)
+    private fun keep(ports: VaultPorts, denied: Set<String>, turnOn: TurnOnOnce?): Boolean = try {
+        ports.commitChoices(denied, turnOn)
     } catch (_: Exception) {
         false
     }

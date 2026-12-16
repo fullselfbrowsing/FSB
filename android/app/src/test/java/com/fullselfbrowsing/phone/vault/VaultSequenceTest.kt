@@ -115,7 +115,7 @@ class VaultSequenceTest {
             return emptySet()
         }
 
-        override fun commitChoices(denied: Set<String>, switches: VaultSwitches?): Boolean {
+        override fun commitChoices(denied: Set<String>, turnOn: TurnOnOnce?): Boolean {
             calls += "commitChoices"
             return true
         }

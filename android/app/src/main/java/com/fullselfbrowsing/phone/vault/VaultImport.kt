@@ -471,18 +471,27 @@ internal data class OwnVault(
     val denied: Set<String>,
     val switches: VaultSwitches,
     val launchables: List<Launchable>,
+    /** The root id each agent switch was last turned on for by an import (TurnOnOnce's marks), or "". */
+    val loginsMark: String = "",
+    val cardsMark: String = "",
 ) {
     override fun toString(): String =
         "OwnVault(entries=${index.entries.size}, groups=${index.groups.size}, denied=${denied.size}, apps=${launchables.size})"
 
     companion object {
         /** Blocking: prefs and the package manager. Call it off the main thread, as ImportRunner does. */
-        fun load(context: Context): OwnVault = OwnVault(
-            VaultStore.index(context),
-            VaultStore.denied(context),
-            VaultStore.switches(context),
-            runCatching { AppCatalog().query(context.packageManager) }.getOrDefault(emptyList()),
-        )
+        fun load(context: Context): OwnVault {
+            val prefs = VaultStore.prefs(context)
+            fun mark(key: String) = runCatching { prefs.getString(key, null) }.getOrNull().orEmpty()
+            return OwnVault(
+                VaultStore.index(context),
+                VaultStore.denied(context),
+                VaultStore.switches(context),
+                runCatching { AppCatalog().query(context.packageManager) }.getOrDefault(emptyList()),
+                loginsMark = mark(TurnOnOnce.LOGINS_MARK),
+                cardsMark = mark(TurnOnOnce.CARDS_MARK),
+            )
+        }
     }
 }
 
@@ -854,7 +863,11 @@ internal data class GroupCount(val group: IndexGroup, val logins: Int, val cards
     override fun toString(): String = "GroupCount(entries=${group.entries}, logins=$logins, cards=$cards)"
 }
 
-/** Which agent switches are off now, so that an import could turn them on (FSB's turnsOn). */
+/**
+ * Which agent switches an import could turn on (FSB's settingsToTurnOn): off now, never turned on by an import for
+ * this vault, and with no agent-visible entry of that kind in the vault already. For the preview's line only; the
+ * import's own run decides, from what it reads then (TurnOnOnce).
+ */
 internal data class TurnsOn(val logins: Boolean, val cards: Boolean)
 
 /** A launcher app offered for a login or card with no app. It starts unticked; only ticked ones are applied. */
@@ -968,8 +981,19 @@ internal data class Preview(
                 ownRootEntries = ownRootEntries(own.index, ownRootId, inFile),
                 ownUsable = usableHeld(own.index, own.denied, ownRootId, inFile),
                 ownDenied = groups.map { it.group.id }.filterTo(LinkedHashSet()) { rename(it) in own.denied },
-                turnsOnPossible = TurnsOn(logins = !own.switches.agentLogins, cards = !own.switches.agentCards),
+                turnsOnPossible = turnsOnPossible(own, ownRootId),
                 suggestions = suggestApps(views, own.launchables, allowed),
+            )
+        }
+
+        /** FSB's settingsToTurnOn over the vault as the preview sees it; TurnOnOnce.writes decides for real. */
+        private fun turnsOnPossible(own: OwnVault, ownRootId: String): TurnsOn {
+            fun possible(on: Boolean, mark: String, kind: VaultKind): Boolean =
+                !on && (ownRootId.isEmpty() || mark != ownRootId) &&
+                    own.index.entries.none { it.kind == kind && !it.hidden }
+            return TurnsOn(
+                logins = possible(own.switches.agentLogins, own.loginsMark, VaultKind.Login),
+                cards = possible(own.switches.agentCards, own.cardsMark, VaultKind.Card),
             )
         }
 
@@ -1075,9 +1099,10 @@ internal fun deniedAfter(
 
 /**
  * The preview's choices, stored by the import's own run (VaultSequence): denied is the whole denied set after the
- * import (deniedAfter), and turnOn the agent switches to store, or null to leave them.
+ * import (deniedAfter). turnOn is null from the preview; the import's op fills it in from the file it wrote
+ * (TurnOnOnce.of), so no switch is set from a snapshot the preview took.
  */
-internal data class ImportChoices(val denied: Set<String>, val turnOn: VaultSwitches?) {
+internal data class ImportChoices(val denied: Set<String>, val turnOn: TurnOnOnce? = null) {
     /**
      * FSB's group-choices limit (`groupChoicesOf`), checked before anything runs: null when the choices fit, or
      * FSB's tooManyGroupsOff when more than VaultStore.MAX_DENIED groups would be off.
@@ -1085,6 +1110,80 @@ internal data class ImportChoices(val denied: Set<String>, val turnOn: VaultSwit
     fun refusal(): String? = if (denied.size > VaultStore.MAX_DENIED) VaultCopy.TOO_MANY_GROUPS_OFF else null
 
     override fun toString(): String = "ImportChoices(denied=${denied.size}, turnOn=$turnOn)"
+}
+
+/**
+ * FSB's turnOnOnce for one import (`settingsToTurnOn` and `turnOnOnce` in `extension/vault/vault-service.js` at
+ * 83b9b3ba). For each kind the import leaves agents able to use, the vault's agent switch is turned on only when no
+ * import turned it on for this vault before, and the vault is marked either way, even when the switch is on
+ * already: an off the owner sets later sticks, and later imports leave it alone. root is the 32-hex id of the root
+ * the import wrote, which is the vault's identity across imports (Replace keeps it). A kind the vault held
+ * agent-visible entries of before the import counts as turned on before, as FSB marks a kind on the save that left
+ * usable entries of it; that reading ignores the vault's group choices, so it errs toward leaving a switch off.
+ * The marks live in the vault's prefs, read by writes in the same run that stores the import's choices. toString
+ * names no id.
+ */
+internal data class TurnOnOnce(
+    val root: String,
+    val logins: Boolean,
+    val cards: Boolean,
+    val heldLogins: Boolean = false,
+    val heldCards: Boolean = false,
+) {
+    /**
+     * The prefs this import writes, given the marks stored now: each kind's mark set to root, a String, and the
+     * kind's switch set to true, where that kind was never marked for root. Empty when nothing changes. Pure.
+     */
+    fun writes(stored: (String) -> String?): Map<String, Any> {
+        val out = LinkedHashMap<String, Any>()
+        if (logins && stored(LOGINS_MARK) != root) {
+            out[LOGINS_MARK] = root
+            if (!heldLogins) out[VaultIndex.AGENT_LOGINS] = true
+        }
+        if (cards && stored(CARDS_MARK) != root) {
+            out[CARDS_MARK] = root
+            if (!heldCards) out[VaultIndex.AGENT_CARDS] = true
+        }
+        return out
+    }
+
+    override fun toString(): String = "TurnOnOnce(logins=$logins, cards=$cards, heldLogins=$heldLogins, heldCards=$heldCards)"
+
+    companion object {
+        /** The root id of the vault the agent logins switch was turned on, or marked, for by an import. */
+        const val LOGINS_MARK = "vault.agent.logins.auto"
+
+        /** The same for the agent cards switch. */
+        const val CARDS_MARK = "vault.agent.cards.auto"
+
+        /**
+         * The import's turnOn: the kinds agents could use in merged, outside a group in denied (the denied set
+         * after the import, in merged's ids), and the kinds own, the vault before the import, already held
+         * agent-visible. null when merged leaves agents nothing to use.
+         */
+        fun of(own: KeePassDatabase, merged: KeePassDatabase, denied: Set<String>): TurnOnOnce? {
+            val after = kinds(merged) { !VaultModel.inDeniedGroup(it.groupIds, denied) }
+            if (!after.first && !after.second) return null
+            val before = kinds(own) { true }
+            return TurnOnOnce(VaultModel.hexId(merged.content.group.uuid), after.first, after.second, before.first, before.second)
+        }
+
+        /** Whether db holds an agent-visible login, and a card, that counts. */
+        private fun kinds(db: KeePassDatabase, counts: (EntryView) -> Boolean): Pair<Boolean, Boolean> {
+            var logins = false
+            var cards = false
+            for (view in VaultModel.viewsOf(db)) {
+                if (!VaultModel.isAgentVisible(view) || !counts(view)) continue
+                when (VaultModel.classify(view.fields, view.customData)) {
+                    VaultKind.Login -> logins = true
+                    VaultKind.Card -> cards = true
+                    null -> Unit
+                }
+                if (logins && cards) break
+            }
+            return logins to cards
+        }
+    }
 }
 
 // ---- App suggestions --------------------------------------------------------------
