@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.project
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -74,6 +75,57 @@ class VaultFieldRulesTest {
     }
 
     @Test
+    fun theHolderAndBillingNameNeverTakeALoginOrACompanyName() {
+        for (field in listOf(VaultField.CardHolder, VaultField.BillingName)) {
+            assertRefuses(field, "Username", "User name", "Email", "Login", "userName", "user_name", "Email name",
+                "Login name", "Account name", "Company name", "Business name")
+        }
+        assertAccepts(VaultField.CardHolder, "Cardholder name", "card_holder_name", "nameOnCard", "Name on the card")
+        assertAccepts(VaultField.BillingName, "billing_name", "billingName", "First name")
+    }
+
+    @Test
+    fun billingAddressLinesNeverTakeAnEmailOrAnotherKindOfAddress() {
+        for (field in listOf(VaultField.BillingLine1, VaultField.BillingLine2)) {
+            assertRefuses(field, "Email address", "Email address 2", "E-mail address", "emailAddress", "email_address",
+                "IP address", "Website address")
+        }
+        // Line 1 never takes line 2's field.
+        assertRefuses(VaultField.BillingLine1, "Address line 2", "Address 2", "addressLine2")
+        assertAccepts(VaultField.BillingLine1, "address_line_1", "addressLine1", "Address 1", "billing_street")
+        assertRefuses(VaultField.BillingLine2, "Captcha", "Community", "Address", "Street address")
+        assertAccepts(VaultField.BillingLine2, "address_line_2", "addressLine2", "Suite", "Unit number")
+    }
+
+    @Test
+    fun theWordKindsMatchWholeWordsOnly() {
+        assertRefuses(VaultField.BillingCity, "Capacity", "Ethnicity", "Velocity")
+        assertAccepts(VaultField.BillingCity, "billing_city", "billingCity", "com.example.shop:id/city")
+        assertRefuses(VaultField.BillingState, "Statement descriptor", "Estate agent")
+        assertAccepts(VaultField.BillingState, "state_province", "State/Province")
+        assertRefuses(VaultField.CardExpiry, "Express delivery notes", "Export", "Experience", "Expense code")
+        assertAccepts(VaultField.CardExpiry, "expDate", "expirationdate", "expiry_date", "Expires", "MM / YYYY", "Valid through")
+        assertAccepts(VaultField.BillingPostalCode, "zipcode", "postalCode", "ZIP/Postal code")
+        assertRefuses(VaultField.BillingPostalCode, "Unzip folder", "Postage")
+        assertAccepts(VaultField.BillingCountry, "countryCode", "Country/Region")
+        // A resource id's package says nothing about the field.
+        assertRefuses(VaultField.BillingCity, "com.city.shop:id/promo")
+        assertEquals("billing city", wordsOf("com.example.shop:id/billingCity"))
+        assertEquals("address line 1", wordsOf("Address_line-1"))
+    }
+
+    @Test
+    fun theCvvNeverTakesAGiftPromoCouponOrDiscountCode() {
+        assertRefuses(VaultField.CardCvv, "Gift card code", "Promo code", "Coupon code", "Discount code",
+            "Loyalty card code", "Promo card code", "Coupon card code", "Discount card code", "Voucher card code",
+            "Gift card security code")
+        assertRefuses(VaultField.CardCvv, "Gift card code", isPassword = true)
+        // A billing value never lands there either: it reads as one of the card's own fields.
+        for (field in billing) assertRefuses(field, "Gift card code")
+        assertAccepts(VaultField.CardCvv, "Security code", "CVV", "CVC", "Card verification code", "csc", "CVV2", "card_cvv")
+    }
+
+    @Test
     fun loginAndCardNumberFieldsKeepTodaysRule() {
         // Accepting cases are unchanged.
         assertAccepts(VaultField.Password, "Password", isPassword = true)
@@ -88,6 +140,11 @@ class VaultFieldRulesTest {
         assertRefuses(VaultField.Username, "Username", isPassword = true)
         assertRefuses(VaultField.CardNumber, "Card number code", "Security code", "CVV")
         assertRefuses(VaultField.CardNumber, "Card number", isPassword = true)
+        // Substring matches, as before: these rules did not move to whole words.
+        assertAccepts(VaultField.Username, "username", "user_id", "e-mail", "emailAddress", "accountName", "loginField")
+        assertAccepts(VaultField.CardNumber, "cardnumber", "card_number", "ccNumber", "creditCardNumber", "Card no.")
+        assertRefuses(VaultField.Username, "Full name", "Name on card")
+        assertRefuses(VaultField.CardNumber, "Card name", "Number")
     }
 
     @Test
