@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,10 +21,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
@@ -39,15 +42,21 @@ import androidx.compose.ui.unit.sp
 /** FSB's digit box (decision 0022): 44 by 52 dp at most, radius 12, a 2 dp border. */
 private const val BOX_WIDTH = 44f
 private const val BOX_HEIGHT = 52f
+private const val GAP = 6
 private val boxShape = RoundedCornerShape(12.dp)
-private val ringShape = RoundedCornerShape(15.dp)
+
+/** The focus ring, 3 dp wide just outside the active box, with a 15 dp outer radius. Drawn, so it takes no room. */
+private const val RING = 3f
+private const val RING_RADIUS = 15f
 
 /**
  * FSB's PIN digit boxes over one hidden text field with the number-password keyboard (decision 0022). Input is
  * filtered to digits and cut to [length], so a pasted PIN replaces the row from the first box. [onFull] fires only on
- * the change that fills the row. The boxes shrink to share the width on a narrow phone, keeping their 44 by 52 shape.
- * A press anywhere on the row focuses the field. TalkBack reads the field by [label] as a password, and each box as
- * "Digit N of M". The value lives in the caller's plain remember, never a saveable one.
+ * the change that fills the row. Every caller passes VaultLock.LENGTH, 6 (amendment 17): six boxes at 44 by 52 dp and
+ * their gaps take 294 dp, which the tab has on a 360 dp phone. The boxes shrink to share the width, keeping their
+ * shape, only as a guard: inside a panel on such a phone, or on a narrower one. The focus ring is drawn outside the
+ * active box and takes no room. A press anywhere on the row focuses the field. TalkBack reads the field by [label] as
+ * a password, and each box as "Digit N of M". The value lives in the caller's plain remember, never a saveable one.
  */
 @Composable
 internal fun PinBoxes(
@@ -94,17 +103,26 @@ internal fun PinBoxes(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Box(Modifier.size(1.dp).alpha(0f)) { innerTextField() }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GAP.dp)) {
                     repeat(length) { index ->
                         val filled = index < value.length
                         val active = focused && index == value.length.coerceAtMost(length - 1)
-                        val ring = if (active) orange.copy(alpha = .14f) else Color.Transparent
                         Box(
                             Modifier.weight(1f, fill = false)
-                                .widthIn(max = (BOX_WIDTH + 6).dp)
-                                .aspectRatio((BOX_WIDTH + 6) / (BOX_HEIGHT + 6))
-                                .border(3.dp, ring, ringShape)
-                                .padding(3.dp)
+                                .widthIn(max = BOX_WIDTH.dp)
+                                .aspectRatio(BOX_WIDTH / BOX_HEIGHT)
+                                .drawBehind {
+                                    if (active) {
+                                        val half = (RING / 2).dp.toPx()
+                                        drawRoundRect(
+                                            color = orange.copy(alpha = .14f),
+                                            topLeft = Offset(-half, -half),
+                                            size = Size(size.width + 2 * half, size.height + 2 * half),
+                                            cornerRadius = CornerRadius((RING_RADIUS - RING / 2).dp.toPx()),
+                                            style = Stroke(width = RING.dp.toPx()),
+                                        )
+                                    }
+                                }
                                 .border(2.dp, if (filled || active) orange else colors.outlineVariant, boxShape)
                                 .semantics { contentDescription = "Digit ${index + 1} of $length" },
                             contentAlignment = Alignment.Center,

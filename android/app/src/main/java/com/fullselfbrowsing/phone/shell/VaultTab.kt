@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.content.Context
+import android.os.CancellationSignal
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -31,6 +32,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +54,7 @@ import com.fullselfbrowsing.phone.vault.IndexGroup
 import com.fullselfbrowsing.phone.vault.LockState
 import com.fullselfbrowsing.phone.vault.PhoneVault
 import com.fullselfbrowsing.phone.vault.PinResult
+import com.fullselfbrowsing.phone.vault.PromptGap
 import com.fullselfbrowsing.phone.vault.VaultIndex
 import com.fullselfbrowsing.phone.vault.VaultKind
 import com.fullselfbrowsing.phone.vault.VaultLock
@@ -59,11 +63,18 @@ import com.fullselfbrowsing.phone.vault.VaultOps
 import com.fullselfbrowsing.phone.vault.VaultRecovery
 import com.fullselfbrowsing.phone.vault.VaultStore
 import com.fullselfbrowsing.phone.vault.VaultSwitches
+import com.fullselfbrowsing.phone.vault.VaultTabKey
+import com.fullselfbrowsing.phone.vault.authenticateVault
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
+import javax.crypto.Cipher
+import kotlin.coroutines.resume
 
 /** What the tab shows, read off the main thread. Names, counts and switches only: never a secret. */
 internal data class VaultStatus(
@@ -78,6 +89,10 @@ internal data class VaultStatus(
     val pinLength: Int,
     /** The file's group tree from the same index; empty for an index from before it was kept. */
     val groups: List<IndexGroup> = emptyList(),
+    /** Whether the owner turned on fingerprint unlock of the tab (amendment 18). */
+    val biometric: Boolean = false,
+    /** Whether a strong biometric is enrolled and usable now, so the switch can be turned on. */
+    val biometricAvailable: Boolean = false,
 )
 
 /**
@@ -98,6 +113,8 @@ internal fun loadVaultStatus(context: Context): VaultStatus {
         backupAt = runCatching { VaultStore.prefs(context).getLong(VaultIndex.BACKUP_AT, 0L) }.getOrDefault(0L),
         pinLength = VaultLock.pinLength(context),
         groups = index.groups,
+        biometric = VaultLock.biometricOn(context),
+        biometricAvailable = VaultTabKey.available(context),
     )
 }
 
@@ -218,43 +235,28 @@ private fun secondsLeft(until: Long): Long {
     return ((until - now).coerceAtLeast(0L) + 999L) / 1_000L
 }
 
-/** A PIN row's label, then its boxes. */
+/** A PIN row's label, then its six boxes (amendment 17). */
 @Composable
-private fun PinRow(label: String, length: Int, value: String, enabled: Boolean, onFull: (String) -> Unit = {}, change: (String) -> Unit) {
+private fun PinRow(label: String, value: String, enabled: Boolean, onFull: (String) -> Unit = {}, change: (String) -> Unit) {
     Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
-    PinBoxes(label, length, value, change, enabled, onFull)
-}
-
-/** The 6 or 8 digit choice. */
-@Composable
-private fun LengthChoice(length: Int, enabled: Boolean, select: (Int) -> Unit) {
-    Text(VaultCopy.CHOOSE_LENGTH, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
-    Choice(listOf(VaultCopy.SIX_DIGITS, VaultCopy.EIGHT_DIGITS), if (length == 8) VaultCopy.EIGHT_DIGITS else VaultCopy.SIX_DIGITS, enabled) {
-        select(if (it == VaultCopy.EIGHT_DIGITS) 8 else 6)
-    }
+    PinBoxes(label, VaultLock.LENGTH, value, change, enabled, onFull)
 }
 
 /**
- * Setup: the length, Enter PIN and Confirm PIN, then Set Up Vault. Nothing is sent before the button is pressed,
- * and a full Confirm row does not submit. FSB's order: a short Enter row, then a short Confirm row (its digits
- * kept), then a mismatch, which clears Confirm.
+ * Setup: Enter PIN and Confirm PIN, 6 digits each (amendment 17), then Set Up Vault. Nothing is sent before the
+ * button is pressed, and a full Confirm row does not submit. FSB's order: a short Enter row, then a short Confirm
+ * row (its digits kept), then a mismatch, which clears Confirm.
  */
 @Composable
 private fun SetupState(status: VaultStatus?, say: (String) -> Unit, reload: () -> Unit) {
     val context = LocalContext.current
-    var length by remember { mutableIntStateOf(6) }
+    val length = VaultLock.LENGTH
     var pin by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
-    LengthChoice(length, !working) {
-        length = it
-        pin = ""
-        confirm = ""
-        error = ""
-    }
-    PinRow(VaultCopy.ENTER_PIN, length, pin, !working) { pin = it; error = "" }
-    PinRow(VaultCopy.CONFIRM_PIN, length, confirm, !working) { confirm = it; error = "" }
+    PinRow(VaultCopy.ENTER_PIN, pin, !working) { pin = it; error = "" }
+    PinRow(VaultCopy.CONFIRM_PIN, confirm, !working) { confirm = it; error = "" }
     if (error.isNotEmpty()) Text(error, color = dangerHue())
     Text(VaultCopy.SETUP_HELPER, color = colors.onSurfaceVariant)
     Text(VaultCopy.SETUP_RECOVER, color = colors.onSurfaceVariant)
@@ -285,12 +287,13 @@ private fun SetupState(status: VaultStatus?, say: (String) -> Unit, reload: () -
 
 /**
  * Locked: the boxes submit on the last digit, and Unlock Vault submits a PIN typed before the tab was ready. A wrong
- * PIN says how many tries are left; with none left, the wait counts down. Forgot PIN deletes the vault.
+ * PIN says how many tries are left; with none left, the wait counts down. With fingerprint unlock on, its prompt and
+ * button sit beside the PIN, which stays usable throughout. Forgot PIN deletes the vault.
  */
 @Composable
 private fun LockedState(status: VaultStatus, say: (String) -> Unit, reload: () -> Unit) {
     val context = LocalContext.current
-    val length = status.pinLength.takeIf { it in VaultLock.LENGTHS } ?: VaultLock.LENGTHS.first()
+    val length = VaultLock.LENGTH
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
@@ -324,11 +327,13 @@ private fun LockedState(status: VaultStatus, say: (String) -> Unit, reload: () -
         }
     }
 
-    PinRow(VaultCopy.UNLOCK_LABEL, length, pin, !working && waiting == 0L, onFull = ::submit) { pin = it; error = "" }
+    PinRow(VaultCopy.UNLOCK_LABEL, pin, !working && waiting == 0L, onFull = ::submit) { pin = it; error = "" }
     if (waiting > 0) Text(VaultCopy.wait(waiting), color = dangerHue())
     else if (error.isNotEmpty()) Text(error, color = dangerHue())
     Text(VaultCopy.LOCKED_HELPER, color = colors.onSurfaceVariant)
     Primary(if (working) VaultCopy.UNLOCKING else VaultCopy.UNLOCK, enabled = !working && waiting == 0L) { submit(pin) }
+    // A PIN wait does not stop the fingerprint.
+    if (status.biometric) FingerprintUnlock(say, reload)
     TextButton({ confirmReset = true }, enabled = !working) { Text(VaultCopy.FORGOT) }
     if (confirmReset) {
         AlertDialog(
@@ -354,13 +359,177 @@ private fun LockedState(status: VaultStatus, say: (String) -> Unit, reload: () -
 
 /**
  * Forgot PIN and Delete vault: deletes the vault file, its wrapped key, index, groups, switches, backup record and
- * the earlier vault's entries, then forgets the PIN. No biometric: the owner may always delete their own vault.
+ * the earlier vault's entries, then forgets the PIN and the fingerprint unlock setting, and deletes the tab key. No
+ * biometric: the owner may always delete their own vault.
  */
 private fun wipeVault(context: Context, success: String, done: (String) -> Unit) {
     VaultStore.resetVault(context) { wiped ->
         if (!wiped) return@resetVault done(VaultCopy.FAILED)
-        VaultLock.forget(context) { forgot -> done(if (forgot) success else VaultCopy.FAILED) }
+        VaultLock.forget(context) { forgot ->
+            VaultTabKey.deleteLater()
+            done(if (forgot) success else VaultCopy.FAILED)
+        }
     }
+}
+
+/**
+ * The tab's own fingerprint prompts, for the whole process. settled is the lock generation that needs no prompt
+ * opening by itself any more: one already opened for it, or the owner pressed Lock Vault. Every lock moves the
+ * generation, so the next lock opens one again. closedAt is when the last of these prompts closed, in uptime, for
+ * PromptGap.
+ */
+private object TabPrompt {
+    @Volatile var settled = -1
+
+    @Volatile var closedAt = 0L
+}
+
+/** What one prompt over the tab key came to. Authorized holds the cipher the prompt released, for the proof. */
+private sealed interface KeyPrompt {
+    class Authorized(val cipher: Cipher) : KeyPrompt {
+        override fun toString(): String = "Authorized"
+    }
+
+    data object Cancelled : KeyPrompt
+
+    /** The tab key is missing, or a new enrollment invalidated it. No prompt opened. */
+    data object Changed : KeyPrompt
+
+    /** The Keystore or the prompt failed. Nothing changed. */
+    data object NotNow : KeyPrompt
+
+    /** The tab locked, unlocked or was left before the prompt could open. */
+    data object Stale : KeyPrompt
+}
+
+/**
+ * Fingerprint unlock on the Locked tab, while the owner has it on (amendment 18). The prompt opens by itself once per
+ * lock, when the app is in front with the tab Locked; after the owner cancels it, it waits for the next lock. "Unlock
+ * with fingerprint" opens it at any time, a PIN wait included, and the PIN boxes stay usable. Its negative button is
+ * "Use PIN". The lock generation is read before the prompt opens, and a success unlocks only while it is unchanged.
+ * A tab key a new enrollment invalidated turns the setting off and says so, and no prompt opens.
+ */
+@Composable
+private fun FingerprintUnlock(say: (String) -> Unit, reload: () -> Unit) {
+    val activity = LocalActivity.current as? ComponentActivity ?: return
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var prompting by remember { mutableStateOf(false) }
+    var changed by remember { mutableStateOf(false) }
+
+    fun open(since: Long) {
+        if (prompting || changed) return
+        val started = VaultLock.generation
+        TabPrompt.settled = started
+        prompting = true
+        scope.launch {
+            try {
+                val step = tabKeyPrompt(activity, started, LockState.Locked, since, fresh = false,
+                    title = VaultCopy.BIOMETRIC_UNLOCK_TITLE, detail = VaultCopy.CARD_TITLE, negative = VaultCopy.USE_PIN)
+                when (step) {
+                    is KeyPrompt.Authorized ->
+                        if (VaultTabKey.proved(step.cipher) && VaultLock.unlockByBiometric(context, started)) {
+                            say(VaultCopy.VAULT_UNLOCKED)
+                        }
+                    KeyPrompt.Changed -> {
+                        changed = true
+                        VaultTabKey.deleteLater()
+                        VaultLock.setBiometric(context, false) { reload() }
+                        say(VaultCopy.BIOMETRIC_CHANGED)
+                    }
+                    KeyPrompt.NotNow -> say(VaultCopy.BIOMETRIC_NOT_NOW)
+                    KeyPrompt.Cancelled, KeyPrompt.Stale -> Unit
+                }
+            } finally {
+                prompting = false
+            }
+        }
+    }
+
+    val openNow by rememberUpdatedState(newValue = { since: Long -> open(since) })
+    DisposableEffect(activity) {
+        // addObserver replays ON_RESUME when the app is already in front, so the tab turning Locked on screen counts.
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && VaultLock.generation != TabPrompt.settled) {
+                openNow(SystemClock.uptimeMillis())
+            }
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose { activity.lifecycle.removeObserver(observer) }
+    }
+    if (!changed) {
+        Secondary(VaultCopy.BIOMETRIC_UNLOCK) {
+            say("")
+            open(TabPrompt.closedAt)
+        }
+    }
+}
+
+/**
+ * One prompt over the tab key. The key work runs on the key's own thread: [fresh] makes a new key first, to turn
+ * the switch on; otherwise a missing key, or one a new enrollment invalidated, is Changed and no prompt opens. The
+ * prompt waits for PromptGap after [since], and opens only while the lock is still [expected] at generation
+ * [started]. Cancelling the caller's scope closes it.
+ */
+private suspend fun tabKeyPrompt(
+    activity: ComponentActivity,
+    started: Int,
+    expected: LockState,
+    since: Long,
+    fresh: Boolean,
+    title: String,
+    detail: String,
+    negative: String,
+): KeyPrompt {
+    val cipher: Cipher? = try {
+        withContext(VaultTabKey.thread) {
+            if (fresh) VaultTabKey.create()
+            if (!fresh && VaultTabKey.invalidated()) null else VaultTabKey.cipher()
+        }
+    } catch (stop: CancellationException) {
+        throw stop
+    } catch (_: Exception) {
+        return KeyPrompt.NotNow
+    }
+    if (cipher == null) return if (fresh) KeyPrompt.NotNow else KeyPrompt.Changed
+    awaitPromptGap(activity, since)
+    if (VaultLock.generation != started || VaultLock.state.value != expected) return KeyPrompt.Stale
+    val authenticated = try {
+        prompt(activity, title, detail, cipher, negative)
+    } finally {
+        TabPrompt.closedAt = SystemClock.uptimeMillis()
+    }
+    return if (authenticated == null) KeyPrompt.Cancelled else KeyPrompt.Authorized(authenticated)
+}
+
+/**
+ * authenticateVault as a suspend call: the cipher the prompt released, or null on a cancel, an error or the negative
+ * button. Cancelling the caller cancels the prompt.
+ */
+private suspend fun prompt(activity: ComponentActivity, title: String, detail: String, cipher: Cipher, negative: String): Cipher? =
+    suspendCancellableCoroutine { waiting ->
+        val signal = CancellationSignal()
+        waiting.invokeOnCancellation { signal.cancel() }
+        var answered = false
+        val answer = { authenticated: Cipher? ->
+            if (!answered) {
+                answered = true
+                if (waiting.isActive) waiting.resume(authenticated)
+            }
+        }
+        try {
+            authenticateVault(activity, title, detail, cipher, signal, negative) { answer(it) }
+        } catch (_: Exception) {
+            answer(null)
+        }
+    }
+
+/**
+ * Waits until the next prompt may open, as VaultScreenOps.afterPromptCloses does: the screen has its window focus
+ * back and PromptGap.MIN_MS have passed since [since], or PromptGap.MAX_MS have whatever the focus. Uptime ms.
+ */
+private suspend fun awaitPromptGap(activity: ComponentActivity, since: Long) {
+    while (!PromptGap.ready(activity.hasWindowFocus(), SystemClock.uptimeMillis() - since)) delay(PromptGap.POLL_MS)
 }
 
 /**
@@ -385,6 +554,8 @@ private fun UnlockedState(status: VaultStatus, ops: VaultScreenOps, say: (String
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Secondary(VaultCopy.LOCK, Modifier.weight(1f)) {
             VaultLock.lock()
+            // The owner locked it: the fingerprint prompt does not open by itself for this lock.
+            TabPrompt.settled = VaultLock.generation
             say(VaultCopy.VAULT_LOCKED)
         }
         Secondary(VaultCopy.CHANGE_PIN, Modifier.weight(1f)) {
@@ -392,7 +563,8 @@ private fun UnlockedState(status: VaultStatus, ops: VaultScreenOps, say: (String
             changing = !changing
         }
     }
-    if (changing) ChangePinPanel(status.pinLength, say, close = { changing = false }, reload = reload)
+    if (changing) ChangePinPanel(say, close = { changing = false }, reload = reload)
+    if (status.pinLength > 0) FingerprintSwitch(status, say, reload)
     if (status.recovery != VaultRecovery.Step.OfferNewVault) {
         TextButton({ say(""); confirmDelete = true }, enabled = !deleting && !ops.busy) {
             Text(VaultCopy.DELETE_VAULT, color = dangerHue())
@@ -431,15 +603,14 @@ private fun UnlockedState(status: VaultStatus, ops: VaultScreenOps, say: (String
 }
 
 /**
- * Change PIN: the current PIN, a counted try, then the new length, New PIN and Confirm PIN. FSB's checks run in
- * order before anything is sent.
+ * Change PIN: the current PIN, a counted try, then New PIN and Confirm PIN, all 6 digits (amendment 17). It always
+ * asks for the PIN, whether or not fingerprint unlock is on. FSB's checks run in order before anything is sent.
  */
 @Composable
-private fun ChangePinPanel(currentLength: Int, say: (String) -> Unit, close: () -> Unit, reload: () -> Unit) {
+private fun ChangePinPanel(say: (String) -> Unit, close: () -> Unit, reload: () -> Unit) {
     val context = LocalContext.current
-    val oldLength = currentLength.takeIf { it in VaultLock.LENGTHS } ?: VaultLock.LENGTHS.first()
+    val length = VaultLock.LENGTH
     var current by remember { mutableStateOf("") }
-    var length by remember { mutableIntStateOf(oldLength) }
     var next by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
@@ -449,20 +620,14 @@ private fun ChangePinPanel(currentLength: Int, say: (String) -> Unit, close: () 
     val open = !working && waiting == 0L
     Panel {
         Text(VaultCopy.CHANGE_PIN, fontWeight = FontWeight.SemiBold)
-        PinRow(VaultCopy.CURRENT_PIN, oldLength, current, open) { current = it; error = "" }
-        LengthChoice(length, open) {
-            length = it
-            next = ""
-            confirm = ""
-            error = ""
-        }
-        PinRow(VaultCopy.NEW_PIN, length, next, open) { next = it; error = "" }
-        PinRow(VaultCopy.CONFIRM_PIN, length, confirm, open) { confirm = it; error = "" }
+        PinRow(VaultCopy.CURRENT_PIN, current, open) { current = it; error = "" }
+        PinRow(VaultCopy.NEW_PIN, next, open) { next = it; error = "" }
+        PinRow(VaultCopy.CONFIRM_PIN, confirm, open) { confirm = it; error = "" }
         if (waiting > 0) Text(VaultCopy.wait(waiting), color = dangerHue())
         else if (error.isNotEmpty()) Text(error, color = dangerHue())
         Primary(VaultCopy.CHANGE_PIN, enabled = open) {
             when {
-                current.length < oldLength -> error = VaultCopy.allDigits(oldLength)
+                current.length < length -> error = VaultCopy.allDigits(length)
                 next.length < length -> error = VaultCopy.allDigits(length)
                 confirm.length < length -> error = VaultCopy.allDigits(length)
                 next != confirm -> {
@@ -498,6 +663,77 @@ private fun ChangePinPanel(currentLength: Int, say: (String) -> Unit, close: () 
             }
         }
         TextButton({ close() }, enabled = !working) { Text(VaultCopy.CANCEL) }
+    }
+}
+
+/**
+ * "Unlock with fingerprint or face" (amendment 18), off by default and shown only while a PIN is set. Turning it on
+ * makes a new tab key and opens one prompt over it; the setting is stored only once the cipher that prompt released
+ * proves the fingerprint, and a cancel, a failure or a lock meanwhile deletes the key and leaves it off. Turning it
+ * off removes the setting, then the key. While no strong biometric is enrolled it says where to set one up, and can
+ * only be turned off. The PIN stays the fallback, and Change PIN and Export still ask for it.
+ */
+@Composable
+private fun FingerprintSwitch(status: VaultStatus, say: (String) -> Unit, reload: () -> Unit) {
+    val activity = LocalActivity.current as? ComponentActivity ?: return
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var on by remember(status.biometric) { mutableStateOf(status.biometric) }
+    var working by remember { mutableStateOf(false) }
+
+    fun turnOn() {
+        working = true
+        say("")
+        val started = VaultLock.generation
+        scope.launch {
+            val step = try {
+                tabKeyPrompt(activity, started, LockState.Unlocked, TabPrompt.closedAt, fresh = true,
+                    title = VaultCopy.BIOMETRIC_ENABLE_TITLE, detail = VaultCopy.BIOMETRIC_ENABLE_DETAIL, negative = VaultCopy.CANCEL)
+            } catch (stop: CancellationException) {
+                VaultTabKey.deleteLater()
+                throw stop
+            }
+            val proved = step is KeyPrompt.Authorized && VaultTabKey.proved(step.cipher)
+            if (proved && VaultLock.generation == started && VaultLock.state.value == LockState.Unlocked) {
+                VaultLock.setBiometric(context, true) { ok ->
+                    working = false
+                    if (ok) {
+                        on = true
+                        say(VaultCopy.BIOMETRIC_ON)
+                    } else {
+                        VaultTabKey.deleteLater()
+                        say(VaultCopy.NOT_SAVED)
+                    }
+                    reload()
+                }
+            } else {
+                VaultTabKey.deleteLater()
+                working = false
+                say(VaultCopy.BIOMETRIC_NOT_ON)
+            }
+        }
+    }
+
+    fun turnOff() {
+        working = true
+        say("")
+        VaultLock.setBiometric(context, false) { ok ->
+            working = false
+            if (ok) {
+                on = false
+                VaultTabKey.deleteLater()
+                say(VaultCopy.BIOMETRIC_OFF)
+            } else {
+                say(VaultCopy.NOT_SAVED)
+            }
+            reload()
+        }
+    }
+
+    Panel {
+        SwitchRow(VaultCopy.BIOMETRIC_SWITCH, on, !working && (on || status.biometricAvailable)) { if (it) turnOn() else turnOff() }
+        Text(if (status.biometricAvailable) VaultCopy.BIOMETRIC_HELP else VaultCopy.BIOMETRIC_UNAVAILABLE,
+            fontSize = 13.sp, color = colors.onSurfaceVariant)
     }
 }
 
@@ -574,6 +810,12 @@ private fun RecoveryPanel(status: VaultStatus, ops: VaultScreenOps, say: (String
                     say("")
                     VaultStore.startNewVault(context) { started ->
                         starting = false
+                        if (started) {
+                            // Amendment 18: a new vault also turns fingerprint unlock off and deletes the tab key.
+                            // The PIN stays.
+                            VaultLock.setBiometric(context, false) { reload() }
+                            VaultTabKey.deleteLater()
+                        }
                         say(if (started) VaultCopy.Recovery.STARTED else VaultCopy.Recovery.START_FAILED)
                         reload()
                     }

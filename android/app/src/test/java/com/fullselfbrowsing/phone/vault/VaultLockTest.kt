@@ -1,5 +1,8 @@
 package com.fullselfbrowsing.phone.vault
 
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import com.fullselfbrowsing.phone.shell.VaultSurface
 import org.junit.After
@@ -8,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import java.security.SecureRandom
@@ -16,8 +20,9 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
 /**
- * The Vault tab's PIN lock: FSB's throttle, the verifier store, the picker hold, the surface the service reads, and
- * the reset order. Everything runs on fakes: a memory prefs, a fake clock and a fake derivation that counts calls.
+ * The Vault tab's PIN lock: FSB's throttle, the verifier store, the 6-digit rule (amendment 17), the fingerprint
+ * unlock setting and its unlock (amendment 18), the picker hold, the surface the service reads, and the reset order.
+ * Everything runs on fakes: a memory prefs, a fake clock and a fake derivation that counts calls.
  */
 class VaultLockTest {
     private var clock = 1_000_000L
@@ -68,9 +73,9 @@ class VaultLockTest {
         assertEquals(0L, PinThrottle.retryAfter(4, lockedUntil = Long.MAX_VALUE, now = 0L))
     }
 
-    @Test fun onlySixOrEightDigitsAreStoredAndARefusalNeverDerives() {
+    @Test fun onlySixDigitsAreStoredAndARefusalNeverDerives() {
         val lock = store()
-        for (bad in listOf("", "12345", "1234567", "123456789", "12345a", "١٢٣٤٥٦", "12 456")) {
+        for (bad in listOf("", "12345", "1234567", "12345678", "123456789", "12345a", "١٢٣٤٥٦", "12 456")) {
             assertFalse(bad, lock.set(bad.toCharArray()))
         }
         assertEquals(0, derives)
@@ -78,9 +83,12 @@ class VaultLockTest {
         assertEquals(0, lock.length())
         assertTrue(lock.set("123456".toCharArray()))
         assertEquals(6, lock.length())
-        assertTrue(lock.set("12345678".toCharArray()))
-        assertEquals(8, lock.length())
-        assertEquals(2, derives)
+        assertEquals(1, derives)
+        // An 8-digit PIN is refused like any other length, and the 6-digit one stays.
+        assertFalse(lock.set("12345678".toCharArray()))
+        assertEquals(6, lock.length())
+        assertEquals(1, derives)
+        assertEquals(PinResult.Ok, lock.verify("123456".toCharArray()))
     }
 
     @Test fun theStoreZeroesThePinItWasHanded() {
@@ -127,11 +135,32 @@ class VaultLockTest {
 
     @Test fun aPinOfTheWrongLengthIsNeitherDerivedNorCounted() {
         val lock = store()
-        assertTrue(lock.set("12345678".toCharArray()))
+        assertTrue(lock.set("123456".toCharArray()))
         val before = derives
-        for (other in listOf("123456", "1234567", "123456789", "1234567a")) {
+        for (other in listOf("12345", "1234567", "12345678", "123456789", "", "12345a")) {
             assertEquals(other, PinResult.BadLength, lock.verify(other.toCharArray()))
         }
+        assertEquals(before, derives)
+        assertFalse(prefs.contains(VaultLockStore.FAILURES))
+        assertFalse(prefs.contains(VaultLockStore.LOCKED_UNTIL))
+        // A new PIN of 5, 7 or 8 digits is refused before the current one is tried, so nothing is counted either.
+        for (next in listOf("12345", "1234567", "12345678")) {
+            assertEquals(next, PinResult.BadLength, lock.change("123456".toCharArray(), next.toCharArray()))
+        }
+        assertEquals(before, derives)
+        assertFalse(prefs.contains(VaultLockStore.FAILURES))
+        assertEquals(6, lock.length())
+    }
+
+    @Test fun aStoredVerifierOfAnotherLengthStaysSetAndRefusesEveryPin() {
+        // No build stores one (amendment 17). If one were found, it would still lock the tab, never read as no PIN.
+        val lock = store()
+        assertTrue(lock.set("123456".toCharArray()))
+        prefs.edit().putInt(VaultLockStore.LENGTH, 8).commit()
+        assertTrue(lock.isSet())
+        assertEquals(8, lock.length())
+        val before = derives
+        for (pin in listOf("123456", "12345678")) assertEquals(pin, PinResult.BadLength, lock.verify(pin.toCharArray()))
         assertEquals(before, derives)
         assertFalse(prefs.contains(VaultLockStore.FAILURES))
     }
@@ -174,21 +203,21 @@ class VaultLockTest {
         val lock = store()
         assertTrue(lock.set("123456".toCharArray()))
         val hash = prefs.getString(VaultLockStore.HASH, null)
-        assertEquals(PinResult.Wrong(4, 0L), lock.change("000000".toCharArray(), "87654321".toCharArray()))
+        assertEquals(PinResult.Wrong(4, 0L), lock.change("000000".toCharArray(), "654321".toCharArray()))
         assertEquals(hash, prefs.getString(VaultLockStore.HASH, null))
         assertEquals(6, lock.length())
         // A new PIN that is not valid is refused before the current one is tried.
         val before = derives
         assertEquals(PinResult.BadLength, lock.change("123456".toCharArray(), "1234".toCharArray()))
         assertEquals(before, derives)
-        assertEquals(PinResult.Ok, lock.change("123456".toCharArray(), "87654321".toCharArray()))
-        assertEquals(8, lock.length())
+        assertEquals(PinResult.Ok, lock.change("123456".toCharArray(), "654321".toCharArray()))
+        assertEquals(6, lock.length())
         assertNotEquals(hash, prefs.getString(VaultLockStore.HASH, null))
-        assertEquals(PinResult.BadLength, lock.verify("123456".toCharArray()))
-        assertEquals(PinResult.Ok, lock.verify("87654321".toCharArray()))
+        assertEquals(PinResult.Wrong(4, 0L), lock.verify("123456".toCharArray()))
+        assertEquals(PinResult.Ok, lock.verify("654321".toCharArray()))
         assertTrue(lock.clear())
         assertFalse(lock.isSet())
-        assertEquals(PinResult.NotSetUp, lock.verify("87654321".toCharArray()))
+        assertEquals(PinResult.NotSetUp, lock.verify("654321".toCharArray()))
         assertTrue(prefs.all.isEmpty())
     }
 
@@ -205,8 +234,123 @@ class VaultLockTest {
         assertEquals(2_000_000, VaultLock.calibrate(-5L))
         assertEquals(100_000, VaultLock.calibrate(1_000L))
         assertEquals(250_000, VaultLock.calibrate(20L))
-        assertEquals(listOf(6, 8), VaultLock.LENGTHS)
+        assertEquals(6, VaultLock.LENGTH)
         assertEquals("fsb-phone-vault-lock", VaultLock.PREFS)
+    }
+
+    @Test fun fingerprintUnlockIsOffByDefaultNeedsAPinAndForgetClearsIt() {
+        val lock = store()
+        assertFalse(lock.biometric())
+        assertEquals("biometric", VaultLockStore.BIOMETRIC)
+        // No PIN, no fingerprint unlock: the PIN is its fallback.
+        assertFalse(lock.setBiometric(true))
+        assertFalse(lock.biometric())
+        assertFalse(prefs.contains(VaultLockStore.BIOMETRIC))
+        assertTrue(lock.set("123456".toCharArray()))
+        assertTrue(lock.setBiometric(true))
+        assertTrue(lock.biometric())
+        // Changing the PIN keeps it.
+        assertEquals(PinResult.Ok, lock.change("123456".toCharArray(), "654321".toCharArray()))
+        assertTrue(lock.biometric())
+        assertTrue(lock.setBiometric(false))
+        assertFalse(lock.biometric())
+        assertFalse(prefs.contains(VaultLockStore.BIOMETRIC))
+        // Forgot PIN, Delete vault: forget clears the setting with the PIN.
+        assertTrue(lock.setBiometric(true))
+        assertTrue(lock.clear())
+        assertFalse(lock.biometric())
+        assertTrue(prefs.all.isEmpty())
+        // The setting is a flag and nothing else: no PIN, no key.
+        assertTrue(lock.set("123456".toCharArray()))
+        assertTrue(lock.setBiometric(true))
+        assertEquals(true, prefs.all[VaultLockStore.BIOMETRIC])
+    }
+
+    @Test fun clearThrottleEndsTheWaitAndTheCountLikeARightPin() {
+        val lock = store()
+        assertTrue(lock.set("123456".toCharArray()))
+        // Five wrong tries start FSB's first wait; a sixth during it is not counted.
+        repeat(6) { lock.verify("000000".toCharArray()) }
+        assertEquals(5, prefs.getInt(VaultLockStore.FAILURES, 0))
+        assertEquals(30_000L, lock.waitMs())
+        assertTrue(lock.clearThrottle())
+        assertEquals(0L, lock.waitMs())
+        assertFalse(prefs.contains(VaultLockStore.FAILURES))
+        assertFalse(prefs.contains(VaultLockStore.LOCKED_UNTIL))
+        assertEquals(6, lock.length())
+        assertEquals(PinResult.Wrong(4, 0L), lock.verify("000000".toCharArray()))
+    }
+
+    /**
+     * VaultLock itself, on a fake Context over the memory prefs. Its done callbacks post to the main looper, which a
+     * JVM test does not run, so this checks what happens at once and what its thread writes to the prefs.
+     */
+    @Test fun aFingerprintUnlocksOnlyFromLockedAndOnlyInTheGenerationItStartedIn() {
+        val context = object : ContextWrapper(null) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
+        }
+        assertTrue(store().set("123456".toCharArray()))
+        // A wrong-PIN wait in force by the wall clock VaultLock reads, which a fingerprint does not wait for.
+        clock = System.currentTimeMillis()
+        repeat(5) { store().verify("000000".toCharArray()) }
+        assertTrue(store().waitMs() > 0L)
+        assertTrue(store().setBiometric(true))
+        assertTrue(VaultLock.biometricOn(context))
+
+        // Only this test moves the process-wide lock. It starts at Checking, and install finds the stored PIN.
+        if (VaultLock.state.value == LockState.Checking) VaultLock.install(context)
+        if (VaultLock.state.value == LockState.Unlocked) VaultLock.lock()
+        assertEquals(LockState.Locked, VaultLock.state.value)
+
+        // A success from an earlier generation does not unlock: the tab locked, or the app was left, meanwhile.
+        val before = VaultLock.generation
+        VaultLock.screenOff()
+        assertNotEquals(before, VaultLock.generation)
+        assertFalse(VaultLock.unlockByBiometric(context, before))
+        assertEquals(LockState.Locked, VaultLock.state.value)
+        assertTrue(prefs.contains(VaultLockStore.FAILURES))
+
+        // The same generation unlocks, whatever the PIN wait, and clears the count and the wait on the lock's thread.
+        val started = VaultLock.generation
+        assertTrue(VaultLock.unlockByBiometric(context, started))
+        assertEquals(LockState.Unlocked, VaultLock.state.value)
+        eventually("the throttle is cleared") {
+            !prefs.contains(VaultLockStore.FAILURES) && !prefs.contains(VaultLockStore.LOCKED_UNTIL)
+        }
+        assertEquals(0L, store().waitMs())
+        // The PIN and the setting stay.
+        assertEquals(6, store().length())
+        assertTrue(store().biometric())
+
+        // Only from Locked: a second success while Unlocked changes nothing.
+        assertFalse(VaultLock.unlockByBiometric(context, VaultLock.generation))
+        assertEquals(LockState.Unlocked, VaultLock.state.value)
+
+        // Locked again, the earlier generation is spent.
+        VaultLock.lock()
+        assertEquals(LockState.Locked, VaultLock.state.value)
+        assertFalse(VaultLock.unlockByBiometric(context, started))
+        assertEquals(LockState.Locked, VaultLock.state.value)
+
+        // The setting is written on the lock's thread, and forget clears it with the PIN.
+        VaultLock.setBiometric(context, false) {}
+        eventually("the setting is off") { !prefs.contains(VaultLockStore.BIOMETRIC) }
+        assertFalse(VaultLock.biometricOn(context))
+        VaultLock.setBiometric(context, true) {}
+        eventually("the setting is on") { prefs.contains(VaultLockStore.BIOMETRIC) }
+        VaultLock.forget(context) {}
+        eventually("forget clears the PIN and the setting") { prefs.all.isEmpty() }
+        assertFalse(VaultLock.biometricOn(context))
+        VaultLock.lock()
+    }
+
+    private fun eventually(what: String, check: () -> Boolean) {
+        val end = System.nanoTime() + 5_000_000_000L
+        while (!check()) {
+            if (System.nanoTime() > end) fail(what)
+            Thread.sleep(10)
+        }
     }
 
     @Test fun leavingWithoutAHoldLocks() {

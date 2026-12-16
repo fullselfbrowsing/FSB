@@ -22,10 +22,7 @@ internal object VaultCopy {
 
     fun wait(seconds: Long): String = "Too many tries · wait $seconds s"
 
-    // Setup.
-    const val CHOOSE_LENGTH = "Choose PIN length"
-    const val SIX_DIGITS = "6 digits"
-    const val EIGHT_DIGITS = "8 digits"
+    // Setup. The PIN is 6 digits (amendment 17), so there is no length to choose.
     const val ENTER_PIN = "Enter PIN"
     const val CONFIRM_PIN = "Confirm PIN"
     const val SETUP_HELPER = "Your PIN locks this tab. FSB asks for it each time you come back to the app."
@@ -67,6 +64,22 @@ internal object VaultCopy {
     const val PIN_CHANGED = "PIN changed"
     const val DELETE_VAULT = "Delete vault"
     const val VAULT_DELETED = "Vault deleted"
+
+    // Fingerprint unlock of the tab (amendment 18). Only a strong biometric counts, which on a Galaxy is a
+    // fingerprint. The PIN stays the fallback.
+    const val BIOMETRIC_SWITCH = "Unlock with fingerprint or face"
+    const val BIOMETRIC_HELP = "Your PIN still works, and FSB still asks for it to change the PIN or export."
+    const val BIOMETRIC_UNAVAILABLE = "Set up a fingerprint in Android settings to use this."
+    const val BIOMETRIC_ENABLE_TITLE = "Turn on fingerprint unlock"
+    const val BIOMETRIC_ENABLE_DETAIL = "Unlock this tab with your fingerprint. Your PIN still works."
+    const val BIOMETRIC_ON = "Fingerprint unlock is on"
+    const val BIOMETRIC_OFF = "Fingerprint unlock is off"
+    const val BIOMETRIC_NOT_ON = "Fingerprint unlock was not turned on."
+    const val BIOMETRIC_UNLOCK = "Unlock with fingerprint"
+    const val BIOMETRIC_UNLOCK_TITLE = "Unlock the vault"
+    const val USE_PIN = "Use PIN"
+    const val BIOMETRIC_CHANGED = "Your fingerprints changed. Enter your PIN, then turn on fingerprint unlock again."
+    const val BIOMETRIC_NOT_NOW = "Fingerprint unlock is not available right now. Enter your PIN."
 
     fun deleteVaultBody(count: Int): String =
         "Delete your vault? Entries that will be deleted from this phone: $count. Export a .kdbx file first if you " +

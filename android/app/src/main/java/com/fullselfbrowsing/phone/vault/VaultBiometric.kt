@@ -6,12 +6,18 @@ import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
 import javax.crypto.Cipher
 
+/**
+ * One strong-biometric prompt over cipher. done gets the authorized cipher, or null on a cancel, an error or the
+ * negative button, whose text is negative ("Cancel" unless the caller says otherwise, such as the Vault tab's
+ * "Use PIN").
+ */
 internal fun authenticateVault(
     activity: Activity,
     title: String,
     detail: String,
     cipher: Cipher,
     cancellation: CancellationSignal,
+    negative: String = "Cancel",
     done: (Cipher?) -> Unit,
 ) {
     val prompt = BiometricPrompt.Builder(activity)
@@ -19,7 +25,7 @@ internal fun authenticateVault(
         .setSubtitle(detail)
         .setAllowedAuthenticators(BIOMETRIC_STRONG)
         .setConfirmationRequired(true)
-        .setNegativeButton("Cancel", activity.mainExecutor) { _, _ -> done(null) }
+        .setNegativeButton(negative, activity.mainExecutor) { _, _ -> done(null) }
         .build()
     prompt.authenticate(
         BiometricPrompt.CryptoObject(cipher),

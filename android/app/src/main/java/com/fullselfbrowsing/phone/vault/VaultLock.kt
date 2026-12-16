@@ -30,7 +30,7 @@ internal sealed interface PinResult {
     /** Too many wrong tries: nothing was tried, and the next try opens in retryAfterMs. */
     data class Wait(val retryAfterMs: Long) : PinResult
 
-    /** Not 6 or 8 digits, or not the stored PIN's length. Refused before any derivation, and not counted. */
+    /** Not 6 digits, or not the stored PIN's length. Refused before any derivation, and not counted. */
     data object BadLength : PinResult
 
     data object NotSetUp : PinResult
@@ -58,8 +58,6 @@ internal object PinThrottle {
     fun attemptsLeft(failures: Int): Int = maxOf(0, FREE_ATTEMPTS - failures)
 }
 
-private val PIN_LENGTHS = listOf(6, 8)
-
 /**
  * The stored PIN verifier: a PBKDF2-HMAC-SHA256 hash with a 16-byte random salt, and FSB's throttle. The PIN locks
  * the Vault tab and nothing else: it derives, wraps and unwraps no key, and every secret in the vault still needs a
@@ -81,14 +79,18 @@ internal class VaultLockStore(
 ) {
     fun isSet(): Boolean = length() != 0
 
-    /** 6 or 8 while a PIN is stored, otherwise 0. */
+    /**
+     * The stored PIN's length while a complete verifier is stored, otherwise 0. Only 6 is ever stored (amendment 17).
+     * A complete verifier of any other length still counts as set, and verify refuses every PIN against it, so a
+     * stray one can only be reset, never read as no PIN at all.
+     */
     fun length(): Int {
         val length = runCatching { prefs.getInt(LENGTH, 0) }.getOrDefault(0)
         val complete = prefs.contains(HASH) && prefs.contains(SALT) && prefs.contains(ITERATIONS)
-        return if (complete && length in PIN_LENGTHS) length else 0
+        return if (complete && length > 0) length else 0
     }
 
-    /** Stores a new PIN, which must be exactly 6 or 8 digits, and clears the throttle. Zeroes pin. */
+    /** Stores a new PIN, which must be exactly 6 digits, and clears the throttle. Zeroes pin. */
     fun set(pin: CharArray): Boolean {
         try {
             if (!valid(pin)) return false
@@ -118,15 +120,15 @@ internal class VaultLockStore(
     }
 
     /**
-     * One counted try (FSB's countedTry). A PIN of the wrong length is refused without a derivation and is not
-     * counted. While a wait runs, nothing is derived. Otherwise the failure count and the next wait are committed
+     * One counted try (FSB's countedTry). A PIN that is not 6 digits, or not the stored PIN's length, is refused
+     * without a derivation and is not counted. While a wait runs, nothing is derived. Otherwise the failure count and the next wait are committed
      * first; a match clears them, and a derivation that throws puts the old ones back. Zeroes pin.
      */
     fun verify(pin: CharArray): PinResult {
         try {
             val length = length()
             if (length == 0) return PinResult.NotSetUp
-            if (pin.size != length || !digits(pin)) return PinResult.BadLength
+            if (pin.size != length || pin.size != VaultLock.LENGTH || !digits(pin)) return PinResult.BadLength
             val failures = runCatching { prefs.getInt(FAILURES, 0) }.getOrDefault(0).coerceAtLeast(0)
             val hadUntil = prefs.contains(LOCKED_UNTIL)
             val lockedUntil = runCatching { prefs.getLong(LOCKED_UNTIL, 0L) }.getOrDefault(0L)
@@ -175,7 +177,7 @@ internal class VaultLockStore(
     }
 
     /**
-     * Changes the PIN: the current one is a counted try, and on Ok the new one, which must be 6 or 8 digits, is
+     * Changes the PIN: the current one is a counted try, and on Ok the new one, which must be 6 digits, is
      * stored with a new salt. A new PIN that is not valid is refused before the current one is tried. Zeroes both.
      */
     fun change(current: CharArray, next: CharArray): PinResult {
@@ -190,8 +192,23 @@ internal class VaultLockStore(
         }
     }
 
-    /** Forgets the PIN and the throttle. */
+    /** Forgets the PIN, the throttle and the fingerprint unlock setting. */
     fun clear(): Boolean = runCatching { prefs.edit().clear().commit() }.getOrDefault(false)
+
+    /** Clears the wrong-PIN count and its wait, as a right PIN does. */
+    fun clearThrottle(): Boolean = runCatching { prefs.edit().remove(FAILURES).remove(LOCKED_UNTIL).commit() }.getOrDefault(false)
+
+    /** Whether the owner turned on fingerprint unlock of the tab (amendment 18). Off by default. */
+    fun biometric(): Boolean = runCatching { prefs.getBoolean(BIOMETRIC, false) }.getOrDefault(false)
+
+    /**
+     * Stores the fingerprint unlock setting. Turning it on needs a stored PIN, which stays the fallback, so it is
+     * refused with none. Turning it off removes the setting.
+     */
+    fun setBiometric(on: Boolean): Boolean = runCatching {
+        if (on) isSet() && prefs.edit().putBoolean(BIOMETRIC, true).commit()
+        else prefs.edit().remove(BIOMETRIC).commit()
+    }.getOrDefault(false)
 
     /** How long the next try must wait, 0 when it may run now. */
     fun waitMs(): Long {
@@ -209,7 +226,7 @@ internal class VaultLockStore(
         }
     }
 
-    private fun valid(pin: CharArray): Boolean = pin.size in PIN_LENGTHS && digits(pin)
+    private fun valid(pin: CharArray): Boolean = pin.size == VaultLock.LENGTH && digits(pin)
 
     private fun digits(pin: CharArray): Boolean = pin.all { it in '0'..'9' }
 
@@ -225,6 +242,7 @@ internal class VaultLockStore(
         const val LENGTH = "length"
         const val FAILURES = "failures"
         const val LOCKED_UNTIL = "lockedUntil"
+        const val BIOMETRIC = "biometric"
         const val SALT_BYTES = 16
     }
 }
@@ -301,12 +319,16 @@ internal class LockSession {
  * picker hold), and on every screen-off. generation moves on every lock and forget, so work started while unlocked
  * can tell that the tab locked under it.
  *
+ * The PIN is 6 digits (amendment 17). The owner may also turn on fingerprint unlock (amendment 18): the tab proves
+ * a strong biometric by itself and then calls unlockByBiometric. This object only stores that setting and unlocks;
+ * it holds no key and checks no fingerprint.
+ *
  * Derivations run on the one fsb-vault-lock thread, never on main and never behind a vault-file operation. Every
  * done runs on the main thread.
  */
 internal object VaultLock {
     const val PREFS = "fsb-phone-vault-lock"
-    val LENGTHS = PIN_LENGTHS
+    const val LENGTH = 6
 
     /** Iterations timed once to calibrate, and the derivation time they are scaled to. */
     private const val SAMPLE_ITERATIONS = 20_000L
@@ -412,7 +434,42 @@ internal object VaultLock {
         lockNow()
     }
 
-    /** Forgets the PIN after the vault was reset or deleted, and returns to Not set up. */
+    /**
+     * Unlocks after the tab's fingerprint prompt succeeded, exactly as a right PIN does, and clears the wrong-PIN
+     * count and its wait. Only from Locked, and only when startedGeneration, read before the prompt opened, is
+     * still the generation: a success that arrives after a lock, a departure, a screen-off or a forget does not
+     * unlock. A PIN throttle wait does not stop it. On the main thread; true when it unlocked.
+     */
+    fun unlockByBiometric(context: Context, startedGeneration: Int): Boolean {
+        val app = context.applicationContext
+        synchronized(this) {
+            if (generation != startedGeneration || mutableState.value != LockState.Locked) return false
+            moveTo(app, LockState.Unlocked)
+        }
+        executor.execute { runCatching { store(app).clearThrottle() } }
+        return true
+    }
+
+    /** Whether fingerprint unlock of the tab is on. Reads prefs, so not on the main thread. */
+    fun biometricOn(context: Context): Boolean = store(context.applicationContext).biometric()
+
+    /** Turns fingerprint unlock of the tab on or off. On needs a stored PIN. done runs on main. */
+    fun setBiometric(context: Context, on: Boolean, done: (Boolean) -> Unit) {
+        val app = context.applicationContext
+        executor.execute {
+            val ok = try {
+                store(app).setBiometric(on)
+            } catch (_: Exception) {
+                false
+            }
+            main.post { done(ok) }
+        }
+    }
+
+    /**
+     * Forgets the PIN and the fingerprint unlock setting after the vault was reset or deleted, and returns to Not
+     * set up.
+     */
     fun forget(context: Context, done: (Boolean) -> Unit) {
         val app = context.applicationContext
         executor.execute {
@@ -459,7 +516,7 @@ internal object VaultLock {
 
     fun pickerOpen(now: Long): Boolean = session.pickerOpen(now)
 
-    /** The stored PIN's length, 6 or 8, or 0 with none. Reads prefs, so not on the main thread. */
+    /** The stored PIN's length, 6, or 0 with none. Reads prefs, so not on the main thread. */
     fun pinLength(context: Context): Int = store(context.applicationContext).length()
 
     /** PBKDF2-HMAC-SHA256 with a 256-bit output. The spec's copy of the PIN is cleared whatever happens. */
@@ -480,7 +537,7 @@ internal object VaultLock {
     }
 
     private fun measuredIterations(): Int {
-        val pin = CharArray(PIN_LENGTHS.first()) { '0' }
+        val pin = CharArray(LENGTH) { '0' }
         val salt = ByteArray(VaultLockStore.SALT_BYTES)
         val started = System.nanoTime()
         pbkdf2(pin, salt, SAMPLE_ITERATIONS.toInt()).fill(0)

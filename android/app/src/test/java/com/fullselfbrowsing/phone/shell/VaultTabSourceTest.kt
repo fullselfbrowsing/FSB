@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.shell
 import com.fullselfbrowsing.phone.vault.IndexEntry
 import com.fullselfbrowsing.phone.vault.IndexGroup
 import com.fullselfbrowsing.phone.vault.VaultKind
+import com.fullselfbrowsing.phone.vault.VaultLock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -11,8 +12,9 @@ import java.io.File
 
 /**
  * The Vault tab's wiring, read from the sources: the fourth tab and the Overview row that opens it, the capture
- * block and the surface count while it shows, the lock on leaving the app, VaultActivity's one remaining mode, and
- * the names a vault screen and the PIN lock may never use.
+ * block and the surface count while it shows, the lock on leaving the app, VaultActivity's one remaining mode, the
+ * 6-digit PIN (amendment 17), the optional fingerprint unlock (amendment 18), and the names a vault screen and the
+ * PIN lock may never use.
  */
 class VaultTabSourceTest {
     private val root = "android/app/src/main/java/com/fullselfbrowsing/phone"
@@ -98,7 +100,8 @@ class VaultTabSourceTest {
 
     @Test fun thePinLockNeverTouchesAKeyAndTheVaultNeverTouchesTheLock() {
         val lock = source("vault/VaultLock.kt")
-        for (name in listOf("Cipher", "KeyStore", "SecretKeySpec", "VaultKeyWrap", "operationCipher", "VaultStore")) {
+        for (name in listOf("Cipher", "KeyStore", "SecretKeySpec", "VaultKeyWrap", "operationCipher", "VaultStore",
+            "KeyGenParameterSpec", "VaultTabKey", "BiometricPrompt", "authenticateVault")) {
             assertFalse("VaultLock.kt names $name", lock.contains(name))
         }
         for (expression in listOf("MessageDigest.isEqual", "clearPassword()", "commit()", "Intent.ACTION_SCREEN_OFF",
@@ -203,6 +206,108 @@ class VaultTabSourceTest {
         // A package with no label is searched by its package.
         assertTrue(entryMatches(entry, emptyMap(), "example.mail"))
         assertFalse(entryMatches(entry, labels, "example.mail"))
+    }
+
+    @Test fun thePinIsSixDigitsWithNoLengthToChoose() {
+        val shell = File(repo(), "$root/shell")
+        val screens = shell.listFiles { file ->
+            file.name.endsWith(".kt") && (file.name.startsWith("Vault") || file.name == "PinBoxes.kt")
+        }!!.toList()
+        for (file in screens) {
+            val text = file.readText()
+            for (name in listOf("EIGHT_DIGITS", "CHOOSE_LENGTH", "SIX_DIGITS", "6 or 8", "LengthChoice", "LENGTHS", "8 digits")) {
+                assertFalse("${file.name} names $name", text.contains(name))
+            }
+        }
+        // Every row of boxes anywhere in the app is six: each call passes VaultLock.LENGTH.
+        val calls = shell.listFiles { file -> file.name.endsWith(".kt") }!!
+            .flatMap { file -> Regex("(?<!fun )PinBoxes\\(([^)]*)\\)").findAll(file.readText()).map { file.name to it.groupValues[1] }.toList() }
+        assertTrue("$calls", calls.isNotEmpty())
+        for ((name, arguments) in calls) assertTrue("$name: $arguments", arguments.contains("VaultLock.LENGTH"))
+        val tab = source("shell/VaultTab.kt")
+        val change = tab.substringAfter("private fun ChangePinPanel(").substringBefore("\n}\n")
+        assertTrue(change.contains("val length = VaultLock.LENGTH"))
+        assertTrue(source("vault/VaultLock.kt").contains("const val LENGTH = 6"))
+    }
+
+    @Test fun theLockedTabOffersTheFingerprintWithUsePinAndUnlocksOnlyInItsGeneration() {
+        val tab = source("shell/VaultTab.kt")
+        val locked = tab.substringAfter("private fun LockedState(").substringBefore("\n}\n")
+        assertTrue(locked.contains("if (status.biometric) FingerprintUnlock(say, reload)"))
+        // The PIN boxes are never disabled by the fingerprint: they follow only the PIN's own work and wait.
+        assertTrue(locked.contains("PinRow(VaultCopy.UNLOCK_LABEL, pin, !working && waiting == 0L, onFull = ::submit)"))
+        val unlock = tab.substringAfter("private fun FingerprintUnlock(").substringBefore("\n}\n")
+        for (expression in listOf(
+            "negative = VaultCopy.USE_PIN",
+            "val started = VaultLock.generation",
+            "VaultLock.unlockByBiometric(context, started)",
+            "Lifecycle.Event.ON_RESUME && VaultLock.generation != TabPrompt.settled",
+            "TabPrompt.settled = started",
+            "Secondary(VaultCopy.BIOMETRIC_UNLOCK)",
+            "say(VaultCopy.BIOMETRIC_CHANGED)",
+            "VaultLock.setBiometric(context, false)",
+            "VaultTabKey.deleteLater()",
+        )) assertTrue(expression, unlock.contains(expression))
+        // The generation is read before the prompt, and the proof comes before the unlock.
+        assertTrue(unlock.indexOf("val started = VaultLock.generation") in 0 until unlock.indexOf("tabKeyPrompt("))
+        assertTrue(unlock.indexOf("VaultTabKey.proved(step.cipher)") in 0 until unlock.indexOf("unlockByBiometric("))
+        // One prompt at a time, each after the gap the vault's operations keep, and only in its generation.
+        val prompt = tab.substringAfter("private suspend fun tabKeyPrompt(").substringBefore("\n}\n")
+        for (expression in listOf("withContext(VaultTabKey.thread)", "VaultTabKey.invalidated()", "awaitPromptGap(activity, since)",
+            "VaultLock.generation != started || VaultLock.state.value != expected", "TabPrompt.closedAt = SystemClock.uptimeMillis()")) {
+            assertTrue(expression, prompt.contains(expression))
+        }
+        assertTrue(prompt.indexOf("awaitPromptGap(") < prompt.indexOf("prompt(activity, title, detail, cipher, negative)"))
+        assertTrue(prompt.indexOf("VaultLock.generation != started") < prompt.indexOf("prompt(activity, title, detail, cipher, negative)"))
+        val gap = tab.substringAfter("private suspend fun awaitPromptGap(").substringBefore("\n}\n")
+        assertTrue(gap.contains("PromptGap.ready(activity.hasWindowFocus(), SystemClock.uptimeMillis() - since)"))
+        assertTrue(gap.contains("delay(PromptGap.POLL_MS)"))
+        // Lock Vault by hand settles its own generation, so the prompt does not open by itself right after it.
+        val unlocked = tab.substringAfter("private fun UnlockedState(").substringBefore("\n}\n")
+        assertTrue(unlocked.indexOf("VaultLock.lock()") in 0 until unlocked.indexOf("TabPrompt.settled = VaultLock.generation"))
+    }
+
+    @Test fun theSwitchTurnsOnOnlyAfterTheProofAndEveryResetDeletesTheTabKey() {
+        val tab = source("shell/VaultTab.kt")
+        val unlocked = tab.substringAfter("private fun UnlockedState(").substringBefore("\n}\n")
+        assertTrue(unlocked.contains("if (status.pinLength > 0) FingerprintSwitch(status, say, reload)"))
+        val switch = tab.substringAfter("private fun FingerprintSwitch(").substringBefore("\n}\n")
+        val on = switch.substringAfter("fun turnOn() {").substringBefore("\n    fun turnOff()")
+        assertTrue(on.contains("fresh = true"))
+        assertTrue(on.contains("title = VaultCopy.BIOMETRIC_ENABLE_TITLE"))
+        assertTrue(on.indexOf("VaultTabKey.proved(") in 0 until on.indexOf("VaultLock.setBiometric(context, true)"))
+        assertTrue(on.contains("VaultLock.generation == started && VaultLock.state.value == LockState.Unlocked"))
+        // A cancel, a failure or the tab locking deletes the new key.
+        assertTrue(Regex("VaultTabKey\\.deleteLater\\(\\)").findAll(on).count() >= 3)
+        val off = switch.substringAfter("fun turnOff() {").substringBefore("\n    Panel {")
+        assertTrue(off.indexOf("VaultLock.setBiometric(context, false)") in 0 until off.indexOf("VaultTabKey.deleteLater()"))
+        assertTrue(switch.contains("SwitchRow(VaultCopy.BIOMETRIC_SWITCH, on, !working && (on || status.biometricAvailable))"))
+        assertTrue(switch.contains("VaultCopy.BIOMETRIC_UNAVAILABLE"))
+        // Change PIN always asks for the PIN, whatever the switch.
+        val change = tab.substringAfter("private fun ChangePinPanel(").substringBefore("\n}\n")
+        for (name in listOf("FingerprintUnlock", "unlockByBiometric", "tabKeyPrompt", "VaultTabKey")) assertFalse(name, change.contains(name))
+        assertTrue(change.contains("VaultLock.change(context, old, fresh)"))
+        // Forgot PIN and Delete vault forget the PIN and the setting, then delete the key. Start a new vault keeps the
+        // PIN, and turns the setting off and deletes the key.
+        val wipe = tab.substringAfter("private fun wipeVault(").substringBefore("\n}\n")
+        assertTrue(wipe.indexOf("VaultLock.forget(context)") in 0 until wipe.indexOf("VaultTabKey.deleteLater()"))
+        val recovery = tab.substringAfter("private fun RecoveryPanel(").substringBefore("\n}\n")
+        assertTrue(recovery.contains("VaultLock.setBiometric(context, false)"))
+        assertTrue(recovery.contains("VaultTabKey.deleteLater()"))
+        assertTrue(recovery.indexOf("VaultStore.startNewVault(") < recovery.indexOf("VaultTabKey.deleteLater()"))
+        // The status reads the setting and whether a strong biometric is enrolled, off the main thread.
+        val load = tab.substringAfter("internal fun loadVaultStatus(").substringBefore("\n}\n")
+        assertTrue(load.contains("biometric = VaultLock.biometricOn(context)"))
+        assertTrue(load.contains("biometricAvailable = VaultTabKey.available(context)"))
+    }
+
+    @Test fun theFingerprintCopyIsTheOwners() {
+        assertEquals("Unlock with fingerprint or face", VaultCopy.BIOMETRIC_SWITCH)
+        assertEquals("Set up a fingerprint in Android settings to use this.", VaultCopy.BIOMETRIC_UNAVAILABLE)
+        assertEquals("Unlock with fingerprint", VaultCopy.BIOMETRIC_UNLOCK)
+        assertEquals("Use PIN", VaultCopy.USE_PIN)
+        assertEquals("Your fingerprints changed. Enter your PIN, then turn on fingerprint unlock again.", VaultCopy.BIOMETRIC_CHANGED)
+        assertEquals("Enter all 6 digits", VaultCopy.allDigits(VaultLock.LENGTH))
     }
 
     private fun source(name: String): String = File(repo(), "$root/$name").readText()
