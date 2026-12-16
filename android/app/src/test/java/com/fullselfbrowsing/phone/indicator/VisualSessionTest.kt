@@ -75,11 +75,53 @@ class VisualSessionTest {
     }
 
     @Test
-    fun laterCallsKeepTheFirstClientAndReplaceTheStatus() {
+    fun laterCallsKeepTheFirstClientAndReplaceTheStatusOnTheWriteCadence() {
         act("Opening WhatsApp")
+        // 400 ms after the first write: the new line waits out the 1.2 s dwell (`_scheduleTextWrite`).
         session.tick(call("Typing the reply", client = "Codex"))
         assertEquals("CLAUDE", session.view().title)
+        assertEquals("Opening WhatsApp", session.view().status)
+        assertEquals("Opening WhatsApp", at(10_000L + VisualSession.MIN_DISPLAY_MS - 1).status)
+        assertEquals("Typing the reply", at(10_000L + VisualSession.MIN_DISPLAY_MS).status)
+    }
+
+    @Test
+    fun theFirstWriteIsImmediateAndABurstIsCoalescedToTheLatestLine() {
+        session.tick(call("Opening WhatsApp"))
+        assertEquals("Opening WhatsApp", session.view().status)
+        clock += 100
+        session.tick(call("Finding Rory"))
+        clock += 100
+        session.tick(call("Opening the chat"))
+        // One write is held for the dwell; it takes whatever line is wanted when it comes due.
+        assertEquals("Opening WhatsApp", at(11_000L).status)
+        assertEquals(10_000L + VisualSession.MIN_DISPLAY_MS, session.view().wakeAt)
+        assertEquals("Opening WhatsApp", at(10_000L + VisualSession.MIN_DISPLAY_MS - 1).status)
+        assertEquals("Opening the chat", at(10_000L + VisualSession.MIN_DISPLAY_MS).status)
+    }
+
+    @Test
+    fun aWriteAfterTheDwellIsImmediateAndAResultNeverWaits() {
+        session.tick(call("Opening WhatsApp"))
+        clock += VisualSession.MIN_DISPLAY_MS
+        session.tick(call("Typing the reply"))
         assertEquals("Typing the reply", session.view().status)
+        clock += 100
+        session.tick(call("Tapping Send"))
+        assertEquals("Typing the reply", session.view().status)
+        session.finish(Result.DONE)
+        assertEquals(VisualSession.DONE_TEXT, session.view().status)
+        assertEquals(Tone.DONE, session.view().tone)
+    }
+
+    @Test
+    fun theFoldCountsFromTheHeldWriteNotTheCall() {
+        session.tick(call("Opening WhatsApp"))
+        clock += 400
+        session.tick(call("Typing the reply"))
+        val written = 10_000L + VisualSession.MIN_DISPLAY_MS
+        assertFalse(at(written + VisualSession.FOLD_AFTER_MS - 1).folded)
+        assertTrue(at(written + VisualSession.FOLD_AFTER_MS).folded)
     }
 
     @Test
@@ -94,13 +136,50 @@ class VisualSessionTest {
     }
 
     @Test
-    fun aNewStatusOpensTheFoldedPillAgainAndTheSameOneDoesNot() {
+    fun everyWriteOpensTheFoldedPillTheSameLineIncluded() {
         act("Reading the chat")
         assertTrue(at(clock + VisualSession.FOLD_AFTER_MS).folded)
+        // `_flushPendingText` opens the pill and arms the fold again on every write.
         session.tick(call("Reading the chat"))
-        assertTrue(session.view().folded)
+        assertFalse(session.view().folded)
+        assertTrue(at(clock + VisualSession.FOLD_AFTER_MS).folded)
         session.tick(call("Typing the reply"))
         assertFalse(session.view().folded)
+        assertEquals("Typing the reply", session.view().status)
+    }
+
+    @Test
+    fun aFrameKeepsThePillMovingForAMinuteFromItsStart() {
+        session.tick(call("Reading the chat"))
+        session.noteActivity(IconActivity.Form.ORBIT)
+        assertEquals(VisualSession.Motion(IconActivity.Form.ORBIT, 10_000L), session.view().motion)
+        // The same form keeps its start, so the bead does not jump back.
+        clock += 5_000
+        session.noteActivity(IconActivity.Form.ORBIT)
+        assertEquals(10_000L, session.view().motion?.startedAt)
+        // Another form starts over.
+        clock += 1_000
+        session.noteActivity(IconActivity.Form.SWEEP)
+        assertEquals(VisualSession.Motion(IconActivity.Form.SWEEP, 16_000L), session.view().motion)
+        val until = 16_000L + VisualSession.ACTIVITY_TTL_MS
+        clock = until - 1
+        session.tick(call("Still reading"))
+        assertTrue(session.view().wakeAt <= until)
+        assertEquals(IconActivity.Form.SWEEP, at(until - 1).motion?.form)
+        assertNull(at(until).motion)
+    }
+
+    @Test
+    fun thePillHoldsStillWithNoSessionAResultOrWhileWaiting() {
+        session.noteActivity(IconActivity.Form.SWEEP)
+        assertNull(session.view().motion)
+        session.tick(call("Opening WhatsApp"))
+        assertEquals(IconActivity.Form.SWEEP, session.view().motion?.form)
+        session.setReconnecting(true)
+        assertNull(session.view().motion)
+        session.setReconnecting(false)
+        session.finish(Result.DONE)
+        assertNull(session.view().motion)
     }
 
     @Test

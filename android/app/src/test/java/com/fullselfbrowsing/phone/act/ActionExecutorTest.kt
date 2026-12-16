@@ -55,6 +55,24 @@ class ActionExecutorTest {
     }
 
     @Test
+    fun theHighlightLooksUpOnlyARefAndItsFailureNeverFailsTheAction() {
+        val asked = mutableListOf<String>()
+        val harness = harness(targetLookup = { ref ->
+            asked.add(ref)
+            error("the node went away")
+        })
+        seed(harness.refs)
+        val clicked = harness.executor.execute(frame("click", """{"ref":"e5"}"""))
+        assertTrue(clicked.success)
+        assertEquals(1, harness.sink.total())
+        assertEquals(listOf("e5"), asked)
+        // The extension highlights only a call that names its element.
+        harness.executor.execute(frame("pressEnter", "{}"))
+        harness.executor.execute(frame("scroll", """{"direction":"down"}"""))
+        assertEquals(listOf("e5"), asked)
+    }
+
+    @Test
     fun missingRefAndOpenGateDoNotGesture() {
         val harness = harness()
         val miss = harness.executor.execute(frame("click", """{"ref":"e5"}"""))
@@ -136,7 +154,7 @@ class ActionExecutorTest {
         }
     }
 
-    private fun harness(sdk: Int = 33): Harness {
+    private fun harness(sdk: Int = 33, targetLookup: (String) -> OverlayBadge.Target? = { null }): Harness {
         val sink = RecordingSink()
         val refs = RefTable()
         val badge = OverlayBadge()
@@ -149,6 +167,7 @@ class ActionExecutorTest {
             badge = badge,
             sdk = sdk,
             tree = { holder.tree },
+            targetLookup = targetLookup,
         )
         return holder
     }

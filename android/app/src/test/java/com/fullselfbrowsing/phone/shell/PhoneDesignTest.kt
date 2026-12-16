@@ -23,8 +23,9 @@ class PhoneDesignTest {
         assertFalse(latch.paused)
     }
 
-    @Test fun appearanceStartsWithTheSystemThemeAndTopPill() {
-        assertEquals(PhoneAppearance("System", false, true, true, true), PhoneAppearance())
+    @Test fun appearanceStartsWithTheSystemThemeAndTopRightPill() {
+        // Top right is the extension's default slot (utils/pill-position.js).
+        assertEquals(PhoneAppearance("System", "top-right", true, true, true), PhoneAppearance())
     }
 
     @Test fun playIconIsAnOpaqueSquareSrgbPng() {

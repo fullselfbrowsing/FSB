@@ -44,13 +44,63 @@ class IndicatorTest {
     }
 
     @Test
-    fun pillEntersWithAnEasedFadeAndNoBounceOrScale() {
-        // Design rules: motion 150 / 250 / 400 ms, eased. No bounce, spring, or scale-in.
-        val badge = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/OverlayBadge.kt").readText()
-        for (banned in listOf("Overshoot", "Bounce", "Anticipate", "SpringAnimation", "scaleX", "scaleY")) {
-            assertFalse(banned, badge.contains(banned))
+    fun overlayMotionCopiesTheExtensionsTimings() {
+        // The overlay copies the extension's motion 1:1, its pop, overshoot and scale-in included
+        // (owner, 2026-12-16). The no-bounce rule covers the app's own screens.
+        val pill = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/PillView.kt").readText()
+        for (pinned in listOf(
+            "SPAWN_BEATS = longArrayOf(240L, 560L)", "EXIT_BEATS = longArrayOf(300L, 760L, 1080L)",
+            "POP_MS = 400L", "TEXT_IN_MS = 420L", "TEXT_OUT_MS = 300L", "GROW_MS = 520L", "SHRINK_MS = 420L",
+            "SHRINK_DELAY_MS = 80L", "SETTLE_MS = 200L",
+        )) assertTrue(pinned, pill.contains(pinned))
+        assertEquals(400L, VisualSession.TEXT_DEBOUNCE_MS)
+        assertEquals(1_200L, VisualSession.MIN_DISPLAY_MS)
+        assertEquals(2_600L, VisualSession.FOLD_AFTER_MS)
+        assertEquals(3_000L, VisualSession.FINAL_HOLD_MS)
+        assertEquals(60_000L, VisualSession.DEATH_MS)
+        assertEquals(60_000L, VisualSession.ACTIVITY_TTL_MS)
+        assertEquals(600L, FeedbackPainter.GLOW_IN_MS)
+        assertEquals(500L, FeedbackPainter.GLOW_OUT_MS)
+        assertEquals(500L, FeedbackPainter.GLOW_EASE_MS)
+        assertEquals(250L, FeedbackPainter.BOX_FADE_MS)
+        assertEquals(1_500L, GlowMath.PULSE_MS)
+        assertEquals(300L, GlowMath.APPEAR_MS)
+        assertEquals(6_000L, FeedbackPainter.THINKING_STATE.lapMs)
+        assertEquals(4_000L, FeedbackPainter.ACTING_STATE.lapMs)
+        assertEquals(1_200L, IconActivity.Form.SWEEP.periodMs)
+        assertEquals(4_000L, IconActivity.Form.ORBIT.periodMs)
+        assertEquals(6f, PillGeometry.DRAG_THRESHOLD, 0f)
+        assertEquals(.8f, PillGeometry.MAX_SHARE, 0f)
+        // The overlay's accent stays the overlay's: no product orange inside it.
+        for (file in listOf("PillView.kt", "FeedbackPainter.kt", "CssMotion.kt", "GlowMath.kt", "PillGeometry.kt")) {
+            assertFalse(file, repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/$file").readText().contains("ff6b35"))
         }
-        assertTrue(badge.contains("ENTER_MS = 250L"))
+    }
+
+    @Test
+    fun theDragTargetStandsAsideForTheAgentsInput() {
+        val dir = "android/app/src/main/java/com/fullselfbrowsing/phone"
+        val sink = repoFile("$dir/act/PlatformGestureSink.kt").readText()
+        val dispatch = sink.substringAfter("fun dispatch(gesture: GestureDescription").substringBefore("\n    fun continued(")
+        // The overlay is told before the gesture is sent, and released on every way it can end.
+        assertTrue(dispatch.indexOf("hold(gesture, durationMs)") in 0 until dispatch.indexOf("service.dispatchGesture("))
+        assertEquals(3, Regex("release\\.run\\(\\)").findAll(dispatch).count())
+        assertTrue(sink.substringAfter("override fun cancelInFlight()").substringBefore("\n    }").contains("held.toList().forEach { it.run() }"))
+        val service = repoFile("$dir/PhoneAccessibilityService.kt").readText()
+        assertTrue(service.contains("platformSink.inputStart = { bounds -> badge.beginInput(bounds) }"))
+        assertTrue(service.contains("platformSink.inputDone = { badge.endInput() }"))
+        // The agent never hit-tests or acts on the overlay's own windows.
+        val tree = repoFile("$dir/project/LiveTree.kt").readText()
+        assertTrue(tree.substringAfter("private fun withRoots(").contains("WindowFilter.OWN_PACKAGE"))
+        // With no windows, input bookkeeping is a no-op on the JVM.
+        val badge = OverlayBadge()
+        badge.beginInput(null)
+        badge.endInput()
+        badge.endInput()
+        badge.setActing()
+        assertEquals("ff6600", badge.currentHex())
+        badge.clearActing()
+        assertEquals(FsbTokens.overlayAccent, badge.currentHex())
     }
 
     @Test
@@ -61,9 +111,11 @@ class IndicatorTest {
         assertFalse(badge.contains("HandsetState.bound"))
         assertFalse(badge.contains("Ready for the next action"))
         assertTrue(badge.contains("VisualSession"))
-        // No Stop on the pill, as on the extension's MCP pill, and taps pass through it.
+        // No Stop on the pill, as on the extension's MCP pill. The glow and the pill take no touches;
+        // only the small drag window over the pill does, and it never holds touches outside itself.
         assertFalse(badge.contains("KillSwitch.ACTION"))
         assertFalse(badge.contains("FLAG_NOT_TOUCH_MODAL"))
+        assertEquals(2, Regex("overlay\\(-1, -1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE\\)").findAll(badge).count())
         // The glow's frame loop stops with the glow: onDraw returns before posting a frame when nothing is drawn.
         val draw = badge.substringAfter("private class FeedbackView").substringAfter("override fun onDraw(canvas: Canvas) {")
         assertTrue(draw.trimStart().startsWith("val current = drawn ?: return"))
