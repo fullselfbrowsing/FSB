@@ -460,13 +460,11 @@ private fun wipeVault(context: Context, success: String, done: (String) -> Unit)
 /**
  * The tab's own fingerprint prompts, for the whole process. settled is the lock generation that needs no prompt
  * opening by itself any more: one already opened for it, or the owner pressed Lock Vault. Every lock moves the
- * generation, so the next lock opens one again. closedAt is when the last of these prompts closed, in uptime, for
- * PromptGap.
+ * generation, so the next lock opens one again. When the last prompt closed, these or the operations', is
+ * VaultScreenOps.promptClosedAt, which PromptGap reads.
  */
 private object TabPrompt {
     @Volatile var settled = -1
-
-    @Volatile var closedAt = 0L
 }
 
 /** What one prompt over the tab key came to. Authorized holds the cipher the prompt released, for the proof. */
@@ -550,7 +548,7 @@ private fun FingerprintUnlock(say: (String) -> Unit, reload: () -> Unit) {
     if (!changed) {
         Secondary(VaultCopy.BIOMETRIC_UNLOCK) {
             say("")
-            open(TabPrompt.closedAt)
+            open(VaultScreenOps.promptClosedAt)
         }
     }
 }
@@ -587,7 +585,7 @@ private suspend fun tabKeyPrompt(
     val authenticated = try {
         prompt(activity, title, detail, cipher, negative)
     } finally {
-        TabPrompt.closedAt = SystemClock.uptimeMillis()
+        VaultScreenOps.promptClosedAt = SystemClock.uptimeMillis()
     }
     return if (authenticated == null) KeyPrompt.Cancelled else KeyPrompt.Authorized(authenticated)
 }
@@ -684,7 +682,7 @@ private fun UnlockedState(
         }
     }
     if (changing) ChangePinPanel(say, close = { changing = false }, reload = reload)
-    if (status.pinLength > 0) FingerprintSwitch(status, say, reload)
+    if (status.pinLength > 0) FingerprintSwitch(status, ops, say, reload)
     if (status.recovery != VaultRecovery.Step.OfferNewVault) {
         TextButton({ say(""); confirmDelete = true }, enabled = !deleting && !ops.busy) {
             Text(VaultCopy.DELETE_VAULT, color = dangerHue())
@@ -796,7 +794,7 @@ private fun ChangePinPanel(say: (String) -> Unit, close: () -> Unit, reload: () 
  * only be turned off. The PIN stays the fallback, and Change PIN and Export still ask for it.
  */
 @Composable
-private fun FingerprintSwitch(status: VaultStatus, say: (String) -> Unit, reload: () -> Unit) {
+private fun FingerprintSwitch(status: VaultStatus, ops: VaultScreenOps, say: (String) -> Unit, reload: () -> Unit) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -804,18 +802,22 @@ private fun FingerprintSwitch(status: VaultStatus, say: (String) -> Unit, reload
     var working by remember { mutableStateOf(false) }
 
     fun turnOn() {
+        // The switch's prompt holds the operations' busy, so no Show, Save or move prompt starts beside it.
+        if (!ops.claim()) return
         working = true
         say("")
         val started = VaultLock.generation
         scope.launch {
             val proved = try {
-                val step = tabKeyPrompt(activity, started, LockState.Unlocked, TabPrompt.closedAt, fresh = true,
+                val step = tabKeyPrompt(activity, started, LockState.Unlocked, VaultScreenOps.promptClosedAt, fresh = true,
                     title = VaultCopy.BIOMETRIC_ENABLE_TITLE, detail = VaultCopy.BIOMETRIC_ENABLE_DETAIL, negative = VaultCopy.CANCEL)
                 // The proof is a Keystore call, so it runs on the key's own thread, never on main.
                 step is KeyPrompt.Authorized && withContext(VaultTabKey.thread) { VaultTabKey.proved(step.cipher) }
             } catch (stop: CancellationException) {
                 VaultTabKey.deleteLater()
                 throw stop
+            } finally {
+                ops.release()
             }
             if (proved && VaultLock.generation == started && VaultLock.state.value == LockState.Unlocked) {
                 VaultLock.setBiometric(context, true) { ok ->
@@ -854,7 +856,9 @@ private fun FingerprintSwitch(status: VaultStatus, say: (String) -> Unit, reload
     }
 
     Panel {
-        SwitchRow(VaultCopy.BIOMETRIC_SWITCH, on, !working && (on || status.biometricAvailable)) { if (it) turnOn() else turnOff() }
+        SwitchRow(VaultCopy.BIOMETRIC_SWITCH, on, !working && !ops.busy && (on || status.biometricAvailable)) {
+            if (it) turnOn() else turnOff()
+        }
         Text(if (status.biometricAvailable) VaultCopy.BIOMETRIC_HELP else VaultCopy.BIOMETRIC_UNAVAILABLE,
             fontSize = 13.sp, color = colors.onSurfaceVariant)
     }

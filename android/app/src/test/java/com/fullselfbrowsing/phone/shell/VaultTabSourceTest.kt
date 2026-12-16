@@ -258,7 +258,7 @@ class VaultTabSourceTest {
         // One prompt at a time, each after the gap the vault's operations keep, and only in its generation.
         val prompt = tab.substringAfter("private suspend fun tabKeyPrompt(").substringBefore("\n}\n")
         for (expression in listOf("withContext(VaultTabKey.thread)", "VaultTabKey.invalidated()", "awaitPromptGap(activity, since)",
-            "VaultLock.generation != started || VaultLock.state.value != expected", "TabPrompt.closedAt = SystemClock.uptimeMillis()")) {
+            "VaultLock.generation != started || VaultLock.state.value != expected", "VaultScreenOps.promptClosedAt = SystemClock.uptimeMillis()")) {
             assertTrue(expression, prompt.contains(expression))
         }
         assertTrue(prompt.indexOf("awaitPromptGap(") < prompt.indexOf("prompt(activity, title, detail, cipher, negative)"))
@@ -274,10 +274,17 @@ class VaultTabSourceTest {
     @Test fun theSwitchTurnsOnOnlyAfterTheProofAndEveryResetDeletesTheTabKey() {
         val tab = source("shell/VaultTab.kt")
         val unlocked = tab.substringAfter("private fun UnlockedState(").substringBefore("\n}\n")
-        assertTrue(unlocked.contains("if (status.pinLength > 0) FingerprintSwitch(status, say, reload)"))
+        assertTrue(unlocked.contains("if (status.pinLength > 0) FingerprintSwitch(status, ops, say, reload)"))
         val switch = tab.substringAfter("private fun FingerprintSwitch(").substringBefore("\n}\n")
         val on = switch.substringAfter("fun turnOn() {").substringBefore("\n    fun turnOff()")
         assertTrue(on.contains("fresh = true"))
+        // The switch's prompt holds the operations' busy for its whole run, and waits on the one prompt clock.
+        assertTrue(on.trimStart().startsWith("// The switch's prompt holds the operations' busy"))
+        assertTrue(on.indexOf("if (!ops.claim()) return") in 0 until on.indexOf("tabKeyPrompt("))
+        assertTrue(on.contains("tabKeyPrompt(activity, started, LockState.Unlocked, VaultScreenOps.promptClosedAt, fresh = true"))
+        assertTrue(on.indexOf("} finally {\n                ops.release()") > on.indexOf("VaultTabKey.proved("))
+        assertTrue(switch.contains("SwitchRow(VaultCopy.BIOMETRIC_SWITCH, on, !working && !ops.busy && (on || status.biometricAvailable))"))
+        assertFalse(tab.contains("TabPrompt.closedAt"))
         assertTrue(on.contains("title = VaultCopy.BIOMETRIC_ENABLE_TITLE"))
         assertTrue(on.indexOf("VaultTabKey.proved(") in 0 until on.indexOf("VaultLock.setBiometric(context, true)"))
         assertTrue(on.contains("withContext(VaultTabKey.thread) { VaultTabKey.proved(step.cipher) }"))
@@ -289,7 +296,6 @@ class VaultTabSourceTest {
         assertTrue(Regex("VaultTabKey\\.deleteLater\\(\\)").findAll(on).count() >= 3)
         val off = switch.substringAfter("fun turnOff() {").substringBefore("\n    Panel {")
         assertTrue(off.indexOf("VaultLock.setBiometric(context, false)") in 0 until off.indexOf("VaultTabKey.deleteLater()"))
-        assertTrue(switch.contains("SwitchRow(VaultCopy.BIOMETRIC_SWITCH, on, !working && (on || status.biometricAvailable))"))
         assertTrue(switch.contains("VaultCopy.BIOMETRIC_UNAVAILABLE"))
         // Change PIN always asks for the PIN, whatever the switch.
         val change = tab.substringAfter("private fun ChangePinPanel(").substringBefore("\n}\n")

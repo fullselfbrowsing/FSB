@@ -75,7 +75,8 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
             } catch (error: Exception) {
                 Result.failure(error)
             }
-            onMain { prompted(prompt, detail, verb, prepared, op, finish) }
+            // Any prompt of the tab's that closed just now, this one's own or the fingerprint switch's, gets its gap.
+            onMain { whenGapAllows(promptClosedAt) { prompted(prompt, detail, verb, prepared, op, finish) } }
         }
     }
 
@@ -102,6 +103,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         val signal = CancellationSignal().also { cancel = it }
         try {
             authenticateVault(activity, prompt, detail, step.cipher, signal) { authenticated ->
+                promptClosedAt = SystemClock.uptimeMillis()
                 if (cancel === signal) cancel = null
                 if (authenticated == null) return@authenticateVault finish(null, "Not unlocked, so nothing was $verb.")
                 // A success already queued when the tab locked: nothing is read or written after the lock.
@@ -173,7 +175,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
                     if (error is KeyPermanentlyInvalidatedException) runCatching { VaultStore.markLegacyLost(activity) }
                     Result.failure(error)
                 }
-                onMain { promptFor(vault, index, entry, cipher) }
+                onMain { whenGapAllows(promptClosedAt) { promptFor(vault, index, entry, cipher) } }
             }
         }
 
@@ -194,6 +196,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
             try {
                 authenticateVault(activity, "Move saved entry ${index + 1} of ${entries.size}", "${entry.app}  ${entry.masked}",
                     cipher, signal) { authenticated ->
+                    promptClosedAt = SystemClock.uptimeMillis()
                     if (cancel === signal) cancel = null
                     if (authenticated == null) {
                         records.clear()
@@ -256,14 +259,36 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
      */
     fun afterPromptCloses(next: () -> Unit) {
         val succeeded = SystemClock.uptimeMillis()
+        main.postDelayed({ whenGapAllows(succeeded) { next() } }, PromptGap.POLL_MS)
+    }
+
+    /**
+     * Runs next now, or once PromptGap allows a prompt after one that closed at [closedAt] (uptime ms), polled on the
+     * main thread. Closed operations, or a screen that is finishing or gone, run next at once, and next stops there.
+     */
+    private fun whenGapAllows(closedAt: Long, next: () -> Unit) {
         val check = object : Runnable {
             override fun run() {
-                val since = SystemClock.uptimeMillis() - succeeded
+                val since = SystemClock.uptimeMillis() - closedAt
                 if (closed || activity.isFinishing || activity.isDestroyed || PromptGap.ready(activity.hasWindowFocus(), since)) next()
                 else main.postDelayed(this, PromptGap.POLL_MS)
             }
         }
-        main.postDelayed(check, PromptGap.POLL_MS)
+        check.run()
+    }
+
+    /**
+     * Holds busy for a prompt the tab opens itself, the fingerprint switch's, so no operation prompt starts beside
+     * it. False while closed or while another prompt or operation is in flight. release() gives it back.
+     */
+    fun claim(): Boolean {
+        if (closed || busy) return false
+        busy = true
+        return true
+    }
+
+    fun release() {
+        busy = false
     }
 
     /** Keystore, prefs and package-manager work, on the one fsb-vault-screen thread, in the order asked. */
@@ -293,6 +318,12 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
     }
 
     companion object {
+        /**
+         * When the last of the tab's biometric prompts closed, in uptime ms: the operations', the move's, and the
+         * tab key's (VaultTab's tabKeyPrompt). The next prompt of any of them waits for PromptGap after it.
+         */
+        @Volatile var promptClosedAt = 0L
+
         private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "fsb-vault-screen").apply { isDaemon = true } }
 
         fun entriesWord(count: Int): String = if (count == 1) "entry" else "entries"

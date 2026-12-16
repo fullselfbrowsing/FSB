@@ -477,7 +477,8 @@ class VaultSafetyTest {
         assertFalse(move.contains("main.post { next("))
         assertFalse(move.contains("onMain { next(index + 1)"))
         assertTrue(move.contains("afterPromptCloses { next(index + 1) }"))
-        val wait = screen.substringAfter("fun afterPromptCloses(").substringBefore("\n    }\n")
+        assertTrue(screen.substringAfter("fun afterPromptCloses(").substringBefore("\n    }\n").contains("whenGapAllows(succeeded) { next() }"))
+        val wait = screen.substringAfter("private fun whenGapAllows(").substringBefore("\n    }\n")
         assertTrue(wait.contains("PromptGap.ready(activity.hasWindowFocus(), since)"))
         // A tab that locked, or a closing screen, stops the move rather than waiting on it.
         assertTrue(wait.contains("closed || activity.isFinishing || activity.isDestroyed"))
@@ -497,6 +498,13 @@ class VaultSafetyTest {
         for (call in listOf("decryptOperation(entry)", "vault.use(entry, authenticated)", "associateWith(::appLabel)")) {
             assertTrue(call, move.substringBefore(call).substringAfterLast("onMain {").contains("offMain {"))
         }
+        // One clock for every prompt the tab opens: each operation's and each move prompt waits for the gap after the
+        // last one closed, whoever opened it, and each callback, like the tab key's, records when its prompt closed.
+        assertTrue(operate.contains("onMain { whenGapAllows(promptClosedAt) { prompted("))
+        assertTrue(move.contains("onMain { whenGapAllows(promptClosedAt) { promptFor("))
+        val callbacks = Regex("\\{ authenticated ->\\s+promptClosedAt = SystemClock.uptimeMillis\\(\\)").findAll(screen).count()
+        assertEquals(2, callbacks)
+        assertEquals(2, screen.split("{ authenticated ->").size - 1)
         // A second operation while one is in flight is refused before it touches busy or the cancel signal.
         assertTrue(operate.indexOf("if (busy) return done(") in 0 until operate.indexOf("busy = true"))
         val moveStart = screen.substringAfter("fun moveLegacy(").substringBefore("\n    }\n")
