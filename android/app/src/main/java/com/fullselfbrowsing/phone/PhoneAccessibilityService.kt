@@ -252,6 +252,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.autoReconnect = { PhoneSettings.read(this).reconnect }
             client.onReconnectSkipped = {
                 HandsetState.waiting.value = HandsetState.bound.value
+                // Nothing retries, so the pill must not go on saying "Reconnecting to terminal" while the header and
+                // the notification say Disconnected (answer 8, review A-WR-01). Its session ends; the agent's next
+                // call after a Reconnect starts a new one.
+                if (HandsetState.waiting.value) badge.endSession()
                 badge.refresh()
                 refreshNotification()
             }

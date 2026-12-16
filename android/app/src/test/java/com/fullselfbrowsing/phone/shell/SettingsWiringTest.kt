@@ -64,6 +64,11 @@ class SettingsWiringTest {
         val skipped = service.substringAfter("client.onReconnectSkipped = {").substringBefore("\n            }\n")
         assertTrue(skipped.contains("HandsetState.waiting.value = HandsetState.bound.value"))
         assertTrue(skipped.contains("refreshNotification()"))
+        // Review A-WR-01: with nothing retrying, the pill's session ends before it is drawn again, so it never says
+        // "Reconnecting to terminal" while the header says Disconnected.
+        val ended = skipped.indexOf("if (HandsetState.waiting.value) badge.endSession()")
+        assertTrue(ended > skipped.indexOf("HandsetState.waiting.value = HandsetState.bound.value"))
+        assertTrue(ended in 0 until skipped.indexOf("badge.refresh()"))
     }
 
     @Test
