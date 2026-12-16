@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 872 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 294 replacements across 65 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 875 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 291 replacements across 64 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 872 |
-| Candidate needs response and vendor contract review | 10 |
-| Existing read needs a different recipe binding | 238 |
+| Recipe active with fixture parity | 875 |
+| Candidate needs response and vendor contract review | 9 |
+| Existing read needs a different recipe binding | 236 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -44,7 +44,7 @@ Five Reddit reads migrated in the same batch. The profile and flair recipes pres
 
 The audit records a source disposition for each of the 46 unavailable reads. Eleven ClickUp reads lack supported session authentication and five previously used endpoints are retired. The remaining 30 need a confirmed transport or response parser. Each still counts toward the 100% target.
 
-Terraform plan downloads need a verified redirect path, and the documented state-version listing uses workspace and organization names. [Terraform plans](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/plans#retrieve-the-json-execution-plan) · [Terraform state versions](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/state-versions#list-state-versions-for-a-workspace)
+Terraform plan downloads still need a verified redirect path and a reviewed projection of plan contents. [Terraform plans](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/plans#retrieve-the-json-execution-plan)
 
 ## Selected app batch
 
@@ -145,6 +145,12 @@ Netlify's environment variable lookup and list bind the team and optional site b
 Coinbase price comparison uses the same UUID and currency scalars as the existing single-asset price read. A fixed named query selects up to ten requested assets in one request. The decoder checks the returned UUIDs, prices, and quote currency in input order. Fixtures cover one, two, and ten assets, missing prices, mismatched assets and currency, and legacy rollback. Coinbase and Netlify now have recipe coverage for every read in the pinned baseline. [Pinned Coinbase price query](https://github.com/opentabs-dev/opentabs/blob/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/coinbase/src/tools/get-asset-price.ts) · [GraphQL field selection](https://spec.graphql.org/September2025/#sec--include)
 
 The 872-contract build passed extension validation, archive integrity, and 141 focused Node 20.20.2 checks.
+
+Terraform resolves the requested workspace ID to its workspace and organization names before listing state versions. Both tiers verify the workspace relationship on every version and check the requested page. The page returns serials, status, timestamps, version identifiers, and numeric pagination metadata. Fixtures exercise two pages and rejection of mismatched scope, permission failures, and transfer redirects. [Workspace lookup](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/workspaces#show-workspace) · [State version list](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/state-versions#list-state-versions-for-a-workspace)
+
+Stack Overflow's advanced search and similar-question search now call the two public Stack Exchange endpoints from the selected Stack Overflow tab with credentials omitted. The recipes and fallbacks enforce all requested tags while keeping the API's page boundaries and quota. Both tiers honor backoff independently for each method. Fixtures cover two pages, empty results, response scope and size, redirects, and deferred calls after throttling. Stack Overflow now has recipe coverage for every read in the pinned baseline. [Advanced search](https://api.stackexchange.com/docs/advanced-search) · [Similar questions](https://api.stackexchange.com/docs/similar) · [Rate limits](https://api.stackexchange.com/docs/throttle)
+
+The 875-contract build passed deterministic recipe compilation, extension validation, archive integrity, and 143 focused Node 20.20.2 checks.
 
 ## Final browser verification
 

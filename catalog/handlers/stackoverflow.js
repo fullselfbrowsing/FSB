@@ -4,10 +4,8 @@
   /**
    * Stack Overflow public same-origin HTML READ head.
    *
-   * Ports only public question, answer, search/list, and tag reads that can be
-   * fetched from first-party stackoverflow.com HTML pages. The vendored Stack
-   * Exchange API helper uses a separate host; this head intentionally does not
-   * replay that API or authenticated user/profile endpoints.
+   * Question documents, feeds, and tags use first-party HTML. Advanced search
+   * and similar questions dispatch to two reviewed anonymous page reads.
    */
 
   var STACKOVERFLOW_ORIGIN = 'https://stackoverflow.com';
@@ -47,7 +45,7 @@
     accepted: { description: 'Filter by whether the question has an accepted answer', type: 'boolean' },
     answers: integerSchema('Minimum number of answers'),
     page: integerSchema('Page number (default 1)', 1),
-    pagesize: integerSchema('Results per page (HTML page size is site-controlled)', 1, 100)
+    pagesize: integerSchema('Results per page (default 30, max 100)', 1, 100)
   }, []);
 
   var SIMILAR_PARAMS = withProps({
@@ -57,7 +55,7 @@
     sort: { description: 'Sort order (default: relevance)', type: 'string', enum: ['activity', 'creation', 'votes', 'relevance'] },
     order: { description: 'Sort direction (default: desc)', type: 'string', enum: ['asc', 'desc'] },
     page: integerSchema('Page number (default 1)', 1),
-    pagesize: integerSchema('Results per page (HTML page size is site-controlled)', 1, 100)
+    pagesize: integerSchema('Results per page (default 30, max 100)', 1, 100)
   }, ['title']);
 
   var LIST_TAGS_PARAMS = withProps({
@@ -430,10 +428,6 @@
     };
   }
 
-  function parseSearchExcerptsAsQuestions(html) {
-    return parseQuestionList(html);
-  }
-
   function parseTags(html) {
     var parts = String(html || '').split(/<div\b[^>]*\bjs-tag-cell\b[^>]*>/i);
     var tags = [];
@@ -529,25 +523,19 @@
     ]);
   }
 
-  function searchQuery(args, titleFallback) {
-    var parts = [];
-    var tagged = String(args && args.tagged || '').split(';').filter(Boolean);
-    var nottagged = String(args && args.nottagged || '').split(';').filter(Boolean);
-    for (var i = 0; i < tagged.length; i++) { parts.push('[' + tagged[i].trim() + ']'); }
-    for (var j = 0; j < nottagged.length; j++) { parts.push('-[' + nottagged[j].trim() + ']'); }
-    if (args && args.accepted === true) { parts.push('hasaccepted:yes'); }
-    if (args && args.accepted === false) { parts.push('hasaccepted:no'); }
-    if (args && args.answers !== undefined) { parts.push('answers:' + String(args.answers)); }
-    parts.push(String((args && args.q) || titleFallback || '').trim());
-    return parts.join(' ').trim();
-  }
-
-  function searchPath(args, titleFallback) {
-    return '/search' + buildQuery([
-      ['q', searchQuery(args || {}, titleFallback)],
-      ['tab', sortTab(args && args.sort || 'relevance')],
-      ['page', args && args.page]
-    ]);
+  function publicSearchHandler(action, params) {
+    return {
+      tier: 'T1a',
+      origin: STACKOVERFLOW_ORIGIN,
+      sideEffectClass: 'read',
+      params: params,
+      async handle(args, ctx) {
+        if (typeof ctx?.executeBoundPageRead !== 'function') {
+          return fallback('stackoverflow.' + action, 'stackoverflow-page-read-unavailable');
+        }
+        return ctx.executeBoundPageRead({ origin: STACKOVERFLOW_ORIGIN, namespace: 'stackoverflow', action: action, args: args }, ctx.tabId);
+      }
+    };
   }
 
   function tagListPath(args) {
@@ -681,12 +669,8 @@
     'stackoverflow.list_unanswered_questions': htmlHandler('stackoverflow.list_unanswered_questions', LIST_QUESTIONS_PARAMS, function(args) {
       return questionListPath(args, true);
     }, parseQuestionList, { recipeEndpoint: '/unanswered', emptyAsMissing: ['tagged'] }),
-    'stackoverflow.search_questions': htmlHandler('stackoverflow.search_questions', SEARCH_QUESTIONS_PARAMS, function(args) {
-      return searchPath(args, '');
-    }, parseSearchExcerptsAsQuestions),
-    'stackoverflow.get_similar_questions': htmlHandler('stackoverflow.get_similar_questions', SIMILAR_PARAMS, function(args) {
-      return searchPath(args, args.title);
-    }, parseQuestionList),
+    'stackoverflow.search_questions': publicSearchHandler('search_questions', SEARCH_QUESTIONS_PARAMS),
+    'stackoverflow.get_similar_questions': publicSearchHandler('get_similar_questions', SIMILAR_PARAMS),
     'stackoverflow.list_tags': htmlHandler('stackoverflow.list_tags', LIST_TAGS_PARAMS, tagListPath, parseTags,
       { recipeEndpoint: '/tags', emptyAsMissing: ['inname'] }),
     'stackoverflow.get_tag_info': htmlHandler('stackoverflow.get_tag_info', TAG_PARAMS, function(args) {

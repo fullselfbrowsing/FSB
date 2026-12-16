@@ -23015,6 +23015,70 @@
     },
     {
       "schemaVersion": 3,
+      "id": "stackoverflow.get_similar_questions",
+      "origin": "https://stackoverflow.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Title text to find similar questions for"
+          },
+          "tagged": {
+            "description": "Semicolon-delimited tags to filter by",
+            "type": "string"
+          },
+          "nottagged": {
+            "description": "Semicolon-delimited tags to exclude",
+            "type": "string"
+          },
+          "sort": {
+            "description": "Sort order (default: relevance)",
+            "type": "string",
+            "enum": [
+              "activity",
+              "creation",
+              "votes",
+              "relevance"
+            ]
+          },
+          "order": {
+            "description": "Sort direction (default: desc)",
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (default 30, max 100)"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "stackoverflow",
+        "action": "get_similar_questions"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "stackoverflow.get_tag_info",
       "origin": "https://stackoverflow.com",
       "endpoint": "/questions/tagged/{{tag}}",
@@ -23221,6 +23285,77 @@
         }
       },
       "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stackoverflow.search_questions",
+      "origin": "https://stackoverflow.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "description": "Full-text search query",
+            "type": "string"
+          },
+          "tagged": {
+            "description": "Semicolon-delimited tags to filter by",
+            "type": "string"
+          },
+          "nottagged": {
+            "description": "Semicolon-delimited tags to exclude",
+            "type": "string"
+          },
+          "sort": {
+            "description": "Sort order (default: relevance when q is provided)",
+            "type": "string",
+            "enum": [
+              "activity",
+              "creation",
+              "votes",
+              "relevance"
+            ]
+          },
+          "order": {
+            "description": "Sort direction (default: desc)",
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "accepted": {
+            "description": "Filter by whether the question has an accepted answer",
+            "type": "boolean"
+          },
+          "answers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum number of answers"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (default 30, max 100)"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "stackoverflow",
+        "action": "search_questions"
+      }
     },
     {
       "schemaVersion": 3,
@@ -26123,6 +26258,40 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(data) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "terraform.list_state_versions",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "terraform",
+        "action": "list_state_versions"
+      }
     },
     {
       "schemaVersion": 3,
@@ -108814,7 +108983,7 @@
         "search questions with full-text query and filters in stackoverflow",
         "search stack overflow questions using advanced search in stackoverflow"
       ],
-      "description": "Search Stack Overflow questions using advanced search. Supports full-text query, tag filtering, date ranges, and multiple sort options. Returns questions with body content. Use this as the primary way to find relevant questions.",
+      "description": "Search public Stack Overflow questions by text, tags, minimum answer count, or accepted answer status. Returns question bodies and pagination information.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -135383,6 +135552,7 @@
           "terraform.list_organizations",
           "terraform.list_projects",
           "terraform.list_runs",
+          "terraform.list_state_versions",
           "terraform.list_team_access",
           "terraform.list_teams",
           "terraform.list_variable_sets",
@@ -135854,10 +136024,12 @@
           "stackoverflow.get_answer",
           "stackoverflow.get_question",
           "stackoverflow.get_question_answers",
+          "stackoverflow.get_similar_questions",
           "stackoverflow.get_tag_info",
           "stackoverflow.list_questions",
           "stackoverflow.list_tags",
-          "stackoverflow.list_unanswered_questions"
+          "stackoverflow.list_unanswered_questions",
+          "stackoverflow.search_questions"
         ]
       },
       {

@@ -288,6 +288,238 @@
         }
       }
 
+      async function terraformStateVersionRead(request) {
+        function failure(reason, code) {
+          code = code || 'RECIPE_DOM_FALLBACK_PENDING';
+          return { success: false, code: code, errorCode: code, error: code, reason: reason,
+            fellBackToDom: code === 'RECIPE_DOM_FALLBACK_PENDING' };
+        }
+
+        function namedResource(value) {
+          return typeof value === 'string' && value.length > 0 && value.length <= 256;
+        }
+
+        async function readJson(url) {
+          var response = await fetch(url, { method: 'GET', credentials: 'include', mode: 'same-origin',
+            redirect: 'manual', cache: 'no-store', signal: controller.signal,
+            headers: { Accept: 'application/vnd.api+json', 'Content-Type': 'application/vnd.api+json' } });
+          var redirected = isRedirect(response);
+          if (!response.ok || redirected || response.url !== url) {
+            if (response.body) { response.body.cancel().catch(function() {}); }
+            if (redirected || (response.status >= 400 && response.url === url)) {
+              return { success: false, status: response.status, redirected: redirected,
+                headers: { 'retry-after': response.headers.get('retry-after') } };
+            }
+            return failure('terraform-state-response-url');
+          }
+          var body = await readBody(response, 4 * 1024 * 1024);
+          if (body.exceeded) { return failure('terraform-state-response-limit', 'RECIPE_RESPONSE_TOO_LARGE'); }
+          var payload = JSON.parse(body.text);
+          if (!payload || typeof payload !== 'object' || Array.isArray(payload) || payload.errors
+              || payload.error || typeof payload.message === 'string') {
+            return failure('terraform-state-response-shape');
+          }
+          return { success: true, status: response.status, payload: payload };
+        }
+
+        function versionMetadata(version, workspaceId) {
+          var workspace = version?.relationships?.workspace?.data;
+          var source = version?.attributes;
+          if (version?.type !== 'state-versions' || typeof version.id !== 'string' || !/^sv-[a-z0-9]{1,64}$/i.test(version.id)
+              || workspace?.type !== 'workspaces' || workspace.id !== workspaceId
+              || !Number.isSafeInteger(source?.serial) || source.serial < 0 || !namedResource(source.status)) {
+            return null;
+          }
+          var attributes = { serial: source.serial, status: source.status };
+          ['created-at', 'terraform-version'].forEach(function(key) {
+            if (typeof source[key] === 'string') { attributes[key] = source[key]; }
+          });
+          ['intermediate', 'resources-processed'].forEach(function(key) {
+            if (typeof source[key] === 'boolean') { attributes[key] = source[key]; }
+          });
+          if (Number.isSafeInteger(source['state-version'])) { attributes['state-version'] = source['state-version']; }
+          return { id: version.id, type: version.type, attributes: attributes,
+            relationships: { workspace: { data: { id: workspaceId, type: 'workspaces' } } } };
+        }
+
+        var origin = 'https://app.terraform.io';
+        if (request.origin !== origin || globalThis.location?.origin !== origin) {
+          return failure('terraform-state-origin', 'RECIPE_ORIGIN_MISMATCH');
+        }
+        var args = request.args || {};
+        var workspaceId = args.workspace_id;
+        var page = args.page ?? 1;
+        var pageSize = args.page_size ?? 20;
+        if (request.action !== 'list_state_versions' || typeof workspaceId !== 'string' || !/^ws-[a-z0-9]{1,64}$/i.test(workspaceId)
+            || !Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100
+            || Object.keys(args).some(function(key) { return !['workspace_id', 'page', 'page_size'].includes(key); })) {
+          return failure('invalid-terraform-state-arguments', 'RECIPE_SCHEMA_INVALID');
+        }
+
+        try {
+          controller = new AbortController();
+          timer = setTimeout(function() { controller.abort(); }, 15000);
+          var workspace = await readJson(origin + '/api/v2/workspaces/' + workspaceId);
+          if (workspace.success !== true) { return workspace; }
+          var item = workspace.payload.data;
+          var organization = item?.relationships?.organization?.data;
+          if (item?.id !== workspaceId || item.type !== 'workspaces' || !namedResource(item.attributes?.name)
+              || organization?.type !== 'organizations' || !namedResource(organization.id)) {
+            return failure('terraform-state-workspace-mismatch');
+          }
+          var url = new URL('/api/v2/state-versions', origin);
+          url.searchParams.set('filter[workspace][name]', item.attributes.name);
+          url.searchParams.set('filter[organization][name]', organization.id);
+          url.searchParams.set('page[number]', String(page));
+          url.searchParams.set('page[size]', String(pageSize));
+          var result = await readJson(url.href);
+          if (result.success !== true) { return result; }
+          var rows = result.payload.data;
+          var pagination = result.payload.meta?.pagination;
+          if (!Array.isArray(rows) || rows.length > pageSize
+              || pagination?.['current-page'] !== page || pagination['page-size'] !== pageSize) {
+            return failure('terraform-state-page-mismatch');
+          }
+          var versions = rows.map(function(row) { return versionMetadata(row, workspaceId); });
+          if (versions.includes(null)) { return failure('terraform-state-version-scope-mismatch'); }
+          var pageMetadata = { 'current-page': page, 'page-size': pageSize };
+          ['next-page', 'prev-page', 'total-pages', 'total-count'].forEach(function(key) {
+            if (pagination[key] === null || (Number.isSafeInteger(pagination[key]) && pagination[key] >= 0)) {
+              pageMetadata[key] = pagination[key];
+            }
+          });
+          return { success: true, status: result.status, data: { data: versions, meta: { pagination: pageMetadata } } };
+        } catch (_err) {
+          return controller?.signal.aborted
+            ? failure('terraform-state-timeout', 'RECIPE_TIMEOUT') : failure('terraform-state-read-failed');
+        }
+      }
+
+      async function stackExchangeSearchRead(request) {
+        function failure(reason, code) {
+          code = code || 'RECIPE_DOM_FALLBACK_PENDING';
+          return { success: false, code: code, errorCode: code, error: code, reason: reason,
+            fellBackToDom: code === 'RECIPE_DOM_FALLBACK_PENDING' };
+        }
+
+        function tagList(value) {
+          return (value || '').split(';').map(function(tag) { return tag.trim().toLowerCase(); }).filter(Boolean);
+        }
+
+        function numberOrZero(value) {
+          return Number.isSafeInteger(value) ? value : 0;
+        }
+
+        function stringOrEmpty(value) {
+          return typeof value === 'string' ? value : '';
+        }
+
+        function dateOrEmpty(value) {
+          return Number.isSafeInteger(value) && value > 0 && value <= 8640000000000 ? new Date(value * 1000).toISOString() : '';
+        }
+
+        function question(row) {
+          if (!Number.isSafeInteger(row?.question_id) || row.question_id < 1 || !stringOrEmpty(row.title)
+              || typeof row.body !== 'string' || !Array.isArray(row.tags)
+              || row.tags.some(function(tag) { return typeof tag !== 'string'; }) || typeof row.link !== 'string') {
+            return null;
+          }
+          var link;
+          try { link = new URL(row.link); } catch (_err) { return null; }
+          var path = /^\/questions\/(\d+)(?:\/[^/]+)?\/?$/.exec(link.pathname);
+          if (link.origin !== 'https://stackoverflow.com' || link.username || link.password || link.search || link.hash
+              || !path || path[1] !== String(row.question_id)) { return null; }
+          return {
+            question_id: row.question_id, title: row.title, body: row.body, tags: row.tags,
+            score: numberOrZero(row.score), answer_count: numberOrZero(row.answer_count),
+            view_count: numberOrZero(row.view_count), is_answered: row.is_answered === true,
+            accepted_answer_id: numberOrZero(row.accepted_answer_id),
+            creation_date: dateOrEmpty(row.creation_date), last_activity_date: dateOrEmpty(row.last_activity_date),
+            link: link.href, owner_display_name: stringOrEmpty(row.owner?.display_name),
+            owner_reputation: numberOrZero(row.owner?.reputation), owner_user_id: numberOrZero(row.owner?.user_id),
+            bounty_amount: numberOrZero(row.bounty_amount), closed_reason: stringOrEmpty(row.closed_reason)
+          };
+        }
+
+        var origin = 'https://stackoverflow.com';
+        if (request.origin !== origin || globalThis.location?.origin !== origin) {
+          return failure('stackexchange-search-origin', 'RECIPE_ORIGIN_MISMATCH');
+        }
+        var args = request.args || {};
+        var similar = request.action === 'get_similar_questions';
+        var textKey = similar ? 'title' : 'q';
+        var text = stringOrEmpty(args[textKey]).trim();
+        var page = args.page ?? 1;
+        var pageSize = args.pagesize ?? 30;
+        var sort = args.sort ?? (similar || text ? 'relevance' : 'activity');
+        var order = args.order ?? 'desc';
+        var keys = [textKey, 'tagged', 'nottagged', 'sort', 'order', 'page', 'pagesize'];
+        if (!similar) { keys.push('accepted', 'answers'); }
+        if ((!similar && request.action !== 'search_questions') || (similar && !text)
+            || Object.keys(args).some(function(key) { return !keys.includes(key); })
+            || [textKey, 'tagged', 'nottagged'].some(function(key) { return args[key] !== undefined && typeof args[key] !== 'string'; })
+            || !['activity', 'creation', 'votes', 'relevance'].includes(sort) || !['asc', 'desc'].includes(order)
+            || !Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100
+            || (args.accepted !== undefined && typeof args.accepted !== 'boolean')
+            || (args.answers !== undefined && !Number.isSafeInteger(args.answers))) {
+          return failure('invalid-stackexchange-search-arguments', 'RECIPE_SCHEMA_INVALID');
+        }
+
+        var included = tagList(args.tagged);
+        var excluded = tagList(args.nottagged);
+        var url = new URL(similar ? '/2.3/similar' : '/2.3/search/advanced', 'https://api.stackexchange.com');
+        url.search = new URLSearchParams({ site: 'stackoverflow', filter: 'withbody', page: page,
+          pagesize: pageSize, sort: sort, order: order });
+        if (text) { url.searchParams.set(textKey, text); }
+        if (included.length) { url.searchParams.set('tagged', included.join(';')); }
+        if (args.accepted !== undefined) { url.searchParams.set('accepted', String(args.accepted)); }
+        if (args.answers !== undefined) { url.searchParams.set('answers', String(args.answers)); }
+        // Send the exclusion filter alongside a positive search constraint.
+        if (excluded.length && (text || included.length || args.accepted !== undefined || args.answers !== undefined)) {
+          url.searchParams.set('nottagged', excluded.join(';'));
+        }
+
+        try {
+          controller = new AbortController();
+          timer = setTimeout(function() { controller.abort(); }, 15000);
+          var response = await fetch(url.href, { method: 'GET', mode: 'cors', credentials: 'omit', redirect: 'manual',
+            referrerPolicy: 'no-referrer', signal: controller.signal, headers: { Accept: 'application/json' } });
+          if (isRedirect(response) || response.url !== url.href) {
+            if (response.body) { response.body.cancel().catch(function() {}); }
+            return failure('stackexchange-search-response-url');
+          }
+          var body = await readBody(response, 4 * 1024 * 1024);
+          if (body.exceeded) { return failure('stackexchange-search-response-limit', 'RECIPE_RESPONSE_TOO_LARGE'); }
+          var payload;
+          try { payload = JSON.parse(body.text); } catch (_err) { payload = null; }
+          var backoff = Number.isSafeInteger(payload?.backoff) && payload.backoff > 0 ? payload.backoff : 0;
+          if (!response.ok || payload?.error_id === 502) {
+            var status = payload?.error_id === 502 ? 429 : response.status;
+            var retryAfter = backoff ? String(backoff) : response.headers.get('retry-after');
+            return { success: false, status: status, backoff: backoff, headers: { 'retry-after': retryAfter } };
+          }
+          if (payload?.error_id !== undefined || !Array.isArray(payload?.items)
+              || payload.items.length > pageSize || typeof payload.has_more !== 'boolean'
+              || !Number.isSafeInteger(payload.quota_remaining) || payload.quota_remaining < 0) {
+            return Object.assign(failure('stackexchange-search-response-shape'), { backoff: backoff });
+          }
+          var questions = payload.items.map(question);
+          if (questions.includes(null)) {
+            return Object.assign(failure('stackexchange-search-question-shape'), { backoff: backoff });
+          }
+          // Preserve all-tag matching and the provider's page boundaries.
+          questions = questions.filter(function(item) {
+            return included.every(function(tag) { return item.tags.includes(tag); })
+              && !excluded.some(function(tag) { return item.tags.includes(tag); });
+          });
+          return { success: true, status: response.status, backoff: backoff,
+            data: { questions: questions, has_more: payload.has_more, quota_remaining: payload.quota_remaining } };
+        } catch (_err) {
+          return controller?.signal.aborted
+            ? failure('stackexchange-search-timeout', 'RECIPE_TIMEOUT') : failure('stackexchange-search-read-failed');
+        }
+      }
+
       async function netlifyEnvironmentRead(request) {
         function failure(reason, code) {
           code = code || 'RECIPE_DOM_FALLBACK_PENDING';
@@ -684,6 +916,8 @@
         if (spec?.namespace === 'airtable') { return await airtableWorkspaceRead(spec); }
         if (spec?.namespace === 'bitbucket') { return await bitbucketFileRead(spec); }
         if (spec?.namespace === 'netlify') { return await netlifyEnvironmentRead(spec); }
+        if (spec?.namespace === 'stackoverflow') { return await stackExchangeSearchRead(spec); }
+        if (spec?.namespace === 'terraform') { return await terraformStateVersionRead(spec); }
         var headers = Object.assign({}, (spec && spec.headers) || {});
         var storageRead = spec && spec.storageRead;
         var storageNeed;
@@ -8082,6 +8316,41 @@
     }
   }
 
+  var stackExchangeBackoffUntil = new Map();
+  var stackExchangeInFlight = new Set();
+
+  async function executeStackExchangeSearch(c, request, tabId) {
+    var action = request.action;
+    if (request.origin !== 'https://stackoverflow.com' || !['get_similar_questions', 'search_questions'].includes(action)) {
+      return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-stackexchange-search' });
+    }
+    if (stackExchangeInFlight.has(action)) {
+      return _typedError('RECIPE_RATE_LIMITED', { reason: 'stackexchange-method-in-flight' });
+    }
+    stackExchangeInFlight.add(action);
+    var key = 'fsb.stackexchange.backoff.' + action;
+    try {
+      var until = stackExchangeBackoffUntil.get(action) || 0;
+      try {
+        var stored = (await c.storage?.session?.get(key))?.[key];
+        if (Number.isSafeInteger(stored)) { until = Math.max(until, stored); }
+      } catch (_err) { /* Keep the in-memory backoff when session storage is unavailable. */ }
+      if (until > Date.now()) {
+        return _typedError('RECIPE_RATE_LIMITED', { reason: 'stackexchange-method-backoff', retryAfterMs: until - Date.now() });
+      }
+      var result = await executePageReadScript(c, request, tabId, 'ISOLATED', capabilityFetchInPage);
+      var next = Date.now() + result.backoff * 1000;
+      if (result.backoff > 0 && Number.isSafeInteger(next)) {
+        stackExchangeBackoffUntil.set(action, next);
+        try { await c.storage?.session?.set({ [key]: next }); } catch (_err) { /* The worker still honors the backoff. */ }
+      }
+      delete result.backoff;
+      return result;
+    } finally {
+      stackExchangeInFlight.delete(action);
+    }
+  }
+
   async function executeBoundPageRead(request, tabId) {
     var c = _getChrome();
     var tab = null;
@@ -8111,6 +8380,8 @@
       });
     }
 
+    if (request.namespace === 'stackoverflow') { return executeStackExchangeSearch(c, request, tabId); }
+
     if (request.namespace === 'grafana') {
       var grafana = global.FsbHandlerGrafana?.['grafana.' + request.action]?.cloudDashboardRead;
       if (!grafana) {
@@ -8122,10 +8393,10 @@
       return grafana.execute(request.args || {}, { origin: tabOrigin, tabId: tabId, executeBoundSpec: executeBoundSpec });
     }
 
-    var world = ['bitbucket', 'dockerhub', 'figma', 'gemini', 'netlify', 'temporal'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';
+    var world = ['bitbucket', 'dockerhub', 'figma', 'gemini', 'netlify', 'temporal', 'terraform'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';
     var pageReader = capabilityPageReadInPage;
     if (request.namespace === 'dockerhub') { pageReader = capabilityDockerhubReadInPage; }
-    if (request.namespace === 'bitbucket' || request.namespace === 'netlify') { pageReader = capabilityFetchInPage; }
+    if (['bitbucket', 'netlify', 'terraform'].includes(request.namespace)) { pageReader = capabilityFetchInPage; }
     if (request.namespace === 'airtable') {
       request = Object.assign({}, request, { tabUrl: ownedContextDocument(tab, tabOrigin) });
       pageReader = capabilityFetchInPage;
@@ -8141,6 +8412,10 @@
       }
       request = Object.assign({}, request, { tabUrl: tabUrl });
     }
+    return executePageReadScript(c, request, tabId, world, pageReader);
+  }
+
+  async function executePageReadScript(c, request, tabId, world, pageReader) {
     var results;
     try {
       results = await c.scripting.executeScript({

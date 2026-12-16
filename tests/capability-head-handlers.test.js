@@ -7208,7 +7208,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
   }
 
   // =========================================================================
-  // Stack Overflow public same-origin HTML read head -- catalog/handlers/stackoverflow.js
+  // Stack Overflow public read head -- catalog/handlers/stackoverflow.js
   // =========================================================================
   const stackoverflowPath = path.join(HANDLERS_DIR, 'stackoverflow.js');
   check(fs.existsSync(stackoverflowPath), 'catalog/handlers/stackoverflow.js exists');
@@ -7234,7 +7234,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
         && so[slug].params
         && so[slug].params.type === 'object'
         && typeof so[slug].handle === 'function';
-    }), 'Stack Overflow public HTML slugs are tier:T1a READ entries pinned to stackoverflow.com');
+    }), 'Stack Overflow public reads are tier:T1a entries pinned to stackoverflow.com');
     check(!so['stackoverflow.get_my_profile'] && !so['stackoverflow.get_user']
       && !so['stackoverflow.search_users'] && !so['stackoverflow.get_answer_comments']
       && !so['stackoverflow.get_question_comments'] && !so['stackoverflow.get_user_answers']
@@ -7248,7 +7248,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/\bfetch\s*\(|XMLHttpRequest/.test(soSrc),
       'stackoverflow.js performs no direct network call');
     check(!/api\.stackexchange\.com|Authorization|Bearer|getPageGlobal|localStorage|sessionStorage/.test(soSrc),
-      'stackoverflow.js stays on stackoverflow.com public HTML and does not read storage or bearer credentials');
+      'stackoverflow.js delegates its public reads without accessing credentials or storage');
     check(!/console\.\w+\([^)]*\b(token|cookie|csrf|authorization|bearer)\b/i.test(soSrc),
       'stackoverflow.js does NOT console-log a secret-bearing variable');
 
@@ -7316,29 +7316,24 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && soListOut.data.questions[0].title === 'Example question one',
       'stackoverflow.list_questions parses public question summary cards');
 
-    const soSearch = makeCtx('https://stackoverflow.com', 138);
-    const soSearchOut = await so['stackoverflow.search_questions'].handle({
-      q: 'react hooks',
-      tagged: 'javascript',
-      accepted: true
-    }, soSearch.ctx);
-    const soSearchUrl = soSearch.calls.length ? new URL(soSearch.calls[0].spec.url) : null;
-    check(soSearchUrl
-      && soSearchUrl.origin + soSearchUrl.pathname === 'https://stackoverflow.com/search'
-      && soSearchUrl.searchParams.get('q').indexOf('[javascript]') !== -1
-      && soSearchUrl.searchParams.get('q').indexOf('hasaccepted:yes') !== -1
-      && soSearchUrl.searchParams.get('q').indexOf('react hooks') !== -1,
-      'stackoverflow.search_questions maps query filters into Stack Overflow advanced search syntax');
-    check(soSearchOut && soSearchOut.success === true
-      && soSearchOut.data.questions.length > 0,
-      'stackoverflow.search_questions parses public search result cards');
-
-    const soSimilar = makeCtx('https://stackoverflow.com', 139);
-    await so['stackoverflow.get_similar_questions'].handle({ title: 'branch prediction', tagged: 'c++' }, soSimilar.ctx);
-    const soSimilarUrl = soSimilar.calls.length ? new URL(soSimilar.calls[0].spec.url) : null;
-    check(soSimilarUrl && soSimilarUrl.searchParams.get('q').indexOf('branch prediction') !== -1
-      && soSimilarUrl.searchParams.get('q').indexOf('[c++]') !== -1,
-      'stackoverflow.get_similar_questions uses public search with title and tag filters');
+    for (const [action, args] of [
+      ['search_questions', { q: 'react hooks', tagged: 'javascript', accepted: true }],
+      ['get_similar_questions', { title: 'branch prediction', tagged: 'c++' }]
+    ]) {
+      const requests = [];
+      const origin = 'https://stackoverflow.com';
+      const result = await so['stackoverflow.' + action].handle(args, {
+        tabId: 138,
+        async executeBoundPageRead(request, tabId) {
+          requests.push({ request, tabId });
+          return { success: true };
+        }
+      });
+      check(requests.length === 1 && requests[0].request.origin === origin
+        && requests[0].request.namespace === 'stackoverflow' && requests[0].request.action === action
+        && requests[0].request.args === args && requests[0].tabId === 138 && result.success,
+        'stackoverflow.' + action + ' calls the reviewed public search on the selected tab');
+    }
 
     const soUnanswered = makeCtx('https://stackoverflow.com', 140);
     await so['stackoverflow.list_unanswered_questions'].handle({ tagged: 'javascript', sort: 'votes' }, soUnanswered.ctx);

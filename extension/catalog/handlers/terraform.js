@@ -281,9 +281,22 @@
     'terraform.list_runs': readHandler('terraform.list_runs', WORKSPACE_PAGING_PARAMS, function(a) {
       return '/workspaces/' + encodeSegment(a.workspace_id) + '/runs';
     }, pagingPairs, 'array'),
-    'terraform.list_state_versions': readHandler('terraform.list_state_versions', WORKSPACE_PAGING_PARAMS, function(a) {
-      return '/workspaces/' + encodeSegment(a.workspace_id) + '/state-versions';
-    }, pagingPairs, 'array'),
+    'terraform.list_state_versions': {
+      tier: 'T1a',
+      origin: TERRAFORM_ORIGIN,
+      sideEffectClass: 'read',
+      params: WORKSPACE_PAGING_PARAMS,
+      async handle(args, ctx) {
+        if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
+          return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
+            slug: 'terraform.list_state_versions', reason: 'terraform-page-read-primitive-unavailable', fellBackToDom: true
+          });
+        }
+        return ctx.executeBoundPageRead({
+          origin: TERRAFORM_ORIGIN, namespace: 'terraform', action: 'list_state_versions', args: args || {}
+        }, ctx.tabId);
+      }
+    },
     'terraform.list_team_access': readHandler('terraform.list_team_access', WORKSPACE_ID_PARAMS, function() {
       return '/team-workspaces';
     }, function(a) {

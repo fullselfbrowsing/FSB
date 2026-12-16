@@ -3201,6 +3201,141 @@ test('Asana project listing binds a first-page cursor on the next request', asyn
   assert.equal(second.migrated.nextCursor, null);
 });
 
+test('Terraform state inventory verifies the workspace and returns only version metadata in both tiers', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  require('../extension/catalog/handlers/terraform.js');
+  const migration = structuredClone(bundle.migration);
+  const cohort = migration.cohorts.find(row => row.id === 'terraform-reads');
+  const origin = 'https://app.terraform.io';
+  const workspaceId = 'ws-fixture123';
+  const workspaceUrl = origin + '/api/v2/workspaces/' + workspaceId;
+  const listUrl = page => origin + '/api/v2/state-versions?filter%5Bworkspace%5D%5Bname%5D=fixture-workspace'
+    + '&filter%5Borganization%5D%5Bname%5D=fixture-team&page%5Bnumber%5D=' + page + '&page%5Bsize%5D=1';
+  const workspace = { id: workspaceId, type: 'workspaces', attributes: { name: 'fixture-workspace' },
+    relationships: { organization: { data: { type: 'organizations', id: 'fixture-team' } } } };
+  const metadata = {
+    id: 'sv-fixture42', type: 'state-versions',
+    attributes: { serial: 42, status: 'finalized', 'terraform-version': '1.12.0', 'created-at': '2025-01-06T12:00:00Z' },
+    relationships: { workspace: { data: { type: 'workspaces', id: workspaceId } } }
+  };
+  const version = { ...metadata, attributes: { ...metadata.attributes,
+    'hosted-state-download-url': 'https://storage.example/fixture-private-signed-state',
+    'hosted-json-state-download-url': 'https://storage.example/fixture-private-json-state',
+    outputs: { secret: 'fixture-private-state' } } };
+  const args = { workspace_id: workspaceId, page_size: 1 };
+  const tabId = 7;
+  const saved = Object.fromEntries(['chrome', 'fetch', 'location', 'FsbRecipeIndex', 'FsbConsentPolicyStore']
+    .map(name => [name, globalThis[name]]));
+
+  async function run(params, replies, { tabOrigin = origin, pageOrigin = origin, mode = 'auto' } = {}) {
+    const urls = [];
+    globalThis.location = new URL(pageOrigin + '/app/fixture-team/workspaces/fixture-workspace');
+    globalThis.FsbConsentPolicyStore = { readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode }) };
+    globalThis.chrome = {
+      tabs: { get: async id => ({ id, url: tabOrigin + '/app/fixture-team' }) },
+      scripting: { executeScript: async ({ world, target, func, args: scriptArgs }) => {
+        assert.deepEqual(target, { tabId });
+        assert.equal(world, 'ISOLATED');
+        const result = await func(...structuredClone(scriptArgs));
+        assert.doesNotMatch(JSON.stringify(result), /fixture-private-/);
+        return [{ result }];
+      } }
+    };
+    globalThis.fetch = async (url, init) => {
+      urls.push(url);
+      const reply = replies.get(url);
+      assert.ok(reply, url);
+      assert.equal(init.method, 'GET');
+      assert.equal(init.mode, 'same-origin');
+      assert.equal(init.credentials, 'include');
+      assert.equal(init.redirect, 'manual');
+      assert.deepEqual(init.headers, { Accept: 'application/vnd.api+json', 'Content-Type': 'application/vnd.api+json' });
+      assert.equal(init.body, undefined);
+      const response = new Response(reply.body ?? JSON.stringify(reply.data), {
+        status: reply.status ?? 200, headers: { 'Content-Type': 'application/vnd.api+json', ...reply.headers }
+      });
+      Object.defineProperty(response, 'url', { value: reply.url ?? url });
+      return response;
+    };
+    const result = await invoke('terraform.list_state_versions', params, { origin, tabId });
+    assert.doesNotMatch(JSON.stringify(result), /fixture-private-/);
+    assert.equal(result.text, undefined);
+    return { result, urls };
+  }
+
+  const pagination = page => ({ 'current-page': page, 'page-size': 1, 'next-page': page === 1 ? 2 : null,
+    'prev-page': page === 2 ? 1 : null, 'total-pages': 2, 'total-count': 2 });
+  const inventory = (page, versions) => ({ data: { data: versions, meta: { pagination: pagination(page) },
+    links: { next: 'https://app.terraform.io/fixture-private-pagination' } } });
+  const responseFor = (page, reply) => new Map([[workspaceUrl, { data: { data: workspace } }], [listUrl(page), reply]]);
+
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const enabled of [true, false]) {
+      cohort.enabled = enabled;
+      const first = await run(args, responseFor(1, inventory(1, [version])));
+      assert.equal(first.result.tier, enabled ? 'T1b' : 'T1a', JSON.stringify(first.result));
+      assert.deepEqual(first.result.data, { data: [metadata], meta: { pagination: pagination(1) } });
+      assert.deepEqual(first.urls, [workspaceUrl, listUrl(1)]);
+      const page = first.result.data.meta.pagination['next-page'];
+      const secondVersion = { ...version, id: 'sv-fixture41', attributes: { ...version.attributes, serial: 41 } };
+      const second = await run({ ...args, page }, responseFor(page, inventory(page, [secondVersion])));
+      assert.equal(second.result.tier, first.result.tier);
+      assert.equal(second.result.data.data[0].attributes.serial, 41);
+      assert.equal(second.result.data.meta.pagination['next-page'], null);
+      assert.deepEqual(second.urls, [workspaceUrl, listUrl(2)]);
+    }
+
+    cohort.enabled = true;
+    const empty = await run(args, responseFor(1, { data: { data: [], meta: { pagination: {
+      'current-page': 1, 'page-size': 1, 'next-page': null, 'prev-page': null, 'total-pages': 0, 'total-count': 0
+    } } } }));
+    assert.deepEqual(empty.result.data.data, []);
+    for (const invalid of [
+      { data: { data: { ...workspace, id: 'ws-other' } } },
+      { data: { data: { ...workspace, relationships: {} } } },
+      { data: { data: workspace }, url: origin + '/login' },
+      { data: { data: workspace }, status: 302, headers: { Location: 'https://other.example/' } },
+      { data: { errors: [{ detail: 'fixture-private-auth' }] }, status: 403 }
+    ]) {
+      const denied = await run(args, new Map([[workspaceUrl, invalid]]));
+      assert.deepEqual(denied.urls, [workspaceUrl]);
+      assert.equal(denied.result.success, false);
+      assert.equal(denied.result.data, undefined);
+    }
+    for (const invalid of [
+      inventory(1, [{ ...version, relationships: {} }]),
+      inventory(1, [{ ...version, relationships: { workspace: { data: { type: 'workspaces', id: 'ws-other' } } } }]),
+      inventory(2, [version]),
+      { ...inventory(1, [version]), url: origin + '/api/v2/state-versions' },
+      { ...inventory(1, [version]), status: 302, headers: { Location: 'https://other.example/' } },
+      { body: '<html>Sign in</html>' }
+    ]) {
+      const denied = await run(args, responseFor(1, invalid));
+      assert.deepEqual(denied.urls, [workspaceUrl, listUrl(1)]);
+      assert.equal(denied.result.success, false);
+      assert.equal(denied.result.data, undefined);
+    }
+    for (const scope of [{ tabOrigin: 'https://other.example' }, { pageOrigin: 'https://other.example' }, { mode: 'off' }]) {
+      const denied = await run(args, new Map(), scope);
+      assert.equal(denied.result.success, false);
+      assert.deepEqual(denied.urls, []);
+    }
+    const invalid = await run({ ...args, workspace_id: 'ws-a/other' }, new Map());
+    assert.equal(invalid.result.code, 'RECIPE_SCHEMA_INVALID');
+    assert.deepEqual(invalid.urls, []);
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
 test('Netlify environment reads return metadata across the page boundary in both tiers', async () => {
   await compiler;
   const catalog = require('../extension/utils/capability-catalog.js');
@@ -6759,9 +6894,184 @@ test('Yelp recipes require consent and the selected Yelp tab before dispatch', a
   }
 });
 
+test('Stack Overflow searches use anonymous fixed endpoints, paging, and per-method backoff in both tiers', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  require('../extension/catalog/handlers/stackoverflow.js');
+  const migration = structuredClone(bundle.migration);
+  const cohort = migration.cohorts.find(row => row.id === 'stackoverflow-document-reads');
+  const origin = 'https://stackoverflow.com';
+  const search = 'stackoverflow.search_questions';
+  const similar = 'stackoverflow.get_similar_questions';
+  const path = 'https://api.stackexchange.com/2.3/';
+  const params = '?site=stackoverflow&filter=withbody&page=1&pagesize=3';
+  const searchUrl = path + 'search/advanced' + params + '&sort=votes&order=asc&q=sample+%26site%3Dother'
+    + '&tagged=c%2B%2B%3Bexample&accepted=false&answers=0&nottagged=ignored';
+  const similarUrl = path + 'similar' + params + '&sort=relevance&order=desc&title=Matching+question&tagged=c%2B%2B';
+  const row = id => ({ question_id: id, link: origin + '/questions/' + id + '/fixture', title: 'Fixture &amp; question',
+    body: '<p>Public body</p>', tags: ['c++', 'example'], score: -1, answer_count: 2, view_count: 10,
+    is_answered: true, creation_date: 1736164800, owner: { display_name: 'Fixture author', reputation: 500,
+      user_id: 4, profile_image: 'fixture-private-unprojected' } });
+  const matches = id => ({ items: [row(id), { ...row(id + 1), tags: ['c++'] },
+    { ...row(id + 2), tags: ['c++', 'example', 'ignored'] }], has_more: true, quota_remaining: 295 });
+  const searchArgs = { q: 'sample &site=other', tagged: ' c++;Example ', nottagged: 'ignored', accepted: false,
+    answers: 0, sort: 'votes', order: 'asc', pagesize: 3 };
+  const similarArgs = { title: ' Matching question ', tagged: 'c++', pagesize: 3 };
+  const tabId = 7;
+  const session = {};
+  const saved = Object.fromEntries(['chrome', 'fetch', 'location', 'FsbRecipeIndex', 'FsbConsentPolicyStore']
+    .map(name => [name, globalThis[name]]));
+
+  async function run(slug, args, url, reply, { tabOrigin = origin, pageOrigin = origin, mode = 'auto' } = {}) {
+    const requests = [];
+    globalThis.location = new URL(pageOrigin + '/questions');
+    globalThis.FsbConsentPolicyStore = { readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode }) };
+    globalThis.chrome = {
+      tabs: { get: async id => ({ id, url: tabOrigin + '/questions' }) },
+      storage: { session: { get: async key => ({ [key]: session[key] }), set: async value => Object.assign(session, value) } },
+      scripting: { executeScript: async ({ world, target, func, args: scriptArgs }) => {
+        assert.deepEqual(target, { tabId });
+        assert.equal(world, 'ISOLATED');
+        const result = await func(...structuredClone(scriptArgs));
+        assert.doesNotMatch(JSON.stringify(result), /fixture-private-/);
+        return [{ result }];
+      } }
+    };
+    globalThis.fetch = async (target, init) => {
+      requests.push(target);
+      assert.equal(target, url);
+      assert.equal(init.method, 'GET');
+      assert.equal(init.credentials, 'omit');
+      assert.equal(init.redirect, 'manual');
+      assert.equal(init.mode, 'cors');
+      assert.equal(init.referrerPolicy, 'no-referrer');
+      assert.deepEqual(init.headers, { Accept: 'application/json' });
+      assert.equal(init.body, undefined);
+      await reply.beforeResponse?.();
+      const response = new Response(reply.body ?? JSON.stringify(reply.data), {
+        status: reply.status ?? 200, headers: { 'Content-Type': 'application/json', ...reply.headers }
+      });
+      Object.defineProperty(response, 'url', { value: reply.url ?? target });
+      return response;
+    };
+    const result = await invoke(slug, args, { origin, tabId, url: origin + '/questions' });
+    assert.doesNotMatch(JSON.stringify(result), /fixture-private-/);
+    assert.equal(result.backoff, undefined);
+    return { result, requests };
+  }
+
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const enabled of [true, false]) {
+      cohort.enabled = enabled;
+      const tier = enabled ? 'T1b' : 'T1a';
+      const first = await run(search, searchArgs, searchUrl, { data: matches(123) });
+      assert.deepEqual(first.requests, [searchUrl]);
+      assert.equal(first.result.tier, tier, JSON.stringify(first.result));
+      assert.deepEqual(first.result.data, { questions: [{
+        question_id: 123, title: 'Fixture &amp; question', body: '<p>Public body</p>', tags: ['c++', 'example'],
+        score: -1, answer_count: 2, view_count: 10, is_answered: true, accepted_answer_id: 0,
+        creation_date: '2025-01-06T12:00:00.000Z', last_activity_date: '', link: row(123).link,
+        owner_display_name: 'Fixture author', owner_reputation: 500, owner_user_id: 4, bounty_amount: 0, closed_reason: ''
+      }], has_more: true, quota_remaining: 295 });
+      const secondUrl = searchUrl.replace('page=1', 'page=2');
+      const second = await run(search, { ...searchArgs, page: 2 }, secondUrl,
+        { data: { ...matches(126), has_more: false, quota_remaining: 294 } });
+      assert.deepEqual(second.requests, [secondUrl]);
+      assert.equal(second.result.tier, tier);
+      assert.equal(second.result.data.questions[0].question_id, 126);
+      assert.equal(second.result.data.has_more, false);
+      const related = await run(similar, similarArgs, similarUrl,
+        { data: { ...matches(129), items: [row(129), { ...row(130), tags: ['other'] }] } });
+      assert.deepEqual(related.requests, [similarUrl]);
+      assert.equal(related.result.tier, tier);
+      assert.deepEqual(related.result.data.questions.map(question => question.question_id), [129]);
+      const relatedSecondUrl = similarUrl.replace('page=1', 'page=2');
+      const relatedSecond = await run(similar, { ...similarArgs, page: 2 }, relatedSecondUrl,
+        { data: { ...matches(132), items: [], has_more: false } });
+      assert.deepEqual(relatedSecond.requests, [relatedSecondUrl]);
+      assert.equal(relatedSecond.result.tier, tier);
+      assert.deepEqual(relatedSecond.result.data.questions, []);
+      assert.equal(relatedSecond.result.data.has_more, false);
+    }
+
+    cohort.enabled = true;
+    const excludeUrl = path + 'search/advanced?site=stackoverflow&filter=withbody&page=1&pagesize=30&sort=activity&order=desc';
+    const excluded = await run(search, { nottagged: 'c++' }, excludeUrl, { data: matches(123) });
+    assert.deepEqual(excluded.result.data.questions, []);
+    assert.equal(excluded.result.data.has_more, true);
+    for (const reply of [
+      { data: { ...matches(123), items: [{ ...row(123), link: origin + '/questions/124/fixture' }] } },
+      { data: { ...matches(123), items: [{ ...row(123), link: 'https://other.example/questions/123/fixture' }] } },
+      { data: { ...matches(123), items: [{ ...row(123), body: undefined }] } },
+      { data: { ...matches(123), has_more: 'false' } },
+      { data: matches(123), url: path + 'questions' },
+      { data: matches(123), status: 302, headers: { Location: 'https://other.example/' } },
+      { body: '<html>Challenge</html>' },
+      { data: { ...matches(123), unknown: 'x'.repeat(4 * 1024 * 1024) } }
+    ]) {
+      const denied = await run(search, searchArgs, searchUrl, reply);
+      assert.deepEqual(denied.requests, [searchUrl]);
+      assert.equal(denied.result.success, false);
+      assert.equal(denied.result.data, undefined);
+    }
+    for (const scope of [{ tabOrigin: 'https://other.example' }, { pageOrigin: 'https://other.example' }, { mode: 'off' }]) {
+      const denied = await run(search, searchArgs, searchUrl, {}, scope);
+      assert.equal(denied.result.success, false);
+      assert.deepEqual(denied.requests, []);
+    }
+    const blankTitle = await run(similar, { title: ' ' }, similarUrl, {});
+    assert.equal(blankTitle.result.code, 'RECIPE_SCHEMA_INVALID');
+    assert.deepEqual(blankTitle.requests, []);
+
+    let concurrent;
+    let started = false;
+    const busy = await run(search, searchArgs, searchUrl, { data: matches(123), async beforeResponse() {
+      if (started) return;
+      started = true;
+      concurrent = await invoke(search, searchArgs, { origin, tabId, url: origin + '/questions' });
+    } });
+    assert.equal(concurrent.code, 'RECIPE_RATE_LIMITED');
+    assert.deepEqual(busy.requests, [searchUrl]);
+    assert.equal(busy.result.tier, 'T1b');
+
+    // A stored deadline is enforced when the worker has no in-memory entry.
+    const storedKey = 'fsb.stackexchange.backoff.get_similar_questions';
+    session[storedKey] = Date.now() + 60000;
+    const stored = await run(similar, similarArgs, similarUrl, {});
+    assert.equal(stored.result.code, 'RECIPE_RATE_LIMITED');
+    assert.deepEqual(stored.requests, []);
+    delete session[storedKey];
+
+    const backedOff = await run(search, searchArgs, searchUrl, { data: { ...matches(123), backoff: 60 } });
+    assert.equal(backedOff.result.tier, 'T1b');
+    assert.ok(session['fsb.stackexchange.backoff.search_questions'] > Date.now());
+    cohort.enabled = false;
+    const blocked = await run(search, searchArgs, searchUrl, {});
+    assert.equal(blocked.result.code, 'RECIPE_RATE_LIMITED');
+    assert.ok(blocked.result.retryAfterMs > 0 && blocked.result.retryAfterMs <= 60000);
+    assert.deepEqual(blocked.requests, []);
+    const otherMethod = await run(similar, similarArgs, similarUrl, { data: matches(129) });
+    assert.equal(otherMethod.result.tier, 'T1a');
+    const throttled = await run(similar, similarArgs, similarUrl,
+      { status: 400, data: { error_id: 502, error_message: 'fixture-private-error', backoff: 60 } });
+    assert.equal(throttled.result.code, 'RECIPE_RATE_LIMITED');
+    assert.equal(throttled.result.retryAfterMs, 60000);
+    assert.ok(session[storedKey] > Date.now());
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
 test('Stack Overflow recipes preserve public document reads, page binding and legacy rollback', async () => {
   const { compileHtmlReadCandidate } = await compiler;
-  const handlers = require('../catalog/handlers/stackoverflow.js');
+  const handlers = require('../extension/catalog/handlers/stackoverflow.js');
   const catalog = require('../extension/utils/capability-catalog.js');
   const { invoke } = require('../extension/utils/capability-router.js');
   const index = require('../extension/catalog/recipe-index.generated.js');

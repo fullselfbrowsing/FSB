@@ -565,6 +565,11 @@
       "path": "catalog/handlers/stackoverflow.js",
       "note": "Public question and answer-page reads use credential-free GETs from the selected Stack Overflow tab. The ID-only route can redirect to the canonical slug as described at https://meta.stackoverflow.com/questions/336781/why-does-stack-overflow-redirects-from-incomplete-question-urls-to-complete. The destination must preserve the question ID and requested answer paging and sorting. The document and answer cards must identify that question. Answer sort tokens follow the first-party URL controls described at https://meta.stackexchange.com/questions/375749/changes-to-answer-sorting-menu-moving-menu-newest-sort-option-renaming-sort and https://meta.stackexchange.com/questions/8211/what-are-the-hidden-features-of-stack-exchange/92504."
     },
+    "stackoverflow-public-search": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/stackoverflow.js",
+      "note": "The OpenTabs snapshot pins two Stack Exchange API 2.3 public GETs: https://api.stackexchange.com/docs/advanced-search and https://api.stackexchange.com/docs/similar. The selected Stack Overflow tab binds the call to site=stackoverflow and filter=withbody. Both methods omit credentials, decline redirects, verify question links, and project the public question schema and quota. Local tag filtering preserves all-tag matching and provider page boundaries. Method-specific backoff is documented at https://api.stackexchange.com/docs/throttle."
+    },
     "calendly-web": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/calendly.js",
@@ -631,6 +636,11 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/netlify.js",
       "note": "The pinned Netlify browser handler uses same-origin cookie GETs at /access-control/bb-api/api/v1/accounts/{account_id}/env and /env/{key} with an optional site_id. https://docs.netlify.com/api-and-cli-guides/api-guides/get-started-with-api/ documents the corresponding team and site resources. https://docs.netlify.com/build/environment-variables/secrets-controller/ documents that some contexts can return unmasked values. Both tiers project keys, scopes, contexts, secret status, and update time in the page before returning data."
+    },
+    "terraform-state-version-metadata": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/terraform.js",
+      "note": "The documented same-origin GET at https://developer.hashicorp.com/terraform/cloud-docs/api-docs/workspaces#show-workspace resolves the supplied workspace ID to its workspace and organization names. The documented list at https://developer.hashicorp.com/terraform/cloud-docs/api-docs/state-versions#list-state-versions-for-a-workspace requires both names and returns a workspace relationship for every state version. Both tiers verify the relationship and page before projecting version and pagination metadata in the page."
     },
     "ynab-dashboard": {
       "kind": "reviewed-handler",
@@ -9710,6 +9720,17 @@
       "authStrategy": "none",
       "responseDecoder": "reviewed-document"
     },
+    "stackoverflow.get_similar_questions": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "stackoverflow-public-search",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "stackoverflow",
+        "action": "get_similar_questions"
+      }
+    },
     "stackoverflow.get_tag_info": {
       "origin": "https://stackoverflow.com",
       "method": "GET",
@@ -9755,6 +9776,17 @@
       ],
       "accept": "text/html",
       "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.search_questions": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "stackoverflow-public-search",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "stackoverflow",
+        "action": "search_questions"
+      }
     },
     "starbucks.find_stores": {
       "origin": "https://www.starbucks.com",
@@ -10810,6 +10842,17 @@
         "page[size]"
       ],
       "contentType": "application/vnd.api+json"
+    },
+    "terraform.list_state_versions": {
+      "origin": "https://app.terraform.io",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "terraform-state-version-metadata",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "terraform",
+        "action": "list_state_versions"
+      }
     },
     "terraform.list_team_access": {
       "origin": "https://app.terraform.io",

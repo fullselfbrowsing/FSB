@@ -797,6 +797,7 @@
         "terraform.list_organizations",
         "terraform.list_projects",
         "terraform.list_runs",
+        "terraform.list_state_versions",
         "terraform.list_team_access",
         "terraform.list_teams",
         "terraform.list_variable_sets",
@@ -1268,10 +1269,12 @@
         "stackoverflow.get_answer",
         "stackoverflow.get_question",
         "stackoverflow.get_question_answers",
+        "stackoverflow.get_similar_questions",
         "stackoverflow.get_tag_info",
         "stackoverflow.list_questions",
         "stackoverflow.list_tags",
-        "stackoverflow.list_unanswered_questions"
+        "stackoverflow.list_unanswered_questions",
+        "stackoverflow.search_questions"
       ]
     },
     {

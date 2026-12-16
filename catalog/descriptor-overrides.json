@@ -377,6 +377,12 @@
         }
       }
     },
+    "stackoverflow.search_questions": {
+      "reason": "The public advanced search exposes full text, tag filters, answer filters, sorting, and paging.",
+      "changes": {
+        "description": "Search public Stack Overflow questions by text, tags, minimum answer count, or accepted answer status. Returns question bodies and pagination information."
+      }
+    },
     "stubhub.get_listing": {
       "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
       "changes": {

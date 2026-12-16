@@ -211,7 +211,7 @@
         properties: {
           namespace: { enum: [
             'airbnb', 'airtable', 'azure', 'bitbucket', 'clickhouse', 'cockroachdb', 'dockerhub', 'figma', 'ganalytics', 'gcal', 'gcloud', 'glama',
-            'gmaps', 'grafana', 'minimax', 'netlify', 'snowflake', 'steam', 'supabase', 'telegram', 'temporal', 'twitch', 'whatsapp'
+            'gmaps', 'grafana', 'minimax', 'netlify', 'snowflake', 'stackoverflow', 'steam', 'supabase', 'telegram', 'temporal', 'terraform', 'twitch', 'whatsapp'
           ] },
           action: parameterName
         }

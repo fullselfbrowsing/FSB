@@ -1610,6 +1610,14 @@
           || !['get_env_var', 'list_env_vars'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-netlify-environment-read' });
       }
+      if (pageRead.namespace === 'stackoverflow' && (recipe.origin !== 'https://stackoverflow.com' || recipe.endpoint !== '/'
+          || !['get_similar_questions', 'search_questions'].includes(pageRead.action))) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-stackexchange-search' });
+      }
+      if (pageRead.namespace === 'terraform' && (recipe.origin !== 'https://app.terraform.io' || recipe.endpoint !== '/'
+          || pageRead.action !== 'list_state_versions')) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-terraform-state-read' });
+      }
       if (pageRead.namespace === 'snowflake' && (recipe.origin !== 'https://app.snowflake.com' || recipe.endpoint !== '/'
           || !['diagnose', 'get_session', 'list_worksheets', 'list_folders', 'list_dashboards'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-snowflake-page-read' });

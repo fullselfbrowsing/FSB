@@ -26206,7 +26206,7 @@
       "search questions with full-text query and filters in stackoverflow",
       "search stack overflow questions using advanced search in stackoverflow"
     ],
-    "description": "Search Stack Overflow questions using advanced search. Supports full-text query, tag filtering, date ranges, and multiple sort options. Returns questions with body content. Use this as the primary way to find relevant questions.",
+    "description": "Search public Stack Overflow questions by text, tags, minimum answer count, or accepted answer status. Returns question bodies and pagination information.",
     "actionVerb": "search",
     "sideEffectClass": "read",
     "backing": "dom"

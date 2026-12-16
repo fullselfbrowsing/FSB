@@ -1350,10 +1350,12 @@ export function pageReadCohortCases() {
     minimax: ['get_current_user'],
     netlify: ['get_env_var', 'list_env_vars'],
     snowflake: ['diagnose', 'get_session', 'list_worksheets', 'list_folders', 'list_dashboards'],
+    stackoverflow: ['get_similar_questions', 'search_questions'],
     steam: ['get_current_user'],
     supabase: null,
     telegram: null,
     temporal: null,
+    terraform: ['list_state_versions'],
     twitch: null,
     whatsapp: null
   };
