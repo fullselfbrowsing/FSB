@@ -248,12 +248,14 @@ private fun ColumnScope.Stage(
                         clipRect(0f, 0f, source.width, source.height)
                         // As live: the edge glow is part of the action highlights and follows that setting.
                         if (look.highlights) {
-                            painter.edge(this, source.width.toInt(), source.height.toInt(), record.density, state.acting, state.beadPhase)
+                            painter.edge(this, source.width.toInt(), source.height.toInt(), record.density,
+                                FeedbackPainter.Edge.steady(state.acting, state.beadPhase))
                         }
                         val action = record.actions.getOrNull(state.action)
                         if (action != null && action.marked && state.markAgeMs >= 0) {
                             painter.mark(this, record.density, state.markAgeMs, animate, state.acting, targets[state.action],
-                                action.x.toFloat(), action.y.toFloat(), action.tapped, look.highlights, look.ripples)
+                                action.x.toFloat(), action.y.toFloat(), action.tapped, look.highlights, look.ripples,
+                                source.width, source.height)
                         }
                     }
                 }

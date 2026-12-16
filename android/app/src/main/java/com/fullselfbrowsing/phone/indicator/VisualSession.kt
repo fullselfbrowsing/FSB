@@ -33,10 +33,15 @@ internal data class VisualCall(val reason: String, val client: String, val isFin
  *   and each later one replaces the status line and pushes the end back to [DEATH_MS] after it
  *   (MCP_VISUAL_LIFECYCLE_DEATH_MS). The client named by the first tick is kept.
  * - A call marked final clears the session once its action has finished.
- * - The status folds [FOLD_AFTER_MS] after it last changed (PILL_FOLD_AFTER_MS), never while an
- *   action runs, and opens again for a new status.
+ * - A new status is written on the extension's cadence (`_scheduleTextWrite`): the first write of a
+ *   session and a result at once, any other once max([TEXT_DEBOUNCE_MS], [MIN_DISPLAY_MS]) has passed
+ *   since the last write, coalesced to the latest. The tone changes at once.
+ * - The status folds [FOLD_AFTER_MS] after it was last written (PILL_FOLD_AFTER_MS), never while an
+ *   action runs. A change of status or tone, and every write, opens it again.
  * - A task result freezes the timer, holds [FINAL_HOLD_MS] (PILL_FINAL_HOLD_MS), then clears.
  * - The viewport glow shows only while a session runs (thinking) or an action runs (acting).
+ * - Each bridge frame keeps the pill's motion, orbit for a read and sweep otherwise, going for
+ *   [ACTIVITY_TTL_MS] (the toolbar icon's claim in `utils/action-icon.js`).
  *
  * The caller owns the clock and the threading: this class reads [now] and nothing else, and is
  * not safe to share between threads without a lock.
@@ -51,7 +56,10 @@ internal class VisualSession(private val now: () -> Long) {
         DONE(0xff34d399.toInt(), 0x8c34d399.toInt()),
         PARTIAL(0xfff5a524.toInt(), 0xa6f5a524.toInt()),
         ERROR(0xfff87171.toInt(), 0x8cf87171.toInt()),
-        STOPPED(0xff94a3b8.toInt(), 0x38ffffff),
+        STOPPED(0xff94a3b8.toInt(), 0x38ffffff);
+
+        /** A result: the timer is frozen, the track is full and the pill holds still (`PILL_ENDED`). */
+        val ended: Boolean get() = this == DONE || this == PARTIAL || this == ERROR || this == STOPPED
     }
 
     /** How a task ended, for [finish]. */
@@ -70,9 +78,14 @@ internal class VisualSession(private val now: () -> Long) {
         val final: Boolean,
         val time: String,
         val glow: Glow?,
+        /** The pill's motion and when it began, or null when it holds still. */
+        val motion: Motion?,
         /** When the view next changes by itself, on the same clock, or -1 when it will not. */
         val wakeAt: Long,
     )
+
+    /** A motion on the pill, played from [startedAt] on the session's clock. */
+    data class Motion(val form: IconActivity.Form, val startedAt: Long)
 
     private var startedAt = NONE
     private var lastTickAt = NONE
@@ -87,6 +100,13 @@ internal class VisualSession(private val now: () -> Long) {
     private var finalText = ""
     private var frozenAt = NONE
     private var lastShown: Pair<String, Tone>? = null
+    /** The status on the pill, which trails the wanted one by the write cadence. */
+    private var written = ""
+    private var lastWriteAt = NONE
+    private var writeAt = NONE
+    private var claim: IconActivity.Form? = null
+    private var claimSince = NONE
+    private var claimUntil = NONE
 
     val up: Boolean get() = startedAt != NONE
     val running: Boolean get() = up && result == null
@@ -106,6 +126,7 @@ internal class VisualSession(private val now: () -> Long) {
     fun actionStarted() {
         acting = true
         foldAt = NONE
+        restyle()
     }
 
     /** The action ended. [final] is the call's is_final, which ends the session. */
@@ -115,7 +136,21 @@ internal class VisualSession(private val now: () -> Long) {
             clear()
             return
         }
+        restyle()
         armFold(now())
+    }
+
+    /**
+     * A bridge frame asked for [form]. The motion lasts [ACTIVITY_TTL_MS] from the latest frame and
+     * keeps its start while the form stays the same, so the pill does not jump back to the start.
+     */
+    fun noteActivity(form: IconActivity.Form) {
+        val t = now()
+        if (claim != form || t >= claimUntil) {
+            claim = form
+            claimSince = t
+        }
+        claimUntil = t + ACTIVITY_TTL_MS
     }
 
     fun setPaused(value: Boolean) {
@@ -155,9 +190,12 @@ internal class VisualSession(private val now: () -> Long) {
         finalText = ""
         frozenAt = NONE
         lastShown = null
+        written = ""
+        lastWriteAt = NONE
+        writeAt = NONE
     }
 
-    /** Applies whatever came due by now: the fold, the end of a result's hold, or the session's end. */
+    /** Applies whatever came due by now: a held write, the fold, a result's hold, or the session's end. */
     fun advance() {
         val t = now()
         if (result != null && t >= frozenAt + FINAL_HOLD_MS) {
@@ -168,31 +206,35 @@ internal class VisualSession(private val now: () -> Long) {
             clear()
             return
         }
+        // A held write happened when its timer was due, so the dwell and the fold count from then.
+        if (writeAt != NONE && t >= writeAt) write(writeAt)
         if (foldAt != NONE && t >= foldAt) {
             folded = true
             foldAt = NONE
         }
+        if (claim != null && t >= claimUntil) claim = null
     }
 
     fun view(): View {
         val t = now()
-        val (text, tone) = shown()
         val glow = when {
             paused -> null
             acting -> Glow.ACTING
             running -> Glow.THINKING
             else -> null
         }
-        val toneNow = if (tone == Tone.THINKING && acting) Tone.ACTING else tone
+        val tone = effectiveTone()
+        val form = claim?.takeIf { up && t < claimUntil && result == null && tone != Tone.WAITING }
         return View(
             pill = up,
             title = client.uppercase(Locale.ROOT),
-            status = text,
-            folded = folded && text.isNotEmpty(),
-            tone = toneNow,
+            status = written,
+            folded = folded && written.isNotEmpty(),
+            tone = tone,
             final = result != null,
             time = if (up) elapsed((if (frozenAt != NONE) frozenAt else t) - startedAt) else "",
             glow = glow,
+            motion = form?.let { Motion(it, claimSince) },
             wakeAt = wakeAt(t),
         )
     }
@@ -214,25 +256,67 @@ internal class VisualSession(private val now: () -> Long) {
         }
     }
 
-    /** A new status opens the pill again, and the fold is armed once it is written. */
+    /** The tone the pill shows: thinking turns to acting while an action runs (`_effectiveTone`). */
+    private fun effectiveTone(): Tone {
+        val tone = shown().second
+        return if (tone == Tone.THINKING && acting) Tone.ACTING else tone
+    }
+
+    /** The extension's `update()`: a new status or tone opens the pill, and the text is written on its cadence. */
     private fun restate(t: Long) {
-        val next = shown()
+        val next = shown().first to effectiveTone()
         if (next != lastShown) {
             lastShown = next
             folded = false
             foldAt = NONE
         }
+        scheduleWrite(t, final = result != null)
+    }
+
+    /** An action starting or ending changes only the tone the next status is compared with. */
+    private fun restyle() {
+        if (up) lastShown = lastShown?.first?.let { it to effectiveTone() }
+    }
+
+    /**
+     * `_scheduleTextWrite`: a result and the session's first write go at once; otherwise the write
+     * waits until [TEXT_DEBOUNCE_MS] and [MIN_DISPLAY_MS] since the last write have passed. A write
+     * already waiting takes whatever status is wanted when it comes due.
+     */
+    private fun scheduleWrite(t: Long, final: Boolean) {
+        if (final) {
+            write(t)
+            return
+        }
+        val first = lastWriteAt == NONE
+        val wait = maxOf(TEXT_DEBOUNCE_MS, if (first) 0L else MIN_DISPLAY_MS)
+        val since = if (first) Long.MAX_VALUE else t - lastWriteAt
+        if (since >= wait && writeAt == NONE) {
+            write(t)
+            return
+        }
+        if (writeAt == NONE) writeAt = t + maxOf(0L, wait - since)
+    }
+
+    /** `_flushPendingText`: the wanted status goes on the pill, which opens, and the fold is armed. */
+    private fun write(t: Long) {
+        writeAt = NONE
+        written = shown().first
+        lastWriteAt = t
+        folded = false
         armFold(t)
     }
 
+    /** `_armFold`: the fold is set again from now, unless the pill must stay open. */
     private fun armFold(t: Long) {
-        if (!running || acting || paused || reconnecting || folded || foldAt != NONE) return
+        foldAt = NONE
+        if (!running || acting || paused || reconnecting || folded) return
         foldAt = t + FOLD_AFTER_MS
     }
 
     private fun wakeAt(t: Long): Long {
         if (!up) return NONE
-        val due = ArrayList<Long>(4)
+        val due = ArrayList<Long>(6)
         if (result != null) due.add(frozenAt + FINAL_HOLD_MS)
         if (running) {
             due.add(if (acting) NONE else lastTickAt + DEATH_MS)
@@ -240,6 +324,8 @@ internal class VisualSession(private val now: () -> Long) {
             due.add(startedAt + ((t - startedAt) / 1000 + 1) * 1000)
         }
         if (foldAt != NONE) due.add(foldAt)
+        if (writeAt != NONE) due.add(writeAt)
+        if (claim != null && claimUntil > t) due.add(claimUntil)
         return due.filter { it != NONE }.minOrNull() ?: NONE
     }
 
@@ -247,6 +333,11 @@ internal class VisualSession(private val now: () -> Long) {
         const val DEATH_MS = 60_000L
         const val FOLD_AFTER_MS = 2_600L
         const val FINAL_HOLD_MS = 3_000L
+        /** PROGRESS_TEXT_DEBOUNCE_MS and MIN_DISPLAY_DURATION_MS. */
+        const val TEXT_DEBOUNCE_MS = 400L
+        const val MIN_DISPLAY_MS = 1_200L
+        /** How long one bridge frame keeps the pill's motion going (ACTIVITY_TTL_MS). */
+        const val ACTIVITY_TTL_MS = 60_000L
         const val DONE_TEXT = "Done"
         const val PAUSED_TEXT = "Paused · Waiting for you"
         const val RECONNECTING_TEXT = "Reconnecting to terminal"

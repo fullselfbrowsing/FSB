@@ -1,49 +1,66 @@
 package com.fullselfbrowsing.phone.indicator
 
 import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
-import android.graphics.*
-import android.graphics.drawable.GradientDrawable
+import android.graphics.Canvas
+import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.text.TextUtils
-import android.util.TypedValue
-import android.view.*
-import android.view.animation.DecelerateInterpolator
-import android.widget.*
-import androidx.core.graphics.withTranslation
-import com.fullselfbrowsing.phone.R
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
 import com.fullselfbrowsing.phone.shell.FsbTokens
 import com.fullselfbrowsing.phone.shell.HandsetState
 import com.fullselfbrowsing.phone.shell.PhoneAppearance
-import kotlin.math.roundToInt
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The agent overlay: the status pill and the viewport glow, drawn the way the Chrome extension draws
- * them for an MCP visual session (design-system/surfaces/overlays.md). Nothing is on screen, and no
- * frame is drawn, unless a session or an action is running. [VisualSession] decides what shows; this
- * class only draws it. Its calls come from the bridge thread and the main thread, so the session is
- * changed under [lock] and the views are touched on the main thread only.
+ * The agent overlay: the status pill, the viewport glow and the action highlight, drawn the way the
+ * Chrome extension draws them for an MCP visual session (design-system/surfaces/overlays.md), its
+ * motion copied 1:1. Nothing is on screen, and no frame is drawn, unless a session or an action is
+ * running. [VisualSession] decides what shows; [PillView] and [FeedbackView] draw it.
+ *
+ * Three windows: the glow and the highlight over the whole screen, the pill over the whole screen,
+ * and a small window over the pill at rest that takes a drag. The first two take no touches. The
+ * third stands aside while the agent's own input runs, as the extension's dock does
+ * (`--fsb-pill-hit: none` in `pill-placement.js`).
+ *
+ * Calls come from the bridge thread and the main thread, so the session is changed under [lock] and
+ * the views are touched on the main thread only.
  */
 class OverlayBadge {
+    /** The node an action works on: its bounds on screen, in pixels, and whether it takes text. */
+    data class Target(val bounds: Rect, val editable: Boolean)
+
     private val lock = Any()
     private val session = VisualSession { SystemClock.uptimeMillis() }
-    private var host: FrameLayout? = null
-    private var name: TextView? = null
-    private var divider: View? = null
-    private var check: CheckView? = null
-    private var time: TextView? = null
-    private var status: TextView? = null
-    private var track: View? = null
-    private var glow: FeedbackView? = null
+    @Volatile private var pill: PillView? = null
+    @Volatile private var handle: HandleView? = null
+    @Volatile private var glow: FeedbackView? = null
     private var manager: WindowManager? = null
-    private var suppressed = false
-    private var leaving = false
+    @Volatile private var suppressed = false
     private var prefListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private val wake = Runnable { render() }
+
+    /** The agent's input in flight: one for a running action, and one for each gesture until it ends. */
+    private val acting = AtomicBoolean(false)
+    private val inputs = AtomicInteger(0)
+    /** Where the pill takes a touch at rest, in screen pixels (main thread). */
+    private var touchTarget: Rect? = null
+    /** Where the drag window may take a touch: set before it can, cleared once a frame without it is up. */
+    @Volatile private var cover: Rect? = null
+    private var coverSerial = 0
+    private val clearWaiters = CopyOnWriteArrayList<CountDownLatch>()
 
     fun accentHex() = FsbTokens.overlayAccent
     fun currentHex() = if (synchronized(lock) { session.isActing }) FsbTokens.acting else accentHex()
@@ -51,11 +68,27 @@ class OverlayBadge {
     /** An action call's visual_reason and client, before the action runs. */
     internal fun tick(call: VisualCall) = change { session.tick(call) }
 
-    /** An action starts on the phone. */
-    fun setActing() = change { session.actionStarted() }
+    /** A bridge frame started work of [form]: the pill's sweep or orbit runs for a minute from now. */
+    internal fun noteActivity(form: IconActivity.Form) = change { session.noteActivity(form) }
+
+    /**
+     * An action starts on the phone. [target] is the node it works on when the call names one by
+     * ref; the extension highlights the element of a call with a ref or selector and nothing else.
+     */
+    fun setActing(target: Target? = null) {
+        if (acting.compareAndSet(false, true)) inputs.incrementAndGet()
+        change { session.actionStarted() }
+        if (target != null) onMain { surface ->
+            if (!suppressed && PhoneAppearance.read(surface.context).highlights) surface.showBox(target, SystemClock.uptimeMillis())
+        }
+    }
 
     /** The action ended. A call marked final ends the session with it. */
-    fun clearActing(final: Boolean = false) = change { session.actionEnded(final) }
+    fun clearActing(final: Boolean = false) {
+        if (acting.compareAndSet(true, false)) release()
+        change { session.actionEnded(final) }
+        onMain { it.hideBox(SystemClock.uptimeMillis()) }
+    }
 
     fun setPaused(value: Boolean) = change { session.setPaused(value) }
 
@@ -70,10 +103,39 @@ class OverlayBadge {
         refresh()
     }
 
-    internal fun target(bounds: Rect?, x: Int, y: Int, tapped: Boolean) {
-        val surface = glow ?: return
-        surface.post { surface.mark(bounds, x, y, tapped) }
+    /** The phone's tap ripple at ([x], [y]) on screen, behind the Ripples switch. */
+    internal fun ripple(x: Int, y: Int) = onMain { surface ->
+        if (!suppressed && PhoneAppearance.read(surface.context).ripples) surface.ripple(x, y, SystemClock.uptimeMillis())
     }
+
+    /**
+     * A gesture of the agent's starts over [bounds] on screen. The pill's drag window stands aside
+     * until [endInput]. Off the main thread, when the gesture can land on that window, this waits up
+     * to [INPUT_WAIT_MS] for the change to reach the display, so the gesture goes to the app below.
+     */
+    fun beginInput(bounds: Rect?) {
+        inputs.incrementAndGet()
+        if (handle == null) return
+        val offMain = Looper.myLooper() != Looper.getMainLooper()
+        val reach = cover
+        if (!offMain || reach == null || (bounds != null && !Rect.intersects(reach, bounds))) {
+            main.post { updateHandle() }
+            return
+        }
+        val latch = CountDownLatch(1)
+        clearWaiters.add(latch)
+        main.post { updateHandle() }
+        try {
+            if (cover != null) latch.await(INPUT_WAIT_MS, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        } finally {
+            clearWaiters.remove(latch)
+        }
+    }
+
+    /** The gesture [beginInput] announced has ended, or was never sent. */
+    fun endInput() = release()
 
     /**
      * Runs one screen capture with the glow cleared, so a recorded still never carries a frozen bead.
@@ -110,70 +172,26 @@ class OverlayBadge {
     }
 
     fun show(context: Context) {
-        if (host != null) return
+        if (pill != null) return
         val wm = context.getSystemService(WindowManager::class.java)
         manager = wm
-        val feedback = FeedbackView(context).apply {
-            visibility = View.GONE
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
+        val feedback = FeedbackView(context)
         glow = feedback
-        wm.addView(feedback, params(-1, -1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE))
-        val frame = FrameLayout(context).apply { visibility = View.GONE }
-        host = frame
-        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val top = LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(frame.dp(12f), 0, frame.dp(14f), 0)
+        wm.addView(feedback, overlay(-1, -1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE))
+        // The pill has no Stop: an MCP session's pill in the extension has none, and a Stop that sat
+        // over a call banner once ended a pairing by accident. The notification's Stop and the volume
+        // chord remain. Its window takes no touches; the drag window above it does.
+        val drawn = PillView(context)
+        pill = drawn
+        wm.addView(drawn, overlay(-1, -1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE))
+        val target = HandleView(context, drawn)
+        handle = target
+        wm.addView(target, overlay(1, 1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE))
+        drawn.onTarget = { rect ->
+            touchTarget = rect
+            updateHandle()
         }
-        top.addView(ImageView(context).apply {
-            setImageResource(R.drawable.fsb_overlay_mark)
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, frame.dp(31f), frame.dp(19f))
-        divider = View(context).also {
-            it.setBackgroundColor(DIVIDER)
-            top.addView(it, LinearLayout.LayoutParams(frame.dp(1f), frame.dp(14f)).apply {
-                setMargins(frame.dp(10f), 0, frame.dp(10f), 0)
-            })
-        }
-        name = TextView(context).apply {
-            setTextColor(MUTED); typeface = Typeface.MONOSPACE; letterSpacing = .16f
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.6f)
-            isSingleLine = true; ellipsize = TextUtils.TruncateAt.END; maxWidth = frame.dp(132f)
-        }.also { top.addView(it, LinearLayout.LayoutParams(-2, -2)) }
-        check = CheckView(context).also {
-            top.addView(it, LinearLayout.LayoutParams(frame.dp(12f), frame.dp(12f)).apply {
-                marginStart = frame.dp(8f)
-            })
-        }
-        time = TextView(context).apply {
-            setTextColor(MUTED); typeface = Typeface.MONOSPACE; letterSpacing = .04f
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f); isSingleLine = true
-        }.also {
-            top.addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginStart = frame.dp(10f) })
-        }
-        body.addView(top, LinearLayout.LayoutParams(-2, frame.dp(ROW_DP)))
-        status = TextView(context).apply {
-            setTextColor(TEXT)
-            typeface = Typeface.create(Typeface.DEFAULT, 500, false)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            lineHeight = frame.sp(17f)
-            maxLines = 2; ellipsize = TextUtils.TruncateAt.END
-            maxWidth = frame.dp(MAX_WIDTH_DP) - frame.dp(26f)
-            setPadding(frame.dp(12f), 0, frame.dp(14f), frame.dp(11f))
-        }.also { body.addView(it, LinearLayout.LayoutParams(-2, -2)) }
-        frame.addView(body, FrameLayout.LayoutParams(-2, -2))
-        track = View(context).also {
-            frame.addView(it, FrameLayout.LayoutParams(-1, frame.dp(2f), Gravity.BOTTOM).apply {
-                setMargins(frame.dp(12f), 0, frame.dp(14f), frame.dp(4f))
-            })
-        }
-        // Taps pass through the pill to whatever is under it, as they pass through the glow. The pill
-        // has no Stop: an MCP session's pill in the extension has none, and a Stop that sat over a
-        // call banner once ended a pairing by accident. The notification's Stop and the volume chord remain.
-        wm.addView(frame, params(-2, -2, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        })
+        drawn.onDrop = { position -> PhoneAppearance.savePillPosition(context, position) }
         prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refresh() }.also {
             PhoneAppearance.prefs(context).registerOnSharedPreferenceChangeListener(it)
         }
@@ -187,19 +205,28 @@ class OverlayBadge {
     }
 
     fun hide() {
-        val frame = host ?: return
+        val drawn = pill ?: return
         val cleanup = Runnable {
-            if (host !== frame) return@Runnable
+            if (pill !== drawn) return@Runnable
             main.removeCallbacks(wake)
-            prefListener?.let { PhoneAppearance.prefs(frame.context).unregisterOnSharedPreferenceChangeListener(it) }
-            frame.animate().cancel()
-            glow?.animate()?.cancel()
-            manager?.removeView(frame)
-            glow?.let { manager?.removeView(it) }
-            host = null; name = null; divider = null; check = null; time = null
-            status = null; track = null; glow = null; manager = null
+            prefListener?.let { PhoneAppearance.prefs(drawn.context).unregisterOnSharedPreferenceChangeListener(it) }
+            prefListener = null
+            drawn.onTarget = null
+            drawn.onDrop = null
+            drawn.destroy()
+            val wm = manager
+            handle?.let { wm?.removeView(it) }
+            wm?.removeView(drawn)
+            glow?.let { wm?.removeView(it) }
+            pill = null
+            handle = null
+            glow = null
+            manager = null
+            touchTarget = null
+            cover = null
+            clearWaiters.forEach { it.countDown() }
         }
-        if (Looper.myLooper() == Looper.getMainLooper()) cleanup.run() else frame.post(cleanup)
+        if (Looper.myLooper() == Looper.getMainLooper()) cleanup.run() else drawn.post(cleanup)
     }
 
     private fun change(block: () -> Unit) {
@@ -207,227 +234,382 @@ class OverlayBadge {
         render()
     }
 
+    private fun release() {
+        inputs.updateAndGet { maxOf(0, it - 1) }
+        if (handle != null) main.post { updateHandle() }
+    }
+
+    private fun onMain(block: (FeedbackView) -> Unit) {
+        val surface = glow ?: return
+        surface.post { if (surface === glow) block(surface) }
+    }
+
     private fun render() {
-        val frame = host ?: return
-        frame.post {
-            if (frame !== host) return@post
+        val drawn = pill ?: return
+        drawn.post {
+            if (drawn !== pill) return@post
             val view = synchronized(lock) {
                 session.advance()
                 session.view()
             }
-            val appearance = PhoneAppearance.read(frame.context)
-            drawPill(frame, view, appearance)
-            drawGlow(view, appearance)
+            val appearance = PhoneAppearance.read(drawn.context)
+            // The extension's pill motion follows its animations setting, which is the Highlights switch here.
+            drawn.apply(view, view.pill && !suppressed, PillPosition.of(appearance.pillPosition), appearance.highlights)
+            glow?.let { surface ->
+                if (surface.settings != appearance) {
+                    // A glow held still by reduced motion draws no frame of its own to pick this up.
+                    surface.settings = appearance
+                    surface.invalidate()
+                }
+                val now = SystemClock.uptimeMillis()
+                val state = view.glow.takeIf { !suppressed && (appearance.highlights || appearance.ripples) }
+                if (state == null) surface.dismiss(now) else surface.show(state, now)
+                // Held back (the app's own screen, a confirmation, the lock screen): the highlight goes too.
+                if (suppressed) surface.hideBox(now)
+            }
+            updateHandle()
             main.removeCallbacks(wake)
             if (view.wakeAt >= 0) main.postAtTime(wake, view.wakeAt)
         }
     }
 
-    private fun drawPill(frame: FrameLayout, view: VisualSession.View, appearance: PhoneAppearance) {
-        val visible = view.pill && !suppressed
-        val animate = ValueAnimator.areAnimatorsEnabled()
-        if (!visible) {
-            if (frame.visibility != View.VISIBLE || leaving) return
-            if (!animate) {
-                frame.visibility = View.GONE
-                return
+    /**
+     * Puts the drag window over the pill at rest, or takes it out of the way: no pill, a pill on
+     * its way out, an overlay held back, or the agent's input running. Main thread.
+     */
+    private fun updateHandle() {
+        val view = handle ?: return
+        val wm = manager ?: return
+        val params = view.layoutParams as? WindowManager.LayoutParams ?: return
+        val rect = touchTarget?.takeIf { inputs.get() == 0 && !suppressed }
+        val aside = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0
+        if (rect == null) {
+            // Already aside: its clear is pending or done, and a repeat must not put it off.
+            if (aside) return
+            params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            wm.updateViewLayout(view, params)
+            val serial = ++coverSerial
+            // Out of the way once a frame drawn after the change is on screen, or after the wait at most.
+            afterFrame(view, INPUT_WAIT_MS) {
+                if (serial == coverSerial) {
+                    cover = null
+                    clearWaiters.forEach { it.countDown() }
+                }
             }
-            // The exit: a plain eased fade. The phone's motion rules have no scale, bounce or spring.
-            leaving = true
-            frame.animate().alpha(0f).setDuration(EXIT_MS).setInterpolator(DecelerateInterpolator())
-                .withEndAction {
-                    // A new session during the exit cancels this animation and fades the pill back in.
-                    leaving = false
-                    if (frame === host) frame.visibility = View.GONE
-                }.start()
             return
         }
-        val entering = frame.visibility != View.VISIBLE || leaving
-        leaving = false
-        place(frame, appearance)
-        name?.text = view.title
-        val named = view.title.isNotEmpty()
-        divider?.visibility = if (named) View.VISIBLE else View.GONE
-        name?.visibility = if (named) View.VISIBLE else View.GONE
-        check?.visibility = if (view.tone == VisualSession.Tone.DONE) View.VISIBLE else View.GONE
-        time?.text = view.time
-        status?.text = view.status
-        status?.visibility = if (view.folded || view.status.isEmpty()) View.GONE else View.VISIBLE
-        track?.visibility = if (view.final) View.VISIBLE else View.GONE
-        track?.setBackgroundColor(view.tone.accent)
-        frame.background = GradientDrawable().apply {
-            cornerRadius = frame.dp(18f).toFloat(); setColor(Color.BLACK)
-            setStroke(frame.dp(1f), view.tone.ring)
-        }
-        if (entering) {
-            frame.animate().cancel()
-            frame.visibility = View.VISIBLE
-            if (animate) {
-                // A plain eased fade on the medium motion token: no bounce, spring or scale-in.
-                frame.alpha = 0f
-                frame.animate().alpha(1f).setDuration(ENTER_MS).setInterpolator(DecelerateInterpolator()).start()
-            } else {
-                frame.alpha = 1f
+        val moved = params.x != rect.left || params.y != rect.top || params.width != rect.width() || params.height != rect.height()
+        if (!aside && !moved) return
+        val serial = ++coverSerial
+        // Known before the window can take a touch there, so a gesture checks it first. A window that
+        // moves can take touches where it was until the move is on screen, so that place stays covered.
+        val was = cover.takeIf { !aside && moved }
+        cover = Rect(rect).apply { was?.let { union(it) } }
+        params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        params.x = rect.left
+        params.y = rect.top
+        params.width = rect.width()
+        params.height = rect.height()
+        wm.updateViewLayout(view, params)
+        if (was != null) afterFrame(view, INPUT_WAIT_MS) { if (serial == coverSerial) cover = Rect(rect) }
+    }
+
+    /** Runs [block] once, on the main thread, after the next frame of [view] is on screen, or after [maxMs]. */
+    private fun afterFrame(view: View, maxMs: Long, block: () -> Unit) {
+        var ran = false
+        val once = Runnable {
+            if (!ran) {
+                ran = true
+                block()
             }
         }
+        view.viewTreeObserver.registerFrameCommitCallback { main.postDelayed(once, QUIET_SETTLE_MS) }
+        view.invalidate()
+        main.postDelayed(once, maxMs)
     }
 
-    /** Clear of the status bar (or the navigation bar) and at least 16 dp in, on the edge the person chose. */
-    private fun place(frame: FrameLayout, appearance: PhoneAppearance) {
-        val wm = manager ?: return
-        val params = frame.layoutParams as? WindowManager.LayoutParams ?: return
-        val insets = wm.currentWindowMetrics.windowInsets
-        val edge = if (appearance.bottom) Gravity.BOTTOM else Gravity.TOP
-        val inset = if (appearance.bottom) {
-            insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom
-        } else {
-            insets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
-        }
-        val y = maxOf(frame.dp(16f), inset + frame.dp(4f))
-        val gravity = edge or Gravity.CENTER_HORIZONTAL
-        if (params.gravity != gravity || params.y != y) {
-            params.gravity = gravity
-            params.y = y
-            wm.updateViewLayout(frame, params)
-        }
-    }
-
-    private fun drawGlow(view: VisualSession.View, appearance: PhoneAppearance) {
-        val surface = glow ?: return
-        surface.settings = appearance
-        val state = view.glow.takeIf { !suppressed && (appearance.highlights || appearance.ripples) }
-        surface.show(state)
-    }
-
-    private fun params(width: Int, height: Int, extra: Int) = WindowManager.LayoutParams(
+    /** A window in screen coordinates: no insets fitted, and over the cutout and the system bars. */
+    private fun overlay(width: Int, height: Int, extra: Int) = WindowManager.LayoutParams(
         width, height, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or extra, PixelFormat.TRANSLUCENT,
-    )
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or extra,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        fitInsetsTypes = 0
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+    }
 }
 
-private fun View.dp(n: Float) = (n * resources.displayMetrics.density).roundToInt()
-private fun View.sp(n: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, n, resources.displayMetrics).roundToInt()
-
-/** Two display frames: long enough for the compositor to show the cleared glow. */
+/** Two display frames: long enough for the compositor to show a changed window. */
 private const val QUIET_SETTLE_MS = 34L
 private const val QUIET_FALLBACK_MS = 120L
 private const val QUIET_MAX_MS = 1500L
-/** The pill's entrance: the medium motion token. */
-private const val ENTER_MS = 250L
-/** The pill's exit. */
-private const val EXIT_MS = 300L
-/** The viewport glow fades in over 0.6 s (vgIn) and out over 0.5 s (VIEWPORT_GLOW_FADE_OUT_MS). */
-private const val GLOW_IN_MS = 600L
-private const val GLOW_OUT_MS = 500L
-private const val ROW_DP = 36f
-private const val MAX_WIDTH_DP = 248f
-private const val MUTED = 0xff94a3b8.toInt()
-private const val TEXT = 0xfff1f5f9.toInt()
-private const val DIVIDER = 0x29ffffff
+/** The longest a gesture waits for the drag window to stand aside. */
+private const val INPUT_WAIT_MS = 150L
+private const val NONE = -1L
+private const val NOW = 0L
+private const val HELD = Long.MAX_VALUE
 
-/** The check mark the pill adds when a task is done, in the done colour. */
-private class CheckView(context: Context) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
-        color = VisualSession.Tone.DONE.accent
+/**
+ * The pill's touch target: an empty window over the pill at rest. A drag on it moves the pill, as a
+ * drag on the extension's dock does; the Settings position picker is the way to move it without one.
+ */
+// Built in code only, never inflated; a drag surface, not a click target.
+@SuppressLint("ClickableViewAccessibility", "ViewConstructor")
+private class HandleView(context: Context, private val pill: PillView) : View(context) {
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
-    private val path = Path()
 
-    override fun onDraw(canvas: Canvas) {
-        val w = width.toFloat()
-        val h = height.toFloat()
-        paint.strokeWidth = w / 7f
-        path.reset()
-        path.moveTo(w * .15f, h * .52f)
-        path.lineTo(w * .4f, h * .76f)
-        path.lineTo(w * .86f, h * .26f)
-        canvas.drawPath(path, paint)
-    }
+    override fun onTouchEvent(event: MotionEvent): Boolean = pill.touch(event)
 }
 
+/**
+ * The viewport glow (`ViewportGlow`), the action highlight (`ActionGlowOverlay` in box mode) and the
+ * phone's tap ripple, in one full-screen window that takes no touches. Main thread only.
+ */
 private class FeedbackView(context: Context) : View(context) {
     var settings = PhoneAppearance.read(context)
     /** Set for one screen capture so no glow or bead is frozen into a recorded still. */
     var quiet = false
     private val painter = FeedbackPainter()
-    private var state: VisualSession.Glow? = null
-    /** The state being drawn: kept while the glow fades out, so it leaves in its own colours. */
-    private var drawn: VisualSession.Glow? = null
-    private var target: RectF? = null
-    private var x = 0f
-    private var y = 0f
-    private var tap = false
-    private var marked = 0L
+    private val density = resources.displayMetrics.density
     private val origin = IntArray(2)
-    private var lastFrame = 0L
-    private var phase = 0f
 
-    /** Shows the glow in [next], or fades it out for null. A state change keeps the bead in place. */
-    fun show(next: VisualSession.Glow?) {
-        if (next == state) {
-            if (next != null) invalidate()
+    /** The look the overlay is drawn in, or null when nothing is left to draw: no glow, highlight or ripple. */
+    private var drawn: VisualSession.Glow? = null
+
+    // ViewportGlow: its state, the lap, `vgIn`, and the root's 0.5 s opacity transition.
+    private var glowState: VisualSession.Glow? = null
+    private var glowAt = 0L
+    private var lapFrom = 0L
+    private var still = false
+    private var fadeEndsAt = NONE
+    private val opacity = FloatTransition(1f)
+    private val inner = ColorTransition(0)
+    private val outer = ColorTransition(0)
+    private val brightness = FloatTransition(1f)
+
+    // ActionGlowOverlay: the box, `fsbActionGlow` from its creation, `.active` from the next frame.
+    private var box: GlowMath.Box? = null
+    private var boxAt = 0L
+    private var activeAt = NONE
+    private var boxStill = false
+    private val boxOpacity = FloatTransition(0f)
+    private var boxEndsAt = NONE
+
+    private var rippleAt = NONE
+    private var rippleX = 0f
+    private var rippleY = 0f
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        visibility = GONE
+    }
+
+    /** `show(state)`: a glow on its way out comes back; a new one fades in over 0.6 s; then the state is set. */
+    fun show(state: VisualSession.Glow, now: Long) {
+        cancelFade(now)
+        if (glowState == null) {
+            glowState = state
+            glowAt = now
+            lapFrom = now
+            still = reduced()
+            opacity.snap(1f)
+            val look = look(state)
+            inner.snap(look.inner)
+            outer.snap(look.outer)
+            brightness.snap(look.brightness)
+            live(state)
             return
         }
-        val was = state
-        state = next
-        val animate = ValueAnimator.areAnimatorsEnabled()
-        if (next != null) {
-            drawn = next
-            if (was == null) {
-                animate().cancel()
-                lastFrame = SystemClock.uptimeMillis()
-                visibility = View.VISIBLE
-                if (animate) {
-                    alpha = 0f
-                    animate().alpha(1f).setDuration(GLOW_IN_MS).setInterpolator(DecelerateInterpolator()).start()
-                } else {
-                    alpha = 1f
-                }
-            }
+        setState(state, now)
+    }
+
+    /** `dismiss()`: the glow fades out over 0.5 s and is removed; with reduced motion it goes at once. */
+    fun dismiss(now: Long) {
+        if (glowState == null || fadeEndsAt != NONE) return
+        if (reduced()) {
+            endGlow()
             invalidate()
             return
         }
-        animate().cancel()
-        if (!animate) {
-            gone()
-            return
-        }
-        animate().alpha(0f).setDuration(GLOW_OUT_MS).withEndAction { if (state == null) gone() }.start()
-    }
-
-    private fun gone() {
-        visibility = View.GONE
-        drawn = null
-        target = null
-    }
-
-    fun mark(bounds: Rect?, x: Int, y: Int, tapped: Boolean) {
-        target = bounds?.let(::RectF); this.x = x.toFloat(); this.y = y.toFloat(); tap = tapped
-        marked = SystemClock.uptimeMillis()
+        // The fade starts from the opacity on screen, `vgIn` included.
+        if (!opacity.running(now)) opacity.snap(glowOpacity(now))
+        opacity.set(0f, now, FeedbackPainter.GLOW_OUT_MS, 0L, CssMotion.EASE)
+        fadeEndsAt = now + FeedbackPainter.GLOW_OUT_MS
         invalidate()
+    }
+
+    /** `ActionGlowOverlay.show()`: any highlight goes at once, and this one fades in from the next frame. */
+    fun showBox(target: OverlayBadge.Target, now: Long) {
+        val next = GlowMath.highlight(
+            target.bounds.left.toFloat(), target.bounds.top.toFloat(), target.bounds.right.toFloat(),
+            target.bounds.bottom.toFloat(), target.editable, screenW(), screenH(), density,
+        ) ?: return
+        box = next
+        boxAt = now
+        activeAt = NONE
+        boxEndsAt = NONE
+        boxStill = reduced()
+        boxOpacity.snap(0f)
+        live(drawn ?: VisualSession.Glow.ACTING)
+        postOnAnimation {
+            if (box !== next) return@postOnAnimation
+            val at = SystemClock.uptimeMillis()
+            activeAt = at
+            if (boxStill) boxOpacity.snap(1f) else boxOpacity.set(1f, at, FeedbackPainter.BOX_FADE_MS, 0L, CssMotion.EASE_OUT)
+            invalidate()
+        }
+    }
+
+    /** `ActionGlowOverlay.hide()`: the highlight fades out over 0.25 s and is removed 250 ms from now. */
+    fun hideBox(now: Long) {
+        if (box == null || boxEndsAt != NONE) return
+        activeAt = NONE
+        if (boxStill) boxOpacity.snap(0f) else boxOpacity.set(0f, now, FeedbackPainter.BOX_FADE_MS, 0L, CssMotion.EASE_OUT)
+        boxEndsAt = now + FeedbackPainter.BOX_FADE_MS
+        invalidate()
+    }
+
+    fun ripple(x: Int, y: Int, now: Long) {
+        rippleAt = now
+        rippleX = x.toFloat()
+        rippleY = y.toFloat()
+        live(drawn ?: VisualSession.Glow.ACTING)
     }
 
     override fun onDraw(canvas: Canvas) {
         val current = drawn ?: return
-        val now = SystemClock.uptimeMillis()
+        val now = drawingTime
         val animate = ValueAnimator.areAnimatorsEnabled()
-        val acting = current == VisualSession.Glow.ACTING
-        val age = now - marked
-        val lap = if (acting) FeedbackPainter.ACTIVE_LAP_MS else FeedbackPainter.IDLE_LAP_MS
-        if (animate) phase = (phase + (now - lastFrame).coerceIn(0L, 80L) / lap) % 1f
-        lastFrame = now
-        if (!quiet) {
-            val density = resources.displayMetrics.density
-            if (settings.highlights) painter.edge(canvas, width, height, density, acting, phase)
-            if (age < FeedbackPainter.MARK_MS) {
-                getLocationOnScreen(origin)
-                canvas.withTranslation(-origin[0].toFloat(), -origin[1].toFloat()) {
-                    painter.mark(this, density, age, animate, acting, target, x, y, tap, settings.highlights, settings.ripples)
-                }
-            }
+        if (fadeEndsAt != NONE && now >= fadeEndsAt) endGlow()
+        if (boxEndsAt != NONE && now >= boxEndsAt) box = null
+        if (rippleAt != NONE && now - rippleAt >= FeedbackPainter.MARK_MS) rippleAt = NONE
+        if (glowState != null && still != reduced()) {
+            // The motion setting changed under a running glow: the bead starts its lap again, or holds.
+            still = reduced()
+            lapFrom = now
         }
-        // Frames are drawn only while the glow is up: nothing runs between sessions.
-        if (animate && settings.highlights) postInvalidateOnAnimation()
-        else if (age < FeedbackPainter.MARK_MS) postInvalidateDelayed(FeedbackPainter.MARK_MS - age)
+        if (!quiet) {
+            drawGlow(canvas, now)
+            getLocationOnScreen(origin)
+            canvas.save()
+            canvas.translate(-origin[0].toFloat(), -origin[1].toFloat())
+            box?.let { b ->
+                val pulse = if (boxStill) 0f else GlowMath.pulse(now - boxAt)
+                val scale = if (boxStill || activeAt == NONE) 1f else GlowMath.appear(now - activeAt)
+                painter.box(canvas, density, b, pulse, scale, boxOpacity.value(now), !boxStill)
+            }
+            if (rippleAt != NONE) {
+                painter.ripple(canvas, density, maxOf(0L, now - rippleAt), animate,
+                    current == VisualSession.Glow.ACTING, rippleX, rippleY)
+            }
+            canvas.restore()
+        }
+        // Frames run only while something moves; the loop stops with the last glow, highlight or ripple.
+        when (val next = nextFrame(now, animate)) {
+            NOW -> postInvalidateOnAnimation()
+            NONE -> post { retire() }
+            HELD -> Unit
+            else -> postInvalidateDelayed(maxOf(1L, next - now))
+        }
     }
+
+    private fun drawGlow(canvas: Canvas, now: Long) {
+        val state = glowState ?: return
+        if (!settings.highlights) return
+        val alpha = glowOpacity(now)
+        if (alpha <= 0f) return
+        val look = look(state)
+        val progress = if (still) 0f else GlowMath.lap(lapFrom, now, look.lapMs)
+        painter.edge(canvas, width, height, density, FeedbackPainter.Edge(
+            inner.value(now), outer.value(now), look.color1, look.color2, brightness.value(now), progress, alpha,
+        ))
+    }
+
+    /** `setState`: a glow on its way out stays on its way out, and the bead keeps its place in the lap. */
+    private fun setState(state: VisualSession.Glow, now: Long) {
+        val current = glowState ?: return
+        if (fadeEndsAt != NONE || current == state) return
+        val look = look(state)
+        if (!still) lapFrom = GlowMath.keepPlace(lapFrom, now, look(current).lapMs, look.lapMs)
+        glowState = state
+        drawn = state
+        // The ambient shadow and the bead's brightness ease over 0.5 s; the bead's colours change at once.
+        inner.set(look.inner, now, FeedbackPainter.GLOW_EASE_MS, 0L, CssMotion.EASE)
+        outer.set(look.outer, now, FeedbackPainter.GLOW_EASE_MS, 0L, CssMotion.EASE)
+        brightness.set(look.brightness, now, FeedbackPainter.GLOW_EASE_MS, 0L, CssMotion.EASE)
+        invalidate()
+    }
+
+    /** `_cancelFade()`: `.out` comes off and the opacity heads back to 1. */
+    private fun cancelFade(now: Long) {
+        if (fadeEndsAt == NONE) return
+        fadeEndsAt = NONE
+        if (reduced()) opacity.snap(1f) else opacity.set(1f, now, FeedbackPainter.GLOW_OUT_MS, 0L, CssMotion.EASE)
+    }
+
+    /** The glow root's opacity: `vgIn` from 0 over 0.6 s, under any transition `.out` started. */
+    private fun glowOpacity(now: Long): Float {
+        val base = opacity.value(now)
+        if (opacity.running(now) || still) return base
+        val entering = CssMotion.once(now - glowAt, FeedbackPainter.GLOW_IN_MS, CssMotion.EASE) ?: return base
+        return CssMotion.lerp(0f, base, entering).coerceIn(0f, 1f)
+    }
+
+    private fun endGlow() {
+        glowState = null
+        fadeEndsAt = NONE
+        opacity.snap(1f)
+    }
+
+    private fun live(look: VisualSession.Glow) {
+        drawn = look
+        if (visibility != VISIBLE) visibility = VISIBLE
+        invalidate()
+    }
+
+    /** Nothing is left to draw: the window shows nothing and no frame is asked for until the next show. */
+    private fun retire() {
+        if (glowState != null || box != null || rippleAt != NONE) return
+        drawn = null
+        visibility = GONE
+    }
+
+    /**
+     * [NOW] while anything moves; else the time of the next change, [HELD] when something stays up
+     * unchanged until it is told otherwise, or [NONE] when nothing is left.
+     */
+    private fun nextFrame(now: Long, animate: Boolean): Long {
+        var next = NONE
+        fun at(time: Long) {
+            if (next == NONE || time < next) next = time
+        }
+        if (glowState != null) {
+            val easing = opacity.running(now) || inner.running(now) || outer.running(now) || brightness.running(now)
+            val entering = !still && now - glowAt < FeedbackPainter.GLOW_IN_MS
+            if (settings.highlights && (!still || easing || entering)) return NOW
+            at(if (fadeEndsAt != NONE) fadeEndsAt else HELD)
+        }
+        if (box != null) {
+            if (!boxStill || boxOpacity.running(now)) return NOW
+            at(if (boxEndsAt != NONE) boxEndsAt else HELD)
+        }
+        if (rippleAt != NONE) {
+            if (animate) return NOW
+            at(rippleAt + FeedbackPainter.MARK_MS)
+        }
+        return next
+    }
+
+    private fun look(state: VisualSession.Glow) =
+        if (state == VisualSession.Glow.ACTING) FeedbackPainter.ACTING_STATE else FeedbackPainter.THINKING_STATE
+
+    private fun reduced() = !ValueAnimator.areAnimatorsEnabled()
+
+    private fun screenW() = (width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels).toFloat()
+
+    private fun screenH() = (height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
 }

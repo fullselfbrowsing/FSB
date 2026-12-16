@@ -34,6 +34,8 @@ class ActionExecutor(
     private val windowPackage: (Int) -> String? = { null },
     private val secrets: TypedSecrets = TypedSecrets(),
     private val clock: SettleClock = InstantSettle(),
+    /** The node a ref names, for the overlay's highlight; calls without a ref get none, as in the extension. */
+    private val targetLookup: (String) -> OverlayBadge.Target? = { null },
 ) {
     val logSink = StringBuilder()
     private var watch = StuckWatch()
@@ -106,7 +108,8 @@ class ActionExecutor(
         if (stuck == "force-stop" || stuck == "stuck") {
             return ActionResult(success = false, errorCode = stuck, tool = tool)
         }
-        badge.setActing()
+        // The highlight is drawing only: a lookup that fails leaves the action unhighlighted, never failed.
+        badge.setActing(ref?.takeIf { it.isNotBlank() }?.let { runCatching { targetLookup(it) }.getOrNull() })
         val before = tree()
         val dispatched = whileConnected {
             sink.arm(ref, coordinateValue(raw, "x"), coordinateValue(raw, "y"))

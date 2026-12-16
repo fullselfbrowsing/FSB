@@ -203,6 +203,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 if (pendingAction == null) pendingAction = PendingAction(raw, client.connectionGeneration, supervisor.gate.pendingPackage)
                 showGate()
             }
+            client.onActivity = { form -> badge.noteActivity(form) }
             client.onRefusal = { code ->
                 if (code == "locked" || code == "pairing_lost" || code == "no_go" || code == "advanced_protection") {
                     stopAgent(when (code) {
@@ -240,6 +241,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             windowPackage = ::packageForWindow,
             secrets = secrets,
             clock = RealSettle(),
+            targetLookup = { ref -> liveTree.highlight(ref)?.let { (bounds, editable) -> OverlayBadge.Target(bounds, editable) } },
         )
     }
 
@@ -275,9 +277,12 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         perception.screenGuard = { fixture -> screenRefusal(fixture.nodes) }
         platformSink.feedback = { bounds, x, y, tapped ->
-            badge.target(bounds, x, y, tapped)
+            // The highlight follows the action (setActing); a tap adds the phone's ripple.
+            if (tapped) badge.ripple(x, y)
             stills.mark(bounds?.let { Box(it.left, it.top, it.right, it.bottom) }, x, y, tapped)
         }
+        platformSink.inputStart = { bounds -> badge.beginInput(bounds) }
+        platformSink.inputDone = { badge.endInput() }
         recorder.onClosed = { saved, status ->
             stills.finish(status, keep = saved != null) { recorder.journal?.ids().orEmpty() }
         }

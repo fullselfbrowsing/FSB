@@ -115,6 +115,24 @@ class LiveTree(
         return rect
     }
 
+    /** Where [ref] is on screen and whether it takes text: what the action highlight frames. */
+    fun highlight(ref: String): Pair<Rect, Boolean>? {
+        val key = refs.keyFor(ref) ?: return null
+        var found: Pair<Rect, Boolean>? = null
+        withRoots { root, windowId, windowType ->
+            val node = find(root, windowId, windowType, key) ?: return@withRoots false
+            try {
+                val rect = Rect()
+                node.getBoundsInScreen(rect)
+                found = rect to node.isEditable
+                true
+            } finally {
+                if (node !== root) node.recycle()
+            }
+        }
+        return found
+    }
+
     fun packageOf(ref: String?): String? {
         if (ref.isNullOrBlank()) return null
         val key = refs.keyFor(ref) ?: return null
@@ -254,6 +272,11 @@ class LiveTree(
             for (window in windows) {
                 val root = window.root ?: continue
                 try {
+                    // The overlay's own windows, the pill's drag target among them, are never the
+                    // agent's to act on, hit-test or read for secrets.
+                    if (window.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+                        root.packageName?.toString() == WindowFilter.OWN_PACKAGE
+                    ) continue
                     if (visit(root, window.id, window.type)) return true
                 } finally {
                     root.recycle()

@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.bridge
 
 import com.fullselfbrowsing.phone.Diagnostics
+import com.fullselfbrowsing.phone.indicator.IconActivity
 import com.fullselfbrowsing.phone.safety.NoGoList
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
@@ -46,6 +47,8 @@ class BridgeClient(
     var onDisconnected: () -> Unit = {}
     var onConfirmation: ((String) -> Unit)? = null
     var onRefusal: ((String) -> Unit)? = null
+    /** What kind of work a frame starts, for the pill's motion (`_noteIconActivity`). Never gates the frame. */
+    internal var onActivity: (IconActivity.Form) -> Unit = {}
     var contextProvider: (String) -> ActionContext = { ActionContext() }
     var sessionPurpose: String = PairingPayload.PURPOSE
     var pendingDial: String = PairingPayload.LOOPBACK
@@ -92,6 +95,8 @@ class BridgeClient(
         if (type == "mcp:ping") {
             return HandleResult(success = true, errorCode = null, payload = mapOf("pong" to true))
         }
+        // As the extension's router does before its switch: whatever the frame's outcome.
+        IconActivity.of(type, tool)?.let { form -> runCatching { onActivity(form) } }
         if (privateSurfaceVisible()) return HandleResult(false, "confirmation_pending")
         if (supervisor.selfDisabled) return HandleResult(false, "self_disabled")
         // The question about the phone itself carries no screen content, so it reads no

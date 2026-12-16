@@ -103,8 +103,8 @@ internal fun ControlPanel(paused: Boolean, scan: () -> Unit, vault: () -> Unit, 
                         Panel {
                             Text("Theme")
                             Choice(listOf("System", "Dark", "Light"), draft.theme) { draft = draft.copy(theme = it) }
-                            Text("Overlay position")
-                            Choice(listOf("Top", "Bottom"), if (draft.bottom) "Bottom" else "Top") { draft = draft.copy(bottom = it == "Bottom") }
+                            Spacer(Modifier.height(8.dp))
+                            PillPositionPicker(draft.pillPosition) { draft = draft.copy(pillPosition = it) }
                         }
                         Panel {
                             Toggle("Animated action highlights", draft.highlights) { draft = draft.copy(highlights = it) }

@@ -23,6 +23,13 @@ class PlatformGestureSink(
     // The platform's global actions (Back, Home, Recents). A seam, so which action each key name
     // asks for can be checked on the JVM without a running service.
     var globalAction: (Int) -> Boolean = { action -> service.performGlobalAction(action) }
+    /**
+     * A gesture is about to be sent, over these screen bounds, and it has ended. The overlay's drag
+     * target stands aside in between, so the agent's own touches reach the app below the pill.
+     */
+    var inputStart: (android.graphics.Rect?) -> Unit = {}
+    var inputDone: () -> Unit = {}
+    private val held = java.util.concurrent.ConcurrentHashMap.newKeySet<Runnable>()
     private var armedRef: String? = null
     private var armedX = 0
     private var armedY = 0
@@ -140,6 +147,8 @@ class PlatformGestureSink(
         generation += 1
         didPerform = false
         mainHandler.removeCallbacksAndMessages(null)
+        // A result callback cleared above would never end its hold on the overlay.
+        held.toList().forEach { it.run() }
     }
 
     override fun stroke(x: Int, y: Int, durationMs: Long) {
@@ -268,18 +277,64 @@ class PlatformGestureSink(
     fun dispatch(gesture: GestureDescription, strokes: Int, durationMs: Long): Boolean {
         if (surfaceProtected() || strokes <= 0 || strokes > 20 || durationMs > 60_000L) return false
         val seen = generation
-        return service.dispatchGesture(
+        val release = hold(gesture, durationMs)
+        val sent = service.dispatchGesture(
             gesture,
             object : AccessibilityService.GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription?) {
                     if (seen != generation) didPerform = false
+                    release.run()
                 }
 
                 override fun onCancelled(gestureDescription: GestureDescription?) {
                     if (seen == generation) didPerform = false
+                    release.run()
                 }
             },
             mainHandler,
+        )
+        if (!sent) release.run()
+        return sent
+    }
+
+    /**
+     * Holds the overlay's drag target out of the way for one gesture. The hold ends once: on the
+     * gesture's result, a refused dispatch, [cancelInFlight], or a timer past the gesture's length.
+     */
+    private fun hold(gesture: GestureDescription, durationMs: Long): Runnable {
+        inputStart(strokeBounds(gesture))
+        val done = java.util.concurrent.atomic.AtomicBoolean(false)
+        lateinit var release: Runnable
+        release = Runnable {
+            if (done.compareAndSet(false, true)) {
+                held.remove(release)
+                mainHandler.removeCallbacks(release)
+                inputDone()
+            }
+        }
+        held.add(release)
+        mainHandler.postDelayed(release, durationMs + INPUT_GRACE_MS)
+        return release
+    }
+
+    /** Every stroke's path inside one box. A tap or a straight swipe has no area, so RectF.union would skip it. */
+    private fun strokeBounds(gesture: GestureDescription): android.graphics.Rect? {
+        if (gesture.strokeCount <= 0) return null
+        val bounds = android.graphics.RectF()
+        var left = Float.MAX_VALUE
+        var top = Float.MAX_VALUE
+        var right = -Float.MAX_VALUE
+        var bottom = -Float.MAX_VALUE
+        for (i in 0 until gesture.strokeCount) {
+            gesture.getStroke(i).path.computeBounds(bounds, true)
+            left = minOf(left, bounds.left)
+            top = minOf(top, bounds.top)
+            right = maxOf(right, bounds.right)
+            bottom = maxOf(bottom, bounds.bottom)
+        }
+        return android.graphics.Rect(
+            kotlin.math.floor(left).toInt() - 1, kotlin.math.floor(top).toInt() - 1,
+            kotlin.math.ceil(right).toInt() + 1, kotlin.math.ceil(bottom).toInt() + 1,
         )
     }
 
@@ -350,3 +405,6 @@ class PlatformGestureSink(
         }
     }
 }
+
+/** How long past a gesture's own length its hold on the overlay can last if no result ever comes. */
+private const val INPUT_GRACE_MS = 2_000L
