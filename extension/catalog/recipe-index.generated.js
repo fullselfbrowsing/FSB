@@ -42,6 +42,188 @@
     },
     {
       "schemaVersion": 3,
+      "id": "airtable.get_base_schema",
+      "origin": "https://airtable.com",
+      "endpoint": "/v0.3/application/{{base_id}}/read",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "base_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Base ID (app prefix)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "base_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "airtable-json"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "airtable.get_field_choices",
+      "origin": "https://airtable.com",
+      "endpoint": "/v0.3/application/{{base_id}}/read",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "base_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Base ID (app prefix)"
+          },
+          "table_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Table ID (tbl prefix)"
+          },
+          "field_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Field/column ID (fld prefix)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "base_id",
+          "table_id",
+          "field_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "airtable-json"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "airtable.get_record_activity",
+      "origin": "https://airtable.com",
+      "endpoint": "/v0.3/row/{{record_id}}/readRowActivitiesAndComments",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "base_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Base ID (app prefix)"
+          },
+          "table_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Table ID (tbl prefix)"
+          },
+          "record_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Record ID (rec prefix)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "base_id",
+          "table_id",
+          "record_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "airtable-json"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "airtable.get_record",
+      "origin": "https://airtable.com",
+      "endpoint": "/v0.3/application/{{base_id}}/read",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "base_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Base ID (app prefix)"
+          },
+          "table_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Table ID (tbl prefix)"
+          },
+          "record_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Record ID (rec prefix)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "base_id",
+          "table_id",
+          "record_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "airtable-json"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "airtable.list_records",
+      "origin": "https://airtable.com",
+      "endpoint": "/v0.3/application/{{base_id}}/read",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "base_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Base ID (app prefix)"
+          },
+          "table_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Table ID (tbl prefix)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "base_id",
+          "table_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "airtable-json"
+    },
+    {
+      "schemaVersion": 3,
       "id": "amplitude.get_color_palettes",
       "origin": "https://app.amplitude.com",
       "endpoint": "/t/graphql/org/{{context_id}}",
@@ -4321,6 +4503,90 @@
     },
     {
       "schemaVersion": 3,
+      "id": "confluence.get_page_children",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/wiki/api/v2/pages/{{page_id}}/children",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "description": "Confluence page ID"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "default": 25
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "cursor": "{{cursor?}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "emptyAsMissing": [
+        "cursor"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "confluence.get_page",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/wiki/api/v2/pages/{{page_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "description": "Confluence page ID"
+          },
+          "include_body": {
+            "type": "boolean",
+            "description": "Whether to include page body content"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_id"
+        ]
+      },
+      "request": {
+        "confluenceRoute": true,
+        "query": {
+          "body-format": "storage"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "responseShape": "type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && (contains(keys(@), 'id') || contains(keys(@), 'title') || contains(keys(@), 'spaceId'))"
+    },
+    {
+      "schemaVersion": 3,
       "id": "confluence.get_space",
       "origin": "https://example.atlassian.net",
       "endpoint": "/wiki/api/v2/spaces/{{space_id}}",
@@ -4349,6 +4615,99 @@
       "extract": "@",
       "tenantFamily": "atlassian.net",
       "expectedShape": "(type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && (contains(keys(@), 'id') || contains(keys(@), 'key') || contains(keys(@), 'name'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "confluence.get_user_profile",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/wiki/rest/api/user/current",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "description": "Atlassian account ID; omit for the current user"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "confluenceRoute": true,
+        "query": {
+          "accountId": "{{account_id?}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "responseShape": "type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && (contains(keys(@), 'accountId') || contains(keys(@), 'displayName') || contains(keys(@), 'publicName'))",
+      "emptyAsMissing": [
+        "account_id"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "confluence.list_comment_replies",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/wiki/api/v2/footer-comments/{{comment_id}}/children",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "string",
+            "description": "Confluence comment ID"
+          },
+          "comment_type": {
+            "type": "string",
+            "description": "Parent comment type: inline or footer"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "default": 25
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          },
+          "body_format": {
+            "type": "string",
+            "description": "Body format: storage or atlas_doc_format",
+            "default": "storage"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "comment_id",
+          "comment_type"
+        ]
+      },
+      "request": {
+        "confluenceRoute": true,
+        "query": {
+          "limit": "{{limit}}",
+          "cursor": "{{cursor?}}",
+          "body-format": "{{body_format}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "responseShape": "type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array'",
+      "emptyAsMissing": [
+        "cursor",
+        "body_format"
+      ]
     },
     {
       "schemaVersion": 3,
@@ -4581,6 +4940,57 @@
       "extract": "@",
       "tenantFamily": "atlassian.net",
       "expectedShape": "(type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "confluence.list_pages",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/wiki/api/v2/pages",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "space_id": {
+            "type": "string",
+            "description": "Confluence space ID"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "default": 25
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort order"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "confluenceRoute": true,
+        "query": {
+          "limit": "{{limit}}",
+          "sort": "{{sort?}}",
+          "cursor": "{{cursor?}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "responseShape": "type(@) == 'object' && type(error) != 'object' && type(message) != 'string' && type(errors) != 'array' && type(errorMessages) != 'array' && type(results) == 'array'",
+      "emptyAsMissing": [
+        "space_id",
+        "sort",
+        "cursor"
+      ]
     },
     {
       "schemaVersion": 3,
@@ -9101,6 +9511,29 @@
       "id": "jira.list_issue_types",
       "origin": "https://example.atlassian.net",
       "endpoint": "/rest/api/3/issuetype",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "@",
+      "tenantFamily": "atlassian.net",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "jira.list_priorities",
+      "origin": "https://example.atlassian.net",
+      "endpoint": "/rest/api/3/priority",
       "method": "GET",
       "authStrategy": "same-origin-cookie",
       "params": {
@@ -15897,6 +16330,58 @@
     },
     {
       "schemaVersion": 3,
+      "id": "reddit.get_comment_thread",
+      "origin": "https://www.reddit.com",
+      "endpoint": "/r/{{subreddit}}/comments/{{post_id}}.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subreddit": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Subreddit name without r/ prefix"
+          },
+          "post_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Post ID without t3_ prefix"
+          },
+          "comment_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comment ID without t1_ prefix"
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Max reply nesting depth below the target comment"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500,
+            "description": "Max number of child comments to return"
+          }
+        },
+        "required": [
+          "subreddit",
+          "post_id",
+          "comment_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "reddit-json"
+    },
+    {
+      "schemaVersion": 3,
       "id": "reddit.get_me",
       "origin": "https://www.reddit.com",
       "endpoint": "/user/me/about.json",
@@ -15915,6 +16400,64 @@
       },
       "extract": "{me: {name: to_string(not_null(((data.name == `0` || data.name == `false` || data.name == '' || data.name == `null`) && [''] || [data.name]) | [0], '')), id: to_string(not_null(((data.id == `0` || data.id == `false` || data.id == '' || data.id == `null`) && [''] || [data.id]) | [0], '')), total_karma: (data.total_karma == `true` && `1` || (to_number(data.total_karma) >= `-1.7976931348623157e308` && to_number(data.total_karma) <= `1.7976931348623157e308` && to_number(data.total_karma)) || `0`), link_karma: (data.link_karma == `true` && `1` || (to_number(data.link_karma) >= `-1.7976931348623157e308` && to_number(data.link_karma) <= `1.7976931348623157e308` && to_number(data.link_karma)) || `0`), comment_karma: (data.comment_karma == `true` && `1` || (to_number(data.comment_karma) >= `-1.7976931348623157e308` && to_number(data.comment_karma) <= `1.7976931348623157e308` && to_number(data.comment_karma)) || `0`), created_utc: (data.created_utc == `true` && `1` || (to_number(data.created_utc) >= `-1.7976931348623157e308` && to_number(data.created_utc) <= `1.7976931348623157e308` && to_number(data.created_utc)) || `0`), is_gold: !contains(`[null, false, 0, \"\"]`, data.is_gold), is_mod: !contains(`[null, false, 0, \"\"]`, data.is_mod), description: to_string(not_null(((data.subreddit.public_description == `0` || data.subreddit.public_description == `false` || data.subreddit.public_description == '' || data.subreddit.public_description == `null`) && [''] || [data.subreddit.public_description]) | [0], ''))}}",
       "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(data) == 'object' && (to_string(not_null(((data.name == `0` || data.name == `false` || data.name == '' || data.name == `null`) && [''] || [data.name]) | [0], '')) != '' || to_string(not_null(((data.id == `0` || data.id == `false` || data.id == '' || data.id == `null`) && [''] || [data.id]) | [0], '')) != '')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "reddit.get_post",
+      "origin": "https://www.reddit.com",
+      "endpoint": "/r/{{subreddit}}/comments/{{post_id}}.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subreddit": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Subreddit name without r/ prefix"
+          },
+          "post_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Post ID without t3_ prefix"
+          },
+          "comment_limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500,
+            "description": "Max number of top-level comments"
+          },
+          "comment_depth": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Max comment nesting depth"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "confidence",
+              "top",
+              "new",
+              "controversial",
+              "old",
+              "qa"
+            ],
+            "description": "Comment sort order"
+          }
+        },
+        "required": [
+          "subreddit",
+          "post_id"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "reddit-json"
     },
     {
       "schemaVersion": 3,
@@ -16067,6 +16610,72 @@
     },
     {
       "schemaVersion": 3,
+      "id": "reddit.list_posts",
+      "origin": "https://www.reddit.com",
+      "endpoint": "/{{sort}}.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subreddit": {
+            "type": "string",
+            "description": "Subreddit name without r/ prefix"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "hot",
+              "new",
+              "top",
+              "rising",
+              "controversial"
+            ],
+            "description": "Sort order"
+          },
+          "t": {
+            "type": "string",
+            "enum": [
+              "hour",
+              "day",
+              "week",
+              "month",
+              "year",
+              "all"
+            ],
+            "description": "Time period"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of posts to return"
+          },
+          "after": {
+            "type": "string",
+            "description": "Pagination cursor"
+          },
+          "include_body": {
+            "type": "boolean",
+            "description": "Include post body and external URL"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "reddit-json",
+      "emptyAsMissing": [
+        "subreddit",
+        "after"
+      ]
+    },
+    {
+      "schemaVersion": 3,
       "id": "reddit.list_subscriptions",
       "origin": "https://www.reddit.com",
       "endpoint": "/subreddits/mine/subscriber.json",
@@ -16113,6 +16722,88 @@
     },
     {
       "schemaVersion": 3,
+      "id": "reddit.list_user_content",
+      "origin": "https://www.reddit.com",
+      "endpoint": "/user/{{username}}/{{where}}.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Reddit username without u/ prefix"
+          },
+          "where": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "submitted",
+              "comments",
+              "saved",
+              "upvoted",
+              "downvoted",
+              "hidden",
+              "gilded"
+            ],
+            "description": "Content type to list"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "hot",
+              "new",
+              "top",
+              "controversial"
+            ],
+            "description": "Sort order"
+          },
+          "t": {
+            "type": "string",
+            "enum": [
+              "hour",
+              "day",
+              "week",
+              "month",
+              "year",
+              "all"
+            ],
+            "description": "Time period"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of results"
+          },
+          "after": {
+            "type": "string",
+            "description": "Pagination cursor"
+          },
+          "include_body": {
+            "type": "boolean",
+            "description": "Include post/comment body text"
+          }
+        },
+        "required": [
+          "username",
+          "where"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "reddit-json",
+      "emptyAsMissing": [
+        "after"
+      ]
+    },
+    {
+      "schemaVersion": 3,
       "id": "reddit.read_inbox",
       "origin": "https://www.reddit.com",
       "endpoint": "/message/inbox.json",
@@ -16156,6 +16847,79 @@
         "param": "after",
         "next": "data.after"
       }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "reddit.search_posts",
+      "origin": "https://www.reddit.com",
+      "endpoint": "/search.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query string"
+          },
+          "subreddit": {
+            "type": "string",
+            "description": "Restrict search to this subreddit"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "relevance",
+              "hot",
+              "top",
+              "new",
+              "comments"
+            ],
+            "description": "Sort order"
+          },
+          "t": {
+            "type": "string",
+            "enum": [
+              "hour",
+              "day",
+              "week",
+              "month",
+              "year",
+              "all"
+            ],
+            "description": "Time period filter"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of results"
+          },
+          "after": {
+            "type": "string",
+            "description": "Pagination cursor"
+          },
+          "include_body": {
+            "type": "boolean",
+            "description": "Include post body and external URL"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "reddit-json",
+      "emptyAsMissing": [
+        "subreddit",
+        "after"
+      ]
     },
     {
       "schemaVersion": 3,
@@ -127914,6 +128678,17 @@
     "schemaVersion": 1,
     "cohorts": [
       {
+        "id": "airtable-reads",
+        "enabled": true,
+        "operations": [
+          "airtable.get_base_schema",
+          "airtable.get_field_choices",
+          "airtable.get_record",
+          "airtable.get_record_activity",
+          "airtable.list_records"
+        ]
+      },
+      {
         "id": "amplitude-reads",
         "enabled": true,
         "operations": [
@@ -128075,12 +128850,17 @@
         "id": "confluence-reads",
         "enabled": true,
         "operations": [
+          "confluence.get_page",
+          "confluence.get_page_children",
           "confluence.get_space",
+          "confluence.get_user_profile",
+          "confluence.list_comment_replies",
           "confluence.list_comments",
           "confluence.list_inline_comments",
           "confluence.list_labels",
           "confluence.list_page_attachments",
           "confluence.list_page_versions",
+          "confluence.list_pages",
           "confluence.list_spaces",
           "confluence.search"
         ]
@@ -128139,6 +128919,7 @@
           "jira.list_boards",
           "jira.list_comments",
           "jira.list_issue_types",
+          "jira.list_priorities",
           "jira.list_projects",
           "jira.list_sprints",
           "jira.search_users"
@@ -128457,13 +129238,18 @@
         "id": "reddit-reads",
         "enabled": true,
         "operations": [
+          "reddit.get_comment_thread",
           "reddit.get_me",
+          "reddit.get_post",
           "reddit.get_subreddit",
           "reddit.get_user",
           "reddit.list_flairs",
           "reddit.list_popular_subreddits",
+          "reddit.list_posts",
           "reddit.list_subscriptions",
+          "reddit.list_user_content",
           "reddit.read_inbox",
+          "reddit.search_posts",
           "reddit.search_subreddits"
         ]
       },

@@ -274,22 +274,47 @@
   }
 
   function readHandler(slug, params, requestForArgs, parser) {
+    var activity = slug === 'airtable.get_record_activity';
+    var endpoint = activity ? '/v0.3/row/{{record_id}}/readRowActivitiesAndComments' : '/v0.3/application/{{base_id}}/read';
+
+    function request(args) {
+      var req = requestForArgs(args);
+      return apiSpec(req.endpoint, req.params, req.appId);
+    }
+
+    function decode(result, args) {
+      var data = resultData(result, slug);
+      if (!data || data.success === false) { return data; }
+      var parsed = parser(data, args);
+      if (!parsed) { return fallback(slug, 'airtable-api-shape-mismatch'); }
+      return { success: true, data: parsed };
+    }
+
     return {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      responseContract: {
+        kind: 'airtable-json',
+        endpoint: endpoint,
+        bind: function (args) {
+          // The base selects the application header and, on application reads,
+          // the path. Activity reads take the record path and fixed table query.
+          var safeId = /^[A-Za-z0-9_-]{1,128}$/;
+          if (!safeId.test(args.base_id) || (activity && !safeId.test(args.record_id))) {
+            throw new Error('invalid-airtable-request-scope');
+          }
+          return request(args);
+        },
+        decode: decode
+      },
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'airtable-execute-bound-spec-unavailable');
         }
-        var req = requestForArgs(args || {});
-        var res = await ctx.executeBoundSpec(apiSpec(req.endpoint, req.params || {}, req.appId), ctx.tabId);
-        var data = resultData(res, slug);
-        if (!data || data.success === false) { return data; }
-        var parsed = parser(data, args || {});
-        if (!parsed) { return fallback(slug, 'airtable-api-shape-mismatch'); }
-        return { success: true, data: parsed };
+        var input = args || {};
+        return decode(await ctx.executeBoundSpec(request(input), ctx.tabId), input);
       }
     };
   }
