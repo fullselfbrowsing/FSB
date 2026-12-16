@@ -942,6 +942,50 @@ test('shadow clicks pass real readiness and post-click failures never invite ano
     } finally { await close(); }
   });
 
+// A plain selector or click text finds what sits inside an open shadow root
+// once the page itself has no match; closed roots stay out of reach of both.
+test('plain selectors and click text reach into open shadow roots',
+  { skip: !chrome }, async () => {
+    const { ws, close } = await openFixture('shadow-components.html');
+    try {
+      await shadowComponentResults(ws);
+      const results = await evaluate(ws, `(async () => {
+        const out = {};
+        out.type = await FSB.tools.type({ selector: '#inner', text: 'plain', clear_first: true });
+        out.typedInto = { open: innerField('open-field').value, closed: innerField('closed-field').value };
+        const addButton = (host, id, label) => {
+          const button = document.createElement('button');
+          button.id = id; button.textContent = label; button.setAttribute('aria-expanded', 'false');
+          button.clicks = 0;
+          button.addEventListener('click', () => { button.clicks++; button.setAttribute('aria-expanded', 'true'); });
+          chrome.dom.openOrClosedShadowRoot(document.querySelector(host)).append(button);
+          return button;
+        };
+        const open = addButton('open-field', 'apply', 'Apply coupon');
+        const closed = addButton('closed-field', 'secret', 'Closed action');
+        out.byText = await FSB.tools.click({ text: 'Apply coupon' });
+        out.textClicks = open.clicks;
+        open.setAttribute('aria-expanded', 'false');
+        out.bySelector = await FSB.tools.click({ selector: '#apply' });
+        out.selectorClicks = open.clicks;
+        out.closedText = await FSB.tools.click({ text: 'Closed action' });
+        out.closedSelector = await FSB.tools.click({ selector: '#secret' });
+        out.closedClicks = closed.clicks;
+        return out;
+      })()`);
+      assert.equal(results.type.success, true, results.type.error);
+      assert.equal(results.typedInto.open, 'plain', 'the first open root in page order');
+      assert.notEqual(results.typedInto.closed, 'plain');
+      assert.equal(results.byText.success, true, results.byText.error);
+      assert.equal(results.textClicks, 1);
+      assert.equal(results.bySelector.success, true, results.bySelector.error);
+      assert.equal(results.selectorClicks, 2);
+      assert.equal(results.closedText.success, false);
+      assert.equal(results.closedSelector.success, false);
+      assert.equal(results.closedClicks, 0);
+    } finally { await close(); }
+  });
+
 // The real readiness checks scroll each target into view first. After that
 // scroll an action keeps the node it found, looks a plain selector up again
 // only when that node left the page, and never re-targets a snapshot ref.

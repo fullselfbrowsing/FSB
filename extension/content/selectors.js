@@ -551,6 +551,25 @@
       } catch (_e) {}
     }
 
+    // Open shadow roots: a plain selector also finds an element inside a web
+    // component (the first match in page order), but only after the page
+    // itself had none, so selectors that work today keep their meaning.
+    if (!element && !sanitized.includes('>>>') && typeof FSB.getOpenShadowRoots === 'function') {
+      const fsbIdSelector = /^[a-z][a-z0-9_-]+$/.test(sanitized) ? '[data-fsb-id="' + sanitized + '"]' : null;
+      for (const root of FSB.getOpenShadowRoots()) {
+        try {
+          element = root.querySelector(sanitized) || (fsbIdSelector ? root.querySelector(fsbIdSelector) : null);
+        } catch (_e) {
+          element = null;
+          break;
+        }
+        if (element) {
+          logger.debug('Found element inside an open shadow root', { sessionId: FSB.sessionId, selector: sanitized });
+          break;
+        }
+      }
+    }
+
     // SPEED-04: Cache the found element for future lookups
     if (element) {
       FSB.elementCache.set(sanitized, element);

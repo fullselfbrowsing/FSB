@@ -183,6 +183,53 @@ test('#208 the snapshot says when it left elements out', { skip: !chrome }, asyn
   assert.ok(big.totalElements >= small.totalElements + 70, `totalElements ${big.totalElements}`);
 });
 
+// A web component that attaches its open shadow root after the page loaded
+// (no DOM mutation announces that). The snapshot lists what is inside it, its
+// refs and plain selectors reach it, and reads include its text and the text
+// it shows through a slot.
+test('a web component attached after load is listed, reachable and read', { skip: !chrome }, async () => {
+  const before = await snapshot();
+  assert.equal(refFor(before.markdownSnapshot, 'textbox "Shadow name"'), undefined);
+  await evaluate(`(() => {
+    customElements.define('late-form', class extends HTMLElement {});
+    const host = document.createElement('late-form');
+    host.innerHTML = '<span slot="note">Slotted note text</span>';
+    document.body.insertBefore(host, document.querySelector('.tall'));
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<p id="shadow-status">Shadow heading text</p>'
+      + '<input id="shadow-name" aria-label="Shadow name">'
+      + '<button id="shadow-go">Shadow go</button><slot name="note"></slot>';
+    window.shadowClicks = 0;
+    root.getElementById('shadow-go').addEventListener('click', () => {
+      window.shadowClicks++;
+      root.getElementById('shadow-status').textContent = 'Shadow clicked: the order is on its way';
+    });
+  })()`);
+  const inner = id => `document.querySelector('late-form').shadowRoot.getElementById('${id}')`;
+
+  const { markdownSnapshot } = await snapshot();
+  const nameRef = refFor(markdownSnapshot, 'textbox "Shadow name"');
+  const goRef = refFor(markdownSnapshot, 'button "Shadow go"');
+  assert.ok(nameRef && goRef, markdownSnapshot);
+  assert.match(markdownSnapshot, /Shadow heading text/);
+  assert.match(markdownSnapshot, /Slotted note text/);
+
+  const typed = await fsbSend({ action: 'executeAction', tool: 'type', params: { selector: nameRef, text: 'Ada' } });
+  assert.equal(typed.success, true, JSON.stringify(typed));
+  assert.equal(await evaluate(`${inner('shadow-name')}.value`), 'Ada');
+  const clicked = await fsbSend({ action: 'executeAction', tool: 'click', params: { selector: goRef } });
+  assert.equal(clicked.success, true, JSON.stringify(clicked));
+  assert.equal(await evaluate('shadowClicks'), 1);
+
+  const plain = await fsbSend({ action: 'executeAction', tool: 'type', params: { selector: '#shadow-name', text: 'Grace', clear_first: true } });
+  assert.equal(plain.success, true, JSON.stringify(plain));
+  assert.equal(await evaluate(`${inner('shadow-name')}.value`), 'Grace');
+
+  const read = await fsbSend({ action: 'readPage', params: { full: true } });
+  assert.match(read.text, /Shadow clicked/);
+  assert.match(read.text, /Slotted note text/);
+});
+
 test('#204 a default read on a tall page says it read the screen; full reads the rest', { skip: !chrome }, async () => {
   const screen = await fsbSend({ action: 'readPage', params: {} });
   assert.equal(screen.success, true);

@@ -908,13 +908,13 @@
 
     while (node && node !== document) {
       if (node.nodeType === Node.ELEMENT_NODE) {
-        let selector = node.tagName.toLowerCase();
+        let selector = CSS.escape(node.tagName.toLowerCase());
         if (node.id) {
           selector = `#${CSS.escape(node.id)}`;
         } else if (node.className && typeof node.className === 'string') {
           const classes = node.className.trim().split(/\s+/).filter(c => c);
           if (classes.length > 0) {
-            selector += `.${classes[0]}`;
+            selector += `.${CSS.escape(classes[0])}`;
           }
         }
         path.unshift(selector);
@@ -1867,17 +1867,23 @@
       viewportComplete = false
     } = options;
 
-    // Stage 1: Get potentially relevant elements
-    const candidates = document.querySelectorAll(
+    // Stage 1: Get potentially relevant elements, including those inside the
+    // page's open shadow roots (web components)
+    const candidateSelector =
       'button, a, input, select, textarea, ' +
       '[role="button"], [role="link"], [role="textbox"], [role="checkbox"], [role="radio"], ' +
       '[role="combobox"], [role="listbox"], [role="menuitem"], [role="tab"], [role="switch"], ' +
       '[onclick], [tabindex]:not([tabindex="-1"]), ' +
-      'label, [contenteditable="true"], summary, details'
-    );
+      'label, [contenteditable="true"], summary, details';
+    const candidates = document.querySelectorAll(candidateSelector);
+    const candidateArray = Array.from(candidates);
+    if (typeof FSB.getOpenShadowRoots === 'function') {
+      for (const root of FSB.getOpenShadowRoots({ fresh: true })) {
+        candidateArray.push(...root.querySelectorAll(candidateSelector));
+      }
+    }
 
     // Stage 1b: Inject canvas-based editor elements
-    const candidateArray = Array.from(candidates);
     // Access isCanvasBasedEditor via FSB namespace (defined in messaging.js)
     if (FSB.isCanvasBasedEditor && FSB.isCanvasBasedEditor()) {
       const canvasEditorSelectors = [
@@ -2023,6 +2029,15 @@
   }
 
 
+  // Landmark regions, in priority order: most specific first
+  const REGION_SELECTORS = [
+    ['dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]', '@dialog'],
+    ['nav, [role="navigation"]', '@nav'],
+    ['header, [role="banner"]', '@header'],
+    ['footer, [role="contentinfo"]', '@footer'],
+    ['aside, [role="complementary"]', '@aside']
+  ];
+
   /**
    * Classify an element into a landmark region using element.closest().
    * Returns a region string like @dialog, @nav, @header, @footer, @aside, @main.
@@ -2031,13 +2046,36 @@
    * @returns {string} Region tag
    */
   function getRegion(el) {
-    // Priority order: most specific first
-    if (el.closest('dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]')) return '@dialog';
-    if (el.closest('nav, [role="navigation"]')) return '@nav';
-    if (el.closest('header, [role="banner"]')) return '@header';
-    if (el.closest('footer, [role="contentinfo"]')) return '@footer';
-    if (el.closest('aside, [role="complementary"]')) return '@aside';
+    for (const [selector, region] of REGION_SELECTORS) {
+      // closest() stops at a shadow root, so a web component's content takes
+      // the region its host sits in.
+      for (let node = el; node; node = node.getRootNode().host) {
+        if (node.closest(selector)) return region;
+      }
+    }
     return '@main'; // default fallback
+  }
+
+  /**
+   * The nodes a page walk visits under `node`: the content of its open shadow
+   * root when it has one (that root's slots show the light children assigned
+   * to them), otherwise its own children. Closed roots stay private.
+   * @param {Element} node
+   * @returns {NodeList}
+   */
+  function renderedChildNodes(node) {
+    return node.shadowRoot ? node.shadowRoot.childNodes : node.childNodes;
+  }
+
+  /**
+   * The nodes a <slot> shows: those assigned to it or, with none, its own
+   * fallback content.
+   * @param {HTMLSlotElement} slot
+   * @returns {Node[]|NodeList}
+   */
+  function slotContent(slot) {
+    const assigned = typeof slot.assignedNodes === 'function' ? slot.assignedNodes({ flatten: true }) : [];
+    return assigned.length > 0 ? assigned : slot.childNodes;
   }
 
 
@@ -2329,7 +2367,7 @@
   function walkDOMToMarkdown(root, interactiveSet, refMap, guideAnnotations) {
     function containsOtherInteractive(node) {
       for (const other of interactiveSet) {
-        if (other !== node && node.contains(other)) return true;
+        if (other !== node && FSB.composedContains(node, other)) return true;
       }
       return false;
     }
@@ -2372,6 +2410,13 @@
 
       if (node.nodeType !== Node.ELEMENT_NODE) return;
 
+      // A slot draws no box of its own, so it is read before the visibility
+      // check: it shows the light-DOM nodes assigned to it.
+      if (node.localName === 'slot') {
+        for (const child of slotContent(node)) visit(child);
+        return;
+      }
+
       // Skip hidden elements (entire subtree)
       if (!isVisibleForSnapshot(node)) return;
 
@@ -2400,7 +2445,7 @@
           currentLine += refStr;
         }
         if (containsOtherInteractive(node)) {
-          for (const child of node.childNodes) {
+          for (const child of renderedChildNodes(node)) {
             visit(child);
           }
         }
@@ -2502,8 +2547,8 @@
       // Lists: increment depth
       if (tag === 'ul' || tag === 'ol') listDepth++;
 
-      // Recurse children
-      for (const child of node.childNodes) {
+      // Recurse children (a web component's open shadow root in place of them)
+      for (const child of renderedChildNodes(node)) {
         visit(child);
       }
 
@@ -2593,9 +2638,16 @@
     let elementCount = 0;
 
     for (const el of elements) {
-      const sels = generateSelectors(el);
-      const cssSelector = sels.find(s => typeof s === 'string' ? !s.startsWith('//') : !s.selector?.startsWith('//'));
-      const primarySelector = typeof cssSelector === 'string' ? cssSelector : (cssSelector?.selector || sels[0]?.selector || sels[0] || '');
+      // An element inside a web component gets a ">>>" path through its
+      // hosts: a selector generated for it alone matches nothing in the page.
+      let primarySelector;
+      if (isInShadowDOM(el)) {
+        primarySelector = getShadowPath(el);
+      } else {
+        const sels = generateSelectors(el);
+        const cssSelector = sels.find(s => typeof s === 'string' ? !s.startsWith('//') : !s.selector?.startsWith('//'));
+        primarySelector = typeof cssSelector === 'string' ? cssSelector : (cssSelector?.selector || sels[0]?.selector || sels[0] || '');
+      }
       const role = getImplicitRole(el) || el.tagName.toLowerCase();
       const accName = computeAccessibleName(el);
       const nameStr = accName?.name || '';
@@ -2861,6 +2913,13 @@
 
       if (node.nodeType !== Node.ELEMENT_NODE) return;
 
+      // A slot draws no box of its own, so it is read before the visibility
+      // check: it shows the light-DOM nodes assigned to it.
+      if (node.localName === 'slot') {
+        for (const child of slotContent(node)) visit(child);
+        return;
+      }
+
       // Skip hidden elements
       if (!isVisibleForSnapshot(node)) return;
 
@@ -2979,8 +3038,8 @@
       // Lists
       if (tag === 'ul' || tag === 'ol') listDepth++;
 
-      // Recurse
-      for (const child of node.childNodes) {
+      // Recurse (a web component's open shadow root in place of its children)
+      for (const child of renderedChildNodes(node)) {
         visit(child);
       }
 

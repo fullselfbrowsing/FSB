@@ -348,6 +348,17 @@ function captureActionState(element, actionType) {
     relatedElements: []
   };
 
+  // The page's text and element counts leave shadow roots out, so a click
+  // that changes only a web component's content would look like it did
+  // nothing. The root the element sits in counts too.
+  if (element && element.isConnected && typeof element.getRootNode === 'function') {
+    const root = element.getRootNode();
+    if (root && root !== document && root.host) {
+      state.bodyTextLength += (root.textContent || '').length;
+      state.elementCount += root.querySelectorAll('*').length;
+    }
+  }
+
   // Element-specific state (if element provided)
   if (element && element.isConnected) {
     const value = element.value !== undefined ? element.value : null;
@@ -1591,9 +1602,10 @@ async function waitForStability(profile = 'click', overrides = {}) {
 
 /**
  * Find the element whose rendered text contains `text`: the last match in page
- * order that has a size, which is the innermost one. (The click tool's old
- * "first visible match" fallback could never find one the last-match pass had
- * missed, so it is gone.)
+ * order that has a size, which is the innermost one. The content of an open
+ * shadow root counts where its host sits; closed roots stay private to their
+ * page. (The click tool's old "first visible match" fallback could never find
+ * one the last-match pass had missed, so it is gone.)
  * @param {string} text
  * @returns {{element: Element|null, candidateCount: number}}
  */
@@ -1602,32 +1614,32 @@ function findVisibleElementByText(text) {
   const candidates = [];
   if (!searchText || !document.body) return { element: null, candidateCount: 0 };
 
-  // Use TreeWalker for efficient traversal of all elements
-  const walker = document.createTreeWalker(
-    document.body,
-    NodeFilter.SHOW_ELEMENT,
-    {
+  const MAX_SHADOW_DEPTH = 8;
+  const collect = (scope, depth) => {
+    const descends = (node) => depth < MAX_SHADOW_DEPTH && !!node.shadowRoot
+      && !(typeof FSB.isFsbElement === 'function' && FSB.isFsbElement(node));
+    // TreeWalker visits elements in page order. A match is recorded as it is
+    // visited; the walker returns only hosts, whose roots are searched before
+    // the walk moves past them.
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_ELEMENT, {
       acceptNode: (node) => {
         // Skip invisible containers early
         const style = window.getComputedStyle(node);
         if (style.display === 'none' || style.visibility === 'hidden') {
           return NodeFilter.FILTER_REJECT; // Skip node and its children
         }
-        // Check if this element's own text content matches
         // Use innerText (rendered text only) for accuracy
         const nodeText = (node.innerText || node.textContent || '').toLowerCase();
-        if (nodeText.includes(searchText)) {
-          return NodeFilter.FILTER_ACCEPT;
-        }
-        return NodeFilter.FILTER_SKIP; // Skip node but check children
+        if (nodeText.includes(searchText)) candidates.push(node);
+        return descends(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
       }
+    });
+    let host;
+    while ((host = walker.nextNode())) {
+      collect(host.shadowRoot, depth + 1);
     }
-  );
-
-  let node;
-  while ((node = walker.nextNode())) {
-    candidates.push(node);
-  }
+  };
+  collect(document.body, 0);
 
   // Find the most specific match: prefer the deepest (most nested) element
   // whose text matches, as it is closest to the actual text content.
