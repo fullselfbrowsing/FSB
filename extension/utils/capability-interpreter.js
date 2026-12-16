@@ -412,6 +412,8 @@
 
   function reviewedDocumentUrl(handler, args) {
     var contract = handler.documentRead;
+    var validator = getFSBRecipeValidator(handler.params, '2020-12');
+    if (!validator || !validator.validate(args).valid) { throw new Error('invalid-reviewed-document-arguments'); }
     var requestUrl = contract.bind(args);
     if (typeof requestUrl !== 'string' || requestUrl.length > 16384) {
       throw new Error('invalid-reviewed-document-url');
@@ -431,8 +433,10 @@
     var handler = reviewedDocumentHandler(recipe.id);
     var contract = handler && handler.documentRead;
     if (!contract || recipe.origin !== handler.origin || opts.tabOrigin !== handler.origin
-        || recipe.tenantFamily || recipe.sessionContext || recipe.dashboardRead || recipe.method !== 'GET'
-        || recipe.authStrategy !== 'same-origin-cookie' || recipe.endpoint !== contract.endpoint
+        || ['tenantFamily', 'sessionContext', 'dashboardRead', 'pageRead', 'extract', 'responseShape', 'expectedShape',
+          'pagination', 'maxBytes', 'timeoutMs', 'emptyAsMissing'].some(function(key) { return owns(recipe, key); })
+        || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie' || recipe.endpoint !== contract.endpoint
+        || JSON.stringify(recipe.params) !== JSON.stringify(handler.params)
         || Object.keys(request).length !== 1 || Object.keys(request.header || {}).length !== 1
         || request.header.Accept !== contract.accept) {
       throw new Error('invalid-reviewed-document-contract');

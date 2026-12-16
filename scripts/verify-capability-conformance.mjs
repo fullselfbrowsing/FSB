@@ -68,7 +68,9 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const documentRead = documentHandler?.documentRead;
     if (reviewedDocument && (!documentRead || documentHandler.sideEffectClass !== 'read'
       || recipe.origin !== documentHandler.origin || recipe.endpoint !== documentRead.endpoint
-      || recipe.authStrategy !== 'same-origin-cookie' || recipe.tenantFamily || recipe.sessionContext
+      || recipe.authStrategy !== 'same-origin-cookie'
+      || ['tenantFamily', 'sessionContext', 'dashboardRead', 'pageRead', 'extract', 'responseShape', 'expectedShape',
+        'pagination', 'maxBytes', 'timeoutMs', 'emptyAsMissing'].some(key => Object.hasOwn(recipe, key))
       || !isDeepStrictEqual(recipe.params, documentHandler.params)
       || !isDeepStrictEqual(recipe.request, { header: { Accept: documentRead.accept } })
       || !isDeepStrictEqual(contract.queryKeys, documentRead.queryKeys))) {

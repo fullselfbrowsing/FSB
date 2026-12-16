@@ -708,7 +708,8 @@
         // 200-vs-302 signal is never lost to a parse throw on an HTML body.
         var status = resp.status;
         var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead || documentRead;
-        var finalUrl = pinnedResponse ? new URL(requestUrl).href : dashboardRead ? requestUrl : resp.url;
+        var expectedFinalUrl = pinnedResponse ? new URL(requestUrl).href : null;
+        var finalUrl = documentRead ? resp.url : expectedFinalUrl || (dashboardRead ? requestUrl : resp.url);
         // IN-01: in the default redirect:'manual' mode (init above) a 3xx is surfaced
         // as an opaqueredirect (resp.type === 'opaqueredirect', status 0), so the
         // opaqueredirect disjunct is what actually fires for a login redirect. The
@@ -720,7 +721,7 @@
           if (resp.body) { resp.body.cancel().catch(function () {}); }
           return { error: 'request-origin-mismatch', failureKind: 'origin' };
         }
-        if (pinnedResponse && (redirected || resp.url !== finalUrl)) {
+        if (pinnedResponse && (redirected || resp.url !== expectedFinalUrl)) {
           if (resp.body) { resp.body.cancel().catch(function () {}); }
           return { status: status, redirected: true, json: null, text: null };
         }
@@ -811,7 +812,7 @@
           return { error: 'request-timeout', failureKind: 'timeout' };
         }
         var errorMessage = dashboardRead ? 'dashboard-request-failed' : pinterestRead ? 'pinterest-request-failed'
-          : linearWebRead ? 'linear-request-failed' : storageRead ? 'request-failed'
+          : linearWebRead ? 'linear-request-failed' : storageRead || documentRead ? 'request-failed'
           : ((err && err.message) ? err.message : String(err));
         return { error: errorMessage, failureKind: 'network' };
       } finally {
@@ -6364,7 +6365,8 @@
       await _deleteSnapshotBestEffort(store, taskId);
       return {
         success: false,
-        error: 'executeScript failed: ' + (execErr && execErr.message ? execErr.message : String(execErr)),
+        error: documentHandler ? 'request-failed'
+          : 'executeScript failed: ' + (execErr && execErr.message ? execErr.message : String(execErr)),
         failureKind: 'network'
       };
     }
@@ -6386,7 +6388,8 @@
       return { success: false, error: 'no result from page fetch', failureKind: 'network' };
     }
     if (r.error) {
-      return Object.assign({ success: false, error: r.error }, r.failureKind ? { failureKind: r.failureKind } : {});
+      return Object.assign({ success: false, error: documentHandler && r.failureKind === 'network' ? 'request-failed' : r.error },
+        r.failureKind ? { failureKind: r.failureKind } : {});
     }
 
     if (documentHandler) {
