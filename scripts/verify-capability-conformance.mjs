@@ -66,9 +66,13 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const orchestraRead = reviewedException && recipe.responseDecoder === 'starbucks-orchestra'
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'
       && recipe.method === 'POST' && recipe.endpoint === '/apiproxy/v1/orchestra/' + contract.orchestra?.operationId;
+    const coinbaseRead = reviewedException && evidence.path === 'catalog/handlers/coinbase.js'
+      && recipe.responseDecoder === 'coinbase-graphql' && slug.startsWith('coinbase.')
+      && recipe.origin === 'https://www.coinbase.com' && recipe.method === 'POST' && recipe.endpoint === '/graphql/query'
+      && recipe.authStrategy === 'same-origin-cookie' && isDeepStrictEqual(recipe.request?.header, contract.header);
     const pinterestRead = recipe.responseDecoder === 'pinterest-resource';
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
-      && (!reviewedException || (recipe.method !== 'GET' && !orchestraRead)
+      && (!reviewedException || (recipe.method !== 'GET' && !orchestraRead && !coinbaseRead)
         || (pinterestRead
           ? recipe.origin !== 'https://www.pinterest.com' || !recipe.request?.pinterestResource
           : recipe.request?.header?.Accept !== decoderAccept)))) {

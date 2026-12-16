@@ -550,6 +550,15 @@
           throw new Error('invalid-hackernews-document-request');
         }
       }
+      var coinbaseGraphql = recipe.responseDecoder === 'coinbase-graphql';
+      if (coinbaseGraphql || (origin === 'https://www.coinbase.com' && request.graphql)) {
+        var coinbase = global.FsbHandlerCoinbase;
+        var coinbaseRead = coinbase && owns(coinbase, recipe.id) && coinbase[recipe.id];
+        if (!coinbaseRead || coinbaseRead.sideEffectClass !== 'read' || opts.tabOrigin !== origin
+            || !coinbaseRead.responseContract || !coinbaseRead.responseContract.matches(recipe)) {
+          throw new Error('invalid-coinbase-graphql-read');
+        }
+      }
       var starbucksOrchestra = recipe.responseDecoder === 'starbucks-orchestra';
       if ((request.orchestra || starbucksOrchestra) && (!global.FsbStarbucksOrchestra || !global.FsbStarbucksOrchestra.matches(recipe))) {
         throw new Error('invalid-starbucks-orchestra-read');
@@ -754,7 +763,7 @@
       if (recipe.responseDecoder === 'hackernews-html') {
         spec.hackernewsHtml = { id: recipe.id, args: args };
       }
-      if (reviewedDecoder) {
+      if (reviewedDecoder || coinbaseGraphql) {
         spec.reviewedDecoder = { kind: recipe.responseDecoder, id: recipe.id, args: args };
       }
       if (request.publicAppView) { spec.publicAppView = true; }

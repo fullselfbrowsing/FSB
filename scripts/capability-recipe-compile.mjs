@@ -40,6 +40,14 @@ const storageReadTransports = {
   }
 };
 const graphqlTransports = new Map([
+  ['coinbase', {
+    origin: 'https://www.coinbase.com', endpoint: '/graphql/query', namedPayload: true,
+    legacyExtract: '@', responseDecoder: 'coinbase-graphql',
+    header: {
+      Accept: 'application/json', 'Content-Type': 'application/json', 'CB-CLIENT': 'CoinbaseWeb',
+      'cb-version': '2021-01-11', 'X-CB-Platform': 'web', 'X-CB-Project-Name': 'consumer'
+    }
+  }],
   ['amplitude', { origin: 'https://app.amplitude.com', endpoint: '/t/graphql/org/{{context_id}}', scopedOrg: true }],
   ['leetcode', { origin: 'https://leetcode.com', endpoint: '/graphql/', csrf: 'leetcode-cookie' }],
   ['meticulous', { origin: 'https://app.meticulous.ai', endpoint: '/api/graphql' }],

@@ -746,6 +746,13 @@ export function cohortCases() {
   });
 }
 
+export function coinbaseCohortCases() {
+  const handlers = require('../catalog/handlers/coinbase.js');
+  return Object.entries(handlers).filter(([, handler]) => handler.responseContract).map(([slug, handler]) => ({
+    slug, handler, options: handler.params.properties.quote_currency ? { emptyAsMissing: ['quote_currency'] } : {}
+  }));
+}
+
 export function leetCodeCohortCases() {
   const handlers = require('../catalog/handlers/leetcode.js');
   const problem = { title: 'Fixture problem', titleSlug: 'fixture-problem' };
@@ -1275,7 +1282,9 @@ async function main(write) {
     ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
     ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases()
   ];
-  const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases()];
+  const graphql = [
+    ...coinbaseCohortCases(), ...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases()
+  ];
   const orchestra = starbucksOrchestraCohortCases();
   const atlasProfile = 'mongodb.get_current_user';
   const htmlReads = [...htmlReadCohortCases(), { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] }];

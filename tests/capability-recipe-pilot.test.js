@@ -171,7 +171,8 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     assert.equal(current.mode, mode);
     assert.equal(current.credentials, recipe.authStrategy === 'none' ? 'omit' : 'include');
     assert.equal(new URL(current.url).origin, targetOrigin);
-    if (recipe.request.graphql?.singleElementBatch || recipe.sessionContext === 'amplitude-organization') {
+    const coinbase = recipe.responseDecoder === 'coinbase-graphql';
+    if (coinbase || recipe.request.graphql?.singleElementBatch || recipe.sessionContext === 'amplitude-organization') {
       assert.deepEqual(JSON.parse(current.body), JSON.parse(previous.body));
       if (recipe.request.graphql.singleElementBatch) {
         assert.equal(current.headers['graphql-operation'], recipe.request.graphql.operationName);
@@ -202,7 +203,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     const expectedUrl = targetOrigin + oldUrl.pathname + oldUrl.search;
     assert.deepEqual(current, {
       ...previous, url: expectedUrl, mode,
-      body: linear || (recipe.request.graphql && recipe.responseShape) || recipe.request.orchestra ? current.body : previous.body
+      body: linear || coinbase || (recipe.request.graphql && recipe.responseShape) || recipe.request.orchestra ? current.body : previous.body
     });
 
     const verdict = classifyRecipeBroken(migrated, recipe);
@@ -639,6 +640,122 @@ test('dashboard bootstrap fails closed on unsafe destinations, account changes, 
       if (value === undefined) delete globalThis[name];
       else globalThis[name] = value;
     }
+  }
+});
+
+test('Coinbase fixed reads preserve the selected session, projections, and rollback', async () => {
+  const { compileGraphqlReadCandidate, sampleReadArguments } = await compiler;
+  const { coinbaseCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke, FsbConsentGate } = require('../extension/utils/capability-router.js');
+  const origin = 'https://www.coinbase.com';
+  const asset = {
+    uuid: 'fixture-asset', name: 'Fixture asset', symbol: 'DEMO', slug: 'fixture-slug',
+    unitPriceScale: '3', imageUrl: 'https://example.test/asset.png', marketCap: '50.12',
+    latestPrice: { price: '1.00', timestamp: 'fixture-time', quoteCurrency: 'USD' },
+    categories: [{ uuid: 'fixture-category', slug: 'fixture-category' }],
+    networks: [{ displayName: 'Fixture network', chainId: 100 }, { contractAddress: null }],
+    extraVendorField: 'excluded'
+  };
+  const viewer = {
+    userProperties: { uuid: 'fixture-user', name: 'Fixture User', email: 'coinbase@example.test',
+      country: { code: 'US' }, extraVendorField: 'excluded' },
+    portfolios: [{ uuid: 'fixture-portfolio', name: 'Fixture Portfolio', type: 'DEFAULT', extraVendorField: 'excluded' }]
+  };
+  const fixtures = {
+    GetAssetBySlug: [{ assetBySlug: asset }, { assetBySlug: {} }],
+    GetAssetBySymbol: [{ assetBySymbol: asset }, { assetBySymbol: {} }],
+    GetAssetByUuid: [{ assetByUuid: asset }, { assetByUuid: {} }],
+    GetAssetCategories: [{ assetByUuid: asset }, { assetByUuid: { categories: [] } }],
+    GetAssetNetworks: [{ assetByUuid: asset }, { assetByUuid: { networks: [] } }],
+    GetAssetPrice: [{ assetByUuid: asset }, { assetByUuid: {} }],
+    GetCurrentUser: [{ viewer }, { viewer: { userProperties: {} } }],
+    ListPortfolios: [{ viewer }, { viewer: { portfolios: [] } }]
+  };
+  const prior = globalThis.FsbRecipeIndex;
+  try {
+    catalog.seedHeadHandlers();
+    const index = require('../extension/catalog/recipe-index.generated.js');
+    globalThis.FsbRecipeIndex = index;
+    for (const { slug, handler, options } of coinbaseCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.postRead, true, slug);
+      assert.equal(entry.legacyHandler.tier, 'T1a', slug);
+      assert.deepEqual((await compileGraphqlReadCandidate(slug, handler, options)).recipe, entry.recipe);
+      const argsList = sampleReadArguments(handler.params, options);
+      const { operationName } = handler.queryContract;
+      for (const args of argsList) {
+        for (const data of fixtures[operationName]) {
+          const { request, migrated } = await replayPair(entry.recipe, handler, args, { data, errors: [] }, origin, { invoke });
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(migrated.text, undefined);
+          assert.doesNotMatch(JSON.stringify(migrated.data), /extraVendorField|excluded/);
+          assert.equal(request.redirect, 'manual');
+          const body = JSON.parse(request.body);
+          assert.equal(body.operationName, operationName);
+          if (handler.params.properties.quote_currency) {
+            assert.equal(body.variables.quoteCurrency, args.quote_currency || 'USD');
+          } else if (operationName === 'GetCurrentUser' || operationName === 'ListPortfolios') {
+            assert.deepEqual(body.variables, {}, 'viewer uses the selected browser session');
+          }
+        }
+      }
+      const args = argsList[0];
+      for (const payload of [
+        { data: fixtures[operationName][0], errors: [{ message: 'fixture error' }] },
+        { data: fixtures[operationName][0], errors: { message: 'fixture malformed error' } },
+        { data: { success: false, extraVendorField: 'excluded' } },
+        { data: {} }
+      ]) {
+        const { legacy, migrated } = await replayPair(entry.recipe, handler, args, payload, origin, { invoke });
+        assert.equal(migrated.code, legacy.code, slug);
+        assert.equal(migrated.reason, legacy.reason, slug);
+        assert.equal(migrated.data, undefined);
+        assert.equal(migrated.text, undefined);
+        catalog.clearBundledQuarantine(slug);
+      }
+    }
+
+    const entry = catalog.resolve('coinbase.list_portfolios', origin);
+    const consent = await FsbConsentGate.evaluate({ origin, slug: entry.recipe.id, method: 'POST', entry });
+    assert.equal(consent.decision, 'allow');
+    assert.equal(consent.sideEffectClass, 'read');
+    const options = { trustedProvenance: 'bundled', tabOrigin: origin };
+    assert.equal(interpretRecipe(entry.recipe, { portfolio_id: 'fixture-other-account' }, options).success, false);
+    assert.equal(interpretRecipe(entry.recipe, {}, { ...options, tabOrigin: 'https://api.coinbase.com' }).success, false);
+    for (const mutate of [
+      recipe => { recipe.request.graphql.query = 'mutation ListPortfolios { fixture }'; },
+      recipe => { recipe.request.graphql.query += '\nquery Other { viewer { id } }'; },
+      recipe => { recipe.request.graphql.variables = { accountId: 'fixture-other-account' }; },
+      recipe => { recipe.request.header['CB-CLIENT'] = 'NotCoinbaseWeb'; },
+      recipe => { recipe.endpoint += '/other'; }
+    ]) {
+      const altered = structuredClone(entry.recipe);
+      mutate(altered);
+      assert.equal(catalog.isReviewedPostRead(altered), false);
+      assert.equal(interpretRecipe(altered, {}, options).success, false);
+    }
+    for (const [status, code] of [
+      [302, 'RECIPE_LOGGED_OUT'], [401, 'RECIPE_LOGGED_OUT'], [403, 'RECIPE_FORBIDDEN'], [429, 'RECIPE_RATE_LIMITED']
+    ]) {
+      const { migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, {}, { data: { viewer } },
+        origin, { invoke, status });
+      assert.equal(migrated.code, code);
+      assert.equal(migrated.data, undefined);
+      catalog.clearBundledQuarantine(entry.recipe.id);
+    }
+    const migration = structuredClone(index.migration);
+    migration.cohorts.find(cohort => cohort.id === 'coinbase-reads').enabled = false;
+    globalThis.FsbRecipeIndex = { ...index, migration };
+    for (const { slug } of coinbaseCohortCases()) assert.equal(catalog.resolve(slug, origin).tier, 'T1a', slug);
+    for (const slug of ['coinbase.compare_asset_prices', 'coinbase.list_price_alerts', 'coinbase.list_watchlists']) {
+      assert.equal(catalog.resolve(slug, origin).tier, 'T1a', slug);
+      assert.equal(index.recipes.some(recipe => recipe.id === slug), false, slug);
+    }
+  } finally {
+    if (prior === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = prior;
   }
 });
 

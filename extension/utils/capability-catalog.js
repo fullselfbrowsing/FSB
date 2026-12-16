@@ -115,6 +115,11 @@
     if (request && request.orchestra) {
       return !!(global.FsbStarbucksOrchestra && global.FsbStarbucksOrchestra.matches(recipe));
     }
+    if (recipe.responseDecoder === 'coinbase-graphql') {
+      var coinbase = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) && REGISTRY[recipe.id].handler;
+      return !!coinbase && coinbase.sideEffectClass === 'read' && !!coinbase.responseContract
+        && coinbase.responseContract.matches(recipe);
+    }
     if (request && request.linearGraphql) {
       var linear = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) && REGISTRY[recipe.id].handler;
       return !!linear && linear.sideEffectClass === 'read' && !!linear.linearQueryContract

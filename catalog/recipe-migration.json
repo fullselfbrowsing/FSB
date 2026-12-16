@@ -22,6 +22,20 @@
       ]
     },
     {
+      "id": "coinbase-reads",
+      "enabled": true,
+      "operations": [
+        "coinbase.get_asset_by_slug",
+        "coinbase.get_asset_by_symbol",
+        "coinbase.get_asset_by_uuid",
+        "coinbase.get_asset_categories",
+        "coinbase.get_asset_networks",
+        "coinbase.get_asset_price",
+        "coinbase.get_current_user",
+        "coinbase.list_portfolios"
+      ]
+    },
+    {
       "id": "pilot",
       "enabled": true,
       "operations": [

@@ -6408,13 +6408,18 @@
       }
       var decoder = spec.reviewedDecoder;
       var starbucksOrchestra = decoder.kind === 'starbucks-orchestra';
+      var coinbaseGraphql = decoder.kind === 'coinbase-graphql';
       var candidates = decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
+        : coinbaseGraphql ? global.FsbHandlerCoinbase
         : (starbucksOrchestra || decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;
       var candidate = candidates && Object.prototype.hasOwnProperty.call(candidates, decoder.id) && candidates[decoder.id];
       var decoderContract = candidate && candidate.responseContract;
       if (!decoderContract || decoderContract.kind !== decoder.kind || spec.origin !== candidate.origin
-          || spec.method !== (starbucksOrchestra ? 'POST' : 'GET')) {
+          || spec.method !== (starbucksOrchestra || coinbaseGraphql ? 'POST' : 'GET')) {
         return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-response-decoder' });
+      }
+      if (coinbaseGraphql && r.finalUrl !== spec.url) {
+        return contextReadFailure({ status: r.status, redirected: true });
       }
       try {
         return decoderContract.decode({

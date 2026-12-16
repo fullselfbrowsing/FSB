@@ -260,6 +260,10 @@
             properties: {
               'Accept': headerValue,
               'Content-Type': { enum: ['application/json', 'application/json; charset=utf-8', 'application/vnd.api+json'] },
+              'CB-CLIENT': { const: 'CoinbaseWeb' },
+              'cb-version': { const: '2021-01-11' },
+              'X-CB-Platform': { const: 'web' },
+              'X-CB-Project-Name': { const: 'consumer' },
               'newrelic-requesting-services': { const: 'platform|nr1-ui' },
               'x-spiferack': { const: '1' },
               'X-Requested-With': headerValue
@@ -299,7 +303,7 @@
       },
       extract: projection,
       responseDecoder: { enum: [
-        'hackernews-html', 'lucid-role', 'mongodb-current-user', 'pinterest-resource', 'redfin-stingray', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra'
+        'coinbase-graphql', 'hackernews-html', 'lucid-role', 'mongodb-current-user', 'pinterest-resource', 'redfin-stingray', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra'
       ] },
       responseShape: projection,
       expectedShape: projection,
