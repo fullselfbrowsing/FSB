@@ -1821,16 +1821,16 @@ test('packaged Reddit post and user listings preserve request scope and page-two
       const compiled = await compileRedditReadCandidate(row.id, handler);
       assert.deepEqual(compiled.recipe, recipe);
       const defaults = await replayPair(recipe, handler, row.args, firstPayload, origin, { invoke });
-      assert.equal(defaults.request.url, origin + row.path);
+      assert.equal(new URL(defaults.request.url).href, new URL(row.path, origin).href);
       assert.equal(defaults.migrated.data[row.key][0].selftext, null);
       const first = await replayPair(recipe, handler, { ...row.scoped, after: '' }, firstPayload, origin, { invoke });
-      assert.equal(first.request.url, origin + row.next.split('&after=')[0]);
+      assert.equal(new URL(first.request.url).href, new URL(row.next.split('&after=')[0], origin).href);
       assert.equal(first.migrated.data[row.key][0].selftext, 'Fixture body');
       assert.equal(first.migrated.data.after, 't3_fixture+2/=');
       assert.ok(!JSON.stringify(first.migrated).includes('fixture-unreturned'));
       const next = await replayPair(recipe, handler, { ...row.scoped, after: first.migrated.data.after },
         secondPayload, origin, { invoke });
-      assert.equal(next.request.url, origin + row.next);
+      assert.equal(new URL(next.request.url).href, new URL(row.next, origin).href);
       assert.equal(next.migrated.data[row.key][0].id, 'second');
       assert.equal(next.migrated.data.after, null);
       assert.equal(next.migrated.tier, 'T1b');
