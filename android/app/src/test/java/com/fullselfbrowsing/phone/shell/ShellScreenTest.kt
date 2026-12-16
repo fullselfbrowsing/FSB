@@ -189,6 +189,20 @@ class ShellScreenTest {
         assertFalse(metric.contains("Text(value, fontSize"))
     }
 
+    @Test
+    fun theTotalsAndTheBindingMoveWithTheClockWhileThePanelStaysOpen() {
+        // Review IN-03: Today rolls over at midnight and the binding counts down without a write or a resume.
+        val panel = repoFile("$shell/ControlPanel.kt")
+        val tick = panel.substringAfter("val now by produceState(System.currentTimeMillis()) {").substringBefore("\n    }\n")
+        assertTrue(tick.contains("while (true) {"))
+        assertTrue(tick.contains("delay(60_000L)"))
+        assertTrue(tick.contains("value = System.currentTimeMillis()"))
+        assertTrue(panel.contains("val totals = remember(changes, range, now) { meter.totals(range) }"))
+        assertTrue(panel.contains("OverviewCopy.bindingValue(expiresAt, hasSecret, now)"))
+        // One clock for the panel: no other read of the time in composition.
+        assertEquals(2, Regex("System\\.currentTimeMillis\\(\\)").findAll(panel.substringBefore("private fun Sessions(")).count())
+    }
+
     private fun repoFile(relative: String): String {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(root, relative).readText()

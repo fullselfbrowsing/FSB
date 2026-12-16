@@ -102,7 +102,14 @@ internal fun ControlPanel(scan: () -> Unit, vault: () -> Unit, stop: () -> Unit,
     val binding by produceState<Pair<Long?, Boolean>?>(null, bound, bindingVersion) {
         value = withContext(Dispatchers.IO) { TokenStore(context.filesDir).let { it.readExpiresAt() to (it.readSecret() != null) } }
     }
-    val now = System.currentTimeMillis()
+    // A tick each minute, so Today rolls over at midnight and the binding counts down, and reads Expired, while the
+    // panel stays open (review IN-03).
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(60_000L)
+            value = System.currentTimeMillis()
+        }
+    }
     // A stored binding with time left while FSB is off in Accessibility is not "Not paired" (review IN-01).
     val pairedButOff = OverviewCopy.pairedButOff(bound, serviceOn, binding?.first, binding?.second == true, now)
     val saved = appearance()
@@ -230,7 +237,7 @@ private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pai
 @Composable
 private fun AnalyticsCard(meter: UsageMeter, range: UsageRange, binding: Pair<Long?, Boolean>?, now: Long) {
     val changes by meter.version.collectAsState()
-    val totals = remember(changes, range) { meter.totals(range) }
+    val totals = remember(changes, range, now) { meter.totals(range) }
     // The in-app theme can differ from the system's, so dark is read from the theme's background.
     val dark = colors.background.luminance() < .5f
     val brush = remember { cssAngleBrush(135f, listOf(FsbTokens.color(FsbTokens.productAccent), FsbTokens.color(FsbTokens.productTint))) }
