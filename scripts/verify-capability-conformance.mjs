@@ -265,6 +265,16 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         || !isDeepStrictEqual(recipe.emptyAsMissing, ['username'])))) {
       failures.push(slug + ': GitLab user profile variants differ from the reviewed read');
     }
+    if (request.datadogCurrentDowntimes !== contract.datadogCurrentDowntimes
+      || (request.datadogCurrentDowntimes && (!reviewedException || evidence.path !== 'catalog/handlers/datadog.js'
+        || slug !== 'datadog.list_downtimes' || recipe.origin !== 'https://app.datadoghq.com'
+        || recipe.endpoint !== '/api/v2/downtime' || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+        || recipe.tenantFamily || recipe.sessionContext || !isDeepStrictEqual(request.header, { Accept: 'application/json' })
+        || !isDeepStrictEqual(request.query, {
+          'page[limit]': '{{page_limit}}', 'page[offset]': '{{page_offset}}', current_only: '{{current_only?}}'
+        })))) {
+      failures.push(slug + ': Datadog downtime filters differ from the reviewed read');
+    }
     const confluenceRoute = request.confluenceRoute;
     if (confluenceRoute !== contract.confluenceRoute || (confluenceRoute
       && (!pinnedSpec || !slug.startsWith('confluence.') || recipe.tenantFamily !== 'atlassian.net'

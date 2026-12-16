@@ -248,6 +248,7 @@
         "datadog.get_user",
         "datadog.list_api_keys",
         "datadog.list_dashboards",
+        "datadog.list_downtimes",
         "datadog.list_host_tags",
         "datadog.list_hosts",
         "datadog.list_incidents",

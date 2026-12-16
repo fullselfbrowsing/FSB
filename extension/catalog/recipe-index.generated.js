@@ -7006,6 +7006,51 @@
     },
     {
       "schemaVersion": 3,
+      "id": "datadog.list_downtimes",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v2/downtime",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "current_only": {
+            "type": "boolean",
+            "description": "Return only active downtimes"
+          },
+          "page_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size",
+            "default": 25
+          },
+          "page_offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset",
+            "default": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "datadogCurrentDowntimes": true,
+        "query": {
+          "page[limit]": "{{page_limit}}",
+          "page[offset]": "{{page_offset}}",
+          "current_only": "{{current_only?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
       "id": "datadog.list_host_tags",
       "origin": "https://app.datadoghq.com",
       "endpoint": "/api/v1/tags/hosts/{{host_name}}",
@@ -133453,6 +133498,7 @@
           "datadog.get_user",
           "datadog.list_api_keys",
           "datadog.list_dashboards",
+          "datadog.list_downtimes",
           "datadog.list_host_tags",
           "datadog.list_hosts",
           "datadog.list_incidents",

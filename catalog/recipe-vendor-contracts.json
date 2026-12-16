@@ -139,6 +139,11 @@
       "sha256": "658a9e760eb327ffa54115d987d47eec16cb417b2201e6315e69b74c85a6a886",
       "reviewedSnapshot": "commit 600fdb27515d; file last changed 2026-11-24"
     },
+    "datadog-downtimes": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/datadog.js",
+      "note": "Datadog documents GET /api/v2/downtime with current_only, page[limit] and page[offset] at https://docs.datadoghq.com/api/latest/downtimes/get-all-downtimes/. Fixtures preserve the dashboard handler's first-party route and its omission of current_only unless true."
+    },
     "datadog-v2": {
       "kind": "openapi",
       "url": "https://raw.githubusercontent.com/DataDog/datadog-api-client-typescript/600fdb27515d2bb29def979da8bc9a461cdd6277/.generator/schemas/v2/openapi.yaml",
@@ -3536,6 +3541,14 @@
         "filter[shared]",
         "start"
       ]
+    },
+    "datadog.list_downtimes": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v2/downtime",
+      "source": "datadog-downtimes",
+      "queryKeys": ["page[limit]", "page[offset]", "current_only"],
+      "datadogCurrentDowntimes": true
     },
     "datadog.list_host_tags": {
       "origin": "https://app.datadoghq.com",

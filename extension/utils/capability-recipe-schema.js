@@ -238,6 +238,7 @@
           omitEmptyQuery: { type: 'array', items: parameterName, uniqueItems: true, minItems: 1, maxItems: 32 },
           confluenceRoute: { const: true },
           gitlabUserProfile: { const: true },
+          datadogCurrentDowntimes: { const: true },
           npmPackageName: { const: 'name' },
           redditPath: { enum: ['subreddit', 'username'] },
           wikipediaRest: { const: true },

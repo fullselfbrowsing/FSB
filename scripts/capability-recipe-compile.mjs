@@ -445,11 +445,33 @@ async function compileGitlabUserProfile(slug, handler, options) {
     },
     extract: '@', responseShape: options.responseShape
   };
-  for (const args of sampleReadArguments(recipe.params, { emptyAsMissing })) {
+  return verifyReadVariant(recipe, handler, sampleReadArguments(recipe.params, { emptyAsMissing }));
+}
+
+async function compileDatadogDowntimes(slug, handler, options) {
+  const params = structuredClone(handler.params);
+  params.properties.page_limit.default = 25;
+  params.properties.page_offset.default = 0;
+  const recipe = {
+    schemaVersion: 3, id: slug, origin: 'https://app.datadoghq.com', endpoint: '/api/v2/downtime', method: 'GET',
+    authStrategy: 'same-origin-cookie', params,
+    request: {
+      datadogCurrentDowntimes: true,
+      query: { 'page[limit]': '{{page_limit}}', 'page[offset]': '{{page_offset}}', current_only: '{{current_only?}}' },
+      header: { Accept: 'application/json' }
+    },
+    extract: '@', responseShape: options.responseShape
+  };
+  return verifyReadVariant(recipe, handler, sampleReadArguments(params));
+}
+
+async function verifyReadVariant(recipe, handler, samples) {
+  const { origin, id: slug } = recipe;
+  for (const args of samples) {
     const legacy = await capture(handler, args, origin, {});
     const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
     if (!bound.success || bound.spec.url !== legacy.url.href || bound.spec.authStrategy !== legacy.auth
-        || !isDeepStrictEqual(bound.spec.headers, legacy.headers)) reject('gitlab-profile-request-parity');
+        || !isDeepStrictEqual(bound.spec.headers, legacy.headers)) reject('request-parity');
   }
   return { slug, status: 'candidate', recipe };
 }
@@ -461,6 +483,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (options.airtableRead) return await compileAirtableRead(slug, handler);
     if (options.confluenceRoute) return await compileConfluenceRoute(slug, handler, options);
     if (options.gitlabUserProfile) return await compileGitlabUserProfile(slug, handler, options);
+    if (options.datadogCurrentDowntimes) return await compileDatadogDowntimes(slug, handler, options);
     const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination,
       emptyAsMissing, npmPackageName, circleciProjectSlug, circleciPipelineMine, redditPath, wikipediaRest, omitEmptyQuery, csrf,
       publicAppView, repeatQuery, sessionContext, lucidHost, responseDecoder, dashboardRead, storageRead, requiredEither } = options;

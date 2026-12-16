@@ -1037,6 +1037,15 @@
           || request.query.branch !== '{{branch?}}' || request.query['page-token'] !== '{{page_token?}}')) {
         throw new Error('invalid-circleci-pipeline-request');
       }
+      if (request.datadogCurrentDowntimes && (recipe.id !== 'datadog.list_downtimes'
+          || origin !== 'https://app.datadoghq.com' || opts.tabOrigin !== origin || recipe.endpoint !== '/api/v2/downtime'
+          || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie' || recipe.tenantFamily || recipe.sessionContext
+          || Object.keys(request).length !== 3 || Object.keys(request.header || {}).length !== 1
+          || request.header.Accept !== 'application/json' || Object.keys(request.query || {}).length !== 3
+          || request.query.current_only !== '{{current_only?}}'
+          || request.query['page[limit]'] !== '{{page_limit}}' || request.query['page[offset]'] !== '{{page_offset}}')) {
+        throw new Error('invalid-datadog-downtime-request');
+      }
       var mine = request.circleciPipelineMine && args.mine === true;
       var endpoint = request.confluenceRoute ? confluenceEndpoint(recipe, args, request) : recipe.endpoint;
       if (request.gitlabUserProfile) {
@@ -1116,7 +1125,8 @@
       var queryPairs = [];
       for (var name of Object.keys(query)) {
         // The mine route takes a page token. Its branch filter runs on that page.
-        if (mine && name === 'branch') { continue; }
+        if ((mine && name === 'branch')
+            || (request.datadogCurrentDowntimes && name === 'current_only' && query[name] !== true)) { continue; }
         var value = query[name];
         if (recipe.responseDecoder === 'hackernews-html') {
           if (name === 'p' && value === 1) { continue; }
