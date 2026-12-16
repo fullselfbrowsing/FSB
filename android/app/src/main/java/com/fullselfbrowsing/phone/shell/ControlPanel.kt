@@ -37,6 +37,7 @@ import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.act.AppCatalog
 import com.fullselfbrowsing.phone.bridge.TokenStore
+import com.fullselfbrowsing.phone.indicator.KillSwitch
 import com.fullselfbrowsing.phone.record.RecordedSessionSummary
 import com.fullselfbrowsing.phone.record.RecordingStats
 import com.fullselfbrowsing.phone.record.UsageMeter
@@ -64,7 +65,7 @@ internal const val blockedSummary = "The permission screen and the package insta
 internal fun KillSwitchButton(stop: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Button(stop, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = shape,
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626), contentColor = Color.White)) { Text(OverviewCopy.KILL_SWITCH) }
+            colors = ButtonDefaults.buttonColors(containerColor = Color(KillSwitch.RED), contentColor = Color.White)) { Text(OverviewCopy.KILL_SWITCH) }
         Text(OverviewCopy.KILL_SWITCH_CAPTION, fontSize = 13.sp, color = colors.onSurfaceVariant)
     }
 }

@@ -297,8 +297,10 @@ class IndicatorTest {
         assertTrue(Regex("\"Kill\",\\s*kill,").containsMatchIn(status))
         assertFalse(notifier.contains("\"Stop\""))
         assertTrue(status.contains("setAction(KillSwitch.ACTION)"))
-        // Red and colorized, as the foreground service's own notification.
-        assertTrue(status.contains(".setColor(0xFFDC2626.toInt())"))
+        // Red and colorized, as the foreground service's own notification: exactly the owner's #dc2626.
+        assertEquals(0xFFDC2626, KillSwitch.RED)
+        assertEquals(0xFFDC2626.toInt(), KillSwitch.RED.toInt())
+        assertTrue(status.contains(".setColor(KillSwitch.RED.toInt())"))
         assertTrue(status.contains(".setColorized(true)"))
         // Shown at once on Android 12 and later, behind the version check minSdk 30 needs.
         assertTrue(status.contains("if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) " +

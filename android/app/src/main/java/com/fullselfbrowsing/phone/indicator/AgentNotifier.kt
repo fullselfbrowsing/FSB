@@ -73,7 +73,7 @@ class AgentNotifier(
             .setContentTitle("Full Self Browsing")
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
-            .setColor(0xFFDC2626.toInt())
+            .setColor(KillSwitch.RED.toInt())
             .setColorized(true)
             .setContentIntent(openControls())
             .setDeleteIntent(repost)

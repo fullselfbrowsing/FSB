@@ -10,6 +10,12 @@ object KillSwitch {
     /** Sent when the owner swipes the agent notification away, so the service posts it again. */
     const val REPOST = "com.fullselfbrowsing.phone.REPOST"
 
+    /**
+     * The Kill red the owner asked for, #dc2626, on the agent notification and the Kill Switch button alike. It is
+     * the light danger token's hue, kept in dark too: FsbTokens softens danger in dark, and Kill stays this red.
+     */
+    const val RED = 0xFFDC2626
+
     fun revoke(filesDir: File, disableSelf: () -> Unit = {}) {
         val file = File(filesDir, SESSION_FILE)
         if (file.isFile) {

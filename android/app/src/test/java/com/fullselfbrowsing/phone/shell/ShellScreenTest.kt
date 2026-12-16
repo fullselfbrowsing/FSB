@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -104,6 +105,11 @@ class ShellScreenTest {
         assertTrue(button.contains("Button(stop,"))
         assertTrue(button.contains("OverviewCopy.KILL_SWITCH"))
         assertTrue(button.contains("OverviewCopy.KILL_SWITCH_CAPTION"))
+        // The Kill red is named once, in KillSwitch, and is the light danger token's hue in both themes (IN-04).
+        assertTrue(button.contains("containerColor = Color(KillSwitch.RED)"))
+        assertFalse(panel.contains("0xFFDC2626"))
+        assertEquals(0xFF000000 or FsbTokens.danger.toLong(16), com.fullselfbrowsing.phone.indicator.KillSwitch.RED)
+        assertNotEquals(FsbTokens.danger, FsbTokens.darkDanger)
         for (expression in listOf(
             // Collected from the service's own state, so it follows the service while the panel is open (WR-01).
             "val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null",
