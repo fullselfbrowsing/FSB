@@ -261,9 +261,9 @@ export function phoneFrameRefusal(
   return isPhoneAdvertised(tool) ? null : notOnPhone(tool).refusal;
 }
 
-// The two arguments tools/vault.ts takes for a phone only, and the messages
-// that can carry them.
-const PHONE_ONLY_VAULT_KEYS = ['ref', 'username_ref'] as const;
+// The arguments tools/vault.ts takes for a phone only, and the messages that
+// can carry them.
+const PHONE_ONLY_VAULT_KEYS = ['ref', 'username_ref', 'fields'] as const;
 const VAULT_FILL_TYPES: ReadonlySet<string> = new Set(['mcp:fill-credential', 'mcp:use-payment-method']);
 
 /**

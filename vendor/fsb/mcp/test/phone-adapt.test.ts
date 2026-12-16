@@ -9,7 +9,7 @@ import {
   phoneWirePayload,
   type PhoneAdapted,
 } from '../src/phone/adapt.js';
-import { PHONE_TOOLS, type PhoneTool } from '../src/phone/parity-tools.js';
+import { CARD_FIELD_KEYS, PHONE_TOOLS, validCardFields, type PhoneTool } from '../src/phone/parity-tools.js';
 import { buildGetDomPayload } from '../src/phone/ref-selector.js';
 import {
   HIDDEN_PHONE_TOOLS,
@@ -18,6 +18,7 @@ import {
   isPhoneAdvertised,
 } from '../src/phone/tool-surface.js';
 import { TOOL_REGISTRY } from '../src/tools/schema-bridge.js';
+import { phoneCardFields } from '../src/tools/vault.js';
 import type { MCPMessageType } from '../src/types.js';
 
 // The adapter between upstream's tool handlers and a phone, as pure functions.
@@ -307,6 +308,97 @@ describe('the phone adapter: tools the phone serves under upstream\'s names', ()
     assert.equal(noCard.tool, 'use_payment_method');
     const noRef = refused(adaptForPhone({ type: 'mcp:use-payment-method', payload: { vaultProtocol: 2, paymentMethodId: ENTRY_ID } }));
     assert.equal(noRef.errorCode, 'invalid_arguments');
+  });
+
+  test('use_payment_method: a card\'s fields map reaches the phone unchanged, beside payment_method_id', () => {
+    const fields = { cvv: 'e11', expiry: 'e10' };
+    const adapted = sent(adaptForPhone({
+      type: 'mcp:use-payment-method',
+      payload: { vaultProtocol: 2, ref: 'e9', paymentMethodId: ENTRY_ID, fields },
+      timeout: 260_000,
+    }));
+    assert.deepEqual(adapted.payload, { payment_method_id: ENTRY_ID, ref: 'e9', fields: { cvv: 'e11', expiry: 'e10' } });
+    assert.deepEqual(Object.keys(adapted.payload).sort(), ['fields', 'payment_method_id', 'ref']);
+    // The bridge narrows the frame to the declared keys, and fields is one of them.
+    const framed = { ...adapted.payload, agentId: 'agent-1', connectionId: 'c-1' };
+    assert.deepEqual(phoneWirePayload(adapted.type, framed), adapted.payload);
+    // Every one of the ten keys, each on its own ref.
+    const all = Object.fromEntries(CARD_FIELD_KEYS.map((key, index) => [key, `e${20 + index}`]));
+    assert.deepEqual(sent(adaptForPhone({
+      type: 'mcp:use-payment-method',
+      payload: { vaultProtocol: 2, ref: 'e9', paymentMethodId: ENTRY_ID, fields: all },
+    })).payload.fields, all);
+  });
+
+  test('use_payment_method: a fields map that does not fit is refused as invalid_arguments', () => {
+    const tooMany = Object.fromEntries([...CARD_FIELD_KEYS, 'cvc'].map((key, index) => [key, `e${20 + index}`]));
+    const cases: Array<[string, unknown]> = [
+      ['an unknown key', { cvv: 'e11', pin: 'e12' }],
+      ['a value that is not a node ref', { cvv: '#cvv' }],
+      ['a value that is not a string', { cvv: 11 }],
+      ['two keys on one ref', { cvv: 'e11', expiry: 'e11' }],
+      ['a value equal to ref', { cvv: 'e9' }],
+      ['an empty map', {}],
+      ['an array', ['e11']],
+      ['null', null],
+      ['a JSON string', '{"cvv":"e11"}'],
+      ['11 keys', tooMany],
+    ];
+    for (const [label, fields] of cases) {
+      const refusal = refused(adaptForPhone({
+        type: 'mcp:use-payment-method',
+        payload: { vaultProtocol: 2, ref: 'e9', paymentMethodId: ENTRY_ID, fields },
+        timeout: 260_000,
+      }));
+      assert.equal(refusal.errorCode, 'invalid_arguments', label);
+      assert.equal(refusal.tool, 'use_payment_method', label);
+      assert.equal(validCardFields({ ref: 'e9', fields }), false, label);
+    }
+    assert.equal(validCardFields({ ref: 'e9' }), true);
+    assert.equal(validCardFields({ ref: 'e9', fields: { holder: 'e10' } }), true);
+  });
+
+  test('use_payment_method\'s fields argument takes an object or the same object as a JSON string', () => {
+    const fields = { cvv: 'e11', expiry: 'e10', billing_postal_code: 'e14' };
+    assert.deepEqual(phoneCardFields.parse(fields), fields);
+    // Claude Code's stdio transport sends an object argument as a string.
+    assert.deepEqual(phoneCardFields.parse(JSON.stringify(fields)), fields);
+    assert.deepEqual(phoneCardFields.parse(`  ${JSON.stringify(fields)}`), fields);
+    assert.equal(phoneCardFields.parse(undefined), undefined);
+    // A malformed string stays a string, and the object schema refuses it without throwing.
+    for (const bad of ['{"cvv":"e11"', '{cvv: e11}', 'cvv=e11', '[]']) {
+      assert.equal(phoneCardFields.safeParse(bad).success, false, bad);
+    }
+    // Unknown keys and values that are not refs are refused, in either form.
+    for (const bad of [{ cvv: 'e11', pin: 'e12' }, { cvv: '#cvv' }, { cvv: 11 }]) {
+      assert.equal(phoneCardFields.safeParse(bad).success, false, JSON.stringify(bad));
+      assert.equal(phoneCardFields.safeParse(JSON.stringify(bad)).success, false, JSON.stringify(bad));
+    }
+    // The server's keys are the phone tool's keys.
+    const shape = (phoneCardFields as unknown as { _def: { schema: { _def: { innerType: { shape: object } } } } })
+      ._def.schema._def.innerType.shape;
+    assert.deepEqual(Object.keys(shape), [...CARD_FIELD_KEYS]);
+  });
+
+  test('the vault lists and an empty-field refusal keep every key the phone sends', () => {
+    const paymentMethods = [{
+      id: ENTRY_ID, package: 'com.example.shop', title: 'Visa 4242', cardBrand: 'visa', last4: '4242',
+      cardholderName: 'Ivy Fixture', expiryMonth: '08', expiryYearLast2: '29',
+    }];
+    const cards = JSON.parse(mapFSBError({ success: true, paymentMethods }).content[0].text);
+    assert.deepEqual(cards, { success: true, paymentMethods });
+    const credentials = [{ id: ENTRY_ID, package: 'com.example.mail', title: 'Mail', username: 'ivy', group: 'FSB' }];
+    const logins = JSON.parse(mapFSBError({ success: true, credentials }).content[0].text);
+    assert.deepEqual(logins, { success: true, credentials });
+
+    for (const unfilled of [['cvv'], ['password'], ['expiry', 'cvv']]) {
+      const shown = mapFSBError({ success: false, errorCode: 'vault_field_empty', unfilled, status: null });
+      assert.equal(shown.isError, true);
+      const text = shown.content[0].text;
+      const tail = JSON.parse(text.slice(text.lastIndexOf('\n\n') + 2));
+      assert.equal(tail.errorCode, 'vault_field_empty');
+      assert.deepEqual(tail.unfilled, unfilled);
+    }
   });
 
   test('the two vault lists pass with no arguments and their own timeout', () => {
@@ -689,6 +781,32 @@ describe('the hook the routed senders call', () => {
     }));
     assert.deepEqual(card.payload, { vaultProtocol: 2, paymentMethodId: ENTRY_ID, tab_id: 3 });
     assert.equal(card.timeout, 260_000);
+  });
+
+  test('a card fill routed to a browser loses the fields map and keeps upstream\'s keys exactly', () => {
+    const upstream = { vaultProtocol: 2, paymentMethodId: ENTRY_ID, tab_id: 3 };
+    const input = {
+      type: 'mcp:use-payment-method',
+      payload: { vaultProtocol: 2, ref: 'e9', fields: { cvv: 'e11', expiry: 'e10' }, paymentMethodId: ENTRY_ID, tab_id: 3 },
+      timeout: 260_000,
+    };
+    for (const browser of [CHROME, SAFARI]) {
+      const hooked = sent(phoneHook(browser, input));
+      assert.deepEqual(hooked.payload, upstream);
+      assert.deepEqual(Object.keys(hooked.payload), ['vaultProtocol', 'paymentMethodId', 'tab_id']);
+      assert.equal(hooked.timeout, 260_000);
+    }
+    // fields alone, and fields present with no value.
+    for (const extra of [{ fields: { cvv: 'e11' } }, { fields: undefined }]) {
+      const one = sent(phoneHook(CHROME, {
+        type: 'mcp:use-payment-method',
+        payload: { vaultProtocol: 2, ...extra, paymentMethodId: ENTRY_ID },
+      }));
+      assert.deepEqual(one.payload, { vaultProtocol: 2, paymentMethodId: ENTRY_ID });
+    }
+    // The caller's payload is not edited in place, and a phone still gets the map.
+    assert.deepEqual(input.payload.fields, { cvv: 'e11', expiry: 'e10' });
+    assert.deepEqual(sent(phoneHook(PHONE, input)).payload.fields, { cvv: 'e11', expiry: 'e10' });
   });
 
   test('a vault fill with no phone-only argument is not touched for a browser', () => {

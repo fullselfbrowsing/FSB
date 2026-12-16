@@ -5,6 +5,7 @@ import type { TaskQueue } from '../queue.js';
 import { AgentScope } from '../agent-scope.js';
 import { sendAgentScopedBridgeMessage, sendBrowserMessage } from '../agent-bridge.js';
 import { mapFSBError, NEVER_IN_CHAT } from '../errors.js';
+import { CARD_FIELD_KEYS, CARD_FIELDS_DESCRIPTION, type CardFieldKey } from '../phone/parity-tools.js';
 
 // The vault is in the extension, so a list answers at once.
 const LIST_TIMEOUT_MS = 15_000;
@@ -25,6 +26,29 @@ const MAX_CANDIDATES = 20;
 // A paired phone fills one field, named by its ref in the phone's snapshot.
 // A browser finds its own fields and never receives a ref (phone/adapt.ts).
 const phoneRef = () => z.string().regex(/^e[1-9][0-9]{0,8}$/).optional();
+
+/**
+ * A paired phone also fills a card's other fields, each named by its ref.
+ * Claude Code's MCP stdio transport JSON-stringifies object-valued tool args
+ * (see tools/triggers.ts), so a string that starts with `{` is parsed first.
+ * One that does not parse stays a string, and the object schema refuses it as
+ * an invalid argument. The phone's own tool checks the map again
+ * (phone/parity-tools.ts, validCardFields), and a browser never receives it
+ * (phone/adapt.ts).
+ */
+export const phoneCardFields = z.preprocess(
+  (value) => {
+    if (typeof value !== 'string' || !value.trim().startsWith('{')) return value;
+    try {
+      return JSON.parse(value) as unknown;
+    } catch {
+      return value;
+    }
+  },
+  z.object(Object.fromEntries(CARD_FIELD_KEYS.map((key) => [key, phoneRef()])) as Record<CardFieldKey, ReturnType<typeof phoneRef>>)
+    .strict()
+    .optional(),
+);
 
 /**
  * Several saved logins match the tab's site. mapFSBError renders only the
@@ -171,6 +195,7 @@ export function registerVaultTools(
       payment_method_id: z.string().max(140).optional().describe('Optional. ID of the card to use (from list_payment_methods). Omit it to let the user choose the card in FSB\'s prompt on the page.'),
       tab_id: z.coerce.number().int().positive().finite().optional().describe('Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple.'),
       ref: phoneRef().describe('The ref of the card number field in the phone\'s current snapshot, such as e12. Phone only, ignored for a browser.'),
+      fields: phoneCardFields.describe(CARD_FIELDS_DESCRIPTION),
     },
     async ({ payment_method_id, tab_id, ...phoneOnly }) => {
       if (!bridge.isConnected) {

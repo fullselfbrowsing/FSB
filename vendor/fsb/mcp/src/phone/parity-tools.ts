@@ -24,6 +24,18 @@ const nodeRef = { type: 'string', description: 'Current Android snapshot field r
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const ref = /^e[1-9][0-9]{0,8}$/;
 
+/** A card's fields, other than its number, that use_payment_method may name on a phone. */
+export const CARD_FIELD_KEYS = [
+  'expiry', 'cvv', 'holder', 'billing_name', 'billing_line1', 'billing_line2',
+  'billing_city', 'billing_state', 'billing_postal_code', 'billing_country',
+] as const;
+export type CardFieldKey = typeof CARD_FIELD_KEYS[number];
+export const CARD_FIELDS_DESCRIPTION = 'Phone only, ignored for a browser. Other fields of the same card to fill, as a map from field to its ref in the phone\'s current snapshot: expiry (typed as MM/YY), cvv, holder, billing_name, billing_line1, billing_line2, billing_city, billing_state, billing_postal_code, billing_country.';
+// Only type and description, the shape ToolPropertySchema holds. jsonSchemaToZod
+// turns it into an optional z.any(), so the key is kept and validCardFields
+// does every check.
+const cardFields = { type: 'object', description: CARD_FIELDS_DESCRIPTION };
+
 export const PHONE_TOOLS: readonly PhoneTool[] = [
   ...OBSERVATION_TOOLS,
   ...RECORDING_TOOLS,
@@ -31,7 +43,7 @@ export const PHONE_TOOLS: readonly PhoneTool[] = [
   {
     name: 'list_credentials',
     type: 'mcp:list-credentials',
-    description: 'List opaque IDs and masked login metadata for the foreground Android app.',
+    description: 'List opaque IDs, titles, usernames and groups of the logins saved for the foreground Android app. Never a password.',
     readOnly: true,
     inputSchema: { ...emptyInput, required: [] },
   },
@@ -51,22 +63,22 @@ export const PHONE_TOOLS: readonly PhoneTool[] = [
   {
     name: 'list_payment_methods',
     type: 'mcp:list-payments',
-    description: 'List opaque IDs and masked card numbers saved for the foreground Android app.',
+    description: 'List opaque IDs, titles, brands, last four digits, holders and expiry of the cards saved for the foreground Android app. Never a card number or security code.',
     readOnly: true,
     inputSchema: { ...emptyInput, required: [] },
   },
   {
     name: 'use_payment_method',
     type: 'mcp:use-payment-method',
-    description: 'Fill a card number on the phone after approval and biometric authentication.',
+    description: 'Fill a saved card\'s number, and optionally its other fields, on the phone after approval and biometric authentication.',
     readOnly: false,
     inputSchema: {
       type: 'object',
-      properties: { payment_method_id: entryId, ref: nodeRef },
+      properties: { payment_method_id: entryId, ref: nodeRef, fields: cardFields },
       required: ['payment_method_id', 'ref'],
     },
     timeoutMs: 42_000,
-    validate: (payload) => validIdAndRefs(payload, 'payment_method_id', ['ref']),
+    validate: (payload) => validIdAndRefs(payload, 'payment_method_id', ['ref']) && validCardFields(payload),
   },
 ];
 
@@ -76,6 +88,25 @@ function validIdAndRefs(payload: Record<string, unknown>, id: string, refs: stri
     const value = payload[key];
     return value === undefined || (typeof value === 'string' && ref.test(value));
   });
+}
+
+/**
+ * A card's fields map: absent, or a plain object of 1 to 10 known keys, each
+ * naming a different ref, none of them the card number's ref.
+ */
+export function validCardFields(payload: Record<string, unknown>): boolean {
+  const fields = payload.fields;
+  if (fields === undefined) return true;
+  if (fields === null || typeof fields !== 'object' || Array.isArray(fields)) return false;
+  const entries = Object.entries(fields);
+  if (entries.length === 0 || entries.length > CARD_FIELD_KEYS.length) return false;
+  const seen = new Set<unknown>([payload.ref]);
+  for (const [key, value] of entries) {
+    if (!(CARD_FIELD_KEYS as readonly string[]).includes(key)) return false;
+    if (typeof value !== 'string' || !ref.test(value) || seen.has(value)) return false;
+    seen.add(value);
+  }
+  return true;
 }
 
 export function phoneToolRequest(
