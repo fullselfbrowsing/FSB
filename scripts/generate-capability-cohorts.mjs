@@ -477,6 +477,7 @@ const groups = {
     list_boards: arrayField(jiraObject, 'values'),
     list_comments: arrayField(jiraObject, 'comments'),
     list_issue_types: list,
+    list_priorities: list,
     list_projects: arrayField(jiraObject, 'values'),
     list_sprints: arrayField(jiraObject, 'values'),
     search_users: list

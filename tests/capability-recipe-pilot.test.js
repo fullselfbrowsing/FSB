@@ -272,6 +272,75 @@ test('Wikipedia article sections preserve the escaped request and the full respo
   assert.deepEqual(migrated.data, wikiResponse);
 });
 
+test('Jira priorities preserve the tenant-bound array read and legacy rollback', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const saved = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex,
+    FsbConsentPolicyStore: globalThis.FsbConsentPolicyStore,
+    chrome: globalThis.chrome
+  };
+  try {
+    catalog.seedHeadHandlers();
+    const bundle = require('../extension/catalog/recipe-index.generated.js');
+    globalThis.FsbRecipeIndex = bundle;
+    const slug = 'jira.list_priorities';
+    const entry = catalog.resolve(slug, jiraOrigin);
+    assert.equal(entry.tier, 'T1b');
+    const priorities = [{ id: '1', name: 'High', description: 'Fixture description' }];
+    const { migrated, request } = await replayPair(entry.recipe, entry.legacyHandler.handler, {}, priorities, jiraOrigin, { invoke });
+    assert.equal(migrated.tier, 'T1b');
+    assert.deepEqual(migrated.data, priorities);
+    assert.equal(request.url, jiraOrigin + '/rest/api/3/priority');
+    assert.equal(request.redirect, 'manual');
+    assert.equal(migrated.nextCursor, undefined);
+
+    for (const [status, code] of [[401, 'RECIPE_LOGGED_OUT'], [403, 'RECIPE_FORBIDDEN']]) {
+      const { migrated: denied } = await replayPair(entry.recipe, entry.legacyHandler.handler, {},
+        { errorMessages: ['Fixture access denied'] }, jiraOrigin, { invoke, status });
+      assert.equal(denied.code, code);
+      assert.equal(denied.data, undefined);
+    }
+
+    const options = { trustedProvenance: 'bundled', tabOrigin: jiraOrigin };
+    assert.equal(interpretRecipe(entry.recipe, { start_at: 10 }, options).success, false);
+    assert.equal(interpretRecipe(entry.recipe, {}, { ...options, tabOrigin: 'https://fixture.example' }).success, false);
+    const bound = interpretRecipe(entry.recipe, {}, options);
+    let tabLookups = 0;
+    globalThis.chrome = {
+      tabs: { get: async () => {
+        tabLookups++;
+        return { url: 'https://other-team.atlassian.net/current-tab' };
+      } },
+      scripting: { executeScript: async () => assert.fail('Selected tab is outside the approved scope') }
+    };
+    assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}),
+      getConsentForOrigin: (_, origin) => {
+        assert.equal(origin, jiraOrigin);
+        return { mode: 'off' };
+      }
+    };
+    assert.equal((await invoke(slug, {}, { origin: jiraOrigin, tabId: 7 })).code, 'RECIPE_CONSENT_REQUIRED');
+    assert.equal(tabLookups, 1);
+
+    const migration = structuredClone(bundle.migration);
+    migration.cohorts.find(cohort => cohort.id === 'jira-reads').enabled = false;
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    const rolledBack = catalog.resolve(slug, jiraOrigin);
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.equal(rolledBack.handler, entry.legacyHandler.handler);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
 test('Jira consumes the exact cursor returned by page one', async () => {
   await compiler;
   const first = await replayPair(jira, jiraHandler, jiraArgs, jiraFirstPage, jiraOrigin);

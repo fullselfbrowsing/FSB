@@ -24,6 +24,13 @@
       "sha256": "17aa48d8e5bbefc359661040db7c014b34e9458dd88ead9a3b021797e9d18548",
       "reviewedSnapshot": "fetched 2026-12-01"
     },
+    "jira-priorities": {
+      "kind": "openapi",
+      "url": "https://dac-static.atlassian.com/cloud/jira/platform/swagger-v3.v3.json?_v=1.8516.190",
+      "sha256": "09cff0efe8b44e80846a02614665c0f309da794111d99a2a9f604531c1bec407",
+      "reviewedSnapshot": "fetched 2026-12-16",
+      "note": "Atlassian documents GET /rest/api/3/priority as deprecated with an unpaginated Priority array. The paginated replacement returns a PageBeanPriority and documents different OAuth scopes. The recipe preserves the current Jira handler's GET and raw array. See https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-priorities/#api-rest-api-3-priority-get."
+    },
     "netlify": {
       "kind": "openapi",
       "url": "https://open-api.netlify.com/swagger.json",
@@ -4099,6 +4106,17 @@
       "source": "jira",
       "specPaths": [
         "/rest/api/3/issuetype"
+      ],
+      "queryKeys": [],
+      "tenantFamily": "atlassian.net"
+    },
+    "jira.list_priorities": {
+      "origin": "https://example.atlassian.net",
+      "method": "GET",
+      "endpoint": "/rest/api/3/priority",
+      "source": "jira-priorities",
+      "specPaths": [
+        "/rest/api/3/priority"
       ],
       "queryKeys": [],
       "tenantFamily": "atlassian.net"

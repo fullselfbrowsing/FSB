@@ -227,6 +227,7 @@
         "jira.list_boards",
         "jira.list_comments",
         "jira.list_issue_types",
+        "jira.list_priorities",
         "jira.list_projects",
         "jira.list_sprints",
         "jira.search_users"

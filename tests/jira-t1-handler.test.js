@@ -222,12 +222,10 @@ function makeCtx(responseForSpec) {
   const report = readiness.reportReadiness(require(CATALOG_PATH));
   const readyFailures = READ_SLUGS.filter(function(slug) {
     const row = bySlug(report.rows, slug);
-    // The deprecated priority endpoint retains its existing handler.
-    const expectedTier = slug === 'jira.list_priorities' ? 'T1a' : 'T1b';
-    return !row || row.readiness !== 't1-ready' || row.resolvedTier !== expectedTier;
+    return !row || row.readiness !== 't1-ready' || row.resolvedTier !== 'T1b';
   });
   check(readyFailures.length === 0,
-    'Jira read rows resolve t1-ready with their expected handler or recipe tier' +
+    'Jira read rows resolve t1-ready as T1b recipes' +
     (readyFailures.length ? ': ' + readyFailures.join(', ') : ''));
 
   const guardedFailures = GUARDED_SLUGS.filter(function(slug) {
