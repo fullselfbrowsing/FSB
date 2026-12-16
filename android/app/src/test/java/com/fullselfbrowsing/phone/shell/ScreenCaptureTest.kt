@@ -80,7 +80,7 @@ class ScreenCaptureTest {
         val service = repoFile("$root/PhoneAccessibilityService.kt").readText()
         val sink = service.substringAfter("perception.captureSink = { overlays ->").substringBefore("perception.sheetVisible")
         assertTrue(sink.contains("badge.quietly(request)"))
-        assertTrue(sink.contains("if (overlays) null else quiet"))
+        assertTrue(sink.contains("if (overlays) layerOnly else quiet"))
         val perception = repoFile("$root/act/Perception.kt").readText()
         assertTrue(perception.contains("EnvelopeCodec.flag(raw, \"include_fsb_overlays\")"))
         assertEquals(2, Regex("""captureSink\?\.invoke\(overlays\)""").findAll(perception).count())

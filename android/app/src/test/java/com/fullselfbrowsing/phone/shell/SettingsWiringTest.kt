@@ -31,7 +31,7 @@ class SettingsWiringTest {
             "volumeKill.apply(false)",
             ".registerOnSharedPreferenceChangeListener(settingsListener)",
             ".unregisterOnSharedPreferenceChangeListener(settingsListener)",
-            "ScreenshotGrab.grab(this, if (overlays) null else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx)",
+            "ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx)",
         )) {
             assertTrue(pin, service.contains(pin))
         }

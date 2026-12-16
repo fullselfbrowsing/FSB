@@ -1,0 +1,356 @@
+package com.fullselfbrowsing.phone.session
+
+import android.view.WindowManager
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Quick task 261216-j18, Task 2: how the protected session is wired into the service, the gesture sink, the bridge,
+ * the captures, the recorder and the Overview, read from the sources as the other wiring tests do. The session's own
+ * behaviour is ProtectedSessionControllerTest's.
+ */
+class ProtectedSessionWiringTest {
+    private val service by lazy { main("PhoneAccessibilityService.kt") }
+    private val adapter by lazy { main("session/AndroidProtectedSession.kt") }
+    private val layer by lazy { main("session/TouchToLockLayer.kt") }
+    private val wake by lazy { main("session/WakeActivity.kt") }
+
+    // Row "Settings disabled": with the switch off, a lock stops the agent, revokes the pairing and turns FSB off.
+
+    @Test
+    fun withTheSwitchOffALockStillStopsTheAgentAsBefore() {
+        assertTrue(service.contains("private fun lockStops(): Boolean = locked() && !protectedSession.enabled"))
+        assertTrue(body("private fun actionContext(").contains("locked = lockStops(),"))
+        val environment = between(service, "environment = {", "windowPackage = ::packageForWindow")
+        assertTrue(environment.contains("ActionEnvironment("))
+        assertTrue(environment.contains("locked = lockStops(),"))
+        val observation = body("private fun dispatchObservation(")
+        assertTrue(observation.contains("if (lockStops() || bridge.dropped || answer == AppAccess.NO_GO) {"))
+        assertTrue(observation.contains("lockStops() -> \"The phone was locked.\""))
+        assertTrue(observation.contains("mainExecutor.execute { stopAgent(reason) }"))
+        // With the switch on, the observation answers phone_asleep before the stop is ever reached.
+        assertTrue(
+            observation.indexOf("if (locked() && protectedSession.enabled) return HandleResult(false, ProtectedSessionController.PHONE_ASLEEP)") in
+                0 until observation.indexOf("if (lockStops() ||"),
+        )
+        // The refusal that stops the agent, and the stop itself, are as they were.
+        assertTrue(service.contains("if (code == \"locked\" || code == \"pairing_lost\" || code == \"no_go\" || code == \"advanced_protection\") {"))
+        assertTrue(service.contains("\"locked\" -> \"The phone was locked.\""))
+        assertTrue(body("internal fun stopAgent(").contains("KillSwitch.revoke(filesDir) { disableSelf() }"))
+        val supervisor = main("safety/SafetySupervisor.kt")
+        assertEquals(2, Regex("""return Decision\.refuse\("locked"\)""").findAll(supervisor).count())
+        assertEquals(2, Regex("""locked = lockStops\(\),""").findAll(service).count())
+        assertFalse(service.contains("locked = locked(),"))
+        // list_tabs answers phone_asleep with the switch on, and its own refusal otherwise.
+        val tabs = body("private fun listAppWindows(")
+        assertTrue(
+            tabs.indexOf("if (locked() && protectedSession.enabled) return HandleResult(false, ProtectedSessionController.PHONE_ASLEEP)") in
+                0 until tabs.indexOf("if (recordingBlocked()) return HandleResult(false, \"observation_unavailable\")"),
+        )
+    }
+
+    @Test
+    fun stopAgentLocksOnceAndKeepsItsOrder() {
+        val stop = body("internal fun stopAgent(")
+        val cancel = stop.indexOf("gestureSink.cancelInFlight()")
+        val lock = stop.indexOf("if (protectedSessionLazy.isInitialized()) protectedSession.stop()")
+        val halt = stop.indexOf("stills.halt()")
+        assertTrue(cancel >= 0 && lock > cancel && halt > lock)
+        assertEquals(1, Regex("""protectedSession\.stop\(\)""").findAll(stop).count())
+        // The pins of SessionJournalTest, SessionRecordingTest and IndicatorTest.
+        assertTrue(halt < stop.indexOf("bridge.shutDown()"))
+        assertTrue(stop.indexOf("bridge.shutDown()") < stop.indexOf("closeSession()"))
+        assertTrue(stop.indexOf("synchronized(notificationLock) { supervisor.selfDisabled = true }") < stop.indexOf("stopForeground(STOP_FOREGROUND_REMOVE)"))
+        assertTrue(stop.indexOf("KillSwitch.revoke(filesDir) { disableSelf() }") < stop.indexOf("stopForeground(STOP_FOREGROUND_REMOVE)"))
+        // The stop's lock is asked for on the stopping thread, before FSB turns itself off: a post would come too late.
+        val requestLock = between(adapter, "override fun requestLock() {", "\n            }\n")
+        assertTrue(requestLock.contains("service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)"))
+        assertFalse(requestLock.contains("main.post"))
+    }
+
+    // The bridge.
+
+    @Test
+    fun theBridgeHooksAreSetInTheBridgeLazy() {
+        val lazy = between(service, "val bridge: BridgeClient by lazy {", "\n    val executor: ActionExecutor by lazy {")
+        assertTrue(lazy.contains("client.callFilter = { raw, type, generation, arrivedAt -> protectedSession.before(raw, type, generation, arrivedAt) }"))
+        assertTrue(lazy.contains("client.resultFilter = { id, result -> protectedSession.after(id, result) }"))
+        val opened = between(lazy, "client.onAuthSocketOpened = {", "\n            }\n")
+        assertTrue(opened.trimEnd().endsWith("protectedSession.authSocketOpened()"))
+        val dropped = between(lazy, "client.onDisconnected = {", "\n            }\n")
+        assertTrue(dropped.trimEnd().endsWith("protectedSession.connectionLost()"))
+        // The session's own answers skip the result filter, and its replays and frames go through the bridge.
+        assertTrue(adapter.contains("service.bridge.sendResult(id, result, generation, filtered = false)"))
+        assertTrue(adapter.contains("service.bridge.replay(call.raw, call.generation, call.arrivedAt)"))
+        assertTrue(adapter.contains("service.bridge.sendFrame(json)"))
+        assertTrue(adapter.contains("service.bridge.serializeRequest { service.refs.clear() }"))
+    }
+
+    @Test
+    fun recoveryRunsBeforeTheFirstDial() {
+        val connected = between(service, "override fun onServiceConnected() {", "\n    }\n")
+        val thread = connected.indexOf("observationThread.start()")
+        val recover = connected.indexOf("protectedSession.recover(TokenStore(filesDir).let { it.readDeviceId() != null && it.readSecret() != null })")
+        val probe = connected.indexOf("AdvancedProtectionProbe.enabled(")
+        val dial = connected.indexOf("client.openAuth(id, secret)")
+        assertTrue(thread >= 0 && recover > thread && probe > recover && dial > probe)
+        assertEquals(1, Regex("""protectedSession\.recover\(""").findAll(service).count())
+    }
+
+    // Gestures, approvals and touches.
+
+    @Test
+    fun gesturesAskTheSessionFirst() {
+        val sink = main("act/PlatformGestureSink.kt")
+        assertTrue(sink.contains("var beforeGesture: () -> Boolean = { true }"))
+        val dispatch = between(sink, "fun dispatch(gesture: GestureDescription", "\n    }\n")
+        val asked = dispatch.indexOf("if (!beforeGesture()) return false")
+        assertTrue(asked >= 0 && asked < dispatch.indexOf("hold(gesture, durationMs)"))
+        assertTrue(dispatch.indexOf("if (surfaceProtected() ||") in 0 until asked)
+        assertTrue(service.contains("platformSink.beforeGesture = { !protectedSession.gestureRequired() }"))
+        val surface = between(service, "platformSink.surfaceProtected = {", "\n        }\n")
+        assertTrue(surface.contains("supervisor.selfDisabled || deviceUiVisible()"))
+        assertTrue(surface.contains("protectedSession.screenUnsafe()"))
+        // RESEARCH Finding 1's safety net: with the switch on, nothing acts on a locked or dark screen.
+        assertTrue(surface.contains("(protectedSession.enabled && asleepOrLocked())"))
+        // A power manager that cannot be read counts as asleep, the safe side (plan check W-D).
+        assertTrue(service.contains("private fun asleepOrLocked(): Boolean = locked() || getSystemService(PowerManager::class.java)?.isInteractive != true"))
+        // Node actions and scrolls read the same check.
+        assertTrue(service.contains("platformSink.performOn = { ref, action -> !platformSink.surfaceProtected() && liveTree.perform(ref, action) }"))
+    }
+
+    @Test
+    fun approvalLocksBeforeAnyGate() {
+        val gate = body("private fun showGate(")
+        val locked = gate.indexOf("if (protectedSession.approvalRequired()) { pendingAction = null; supervisor.gate.cancel(); return }")
+        val visible = gate.indexOf("gateVisible = true")
+        val shown = gate.indexOf("startActivity(intent)")
+        assertTrue(locked >= 0 && visible > locked && shown > visible)
+        assertTrue(locked < gate.indexOf("if (gateVisible) return"))
+        // The held call is forgotten before the gate is cancelled, so the cancel sends no decline for it.
+        assertTrue(gate.indexOf("pendingAction = null") < gate.indexOf("supervisor.gate.cancel()"))
+    }
+
+    @Test
+    fun pauseOnTouchIsUnchangedOutsideASession() {
+        val event = between(service, "override fun onAccessibilityEvent(event: AccessibilityEvent?) {", "if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {")
+        assertTrue(event.contains("if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START && !protectedSession.active) {"))
+        assertTrue(event.contains("if (!vaultApproval && !tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)"))
+        // OQ1: an interruption never trips the pause latch.
+        for ((name, source) in listOf("TouchToLockLayer.kt" to layer, "AndroidProtectedSession.kt" to adapter)) {
+            assertFalse(name, source.contains("pauseLatch"))
+            assertFalse(name, source.contains("PauseLatch"))
+        }
+    }
+
+    // The layer and the wake screen.
+
+    @Test
+    fun theLayerIsTouchableFullScreenAndInOverlayTokens() {
+        assertEquals(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, TouchToLockLayer.TYPE)
+        val flags = TouchToLockLayer.FLAGS
+        for (flag in listOf(
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+        )) {
+            assertEquals(flag, flags and flag)
+        }
+        assertEquals(0, flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        assertEquals("Agent working · Touch to lock", TouchToLockLayer.LABEL)
+        assertTrue(layer.contains("WindowManager.LayoutParams.MATCH_PARENT,\n        WindowManager.LayoutParams.MATCH_PARENT,"))
+        assertTrue(layer.contains("PixelFormat.TRANSLUCENT"))
+        // The overlay palette (decision 0003), never the product accent.
+        assertTrue(layer.contains("FsbTokens.overlayAccent"))
+        assertTrue(layer.contains("FsbTokens.overlayPill"))
+        assertTrue(layer.contains("FsbTokens.overlayText"))
+        assertFalse(layer.contains("productAccent"))
+        assertFalse(layer.contains("ff6b35"))
+        // A touch is its kind only, never its place.
+        assertTrue(layer.contains("if (event.actionMasked == MotionEvent.ACTION_DOWN) touched()"))
+        for (coordinate in listOf(".rawX", ".rawY", "getX(", "getY(", "event.x", "event.y", "getRaw")) {
+            assertFalse(coordinate, layer.contains(coordinate))
+        }
+        // A layer taken down by anything but hide() is lost; hide() clears shown before it removes the view.
+        assertTrue(layer.contains("if (shown && root === v) lost()"))
+        val hide = between(layer, "fun hide() {", "\n    }\n")
+        assertTrue(hide.indexOf("shown = false") in 0 until hide.indexOf("removeView(view)"))
+        // The adapter's callbacks: a touch and a lost layer each lock.
+        assertTrue(adapter.contains("touched = { interrupt(Reason.UNEXPECTED_TOUCH) },"))
+        assertTrue(adapter.contains("lost = { interrupt(Reason.PROTECTION_UNAVAILABLE) },"))
+        assertTrue(adapter.contains("ContextCompat.registerReceiver(service, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)"))
+        assertTrue(adapter.contains("interrupt(Reason.SCREEN_OFF)"))
+        assertTrue(adapter.contains("GLOBAL_ACTION_LOCK_SCREEN"))
+    }
+
+    @Test
+    fun theWakeScreenShowsOverTheLockAndAsksForTheUnlock() {
+        assertTrue(wake.contains("setShowWhenLocked(true)"))
+        assertTrue(wake.contains("setTurnScreenOn(true)"))
+        assertTrue(wake.contains("requestDismissKeyguard("))
+        assertFalse(wake.contains("setContent"))
+        assertFalse(wake.contains("setContentView"))
+        val manifest = file("android/app/src/main/AndroidManifest.xml")
+        val element = between(manifest, "android:name=\"com.fullselfbrowsing.phone.session.WakeActivity\"", "/>")
+        assertTrue(element.contains("android:theme=\"@android:style/Theme.Translucent.NoTitleBar\""))
+        assertTrue(element.contains("android:taskAffinity=\"com.fullselfbrowsing.phone.wake\""))
+        assertTrue(element.contains("android:excludeFromRecents=\"true\""))
+        assertTrue(element.contains("android:exported=\"false\""))
+        assertFalse(element.contains("screenOrientation"))
+        assertTrue(adapter.contains("Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION"))
+        // No wake lock, no keyguard listener, no permission to turn the screen on.
+        val needles = listOf("new" + "WakeLock", "ACQUIRE_" + "CAUSES_WAKEUP", "addKeyguard" + "LockedStateListener", "WAKE_" + "LOCK", "TURN_SCREEN_" + "ON")
+        val sources = repoFile("android/app/src/main/java").walk().filter { it.isFile && it.extension == "kt" }
+        for (source in sources) {
+            val text = source.readText()
+            for (needle in needles) assertFalse("${source.name}: $needle", text.contains(needle))
+        }
+        for (needle in needles) assertFalse("AndroidManifest.xml: $needle", manifest.contains(needle))
+    }
+
+    @Test
+    fun aFinishedWakeScreenStopsCountingAtOnce() {
+        // Plan check W-F: Android may take seconds to destroy a finished screen, and until then the agent would be
+        // refused. It stops counting when FSB asks it to finish, and when it pauses to finish.
+        val finish = between(wake, "fun finishIfShowing() {", "\n        }\n")
+        assertTrue(finish.contains("showing = false"))
+        assertTrue(finish.indexOf("showing = false") < finish.indexOf("activity.finish()"))
+        val pause = between(wake, "override fun onPause() {", "\n    }\n")
+        assertTrue(pause.contains("if (isFinishing && current?.get() === this) showing = false"))
+        // A screen that starts after the session finished it ends at once.
+        assertTrue(finish.contains("wanted = false"))
+        assertTrue(between(wake, "override fun onCreate(", "\n    }\n").contains("if (!wanted) {"))
+        val start = between(adapter, "override fun startWake() {", "\n            }\n")
+        assertTrue(start.indexOf("WakeActivity.wanted = true") in 0 until start.indexOf("main.post {"))
+        // The replay waits for FSB's own window to leave the front, as an approved action does.
+        val replay = between(adapter, "override fun replay(call: HeldCall) {", "\n            }\n")
+        assertTrue(replay.contains("(ownScreenShowing || ownWindowInFront())"))
+        assertTrue(replay.contains("HeldStart.FOREGROUND_WAIT_MS"))
+        // The JVM's copy of the companion: finishing with no screen up only clears the flags.
+        WakeActivity.wanted = true
+        WakeActivity.finishIfShowing()
+        assertFalse(WakeActivity.wanted)
+        assertFalse(WakeActivity.showing)
+    }
+
+    // Recording, captures and snapshots.
+
+    @Test
+    fun ownScreensRefuseCapturesGesturesAndRecording() {
+        val visible = between(service, "private fun deviceUiVisible(): Boolean =", "\n\n")
+        assertTrue(visible.contains("|| protectedSession.ownScreenShowing"))
+        assertTrue(adapter.contains("val ownScreenShowing: Boolean get() = WakeActivity.showing || testLock.showing"))
+        val still = body("private fun stillRefusal(")
+        assertTrue(still.contains("if (locked()) return RecordingTimeline.LOCKED\n        if (protectedSession.recordingBlocked) return RecordingTimeline.LOCKED\n"))
+    }
+
+    @Test
+    fun theLayerIsInNoScreenshotEvenWithOverlays() {
+        assertEquals(2, Regex(Regex.escape("val request = protectedSession.quietly(asked)")).findAll(service).count())
+        val sink = between(service, "perception.captureSink = { overlays ->", "perception.sheetVisible")
+        assertTrue(sink.contains("badge.quietly(request)"))
+        assertTrue(sink.contains("protectedSession.layerQuietly(asked)"))
+        assertTrue(sink.contains("ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx)"))
+        assertFalse(service.contains("if (overlays) null else quiet"))
+        assertTrue(service.contains("ScreenshotGrab.still(this, { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }, taken, ::captureMask)"))
+        // The layer clears its drawing and keeps its window, so a touch during a grab is still caught.
+        val quiet = between(layer, "fun quietly(capture: (resume: () -> Unit) -> Unit) {", "\n    private fun pill(")
+        assertTrue(quiet.contains("view.alpha = 0f"))
+        assertFalse(quiet.contains("removeView"))
+        assertTrue(quiet.contains("registerFrameCommitCallback"))
+        // Composed in the adapter: the layer's resume and the badge's both run, and the overlays-kept path leaves the badge.
+        assertTrue(adapter.contains("else layer.quietly { layerResume -> asked { layerResume(); resume() } }"))
+        val layerOnly = between(adapter, "fun layerQuietly(", "\n    }\n")
+        assertTrue(layerOnly.contains("if (layer.shown) layer.quietly(asked) else asked {}"))
+        assertFalse(layerOnly.contains("badge"))
+    }
+
+    @Test
+    fun theSnapshotNeverListsTheLayer() {
+        val filter = main("project/WindowFilter.kt")
+        assertTrue(filter.contains("if (packageName == OWN_PACKAGE) return false"))
+        assertTrue(filter.contains("windowType == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY"))
+        assertTrue(filter.contains("windowType == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY"))
+        assertTrue(service.contains("val candidates = windows.filter { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }"))
+    }
+
+    // The rest.
+
+    @Test
+    fun theOverviewOffersResumeOnlyWhileInterrupted() {
+        val overview = between(main("shell/ControlPanel.kt"), "private fun Overview(", "\n}\n")
+        assertTrue(overview.contains("val interrupted by HandsetState.interrupted.collectAsState()"))
+        assertTrue(overview.contains("Text(if (interrupted) OverviewCopy.INTERRUPTED else if (reconnecting && waiting) OverviewCopy.DISCONNECTED else"))
+        assertTrue(overview.contains("if (interrupted) Primary(\"Resume agent\") { PhoneAccessibilityService.active?.protectedSession?.resume() } else {"))
+        // The hhy pins.
+        assertTrue(overview.contains("if (reconnecting && waiting) OverviewCopy.DISCONNECTED else"))
+        assertTrue(overview.contains("if (reconnecting && waiting) Primary(OverviewCopy.RECONNECT) { PhoneAccessibilityService.active?.reconnectNow() }"))
+        // Reconnect, Resume and Pause all sit in the else: while interrupted, Resume agent is the only control.
+        val rest = between(overview, "protectedSession?.resume() } else {", "\n        } else {")
+        assertTrue(rest.indexOf("Primary(OverviewCopy.RECONNECT)") >= 0)
+        assertTrue(rest.indexOf("Secondary(\"Pause agent\")") >= 0)
+        assertTrue(main("shell/HandsetState.kt").contains("val interrupted = MutableStateFlow(false)"))
+        assertTrue(adapter.contains("HandsetState.interrupted.value = state == State.INTERRUPTED"))
+        assertTrue(com.fullselfbrowsing.phone.shell.OverviewCopy.INTERRUPTED.contains("Resume agent"))
+    }
+
+    @Test
+    fun onInterruptAndDestroyReachTheSession() {
+        val interrupt = between(service, "override fun onInterrupt() {", "\n    }\n")
+        assertTrue(interrupt.contains("protectedSession.interrupt(Reason.PROTECTION_UNAVAILABLE)"))
+        val destroy = body("override fun onDestroy(")
+        val close = destroy.indexOf("if (protectedSessionLazy.isInitialized()) protectedSession.close()")
+        assertTrue(close > destroy.indexOf("bridge.shutDown()"))
+        assertTrue(service.contains("private val protectedSessionLazy = lazy { AndroidProtectedSession(this, TestLockPort.OFF) }"))
+        assertTrue(service.contains("internal val protectedSession by protectedSessionLazy"))
+        // A service going away mid-session locks once on its way out, then stops the receiver, the layer and threads.
+        val closing = between(adapter, "fun close() {", "\n    }\n")
+        assertTrue(closing.trimStart().startsWith("stop()"))
+        for (step in listOf("unregisterReceiver(screenOff)", "layer.hide()", "thread.quitSafely()", "replays.shutdown()")) {
+            assertTrue(step, closing.contains(step))
+        }
+    }
+
+    @Test
+    fun nothingButStatesReachTheLog() {
+        val logs = Regex("""Log\.[a-z]+\(""")
+        assertEquals(0, logs.findAll(main("session/ProtectedSessionController.kt")).count())
+        assertEquals(1, logs.findAll(adapter).count())
+        assertTrue(adapter.contains("Log.i(\"FsbProtectedSession\", state.name + \" \" + (reason?.wire ?: \"-\"))"))
+        for (name in listOf(
+            "ProtectedSessionController.kt", "SessionEnd.kt", "CallClass.kt", "ProtectedSessionStore.kt",
+            "AndroidProtectedSession.kt", "TouchToLockLayer.kt", "WakeActivity.kt",
+        )) {
+            val source = main("session/$name")
+            if (name != "AndroidProtectedSession.kt") assertEquals(name, 0, logs.findAll(source).count())
+            for (needle in listOf("TestLockPin", "readSecret", "EnvelopeCodec.field(raw, \"text\")", "println(")) {
+                assertFalse("$name: $needle", source.contains(needle))
+            }
+        }
+    }
+
+    private fun body(signature: String): String = between(service, signature, "\n    }\n")
+
+    /** The text after [start] and before the next [end]. Both must be there, so a renamed anchor fails the pin. */
+    private fun between(text: String, start: String, end: String): String {
+        val from = text.indexOf(start)
+        assertTrue("missing: $start", from >= 0)
+        val rest = text.substring(from + start.length)
+        val to = rest.indexOf(end)
+        assertTrue("missing after $start: $end", to >= 0)
+        return rest.substring(0, to)
+    }
+
+    private fun main(relative: String): String = file("android/app/src/main/java/com/fullselfbrowsing/phone/$relative")
+
+    private fun file(relative: String): String = repoFile(relative).readText()
+
+    private fun repoFile(relative: String): File {
+        val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
+        return File(root, relative)
+    }
+}

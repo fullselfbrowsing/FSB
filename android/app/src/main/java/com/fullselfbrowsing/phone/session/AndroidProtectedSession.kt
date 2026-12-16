@@ -1,0 +1,213 @@
+package com.fullselfbrowsing.phone.session
+
+import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.util.Log
+import android.view.accessibility.AccessibilityWindowInfo
+import androidx.core.content.ContextCompat
+import com.fullselfbrowsing.phone.PhoneAccessibilityService
+import com.fullselfbrowsing.phone.act.HeldStart
+import com.fullselfbrowsing.phone.bridge.HandleResult
+import com.fullselfbrowsing.phone.shell.HandsetState
+import com.fullselfbrowsing.phone.shell.PhoneSettings
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * The protected session on Android (quick task 261216-j18): the pure [ProtectedSessionController] with its ports
+ * filled in. The power manager and the keyguard are the [Device]; the wake screen, the refs, the touch-to-lock layer
+ * and the global lock action are the [Platform]; the bridge is the [Outlet]; the `protected-session` prefs file,
+ * written with commit, is the [Ledger].
+ *
+ * Its own thread runs the controller's waits, and a second one runs each held call once the phone is unlocked, so a
+ * long action never holds up a lock. Nothing here waits on the main thread or inside the bridge's locks: the wake
+ * screen, the layer and the lock are posted to the main thread, and only the layer's show is waited for, from the
+ * session's own thread.
+ *
+ * The log names a state and a reason, and nothing else.
+ */
+internal class AndroidProtectedSession(
+    private val service: PhoneAccessibilityService,
+    private val testLock: TestLockPort,
+) : ProtectedSession {
+    private val thread = HandlerThread("fsb-protected-session").apply { start() }
+    private val handler = Handler(thread.looper)
+    private val replays: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "fsb-session-replay").apply { isDaemon = true }
+    }
+    private val main = Handler(Looper.getMainLooper())
+    private val power: PowerManager? = service.getSystemService(PowerManager::class.java)
+    private val keyguard: KeyguardManager? = service.getSystemService(KeyguardManager::class.java)
+    private val layer: TouchToLockLayer = TouchToLockLayer(
+        service,
+        touched = { interrupt(Reason.UNEXPECTED_TOUCH) },
+        lost = { interrupt(Reason.PROTECTION_UNAVAILABLE) },
+    )
+
+    private val controller: ProtectedSessionController = ProtectedSessionController(
+        device = object : Device {
+            override fun interactive(): Boolean = power?.isInteractive == true
+            override fun keyguardLocked(): Boolean = keyguard?.isKeyguardLocked != false
+            override fun deviceSecure(): Boolean = keyguard?.isDeviceSecure != false
+            override fun deviceLocked(): Boolean = keyguard?.isDeviceLocked != false
+        },
+        platform = object : Platform {
+            override fun startWake() {
+                // Wanted at once: a finish that comes before the screen starts still ends it.
+                WakeActivity.wanted = true
+                main.post {
+                    if (!WakeActivity.wanted) return@post
+                    runCatching {
+                        service.startActivity(
+                            Intent(service, WakeActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                        )
+                    }
+                }
+            }
+
+            override fun finishWake(): Unit = WakeActivity.finishIfShowing()
+
+            override fun clearRefs() {
+                service.bridge.serializeRequest { service.refs.clear() }
+            }
+
+            override fun showLayer(): Boolean {
+                val done = CountDownLatch(1)
+                val up = AtomicBoolean(false)
+                main.post {
+                    up.set(runCatching { layer.show() }.getOrDefault(false))
+                    done.countDown()
+                }
+                return done.await(LAYER_WAIT_MS, TimeUnit.MILLISECONDS) && up.get()
+            }
+
+            override fun hideLayer() {
+                main.post { layer.hide() }
+            }
+
+            // Synchronous: a stop calls it just before FSB turns itself off, and a post would come too late.
+            override fun requestLock() {
+                runCatching { service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN) }
+            }
+
+            override fun cancelInFlight(): Unit = service.gestureSink.cancelInFlight()
+        },
+        testLock = testLock,
+        outlet = object : Outlet {
+            override fun answer(id: String, generation: Long, result: HandleResult): Boolean =
+                service.bridge.sendResult(id, result, generation, filtered = false)
+
+            override fun replay(call: HeldCall) {
+                replays.execute {
+                    // FSB's own wake screen and test lock leave the front first, as an approved action waits.
+                    val deadline = SystemClock.elapsedRealtime() + HeldStart.FOREGROUND_WAIT_MS
+                    while ((ownScreenShowing || ownWindowInFront()) && SystemClock.elapsedRealtime() < deadline) {
+                        SystemClock.sleep(REPLAY_POLL_MS)
+                    }
+                    service.bridge.replay(call.raw, call.generation, call.arrivedAt)
+                }
+            }
+
+            override fun sendFrame(json: String): Boolean = service.bridge.sendFrame(json)
+        },
+        ledger = ProtectedSessionStore(service.getSharedPreferences(ProtectedSessionStore.PREFS, Context.MODE_PRIVATE)),
+        scheduler = Scheduler { delayMs, task ->
+            val posted = Runnable(task)
+            handler.postDelayed(posted, delayMs)
+            val cancel: () -> Unit = { handler.removeCallbacks(posted) }
+            cancel
+        },
+        clock = SystemClock::elapsedRealtime,
+        wallClock = System::currentTimeMillis,
+        // No power manager or keyguard to read: the switch reads off, and a lock stops the agent as before.
+        enabledSetting = { power != null && keyguard != null && PhoneSettings.read(service).wakeForAgent },
+        onState = { state, reason ->
+            HandsetState.interrupted.value = state == State.INTERRUPTED
+            Log.i("FsbProtectedSession", state.name + " " + (reason?.wire ?: "-"))
+        },
+    )
+
+    /** The power key: during a session it locks the phone. The session's own relock is not one. */
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            interrupt(Reason.SCREEN_OFF)
+        }
+    }
+    private val receiving = runCatching {
+        ContextCompat.registerReceiver(service, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }.isSuccess
+
+    /** FSB's own wake screen or test lock screen is up. */
+    val ownScreenShowing: Boolean get() = WakeActivity.showing || testLock.showing
+
+    override val state: State get() = controller.state
+    override val enabled: Boolean get() = controller.enabled
+    override val active: Boolean get() = controller.active
+    override val recordingBlocked: Boolean get() = controller.recordingBlocked
+    override fun screenUnsafe(): Boolean = controller.screenUnsafe()
+    override fun before(raw: String, type: String, generation: Long, arrivedAt: Long): HandleResult? =
+        controller.before(raw, type, generation, arrivedAt)
+    override fun after(id: String, result: HandleResult): HandleResult = controller.after(id, result)
+    override fun interrupt(reason: Reason): Unit = controller.interrupt(reason)
+    override fun gestureRequired(): Boolean = controller.gestureRequired()
+    override fun approvalRequired(): Boolean = controller.approvalRequired()
+    override fun authSocketOpened(): Unit = controller.authSocketOpened()
+    override fun connectionLost(): Unit = controller.connectionLost()
+    override fun recover(paired: Boolean): Unit = controller.recover(paired)
+    override fun resume(): Unit = controller.resume()
+    override fun stop(): Unit = controller.stop()
+
+    /**
+     * The badge's quiet request with the layer cleared too, for a screenshot or a still: the badge clears, then the
+     * layer, then [asked] runs, and its resume brings both back. Whether the layer is up is read when it runs.
+     */
+    fun quietly(asked: (resume: () -> Unit) -> Unit): (resume: () -> Unit) -> Unit = { resume ->
+        if (!layer.shown) asked(resume)
+        else layer.quietly { layerResume -> asked { layerResume(); resume() } }
+    }
+
+    /** The layer alone cleared, for a screenshot that keeps FSB's overlays. Main thread. The badge is left as it is. */
+    fun layerQuietly(asked: (resume: () -> Unit) -> Unit) {
+        if (layer.shown) layer.quietly(asked) else asked {}
+    }
+
+    /** The service is going away: one lock if a session is live, then the receiver, the layer and both threads. */
+    fun close() {
+        stop()
+        if (receiving) runCatching { service.unregisterReceiver(screenOff) }
+        if (Looper.myLooper() == Looper.getMainLooper()) layer.hide() else main.post { layer.hide() }
+        thread.quitSafely()
+        replays.shutdown()
+    }
+
+    /** An FSB window is the active one: the wake screen's window can outlive its finish by a few frames. */
+    private fun ownWindowInFront(): Boolean {
+        val windows = runCatching { service.windows }.getOrNull() ?: return false
+        return try {
+            windows.any { window ->
+                window.isActive && window.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
+                    window.root?.let { root -> try { root.packageName?.toString() == service.packageName } finally { root.recycle() } } == true
+            }
+        } finally {
+            windows.forEach { it.recycle() }
+        }
+    }
+
+    private companion object {
+        const val LAYER_WAIT_MS = 1_000L
+        const val REPLAY_POLL_MS = 50L
+    }
+}

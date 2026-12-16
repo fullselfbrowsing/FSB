@@ -25,6 +25,8 @@ internal object HandsetState {
      * was already false or a Rules request opened the panel (amendment 16).
      */
     val unpairs = MutableStateFlow(0L)
+    /** A protected session was interrupted and the phone locked: the agent waits for Resume agent (quick task 261216-j18). */
+    val interrupted = MutableStateFlow(false)
 
     private fun state(c: Context) = c.getSharedPreferences("handset", Context.MODE_PRIVATE)
 

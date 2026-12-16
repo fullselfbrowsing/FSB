@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -86,6 +87,10 @@ import com.fullselfbrowsing.phone.safety.HookResult
 import com.fullselfbrowsing.phone.safety.PauseLatch
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import com.fullselfbrowsing.phone.safety.TypedSecrets
+import com.fullselfbrowsing.phone.session.AndroidProtectedSession
+import com.fullselfbrowsing.phone.session.ProtectedSessionController
+import com.fullselfbrowsing.phone.session.Reason
+import com.fullselfbrowsing.phone.session.TestLockPort
 import com.fullselfbrowsing.phone.shell.ConfirmationActivity
 import com.fullselfbrowsing.phone.shell.ConsentActivity
 import com.fullselfbrowsing.phone.shell.PairScanActivity
@@ -139,7 +144,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         SessionRecording(
             store = recordings,
             capture = { taken ->
-                ScreenshotGrab.still(this, { request -> mainExecutor.execute { badge.quietly(request) } }, taken, ::captureMask)
+                ScreenshotGrab.still(this, { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }, taken, ::captureMask)
             },
             refusal = ::stillRefusal,
             display = { resources.displayMetrics.let { DisplayInfo(it.widthPixels, it.heightPixels, it.density) } },
@@ -218,6 +223,9 @@ class PhoneAccessibilityService : AccessibilityService() {
     @Volatile private var pendingAction: PendingAction? = null
     @Volatile private var approvedAction: PendingAction? = null
     @Volatile private var gateVisible = false
+    /** Wakes a locked phone for the agent and locks it again (quick task 261216-j18). Off unless the owner allows it. */
+    private val protectedSessionLazy = lazy { AndroidProtectedSession(this, TestLockPort.OFF) }
+    internal val protectedSession by protectedSessionLazy
     private lateinit var notifier: AgentNotifier
     /** The volume chord's MediaSession, which exists only while Volume down x3 is on in Settings. */
     private val volumeKill = Attached({ VolumeChord { stopAgent() }.attach(this) }, MediaSession::release)
@@ -242,6 +250,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             // A login fill shows nothing, so it is not worded as the FSB app's screen in front (review IN-06).
             client.privateSurfaceWords = { privateSurfaceWords() }
             client.screenGuard = { screenRefusal(readWindows()) }
+            // The protected session sees every call but the ping first, and every answer it did not write itself.
+            client.callFilter = { raw, type, generation, arrivedAt -> protectedSession.before(raw, type, generation, arrivedAt) }
+            client.resultFilter = { id, result -> protectedSession.after(id, result) }
             client.onPairFailed = {
                 // The sentence is about Wi-Fi. The cable keeps its own status.
                 if (client.sessionPurpose == com.fullselfbrowsing.phone.bridge.PairingPayload.LAN) {
@@ -280,6 +291,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 HandsetState.waiting.value = false
                 badge.refresh()
                 refreshNotification()
+                protectedSession.authSocketOpened()
             }
             client.onDisconnected = {
                 HandsetState.reconnecting.value = HandsetState.bound.value
@@ -296,6 +308,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 if (client.isShutDown || !::observationHandler.isInitialized) closeSession() else grace.dropped()
                 changedPackages.clear()
                 triggers.clear()
+                protectedSession.connectionLost()
             }
             client.onConfirmation = { raw ->
                 if (pendingAction == null) {
@@ -342,7 +355,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 // never FSB's own, whose package passes every access check (quick task 261216-pn4, re-review CR-01).
                 val info = settledForeground()
                 ActionEnvironment(
-                    locked = locked(),
+                    locked = lockStops(),
                     pairingLost = bridge.dropped,
                     packageName = info.packageName.takeUnless { info.rootless },
                     unreadable = info.rootless,
@@ -406,8 +419,10 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         platformSink.performOn = { ref, action -> !platformSink.surfaceProtected() && liveTree.perform(ref, action) }
         platformSink.surfaceProtected = {
-            supervisor.selfDisabled || deviceUiVisible()
+            supervisor.selfDisabled || deviceUiVisible() || protectedSession.screenUnsafe() || (protectedSession.enabled && asleepOrLocked())
         }
+        // A raw gesture ends a protected session before it is sent, and is refused while one wakes or relocks.
+        platformSink.beforeGesture = { !protectedSession.gestureRequired() }
         platformSink.pointRefused = { x, y ->
             ShownWindows.touchRefused(settledWindows(x, y), x, y, AppAccess::answer, platformSink.approvedScreen)
         }
@@ -435,8 +450,10 @@ class PhoneAccessibilityService : AccessibilityService() {
         perception.captureSink = { overlays ->
             if (deviceUiVisible() || vault.containsFilledSecrets) null else {
                 // The extension hides its overlays unless include_fsb_overlays is set, so the phone does too.
-                val quiet: ((resume: () -> Unit) -> Unit) -> Unit = { request -> mainExecutor.execute { badge.quietly(request) } }
-                ScreenshotGrab.grab(this, if (overlays) null else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx).takeUnless {
+                // The touch-to-lock layer is cleared from every screenshot, the overlays asked for or not.
+                val quiet: ((resume: () -> Unit) -> Unit) -> Unit = { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }
+                val layerOnly: ((resume: () -> Unit) -> Unit) -> Unit = { asked -> mainExecutor.execute { protectedSession.layerQuietly(asked) } }
+                ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx).takeUnless {
                     deviceUiVisible() || vault.containsFilledSecrets || screenRefusal(readWindows()) != null
                 }
             }
@@ -515,6 +532,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         catalog.refresh(packageManager, SystemClock.elapsedRealtime())
         feedLaunchable()
+        // A session the last instance left unlocked is locked before anything dials or answers (D-03, OQ2).
+        protectedSession.recover(TokenStore(filesDir).let { it.readDeviceId() != null && it.readSecret() != null })
         try {
             if (AdvancedProtectionProbe.enabled(this) == true) {
                 stopAgent("Advanced Protection is enabled.")
@@ -650,7 +669,8 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val type = event?.eventType ?: return
-        if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
+        // During a protected session the touch-to-lock layer takes the touch, so it is not a pause too.
+        if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START && !protectedSession.active) {
             val app = foregroundInfo().packageName
             // The Vault tab's own prompts are the vault's only prompts: its unlock, the switch, the one-time update,
             // the legacy move, and an operation on a vault not yet updated. A fill opens none. Over the tab, which
@@ -694,7 +714,9 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
     }
 
-    override fun onInterrupt() = Unit
+    override fun onInterrupt() {
+        if (protectedSessionLazy.isInitialized()) protectedSession.interrupt(Reason.PROTECTION_UNAVAILABLE)
+    }
 
     override fun onDestroy() {
         if (::observationHandler.isInitialized) runCatching { unregisterReceiver(packageChanges) }
@@ -704,6 +726,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         // Before the socket closes: shutting down a live session closes the recording through onDisconnected.
         if (stillThread.isAlive) stills.halt()
         bridge.shutDown()
+        if (protectedSessionLazy.isInitialized()) protectedSession.close()
         vault.disconnect()
         // Also when the socket had already dropped: the session and what memory keeps of it are written now.
         closeSession()
@@ -922,6 +945,7 @@ class PhoneAccessibilityService : AccessibilityService() {
      */
     private fun stillRefusal(): String? {
         if (locked()) return RecordingTimeline.LOCKED
+        if (protectedSession.recordingBlocked) return RecordingTimeline.LOCKED
         if (pauseLatch.paused) return RecordingTimeline.PAUSED
         val pkg = foregroundInfo().packageName
         return when {
@@ -1057,6 +1081,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun listAppWindows(): HandleResult {
+        if (locked() && protectedSession.enabled) return HandleResult(false, ProtectedSessionController.PHONE_ASLEEP)
         if (recordingBlocked()) return HandleResult(false, "observation_unavailable")
         val tabs = appWindows().map { window ->
             tabRow(window.id, window.pkg, window.active, AppAccess.answer(window.pkg) == AppAccess.APP_ASK) {
@@ -1204,9 +1229,10 @@ class PhoneAccessibilityService : AccessibilityService() {
         val pkg = foregroundInfo().packageName
         if (supervisor.selfDisabled) return HandleResult(false, "self_disabled")
         val answer = AppAccess.answer(pkg)
-        if (locked() || bridge.dropped) {
+        if (locked() && protectedSession.enabled) return HandleResult(false, ProtectedSessionController.PHONE_ASLEEP)
+        if (lockStops() || bridge.dropped) {
             val reason = when {
-                locked() -> "The phone was locked."
+                lockStops() -> "The phone was locked."
                 else -> "The pairing connection was lost."
             }
             mainExecutor.execute { stopAgent(reason) }
@@ -1257,13 +1283,15 @@ class PhoneAccessibilityService : AccessibilityService() {
             packageName = liveTree.packageOf(ref) ?: front,
             nodeLabel = node?.text?.ifBlank { node.contentDescription },
             node = node,
-            locked = locked(),
+            locked = lockStops(),
             pairingLost = bridge.dropped,
             foreground = front,
         )
     }
 
     private fun showGate() {
+        // A protected session locks the phone before any approval: the held call is the session's to answer.
+        if (protectedSession.approvalRequired()) { pendingAction = null; supervisor.gate.cancel(); return }
         if (gateVisible) return
         gateVisible = true
         badge.suppress(true)
@@ -1284,6 +1312,12 @@ class PhoneAccessibilityService : AccessibilityService() {
         val manager = getSystemService(KeyguardManager::class.java) ?: return false
         return manager.isKeyguardLocked
     }
+
+    /** A lock stops the agent only while Allow agent to wake phone is off; on, the protected session answers. */
+    private fun lockStops(): Boolean = locked() && !protectedSession.enabled
+
+    /** The screen is off, or the keyguard is up. A power manager that cannot be read counts as asleep. */
+    private fun asleepOrLocked(): Boolean = locked() || getSystemService(PowerManager::class.java)?.isInteractive != true
 
     private fun foregroundInfo(): Foreground {
         val windows = getWindows() ?: return Foreground(packageName, "Phone", ".Service", 0, rootless = true)
@@ -1336,6 +1370,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         synchronized(notificationLock) { supervisor.selfDisabled = true }
         recentApps.clear()
         gestureSink.cancelInFlight()
+        // One lock request when a protected session is live (C9). What FSB owes stays for the next start.
+        if (protectedSessionLazy.isInitialized()) protectedSession.stop()
         // Before the socket closes, so the session it ends is written without waiting for another picture.
         stills.halt()
         bridge.shutDown()
@@ -1370,7 +1406,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun deviceUiVisible(): Boolean =
         vaultSurfaceProtected() || ReplyGrantActivity.isShowing() || ConsentActivity.showing ||
             PairScanActivity.showing || PairScanActivity.awaitingCameraPermission ||
-            ConsentActivity.awaitingNotificationPermission
+            ConsentActivity.awaitingNotificationPermission || protectedSession.ownScreenShowing
 
     internal fun screenRefusal(nodes: List<UiNode>): String? {
         if (supervisor.selfDisabled) return "self_disabled"

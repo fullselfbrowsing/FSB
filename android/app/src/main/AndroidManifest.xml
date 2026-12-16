@@ -69,6 +69,15 @@
             android:excludeFromRecents="true"
             android:exported="false" />
 
+        <!-- The protected session's wake screen (quick task 261216-j18): no content, shown over the lock screen to turn
+             the display on and ask for the unlock. No screenOrientation: it sits over the app the agent drives. -->
+        <activity
+            android:name="com.fullselfbrowsing.phone.session.WakeActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity="com.fullselfbrowsing.phone.wake"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
         <activity
             android:name="com.fullselfbrowsing.phone.shell.ReplyGrantActivity"
             android:exported="true"

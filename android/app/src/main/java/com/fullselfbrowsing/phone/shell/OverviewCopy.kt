@@ -38,6 +38,10 @@ internal object OverviewCopy {
 
     const val PAUSED = "The agent is paused. Resume when you’re ready for it to act again."
 
+    /** A protected session was interrupted and FSB locked the phone (quick task 261216-j18). */
+    const val INTERRUPTED =
+        "The agent’s session was stopped and the phone was locked. Unlock the phone, then tap Resume agent to let the agent use it again."
+
     const val BOUND = "Bound. The agent can drive other apps. A touch on the screen pauses it."
 
     /** The binding dropped while Reconnect automatically is off: nothing retries until the owner taps [RECONNECT]. */

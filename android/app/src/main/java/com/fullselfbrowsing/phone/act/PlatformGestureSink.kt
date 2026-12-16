@@ -28,6 +28,8 @@ class PlatformGestureSink(
     var scrollTargetOf: (String?, Boolean) -> ScrollChoice = { _, _ -> ScrollChoice.NoScroller }
     var scrollWith: (ScrollChoice.Target, (AccessibilityNodeInfo) -> Boolean) -> Boolean = { _, _ -> false }
     var surfaceProtected: () -> Boolean = { false }
+    /** Asked before any gesture is sent: false refuses it. A protected session ends on it (quick task 261216-j18). */
+    var beforeGesture: () -> Boolean = { true }
     // The platform's global actions (Back, Home, Recents). A seam, so which action each key name
     // asks for can be checked on the JVM without a running service.
     var globalAction: (Int) -> Boolean = { action -> service.performGlobalAction(action) }
@@ -501,6 +503,7 @@ class PlatformGestureSink(
      */
     fun dispatch(gesture: GestureDescription, strokes: Int, durationMs: Long, start: Pair<Int, Int>?, seen: Int): Boolean {
         if (surfaceProtected() || strokes <= 0 || strokes > 20 || durationMs > 60_000L) return false
+        if (!beforeGesture()) return false
         val release = hold(gesture, durationMs)
         val wait = GestureWait()
         inFlight = wait

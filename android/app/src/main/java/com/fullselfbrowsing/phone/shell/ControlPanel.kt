@@ -188,9 +188,12 @@ private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pai
             Text(agent, fontSize = 22.sp)
             // Collected here, so the Overview's signature and its call stay as they are.
             val waiting by HandsetState.waiting.collectAsState()
-            Text(if (reconnecting && waiting) OverviewCopy.DISCONNECTED else if (reconnecting) ConsentCopy.reconnectingText(unreachable)
+            // A protected session was interrupted and the phone locked (quick task 261216-j18): only Resume agent.
+            val interrupted by HandsetState.interrupted.collectAsState()
+            Text(if (interrupted) OverviewCopy.INTERRUPTED else if (reconnecting && waiting) OverviewCopy.DISCONNECTED else if (reconnecting) ConsentCopy.reconnectingText(unreachable)
                 else if (paused) OverviewCopy.PAUSED
                 else OverviewCopy.BOUND)
+            if (interrupted) Primary("Resume agent") { PhoneAccessibilityService.active?.protectedSession?.resume() } else {
             // With Reconnect automatically off, nothing retries after a drop: this dials the stored binding once.
             if (reconnecting && waiting) Primary(OverviewCopy.RECONNECT) { PhoneAccessibilityService.active?.reconnectNow() }
             if (paused) Primary("Resume agent") { PhoneAccessibilityService.active?.pauseLatch?.clearFromResumeControl() }
@@ -199,6 +202,7 @@ private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pai
                     gestureSink.cancelInFlight()
                     pauseLatch.trip()
                 }
+            }
             }
         } else {
             Text(if (pairedButOff) OverviewCopy.PAIRED_BUT_OFF else OverviewCopy.NOT_PAIRED)
