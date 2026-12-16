@@ -12,6 +12,7 @@
 
   var ORIGIN = 'https://www.google.com';
   var SERVICE = 'www.google.com';
+  var MAPS_DOCUMENT_ACCEPT = 'text/html,application/xhtml+xml,application/json';
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
   var INT_LIMIT = 9007199254740991;
 
@@ -204,7 +205,7 @@
     return {
       url: url,
       method: 'GET',
-      headers: { 'Accept': 'text/html,application/xhtml+xml,application/json' },
+      headers: { 'Accept': MAPS_DOCUMENT_ACCEPT },
       body: null,
       query: {},
       authStrategy: 'same-origin-cookie',
@@ -380,20 +381,34 @@
     }, result.status);
   }
 
+  var placeDocument = Object.freeze({
+    endpoint: '/maps/place/{{query}}',
+    accept: MAPS_DOCUMENT_ACCEPT,
+    queryKeys: Object.freeze(['authuser', 'hl', 'gl', 'entry']),
+    pathPattern: /^\/maps\/place\/[^/]+$/,
+    bind: function(args) {
+      return ORIGIN + buildPlacePath(args.query || '') + '?authuser=0&hl=en&gl=us&entry=ttu';
+    },
+    decode: function(result, args) {
+      var slug = 'gmaps.get_place_details';
+      if (resultFailed(result)) { return fallback(slug, 'gmaps-place-details-request-failed'); }
+      var state = extractState(resultText(result));
+      if (!state) { return fallback(slug, 'gmaps-place-state-missing'); }
+      var query = args.query || '';
+      return ok({
+        place: mapPlaceDetail(extractPlaceFromState(state, query, ORIGIN + buildPlacePath(query)))
+      }, result.status);
+    }
+  });
+
   async function handlePlaceDetails(args, ctx) {
     var slug = 'gmaps.get_place_details';
     args = args || {};
     if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
       return fallback(slug, 'gmaps-execute-bound-spec-unavailable');
     }
-    var path = buildPlacePath(args.query || '');
-    var result = await ctx.executeBoundSpec(htmlSpec(ORIGIN + path + '?authuser=0&hl=en&gl=us&entry=ttu'), ctx.tabId);
-    if (resultFailed(result)) { return fallback(slug, 'gmaps-place-details-request-failed'); }
-    var state = extractState(resultText(result));
-    if (!state) { return fallback(slug, 'gmaps-place-state-missing'); }
-    return ok({
-      place: mapPlaceDetail(extractPlaceFromState(state, args.query || '', ORIGIN + path))
-    }, result.status);
+    var result = await ctx.executeBoundSpec(htmlSpec(placeDocument.bind(args)), ctx.tabId);
+    return placeDocument.decode(result, args);
   }
 
   function directRead(params, fn) {
@@ -472,6 +487,8 @@
     'gmaps.toggle_layer': pageRead('gmaps.toggle_layer', LAYER_PARAMS, 'toggle_layer'),
     'gmaps.zoom_map': pageRead('gmaps.zoom_map', ZOOM_PARAMS, 'zoom_map')
   };
+
+  handlers['gmaps.get_place_details'].documentRead = placeDocument;
 
   if (global.FsbCapabilityCatalog && typeof global.FsbCapabilityCatalog.registerHandler === 'function') {
     for (var slug in handlers) {

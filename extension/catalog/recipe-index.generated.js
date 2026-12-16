@@ -8,6 +8,51 @@
   "recipes": [
     {
       "schemaVersion": 3,
+      "id": "airbnb.get_current_user",
+      "origin": "https://www.airbnb.com",
+      "endpoint": "/api/v3/Header/bb590cf8c21b62e4b5122e1cd19969f1f1df72832040a335fd45af52597440e4",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {},
+      "responseDecoder": "airbnb-persisted"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "airbnb.get_header_info",
+      "origin": "https://www.airbnb.com",
+      "endpoint": "/api/v3/Header/bb590cf8c21b62e4b5122e1cd19969f1f1df72832040a335fd45af52597440e4",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {},
+      "responseDecoder": "airbnb-persisted"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "airbnb.get_inbox_filters",
+      "origin": "https://www.airbnb.com",
+      "endpoint": "/api/v3/FetchInboxFiltersConfig/5c1689bbbba34a5d01635a50d4a57827d840985612adcd7be7a3dbb6e7ede536",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {},
+      "responseDecoder": "airbnb-persisted"
+    },
+    {
+      "schemaVersion": 3,
       "id": "airbnb.get_listing_from_page",
       "origin": "https://www.airbnb.com",
       "endpoint": "/",
@@ -25,6 +70,73 @@
     },
     {
       "schemaVersion": 3,
+      "id": "airbnb.get_map_viewport_info",
+      "origin": "https://www.airbnb.com",
+      "endpoint": "/api/v3/MapViewportInfoQuery/aae2b4447f90adfd800a006f1afc80e2df9f98ddc8cd932628da179ebae10c79",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "southwest_lat": {
+            "type": "number",
+            "description": "Southwest corner latitude"
+          },
+          "southwest_lng": {
+            "type": "number",
+            "description": "Southwest corner longitude"
+          },
+          "northeast_lat": {
+            "type": "number",
+            "description": "Northeast corner latitude"
+          },
+          "northeast_lng": {
+            "type": "number",
+            "description": "Northeast corner longitude"
+          },
+          "zoom_level": {
+            "type": "number",
+            "description": "Map zoom level"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "southwest_lat",
+          "southwest_lng",
+          "northeast_lat",
+          "northeast_lng",
+          "zoom_level"
+        ]
+      },
+      "request": {},
+      "responseDecoder": "airbnb-persisted"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "airbnb.get_message_thread",
+      "origin": "https://www.airbnb.com",
+      "endpoint": "/api/v3/ViaductGetThreadAndDataQuery/dcb6744db9acb399e8da07cc518b8004d618a5bd96371e40820b034a40dae35f",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "thread_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Base64-encoded thread ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "thread_id"
+        ]
+      },
+      "request": {},
+      "responseDecoder": "airbnb-persisted"
+    },
+    {
+      "schemaVersion": 3,
       "id": "airbnb.get_search_results",
       "origin": "https://www.airbnb.com",
       "endpoint": "/",
@@ -39,6 +151,125 @@
         "namespace": "airbnb",
         "action": "get_search_results"
       }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "airbnb.get_user_thumbnail",
+      "origin": "https://www.airbnb.com",
+      "endpoint": "/api/v3/GetThumbnailPicQuery/c580fd640ccff52e5410e321af202495da29d3438f16fb78ca4ca129119563e7",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Numeric user ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "user_id"
+        ]
+      },
+      "request": {},
+      "responseDecoder": "airbnb-persisted"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "airbnb.get_wishlist_items",
+      "origin": "https://www.airbnb.com",
+      "endpoint": "/api/v3/WishlistItemsAsyncQuery/c0f9d9474bb20eb7af2f94f8e022750a5ed9b7437613e1d9aa91aadea87e4467",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "listing_ids": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Array of listing IDs to check"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "listing_ids"
+        ]
+      },
+      "request": {},
+      "responseDecoder": "airbnb-persisted"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "airbnb.is_host",
+      "origin": "https://www.airbnb.com",
+      "endpoint": "/api/v3/IsHostQuery/9c7b90a451bf2e27619bd48bdc0ef878f34121a07358db917978368dd4e162a7",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {},
+      "responseDecoder": "airbnb-persisted"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "airbnb.list_wishlists",
+      "origin": "https://www.airbnb.com",
+      "endpoint": "/api/v3/WishlistIndexPageQuery/b8b421d802c399b55fb6ac1111014807a454184ad38f198365beb7836c018c18",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of wishlists to return"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {},
+      "responseDecoder": "airbnb-persisted"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "airbnb.search_suggestions",
+      "origin": "https://www.airbnb.com",
+      "endpoint": "/api/v3/AutoSuggestionsQuery/840ae28ff24af2a4729bd74fb5b98eadcd3412e3a28fea5c9ae18e5a216e6aca",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search text to get suggestions for"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {},
+      "responseDecoder": "airbnb-persisted"
     },
     {
       "schemaVersion": 3,
@@ -2359,6 +2590,190 @@
       },
       "extract": "merge(@, {values: map(&merge(workspace, {name: not_null(workspace.name, ''), administrator: administrator == `true`}), values[?type(workspace) == 'object'])})",
       "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type != 'error' && !contains(keys(@), 'error') && type(values) == 'array' && !contains(keys(@), '__proto__') && length(values[?type(workspace) == 'object' && contains(keys(workspace), '__proto__')]) == `0`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "booking.get_property_reviews",
+      "origin": "https://www.booking.com",
+      "endpoint": "/searchresults.html",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Property name or partial name to search for"
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "description": "City where the property is located"
+          },
+          "checkin": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Check-in date in YYYY-MM-DD format"
+          },
+          "checkout": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Check-out date in YYYY-MM-DD format"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_name",
+          "city",
+          "checkin",
+          "checkout"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "booking.get_property",
+      "origin": "https://www.booking.com",
+      "endpoint": "/searchresults.html",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Property name or partial name to search for"
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "description": "City where the property is located"
+          },
+          "checkin": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Check-in date in YYYY-MM-DD format"
+          },
+          "checkout": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Check-out date in YYYY-MM-DD format"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_name",
+          "city",
+          "checkin",
+          "checkout"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "booking.search_destinations",
+      "origin": "https://www.booking.com",
+      "endpoint": "/searchresults.html",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Destination search text"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "booking.search_properties",
+      "origin": "https://www.booking.com",
+      "endpoint": "/searchresults.html",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Destination city, region, or property name"
+          },
+          "checkin": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Check-in date in YYYY-MM-DD format"
+          },
+          "checkout": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Check-out date in YYYY-MM-DD format"
+          },
+          "adults": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "description": "Number of adults"
+          },
+          "children": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Number of children"
+          },
+          "rooms": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "description": "Number of rooms"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Result offset for pagination"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "destination",
+          "checkin",
+          "checkout"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "reviewed-document"
     },
     {
       "schemaVersion": 3,
@@ -8013,6 +8428,34 @@
         "namespace": "gmaps",
         "action": "get_directions_info"
       }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gmaps.get_place_details",
+      "origin": "https://www.google.com",
+      "endpoint": "/maps/place/{{query}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Place name or address"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "text/html,application/xhtml+xml,application/json"
+        }
+      },
+      "responseDecoder": "reviewed-document"
     },
     {
       "schemaVersion": 3,
@@ -128323,6 +128766,22 @@
         ]
       },
       {
+        "id": "airbnb-persisted-reads",
+        "enabled": true,
+        "operations": [
+          "airbnb.get_current_user",
+          "airbnb.get_header_info",
+          "airbnb.get_inbox_filters",
+          "airbnb.get_map_viewport_info",
+          "airbnb.get_message_thread",
+          "airbnb.get_user_thumbnail",
+          "airbnb.get_wishlist_items",
+          "airbnb.is_host",
+          "airbnb.list_wishlists",
+          "airbnb.search_suggestions"
+        ]
+      },
+      {
         "id": "airbnb-page-reads",
         "enabled": true,
         "operations": [
@@ -128336,6 +128795,13 @@
         "operations": [
           "gmaps.get_current_view",
           "gmaps.get_directions_info"
+        ]
+      },
+      {
+        "id": "gmaps-document-reads",
+        "enabled": true,
+        "operations": [
+          "gmaps.get_place_details"
         ]
       },
       {
@@ -128921,6 +129387,16 @@
           "todoist.list_sections",
           "todoist.list_shared_labels",
           "todoist.list_tasks"
+        ]
+      },
+      {
+        "id": "booking-document-reads",
+        "enabled": true,
+        "operations": [
+          "booking.get_property",
+          "booking.get_property_reviews",
+          "booking.search_destinations",
+          "booking.search_properties"
         ]
       }
     ]
