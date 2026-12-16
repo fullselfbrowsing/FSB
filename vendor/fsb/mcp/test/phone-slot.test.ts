@@ -2009,6 +2009,57 @@ describe('sends to a phone', { concurrency: false }, () => {
     });
   });
 
+  test('an agent that registers again without a client FSB knows keeps its label, and a known one replaces it', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+      const agentId = mintAgentId();
+      const register = (payload: Record<string, unknown>) =>
+        hub.bridge.sendAndWait({ type: 'agent:register', payload, browser: key }, { timeout: 10_000 });
+      const clientOfNextCall = async (windowId: number) => {
+        const call = hub.bridge.sendAndWait(
+          { type: 'mcp:get-tabs', payload: { agentId, windowId }, browser: key },
+          { timeout: 2_000 },
+        );
+        call.catch(() => {});
+        const frame = await phone.take((candidate) => candidate.type === 'mcp:get-tabs' && (candidate.payload as { windowId?: number }).windowId === windowId);
+        phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true, tabs: [] } });
+        await call;
+        return Object.prototype.hasOwnProperty.call(frame, 'client') ? frame.client : undefined;
+      };
+
+      await register({ agentId, clientInfo: { name: 'claude-code', version: '2.1.0' } });
+      assert.equal(await clientOfNextCall(1), 'Claude');
+
+      // Again with no clientInfo, as before the client's own info is known, and with a name FSB does not map.
+      await register({ agentId });
+      assert.equal(await clientOfNextCall(2), 'Claude');
+      await register({ agentId, clientInfo: { name: 'test' } });
+      assert.equal(await clientOfNextCall(3), 'Claude');
+      await register({ agentId, clientInfo: { version: '2.1.1' } });
+      assert.equal(await clientOfNextCall(4), 'Claude');
+
+      // A registration that names another client FSB knows replaces the label.
+      await register({ agentId, clientInfo: { name: 'codex-cli' } });
+      assert.equal(await clientOfNextCall(5), 'Codex');
+
+      // A first registration with no clientInfo still carries no label.
+      const other = mintAgentId();
+      await hub.bridge.sendAndWait({ type: 'agent:register', payload: { agentId: other }, browser: key }, { timeout: 10_000 });
+      const bare = hub.bridge.sendAndWait(
+        { type: 'mcp:get-tabs', payload: { agentId: other, windowId: 6 }, browser: key },
+        { timeout: 2_000 },
+      );
+      bare.catch(() => {});
+      const frame = await phone.take((candidate) => candidate.type === 'mcp:get-tabs' && (candidate.payload as { windowId?: number }).windowId === 6);
+      assert.equal(Object.prototype.hasOwnProperty.call(frame, 'client'), false);
+      phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true, tabs: [] } });
+      await bare;
+    });
+  });
+
   test('a frame from no agent, or from an agent with no known client, arrives with no client, whatever the caller put there', async () => {
     const record = device();
     seedForSends([record]);

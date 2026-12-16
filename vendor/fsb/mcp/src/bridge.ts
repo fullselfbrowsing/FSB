@@ -2673,15 +2673,18 @@ export class WebSocketBridge {
       if (!claim.ok && this._releaseIdlePhoneClaims()) claim = claimAgent(agentId);
       if (!claim.ok) return { outcome: 'cap', claim };
       // Who the agent is, as FSB names it, for the phone to price its calls.
-      // Only the label is kept: never the raw name or version.
+      // Only the label is kept: never the raw name or version. A registration
+      // that names no client FSB knows keeps the label this agent already had,
+      // so registering again without clientInfo does not erase it.
       const payload = frame.payload;
       const clientInfo = payload !== null && typeof payload === 'object' && !Array.isArray(payload)
         ? (payload as Record<string, unknown>).clientInfo
         : undefined;
-      (slot.agentIds ??= new Map()).set(agentId, {
+      const places = (slot.agentIds ??= new Map());
+      places.set(agentId, {
         owner,
         lastUsedAt: Date.now(),
-        client: phoneClientLabel(clientInfo),
+        client: phoneClientLabel(clientInfo) ?? places.get(agentId)?.client ?? null,
       });
       return { outcome: 'registered', agentId };
     }

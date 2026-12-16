@@ -16,7 +16,7 @@ Previous pins:
 
 `mcp/` (except `mcp/build/`, which is built here), `scripts/`, and `extension/ai/tool-definitions.js` are copies of the pinned commit. `mcp/src/phone/`, `mcp/src/lan-listener.ts`, and `mcp/test/` are ours. The relay that `mcp/src/relay/` held was removed on 2026-12-15, with the `remotes[]` entry it had added to `mcp/server.json`.
 
-`mcp/src/bridge.ts` gained the phone client stamp on 2026-12-16 (quick task 261216-9nc): each agent's place against a phone keeps FSB's label for its MCP client (`AgentPlace.client`, from the clientInfo of `agent:register`), and every frame the agent sends a phone carries it as the top-level `client`.
+`mcp/src/bridge.ts` gained the phone client stamp on 2026-12-16 (quick task 261216-9nc): each agent's place against a phone keeps FSB's label for its MCP client (`AgentPlace.client`, from the clientInfo of `agent:register`), and every frame the agent sends a phone carries it as the top-level `client`. An agent that registers again without a client FSB knows keeps the label it had.
 
 `android/app/src/main/assets/mcp-pricing-data.json` is upstream `extension/utils/mcp-pricing-data.json` at the pinned commit (sha256 082ec7a979d838907ac217578ea766204dbfb60fe1f14c8d166485a14dafcb12, the same bytes as `mcp/data/mcp-pricing-data.json`), with one `client_default_model` key removed: the second `OpenClaw` key, whose name ends in an emoji character, because the owner's rule is no emoji. The key it duplicated, `OpenClaw`, maps to the same model and stays. Nothing else is changed. `mcp/data/mcp-pricing-data.json` itself is unchanged.
 
