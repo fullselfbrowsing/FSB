@@ -2706,7 +2706,7 @@ async function handleToolAliasRoute({ params, client, route, _mcpMetricsSuppress
   });
 }
 
-async function handleTriggerToolMessageRoute({ type, payload = {}, route }) {
+async function handleTriggerToolMessageRoute({ type, payload = {}, route, client = null }) {
   const toolName = MCP_TRIGGER_MESSAGE_TO_TOOL_NAME[type] || null;
   if (!toolName) {
     return createMcpRouteError(type, 'trigger', MCP_ROUTE_RECOVERY_HINT, {
@@ -2728,10 +2728,36 @@ async function handleTriggerToolMessageRoute({ type, payload = {}, route }) {
     ...requestPayload,
     tabId: requestPayload.tabId ?? requestPayload.tab_id ?? requestPayload.target_tab_id
   };
+  let gatePayload = normalizedPayload;
+  // A trigger that names no tab watches the agent's own tab, as the other
+  // tools do: the only tab it owns, or the selected one of several. A tab the
+  // call does name keeps the handling it had.
+  if (toolName === 'trigger'
+      && requestPayload.tabId == null
+      && requestPayload.tab_id == null
+      && requestPayload.target_tab_id == null
+      && typeof globalThis !== 'undefined'
+      && typeof globalThis.resolveAgentTabOrError === 'function') {
+    const resolved = await globalThis.resolveAgentTabOrError(normalizedPayload.agentId || null, normalizedPayload, client);
+    if (!resolved || resolved.success === false || !Number.isFinite(resolved.tabId)) {
+      const code = resolved && resolved.code ? resolved.code : 'NO_OWNED_TAB';
+      return {
+        success: false,
+        error: code,
+        errorCode: code,
+        ...(resolved || {})
+      };
+    }
+    normalizedPayload.tabId = resolved.tabId;
+    normalizedPayload.target_tab_id = resolved.tabId;
+    // A legacy surface's active tab is not one it owns, so its gate stays the
+    // agent check it always had.
+    if (resolved.skipGate === true) gatePayload = { ...normalizedPayload, tabId: undefined };
+  }
   const gateResult = checkOwnershipGate({
     tool: toolName,
-    params: normalizedPayload,
-    payload: normalizedPayload
+    params: gatePayload,
+    payload: gatePayload
   });
   if (gateResult) return gateResult;
 
