@@ -139,6 +139,11 @@
       "path": "catalog/handlers/gmaps.js",
       "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
     },
+    "gmaps-place-document": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/gmaps.js",
+      "note": "Pins the GET document route and initialization-state projection from vendor/opentabs-snapshot/plugins/google-maps/src/maps-api.ts and src/tools/get-place-details.ts at 4b17021637d2cac12b8d84d21c40e765aa7b85e9. The packaged read preserves the existing FSB Accept header and route selectors. The public Place Details API at https://developers.google.com/maps/documentation/places/web-service/place-details uses a separate host, place ID and field mask."
+    },
     "minimax-page-read": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/minimax.js",
@@ -3685,6 +3690,19 @@
         "namespace": "gmaps",
         "action": "get_directions_info"
       }
+    },
+    "gmaps.get_place_details": {
+      "origin": "https://www.google.com",
+      "method": "GET",
+      "endpoint": "/maps/place/{{query}}",
+      "source": "gmaps-place-document",
+      "queryKeys": [
+        "authuser",
+        "hl",
+        "gl",
+        "entry"
+      ],
+      "responseDecoder": "reviewed-document"
     },
     "hack2hire.get_comment": {
       "origin": "https://www.hack2hire.com",

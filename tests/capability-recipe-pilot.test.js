@@ -1489,6 +1489,73 @@ test('bundled page reads invoke only the reviewed action on the selected origin'
   }
 });
 
+test('packaged Maps place details project initialization state from the reviewed GET', async () => {
+  const { compileDocumentReadCandidate } = await compiler;
+  const slug = 'gmaps.get_place_details';
+  const handler = require('../catalog/handlers/gmaps.js')[slug];
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const migration = structuredClone(bundle.migration);
+  const before = globalThis.FsbRecipeIndex;
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(slug, handler.origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(entry.legacyHandler.handler.sideEffectClass, 'read');
+    const compile = await compileDocumentReadCandidate(slug, handler);
+    assert.equal(compile.status, 'candidate', compile.reason);
+    assert.deepEqual(compile.recipe, entry.recipe);
+
+    const args = { query: 'Café & tea / Fixture' };
+    const embedded = JSON.stringify([['0xabc:0x123', 'Fixture Café',
+      [[0, -85.75, 38.25]], [null, null, 38.26, -85.76], 'unreturned synthetic place metadata'
+    ]]);
+    const document = state => '<script>window.APP_INITIALIZATION_STATE = ' + JSON.stringify(state) + '; window.flags = {};</script>';
+    const page = { body: document([null, null, null, [embedded]]), headers: { 'Content-Type': 'text/html' },
+      tabPath: '/maps/@38.25,-85.75,14z', invoke };
+    const { migrated, request } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, null, handler.origin, page);
+    const placeUrl = handler.origin + '/maps/place/' + encodeURIComponent(args.query);
+    assert.equal(request.url, placeUrl + '?authuser=0&hl=en&gl=us&entry=ttu');
+    assert.equal(request.headers.accept, handler.documentRead.accept);
+    assert.equal(request.redirect, 'manual');
+    assert.equal(migrated.tier, 'T1b');
+    assert.equal(migrated.text, undefined);
+    assert.deepEqual(migrated.data, { place: {
+      name: 'Fixture Café', place_id: '0xabc:0x123', address: '', lat: 38.26, lng: -85.76, rating: 0,
+      review_count: 0, phone: '', website: '', type: '', price_level: '', hours: [], url: placeUrl
+    } });
+
+    const defaults = await replayPair(entry.recipe, entry.legacyHandler.handler, args, null, handler.origin,
+      { ...page, body: document([null, null, null, []]) });
+    assert.deepEqual(defaults.migrated.data.place, { ...migrated.data.place, name: args.query, place_id: '', lat: 0, lng: 0 });
+
+    const malformed = await replayPair(entry.recipe, entry.legacyHandler.handler, args, null, handler.origin,
+      { ...page, body: '<html>No initialization state</html>' });
+    assert.equal(malformed.migrated.success, false);
+    assert.equal(malformed.migrated.data, undefined);
+    const denied = await replayPair(entry.recipe, entry.legacyHandler.handler, args, null, handler.origin,
+      { ...page, status: 401 });
+    assert.equal(denied.migrated.code, 'RECIPE_LOGGED_OUT');
+    assert.equal(denied.migrated.data, undefined);
+    const redirected = await replayPair(entry.recipe, entry.legacyHandler.handler, args, null, handler.origin,
+      { ...page, status: 302, headers: { Location: 'https://denied.example/maps' } });
+    assert.equal(redirected.migrated.success, false);
+    assert.equal(redirected.migrated.data, undefined);
+    const options = { trustedProvenance: 'bundled', tabOrigin: handler.origin };
+    assert.equal(interpretRecipe(entry.recipe, { query: '..' }, options).success, false);
+    assert.equal(interpretRecipe(entry.recipe, { ...args, authuser: '1' }, options).success, false);
+    assert.equal(interpretRecipe(entry.recipe, args, { ...options, tabOrigin: 'https://denied.example' }).success, false);
+
+    migration.cohorts.find(cohort => cohort.id === 'gmaps-document-reads').enabled = false;
+    assert.equal(catalog.resolve(slug, handler.origin).tier, 'T1a');
+  } finally {
+    if (before === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = before;
+  }
+});
+
 test('reviewed New Relic POST is classified as a read and retains request and result parity', async () => {
   await compiler;
   const recipe = require('../catalog/recipes/cohorts/newrelic.get_organization.json');

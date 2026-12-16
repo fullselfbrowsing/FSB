@@ -427,6 +427,13 @@
       ]
     },
     {
+      "id": "gmaps-document-reads",
+      "enabled": true,
+      "operations": [
+        "gmaps.get_place_details"
+      ]
+    },
+    {
       "id": "minimax-page-reads",
       "enabled": true,
       "operations": [
