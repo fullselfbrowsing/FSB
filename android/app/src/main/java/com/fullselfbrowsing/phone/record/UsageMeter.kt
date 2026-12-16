@@ -227,8 +227,9 @@ data class UsageTotals(
  * input, the To agent text and screenshot tokens, at the input rate, plus its output, the From agent text, at
  * the output rate.
  *
- * The store is read once, here, and pruned; after that the meter only writes. Bucket keys hold a model id from
- * the pricing tables or [UNKNOWN], never a label an agent sent. Nothing a request or a result says is kept.
+ * The store is read once, here, and pruned; after that the meter only writes, until the owner resets it. Bucket
+ * keys hold a model id from the pricing tables or [UNKNOWN], never a label an agent sent. Nothing a request or a
+ * result says is kept.
  */
 class UsageMeter(
     private val store: UsageStore,
@@ -361,6 +362,17 @@ class UsageMeter(
         changes.value = changes.value + 1
     }
 
+    /**
+     * Forgets every day's usage. The store is read again for this, so a day bucket the meter could not parse goes
+     * too. The "Price as" model stays, as do the requests still waiting for their result, which then count from zero.
+     */
+    @Synchronized
+    fun reset() {
+        buckets.clear()
+        store.remove(store.read().keys.filter { KEY.matches(it) })
+        changes.value = changes.value + 1
+    }
+
     private fun knownPriceAs(): String? = priceAsModel?.takeIf { pricing.rate(it) != null && MODEL.matches(it) }
 
     /** The stored "Price as" model when it has a price; else the client's default; else the last one; else unknown. */
@@ -430,6 +442,25 @@ class UsageMeter(
             val meter = UsageMeter(PrefsUsageStore(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)), pricing)
             current = meter
             return meter
+        }
+
+        /**
+         * Saves the "Price as" model from Settings: null or blank is each agent's default. It applies to calls from
+         * now on. With a meter installed it goes through [setPriceAs]; before that it is written to the store, which
+         * the meter reads when it is installed. An unchanged value writes nothing.
+         */
+        @Synchronized
+        fun savePriceAs(context: Context, model: String?) {
+            val chosen = model?.trim()?.takeIf { it.isNotEmpty() }
+            val meter = current
+            if (meter != null) {
+                if (chosen != meter.priceAs()) meter.setPriceAs(chosen)
+                return
+            }
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val stored = prefs.getString(PRICE_AS, null)?.trim()?.takeIf { it.isNotEmpty() }
+            if (chosen == stored) return
+            if (chosen == null) prefs.edit().remove(PRICE_AS).apply() else prefs.edit().putString(PRICE_AS, chosen).apply()
         }
 
         /** Tests only: puts a meter in place, or takes it away with null. */

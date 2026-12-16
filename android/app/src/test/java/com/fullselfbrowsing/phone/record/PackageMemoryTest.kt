@@ -69,6 +69,34 @@ class PackageMemoryTest {
         assertTrue(memory.search("com.example.clock", "completed", 5).isEmpty())
     }
 
+    @Test fun clearForgetsEveryAppAndDeletesTheFile() {
+        val file = File(tmp.root, PackageMemory.FILE)
+        val temp = File(tmp.root, "${PackageMemory.FILE}.new").apply { writeText("left by a write that failed") }
+        val memory = PackageMemory(file) { 1_000L }
+        memory.observed("com.example.notes", "type")
+        memory.finish(null, "completed")
+        memory.observed("com.example.mail", "click")
+        assertTrue(file.isFile)
+        assertEquals(1, memory.search(null, "", 5).size)
+
+        memory.clear()
+
+        assertTrue(memory.search(null, "", 5).isEmpty())
+        assertEquals(0, memory.stats(null)["totalCount"])
+        assertFalse(file.exists())
+        assertFalse(temp.exists())
+        assertTrue(PackageMemory(file).search(null, "", 5).isEmpty())
+        // What the session in progress visited before the clear is not written when it ends.
+        memory.finish(null, "partial")
+        assertFalse(file.exists())
+        assertTrue(memory.search(null, "", 5).isEmpty())
+        // A later session is remembered as before.
+        memory.observed("com.example.clock", "scroll")
+        memory.finish(null, "completed")
+        val after = memory.search(null, "", 5)
+        assertEquals(listOf<Any?>("com.example.clock"), after.map { it["package"] })
+    }
+
     @Test fun evictsOldestAndProvidesTwelveUniqueGuides() {
         val file = File(tmp.root, "memory")
         val memory = PackageMemory(file)

@@ -73,6 +73,15 @@ internal class PackageMemory(
             }.toList()
     }
 
+    /** Forgets every app: the entries, what the session in progress has visited, the file and its temporary copy. */
+    @Synchronized
+    fun clear() {
+        entries = emptyList()
+        visited.clear()
+        file.delete()
+        File(file.parentFile, "${file.name}.new").delete()
+    }
+
     @Synchronized
     fun stats(pkg: String?): Map<String, Any> {
         val scope = entries.filter { pkg == null || it.pkg == pkg }
@@ -126,6 +135,8 @@ internal class PackageMemory(
     }
 
     companion object {
+        /** Under the app's private files directory. */
+        const val FILE = "package-memory.tsv"
         const val MAX_ENTRIES = 500
         const val MAX_BYTES = 8 * 1024 * 1024
         private const val DAY = 86_400_000L

@@ -90,6 +90,18 @@ internal class SessionJournal(
         return true
     }
 
+    /**
+     * Removes every saved row and returns how many there were, or 0 when nothing was removed. The session in
+     * progress goes on and saves its row when it ends.
+     */
+    @Synchronized
+    fun deleteAll(): Int {
+        val count = records.size
+        if (count == 0 || !persist(emptyList())) return 0
+        records = emptyList()
+        return count
+    }
+
     @Synchronized
     fun summaries(limit: Int = MAX_SESSIONS): List<RecordedSessionSummary> =
         records.asReversed().take(limit.coerceIn(0, MAX_SESSIONS)).mapNotNull {
@@ -177,6 +189,8 @@ internal class SessionJournal(
     }
 
     companion object {
+        /** Under the app's private files directory. */
+        const val FILE = "phone-sessions.json"
         const val KIND = "fsb-phone-session/v1"
         const val RUNNING = "running"
         private const val MAX_SESSIONS = 30

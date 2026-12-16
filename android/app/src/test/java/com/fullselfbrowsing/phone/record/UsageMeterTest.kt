@@ -1,5 +1,8 @@
 package com.fullselfbrowsing.phone.record
 
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -381,6 +384,108 @@ class UsageMeterTest {
         usage.setPriceAs(null)
         assertNull(usage.priceAs())
         assertFalse(store.map.containsKey(UsageMeter.PRICE_AS))
+    }
+
+    @Test
+    fun resetForgetsEveryDayAndKeepsPriceAs() {
+        val store = MapStore()
+        val usage = meter(store)
+        usage.setPriceAs("claude-opus-5-5")
+        usage.inbound("a", "mcp:read-page", 400, "Claude")
+        usage.resultSent("a", true, "{}", null)
+        now = noon(day0.plusDays(3))
+        usage.inbound("b", "mcp:read-page", 400, "Codex")
+        usage.resultSent("b", false, "{}", null)
+        // A day bucket the meter could not parse is a usage key all the same.
+        store.map["d/2026-13-45/gpt-5.5"] = "{}"
+        assertEquals(2L, usage.totals(UsageRange.Month).requests)
+        val version = usage.version.value
+
+        usage.reset()
+
+        for (range in UsageRange.entries) {
+            assertEquals(range.name, UsageTotals(0, 0, 0, 0, 0, 0, 0.0, emptySet()), usage.totals(range))
+        }
+        assertEquals(setOf(UsageMeter.PRICE_AS), store.map.keys)
+        assertEquals("claude-opus-5-5", usage.priceAs())
+        assertTrue(usage.version.value > version)
+        // Counting starts again from nothing.
+        usage.inbound("c", "mcp:read-page", 4, "Claude")
+        usage.resultSent("c", true, "{}", null)
+        assertEquals(1L, usage.totals(UsageRange.Today).requests)
+        assertEquals(setOf("claude-opus-5-5"), usage.totals(UsageRange.Today).models)
+    }
+
+    @Test
+    fun savingPriceAsReachesTheInstalledMeter() {
+        val before = UsageMeter.current
+        val store = MapStore()
+        val usage = meter(store)
+        val context = object : ContextWrapper(null) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = error("the meter is installed")
+        }
+        try {
+            UsageMeter.use(usage)
+            UsageMeter.savePriceAs(context, "  claude-opus-5-5 ")
+            assertEquals("claude-opus-5-5", usage.priceAs())
+            assertEquals("claude-opus-5-5", store.map[UsageMeter.PRICE_AS])
+            // The next call is priced at it.
+            usage.inbound("a", "mcp:read-page", 0, "Claude")
+            usage.resultSent("a", true, "x".repeat(4_000_000), null)
+            assertEquals(setOf("claude-opus-5-5"), usage.totals(UsageRange.Month).models)
+            // An unchanged value writes nothing.
+            val version = usage.version.value
+            UsageMeter.savePriceAs(context, "claude-opus-5-5")
+            assertEquals(version, usage.version.value)
+            // Blank is each agent's default.
+            UsageMeter.savePriceAs(context, " ")
+            assertNull(usage.priceAs())
+            assertFalse(store.map.containsKey(UsageMeter.PRICE_AS))
+            val cleared = usage.version.value
+            UsageMeter.savePriceAs(context, null)
+            assertEquals(cleared, usage.version.value)
+        } finally {
+            UsageMeter.use(before)
+        }
+    }
+
+    @Test
+    fun withNoMeterInstalledPriceAsIsWrittenToTheUsagePrefs() {
+        val before = UsageMeter.current
+        val prefs = MemoryPrefs()
+        val names = ArrayList<String?>()
+        var edits = 0
+        val counted = object : SharedPreferences by prefs {
+            override fun edit(): SharedPreferences.Editor {
+                edits += 1
+                return prefs.edit()
+            }
+        }
+        val context = object : ContextWrapper(null) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences {
+                names.add(name)
+                return counted
+            }
+        }
+        try {
+            UsageMeter.use(null)
+            UsageMeter.savePriceAs(context, "claude-opus-5-5")
+            assertEquals("claude-opus-5-5", prefs.getString(UsageMeter.PRICE_AS, null))
+            assertEquals(1, edits)
+            // An unchanged value writes nothing.
+            UsageMeter.savePriceAs(context, " claude-opus-5-5 ")
+            assertEquals(1, edits)
+            // The meter installed later reads it.
+            assertEquals("claude-opus-5-5", meter(PrefsUsageStore(prefs)).priceAs())
+            UsageMeter.savePriceAs(context, null)
+            assertFalse(prefs.contains(UsageMeter.PRICE_AS))
+            assertEquals(2, edits)
+            UsageMeter.savePriceAs(context, "")
+            assertEquals(2, edits)
+            assertEquals(listOf<String?>(UsageMeter.PREFS), names.distinct())
+        } finally {
+            UsageMeter.use(before)
+        }
     }
 
     @Test

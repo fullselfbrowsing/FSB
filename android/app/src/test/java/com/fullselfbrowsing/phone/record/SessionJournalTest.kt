@@ -35,6 +35,36 @@ class SessionJournalTest {
         assertEquals(2, reloaded.list(5).single()["actionCount"])
     }
 
+    @Test fun deleteAllRemovesTheSavedRowsAndTheSessionInProgressGoesOn() {
+        val file = File(tmp.root, SessionJournal.FILE)
+        val journal = SessionJournal(file) { 100L }
+        repeat(2) {
+            journal.record("com.android.settings", "click", Effect.Ordinary, null)
+            journal.finish("completed")
+        }
+        val open = journal.session()
+        journal.record("com.example.notes", "click", Effect.Ordinary, null)
+
+        assertEquals(2, journal.deleteAll())
+
+        assertEquals(0, JSONArray(file.readText()).length())
+        assertEquals(emptySet<String>(), journal.ids())
+        assertEquals(emptySet<String>(), SessionJournal(file).ids())
+        assertEquals(open, journal.running()?.id)
+        assertEquals(listOf<Any?>(open), journal.list(5).map { it["sessionId"] })
+        assertEquals(0, journal.deleteAll())
+        // The session that was running saves its row when it ends.
+        assertEquals(open, journal.finish("partial"))
+        assertEquals(1, JSONArray(file.readText()).length())
+        assertEquals(setOf(open), SessionJournal(file).ids())
+    }
+
+    @Test fun deleteAllWithNoRowsWritesNothing() {
+        val file = File(tmp.root, SessionJournal.FILE)
+        assertEquals(0, SessionJournal(file).deleteAll())
+        assertFalse(file.exists())
+    }
+
     @Test fun privateOperationsKeepTheirGenericWording() {
         val journal = SessionJournal(File(tmp.root, "sessions"))
         for (tool in listOf("fill_credential", "use_payment_method", "invoke_capability")) {

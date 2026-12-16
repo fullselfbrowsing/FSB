@@ -262,6 +262,26 @@ class SessionRecordingTest {
         assertNotNull(store().timeline(id))
     }
 
+    @Test fun deleteAllRemovesTheSavedRecordingsAndNeverTheOneBeingMade() {
+        val store = store()
+        store.writer(other)!!.save(RecordingTimeline(other, 0, 1, 1, 1f, emptyList(), emptyList()))
+        val recording = recording(store)
+        recording.act()
+        assertEquals(1, recording.deleteAll())
+        assertEquals(listOf(id), root().list()!!.toList())
+        // Finished and not written yet, it is still kept, and it is then written for playback.
+        recording.finish("completed", true) { setOf(id) }
+        assertEquals(0, recording.deleteAll())
+        assertTrue(File(root(), id).isDirectory)
+        worker.runDelayed()
+        val timeline = store.timeline(id)
+        assertNotNull(timeline)
+        assertEquals(1, timeline!!.actions.size)
+        // Once written it is a saved recording like any other.
+        assertEquals(1, recording.deleteAll())
+        assertFalse(root().list()!!.contains(id))
+    }
+
     @Test fun anApprovedActionKeepsThePictureTakenWhenItWasFirstAskedFor() {
         val recording = recording()
         recording.beforeAction(id)

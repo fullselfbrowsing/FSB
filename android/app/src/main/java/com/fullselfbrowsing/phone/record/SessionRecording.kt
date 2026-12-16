@@ -175,6 +175,13 @@ internal class SessionRecording(
     }
 
     /**
+     * Removes every saved recording and returns how many went. A recording still being made, or not yet written,
+     * is kept and goes on. It holds the same lock as a sweep, so a recording cannot start between choosing what to
+     * keep and deleting.
+     */
+    fun deleteAll(): Int = synchronized(this) { store.deleteAll(unsaved.toSet()) }
+
+    /**
      * The agent was stopped. No further picture is taken, and a recording that ends after this is written
      * at once rather than after a last picture.
      */

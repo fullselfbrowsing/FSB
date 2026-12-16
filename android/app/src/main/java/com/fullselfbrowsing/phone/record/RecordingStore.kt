@@ -17,14 +17,17 @@ internal data class RecordingStats(val available: Boolean, val stills: Int, val 
  * Session recordings on disk: one directory per session id, holding stills and timeline.json.
  * The directory is app-private. Stills are pictures of the person's screen, so they are bounded in
  * size, count and age, and nothing here is ever handed to the bridge.
+ *
+ * [maxTotalBytes] and [maxAgeMs] are read at the start of every sweep, so a limit changed in Settings holds
+ * from the next sweep on.
  */
 internal class RecordingStore(
     private val root: File,
     private val now: () -> Long = System::currentTimeMillis,
     private val maxRecordingBytes: Long = MAX_RECORDING_BYTES,
-    private val maxTotalBytes: Long = MAX_TOTAL_BYTES,
+    private val maxTotalBytes: () -> Long = { MAX_TOTAL_BYTES },
     private val maxRecordings: Int = MAX_RECORDINGS,
-    private val maxAgeMs: Long = MAX_AGE_MS,
+    private val maxAgeMs: () -> Long = { MAX_AGE_MS },
 ) {
     /** Starts a recording, replacing anything already stored under that id. Null unless the id is a UUID. */
     @Synchronized
@@ -63,6 +66,8 @@ internal class RecordingStore(
     @Synchronized
     fun sweep(keep: Set<String>, protect: Set<String> = emptySet()) {
         val time = now()
+        val maxAge = maxAgeMs()
+        val maxTotal = maxTotalBytes()
         val kept = ArrayList<File>()
         var protectedBytes = 0L
         var protectedCount = 0
@@ -74,18 +79,32 @@ internal class RecordingStore(
                 continue
             }
             val timeline = File(dir, TIMELINE)
-            if (dir.name !in keep || !timeline.isFile || time - timeline.lastModified() > maxAgeMs) dir.deleteRecursively()
+            if (dir.name !in keep || !timeline.isFile || time - timeline.lastModified() > maxAge) dir.deleteRecursively()
             else kept.add(dir)
         }
         kept.sortBy { File(it, TIMELINE).lastModified() }
         var total = protectedBytes + kept.sumOf { files(it).sumOf(File::length) }
         var count = protectedCount + kept.size
         for (dir in kept) {
-            if (total <= maxTotalBytes && count <= maxRecordings) break
+            if (total <= maxTotal && count <= maxRecordings) break
             total -= files(dir).sumOf(File::length)
             count -= 1
             dir.deleteRecursively()
         }
+    }
+
+    /**
+     * Removes every recording but those in [protect], which are still being made, and returns how many went.
+     * Anything in the directory that is not a recording is left alone.
+     */
+    @Synchronized
+    fun deleteAll(protect: Set<String>): Int {
+        var deleted = 0
+        for (dir in root.listFiles().orEmpty()) {
+            if (!dir.isDirectory || !SESSION_ID.matches(dir.name) || dir.name in protect) continue
+            if (dir.deleteRecursively()) deleted += 1
+        }
+        return deleted
     }
 
     private fun dir(sessionId: String): File? = if (SESSION_ID.matches(sessionId)) File(root, sessionId) else null
