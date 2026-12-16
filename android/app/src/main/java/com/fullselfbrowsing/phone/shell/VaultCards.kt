@@ -59,6 +59,18 @@ private const val LIST_ROWS = 30
 internal fun brandLabel(brand: String): String =
     VaultModel.BRAND_LABELS[brand]?.takeIf { brand != "unknown" } ?: VaultCopy.UNKNOWN_BRAND
 
+/**
+ * An entry's name on its row, in its delete confirm and in its prompts: its title, or, for an imported login with
+ * none, its first app's name, then its username, then "Untitled entry". A card with none is "Card". (FSB falls back
+ * to the login's domain; on the phone the app stands in for it.)
+ */
+internal fun shownTitle(entry: IndexEntry, labels: Map<String, String>): String = when {
+    entry.title.isNotEmpty() -> entry.title
+    entry.kind == VaultKind.Card -> VaultCopy.CARD
+    else -> entry.apps.firstNotNullOfOrNull { app -> labels[app]?.takeIf { it.isNotBlank() } }
+        ?: entry.username.ifEmpty { VaultCopy.UNTITLED }
+}
+
 /** A group's row name: the root is FSB's "Not in a group", a group with no name "Unnamed group". */
 internal fun groupName(group: IndexGroup, root: Boolean): String = when {
     root -> VaultCopy.TOP_LEVEL
@@ -159,7 +171,7 @@ internal fun EntryList(
         shown = null
         val generation = VaultLock.generation
         val prompt = if (entry.kind == VaultKind.Login) VaultCopy.SHOW_PASSWORD else VaultCopy.SHOW_CARD_NUMBER
-        ops.operate(prompt, entry.title, "shown", write = false, op = VaultOps.reveal(entry.id)) { found, stop ->
+        ops.operate(prompt, shownTitle(entry, labels), "shown", write = false, op = VaultOps.reveal(entry.id)) { found, stop ->
             settle()
             val value = found?.value
             when {
@@ -180,7 +192,7 @@ internal fun EntryList(
         shown = null
         val generation = VaultLock.generation
         val prompt = if (entry.kind == VaultKind.Login) VaultCopy.EDIT_LOGIN else VaultCopy.EDIT_CARD
-        ops.operate(prompt, entry.title, "opened", write = false, op = VaultOps.draft(entry.id)) { found, stop ->
+        ops.operate(prompt, shownTitle(entry, labels), "opened", write = false, op = VaultOps.draft(entry.id)) { found, stop ->
             val draft = found?.value
             reload()
             when {
@@ -219,7 +231,7 @@ internal fun EntryList(
     }
     for (entry in visible) {
         val value = shown?.takeIf { it.first == entry.id }?.second
-        EntryRow(entry, icons[entry.apps.firstOrNull()], status.denied, value, idle,
+        EntryRow(entry, shownTitle(entry, labels), icons[entry.apps.firstOrNull()], status.denied, value, idle,
             show = { if (value != null) shown = null else reveal(entry) },
             edit = { edit(entry) },
             delete = { say(""); target = entry })
@@ -231,13 +243,13 @@ internal fun EntryList(
         AlertDialog(
             onDismissRequest = { target = null },
             text = {
-                Text(if (doomed.kind == VaultKind.Login) VaultCopy.loginDeleteBody(doomed.title) else VaultCopy.CARD_DELETE_BODY)
+                Text(if (doomed.kind == VaultKind.Login) VaultCopy.loginDeleteBody(shownTitle(doomed, labels)) else VaultCopy.CARD_DELETE_BODY)
             },
             confirmButton = {
                 TextButton({
                     target = null
                     if (shown?.first == doomed.id) shown = null
-                    ops.operate(VaultCopy.DELETE_PROMPT, doomed.title, "deleted", write = true, op = VaultOps.delete(doomed.id)) { gone, stop ->
+                    ops.operate(VaultCopy.DELETE_PROMPT, shownTitle(doomed, labels), "deleted", write = true, op = VaultOps.delete(doomed.id)) { gone, stop ->
                         settle()
                         say(stop ?: when {
                             gone != true -> VaultCopy.GONE
@@ -257,6 +269,7 @@ internal fun EntryList(
 @Composable
 private fun EntryRow(
     entry: IndexEntry,
+    title: String,
     icon: ImageBitmap?,
     denied: Set<String>,
     value: String?,
@@ -266,7 +279,6 @@ private fun EntryRow(
     delete: () -> Unit,
 ) {
     val login = entry.kind == VaultKind.Login
-    val title = entry.title.ifEmpty { if (login) "" else VaultCopy.CARD }
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             EntryIcon(icon, title)
