@@ -1,6 +1,10 @@
 package com.fullselfbrowsing.phone.shell
 
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import com.fullselfbrowsing.phone.bridge.PairingPayload
+import com.fullselfbrowsing.phone.record.UsageMeter
+import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -119,6 +123,32 @@ class SettingsCopyTest {
     }
 
     @Test
+    fun aSaveBeforePriceAsIsReadLeavesTheStoredModelAlone() {
+        // Review B-WR-02: Price as is read off the main thread, so a draft can be saved before it is known.
+        val files = HashMap<String, MemoryPrefs>()
+        val context = object : ContextWrapper(null) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = files.getOrPut(name) { MemoryPrefs() }
+        }
+        val before = UsageMeter.current
+        UsageMeter.use(null)
+        try {
+            val usage = context.getSharedPreferences(UsageMeter.PREFS, 0)
+            usage.edit().putString(UsageMeter.PRICE_AS, "claude-opus-5-5").apply()
+            val unread = SettingsDraft(PhoneAppearance(), PhoneSettings(reconnect = false), null, priceAsRead = false)
+            unread.save(context)
+            assertEquals("claude-opus-5-5", usage.getString(UsageMeter.PRICE_AS, null))
+            // The rest of the draft is saved all the same.
+            assertFalse(PhoneSettings.read(context).reconnect)
+            // Once read, the draft's model is the one saved, a cleared one included.
+            unread.copy(priceAsRead = true).save(context)
+            assertEquals(null, usage.getString(UsageMeter.PRICE_AS, null))
+            assertTrue(SettingsDraft(PhoneAppearance(), PhoneSettings(), null).priceAsRead)
+        } finally {
+            UsageMeter.use(before)
+        }
+    }
+
+    @Test
     fun theVolumeHintNamesTheNotificationsKillOnlyWhileItCanShow() {
         // Review B-WR-01: with the chord off, the notification's Kill is there only while notifications are allowed
         // and the Agent channel is not blocked. Kill Switch on Overview is the one kill the hint always names.
@@ -231,15 +261,26 @@ class SettingsCopyTest {
         assertTrue(tab.contains("LifecycleEventEffect(Lifecycle.Event.ON_RESUME)"))
         assertTrue(tab.contains("Settings.ACTION_ACCESSIBILITY_SETTINGS"))
         // Pitfall 5: the usage file changes on every agent call; only Price as, or a clear, reaches the draft.
-        assertTrue(tab.contains("getSharedPreferences(UsageMeter.PREFS, Context.MODE_PRIVATE)"))
         assertTrue(tab.contains("if (key == UsageMeter.PRICE_AS || key == null)"))
+        // Review B-WR-02: that file holds every usage bucket, so it is opened and first read only off the main thread.
+        val io = blocks(tab, "withContext(Dispatchers.IO) {")
+        val opens = Regex(Regex.escape("getSharedPreferences(UsageMeter.PREFS")).findAll(tab).map { it.range.first }.toList()
+        assertEquals(1, opens.size)
+        for (open in opens) assertTrue("the usage prefs open at $open is inside withContext(Dispatchers.IO)", io.any { open in it })
+        val priceAs = tab.substringAfter("private fun savedPriceAs(").substringBefore("\n}\n")
+        assertTrue(priceAs.contains("context.getSharedPreferences(UsageMeter.PREFS, Context.MODE_PRIVATE).also { storedPriceAs(it) }"))
+        assertFalse(priceAs.contains("remember(context) { context.getSharedPreferences"))
+        // An installed meter gives the value at once; otherwise the row waits for the read.
+        assertTrue(priceAs.contains("UsageMeter.current?.let { true to it.priceAs() } ?: (false to null)"))
+        assertTrue(tab.contains("PriceAsRow(draft.priceAs, draft.priceAsRead)"))
+        assertTrue(tab.contains(".clickable(enabled = read, role = Role.Button)"))
         // The meter reads its store when it installs, so only ever off the main thread.
         val installs = Regex("UsageMeter\\.install\\(").findAll(tab).count()
         assertTrue(installs >= 1)
         assertEquals(installs, Regex(Regex.escape("withContext(Dispatchers.IO) { UsageMeter.install(")).findAll(tab).count())
         // One draft through the panel's Save bar: every choice goes through change.
-        assertTrue(tab.contains("internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSettings, val priceAs: String?)"))
-        assertTrue(tab.contains("UsageMeter.savePriceAs(context, priceAs)"))
+        assertTrue(tab.contains("internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSettings, val priceAs: String?,\n    val priceAsRead: Boolean = true)"))
+        assertTrue(tab.contains("if (priceAsRead) UsageMeter.savePriceAs(context, priceAs)"))
         // No clock of its own: the panel's now is passed in.
         assertFalse(tab.contains("System.currentTimeMillis()"))
     }

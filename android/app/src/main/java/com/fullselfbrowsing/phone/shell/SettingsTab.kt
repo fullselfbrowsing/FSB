@@ -62,13 +62,17 @@ import java.time.ZoneId
  * Every choice the Settings tab offers, as one draft for the control panel's Save bar: the appearance, the phone's
  * own settings, and the "Price as" model. Data class equality drives the bar, so a draft equal to what is stored
  * shows no bar.
+ *
+ * [priceAsRead] is false until the stored "Price as" has been read off the main thread. Until then the draft does
+ * not know it, so Save leaves it as it is stored and the Price as row waits (review B-WR-02).
  */
-internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSettings, val priceAs: String?) {
+internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSettings, val priceAs: String?,
+    val priceAsRead: Boolean = true) {
     /** Each store fires its listeners only for values that changed, so saving the same values is quiet. */
     fun save(context: Context) {
         look.save(context)
         phone.save(context)
-        UsageMeter.savePriceAs(context, priceAs)
+        if (priceAsRead) UsageMeter.savePriceAs(context, priceAs)
     }
 }
 
@@ -77,27 +81,37 @@ internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSet
 internal fun savedSettings(): SettingsDraft {
     val look = appearance()
     val phone = phoneSettings()
-    val priceAs = savedPriceAs()
-    return remember(look, phone, priceAs) { SettingsDraft(look, phone, priceAs) }
+    val (priceAsRead, priceAs) = savedPriceAs()
+    return remember(look, phone, priceAs, priceAsRead) { SettingsDraft(look, phone, priceAs, priceAsRead) }
 }
 
 /**
- * The stored "Price as" model, or null for each agent's default. The meter writes the same prefs file on every
- * agent call, so the listener takes only this key, and a clear, which reports no key (Pitfall 5).
+ * Whether the stored "Price as" model has been read, and the model, or null for each agent's default. The file also
+ * holds every usage bucket, so it is opened and read off the main thread, as the meter's own install is; a meter
+ * already installed holds the value, and gives it at once. The meter writes the same file on every agent call, so
+ * the listener takes only this key, and a clear, which reports no key (Pitfall 5).
  */
 @Composable
-private fun savedPriceAs(): String? {
+private fun savedPriceAs(): Pair<Boolean, String?> {
     val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences(UsageMeter.PREFS, Context.MODE_PRIVATE) }
-    var value by remember(prefs) { mutableStateOf(storedPriceAs(prefs)) }
-    DisposableEffect(prefs) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { changed, key ->
-            if (key == UsageMeter.PRICE_AS || key == null) value = storedPriceAs(changed)
+    var read by remember { mutableStateOf(UsageMeter.current?.let { true to it.priceAs() } ?: (false to null)) }
+    val prefs by produceState<SharedPreferences?>(null, context) {
+        value = withContext(Dispatchers.IO) {
+            context.getSharedPreferences(UsageMeter.PREFS, Context.MODE_PRIVATE).also { storedPriceAs(it) }
         }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    return value
+    DisposableEffect(prefs) {
+        val file = prefs ?: return@DisposableEffect onDispose { }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { changed, key ->
+            if (key == UsageMeter.PRICE_AS || key == null) read = true to storedPriceAs(changed)
+        }
+        file.registerOnSharedPreferenceChangeListener(listener)
+        // The file finished loading on IO above, so this does not wait on it. It also takes in a change made between
+        // that read and the listener.
+        read = true to storedPriceAs(file)
+        onDispose { file.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return read
 }
 
 /** Trimmed, with a blank value read as none, as the meter reads it. */
@@ -193,7 +207,7 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
                 draft.phone.approvalSeconds, SettingsCopy::approvalLabel) { setPhone(draft.phone.copy(approvalSeconds = it)) }
             Pick(SettingsCopy.SCREENSHOT, SettingsCopy.SCREENSHOT_HINT, PhoneSettings.SCREENSHOT_CHOICES,
                 draft.phone.screenshotPx, SettingsCopy::screenshotLabel) { setPhone(draft.phone.copy(screenshotPx = it)) }
-            PriceAsRow(draft.priceAs) { change(draft.copy(priceAs = it)) }
+            PriceAsRow(draft.priceAs, draft.priceAsRead) { change(draft.copy(priceAs = it)) }
         }
 
         Group(SettingsCopy.DATA) {
@@ -272,20 +286,29 @@ private fun DangerAction(label: String, title: String, body: String, confirm: St
     }
 }
 
-/** "Price as": each agent's default model, or one priced model for every call from now on. */
+/**
+ * "Price as": each agent's default model, or one priced model for every call from now on. Until the stored model has
+ * been [read], the row says it is loading and does not open.
+ */
 @Composable
-private fun PriceAsRow(selected: String?, choose: (String?) -> Unit) {
+private fun PriceAsRow(selected: String?, read: Boolean, choose: (String?) -> Unit) {
     var choosing by rememberSaveable { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { choosing = true },
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = read, role = Role.Button) { choosing = true },
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(SettingsCopy.PRICE_AS, Modifier.weight(1f))
         Column(horizontalAlignment = Alignment.End) {
-            Text(if (selected == null) SettingsCopy.EACH_AGENT_DEFAULT else OverviewCopy.modelName(selected), textAlign = TextAlign.End)
-            if (selected != null) Text(selected, fontFamily = mono, fontSize = 12.sp, color = colors.onSurfaceVariant)
+            when {
+                !read -> Text(SettingsCopy.LOADING_PRICE_AS, textAlign = TextAlign.End, color = colors.onSurfaceVariant)
+                selected == null -> Text(SettingsCopy.EACH_AGENT_DEFAULT, textAlign = TextAlign.End)
+                else -> {
+                    Text(OverviewCopy.modelName(selected), textAlign = TextAlign.End)
+                    Text(selected, fontFamily = mono, fontSize = 12.sp, color = colors.onSurfaceVariant)
+                }
+            }
         }
     }
     Hint(SettingsCopy.PRICE_AS_HINT)
-    if (choosing) {
+    if (choosing && read) {
         PriceAsDialog(selected, close = { choosing = false }) {
             choose(it)
             choosing = false

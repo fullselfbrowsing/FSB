@@ -120,6 +120,7 @@ internal object SettingsCopy {
     const val EACH_AGENT_DEFAULT = "Each agent’s default model"
     const val PRICE_AS_HINT = "Applies to calls from now on."
     const val LOADING_MODELS = "Loading models."
+    const val LOADING_PRICE_AS = "Loading"
 
     // Data and about.
     const val RESET_USAGE = "Reset usage metrics"
