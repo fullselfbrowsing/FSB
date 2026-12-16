@@ -4321,6 +4321,340 @@
     },
     {
       "schemaVersion": 3,
+      "id": "coinbase.get_asset_by_slug",
+      "origin": "https://www.coinbase.com",
+      "endpoint": "/graphql/query",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Asset URL slug"
+          },
+          "quote_currency": {
+            "type": "string",
+            "description": "Quote currency for price, default USD",
+            "default": "USD"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "slug"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "CB-CLIENT": "CoinbaseWeb",
+          "cb-version": "2021-01-11",
+          "X-CB-Platform": "web",
+          "X-CB-Project-Name": "consumer"
+        },
+        "graphql": {
+          "operationName": "GetAssetBySlug",
+          "query": "query GetAssetBySlug($slug: String!, $quoteCurrency: TickerSymbol!) {\n  assetBySlug(slug: $slug) {\n    uuid name symbol slug description color imageUrl\n    circulatingSupply maxSupply marketCap volume24h allTimeHigh unitPriceScale\n    latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency }\n  }\n}",
+          "variables": {
+            "slug": "{{slug}}",
+            "quoteCurrency": "{{quote_currency}}"
+          }
+        }
+      },
+      "responseDecoder": "coinbase-graphql",
+      "emptyAsMissing": [
+        "quote_currency"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "coinbase.get_asset_by_symbol",
+      "origin": "https://www.coinbase.com",
+      "endpoint": "/graphql/query",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Asset ticker symbol"
+          },
+          "quote_currency": {
+            "type": "string",
+            "description": "Quote currency for price, default USD",
+            "default": "USD"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "symbol"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "CB-CLIENT": "CoinbaseWeb",
+          "cb-version": "2021-01-11",
+          "X-CB-Platform": "web",
+          "X-CB-Project-Name": "consumer"
+        },
+        "graphql": {
+          "operationName": "GetAssetBySymbol",
+          "query": "query GetAssetBySymbol($symbol: String!, $quoteCurrency: TickerSymbol!) {\n  assetBySymbol(symbol: $symbol) {\n    uuid name symbol slug description color imageUrl\n    circulatingSupply maxSupply marketCap volume24h allTimeHigh unitPriceScale\n    latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency }\n  }\n}",
+          "variables": {
+            "symbol": "{{symbol}}",
+            "quoteCurrency": "{{quote_currency}}"
+          }
+        }
+      },
+      "responseDecoder": "coinbase-graphql",
+      "emptyAsMissing": [
+        "quote_currency"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "coinbase.get_asset_by_uuid",
+      "origin": "https://www.coinbase.com",
+      "endpoint": "/graphql/query",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Coinbase asset UUID"
+          },
+          "quote_currency": {
+            "type": "string",
+            "description": "Quote currency for price, default USD",
+            "default": "USD"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "uuid"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "CB-CLIENT": "CoinbaseWeb",
+          "cb-version": "2021-01-11",
+          "X-CB-Platform": "web",
+          "X-CB-Project-Name": "consumer"
+        },
+        "graphql": {
+          "operationName": "GetAssetByUuid",
+          "query": "query GetAssetByUuid($uuid: Uuid!, $quoteCurrency: TickerSymbol!) {\n  assetByUuid(uuid: $uuid) {\n    uuid name symbol slug description color imageUrl\n    circulatingSupply maxSupply marketCap volume24h allTimeHigh unitPriceScale\n    latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency }\n    categories { uuid name slug description }\n    networks { displayName chainId contractAddress }\n  }\n}",
+          "variables": {
+            "uuid": "{{uuid}}",
+            "quoteCurrency": "{{quote_currency}}"
+          }
+        }
+      },
+      "responseDecoder": "coinbase-graphql",
+      "emptyAsMissing": [
+        "quote_currency"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "coinbase.get_asset_categories",
+      "origin": "https://www.coinbase.com",
+      "endpoint": "/graphql/query",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Coinbase asset UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "uuid"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "CB-CLIENT": "CoinbaseWeb",
+          "cb-version": "2021-01-11",
+          "X-CB-Platform": "web",
+          "X-CB-Project-Name": "consumer"
+        },
+        "graphql": {
+          "operationName": "GetAssetCategories",
+          "query": "query GetAssetCategories($uuid: Uuid!) {\n  assetByUuid(uuid: $uuid) { categories { uuid name slug description } }\n}",
+          "variables": {
+            "uuid": "{{uuid}}"
+          }
+        }
+      },
+      "responseDecoder": "coinbase-graphql"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "coinbase.get_asset_networks",
+      "origin": "https://www.coinbase.com",
+      "endpoint": "/graphql/query",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Coinbase asset UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "uuid"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "CB-CLIENT": "CoinbaseWeb",
+          "cb-version": "2021-01-11",
+          "X-CB-Platform": "web",
+          "X-CB-Project-Name": "consumer"
+        },
+        "graphql": {
+          "operationName": "GetAssetNetworks",
+          "query": "query GetAssetNetworks($uuid: Uuid!) {\n  assetByUuid(uuid: $uuid) { name symbol networks { displayName chainId contractAddress } }\n}",
+          "variables": {
+            "uuid": "{{uuid}}"
+          }
+        }
+      },
+      "responseDecoder": "coinbase-graphql"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "coinbase.get_asset_price",
+      "origin": "https://www.coinbase.com",
+      "endpoint": "/graphql/query",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Coinbase asset UUID"
+          },
+          "quote_currency": {
+            "type": "string",
+            "description": "Quote currency for price, default USD",
+            "default": "USD"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "uuid"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "CB-CLIENT": "CoinbaseWeb",
+          "cb-version": "2021-01-11",
+          "X-CB-Platform": "web",
+          "X-CB-Project-Name": "consumer"
+        },
+        "graphql": {
+          "operationName": "GetAssetPrice",
+          "query": "query GetAssetPrice($uuid: Uuid!, $quoteCurrency: TickerSymbol!) {\n  assetByUuid(uuid: $uuid) { name symbol latestPrice(quoteCurrency: $quoteCurrency) { price timestamp quoteCurrency } }\n}",
+          "variables": {
+            "uuid": "{{uuid}}",
+            "quoteCurrency": "{{quote_currency}}"
+          }
+        }
+      },
+      "responseDecoder": "coinbase-graphql",
+      "emptyAsMissing": [
+        "quote_currency"
+      ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "coinbase.get_current_user",
+      "origin": "https://www.coinbase.com",
+      "endpoint": "/graphql/query",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "CB-CLIENT": "CoinbaseWeb",
+          "cb-version": "2021-01-11",
+          "X-CB-Platform": "web",
+          "X-CB-Project-Name": "consumer"
+        },
+        "graphql": {
+          "operationName": "GetCurrentUser",
+          "query": "query GetCurrentUser {\n  viewer { userProperties { uuid name email nativeCurrency avatarUrl createdAt country { code name } } }\n}",
+          "variables": {}
+        }
+      },
+      "responseDecoder": "coinbase-graphql"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "coinbase.list_portfolios",
+      "origin": "https://www.coinbase.com",
+      "endpoint": "/graphql/query",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "CB-CLIENT": "CoinbaseWeb",
+          "cb-version": "2021-01-11",
+          "X-CB-Platform": "web",
+          "X-CB-Project-Name": "consumer"
+        },
+        "graphql": {
+          "operationName": "ListPortfolios",
+          "query": "query ListPortfolios { viewer { portfolios { uuid name type } } }",
+          "variables": {}
+        }
+      },
+      "responseDecoder": "coinbase-graphql"
+    },
+    {
+      "schemaVersion": 3,
       "id": "confluence.get_space",
       "origin": "https://example.atlassian.net",
       "endpoint": "/wiki/api/v2/spaces/{{space_id}}",
@@ -14020,6 +14354,112 @@
     },
     {
       "schemaVersion": 3,
+      "id": "newrelic.get_current_user",
+      "origin": "https://one.newrelic.com",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json; charset=utf-8",
+          "newrelic-requesting-services": "platform|nr1-ui",
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        "graphql": {
+          "operationName": "NewRelicCurrentUser",
+          "query": "query NewRelicCurrentUser { actor { user { email name id } accounts { id name } organization { id name } } }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "type(data) == 'object' && type(data.errors) == 'null' && type(data.error) == 'null' && type(data.message) == 'null' && (type(errors) == 'null' || (type(errors) == 'array' && length(errors) == `0`)) && type(data.actor.user) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "newrelic.get_dashboard",
+      "origin": "https://one.newrelic.com",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "guid": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Entity GUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "guid"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json; charset=utf-8",
+          "newrelic-requesting-services": "platform|nr1-ui",
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        "graphql": {
+          "operationName": "GetDashboard",
+          "query": "query GetDashboard($guid: EntityGuid!) { actor { entity(guid: $guid) { guid name ... on DashboardEntity { description permissions owner { email } createdAt updatedAt pages { guid name widgets { id title visualization { id } } } } } } }",
+          "variables": {
+            "guid": "{{guid}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "type(data) == 'object' && type(data.errors) == 'null' && type(data.error) == 'null' && type(data.message) == 'null' && (type(errors) == 'null' || (type(errors) == 'array' && length(errors) == `0`)) && type(data.actor.entity) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "newrelic.get_entity",
+      "origin": "https://one.newrelic.com",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "guid": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Entity GUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "guid"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json; charset=utf-8",
+          "newrelic-requesting-services": "platform|nr1-ui",
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        "graphql": {
+          "operationName": "GetEntity",
+          "query": "query GetEntity($guid: EntityGuid!) { actor { entity(guid: $guid) { guid name type domain entityType alertSeverity reporting permalink tags { key values } } } }",
+          "variables": {
+            "guid": "{{guid}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "type(data) == 'object' && type(data.errors) == 'null' && type(data.error) == 'null' && type(data.message) == 'null' && (type(errors) == 'null' || (type(errors) == 'array' && length(errors) == `0`)) && type(data.actor.entity) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
       "id": "newrelic.get_organization",
       "origin": "https://one.newrelic.com",
       "endpoint": "/graphql",
@@ -14044,6 +14484,297 @@
       },
       "extract": "data",
       "expectedShape": "(type(actor.organization) == 'object') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "newrelic.list_accounts",
+      "origin": "https://one.newrelic.com",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json; charset=utf-8",
+          "newrelic-requesting-services": "platform|nr1-ui",
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        "graphql": {
+          "operationName": "NewRelicListAccounts",
+          "query": "query NewRelicListAccounts { currentUser { accounts { id name } } }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "type(data) == 'object' && type(data.errors) == 'null' && type(data.error) == 'null' && type(data.message) == 'null' && (type(errors) == 'null' || (type(errors) == 'array' && length(errors) == `0`)) && type(data.currentUser.accounts) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "newrelic.list_alert_policies",
+      "origin": "https://one.newrelic.com",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Account ID"
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "account_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json; charset=utf-8",
+          "newrelic-requesting-services": "platform|nr1-ui",
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        "graphql": {
+          "operationName": "ListPolicies",
+          "query": "query ListPolicies($accountId: Int!, $cursor: String) { actor { account(id: $accountId) { alerts { policiesSearch(cursor: $cursor) { policies { id name incidentPreference } totalCount nextCursor } } } } }",
+          "variables": {
+            "accountId": "{{account_id}}",
+            "cursor": "{{cursor?}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "type(data) == 'object' && type(data.errors) == 'null' && type(data.error) == 'null' && type(data.message) == 'null' && (type(errors) == 'null' || (type(errors) == 'array' && length(errors) == `0`)) && type(data.actor.account.alerts.policiesSearch.policies) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "newrelic.list_dashboards",
+      "origin": "https://one.newrelic.com",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json; charset=utf-8",
+          "newrelic-requesting-services": "platform|nr1-ui",
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        "graphql": {
+          "operationName": "ListDashboards",
+          "query": "query ListDashboards($cursor: String) { actor { entitySearch(query: \"domain = 'VIZ' AND type = 'DASHBOARD'\") { results(cursor: $cursor) { entities { guid name ... on DashboardEntityOutline { permissions owner { email } dashboardParentGuid } tags { key values } } nextCursor } } } }",
+          "variables": {
+            "cursor": "{{cursor?}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "type(data) == 'object' && type(data.errors) == 'null' && type(data.error) == 'null' && type(data.message) == 'null' && (type(errors) == 'null' || (type(errors) == 'array' && length(errors) == `0`)) && type(data.actor.entitySearch.results.entities) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "newrelic.list_entity_tags",
+      "origin": "https://one.newrelic.com",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "guid": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Entity GUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "guid"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json; charset=utf-8",
+          "newrelic-requesting-services": "platform|nr1-ui",
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        "graphql": {
+          "operationName": "ListEntityTags",
+          "query": "query ListEntityTags($guid: EntityGuid!) { actor { entity(guid: $guid) { tags { key values } } } }",
+          "variables": {
+            "guid": "{{guid}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "type(data) == 'object' && type(data.errors) == 'null' && type(data.error) == 'null' && type(data.message) == 'null' && (type(errors) == 'null' || (type(errors) == 'array' && length(errors) == `0`)) && (type(data.actor.entity) == 'object' && (!contains(keys(data.actor.entity), 'tags') || type(data.actor.entity.tags) == 'array'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "newrelic.list_event_types",
+      "origin": "https://one.newrelic.com",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Account ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "account_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json; charset=utf-8",
+          "newrelic-requesting-services": "platform|nr1-ui",
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        "graphql": {
+          "operationName": "ListEventTypes",
+          "query": "query ListEventTypes($accountId: Int!) { actor { account(id: $accountId) { nrql(query: \"SHOW EVENT TYPES\") { results } } } }",
+          "variables": {
+            "accountId": "{{account_id}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "type(data) == 'object' && type(data.errors) == 'null' && type(data.error) == 'null' && type(data.message) == 'null' && (type(errors) == 'null' || (type(errors) == 'array' && length(errors) == `0`)) && type(data.actor.account.nrql.results) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "newrelic.list_nrql_conditions",
+      "origin": "https://one.newrelic.com",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Account ID"
+          },
+          "policy_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Filter by alert policy ID"
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "account_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json; charset=utf-8",
+          "newrelic-requesting-services": "platform|nr1-ui",
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        "graphql": {
+          "operationName": "ListNrqlConditions",
+          "query": "query ListNrqlConditions($accountId: Int!, $cursor: String, $searchCriteria: AlertsNrqlConditionsSearchCriteriaInput) { actor { account(id: $accountId) { alerts { nrqlConditionsSearch(cursor: $cursor, searchCriteria: $searchCriteria) { nrqlConditions { id name enabled policyId nrql { query } signal { aggregationWindow } } nextCursor } } } } }",
+          "variables": {
+            "accountId": "{{account_id}}",
+            "cursor": "{{cursor?}}",
+            "searchCriteria": {
+              "policyId": "{{policy_id?}}"
+            }
+          },
+          "omitEmptyVariables": [
+            "searchCriteria"
+          ]
+        }
+      },
+      "extract": "data",
+      "responseShape": "type(data) == 'object' && type(data.errors) == 'null' && type(data.error) == 'null' && type(data.message) == 'null' && (type(errors) == 'null' || (type(errors) == 'array' && length(errors) == `0`)) && type(data.actor.account.alerts.nrqlConditionsSearch.nrqlConditions) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "newrelic.search_entities",
+      "origin": "https://one.newrelic.com",
+      "endpoint": "/graphql",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Entity search query"
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pagination cursor from a previous response"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json; charset=utf-8",
+          "newrelic-requesting-services": "platform|nr1-ui",
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        "graphql": {
+          "operationName": "SearchEntities",
+          "query": "query SearchEntities($query: String!, $cursor: String) { actor { entitySearch(query: $query) { count results(cursor: $cursor) { entities { guid name type domain entityType alertSeverity reporting permalink tags { key values } } nextCursor } } } }",
+          "variables": {
+            "query": "{{query}}",
+            "cursor": "{{cursor?}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "type(data) == 'object' && type(data.errors) == 'null' && type(data.error) == 'null' && type(data.message) == 'null' && (type(errors) == 'null' || (type(errors) == 'array' && length(errors) == `0`)) && type(data.actor.entitySearch.results.entities) == 'array'"
     },
     {
       "schemaVersion": 3,
@@ -23059,6 +23790,28 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.search) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ynab.get_current_user",
+      "origin": "https://app.ynab.com",
+      "endpoint": "/api/v2/user",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json, text/javascript, */*; q=0.01"
+        }
+      },
+      "extract": "{user: {id: to_string(not_null(id, '')), first_name: to_string(not_null(first_name, '')), email: to_string(not_null(email, ''))}}",
+      "dashboardRead": "ynab",
+      "responseShape": "type(@) == 'object'"
     },
     {
       "schemaVersion": 3,
@@ -127934,6 +128687,20 @@
         ]
       },
       {
+        "id": "coinbase-reads",
+        "enabled": true,
+        "operations": [
+          "coinbase.get_asset_by_slug",
+          "coinbase.get_asset_by_symbol",
+          "coinbase.get_asset_by_uuid",
+          "coinbase.get_asset_categories",
+          "coinbase.get_asset_networks",
+          "coinbase.get_asset_price",
+          "coinbase.get_current_user",
+          "coinbase.list_portfolios"
+        ]
+      },
+      {
         "id": "pilot",
         "enabled": true,
         "operations": [
@@ -128026,6 +128793,22 @@
         "enabled": true,
         "operations": [
           "newrelic.get_organization"
+        ]
+      },
+      {
+        "id": "newrelic-reads",
+        "enabled": true,
+        "operations": [
+          "newrelic.get_current_user",
+          "newrelic.get_dashboard",
+          "newrelic.get_entity",
+          "newrelic.list_accounts",
+          "newrelic.list_alert_policies",
+          "newrelic.list_dashboards",
+          "newrelic.list_entity_tags",
+          "newrelic.list_event_types",
+          "newrelic.list_nrql_conditions",
+          "newrelic.search_entities"
         ]
       },
       {
@@ -128921,6 +129704,13 @@
           "todoist.list_sections",
           "todoist.list_shared_labels",
           "todoist.list_tasks"
+        ]
+      },
+      {
+        "id": "ynab-read",
+        "enabled": true,
+        "operations": [
+          "ynab.get_current_user"
         ]
       }
     ]

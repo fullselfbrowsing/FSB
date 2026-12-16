@@ -1410,7 +1410,9 @@ function readCoinbaseRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
     && /fetchFromPage\s*\(\s*GQL_ENDPOINT/.test(apiText)
     && /HttpOnly session cookies/.test(apiText);
   const handlerPinsGraphql = /Coinbase same-origin GraphQL head/.test(handlerText)
-    && /var\s+GRAPHQL_URL\s*=\s*ORIGIN\s*\+\s*['"]\/graphql\/query['"]/.test(handlerText)
+    // The recipe and legacy handler share the same literal endpoint.
+    && /var\s+GRAPHQL_ENDPOINT\s*=\s*['"]\/graphql\/query['"]\s*;/.test(handlerText)
+    && /var\s+GRAPHQL_URL\s*=\s*ORIGIN\s*\+\s*GRAPHQL_ENDPOINT\s*;/.test(handlerText)
     && /authStrategy\s*:\s*['"]same-origin-cookie['"]/.test(handlerText)
     && /coinbase\.get_asset_by_uuid/.test(handlerText)
     && /guarded\(['"]coinbase\.create_watchlist['"]/.test(handlerText);
