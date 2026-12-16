@@ -4,7 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.view.inputmethod.InputMethodManager
+import com.fullselfbrowsing.phone.indicator.RequestNotifier
 import com.fullselfbrowsing.phone.project.WindowFilter
 import com.fullselfbrowsing.phone.record.PackageMemory
 import org.json.JSONArray
@@ -50,6 +53,13 @@ object AppAccess {
     const val PENDING_CAP = 50
     const val DENY_QUIET_MS = 600_000L
     const val ASK_REFRESH_MS = 60_000L
+
+    /** The request notification's Grant and Deny, sent to the service with the data `package:<pkg>`. */
+    const val ACTION_GRANT = "com.fullselfbrowsing.phone.GRANT"
+    const val ACTION_DENY = "com.fullselfbrowsing.phone.DENY"
+
+    /** Opens FSB on the Rules tab. */
+    const val EXTRA_OPEN_RULES = "com.fullselfbrowsing.phone.OPEN_RULES"
 
     /** Tools that leave the app in front. Without a ref they pass an Off or Ask app in front; their target is checked. */
     val LEAVE_TOOLS = setOf("open_tab", "navigate", "switch_tab", "close_tab", "back", "go_back")
@@ -108,6 +118,17 @@ object AppAccess {
         return null
     }
 
+    /** Pure: the package a Grant or Deny names in its `package:` data, or null when it is not a package name. */
+    fun requestPackage(schemeSpecificPart: String?): String? =
+        schemeSpecificPart?.takeIf { PackageMemory.packagePattern.matches(it) }
+
+    /**
+     * Pure: whether a Grant from the notification may grant. The agent can open the shade and click Grant like any
+     * other node, and its gestures never trip the pause latch, while a real touch does. So with a live agent
+     * session only a tripped latch shows the owner tapped it; otherwise the Grant opens Rules instead.
+     */
+    fun grantNow(sessionLive: Boolean, ownerTouched: Boolean): Boolean = !sessionLive || ownerTouched
+
     /** The consent word the audit log keeps for an access answer. */
     fun consentFor(code: String?): String = when (code) {
         NO_GO -> "blocked"
@@ -119,12 +140,25 @@ object AppAccess {
     @Volatile var current: AppAccessStore? = null
         private set
 
-    /** The process's one store, over the application context's prefs. */
+    /**
+     * The process's one store, over the application context's prefs. A newly queued Ask posts its notification,
+     * and a request that clears takes its notification away. The Rules tab changes modes while the service may
+     * not be running, so neither depends on the service.
+     */
     @Synchronized
     fun install(context: Context): AppAccessStore {
         current?.let { return it }
         val app = context.applicationContext ?: context
-        return AppAccessStore(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)).also { current = it }
+        val store = AppAccessStore(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
+        store.onAsked = { pkg ->
+            Handler(Looper.getMainLooper()).post {
+                // A request answered before this ran posts nothing.
+                if (store.pending().any { it.pkg == pkg }) RequestNotifier.show(app, pkg)
+            }
+        }
+        store.onCleared = { pkg -> RequestNotifier.cancel(app, pkg) }
+        current = store
+        return store
     }
 
     /** Tests only: puts a store in place, or takes it away with null. */
@@ -152,6 +186,29 @@ object AppAccess {
     fun hidden(pkg: String): Boolean {
         val code = answer(pkg)
         return code == NO_GO || code == APP_OFF
+    }
+
+    /** Grant from the notification or the Rules tab: only while pending, the app goes to Auto. */
+    fun grant(context: Context, pkg: String): Boolean =
+        resolve(install(context), AuditLog.install(context.filesDir), pkg, grant = true)
+
+    /** Deny from the notification or the Rules tab: only while pending, the request clears. */
+    fun deny(context: Context, pkg: String): Boolean =
+        resolve(install(context), AuditLog.install(context.filesDir), pkg, grant = false)
+
+    /** The testable core of [grant] and [deny]: the store's answer, and one audit row when it acted. */
+    internal fun resolve(store: AppAccessStore, log: AuditLog?, pkg: String, grant: Boolean): Boolean {
+        val done = if (grant) store.grant(pkg) else store.deny(pkg)
+        if (done) {
+            log?.record(
+                pkg,
+                if (grant) "grant" else "deny",
+                "ordinary",
+                consent = if (grant) "granted" else "denied",
+                outcome = "ok",
+            )
+        }
+        return done
     }
 
     /**

@@ -41,6 +41,7 @@ import com.fullselfbrowsing.phone.capability.ReplyGrant
 import com.fullselfbrowsing.phone.indicator.AgentNotifier
 import com.fullselfbrowsing.phone.indicator.KillSwitch
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
+import com.fullselfbrowsing.phone.indicator.RequestNotifier
 import com.fullselfbrowsing.phone.indicator.VisualSession
 import com.fullselfbrowsing.phone.indicator.VolumeChord
 import com.fullselfbrowsing.phone.project.Fixture
@@ -469,7 +470,58 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == KillSwitch.ACTION) stopAgent()
+        if (intent != null && (intent.action == AppAccess.ACTION_GRANT || intent.action == AppAccess.ACTION_DENY)) {
+            answerRequest(intent)
+            // Started only for the answer, with no accessibility binding: it goes away again.
+            if (active !== this) {
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
+        }
         return START_STICKY
+    }
+
+    /**
+     * Grant or Deny from a request notification. Only the access store, the audit log and the notification are
+     * touched: never the bridge's frames, the badge or the approval gate. Deny acts at once; a Deny the agent
+     * sends only clears its own request. A Grant grants only with no live agent session or a tripped pause
+     * latch, which only a real touch trips. Otherwise it grants nothing and opens Rules, where the agent cannot
+     * act, so a Grant there is the owner's.
+     */
+    private fun answerRequest(intent: Intent) {
+        val pkg = AppAccess.requestPackage(intent.data?.schemeSpecificPart) ?: return
+        if (intent.action == AppAccess.ACTION_DENY) {
+            AppAccess.deny(this, pkg)
+            RequestNotifier.cancel(this, pkg)
+            return
+        }
+        if (AppAccess.grantNow(agentSessionLive(), pauseLatch.paused)) {
+            AppAccess.grant(this, pkg)
+            RequestNotifier.cancel(this, pkg)
+        } else {
+            openRules()
+        }
+    }
+
+    /** Checks [active] first, so an instance started only for a Grant never builds the bridge. */
+    private fun agentSessionLive(): Boolean =
+        active === this && bridge.connectionGeneration > 0L && !bridge.dropped && !bridge.isShutDown &&
+            !supervisor.selfDisabled
+
+    private fun openRules() {
+        runCatching {
+            startActivity(
+                Intent(this, ConsentActivity::class.java)
+                    .putExtra(AppAccess.EXTRA_OPEN_RULES, true)
+                    .addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                    ),
+            )
+        }
+        // The shade would hide the Rules tab behind it.
+        if (Build.VERSION.SDK_INT >= 31 && active === this) {
+            performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -535,7 +587,13 @@ class PhoneAccessibilityService : AccessibilityService() {
         mediaSession?.release()
         mediaSession = null
         badge.hide()
-        if (active === this) { active = null; HandsetState.bound.value = false }
+        if (active === this) {
+            active = null
+            HandsetState.bound.value = false
+            // The pending rows stay, and the Rules tab still offers Grant. An instance started only for a Grant or
+            // a Deny leaves the other requests' notifications alone.
+            RequestNotifier.cancelAll(this)
+        }
         super.onDestroy()
     }
 
@@ -973,6 +1031,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         capabilities.disconnect()
         badge.endSession()
         badge.hide()
+        // The pending rows stay, and the Rules tab still offers Grant.
+        RequestNotifier.cancelAll(this)
         KillSwitch.revoke(filesDir) { disableSelf() }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

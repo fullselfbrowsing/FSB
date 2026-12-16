@@ -300,6 +300,57 @@ class AppAccessTest {
     }
 
     @Test
+    fun aNotificationGrantNeedsNoLiveSessionOrTheOwnersTouch() {
+        assertTrue(AppAccess.grantNow(sessionLive = false, ownerTouched = false))
+        assertTrue(AppAccess.grantNow(sessionLive = true, ownerTouched = true))
+        assertTrue(AppAccess.grantNow(sessionLive = false, ownerTouched = true))
+        // The agent's own click on Grant never trips the latch.
+        assertFalse(AppAccess.grantNow(sessionLive = true, ownerTouched = false))
+    }
+
+    @Test
+    fun aRequestNamesOnlyAPackage() {
+        assertEquals("com.example.mail", AppAccess.requestPackage("com.example.mail"))
+        assertNull(AppAccess.requestPackage(null))
+        assertNull(AppAccess.requestPackage("bad pkg"))
+        assertNull(AppAccess.requestPackage("com.example.mail/x"))
+        assertNull(AppAccess.requestPackage(""))
+        assertTrue(AppAccess.ACTION_GRANT != AppAccess.ACTION_DENY)
+        for (name in listOf(AppAccess.ACTION_GRANT, AppAccess.ACTION_DENY, AppAccess.EXTRA_OPEN_RULES)) {
+            assertTrue(name, name.startsWith("com.fullselfbrowsing.phone."))
+        }
+    }
+
+    @Test
+    fun grantAndDenyWriteOneRowOnlyWhenTheyActed() {
+        val log = AuditLog(java.nio.file.Files.createTempDirectory("fsb-audit").toFile(), { it.run() }) { now }
+        store.setMode("com.example.ask", AppAccess.Mode.Ask)
+        store.setMode("com.example.other", AppAccess.Mode.Ask)
+        assertTrue(store.noteAsk("com.example.ask"))
+        assertTrue(store.noteAsk("com.example.other"))
+
+        assertTrue(AppAccess.resolve(store, log, "com.example.ask", grant = true))
+        assertEquals(AppAccess.Mode.Auto, store.mode("com.example.ask"))
+        val granted = log.entries().single()
+        assertEquals(listOf("com.example.ask", "grant", "ordinary", "granted", "ok"),
+            listOf(granted.pkg, granted.tool, granted.effect, granted.consent, granted.outcome))
+
+        now += 1
+        assertTrue(AppAccess.resolve(store, log, "com.example.other", grant = false))
+        assertEquals(AppAccess.Mode.Ask, store.mode("com.example.other"))
+        val denied = log.entries().last()
+        assertEquals(listOf("com.example.other", "deny", "denied", "ok"), listOf(denied.pkg, denied.tool, denied.consent, denied.outcome))
+
+        // Nothing pending: nothing happens and nothing is written.
+        now += AuditLog.REPEAT_MS
+        assertFalse(AppAccess.resolve(store, log, "com.example.other", grant = true))
+        assertFalse(AppAccess.resolve(store, log, "com.example.mail", grant = false))
+        assertFalse(AppAccess.resolve(store, null, "com.example.mail", grant = true))
+        assertEquals(2, log.entries().size)
+        assertEquals(AppAccess.Mode.Ask, store.mode("com.example.other"))
+    }
+
+    @Test
     fun theConsentWordForEachAnswer() {
         assertEquals("auto", AppAccess.consentFor(null))
         assertEquals("blocked", AppAccess.consentFor(AppAccess.NO_GO))
