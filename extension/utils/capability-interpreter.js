@@ -444,7 +444,8 @@
     var handler = storefrontReadHandler(recipe.id, recipe.origin);
     var contract = handler && handler.storefrontRead;
     if (!contract || opts.tabOrigin !== recipe.origin || recipe.tenantFamily || recipe.sessionContext
-        || recipe.dashboardRead || recipe.emptyAsMissing || recipe.method !== 'GET'
+        || recipe.dashboardRead || recipe.method !== 'GET'
+        || JSON.stringify(recipe.emptyAsMissing) !== JSON.stringify(contract.emptyAsMissing)
         || recipe.authStrategy !== 'same-origin-cookie' || recipe.endpoint !== contract.endpoint
         || JSON.stringify(recipe.params) !== JSON.stringify(handler.params) || recipe.maxBytes !== contract.maxBytes || recipe.timeoutMs !== undefined
         || Object.keys(request).length !== 2 || !matchStorefrontFields(request.header, contract.headers)

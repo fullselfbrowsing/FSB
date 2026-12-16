@@ -717,8 +717,8 @@ export function sampleHtmlReadArguments(params) {
   return samples;
 }
 
-export function sampleStorefrontReadArguments(params) {
-  const samples = sampleReadArguments(params);
+export function sampleStorefrontReadArguments(params, emptyAsMissing) {
+  const samples = sampleReadArguments(params, { emptyAsMissing });
   for (const name of ['query', 'seller_id']) {
     if (params.properties[name]) {
       samples.push({ ...samples[2], [name]: '  fixture_1  ' }, { ...samples[2], [name]: '   ' });
@@ -733,15 +733,16 @@ export async function compileStorefrontReadCandidate(slug, handler) {
     if (!contract || handler.sideEffectClass !== 'read' || handler.executionAvailable === false) {
       reject('unsupported-storefront-read');
     }
-    const { endpoint, headers, query, maxBytes } = contract;
+    const { endpoint, headers, query, maxBytes, emptyAsMissing } = contract;
     const recipe = {
       schemaVersion: 3, id: slug, origin: handler.origin, endpoint, method: 'GET',
       authStrategy: 'same-origin-cookie', params: structuredClone(handler.params),
       request: { query: { ...query }, header: { ...headers } },
-      responseDecoder: 'storefront-get', ...(maxBytes === undefined ? {} : { maxBytes })
+      responseDecoder: 'storefront-get', ...(maxBytes === undefined ? {} : { maxBytes }),
+      ...(emptyAsMissing ? { emptyAsMissing } : {})
     };
     let validRequests = 0;
-    for (const args of sampleStorefrontReadArguments(recipe.params)) {
+    for (const args of sampleStorefrontReadArguments(recipe.params, emptyAsMissing)) {
       const captured = await probeRequest(handler, args, recipe.origin, null, { allowNoRequest: true });
       const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: recipe.origin });
       if (!captured && !bound.success) continue;

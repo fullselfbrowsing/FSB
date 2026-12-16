@@ -63,7 +63,8 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         || (slug.startsWith('fiverr.') && recipe.origin === 'https://www.fiverr.com' && evidence.path === 'catalog/handlers/fiverr.js'))
       && recipe.authStrategy === 'same-origin-cookie'
       && ['text/html', 'application/json'].includes(contract.accept)
-      && recipe.maxBytes === contract.maxBytes;
+      && recipe.maxBytes === contract.maxBytes
+      && isDeepStrictEqual(recipe.emptyAsMissing, contract.emptyAsMissing);
     const decoderAccept = storefrontRead ? contract.accept : atlasProfile ? 'text/html,application/xhtml+xml'
       : recipe.responseDecoder === 'lucid-role' && lucidRead && slug === 'lucid.get_document_role'
         ? 'text/html,application/json,text/plain,*/*'
