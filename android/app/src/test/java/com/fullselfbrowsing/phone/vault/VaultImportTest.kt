@@ -83,6 +83,7 @@ class VaultImportTest {
         assertArrayEquals(ByteArray(0), readCapped(ByteArrayInputStream(ByteArray(0)), 10))
         assertUnreadable("too_large") { readCapped(ByteArrayInputStream(bytes), bytes.size - 1L) }
         assertUnreadable("too_large") { readCapped(ByteArrayInputStream(ByteArray(1)), 0) }
+        assertUnreadable(ImportRunner.CONTENT_TOO_LARGE) { readCapped(ByteArrayInputStream(ByteArray(2)), 1, ImportRunner.CONTENT_TOO_LARGE) }
     }
 
     @Test fun anOversizedKeyFileIsTooLargeThroughReadCapped() {
@@ -224,9 +225,9 @@ class VaultImportTest {
         assertEquals(note, VaultFile.views(opened).single().fields["Notes"])
     }
 
-    @Test fun theXmlAndInflateCapsGiveTooLarge() {
+    @Test fun theXmlAndInflateCapsSayTheContentsAreTooLarge() {
         val bytes = resource(PASSWORD_DB)
-        assertUnreadable("too_large") {
+        assertUnreadable(ImportRunner.CONTENT_TOO_LARGE) {
             VaultFile.decodeGuarded(bytes, passwordCredentials(), StreamGuard(maxInflated = 128L * MIB, maxXml = 1024))
         }
         val key = newKey()
@@ -236,7 +237,7 @@ class VaultImportTest {
             .modifyBinaries { it + (zeros.hash to zeros) }
         val encoded = VaultFile.encode(big)
         assertTrue("the payload compresses", encoded.size < MIB)
-        assertUnreadable("too_large") {
+        assertUnreadable(ImportRunner.CONTENT_TOO_LARGE) {
             VaultFile.decodeGuarded(encoded, Credentials.from(key.copyOf()), StreamGuard(maxInflated = MIB, maxXml = 64L * MIB))
         }
         val opened = VaultFile.decodeGuarded(encoded, Credentials.from(key.copyOf()), StreamGuard(maxInflated = 8L * MIB, maxXml = 64L * MIB))
@@ -710,7 +711,7 @@ class VaultImportTest {
 
         ImportRunner.guardOf = { decrypted -> StreamGuard.standard { decrypted(); throw OutOfMemoryError("Java heap space") } }
         ImportRunner.open(resource(PASSWORD_DB), PASSWORD.toCharArray(), null) { EMPTY_OWN }
-        assertEquals("too_large", ImportRunner.failure)
+        assertEquals(ImportRunner.CONTENT_TOO_LARGE, ImportRunner.failure)
 
         ImportRunner.guardOf = { StreamGuard.standard(it) }
         ImportRunner.open(resource(PASSWORD_DB), PASSWORD.toCharArray(), null) { throw IllegalStateException("prefs") }

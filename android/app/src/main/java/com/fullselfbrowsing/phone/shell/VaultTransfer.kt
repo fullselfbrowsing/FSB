@@ -101,6 +101,13 @@ private const val NO_PICK = -1
 /** Shown while an import waits on the import thread behind an earlier, dropped one whose key derivation runs on. */
 private const val WAITING_FOR_EARLIER = "Waiting for the previous file to finish opening..."
 
+/** ImportRunner.CONTENT_TOO_LARGE: the file is within FSB's 25 MB, but what it holds is too much for this phone. */
+private const val CONTENT_TOO_LARGE = "This database's contents are too large to open on this phone."
+
+/** What a failed import says: FSB's copy for its reasons, and the phone's own for a file whose contents are too large. */
+internal fun importFailure(reason: String?, twofish: Boolean): String =
+    if (reason == ImportRunner.CONTENT_TOO_LARGE) CONTENT_TOO_LARGE else VaultCopy.openFailure(reason, twofish)
+
 /**
  * The import screen that is open, if any. Closing it drops the import, and a file read that ends after it closed is
  * dropped rather than handed to ImportRunner.
@@ -318,7 +325,7 @@ internal fun ImportPanel(status: VaultStatus, ops: VaultScreenOps, say: (String)
     }
 
     val opened = remember(stage) { if (stage == ImportStage.Preview) ImportRunner.opened() else null }
-    val failure = if (stage == ImportStage.Failed) VaultCopy.openFailure(ImportRunner.failure, twofish) else ""
+    val failure = if (stage == ImportStage.Failed) importFailure(ImportRunner.failure, twofish) else ""
 
     Panel {
         Text(VaultCopy.IMPORT_HEADING, fontWeight = FontWeight.SemiBold)

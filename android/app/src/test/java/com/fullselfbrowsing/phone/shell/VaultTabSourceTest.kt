@@ -475,6 +475,16 @@ class VaultTabSourceTest {
         assertEquals(2, Regex("FLAG_KEEP_SCREEN_ON").findAll(transfer).count())
     }
 
+    /** A file within the size limit whose contents are too large is told so, not that the file is over 25 MB. */
+    @Test fun contentsTooLargeHaveTheirOwnSentence() {
+        val contents = importFailure(com.fullselfbrowsing.phone.vault.ImportRunner.CONTENT_TOO_LARGE, twofish = false)
+        assertEquals("This database's contents are too large to open on this phone.", contents)
+        assertFalse(contents.contains("25"))
+        assertEquals(VaultCopy.openFailure("too_large", false), importFailure("too_large", twofish = false))
+        assertEquals(VaultCopy.openFailure("cipher", true), importFailure("cipher", twofish = true))
+        assertTrue(source("shell/VaultTransfer.kt").contains("val failure = if (stage == ImportStage.Failed) importFailure(ImportRunner.failure, twofish) else \"\""))
+    }
+
     /** Only an import that changed the vault arms the backup nudge; one that changed nothing leaves it as it was. */
     @Test fun anImportArmsTheBackupNudgeOnlyWhenItChangedTheVault() {
         val transfer = source("shell/VaultTransfer.kt")

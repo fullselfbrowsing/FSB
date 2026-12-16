@@ -59,12 +59,13 @@ private const val FIRST_READ = 64 * 1024
 internal const val VAULT_THREAD_STACK_BYTES = 16L * MIB
 
 /**
- * At most max bytes of stream, read in full; one byte more is VaultUnreadable("too_large"), with nothing returned.
+ * At most max bytes of stream, read in full; one byte more is VaultUnreadable(reason), "too_large" unless the caller
+ * names another, with nothing returned.
  * Every buffer it grew through is zeroed, so a key file's bytes are left only in the array it returns, which the
  * caller zeroes. The UI reads a database with KdbxHeaderCheck.Limits.MAX_FILE_BYTES and a key file with
  * MAX_KEY_FILE_BYTES. The stream is not closed.
  */
-internal fun readCapped(stream: InputStream, max: Long): ByteArray {
+internal fun readCapped(stream: InputStream, max: Long, reason: String = "too_large"): ByteArray {
     require(max >= 0 && max < Int.MAX_VALUE - 16) { "cap" }
     var buffer = ByteArray(min(max + 1, FIRST_READ.toLong()).toInt().coerceAtLeast(1))
     var size = 0
@@ -80,7 +81,7 @@ internal fun readCapped(stream: InputStream, max: Long): ByteArray {
             if (read < 0) break
             size += read
         }
-        if (size > max) throw VaultUnreadable("too_large")
+        if (size > max) throw VaultUnreadable(reason)
         return buffer.copyOf(size)
     } finally {
         buffer.fill(0)
@@ -123,13 +124,13 @@ internal class StreamGuard(
 
     private inner class Parser : XmlContentParser {
         override fun unmarshalContent(xmlData: ByteArray, contextBlock: (Meta) -> XmlContext.Decode): DatabaseContent {
-            if (xmlData.size > maxXml) throw VaultUnreadable("too_large")
+            if (xmlData.size > maxXml) throw VaultUnreadable(ImportRunner.CONTENT_TOO_LARGE)
             checkXml(xmlData, "corrupt", maxItems)
             return DefaultXmlContentParser.unmarshalContent(xmlData, contextBlock)
         }
 
         override fun unmarshalContent(source: InputStream, contextBlock: (Meta) -> XmlContext.Decode): DatabaseContent {
-            val xml = readCapped(source, maxXml)
+            val xml = readCapped(source, maxXml, ImportRunner.CONTENT_TOO_LARGE)
             try {
                 return unmarshalContent(xml, contextBlock)
             } finally {
@@ -450,7 +451,7 @@ internal class StreamGuard(
             return false
         }
 
-        /** Inflates plain, counting, and drops what it read: past max bytes it is VaultUnreadable("too_large"). */
+        /** Inflates plain, counting, and drops what it read: past max bytes it is CONTENT_TOO_LARGE. */
         private fun requireInflatedAtMost(plain: ByteArray, max: Long) {
             val chunk = ByteArray(INFLATE_CHUNK)
             try {
@@ -460,7 +461,7 @@ internal class StreamGuard(
                         val read = inflated.read(chunk)
                         if (read < 0) break
                         total += read
-                        if (total > max) throw VaultUnreadable("too_large")
+                        if (total > max) throw VaultUnreadable(ImportRunner.CONTENT_TOO_LARGE)
                     }
                 }
             } finally {
@@ -627,7 +628,7 @@ internal data class OwnVault(
  * a configuration change included (the app's screens are portrait only, so that is rare).
  *
  * failure is a VaultUnreadable reason (too_large, not_kdbx, version, corrupt, cipher, kdf, kdf_limits, kdf_lanes,
- * argon2_version, bad_key, key_file), TOO_MANY_ITEMS, or FAILED for anything else.
+ * argon2_version, bad_key, key_file), CONTENT_TOO_LARGE, TOO_MANY_ITEMS, or FAILED for anything else.
  */
 internal object ImportRunner {
     /** FSB's tooManyItems: more than Preview.MAX_PREVIEW_IDS entries or groups. */
@@ -635,6 +636,13 @@ internal object ImportRunner {
 
     /** Anything the reasons above do not name: FSB's failed copy. */
     const val FAILED = "failed"
+
+    /**
+     * A file within the size limit whose contents are not: its payload inflates past the guard's cap, its XML is
+     * over the XML cap, or reading it ran out of heap once it was decrypted. The phone's own copy, since FSB's
+     * too_large names the 25 MB file limit.
+     */
+    const val CONTENT_TOO_LARGE = "content_too_large"
 
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(null, task, "fsb-vault-import", VAULT_THREAD_STACK_BYTES).apply { isDaemon = true }
@@ -894,7 +902,7 @@ internal object ImportRunner {
             endWith(job, refused.reason)
         } catch (_: OutOfMemoryError) {
             // Before the payload was decrypted, the key derivation ran out of heap; after it, the file's content did.
-            endWith(job, if (decrypted.get()) "too_large" else "kdf_limits")
+            endWith(job, if (decrypted.get()) CONTENT_TOO_LARGE else "kdf_limits")
         } catch (_: StackOverflowError) {
             endWith(job, "corrupt")
         } catch (_: Exception) {
