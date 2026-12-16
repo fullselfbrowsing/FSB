@@ -6,6 +6,7 @@ import com.fullselfbrowsing.phone.record.RecordingStore
 import com.fullselfbrowsing.phone.safety.AuditLog
 import com.fullselfbrowsing.phone.vault.PhoneVault
 import com.fullselfbrowsing.phone.vault.VaultFile
+import com.fullselfbrowsing.phone.vault.VaultLock
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -20,6 +21,7 @@ class BackupRulesTest {
         "file" to KillSwitch.SESSION_FILE,
         "file" to PendingPair.FILE,
         "sharedpref" to PhoneVault.PREFS + ".xml",
+        "sharedpref" to VaultLock.PREFS + ".xml",
         "file" to VaultFile.NAME,
         "file" to VaultFile.TEMP_NAME,
         "file" to AuditLog.FILE,

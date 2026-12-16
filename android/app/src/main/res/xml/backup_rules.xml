@@ -5,6 +5,7 @@
     <exclude domain="file" path="fsb-device-session" />
     <exclude domain="file" path="fsb-pending-pair" />
     <exclude domain="sharedpref" path="fsb-phone-vault.xml" />
+    <exclude domain="sharedpref" path="fsb-phone-vault-lock.xml" />
     <exclude domain="file" path="fsb-phone-vault.kdbx" />
     <exclude domain="file" path="fsb-phone-vault.kdbx.tmp" />
     <exclude domain="file" path="phone-audit.json" />

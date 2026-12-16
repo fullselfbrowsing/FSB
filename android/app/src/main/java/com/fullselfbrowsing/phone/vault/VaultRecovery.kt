@@ -41,7 +41,10 @@ internal object VaultRecovery {
         fun hasFile(): Boolean
         /** Deletes the vault file and its temp file; true when neither is left. */
         fun deleteFile(): Boolean
-        /** Removes the wrapped key, the index, the denied groups and the two switches, which read as on again. */
+        /**
+         * Removes the wrapped key, the index, the denied groups, the two switches, which read as on again, and the
+         * backup record.
+         */
         fun clearState(): Boolean
         /** Marks the earlier vault's entries unreadable, deletes the Keystore key and makes one with the same spec. */
         fun replaceKey()
@@ -59,5 +62,27 @@ internal object VaultRecovery {
         if (!ports.clearState()) return false
         ports.replaceKey()
         return true
+    }
+
+    /** What Forgot PIN and Delete vault wipe, so the order runs on fakes in a JVM test. */
+    interface WipePorts {
+        /** Deletes the vault file and its temp file; true when neither is left. */
+        fun deleteFile(): Boolean
+        /** As ResetPorts.clearState. */
+        fun clearState(): Boolean
+        /** Deletes every entry of the earlier vault, and the mark that they were lost; true when none is left. */
+        fun removeLegacy(): Boolean
+    }
+
+    /**
+     * Forgot PIN and Delete vault, after the owner confirmed them: the file, then the wrapped key, index and the
+     * rest, then the earlier vault's entries, stopping at the first that fails. Unlike startNew it runs whatever
+     * the step, since the owner may always delete their own vault. The Keystore key stays: with no wrapped key and
+     * no file, a key a new enrollment invalidated is replaced on the next save (Step.ReplaceKey).
+     */
+    fun reset(ports: WipePorts): Boolean {
+        if (!ports.deleteFile()) return false
+        if (!ports.clearState()) return false
+        return ports.removeLegacy()
     }
 }
