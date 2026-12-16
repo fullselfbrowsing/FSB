@@ -76,6 +76,21 @@ class IndicatorTest {
     }
 
     @Test
+    fun theSweepsFillIsSolidOrangeNotTheTracksTenPercent() {
+        // `.pl-fill` is a solid #ff8c00 to #ff6600 gradient over a 10% white track. Android draws a shader at
+        // the paint's alpha, and the fill once took the track's: on the S24 it showed at a tenth (2026-12-16).
+        val pill = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/PillView.kt").readText()
+        assertTrue(pill.contains("TRACK_BG = 0x1affffff"))
+        assertTrue(pill.contains("SWEEP_FROM = 0xffff8c00.toInt()"))
+        assertTrue(pill.contains("SWEEP_TO = 0xffff6600.toInt()"))
+        val track = pill.substringAfter("private fun drawTrack(").substringBefore("private fun sweepX(")
+        val shader = track.indexOf("fill.shader = LinearGradient(")
+        val opaque = track.lastIndexOf("fill.color = 0xff000000.toInt()", shader)
+        assertTrue(opaque in 0 until shader)
+        assertFalse(track.substring(opaque, shader).contains("fill.color = CssMotion.fade"))
+    }
+
+    @Test
     fun theEdgeGlowIsChromesAmbientGlowAlone() {
         // The extension runs a bead along the screen's edges but keeps its bars at opacity 0, so Chrome
         // shows only the ambient inset glow. The phone draws that alone (owner, 2026-12-16): no bead,
