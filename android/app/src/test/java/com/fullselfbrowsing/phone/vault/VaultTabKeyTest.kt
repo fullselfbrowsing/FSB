@@ -43,8 +43,9 @@ class VaultTabKeyTest {
         assertTrue(cipher.contains("init(Cipher.ENCRYPT_MODE, key)"))
         assertTrue(cipher.contains("catch (_: KeyPermanentlyInvalidatedException)"))
         assertTrue(cipher.contains("?: return null"))
-        val invalidated = key.substringAfter("fun invalidated(): Boolean {").substringBefore("\n    }\n")
-        assertTrue(invalidated.contains("catch (_: KeyPermanentlyInvalidatedException)"))
+        assertTrue(cipher.contains("catch (_: UnrecoverableKeyException)"))
+        // No separate probe: it began a Keystore operation only to drop it, and cipher() already answers the same.
+        assertFalse(key.contains("fun invalidated()"))
         // A new key replaces any old one.
         val create = key.substringAfter("fun create() {").substringBefore("\n    }\n")
         assertTrue(create.indexOf("delete()") in 0 until create.indexOf("generateKey()"))

@@ -279,11 +279,14 @@ class VaultTabSourceTest {
         assertTrue(unlock.indexOf("VaultLock.biometricOn(context)") in 0 until unlock.indexOf("tabKeyPrompt("))
         // One prompt at a time, each after the gap the vault's operations keep, and only in its generation.
         val prompt = tab.substringAfter("private suspend fun tabKeyPrompt(").substringBefore("\n}\n")
-        for (expression in listOf("withContext(VaultTabKey.thread)", "VaultTabKey.invalidated()", "awaitPromptGap(activity, since)",
+        for (expression in listOf("withContext(VaultTabKey.thread)", "VaultTabKey.cipher()", "awaitPromptGap(activity, since)",
             "VaultLock.generation != started || VaultLock.state.value != expected", "VaultScreenOps.promptClosedAt = SystemClock.uptimeMillis()")) {
             assertTrue(expression, prompt.contains(expression))
         }
         assertTrue(prompt.indexOf("awaitPromptGap(") < prompt.indexOf("prompt(activity, title, detail, cipher, negative)"))
+        // One Keystore operation per prompt: no invalidated() probe begins another and drops it.
+        assertFalse(prompt.contains("invalidated()"))
+        assertEquals(1, prompt.split("VaultTabKey.cipher()").size - 1)
         assertTrue(prompt.indexOf("VaultLock.generation != started") < prompt.indexOf("prompt(activity, title, detail, cipher, negative)"))
         val gap = tab.substringAfter("private suspend fun awaitPromptGap(").substringBefore("\n}\n")
         assertTrue(gap.contains("PromptGap.ready(activity.hasWindowFocus(), SystemClock.uptimeMillis() - since)"))

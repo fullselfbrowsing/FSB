@@ -589,7 +589,8 @@ private suspend fun tabKeyPrompt(
     val cipher: Cipher? = try {
         withContext(VaultTabKey.thread) {
             if (fresh) VaultTabKey.create()
-            if (!fresh && VaultTabKey.invalidated()) null else VaultTabKey.cipher()
+            // Null for a missing key and for one a new enrollment invalidated, so no probe begins a second operation.
+            VaultTabKey.cipher()
         }
     } catch (stop: CancellationException) {
         throw stop

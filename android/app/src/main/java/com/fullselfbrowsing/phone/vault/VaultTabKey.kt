@@ -37,7 +37,7 @@ internal object VaultTabKey {
 
     private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "fsb-vault-tab-key").apply { isDaemon = true } }
 
-    /** The one thread for create, delete, cipher and invalidated. */
+    /** The one thread for create, delete, cipher and the proof. */
     val thread: CoroutineDispatcher = worker.asCoroutineDispatcher()
 
     /**
@@ -93,25 +93,6 @@ internal object VaultTabKey {
             Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key) }
         } catch (_: KeyPermanentlyInvalidatedException) {
             null
-        }
-    }
-
-    /** Whether the key exists and a new enrollment invalidated it. Asks for no fingerprint. */
-    fun invalidated(): Boolean {
-        val key = try {
-            keystore().getKey(ALIAS, null) as? SecretKey
-        } catch (_: UnrecoverableKeyException) {
-            return true
-        } catch (_: Exception) {
-            return false
-        } ?: return false
-        return try {
-            Cipher.getInstance(TRANSFORMATION).init(Cipher.ENCRYPT_MODE, key)
-            false
-        } catch (_: KeyPermanentlyInvalidatedException) {
-            true
-        } catch (_: Exception) {
-            false
         }
     }
 
