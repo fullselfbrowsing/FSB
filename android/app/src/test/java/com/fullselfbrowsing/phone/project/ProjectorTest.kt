@@ -44,7 +44,7 @@ class ProjectorTest {
             cursor = at
         }
         assertEquals(1, Regex("## Keyboard").findAll(inner).count())
-        assertTrue(Regex("`e\\d+`").containsMatchIn(inner))
+        assertTrue(Regex("`e\\d+: ").containsMatchIn(inner))
         assertTrue(inner.contains("Views"))
         assertFalse(result.snapshot.contains("s3cret-views"))
         assertFalse(result.snapshot.contains("482913"))
@@ -63,8 +63,8 @@ class ProjectorTest {
         val refs = RefTable()
         val first = Projector(refs).project(before)
         val second = Projector(refs).project(shifted)
-        val beforeRef = Regex("`e\\d+`").find(first.snapshot)!!.value
-        assertTrue(second.snapshot.contains(beforeRef))
+        val beforeRef = Regex("`(e\\d+): ").find(first.snapshot)!!.groupValues[1]
+        assertTrue(second.snapshot.contains("`$beforeRef: "))
         val sink = IntArray(1)
         val miss = refs.resolve("e999") { sink[0] += 1 }
         assertEquals("refStale", miss)
