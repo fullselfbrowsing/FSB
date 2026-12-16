@@ -67,10 +67,10 @@ async function main() {
   const optionsAt = scripts.indexOf('options.js');
   check(dataAt !== -1 && dataAt < graphAt && graphAt < optionsAt,
     'the panel loads the data snapshot, then the renderer, then options.js');
-  const recordingScripts = ['../utils/page-recording-store.js',
-    'recording-player-lib.js', 'recording-preview.js', 'options.js'].map((src) => scripts.indexOf(src));
+  const recordingScripts = ['../utils/page-recording-store.js', 'recording-player-lib.js',
+    '../utils/recording-poster-render.js', 'recording-preview.js', 'options.js'].map((src) => scripts.indexOf(src));
   check(recordingScripts[0] >= 0 && recordingScripts.every((index, i) => i === 0 || recordingScripts[i - 1] < index),
-    'the recording store, metadata library and preview helper load before options.js');
+    'the recording store, metadata library, poster renderer (Safari) and preview helper load before options.js');
   check(!scripts.includes('../dist/ui/recording-player-kit.js'), 'Memory can display posters without loading the replay engine');
   check(!/setTimeout\(initializeSessionHistory/.test(options), 'history initialization does not wait for a startup timer');
   const retiredScripts = scripts.filter((src) =>

@@ -344,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-Cửa sổ bật lên và bảng bên dùng chung tiến trình nền. Các lệnh gọi MCP trực tiếp dùng mô hình của ứng dụng. Với một tác vụ hoàn chỉnh, `run_task` yêu cầu nhà cung cấp đã cấu hình trong tiện ích lập kế hoạch và thực hiện. Trong lúc chờ phiên bản mới của chế độ tự động, Chrome và Safari chỉ chạy qua MCP. Cửa sổ bật lên, bảng bên và chế độ tự động dùng cho `run_task` hiện đang tắt. Biểu tượng trên thanh công cụ mở bảng điều khiển ([quyết định 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). Bảng này giữ lại lịch sử phiên, bộ nhớ và sơ đồ các trang web đã thử nghiệm giữa các lần chạy. [Hướng dẫn tiện ích](extension/README.md)
+Cửa sổ bật lên và bảng bên dùng chung tiến trình nền. Các lệnh gọi MCP trực tiếp dùng mô hình của ứng dụng. Với một tác vụ hoàn chỉnh, `run_task` yêu cầu nhà cung cấp đã cấu hình trong tiện ích lập kế hoạch và thực hiện. Trong lúc chờ phiên bản mới của chế độ tự động, Chrome và Safari chỉ chạy qua MCP. Cửa sổ bật lên, bảng bên và chế độ tự động dùng cho `run_task` hiện đang tắt. Biểu tượng trên thanh công cụ mở bảng điều khiển ([quyết định 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). Trên Safari, `upload_file` chưa dùng được và trả về `no_granted_folders`, vì vậy hãy nhờ người dùng đính kèm tệp, hoặc dùng `drop_file` cho nội dung văn bản ([hạn chế đã biết](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). Bảng này giữ lại lịch sử phiên, bộ nhớ và sơ đồ các trang web đã thử nghiệm giữa các lần chạy. [Hướng dẫn tiện ích](extension/README.md)
 
 </details>
 <details>

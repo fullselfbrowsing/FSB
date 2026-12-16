@@ -344,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-팝업과 사이드 패널은 같은 워커와 통신합니다. MCP를 직접 호출하면 클라이언트의 모델을 사용합니다. 작업 전체를 맡기면 `run_task`가 확장 프로그램에 설정된 공급자에게 계획과 실행을 요청합니다. 현재 Chrome은 Safari와 마찬가지로 MCP 전용으로 동작합니다. 새로 작성한 오토파일럿이 출시될 때까지 팝업, 사이드 패널, `run_task` 뒤의 기본 제공 오토파일럿은 꺼져 있으며, 도구 모음 아이콘을 누르면 제어판이 열립니다([결정 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). 제어판에서는 실행과 실행 사이에도 세션 기록, 메모리, 테스트한 사이트 그래프를 계속 사용할 수 있습니다. [확장 프로그램 가이드](extension/README.md)
+팝업과 사이드 패널은 같은 워커와 통신합니다. MCP를 직접 호출하면 클라이언트의 모델을 사용합니다. 작업 전체를 맡기면 `run_task`가 확장 프로그램에 설정된 공급자에게 계획과 실행을 요청합니다. 현재 Chrome은 Safari와 마찬가지로 MCP 전용으로 동작합니다. 새로 작성한 오토파일럿이 출시될 때까지 팝업, 사이드 패널, `run_task` 뒤의 기본 제공 오토파일럿은 꺼져 있으며, 도구 모음 아이콘을 누르면 제어판이 열립니다([결정 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). Safari에서는 `upload_file`을 아직 사용할 수 없으며 `no_granted_folders`를 반환합니다. 사용자에게 파일을 첨부해 달라고 요청하거나, 텍스트 내용에는 `drop_file`을 사용하세요([알려진 제한 사항](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). 제어판에서는 실행과 실행 사이에도 세션 기록, 메모리, 테스트한 사이트 그래프를 계속 사용할 수 있습니다. [확장 프로그램 가이드](extension/README.md)
 
 </details>
 <details>

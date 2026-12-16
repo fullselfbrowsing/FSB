@@ -239,11 +239,15 @@ The browser bridge listens on port 7225. The optional local HTTP service exposes
 
 Keep a task’s returned tab ID with its results. When another agent starts a task, it gets its own identity and can open its own tab. `close_tab` refuses the active tab unless the call passes `allow_active: true`. In a release with multi-browser routing, `list_browsers` shows the available browsers and profiles. Pass the returned browser name to `open_tab` to choose where the work takes place. The [compatibility guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) identifies which pair supports this.
 
+Chrome pairing does not reserve the bridge for Chrome: Safari can stay connected alongside it. Use `list_browsers` and pass the selected `browser` to `open_tab` or `list_tabs`. Safari uses the ordinary browser automation channel; Chrome's pairing does not authorize Safari to make privileged reverse-channel agent requests. Existing Chrome pairings do not need to be reset.
+
+
 - **Read and interact.** Inspect text, forms, and links, take a screenshot, or act on a specific element. Keep the task tab’s ID as you move between pages.
 - **Use an app’s capabilities.** Search for an operation by intent and inspect its readiness before invoking it in a signed-in tab.
 - **Watch a change.** Arm a trigger on a page element and read its status from the client. [Watcher conditions and timing](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md#trigger-watchers)
 - **Use saved information.** The FSB vault fills a login inside the extension. FSB asks you to choose or approve a card when a task needs one.
 - **Review a run.** Open the session record to inspect actions, timing, and available replay data.
+- **Upload a file.** `upload_file` sets a local file on a page’s file input. In Safari it is not available yet and returns `no_granted_folders`, so ask the user to attach the file, or use `drop_file` for text content. [Safari known limitation](https://github.com/fullselfbrowsing/FSB/blob/main/safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)
 
 [Tool families, parameters, browser profiles, resources, and prompts](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md)
 

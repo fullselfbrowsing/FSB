@@ -344,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-Pop-up dan panel samping berkomunikasi dengan worker yang sama. Panggilan MCP langsung memakai model klien Anda. Untuk satu tugas utuh, `run_task` meminta penyedia yang dikonfigurasi di ekstensi untuk merencanakan dan menjalankannya. Untuk saat ini Chrome hanya berjalan lewat MCP, seperti Safari: pop-up, panel samping, dan pilot otomatis bawaan di balik `run_task` dinonaktifkan sampai pilot otomatis versi baru dirilis, dan ikon toolbar membuka panel kontrol ([keputusan 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). Panel kontrol membuat riwayat sesi, memori, dan grafik situs yang diuji tetap tersedia di antara eksekusi. [Panduan ekstensi](extension/README.md)
+Pop-up dan panel samping berkomunikasi dengan worker yang sama. Panggilan MCP langsung memakai model klien Anda. Untuk satu tugas utuh, `run_task` meminta penyedia yang dikonfigurasi di ekstensi untuk merencanakan dan menjalankannya. Untuk saat ini Chrome hanya berjalan lewat MCP, seperti Safari: pop-up, panel samping, dan pilot otomatis bawaan di balik `run_task` dinonaktifkan sampai pilot otomatis versi baru dirilis, dan ikon toolbar membuka panel kontrol ([keputusan 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). Di Safari, `upload_file` belum tersedia dan mengembalikan `no_granted_folders`, jadi minta pengguna melampirkan file, atau gunakan `drop_file` untuk konten teks ([batasan yang diketahui](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). Panel kontrol membuat riwayat sesi, memori, dan grafik situs yang diuji tetap tersedia di antara eksekusi. [Panduan ekstensi](extension/README.md)
 
 </details>
 <details>

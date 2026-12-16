@@ -44,7 +44,7 @@ Onboarding uses the site palette, not the product palette ([0002](../decisions/0
   - Poppins draws the wordmark's `.fsb-f` and `.fsb-s`, in the top bar and in the done plane's `.ob3-end-mark`.
   - `--font-mono`, the platform stack, sets every monospace label ([0012](../decisions/0012-platform-mono-for-technical-text.md)): `.ob-top-tag`, `.ob-ver`, `.ob-eyebrow`, `.version-tag`, `.ob-mcp-step .n`, `.mono`, the rail's `.fsb-depth-go`, the key and URL inputs (`.ob-input`), and the install commands and flags (`.install-cmd`, `.install-fan-flag`).
   - Body text uses the system stack.
-- **Icons.** onboarding.html links a vendored Font Awesome from `extension/assets/onboarding/fontawesome`, the same release the other pages fetch from cdnjs ([iconography.md](../foundations/iconography.md), [0005](../decisions/0005-font-awesome-icons-no-emoji.md)).
+- **Icons.** onboarding.html links the vendored Font Awesome in `extension/assets/vendor/fontawesome`, the copy every extension page loads ([iconography.md](../foundations/iconography.md), [0005](../decisions/0005-font-awesome-icons-no-emoji.md)).
 - **Client and provider marks.** Client and agent marks are CSS masks: `.install-glyph` with one of thirteen `.ob-lg-*` classes. Provider logos are `<img>` files from `assets/onboarding/providers`; LM Studio uses Font Awesome's `fa-cube`.
 
 ## Anatomy

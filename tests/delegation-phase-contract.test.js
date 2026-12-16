@@ -168,6 +168,8 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node scripts/check-style-literals.mjs',
   'node tests/design-system-checks.test.js',
   'node tests/benchmark-assets-parity.test.js',
+  'node tests/execute-js-trusted-types.test.js',
+  'node tests/drag-drop-selector-resolution.test.js',
   'node tests/showcase-static-cache-policy.test.js',
   'node tests/showcase-capability-logos.test.js',
   'node tests/about-knowledge-categories-parity.test.js',

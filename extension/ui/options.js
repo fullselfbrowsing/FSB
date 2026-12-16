@@ -3105,7 +3105,11 @@ function updateSystemThemeListener(preference) {
   }
   if (preference === 'system' && typeof window !== 'undefined' && window.matchMedia) {
     _systemThemeMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    _systemThemeChangeHandler = () => applyTheme('system');
+    // The toolbar icon follows System too, so the new resolved theme is copied.
+    _systemThemeChangeHandler = () => {
+      applyTheme('system');
+      mirrorThemePreference('system');
+    };
     _systemThemeMediaQuery.addEventListener('change', _systemThemeChangeHandler);
   }
 }
@@ -3122,14 +3126,22 @@ function applyTheme(preference) {
 }
 
 // The toolbar icon is drawn by the service worker, which cannot read this page's
-// localStorage, so the preference is copied where it can (utils/action-icon.js
-// puts the icon on its white tile only for an explicit 'light'). An identical
-// write raises no change event, so repeating it on every load costs nothing.
+// localStorage or the OS theme, so the preference and the theme it resolves to
+// here are copied where it can. utils/action-icon.js follows the resolved theme,
+// which is how System follows the OS. The message then tells the worker to read
+// them, because a storage event alone did not move the icon on Safari. Repeating
+// this on every load costs little: the worker repaints nothing when the tile it
+// reads is already on screen.
 function mirrorThemePreference(preference) {
   try {
-    const result = chrome.storage.local.set({ fsbThemePreference: preference });
-    if (result && typeof result.catch === 'function') result.catch(() => {});
-  } catch (_e) { /* the icon stays on its black tile */ }
+    const result = chrome.storage.local.set({
+      fsbThemePreference: preference,
+      fsbThemeEffective: resolveEffectiveTheme(preference)
+    });
+    Promise.resolve(result)
+      .then(() => chrome.runtime.sendMessage({ action: 'fsbToolbarThemeChanged' }))
+      .catch(() => {});
+  } catch (_e) { /* the icon keeps its tile */ }
 }
 
 function setThemePreference(preference) {

@@ -970,11 +970,44 @@ function shorten(text, max = 30) {
  */
 async function endSessionOverlays(session, reason) {
   const tabId = session.tabId || session.originalTabId;
+  const previousTabId = session.previousTabId;
   await sendSessionStatus(tabId, { phase: 'ended', reason });
 
   if (session.previousTabId && session.previousTabId !== tabId) {
     await sendSessionStatus(session.previousTabId, { phase: 'ended', reason: 'tab_switch' });
     session.previousTabId = null;
+  }
+
+  // The loop records a non-final visual tick on every tool dispatch, and the
+  // sends above only reach the page. Left in storage, that tick is replayed as
+  // a running overlay when the tab next finishes loading, for up to its 60s
+  // deadline. The 'ended' status just went out, so the clear sends nothing.
+  await clearSessionVisualTicks(session, [tabId, previousTabId], reason);
+}
+
+async function clearSessionVisualTicks(session, tabIds, reason) {
+  const agentId = session && typeof session.agentId === 'string' ? session.agentId : null;
+  if (!agentId
+      || typeof MCPVisualSessionLifecycleUtils === 'undefined'
+      || typeof MCPVisualSessionLifecycleUtils.clearVisualSession !== 'function') {
+    return;
+  }
+  const seen = new Set();
+  for (const id of tabIds) {
+    if (!Number.isFinite(id) || id <= 0 || seen.has(id)) continue;
+    seen.add(id);
+    try {
+      await MCPVisualSessionLifecycleUtils.clearVisualSession(id, {
+        reason: 'session_' + (reason || 'ended'),
+        skipBroadcast: true,
+        agentId
+      });
+    } catch (error) {
+      automationLogger.debug('Clearing the visual tick on session end failed', {
+        tabId: id,
+        error: error?.message || String(error),
+      });
+    }
   }
 }
 
@@ -1008,9 +1041,18 @@ async function sendSessionStatus(tabId, statusData, isCurrent = () => true) {
     overlayState,
     ...(statusData?.sessionId ? { sessionId: statusData.sessionId } : {})
   };
+  // Only an answer from the overlay handler counts as delivered. Chrome rejects
+  // a send to a tab with no content script, but Safari does not fail fast, so
+  // an empty answer has to take the re-injection path as well.
+  const deliver = async (timeoutMessage) => {
+    const response = await Promise.race([chrome.tabs.sendMessage(tabId, payload, { frameId: 0 }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error(timeoutMessage)), 750))]);
+    if (!response || typeof response !== 'object') throw new Error('Status not acknowledged');
+  };
   try {
-    await Promise.race([chrome.tabs.sendMessage(tabId, payload, { frameId: 0 }),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('Status probe timed out')), 750))]);
+    // A freshly committed document holds no content script yet: skip the probe.
+    if (contentScriptAbsentTabs.has(tabId)) throw new Error('No content script in this document yet');
+    await deliver('Status probe timed out');
   } catch (firstErr) {
     // First attempt failed -- try re-injecting the content script and retry once
     if (!isCurrent()) return;
@@ -1018,8 +1060,7 @@ async function sendSessionStatus(tabId, statusData, isCurrent = () => true) {
       await Promise.race([ensureContentScriptInjected(tabId, 1),
         new Promise((_, reject) => setTimeout(() => reject(new Error('Status reinjection timed out')), 1000))]);
       if (!isCurrent()) return;
-      await Promise.race([chrome.tabs.sendMessage(tabId, payload, { frameId: 0 }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('Status retry timed out')), 750))]);
+      await deliver('Status retry timed out');
     } catch (retryErr) {
       automationLogger.debug('sendSessionStatus delivery failed', {
         tabId, phase: statusData.phase, error: retryErr.message
@@ -1240,6 +1281,27 @@ async function replayMcpVisualSessionForTab(tabId, options = {}) {
     sessionToken,
     version: replayPlan.session?.version || session.version,
   };
+}
+
+function hasExplicitMcpVisualSession(tabId) {
+  try {
+    return !!getMcpVisualSessionManager().getTokenForTab(tabId);
+  } catch (_error) {
+    return false;
+  }
+}
+
+// Implicit (visual_reason/client) sessions broadcast once, at tick time. A tick
+// recorded by open_tab or navigate lands before the destination page has a
+// content script, so without a replay the overlay stays dark until the next
+// action. An explicit start_visual_session session on the same tab wins.
+function replayMcpVisualLifecycleForTab(tabId) {
+  if (hasExplicitMcpVisualSession(tabId)) return Promise.resolve(null);
+  if (typeof MCPVisualSessionLifecycleUtils === 'undefined'
+      || typeof MCPVisualSessionLifecycleUtils.replayVisualSessionLifecycleForTab !== 'function') {
+    return Promise.resolve(null);
+  }
+  return MCPVisualSessionLifecycleUtils.replayVisualSessionLifecycleForTab(tabId);
 }
 
 async function restorePersistedMcpVisualSessions() {
@@ -5029,6 +5091,13 @@ let contentScriptHealth = new Map();
 // Track active content script ports per tab for persistent connections
 const contentScriptPorts = new Map();
 
+// Tabs whose main frame committed a new document that no content script has
+// reported in from yet. Content scripts only arrive through executeScript, so
+// such a document cannot answer a message: probing it only burns timeouts, and
+// Safari does not fail a send to a tab with no receiver quickly. A worker
+// restart empties the set, which simply falls back to probing.
+const contentScriptAbsentTabs = new Set();
+
 // Listen for persistent port connections from content scripts
 chrome.runtime.onConnect.addListener((port) => {
   armMcpBridge('runtime.onConnect');
@@ -5103,6 +5172,7 @@ chrome.runtime.onConnect.addListener((port) => {
       connectedAt: Date.now(),
       lastHeartbeat: Date.now()
     });
+    contentScriptAbsentTabs.delete(tabId);
     enforceMapLimit(contentScriptPorts, MAX_CONTENT_SCRIPT_ENTRIES);
     debugLog('[FSB Background] Port stored for tab:', tabId);
 
@@ -5121,12 +5191,14 @@ chrome.runtime.onConnect.addListener((port) => {
           method: 'port'
         });
         automationLogger.logComm(null, 'receive', 'port_ready', true, { tabId, url: msg.url });
-        replayMcpVisualSessionForTab(tabId, { now: Date.now(), source: 'port_ready' }).catch((error) => {
-          automationLogger.debug('MCP visual-session replay on port ready failed', {
-            tabId,
-            error: error?.message || String(error),
+        replayMcpVisualSessionForTab(tabId, { now: Date.now(), source: 'port_ready' })
+          .then((replayed) => replayed || replayMcpVisualLifecycleForTab(tabId))
+          .catch((error) => {
+            automationLogger.debug('MCP visual-session replay on port ready failed', {
+              tabId,
+              error: error?.message || String(error),
+            });
           });
-        });
       } else if (msg.type === 'heartbeat-ack') {
         const portInfo = contentScriptPorts.get(tabId);
         if (portInfo) portInfo.lastHeartbeat = Date.now();
@@ -5170,6 +5242,9 @@ chrome.webNavigation.onCommitted.addListener((details) => {
     contentScriptPorts.delete(tabId);
   }
 
+  // The new document starts without a content script.
+  contentScriptAbsentTabs.add(tabId);
+
   // Phase 243 plan 02 (BG-04 / D-03): emit a LOG-04
   // 'agent-tab-user-navigation' diagnostic when the user (typed,
   // auto_bookmark, reload, link) navigates an agent-owned tab. The
@@ -5207,6 +5282,15 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
     .catch((err) => {
       console.warn('[FSB TRG] live-observe tabs.onUpdated re-arm failed (non-blocking):', err && err.message);
     });
+  // A page an agent opened or navigated: its tick was broadcast before this
+  // document existed. sendSessionStatus injects the content script if needed.
+  replayMcpVisualLifecycleForTab(tabId)
+    .catch((err) => {
+      automationLogger.debug('MCP visual lifecycle replay on tab complete failed', {
+        tabId,
+        error: err?.message || String(err),
+      });
+    });
 });
 
 // PERF: Clean up all state when a tab is closed to prevent memory leaks
@@ -5214,6 +5298,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   contentScriptPorts.delete(tabId);
   contentScriptReadyStatus.delete(tabId);
   contentScriptHealth.delete(tabId);
+  contentScriptAbsentTabs.delete(tabId);
   // A closed tab cannot still be acting or watching; drop its icon claims so
   // they cannot outrank a live one.
   try { if (globalThis.fsbActionIcon) globalThis.fsbActionIcon.dropTab(tabId); } catch (_e) { /* icon is presentation-only */ }
@@ -5453,6 +5538,7 @@ function isRestrictedURL(url) {
     'chrome://',
     'chrome-extension://',
     'moz-extension://',
+    'safari-web-extension://',
     'edge://',
     'about:',
     'file://'
@@ -5487,6 +5573,7 @@ function isRestrictedURL(url) {
 function getPageTypeDescription(url) {
   if (url.startsWith('chrome://')) return 'Chrome internal page';
   if (url.startsWith('chrome-extension://')) return 'Chrome extension page';
+  if (url.startsWith('safari-web-extension://')) return 'Safari extension page';
   if (url.startsWith('edge://')) return 'Edge internal page';
   if (url.startsWith('about:')) return 'Browser internal page';
   if (url.startsWith('file://')) return 'Local file';
@@ -5795,9 +5882,15 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
         return true;
       }
 
+      // A document that committed since the last ready signal cannot hold a
+      // content script yet, so there is nothing to probe: the checks below
+      // would only spend their timeouts before the injection. First attempt
+      // only, so a failed injection still gets the full path on a retry.
+      const knownAbsent = attempt === 1 && contentScriptAbsentTabs.has(tabId);
+
       // Then check if we already received a ready signal
       const readyStatus = contentScriptReadyStatus.get(tabId);
-      if (readyStatus && readyStatus.ready) {
+      if (!knownAbsent && readyStatus && readyStatus.ready) {
         automationLogger.logComm(null, 'health', 'ready_signal', true, { tabId, source: 'cached' });
         // Still do a health check to be sure
         const isHealthy = await checkContentScriptHealth(tabId);
@@ -5812,7 +5905,7 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
       }
 
       // Check if content script is already healthy (might be from previous injection)
-      const isHealthy = await checkContentScriptHealth(tabId);
+      const isHealthy = !knownAbsent && await checkContentScriptHealth(tabId);
       if (isHealthy) {
         automationLogger.logComm(null, 'health', 'healthCheck', true, { tabId, source: 'existing' });
         contentScriptReadyStatus.set(tabId, { ready: true, timestamp: Date.now() });
@@ -5821,7 +5914,7 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
 
       // Check if script might already be injected but not responsive
       // Prevent double injection by checking port existence
-      const existingPorts = chrome.runtime.getContexts?.({
+      const existingPorts = knownAbsent ? null : chrome.runtime.getContexts?.({
         contextTypes: ['TAB'],
         tabIds: [tabId]
       });
@@ -5836,7 +5929,7 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
       }
 
       // Check if content script was recently healthy - likely just needs time to reconnect
-      const recentHealth = contentScriptHealth.get(tabId);
+      const recentHealth = knownAbsent ? null : contentScriptHealth.get(tabId);
       if (recentHealth && Date.now() - recentHealth.lastCheck < 30000 && recentHealth.healthy) {
         automationLogger.debug('Content script was recently healthy, skipping re-injection', { tabId });
         // Just wait a bit more for reconnection instead of re-injecting
@@ -5874,6 +5967,8 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
         world: 'ISOLATED',  // Explicitly specify isolated world
         injectImmediately: true  // Don't wait for document_idle
       });
+      // The document now holds a content script.
+      contentScriptAbsentTabs.delete(tabId);
 
       // Wait for ready signal or timeout
       automationLogger.logComm(null, 'receive', 'ready_signal', true, { tabId, status: 'waiting' });
@@ -8097,8 +8192,11 @@ const FSB_MCP_REPLAY_SENDER = Object.freeze({ id: 'fsb-mcp-replay' });
 
 function fsbReplayIsTrustedUiSender(sender) {
   if (typeof FSB_MCP_REPLAY_SENDER !== 'undefined' && sender === FSB_MCP_REPLAY_SENDER) return true;
-  const extensionPrefix = `chrome-extension://${chrome.runtime.id}/`;
-  return !!(sender && sender.id === chrome.runtime.id &&
+  // The origin of this extension, as the browser spells it: chrome-extension://<id>/
+  // on Chromium. On Safari it is safari-web-extension://<uuid>/ and runtime.id is
+  // not part of it, so a prefix built from the id never matched a page there.
+  const extensionPrefix = chrome.runtime.getURL('');
+  return !!(sender && sender.id === chrome.runtime.id && extensionPrefix &&
     typeof sender.url === 'string' && sender.url.startsWith(extensionPrefix));
 }
 
@@ -11812,6 +11910,19 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
   automationLogger.logComm(null, 'receive', request.action || request.type || 'unknown', true, { tabId: sender.tab?.id });
 
   switch (request.action) {
+    // An FSB page copied its theme to chrome.storage.local. The toolbar icon
+    // reads it from there: a storage event alone did not move it on Safari,
+    // and this message also wakes a sleeping worker.
+    case 'fsbToolbarThemeChanged': {
+      try {
+        if (globalThis.fsbActionIcon && typeof globalThis.fsbActionIcon.syncPreferences === 'function') {
+          globalThis.fsbActionIcon.syncPreferences();
+        }
+      } catch (_e) { /* the icon is presentation-only */ }
+      sendResponse({ ok: true });
+      return;
+    }
+
     case 'fsbAuditLogClearAndExport': {
       // Race-safe clear-and-export delegated from a page realm (control
       // panel / sidepanel). Running the read/set here serializes it against
@@ -12305,14 +12416,17 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
             url: request.url || sender.url,
             frameId: frameId
           });
+          contentScriptAbsentTabs.delete(tabId);
           debugLog('[FSB Background] Tab marked as ready:', tabId);
           automationLogger.logInit('content_script', 'ready', { tabId, frameId, readyState: request.readyState, retry: request.retry || false });
-          replayMcpVisualSessionForTab(tabId, { now: Date.now(), source: 'contentScriptReady' }).catch((error) => {
-            automationLogger.debug('MCP visual-session replay on contentScriptReady failed', {
-              tabId,
-              error: error?.message || String(error),
+          replayMcpVisualSessionForTab(tabId, { now: Date.now(), source: 'contentScriptReady' })
+            .then((replayed) => replayed || replayMcpVisualLifecycleForTab(tabId))
+            .catch((error) => {
+              automationLogger.debug('MCP visual-session replay on contentScriptReady failed', {
+                tabId,
+                error: error?.message || String(error),
+              });
             });
-          });
         } else {
           debugLog('[FSB Background] Iframe ready ignored, frame:', frameId);
           automationLogger.debug('Iframe content script ready (ignored)', { tabId, frameId });
@@ -14071,7 +14185,7 @@ const FSB_LOGIN_MAX_TYPED_LENGTH = 2048;
 const fsbLoginPromptWaiters = new Map();
 
 // Whether a message or port comes from FSB's side panel: this extension,
-// no tab, at ui/sidepanel.html (vault/vault-service.js pageOfSender). The
+// at ui/sidepanel.html in the Chrome side panel. The
 // same rule is written out here for a vault that did not load, so a typed
 // sign-in can still be answered then.
 function fsbIsSidePanelSender(sender) {
@@ -14079,11 +14193,13 @@ function fsbIsSidePanelSender(sender) {
   if (service && typeof service.pageOfSender === 'function') {
     return service.pageOfSender(sender, chrome.runtime.id) === 'side_panel';
   }
-  if (!sender || sender.id !== chrome.runtime.id || sender.tab) return false;
-  if (typeof sender.origin === 'string' && sender.origin !== 'chrome-extension://' + chrome.runtime.id) return false;
+  if (!sender || sender.id !== chrome.runtime.id) return false;
   try {
+    const base = chrome.runtime.getURL ? chrome.runtime.getURL('') : 'chrome-extension://' + chrome.runtime.id + '/';
     const url = new URL(String(sender.url || ''));
-    return url.protocol === 'chrome-extension:' && url.hostname === chrome.runtime.id && url.pathname === '/ui/sidepanel.html';
+    if (url.protocol + '//' + url.host + '/' !== base || url.pathname !== '/ui/sidepanel.html') return false;
+    if (typeof sender.origin === 'string' && sender.origin + '/' !== base) return false;
+    return url.protocol === 'chrome-extension:' && !sender.tab;
   } catch (_error) {
     return false;
   }
@@ -18879,6 +18995,10 @@ function crashStalledRenderer(tabId) {
 }
 
 async function requireForegroundNativeInput(tabId) {
+  // A platform without native input (Safari: no chrome.debugger) never sends
+  // any. The caller's CDP attach fails and it falls back to DOM events, which
+  // need no focus, so refusing here would only block that fallback.
+  if (globalThis.FsbPlatform?.caps?.trustedInput === false) return;
   // Under the visibility lease Chrome delivers native input to the tab where
   // it is, and the user's own tab keeps the real focus.
   if (globalThis.FsbVisibilityLease && await globalThis.FsbVisibilityLease.touch(tabId)) return;
@@ -19537,6 +19657,79 @@ async function executeUploadFileUnlocked(tabId, selector, filePath, options = {}
     fileName = denylist.basenameOf(filePath);
     automationLogger.logActionExecution(null, 'cdpUploadFile', 'start', { tabId, selector, file: fileName });
 
+    // Safari has no CDP, so DOM.setFileInputFiles does not exist. The container
+    // app reads the bytes -- but ONLY inside a folder the user granted, because
+    // App Sandbox forbids reading arbitrary absolute paths -- and a content
+    // script sets them on the input via DataTransfer.
+    //
+    // This sits AFTER the denylist + audit gate above on purpose: a denied path
+    // must never reach the native host. The bookmark containment check in the
+    // app is a SECOND, independent constraint, not a replacement for the gate.
+    //
+    // globalThis.FsbPlatform is undefined on Chrome and in the chokepoint test
+    // harness, so Chrome always continues to the CDP path below.
+    if (globalThis.FsbPlatform && globalThis.FsbPlatform.caps && globalThis.FsbPlatform.caps.cdp === false) {
+      const reader = globalThis.FsbNativeFileReader;
+      if (!reader || typeof reader.readFile !== 'function') {
+        automationLogger.logActionExecution(null, 'cdpUploadFile', 'complete', { success: false, tabId, blocked: true, reason: 'native-reader-unavailable' });
+        await audit('blocked', 'native-reader-unavailable', null);
+        return { success: false, error: 'upload_file blocked: the native file reader is unavailable', reason: 'native-reader-unavailable' };
+      }
+
+      // The gate above only saw filePath. A symlink in a granted folder can
+      // name a secret under an innocent path, so the reader re-runs the same
+      // rules on the path the host actually opened.
+      const read = await reader.readFile(filePath, {
+        screenResolvedPath: (resolvedPath) => denylist.classify(resolvedPath, {
+          allowManagedScreenshot: options.allowManagedScreenshot === true
+        })
+      });
+      if (!read || read.ok !== true) {
+        const readReason = (read && read.reason) ? read.reason : 'native-read-failed';
+        automationLogger.logActionExecution(null, 'cdpUploadFile', 'complete', { success: false, tabId, blocked: true, reason: readReason });
+        await audit('blocked', readReason, null);
+        return {
+          success: false,
+          error: 'upload_file blocked: ' + ((read && read.message) ? read.message : 'the file could not be read'),
+          reason: readReason
+        };
+      }
+
+      // Inject + send once, deliberately NOT sendMessageWithRetry: a retry after
+      // a lost reply would set the file again and fire a second change event,
+      // which on auto-upload inputs is a double upload. frameId 0 because that
+      // is the only frame the content scripts are injected into.
+      if (typeof ensureContentScriptInjected === 'function') {
+        await ensureContentScriptInjected(tabId);
+      }
+      const applied = await chrome.tabs.sendMessage(tabId, {
+        action: 'executeAction',
+        tool: 'domSetFileInput',
+        params: { selector, name: read.name, mime: read.mime, dataB64: read.dataB64 }
+      }, { frameId: 0 });
+      if (!applied || applied.success === false) {
+        const appliedMsg = (applied && applied.error) ? applied.error : 'the page did not accept the file';
+        automationLogger.logActionExecution(null, 'cdpUploadFile', 'complete', { success: false, tabId, error: redactPathForUploadLog(appliedMsg) });
+        await audit('error', 'allow', null);
+        return { success: false, error: 'upload_file failed: ' + redactPathForUploadLog(appliedMsg) };
+      }
+
+      automationLogger.logActionExecution(null, 'cdpUploadFile', 'complete', { success: true, tabId, selector, file: fileName });
+      await audit('success', 'allow', null);
+      // trusted:false is not cosmetic -- a site gating on event.isTrusted will
+      // reject this even though input.files is genuinely populated.
+      return {
+        success: true,
+        method: 'dom_set_file_input',
+        selector,
+        file: fileName,
+        size: read.size,
+        trusted: false,
+        degraded: true,
+        hadEffect: true
+      };
+    }
+
     await attachFsbDebugger(tabId, 'upload_file');
     debuggerAttached = true;
 
@@ -19655,16 +19848,28 @@ async function executeCDPToolDirectUnlocked(request, tabId) {
   if (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.get === 'function') {
     const targetTab = await chrome.tabs.get(tabId).catch(() => null);
     const shown = targetTab ? [targetTab.url, targetTab.pendingUrl] : [];
-    const extensionPage = shown.find((url) => typeof url === 'string' && /^chrome-extension:\/\//i.test(url));
+    const extensionPage = shown.find((url) => typeof url === 'string' && /^(?:chrome-extension|moz-extension|safari-web-extension):\/\//i.test(url));
     if (extensionPage) {
       return {
         success: false,
         errorCode: 'restricted_active_tab',
         error: 'Extension pages cannot be automated. Change FSB settings with the settings tool.',
         currentUrl: extensionPage,
-        pageType: 'Chrome extension page'
+        pageType: extensionPage.startsWith('safari-web-extension:') ? 'Safari extension page' : 'Chrome extension page'
       };
     }
+  }
+
+  // MCP calls this handler directly, bypassing ai/tool-executor.js. Keep the
+  // Safari route here too, inside the lease and after the extension-page guard.
+  const platform = globalThis.FsbPlatform;
+  const domVerb = platform?.caps?.trustedInput === false
+    ? platform.CDP_DOM_FALLBACKS?.[verb]
+    : null;
+  if (domVerb) {
+    return sendMessageWithRetry(tabId, {
+      action: 'executeAction', tool: domVerb, params: params || {}
+    });
   }
 
   // Attach only after the caller owns the per-tab lease. Internal warm
@@ -20783,6 +20988,9 @@ async function ensureLatticeOffscreen() {
 globalThis.ensureLatticeOffscreen = ensureLatticeOffscreen;
 
 async function prepareRecordingPoster(recordingId) {
+  // Safari has no offscreen document, so its pages draw their own posters
+  // (ui/recording-preview.js) and this answers false.
+  if (!chrome.offscreen) return false;
   await ensureLatticeOffscreen();
   return chrome.runtime.sendMessage({ target: 'recording-poster-offscreen', recordingId });
 }

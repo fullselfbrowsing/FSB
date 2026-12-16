@@ -344,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-ポップアップとサイドパネルは同じワーカーとやり取りします。MCP の直接呼び出しには、クライアントのモデルが使われます。タスク全体を任せる場合、`run_task` は拡張機能で設定したプロバイダーにタスクの計画と実行を依頼します。現在、Chrome は Safari と同じく MCP 専用で動作します。書き直したオートパイロットが公開されるまで、ポップアップ、サイドパネル、`run_task` の背後にある組み込みオートパイロットは無効になっており、ツールバーのアイコンはコントロールパネルを開きます（[決定 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)）。コントロールパネルでは、セッション履歴、メモリ、検証済みサイトのグラフを実行の合間にも利用できます。[拡張機能ガイド](extension/README.md)
+ポップアップとサイドパネルは同じワーカーとやり取りします。MCP の直接呼び出しには、クライアントのモデルが使われます。タスク全体を任せる場合、`run_task` は拡張機能で設定したプロバイダーにタスクの計画と実行を依頼します。現在、Chrome は Safari と同じく MCP 専用で動作します。書き直したオートパイロットが公開されるまで、ポップアップ、サイドパネル、`run_task` の背後にある組み込みオートパイロットは無効になっており、ツールバーのアイコンはコントロールパネルを開きます（[決定 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)）。Safari では `upload_file` はまだ使えず、`no_granted_folders` を返します。ユーザーにファイルを添付してもらうか、テキストの内容には `drop_file` を使ってください（[既知の制限](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)）。コントロールパネルでは、セッション履歴、メモリ、検証済みサイトのグラフを実行の合間にも利用できます。[拡張機能ガイド](extension/README.md)
 
 </details>
 <details>

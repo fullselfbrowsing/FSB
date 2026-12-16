@@ -335,7 +335,9 @@ test('MCP lists the built-in AI settings as read-only and refuses a write to the
 });
 
 test('replay_session starts without an approval card, with the scopes the card would grant', async () => {
-  const ctx = context({ runtime: { id: 'ext' } });
+  // fsbReplayIsTrustedUiSender reads the extension's origin from getURL(''),
+  // which is how Safari's safari-web-extension://<uuid>/ pages match too.
+  const ctx = context({ runtime: { id: 'ext', getURL: (rel) => 'chrome-extension://ext/' + rel } });
   const started = [];
   Object.assign(ctx, {
     prepareSessionReplay: async sessionId => ({ sessionId, replay: { manifestHash: 'hash-1' }, steps: [] }),

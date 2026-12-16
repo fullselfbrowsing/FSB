@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-i18n="copy_7ec33c22aa">FSB - Control Panel</title>
-  <link rel="stylesheet" href="../assets/onboarding/fontawesome/css/all.min.css">
+  <link rel="stylesheet" href="../assets/vendor/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="../shared/fsb-ui-core.css">
   <link rel="stylesheet" href="options.css">
   <!-- Load platform capabilities before the UI initializes. -->
@@ -142,7 +142,7 @@
             <p data-i18n="panel_5e4bc34faf">Configure your AI model provider and API settings</p>
           </div>
 
-          <div class="form-card">
+          <div class="form-card" data-builtin-ai>
             <div class="form-section">
               <h3 data-i18n="panel_9b3cf4a154">AI Model Configuration</h3>
 
@@ -2290,6 +2290,7 @@
   <script src="../utils/mcp-session-export-port.js"></script>
   <script src="../utils/page-recording-store.js"></script>
   <script src="recording-player-lib.js"></script>
+  <script src="../utils/recording-poster-render.js"></script>
   <script src="recording-preview.js"></script>
   <script src="options.js"></script>
   <script src="ui-locale-page.js"></script>

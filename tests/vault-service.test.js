@@ -406,6 +406,17 @@ async function checkPagePort() {
   check(serviceApi.pageOfSender(sample.sidePanel, '') === null && serviceApi.pageOfSender(sample.sidePanel, undefined) === null,
     'with no extension id nothing is trusted');
 
+  const safariOrigin = 'safari-web-extension://installation-uuid';
+  const safariRuntime = { getURL: (path) => safariOrigin + '/' + path };
+  const safariPage = { ...sample.vaultPage, origin: safariOrigin, url: safariRuntime.getURL('ui/control_panel.html') };
+  check(serviceApi.pageOfSender(safariPage, EXT, safariRuntime) === 'vault_page', 'Safari uses the installed extension URL');
+  check(serviceApi.pageOfSender({ ...safariPage, frameId: 2 }, EXT, safariRuntime) === null, 'a framed Safari vault page is refused');
+
+  const safariPanel = { ...safariPage, url: safariRuntime.getURL('ui/sidepanel.html'), tab: { id: 7 }, frameId: 0 };
+  check(serviceApi.pageOfSender(safariPanel, EXT, safariRuntime) === null, 'the retired Safari panel cannot answer vault prompts');
+  check(serviceApi.pageOfSender({ ...safariPanel, tab: { id: 8 } }, EXT, safariRuntime) === null, 'an ordinary Safari tab cannot answer as the panel');
+  check(serviceApi.pageOfSender({ ...safariPanel, frameId: 1 }, EXT, safariRuntime) === null, 'an embedded Safari panel cannot answer vault prompts');
+
   const harness = makeHarness();
   const vault = harness.service;
   check(serviceApi.PORT_NAME === 'fsb-vault', "the port is named 'fsb-vault'");

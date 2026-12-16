@@ -1574,6 +1574,7 @@ const COMPUTED_KEY_WRITERS = {
 // Keys the control panel's scripts write that are deliberately not settings.
 const WRITER_EXCLUSIONS = {
   fsbThemePreference: 'a mirror of each page’s localStorage theme for the toolbar icon; every page copies its own value back on load',
+  fsbThemeEffective: 'what a page resolved its theme to, so the toolbar icon can follow System; copied with fsbThemePreference',
   fsbConsentPolicies: 'capability consent: an agent must never grant itself consent',
   fsbEnterpriseMode: 'only the employee or Chrome managed policy can change Enterprise mode',
   fsbAuditLog: 'the capability audit trail',
@@ -1703,7 +1704,8 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   const scan = scanStorageWriters(panelScriptEntries(CONTROL_PANEL_HTML));
   const report = coverageReport(scan);
   const writerFiles = new Set(scan.sites.map((site) => site.where.split(':')[0]));
-  // The panel and live pill share an immediate writer in utils/pill-position.js.
+  // The Safari toolbar no longer stores panel or window state. The panel and
+  // live pill share an immediate writer in utils/pill-position.js.
   // The background rendering and Enterprise mode switches each save as they change.
   check(scan.sites.length === 35 && writerFiles.size === 13,
     `the panel's scripts hold 35 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
@@ -1776,7 +1778,7 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   const unclosed = `${OPTIONS_SOURCE.slice(0, closeAt)}\n  }; // moved${OPTIONS_SOURCE.slice(closeAt + '\n  };'.length)}`;
   check(extractSaveSettingsKeys(unclosed) === null, 'the extractor returns null when the object has no exact closing line');
 
-  for (const key of ['speedMode', 'serverSyncEnabled', 'fsbThemePreference', 'fsbConsentPolicies', 'fsbDiscoveryCache']) {
+  for (const key of ['speedMode', 'serverSyncEnabled', 'fsbThemePreference', 'fsbThemeEffective', 'fsbConsentPolicies', 'fsbDiscoveryCache']) {
     check(schema.get(key) === null, `${key} is not a schema key`);
   }
 });
