@@ -271,6 +271,26 @@ object ResultWords {
             "The owner did not unlock the vault with their fingerprint, face or screen lock, so nothing was filled.",
             "Tell the user. They can try again when they are ready to unlock it.",
         ),
+        "vault_logins_disabled" to Words(
+            "The phone's owner turned off the agent's use of saved logins in the FSB app on the phone, so nothing was listed or filled.",
+            "Tell the user. Only the owner can turn it back on, in the FSB app on the phone. Never ask for a password in chat.",
+        ),
+        "vault_cards_disabled" to Words(
+            "The phone's owner turned off the agent's use of saved cards in the FSB app on the phone, so nothing was listed or filled.",
+            "Tell the user. Only the owner can turn it back on, in the FSB app on the phone. Never ask for a card number in chat.",
+        ),
+        "vault_unreadable" to Words(
+            "The phone's vault file could not be opened, or the phone has no key for it, so nothing was filled.",
+            "Ask the owner to check the vault in the FSB app on the phone. Do not retry the fill.",
+        ),
+        "vault_key_invalidated" to Words(
+            "A new fingerprint enrollment locked the phone's vault file: the phone can no longer unlock its key, so nothing was filled.",
+            "Tell the user. The owner can restore the vault from a .kdbx export in the FSB app on the phone. Do not retry the fill.",
+        ),
+        "vault_field_empty" to Words(
+            "The saved login or card has no value for a field the agent asked to fill, so nothing was filled. The empty fields are listed in unfilled.",
+            "Fill only the fields the entry has, or ask the owner to enter the rest on the phone. Never ask for a saved value in chat.",
+        ),
         "manual_entry_required" to Words(
             "The phone stopped the fill because the screen changed or the field could not be filled safely.",
             "If the ref may be wrong, call get_page_snapshot and retry once with the field's current ref. Otherwise ask the owner to enter the value on the phone themselves. Never ask for it in chat.",

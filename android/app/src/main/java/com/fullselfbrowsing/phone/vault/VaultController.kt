@@ -6,6 +6,7 @@ import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.bridge.HandleResult
@@ -28,7 +29,6 @@ internal class VaultController(
     private val locked: () -> Boolean,
     private val showGate: () -> Unit,
 ) {
-    private val vault = PhoneVault(service)
     private val main = Handler(Looper.getMainLooper())
     private val gate get() = service.supervisor.gate
     @Volatile private var pending: Fill? = null
@@ -46,12 +46,16 @@ internal class VaultController(
         }
         val target = foreground()
         if (blocked(target)) return failure("vault_unavailable")
-        val choices = vault.entries(target.app, kind)
+        val switches = VaultStore.switches(service)
+        if (kind == VaultKind.Login && !switches.agentLogins) return failure("vault_logins_disabled")
+        if (kind == VaultKind.Card && !switches.agentCards) return failure("vault_cards_disabled")
+        // Listing reads the index, with no prompt. A fill is checked again against the opened file.
+        val choices = VaultStore.index(service).agentEntries(target.app, kind, VaultStore.denied(service))
         if (type.startsWith("mcp:list-")) {
             val key = if (kind == VaultKind.Login) "credentials" else "paymentMethods"
             // Nothing saved is an answer, not a failure: the list is empty, as the extension returns it.
             if (choices.isEmpty()) return HandleResult(true, null, mapOf(key to emptyList<Any>(), "status" to EMPTY_STATUS))
-            return HandleResult(true, null, mapOf(key to choices.map(VaultEntry::metadata)))
+            return HandleResult(true, null, mapOf(key to choices.map { it.metadata(target.app) }))
         }
         if (choices.isEmpty()) return failure("vault_empty")
         val frame = runCatching { JSONObject(raw) }.getOrNull() ?: return failure("invalid_arguments")
@@ -89,7 +93,8 @@ internal class VaultController(
         main.postDelayed({ finish(fill, "vault_timed_out") }, (fill.deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0))
         if (fill.entry.kind == VaultKind.Card) {
             fill.waitingForApproval = true
-            gate.open("use_payment_method", fill.target.app, fill.input.ref, fill.entry.masked)
+            // The card's title carries its brand and last four, after FSB's card-number guard.
+            gate.open("use_payment_method", fill.target.app, fill.input.ref, fill.entry.title)
             try {
                 showGate()
             } catch (_: RuntimeException) {
@@ -131,8 +136,13 @@ internal class VaultController(
         fill.startedBiometrics = true
         val title = if (fill.entry.kind == VaultKind.Login) "Fill saved login" else "Fill saved card"
         try {
-            val cipher = vault.decryptOperation(fill.entry)
-            authenticateVault(activity, title, "${fill.entry.app}  ${fill.entry.masked}", cipher, fill.cancel) { authenticated ->
+            // A fill never makes a key: with none stored there is nothing to open. The file is never touched here.
+            val step = VaultStore.operationCipher(service, write = false)
+            if (step !is KeyStep.Ready) {
+                close()
+                return finish(fill, "vault_unreadable")
+            }
+            authenticateVault(activity, title, "${fill.target.app}  ${fill.entry.title}", step.cipher, fill.cancel) { authenticated ->
                 if (pending !== fill) {
                     close()
                     return@authenticateVault
@@ -142,12 +152,42 @@ internal class VaultController(
                 if (authenticated == null) {
                     finish(fill, "vault_not_unlocked")
                 } else {
-                    awaitForeground(fill, authenticated, SystemClock.elapsedRealtime() + FOREGROUND_TIMEOUT_MS)
+                    open(fill, step, authenticated)
                 }
             }
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            close()
+            finish(fill, "vault_key_invalidated")
         } catch (_: Exception) {
             close()
             finish(fill, "vault_not_unlocked")
+        }
+    }
+
+    /**
+     * Opens the vault file on the vault thread with the key the prompt released, and checks the fill against it:
+     * the file decides, not the index. Only the values this fill types come back; the key and the database stay
+     * on that thread and are dropped there.
+     */
+    private fun open(fill: Fill, step: KeyStep.Ready, authenticated: Cipher) {
+        val id = fill.entry.id
+        val kind = fill.entry.kind
+        val app = fill.target.app
+        val wantUsername = fill.input.usernameRef != null
+        VaultStore.run(service, step, authenticated, op = { db ->
+            OpResult(fillCheck(VaultFile.views(db), id, kind, app, VaultStore.denied(service), VaultStore.switches(service), wantUsername))
+        }) { outcome ->
+            val check = when (outcome) {
+                is Outcome.Done -> outcome.value
+                is Outcome.Failed -> return@run finish(fill, "vault_unreadable")
+            }
+            when (check) {
+                FillCheck.Missing -> finish(fill, "vault_entry_unavailable")
+                FillCheck.LoginsOff -> finish(fill, "vault_logins_disabled")
+                FillCheck.CardsOff -> finish(fill, "vault_cards_disabled")
+                is FillCheck.Empty -> finish(fill, "vault_field_empty", check.unfilled)
+                is FillCheck.Ready -> awaitForeground(fill, check.values, SystemClock.elapsedRealtime() + FOREGROUND_TIMEOUT_MS)
+            }
         }
     }
 
@@ -163,36 +203,36 @@ internal class VaultController(
         }
     }
 
-    private fun awaitForeground(fill: Fill, cipher: Cipher, returnBy: Long) {
+    private fun awaitForeground(fill: Fill, values: FillValues, returnBy: Long) {
         if (!live(fill)) return finish(fill, "vault_unavailable")
         val current = foreground()
         if (current == fill.target) {
-            service.bridge.withSession(fill.generation) { apply(fill, cipher) } ?: finish(fill, "device_disconnected")
+            service.bridge.withSession(fill.generation) { apply(fill, values) } ?: finish(fill, "device_disconnected")
             return
         }
         if (SystemClock.elapsedRealtime() >= returnBy) return finish(fill, "manual_entry_required")
-        main.postDelayed({ awaitForeground(fill, cipher, returnBy) }, 50)
+        main.postDelayed({ awaitForeground(fill, values, returnBy) }, 50)
     }
 
-    private fun apply(fill: Fill, cipher: Cipher) {
+    private fun apply(fill: Fill, values: FillValues) {
         if (!checkFields(fill)) return finish(fill, "manual_entry_required")
         val success = runCatching {
-            vault.use(fill.entry, cipher) { username, value ->
-                if (!live(fill) || foreground() != fill.target) return@use false
-                containsFilledSecrets = true
-                val kind = if (fill.entry.kind == VaultKind.Login) VaultField.Password else VaultField.CardNumber
-                service.secrets.rememberVaultValue(value, digits = kind == VaultField.CardNumber)
-                val userRef = fill.input.usernameRef
-                val tool = if (kind == VaultField.Password) "fill_credential" else "use_payment_method"
-                if (userRef != null) {
-                    service.secrets.rememberVaultValue(username)
-                    if (!write(fill, userRef, VaultField.Username, username)) return@use false
-                    service.recordManualStep(fill.target.app, tool)
-                }
-                val filled = write(fill, fill.input.ref, kind, value)
-                if (filled && userRef == null) service.recordManualStep(fill.target.app, tool)
-                filled
+            val username = values.username
+            val value = values.secret
+            if (!live(fill) || foreground() != fill.target) return@runCatching false
+            containsFilledSecrets = true
+            val kind = if (fill.entry.kind == VaultKind.Login) VaultField.Password else VaultField.CardNumber
+            service.secrets.rememberVaultValue(value, digits = kind == VaultField.CardNumber)
+            val userRef = fill.input.usernameRef
+            val tool = if (kind == VaultField.Password) "fill_credential" else "use_payment_method"
+            if (userRef != null) {
+                service.secrets.rememberVaultValue(username)
+                if (!write(fill, userRef, VaultField.Username, username)) return@runCatching false
+                service.recordManualStep(fill.target.app, tool)
             }
+            val filled = write(fill, fill.input.ref, kind, value)
+            if (filled && userRef == null) service.recordManualStep(fill.target.app, tool)
+            filled
         }.getOrDefault(false)
         finish(fill, if (success) null else "manual_entry_required")
     }
@@ -219,7 +259,7 @@ internal class VaultController(
         target.app == WindowFilter.OWN_PACKAGE || NoGoList.refuses(target.app) ||
             locked() || service.bridge.dropped || service.supervisor.selfDisabled
 
-    private fun finish(fill: Fill, error: String?) {
+    private fun finish(fill: Fill, error: String?, unfilled: List<String>? = null) {
         synchronized(this) {
             if (pending !== fill) return
             pending = null
@@ -229,26 +269,28 @@ internal class VaultController(
         if (service.bridge.connectionGeneration == fill.generation && !service.bridge.dropped) {
             val result = if (error == null) {
                 HandleResult(true, null, mapOf("filled" to true))
-            } else failure(error)
+            } else failure(error, unfilled)
             if (error == null) service.badge.finish(VisualSession.Result.DONE)
             else service.badge.finish(VisualSession.Result.STOPPED, "Vault fill stopped")
             service.bridge.sendResult(fill.replyId, result, fill.generation)
         }
     }
 
-    private fun failure(code: String): HandleResult {
+    /** unfilled names the empty fields of a vault_field_empty refusal. Names only, never a value. */
+    private fun failure(code: String, unfilled: List<String>? = null): HandleResult {
         val status = when (code) {
             "vault_empty" -> EMPTY_STATUS
             "vault_not_unlocked" -> "not unlocked"
             "manual_entry_required" -> "fill stopped, enter the value on the phone"
             else -> null
         }
-        return HandleResult(false, code, mapOf("status" to status))
+        val payload = if (unfilled == null) mapOf("status" to status) else mapOf("status" to status, "unfilled" to unfilled)
+        return HandleResult(false, code, payload)
     }
 
     private data class Fill(
         val replyId: String,
-        val entry: VaultEntry,
+        val entry: IndexEntry,
         val target: VaultForeground,
         val input: VaultFillInput,
         val generation: Long,

@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.shell
 
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -29,14 +30,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import app.keemobile.kotpass.database.KeePassDatabase
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
-import com.fullselfbrowsing.phone.vault.PhoneVault
+import com.fullselfbrowsing.phone.vault.IndexEntry
+import com.fullselfbrowsing.phone.vault.KeyStep
+import com.fullselfbrowsing.phone.vault.OpResult
+import com.fullselfbrowsing.phone.vault.Outcome
+import com.fullselfbrowsing.phone.vault.VaultEntryRules
+import com.fullselfbrowsing.phone.vault.VaultFailure
 import com.fullselfbrowsing.phone.vault.VaultKind
+import com.fullselfbrowsing.phone.vault.VaultModel
+import com.fullselfbrowsing.phone.vault.VaultOps
+import com.fullselfbrowsing.phone.vault.VaultStore
 import com.fullselfbrowsing.phone.vault.authenticateVault
 import java.util.concurrent.atomic.AtomicInteger
 
 class VaultActivity : ComponentActivity() {
-    private val vault by lazy { PhoneVault(this) }
     private val authorizationId get() = intent.getStringExtra(AUTH_ID)
     private var requester: PhoneAccessibilityService? = null
     private var prompted = false
@@ -91,33 +100,49 @@ class VaultActivity : ComponentActivity() {
     private fun VaultSettings() {
         var kind by remember { mutableStateOf(VaultKind.Login) }
         var app by remember { mutableStateOf("") }
+        var title by remember { mutableStateOf("") }
         var user by remember { mutableStateOf("") }
         var value by remember { mutableStateOf("") }
+        var holder by remember { mutableStateOf("") }
+        var expiry by remember { mutableStateOf("") }
+        var cvv by remember { mutableStateOf("") }
         var status by remember { mutableStateOf("") }
         var authenticating by remember { mutableStateOf(false) }
-        var entries by remember { mutableStateOf(vault.entries()) }
+        var entries by remember { mutableStateOf(VaultStore.index(this@VaultActivity).entries) }
         var deleteEntryId by remember { mutableStateOf<String?>(null) }
+
+        fun reload() {
+            entries = VaultStore.index(this@VaultActivity).entries
+        }
 
         Page {
             Hero("Phone ", "vault")
-            Text("Saved on this phone behind biometrics. The agent sees IDs and masked details only.", color = colors.onSurfaceVariant)
+            Text(
+                "Saved on this phone in one KeePass file that your fingerprint opens each time it is used. The agent " +
+                    "sees titles, usernames, and a card's brand, last four, holder and expiry, never a password, card " +
+                    "number or security code.",
+                color = colors.onSurfaceVariant,
+            )
             Panel {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(kind == VaultKind.Login, { kind = VaultKind.Login; value = "" },
+                    FilterChip(kind == VaultKind.Login, { kind = VaultKind.Login; value = ""; cvv = "" },
                         label = { Text("Login") }, enabled = !authenticating)
                     FilterChip(kind == VaultKind.Card, { kind = VaultKind.Card; value = "" },
                         label = { Text("Card") }, enabled = !authenticating)
                 }
                 OutlinedTextField(app, { app = it.take(255) }, label = { Text("Android package") },
                     singleLine = true, enabled = !authenticating, modifier = Modifier.fillMaxWidth())
-                if (kind == VaultKind.Login) {
-                    OutlinedTextField(user, { user = it.take(320) }, label = { Text("Username") },
+                val isCard = kind == VaultKind.Card
+                if (!isCard) {
+                    OutlinedTextField(title, { title = it.take(VaultModel.MAX_TITLE_LENGTH) },
+                        label = { Text("Title (optional)") },
+                        singleLine = true, enabled = !authenticating, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(user, { user = it.take(VaultModel.MAX_USERNAME_LENGTH) }, label = { Text("Username") },
                         singleLine = true, enabled = !authenticating, modifier = Modifier.fillMaxWidth())
                 }
-                val isCard = kind == VaultKind.Card
                 OutlinedTextField(
                     value = value,
-                    onValueChange = { value = it.take(512) },
+                    onValueChange = { value = it.take(VaultEntryRules.MAX_PASSWORD_LENGTH) },
                     label = { Text(if (isCard) "Card number" else "Password") },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = if (isCard) KeyboardType.NumberPassword else KeyboardType.Password),
@@ -125,42 +150,50 @@ class VaultActivity : ComponentActivity() {
                     enabled = !authenticating,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Primary("Save entry",
-                    enabled = !authenticating,
-                    onClick = {
-                        val savedUser = if (isCard) "" else user
-                        val savedValue = if (isCard) value.filterNot { it == ' ' || it == '-' } else value
-                        val entry = vault.newEntry(app.trim(), kind, savedUser, savedValue)
-                        if (entry == null) {
-                            status = "Check the package and entry fields."
-                        } else {
-                            authenticating = true
-                            status = ""
-                            val cancel = CancellationSignal().also { saving = it }
-                            try {
-                                val cipher = vault.encryptOperation()
-                                authenticateVault(this@VaultActivity, "Save to phone vault", entry.app, cipher, cancel) { authenticated ->
-                                    if (!authenticating) return@authenticateVault
-                                    val saved = authenticated != null && runCatching {
-                                        vault.store(entry, authenticated, savedUser, savedValue)
-                                    }.getOrDefault(false)
-                                    authenticating = false
-                                    saving = null
-                                    status = if (saved) "Entry saved." else "Entry was not saved."
-                                    if (saved) {
-                                        value = ""
-                                        user = ""
-                                        entries = vault.entries()
-                                    }
-                                }
-                            } catch (_: Exception) {
-                                authenticating = false
-                                saving = null
-                                status = "Biometric authorization is unavailable."
-                            }
+                if (isCard) {
+                    OutlinedTextField(holder, { holder = it.take(VaultModel.MAX_NAME_LENGTH) },
+                        label = { Text("Name on card (optional)") },
+                        singleLine = true, enabled = !authenticating, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(expiry, { expiry = it.take(7) }, label = { Text("Expiry (MM/YY)") },
+                        singleLine = true, enabled = !authenticating, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = cvv,
+                        onValueChange = { cvv = it.take(4) },
+                        label = { Text("Security code (optional)") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        singleLine = true,
+                        enabled = !authenticating,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Primary("Save entry", enabled = !authenticating) {
+                    val pkg = app.trim()
+                    val add: ((KeePassDatabase) -> OpResult<String>)? = if (isCard) {
+                        VaultEntryRules.card(pkg, value, holder, expiry, cvv)?.let(VaultOps::addCard)
+                    } else {
+                        VaultEntryRules.login(pkg, title, user, value, appLabel(pkg))?.let(VaultOps::addLogin)
+                    }
+                    if (add == null) {
+                        status = "Check the package and entry fields."
+                        return@Primary
+                    }
+                    authenticating = true
+                    status = ""
+                    operate("Save to phone vault", pkg, "saved", add) { id, stop ->
+                        authenticating = false
+                        status = stop ?: "Entry saved."
+                        if (id != null) {
+                            value = ""
+                            user = ""
+                            title = ""
+                            holder = ""
+                            expiry = ""
+                            cvv = ""
                         }
-                    },
-                )
+                        reload()
+                    }
+                }
             }
             if (status.isNotEmpty()) Text(status)
 
@@ -168,15 +201,23 @@ class VaultActivity : ComponentActivity() {
             if (entries.isEmpty()) Text("No saved entries.")
             for (entry in entries) {
                 Panel {
-                    Text(entry.app, fontFamily = mono)
-                    Text(entry.masked)
+                    Text(entry.title)
+                    Text(entry.apps.firstOrNull() ?: "No app", fontFamily = mono)
+                    val detail = detailOf(entry)
+                    if (detail.isNotEmpty()) Text(detail, color = colors.onSurfaceVariant)
+                    if (entry.hidden) Text("Hidden from the agent", color = colors.onSurfaceVariant)
                     if (deleteEntryId == entry.id) {
                         Row {
                             TextButton(onClick = {
-                                status = if (vault.remove(entry.id)) "Entry removed." else "Entry was not removed."
                                 deleteEntryId = null
-                                entries = vault.entries()
-                            }) { Text("Confirm removal") }
+                                authenticating = true
+                                status = ""
+                                operate("Remove from phone vault", entry.title, "removed", VaultOps.delete(entry.id)) { gone, stop ->
+                                    authenticating = false
+                                    status = stop ?: if (gone == true) "Entry removed." else "That entry was already gone."
+                                    reload()
+                                }
+                            }, enabled = !authenticating) { Text("Confirm removal") }
                             TextButton(onClick = { deleteEntryId = null }) { Text("Cancel") }
                         }
                     } else {
@@ -186,6 +227,62 @@ class VaultActivity : ComponentActivity() {
             }
             Secondary("Done") { finish() }
         }
+    }
+
+    /**
+     * One vault operation behind one prompt: the write cipher (a first write wraps a new key), the prompt, then
+     * the operation on the vault thread. done gets the value, or a sentence saying why nothing was changed.
+     */
+    private fun <T : Any> operate(
+        prompt: String,
+        detail: String,
+        verb: String,
+        op: (KeePassDatabase) -> OpResult<T>,
+        done: (T?, String?) -> Unit,
+    ) {
+        val step = try {
+            VaultStore.operationCipher(this, write = true)
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            return done(null, invalidated(verb))
+        } catch (_: Exception) {
+            return done(null, "Biometric authorization is unavailable, so nothing was $verb.")
+        }
+        if (step !is KeyStep.Ready) return done(null, "The vault file on this phone has no key, so nothing was $verb.")
+        val cancel = CancellationSignal().also { saving = it }
+        try {
+            authenticateVault(this, prompt, detail, step.cipher, cancel) { authenticated ->
+                if (saving === cancel) saving = null
+                if (authenticated == null) return@authenticateVault done(null, "Not unlocked, so nothing was $verb.")
+                VaultStore.run(this, step, authenticated, op) { outcome ->
+                    when (outcome) {
+                        is Outcome.Done -> done(outcome.value, null)
+                        is Outcome.Failed -> done(null, stopped(outcome.failure, verb))
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            saving = null
+            done(null, "Biometric authorization is unavailable, so nothing was $verb.")
+        }
+    }
+
+    private fun appLabel(pkg: String): String? = runCatching {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    }.getOrNull()?.takeIf { it.isNotBlank() && it != pkg }
+
+    private fun detailOf(entry: IndexEntry): String {
+        if (entry.kind == VaultKind.Login) return entry.username
+        val brand = VaultModel.BRAND_LABELS[entry.cardBrand] ?: VaultModel.BRAND_LABELS.getValue("unknown")
+        return if (entry.last4.isEmpty()) brand else "$brand •••• ${entry.last4}"
+    }
+
+    private fun invalidated(verb: String): String =
+        "A new fingerprint enrollment locked the vault, so nothing was $verb. You can restore it from a .kdbx export."
+
+    private fun stopped(failure: VaultFailure, verb: String): String = when (failure) {
+        VaultFailure.KeyRace -> "The vault changed while this was saving, so nothing was $verb. Try again."
+        VaultFailure.Unreadable -> "The vault file could not be opened, so nothing was $verb."
+        VaultFailure.OpError -> "Nothing was $verb."
     }
 
     companion object {

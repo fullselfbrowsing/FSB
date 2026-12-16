@@ -58,10 +58,38 @@ class VaultSafetyTest {
     }
 
     @Test
-    fun listMetadataContainsOnlyTheOpaqueIdPackageAndMaskedValue() {
-        val entry = VaultEntry("opaque-id", "com.example.checkout", VaultKind.Card, "•••• 1111")
-        assertEquals(mapOf("id" to "opaque-id", "package" to "com.example.checkout", "maskedCard" to "•••• 1111"),
-            entry.metadata())
+    fun listMetadataHasFsbsKeysOnlyAndTheCardNumberGuard() {
+        val app = "com.example.checkout"
+        val login = view(
+            "11111111-2222-3333-4444-555555555555",
+            mapOf("Title" to "Checkout", "UserName" to "ada", "Password" to "login-secret", "URL" to "androidapp://$app"),
+        )
+        // A title and a holder that hold the card's number are replaced, as FSB's model replaces them.
+        val card = view(
+            "66666666-7777-8888-9999-000000000000",
+            mapOf(
+                "Title" to "4111 1111 1111 1111", "CardNumber" to "4111111111111111", "CVV" to "737",
+                "CardHolderName" to "Ada 4111111111111111", "Expiry" to "08/2029", "URL" to "androidapp://$app",
+            ),
+            mapOf("KPEX_LayoutType" to "CreditCard"),
+        )
+        val index = VaultIndex.build(listOf(login, card), "digest")
+        val loginList = index.agentEntries(app, VaultKind.Login, emptySet()).map { it.metadata(app) }
+        val cardList = index.agentEntries(app, VaultKind.Card, emptySet()).map { it.metadata(app) }
+        assertEquals(listOf(listOf("id", "package", "title", "username", "group")), loginList.map { it.keys.toList() })
+        assertEquals(
+            listOf(listOf("id", "package", "title", "cardBrand", "last4", "cardholderName", "expiryMonth", "expiryYearLast2")),
+            cardList.map { it.keys.toList() },
+        )
+        assertEquals(
+            mapOf("id" to card.id, "package" to app, "title" to "Visa 1111", "cardBrand" to "visa", "last4" to "1111",
+                "cardholderName" to "", "expiryMonth" to "08", "expiryYearLast2" to "29"),
+            cardList.single(),
+        )
+        assertEquals(mapOf("id" to login.id, "package" to app, "title" to "Checkout", "username" to "ada", "group" to "FSB"),
+            loginList.single())
+        val listed = (loginList + cardList).flatMap { it.values }.joinToString("|")
+        for (secret in listOf("login-secret", "4111111111111111", "4111 1111", "737")) assertFalse(secret, listed.contains(secret))
     }
 
     private fun message(type: String) = """{"id":"test","type":"$type","payload":{}}"""
@@ -78,6 +106,164 @@ class VaultSafetyTest {
         assertTrue(list in 0 until empty)
         // The fill path keeps its typed error, after the list has answered.
         assertTrue(empty < fillFails)
-        assertTrue(handle.indexOf("if (blocked(target)) return failure(\"vault_unavailable\")") in 0 until list)
+        val blocked = handle.indexOf("if (blocked(target)) return failure(\"vault_unavailable\")")
+        assertTrue(blocked in 0 until list)
+        // The owner's switches come after the block and before anything is listed, logins then cards.
+        val logins = handle.indexOf("if (kind == VaultKind.Login && !switches.agentLogins) return failure(\"vault_logins_disabled\")")
+        val cards = handle.indexOf("if (kind == VaultKind.Card && !switches.agentCards) return failure(\"vault_cards_disabled\")")
+        assertTrue(blocked in 0 until logins)
+        assertTrue(logins < cards)
+        assertTrue(cards < list)
+        // The list is read from the index, for the app in front, past the denied groups.
+        val choices = handle.indexOf("val choices = VaultStore.index(service).agentEntries(target.app, kind, VaultStore.denied(service))")
+        assertTrue(cards < choices && choices < list)
+        assertTrue(handle.contains("choices.map { it.metadata(target.app) }"))
+    }
+
+    // ---- The fill check against the opened file ------------------------------
+
+    private val shop = "com.example.shop"
+    private val mail = "com.example.mail"
+    private val loginId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+    private val cardId = "12345678-1234-1234-1234-123456789abc"
+
+    private fun view(
+        id: String,
+        fields: Map<String, String>,
+        customData: Map<String, String> = emptyMap(),
+        groupIds: List<String> = listOf(ROOT, SAVE),
+        binned: Boolean = false,
+    ) = EntryView(id, fields, customData, null, "FSB", groupIds.last(), groupIds, binned)
+
+    private fun loginView(username: String = "ada", password: String = "pw", customData: Map<String, String> = emptyMap(),
+        groupIds: List<String> = listOf(ROOT, SAVE), binned: Boolean = false) = view(
+        loginId,
+        mapOf("Title" to "Mail", "UserName" to username, "Password" to password, "URL" to "androidapp://$mail"),
+        customData, groupIds, binned,
+    )
+
+    private fun cardView(number: String? = "4111111111111111") = view(
+        cardId,
+        buildMap {
+            put("Title", "Visa 1111")
+            put("URL", "androidapp://$shop")
+            put("CardHolderName", "Ada Lovelace")
+            if (number != null) put("CardNumber", number)
+        },
+        mapOf("KPEX_LayoutType" to "CreditCard"),
+    )
+
+    private fun check(views: List<EntryView>, id: String = loginId, kind: VaultKind = VaultKind.Login, app: String = mail,
+        denied: Set<String> = emptySet(), switches: VaultSwitches = VaultSwitches(), wantUsername: Boolean = false) =
+        fillCheck(views, id, kind, app, denied, switches, wantUsername)
+
+    @Test
+    fun theFillCheckFindsOnlyTheEntryTheAgentMayUse() {
+        val login = loginView()
+        assertEquals(FillCheck.Missing, check(listOf(login), id = cardId))
+        assertEquals(FillCheck.Missing, check(listOf(login), kind = VaultKind.Card))
+        assertEquals(FillCheck.Missing, check(listOf(login), app = shop))
+        assertEquals(FillCheck.Missing, check(listOf(loginView(customData = mapOf("BrowserHideEntry" to "true")))))
+        assertEquals(FillCheck.Missing, check(listOf(loginView(binned = true))))
+        assertEquals(FillCheck.Missing, check(listOf(login), denied = setOf(SAVE)))
+        assertEquals(FillCheck.Missing, check(listOf(loginView(groupIds = listOf(ROOT, SAVE, CHILD))), denied = setOf(SAVE)))
+        val noApp = view(loginId, mapOf("Title" to "Mail", "UserName" to "ada", "Password" to "pw"))
+        assertEquals(FillCheck.Missing, check(listOf(noApp)))
+        // The root's own setting covers only the entries directly in it (FSB's subgroup rule).
+        assertTrue(check(listOf(login), denied = setOf(ROOT)) is FillCheck.Ready)
+    }
+
+    @Test
+    fun aSwitchedOffKindIsRefusedByItsOwnCode() {
+        assertEquals(FillCheck.LoginsOff, check(listOf(loginView()), switches = VaultSwitches(agentLogins = false)))
+        assertEquals(FillCheck.CardsOff,
+            check(listOf(cardView()), id = cardId, kind = VaultKind.Card, app = shop, switches = VaultSwitches(agentCards = false)))
+        assertTrue(check(listOf(loginView()), switches = VaultSwitches(agentCards = false)) is FillCheck.Ready)
+    }
+
+    @Test
+    fun emptyFieldsAreNamedAndNeverFilled() {
+        assertEquals(FillCheck.Empty(listOf("password")), check(listOf(loginView(password = ""))))
+        assertEquals(FillCheck.Empty(listOf("username")), check(listOf(loginView(username = "")), wantUsername = true))
+        assertEquals(FillCheck.Empty(listOf("username", "password")),
+            check(listOf(loginView(username = "", password = "")), wantUsername = true))
+        // An empty username matters only when the agent asked to fill it.
+        assertTrue(check(listOf(loginView(username = ""))) is FillCheck.Ready)
+        assertEquals(FillCheck.Empty(listOf("number")),
+            check(listOf(cardView(number = null)), id = cardId, kind = VaultKind.Card, app = shop))
+    }
+
+    @Test
+    fun aGoodEntryIsReadyWithItsValues() {
+        val login = check(listOf(cardView(), loginView()), wantUsername = true) as FillCheck.Ready
+        assertEquals("ada", login.values.username)
+        assertEquals("pw", login.values.secret)
+        val card = check(listOf(loginView(), cardView()), id = cardId, kind = VaultKind.Card, app = shop) as FillCheck.Ready
+        assertEquals("", card.values.username)
+        assertEquals("4111111111111111", card.values.secret)
+        // Values never print.
+        assertFalse(login.toString().contains("pw"))
+        assertFalse(card.toString().contains("4111"))
+    }
+
+    @Test
+    fun aMovedCardThatFailsTheLuhnCheckStillFills() {
+        val ready = check(listOf(cardView(number = "4111111111111112")), id = cardId, kind = VaultKind.Card, app = shop)
+        assertEquals("4111111111111112", (ready as FillCheck.Ready).values.secret)
+    }
+
+    @Test
+    fun theEmptyFieldRefusalAlwaysCarriesItsFieldNames() {
+        val source = mainSource("vault/VaultController.kt")
+        val sent = Regex("\"vault_field_empty\"").findAll(source).count()
+        assertEquals(1, sent)
+        assertTrue(source.contains("finish(fill, \"vault_field_empty\", check.unfilled)"))
+        val failure = source.substringAfter("private fun failure(code: String, unfilled: List<String>? = null): HandleResult {")
+            .substringBefore("\n    }\n")
+        assertTrue(failure.contains("\"unfilled\" to unfilled"))
+        val finish = source.substringAfter("private fun finish(fill: Fill, error: String?, unfilled: List<String>? = null) {")
+            .substringBefore("\n    }\n")
+        assertTrue(finish.contains("failure(error, unfilled)"))
+        // A fill with no wrapped key is refused, never wrapped.
+        assertTrue(source.contains("VaultStore.operationCipher(service, write = false)"))
+        assertFalse(source.contains("write = true"))
+    }
+
+    @Test
+    fun theWrapKeepsTheEarlierKeySpecAndItsOwnAad() {
+        val source = mainSource("vault/VaultKeyWrap.kt")
+        assertTrue(source.contains("\"fsb.phone.vault.aes\""))
+        assertTrue(source.contains("setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)"))
+        assertTrue(source.contains("const val WRAP_AAD = \"fsb.phone.vault.key\\nv1\""))
+        assertEquals(2, Regex("updateAAD\\(WRAP_AAD").findAll(source).count())
+        assertFalse(source.contains("setInvalidatedByBiometricEnrollment"))
+        assertEquals("fsb.phone.vault.key\nv1", VaultKeyWrap.WRAP_AAD)
+    }
+
+    @Test
+    fun theVaultFileIsDecodedOnlyAfterItsHeaderIsChecked() {
+        val source = mainSource("vault/VaultFile.kt")
+        val decode = source.substringAfter("fun decode(").substringBefore("\n    }\n")
+        val check = decode.indexOf("KdbxHeaderCheck.check(bytes, own)")
+        assertTrue(check >= 0)
+        assertTrue(check < decode.indexOf("decoder(bytes, credentials)"))
+        val open = source.substringAfter("fun open(bytes: ByteArray, key: ByteArray): KeePassDatabase {").substringBefore("\n    }\n")
+        assertTrue(open.contains("decode(bytes, Credentials.from(copy), own = true)"))
+        // kotpass's decode is called in one place, the decoder that decode hands checked bytes to.
+        val main = java.io.File(System.getProperty("fsb.repo.root"), "android/app/src/main/java")
+        val callers = main.walkTopDown().filter { it.isFile && it.extension == "kt" }
+            .filter { it.readText().contains("KeePassDatabase.decode(") }.map { it.name }.toList()
+        assertEquals(listOf("VaultFile.kt"), callers)
+        assertEquals(1, Regex("KeePassDatabase\\.decode\\(").findAll(source).count())
+        assertTrue(source.contains("ByteArrayInputStream(bytes).use { KeePassDatabase.decode(it, credentials) }"))
+    }
+
+    private fun mainSource(name: String): String =
+        java.io.File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/$name").readText()
+
+    private companion object {
+        const val ROOT = "00000000000000000000000000000001"
+        const val SAVE = "00000000000000000000000000000002"
+        const val CHILD = "00000000000000000000000000000003"
     }
 }

@@ -1,0 +1,142 @@
+package com.fullselfbrowsing.phone.vault
+
+import app.keemobile.kotpass.database.KeePassDatabase
+
+/**
+ * What one vault operation touches, so the order below runs on fakes in a JVM test. unwrap and wrap are the two
+ * uses of the one cipher a prompt authenticated; a run calls exactly one of them, once.
+ */
+internal interface VaultPorts {
+    fun hasKey(): Boolean
+    fun hasFile(): Boolean
+    /** 32 random bytes. */
+    fun newKey(): ByteArray
+    fun unwrap(): ByteArray
+    fun wrap(key: ByteArray): String
+    /** Stores the wrapped key only while none is stored; false when one already is. */
+    fun commitKeyIfAbsent(blob: String): Boolean
+    /** The vault file's bytes, or null when there is no file. */
+    fun readFile(): ByteArray?
+    /** Writes db as the vault file and returns the SHA-256 of the bytes written. */
+    fun writeFile(db: KeePassDatabase): String
+    fun readIndex(): VaultIndex
+    fun commitIndex(index: VaultIndex): Boolean
+    fun removeLegacy(ids: List<String>): Boolean
+}
+
+/** An operation's answer: value, the database to save when it changed, and legacy entries now safe to delete. */
+internal data class OpResult<T>(
+    val value: T,
+    val changed: KeePassDatabase? = null,
+    val legacyIds: List<String> = emptyList(),
+)
+
+/** Why a run stopped. None of these is a bridge code. */
+internal enum class VaultFailure { Unreadable, KeyRace, OpError }
+
+internal sealed interface Outcome<out T> {
+    data class Done<T>(val value: T) : Outcome<T>
+    data class Failed(val failure: VaultFailure) : Outcome<Nothing>
+}
+
+/**
+ * The order of one vault operation, after its one prompt: the key, the file, the operation, the file again, the
+ * index, and the legacy entries last. Pure: no Android type, so every ordering and orphan rule is tested on fakes.
+ */
+internal object VaultSequence {
+    enum class KeyChoice { Unwrap, Wrap, Refused }
+
+    /**
+     * A wrapped key opens the file. A file with no key cannot be opened and is never written over. With neither, a
+     * write makes the key; a fill, or any other read, has nothing to open.
+     */
+    fun keyChoice(hasKey: Boolean, hasFile: Boolean, write: Boolean): KeyChoice = when {
+        hasKey -> KeyChoice.Unwrap
+        hasFile -> KeyChoice.Refused
+        write -> KeyChoice.Wrap
+        else -> KeyChoice.Refused
+    }
+
+    /**
+     * Runs op on the vault file under the key the prompt released. wrapping is a first write: it makes a key, wraps
+     * it and commits it only while no key is stored. The key array is zeroed and the database dropped when the run
+     * ends, however it ends.
+     */
+    fun <T> run(ports: VaultPorts, wrapping: Boolean, op: (KeePassDatabase) -> OpResult<T>): Outcome<T> {
+        // The database, the answer and the key are this call's locals: nothing of them outlives the run.
+        var key: ByteArray? = null
+        try {
+            if (wrapping) {
+                if (ports.hasKey()) return Outcome.Failed(VaultFailure.KeyRace)
+                if (ports.hasFile()) return Outcome.Failed(VaultFailure.Unreadable)
+                val made = ports.newKey()
+                key = made
+                val blob = try {
+                    ports.wrap(made)
+                } catch (_: Exception) {
+                    return Outcome.Failed(VaultFailure.OpError)
+                }
+                if (!ports.commitKeyIfAbsent(blob)) return Outcome.Failed(VaultFailure.KeyRace)
+            } else {
+                if (!ports.hasKey()) return Outcome.Failed(VaultFailure.Unreadable)
+                key = try {
+                    ports.unwrap()
+                } catch (_: Exception) {
+                    return Outcome.Failed(VaultFailure.Unreadable)
+                }
+            }
+            val unlocked = key
+
+            val bytes: ByteArray?
+            val opened: KeePassDatabase
+            try {
+                bytes = ports.readFile()
+                // A key with no file is an empty vault; the file is made on its first change.
+                opened = if (bytes == null) VaultFile.create(unlocked) else VaultFile.open(bytes, unlocked)
+            } catch (_: Exception) {
+                return Outcome.Failed(VaultFailure.Unreadable)
+            }
+            val digest = bytes?.let(VaultFile::digest).orEmpty()
+            val stored = ports.readIndex()
+            // An index from another file, or one left listing entries after the file went, is rebuilt.
+            val stale = if (bytes != null) stored.digest != digest else stored != VaultIndex.EMPTY
+
+            val answer = try {
+                op(opened)
+            } catch (_: Exception) {
+                return Outcome.Failed(VaultFailure.OpError)
+            }
+
+            var indexed = true
+            val changed = answer.changed
+            if (changed != null) {
+                try {
+                    val written = ports.writeFile(changed)
+                    if (!ports.commitIndex(VaultIndex.build(VaultFile.views(changed), written))) {
+                        return Outcome.Failed(VaultFailure.OpError)
+                    }
+                } catch (_: Exception) {
+                    return Outcome.Failed(VaultFailure.OpError)
+                }
+            } else if (stale) {
+                indexed = try {
+                    ports.commitIndex(VaultIndex.build(VaultFile.views(opened), digest))
+                } catch (_: Exception) {
+                    false
+                }
+            }
+
+            // Last, and only when every step before it held: the entries are in the file and in the index.
+            if (answer.legacyIds.isNotEmpty() && indexed) {
+                try {
+                    ports.removeLegacy(answer.legacyIds)
+                } catch (_: Exception) {
+                    // The keys stay; a later move finds the entries in the file and deletes them then.
+                }
+            }
+            return Outcome.Done(answer.value)
+        } finally {
+            key?.fill(0)
+        }
+    }
+}
