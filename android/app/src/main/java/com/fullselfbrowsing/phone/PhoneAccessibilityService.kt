@@ -605,7 +605,9 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = foregroundInfo().packageName
             badge.suppress(pkg == packageName || gateVisible || ConfirmationActivity.isShowing() || locked())
-            if (PairScanActivity.awaitingCameraPermission && pkg.endsWith(".permissioncontroller")) return
+            // FSB's own permission asks: the camera's, and the notification ask, which can outlive its checks.
+            if ((PairScanActivity.awaitingCameraPermission || ConsentActivity.awaitingNotificationPermission) &&
+                pkg.endsWith(".permissioncontroller")) return
             if (AppAccess.answer(pkg) == AppAccess.NO_GO) {
                 supervisor.selfDisabled = true
                 stopAgent("A blocked app came to the front.")
@@ -1171,7 +1173,8 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private fun deviceUiVisible(): Boolean =
         vaultSurfaceProtected() || ReplyGrantActivity.isShowing() || ConsentActivity.showing ||
-            PairScanActivity.showing || PairScanActivity.awaitingCameraPermission
+            PairScanActivity.showing || PairScanActivity.awaitingCameraPermission ||
+            ConsentActivity.awaitingNotificationPermission
 
     internal fun screenRefusal(nodes: List<UiNode>): String? {
         if (supervisor.selfDisabled) return "self_disabled"

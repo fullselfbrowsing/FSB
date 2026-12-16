@@ -1,12 +1,12 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.Manifest
-import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.graphics.drawable.toDrawable
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.withResumed
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.bridge.PairingPayload
@@ -61,8 +62,17 @@ class ConsentActivity : ComponentActivity() {
         }
     }
 
-    /** The one-time notification permission ask. Whatever the answer, it is not asked again. */
-    private val notificationAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    /**
+     * The one-time notification permission ask. Whatever the answer, it is not asked again. Granted, denied or
+     * dismissed, the ask is over once this screen has focus again (review WR-02).
+     */
+    private val notificationAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        notificationAnswered = true
+        if (hasWindowFocus()) notificationAskOpenedAt = 0L
+    }
+
+    /** The ask's answer arrived, so focus coming back to this screen closes it. */
+    private var notificationAnswered = false
 
     /** Whether this launch plays the brand fold, so the notification ask waits until it is done. */
     private var splashPlays = false
@@ -70,6 +80,8 @@ class ConsentActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) openRulesFrom(intent)
+        // An ask still open when the process went away stays open for the screen that gets its answer.
+        savedInstanceState?.getLong(NOTIFICATION_ASK, 0L)?.takeIf { it > 0L }?.let { notificationAskOpenedAt = it }
         blankRecentsPreview()
         HandsetState.restore(this)
         enableEdgeToEdge()
@@ -161,23 +173,38 @@ class ConsentActivity : ComponentActivity() {
     /**
      * Asks for the notification permission once, from the pairing page, and only while FSB is off in Accessibility:
      * the dialog is the permission controller, and with the service on it would stop the agent and end the pairing
-     * (see [NotificationAsk]). Both checks run after the splash, so a service switched on meanwhile is seen. The
-     * enabled check reads the owner's own setting, which also covers a service the system has not bound yet.
+     * (see [NotificationAsk]). The ask waits for the splash, and then for this screen to be in front: from the
+     * background the dialog could be held back and reach the front later, after FSB is on (review WR-02).
      */
     @Composable
     private fun AskForNotificationsOnce() {
         LaunchedEffect(Unit) {
             if (splashPlays) delay(BrandFold.TOTAL_MS)
-            val prefs = getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE)
-            val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            val fsb = ComponentName(this@ConsentActivity, PhoneAccessibilityService::class.java)
-            val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-                .orEmpty().split(':').any { ComponentName.unflattenFromString(it.trim()) == fsb }
-            if (NotificationAsk.due(Build.VERSION.SDK_INT, granted, prefs.getBoolean(NotificationAsk.ASKED_KEY, false),
-                    PhoneAccessibilityService.active != null, enabled)) {
-                prefs.edit().putBoolean(NotificationAsk.ASKED_KEY, true).apply()
-                notificationAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+            lifecycle.withResumed { askForNotificationsIfDue() }
+        }
+    }
+
+    /**
+     * Every check is read at the moment of asking, with this screen resumed. The enabled check reads the owner's
+     * own setting, which also covers a service the system has not bound yet. The flag is written before the dialog
+     * opens, so whatever happens next it is not asked again, and the ask is marked open before it starts.
+     */
+    private fun askForNotificationsIfDue() {
+        val prefs = getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE)
+        val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val enabled = NotificationAsk.serviceEnabled(
+            Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
+            packageName, PhoneAccessibilityService::class.java.name)
+        if (!NotificationAsk.due(Build.VERSION.SDK_INT, granted, prefs.getBoolean(NotificationAsk.ASKED_KEY, false),
+                PhoneAccessibilityService.active != null, enabled)) return
+        prefs.edit().putBoolean(NotificationAsk.ASKED_KEY, true).apply()
+        notificationAnswered = false
+        notificationAskOpenedAt = SystemClock.elapsedRealtime()
+        try {
+            notificationAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } catch (_: RuntimeException) {
+            // Nothing opened, so nothing is open. It is not asked again; the Settings tab offers the switch.
+            notificationAskOpenedAt = 0L
         }
     }
 
@@ -239,6 +266,22 @@ class ConsentActivity : ComponentActivity() {
         super.onStop()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && notificationAnswered) notificationAskOpenedAt = 0L
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // An answered ask is not carried into the next screen, which never sees the answer.
+        outState.putLong(NOTIFICATION_ASK, if (notificationAnswered) 0L else notificationAskOpenedAt)
+    }
+
+    override fun onDestroy() {
+        if (!isChangingConfigurations || notificationAnswered) notificationAskOpenedAt = 0L
+        super.onDestroy()
+    }
+
     private fun authorizePair() {
         val qr = scanned ?: return
         scanned = null
@@ -261,6 +304,21 @@ class ConsentActivity : ComponentActivity() {
     companion object {
         @Volatile internal var showing = false
             private set
+
+        private const val NOTIFICATION_ASK = "notification-ask-opened-at"
+
+        /** When FSB's own notification ask opened, in elapsed realtime, or 0 while none is open. */
+        @Volatile private var notificationAskOpenedAt = 0L
+
+        /**
+         * FSB's own notification permission ask is open: launched, not answered, and younger than
+         * [NotificationAsk.OPEN_MS]. While it is, the permission controller may come to the front without stopping
+         * the agent, and agent requests are refused because a device screen counts as visible, as for
+         * [PairScanActivity.awaitingCameraPermission]. It closes on any answer once this screen has focus again,
+         * when the screen is destroyed, and at the time limit.
+         */
+        internal val awaitingNotificationPermission: Boolean
+            get() = NotificationAsk.open(notificationAskOpenedAt, SystemClock.elapsedRealtime())
     }
 }
 

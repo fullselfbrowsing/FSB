@@ -34,38 +34,116 @@ class NotificationAskTest {
     }
 
     @Test
-    fun thePairingPageAsksOnceAfterTheSplashAndOnlyWithTheServiceOff() {
+    fun theAccessibilitySettingNamesFsbInEitherForm() {
+        val pkg = "com.fullselfbrowsing.phone"
+        val cls = "com.fullselfbrowsing.phone.PhoneAccessibilityService"
+        val enabled = listOf(
+            // The full class name, and the short form relative to the package.
+            "$pkg/$cls",
+            "$pkg/.PhoneAccessibilityService",
+            // Among other services, first, last and in the middle, with stray spaces.
+            "com.example.reader/.Reader:$pkg/.PhoneAccessibilityService",
+            "$pkg/$cls:com.example.reader/com.example.reader.Reader",
+            "a.b/.C: $pkg/.PhoneAccessibilityService :d.e/.F",
+            " $pkg/$cls ",
+        )
+        for (setting in enabled) assertTrue(setting, NotificationAsk.serviceEnabled(setting, pkg, cls))
+        val off = listOf(
+            null,
+            "",
+            ":",
+            "com.example.reader/.Reader",
+            "com.example.reader/.Reader:com.example.other/com.example.other.Other",
+            // The same class name in another package, and another class in this one.
+            "com.example.reader/.PhoneAccessibilityService",
+            "com.example.reader/$cls",
+            "$pkg/.PhoneAccessibilityServiceX",
+            "$pkg/.Other",
+            // An entry with no class, or no package.
+            pkg,
+            "$pkg/",
+            "/$cls",
+            // The short form only means the package's own class.
+            "$pkg/PhoneAccessibilityService",
+        )
+        for (setting in off) assertFalse(setting.toString(), NotificationAsk.serviceEnabled(setting, pkg, cls))
+    }
+
+    @Test
+    fun theAskStaysOpenUntilItsAnswerAndNeverPastTheLimit() {
+        assertEquals(10 * 60_000L, NotificationAsk.OPEN_MS)
+        val opened = 5_000_000L
+        assertFalse("none open", NotificationAsk.open(0L, opened))
+        assertTrue(NotificationAsk.open(opened, opened))
+        assertTrue(NotificationAsk.open(opened, opened + NotificationAsk.OPEN_MS - 1))
+        assertFalse("past the limit", NotificationAsk.open(opened, opened + NotificationAsk.OPEN_MS))
+        assertFalse(NotificationAsk.open(opened, opened + 24 * 3_600_000L))
+        assertFalse("a clock earlier than the opening, as after a reboot", NotificationAsk.open(opened, opened - 1))
+    }
+
+    @Test
+    fun thePairingPageAsksOnceAfterTheSplashWithTheScreenInFrontAndOnlyWithTheServiceOff() {
         val consent = repoFile("$shell/ConsentActivity.kt")
-        assertTrue(consent.contains(
-            "private val notificationAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }"))
         // The flag is set from the splash statement, with nothing between them.
         assertTrue(consent.contains("isTaskRoot)\n        splashPlays = splash\n"))
         val ask = consent.substringAfter("private fun AskForNotificationsOnce() {").substringBefore("\n    }\n")
         assertTrue(ask.contains("LaunchedEffect(Unit)"))
         val wait = ask.indexOf("if (splashPlays) delay(BrandFold.TOTAL_MS)")
-        assertTrue(wait >= 0)
-        // Both service checks run after the wait: connected, and enabled in the owner's Accessibility setting.
-        val connected = ask.indexOf("PhoneAccessibilityService.active != null")
-        val enabled = ask.indexOf("Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES")
-        assertTrue(connected > wait)
-        assertTrue(enabled > wait)
-        assertTrue(ask.contains("ComponentName.unflattenFromString("))
-        assertTrue(ask.contains("ComponentName(this@ConsentActivity, PhoneAccessibilityService::class.java)"))
-        assertFalse(ask.contains("getEnabledAccessibilityServiceList"))
-        assertTrue(ask.contains("checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED"))
-        assertTrue(ask.contains("NotificationAsk.due(Build.VERSION.SDK_INT, granted, prefs.getBoolean(NotificationAsk.ASKED_KEY, false),"))
-        assertTrue(ask.contains("getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE)"))
-        // The flag is written before the dialog opens, so whatever happens next it is not asked again.
-        val asked = ask.indexOf("putBoolean(NotificationAsk.ASKED_KEY, true)")
-        val launch = ask.indexOf("notificationAsk.launch(")
-        assertTrue(asked in 0 until launch)
-        assertTrue(ask.contains("notificationAsk.launch(Manifest.permission.POST_NOTIFICATIONS)"))
+        // After the splash, and only once this screen is resumed (review WR-02).
+        val resumed = ask.indexOf("lifecycle.withResumed { askForNotificationsIfDue() }")
+        assertTrue(wait >= 0 && resumed > wait)
+        val due = consent.substringAfter("private fun askForNotificationsIfDue() {").substringBefore("\n    }\n")
+        // Every check is read at the moment of asking: connected, and enabled in the owner's Accessibility setting.
+        assertTrue(due.contains("PhoneAccessibilityService.active != null"))
+        assertTrue(due.contains("NotificationAsk.serviceEnabled("))
+        assertTrue(due.contains("Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)"))
+        assertTrue(due.contains("packageName, PhoneAccessibilityService::class.java.name)"))
+        assertFalse(consent.contains("getEnabledAccessibilityServiceList"))
+        assertTrue(due.contains("checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED"))
+        assertTrue(due.contains("NotificationAsk.due(Build.VERSION.SDK_INT, granted, prefs.getBoolean(NotificationAsk.ASKED_KEY, false),"))
+        assertTrue(due.contains("getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE)"))
+        // The flag is written, and the ask marked open, before the dialog starts.
+        val asked = due.indexOf("putBoolean(NotificationAsk.ASKED_KEY, true)")
+        val open = due.indexOf("notificationAskOpenedAt = SystemClock.elapsedRealtime()")
+        val launch = due.indexOf("notificationAsk.launch(Manifest.permission.POST_NOTIFICATIONS)")
+        assertTrue(asked in 0 until open)
+        assertTrue(open in 0 until launch)
+        // A launch that fails leaves nothing open.
+        assertTrue(due.substringAfter("notificationAsk.launch(").contains("notificationAskOpenedAt = 0L"))
         // Called from the pairing page only, once, and not from the review of a scanned code.
         val pairing = consent.substringAfter("ShellScreen.Pairing ->").substringBefore("\n        }\n")
         assertTrue(pairing.contains("AskForNotificationsOnce()"))
-        assertTrue(pairing.indexOf("AskForNotificationsOnce()") < pairing.indexOf("PairingPage(null, pairFailed, scan)"))
+        assertTrue(pairing.indexOf("AskForNotificationsOnce()") < pairing.indexOf("PairingPage("))
         assertFalse(consent.substringAfter("ShellScreen.Review ->").substringBefore("\n").contains("AskForNotificationsOnce"))
         assertEquals(1, Regex("(?<!fun )AskForNotificationsOnce\\(\\)").findAll(consent).count())
+    }
+
+    @Test
+    fun theAskClosesOnEveryOutcomeAndTheServiceHonoursItOnlyWhileOpen() {
+        val consent = repoFile("$shell/ConsentActivity.kt")
+        // Granted, denied and dismissed all come back through the result: the ask closes once the screen has focus.
+        val result = consent.substringAfter("private val notificationAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) {")
+            .substringBefore("\n    }\n")
+        assertTrue(result.contains("notificationAnswered = true"))
+        assertTrue(result.contains("if (hasWindowFocus()) notificationAskOpenedAt = 0L"))
+        val focus = consent.substringAfter("override fun onWindowFocusChanged(hasFocus: Boolean) {").substringBefore("\n    }\n")
+        assertTrue(focus.contains("if (hasFocus && notificationAnswered) notificationAskOpenedAt = 0L"))
+        // Destroyed for good, or answered and rotated before focus came back; an answered ask is not saved.
+        val destroy = consent.substringAfter("override fun onDestroy() {").substringBefore("\n    }\n")
+        assertTrue(destroy.contains("if (!isChangingConfigurations || notificationAnswered) notificationAskOpenedAt = 0L"))
+        assertTrue(consent.contains("outState.putLong(NOTIFICATION_ASK, if (notificationAnswered) 0L else notificationAskOpenedAt)"))
+        // And never past the limit: the flag the service reads is the open window, not the raw time.
+        val flag = consent.substringAfter("internal val awaitingNotificationPermission: Boolean").substringBefore("\n    }\n")
+        assertTrue(flag.contains("get() = NotificationAsk.open(notificationAskOpenedAt, SystemClock.elapsedRealtime())"))
+        assertTrue(consent.contains("@Volatile private var notificationAskOpenedAt = 0L"))
+        // The service exempts the permission controller only while one of FSB's own asks is open, and counts the
+        // ask as a device screen, so the agent cannot act on the dialog.
+        val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt")
+        assertTrue(service.contains("if ((PairScanActivity.awaitingCameraPermission || ConsentActivity.awaitingNotificationPermission) &&\n" +
+            "                pkg.endsWith(\".permissioncontroller\")) return"))
+        val visible = service.substringAfter("private fun deviceUiVisible(): Boolean =").substringBefore("\n\n")
+        assertTrue(visible.contains("ConsentActivity.awaitingNotificationPermission"))
+        assertTrue(visible.contains("PairScanActivity.awaitingCameraPermission"))
     }
 
     private val shell = "android/app/src/main/java/com/fullselfbrowsing/phone/shell"
