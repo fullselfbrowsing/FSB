@@ -47,6 +47,7 @@ class SettingsActionsTest {
     private val bindingVersion = HandsetState.bindingVersion.value
     private val waiting = HandsetState.waiting.value
     private val unpairs = HandsetState.unpairs.value
+    private val defaultOffMain = SettingsActions.offMain
 
     init {
         TokenStore(dir).write("stored-secret", "device-1", Long.MAX_VALUE)
@@ -63,9 +64,12 @@ class SettingsActionsTest {
         File(dir, PackageMemory.FILE).writeText("com.example.app\tclick\n")
         File(dir, "${PackageMemory.FILE}.new").writeText("com.example.app\tclick\n")
         UsageMeter.use(meter)
+        // Unpair's file work runs off the main thread; here it runs in place, so the test reads its result at once.
+        SettingsActions.offMain = { it.run() }
     }
 
     @After fun restore() {
+        SettingsActions.offMain = defaultOffMain
         UsageMeter.use(null)
         HandsetState.bound.value = bound
         HandsetState.reconnecting.value = reconnecting
@@ -121,6 +125,28 @@ class SettingsActionsTest {
         assertFalse(HandsetState.waiting.value)
         assertEquals(version + 1, HandsetState.bindingVersion.value)
         assertEquals(count + 1, HandsetState.unpairs.value)
+    }
+
+    @Test
+    fun unpairWritesItsFilesOffTheCallersThread() {
+        // Review B-IN-11: the confirm's click runs on the main thread, and Unpair's file work does not.
+        val ran = java.util.concurrent.atomic.AtomicReference<Thread>()
+        val done = java.util.concurrent.CountDownLatch(1)
+        defaultOffMain(Runnable {
+            ran.set(Thread.currentThread())
+            done.countDown()
+        })
+        assertTrue(done.await(2, java.util.concurrent.TimeUnit.SECONDS))
+        assertTrue(ran.get() !== Thread.currentThread())
+        // And Unpair goes through it.
+        var handed = 0
+        SettingsActions.offMain = { work ->
+            handed++
+            work.run()
+        }
+        SettingsActions.unpair(context)
+        assertEquals(1, handed)
+        assertFalse(File(dir, session).readText().contains("secret="))
     }
 
     @Test

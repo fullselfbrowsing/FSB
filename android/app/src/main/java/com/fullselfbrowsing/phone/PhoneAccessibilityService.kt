@@ -944,26 +944,37 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Unpair this phone, from Settings, on the main thread. Only the stored secret and a pending pair are deleted.
-     * The socket closes through the bridge's unbind, which keeps the bridge for the next pairing, and the open
-     * session's journal row is written as partial. FSB stays on in Accessibility, and the agent is not stopped. It
-     * never deletes the vault, the recordings, app memory or usage.
+     * Unpair this phone, from Settings. Called on the main thread, it ends a gesture in flight there and does the rest
+     * on the observation thread: the secret and a pending pair are files, and closing the session writes the journal
+     * and app memory (reviews A-IN-09 and B-IN-11). Only the stored secret and a pending pair are deleted. The socket
+     * closes through the bridge's unbind, which keeps the bridge for the next pairing. The open session's journal row
+     * is written as partial under the request lock, as the grace expiry does, so the close never interleaves with an
+     * action (review A-IN-02). FSB stays on in Accessibility, and the agent is not stopped. It never deletes the vault,
+     * the recordings, app memory or usage. The shell lands on the pairing page once the secret is gone.
      */
     internal fun unpair() {
+        // At once, on the caller's thread: an action waiting on its gesture lets go of the bridge and the request lock.
         gestureSink.cancelInFlight()
-        // Before the secret goes: unbind moves the bridge to a new generation under its lock, so a device:paired
-        // already on its way writes no new secret after the revoke, and a queued retry dials nothing (review A-IN-01).
-        bridge.unbind()
-        KillSwitch.revoke(filesDir)
-        File(filesDir, PendingPair.FILE).delete()
-        closeSession()
-        runs.clear()
-        recentApps.clear()
-        // After unbind, whose drop marked the binding as reconnecting.
-        HandsetState.unpaired()
-        badge.endSession()
-        badge.refresh()
-        refreshNotification()
+        val work = Runnable {
+            // Before the secret goes: unbind moves the bridge to a new generation under its lock, so a device:paired
+            // already on its way writes no new secret after the revoke, and a queued retry dials nothing (review
+            // A-IN-01).
+            bridge.unbind()
+            // A secret that cannot be stripped from its file goes with the file: no binding outlives an Unpair.
+            if (runCatching { KillSwitch.revoke(filesDir) }.isFailure) File(filesDir, KillSwitch.SESSION_FILE).delete()
+            File(filesDir, PendingPair.FILE).delete()
+            bridge.serializeRequest {
+                closeSession()
+                runs.clear()
+                recentApps.clear()
+            }
+            // After unbind, whose drop marked the binding as reconnecting.
+            HandsetState.unpaired()
+            badge.endSession()
+            badge.refresh()
+            refreshNotification()
+        }
+        if (::observationHandler.isInitialized) observationHandler.post(work) else Thread(work, "fsb-unpair").start()
     }
 
     /**

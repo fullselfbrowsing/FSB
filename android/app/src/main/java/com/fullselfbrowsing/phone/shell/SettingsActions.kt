@@ -19,11 +19,15 @@ import java.io.File
  * the recordings, app memory or usage.
  */
 internal object SettingsActions {
+    /** Runs Unpair's file work off the main thread. Tests run it in place. */
+    @Volatile internal var offMain: (Runnable) -> Unit = { work -> Thread(work, "fsb-unpair").start() }
+
     /**
-     * Unpair this phone, on the main thread. Strips only the stored secret and deletes a pending pair; the device id
-     * and the rest of the binding's record stay. With the service running, it also closes the socket, keeping the
-     * bridge for the next pairing, and ends the open session as partial. Either way the shell lands on the pairing
-     * page through [HandsetState.unpairs].
+     * Unpair this phone, called on the main thread. Strips only the stored secret and deletes a pending pair; the
+     * device id and the rest of the binding's record stay. With the service running, it also closes the socket,
+     * keeping the bridge for the next pairing, and ends the open session as partial. Either way the files are
+     * written off the main thread (review B-IN-11), and the shell lands on the pairing page through
+     * [HandsetState.unpairs] once the secret is gone.
      */
     fun unpair(context: Context) {
         val service = PhoneAccessibilityService.active
@@ -31,9 +35,13 @@ internal object SettingsActions {
             service.unpair()
             return
         }
-        KillSwitch.revoke(context.filesDir)
-        File(context.filesDir, PendingPair.FILE).delete()
-        HandsetState.unpaired()
+        val files = context.filesDir
+        offMain(Runnable {
+            // A secret that cannot be stripped from its file goes with the file: no binding outlives an Unpair.
+            if (runCatching { KillSwitch.revoke(files) }.isFailure) File(files, KillSwitch.SESSION_FILE).delete()
+            File(files, PendingPair.FILE).delete()
+            HandsetState.unpaired()
+        })
     }
 
     /**

@@ -116,6 +116,18 @@ class SettingsWiringTest {
         // The open session's row is still written as partial.
         val close = service.substringAfter("private fun closeSession() {").substringBefore("\n    }\n")
         assertTrue(close.contains("recorder.close(\"partial_task\")"))
+        // Reviews A-IN-02, A-IN-09 and B-IN-11: only the gesture in flight is ended on the caller's thread. The files
+        // are written on the observation thread, and the session closes under the request lock, as the grace expiry
+        // does, so it never interleaves with an action.
+        val caller = unpair.substringBefore("val work = Runnable {")
+        assertTrue(caller.contains("gestureSink.cancelInFlight()"))
+        for (step in steps.drop(1)) assertFalse(step, caller.contains(step))
+        assertTrue(unpair.contains("if (::observationHandler.isInitialized) observationHandler.post(work) else Thread(work, \"fsb-unpair\").start()"))
+        val locked = unpair.substringAfter("bridge.serializeRequest {").substringBefore("\n            }\n")
+        for (step in listOf("closeSession()", "runs.clear()", "recentApps.clear()")) assertTrue(step, locked.contains(step))
+        assertTrue(unpair.indexOf("bridge.unbind()") < unpair.indexOf("bridge.serializeRequest {"))
+        // A secret that cannot be stripped goes with its file.
+        assertTrue(unpair.contains("if (runCatching { KillSwitch.revoke(filesDir) }.isFailure) File(filesDir, KillSwitch.SESSION_FILE).delete()"))
     }
 
     @Test
@@ -133,7 +145,11 @@ class SettingsWiringTest {
         val actions = repoFile("$main/shell/SettingsActions.kt").readText()
         val unpair = actions.substringAfter("fun unpair(context: Context) {").substringBefore("\n    }\n")
         assertTrue(unpair.contains("service.unpair()"))
-        assertTrue(unpair.contains("KillSwitch.revoke(context.filesDir)"))
+        // Off the main thread (review B-IN-11): the offline path's files are written inside offMain.
+        val offline = unpair.substringAfter("offMain(Runnable {")
+        assertTrue(offline.contains("KillSwitch.revoke(files)"))
+        assertTrue(offline.contains("File(files, PendingPair.FILE).delete()"))
+        assertTrue(offline.contains("HandsetState.unpaired()"))
         assertFalse(unpair.contains("disableSelf"))
         assertFalse(unpair.contains("VaultFile"))
     }
