@@ -8,7 +8,9 @@ const vm = require('vm');
 const speechSourcePath = path.join(__dirname, '..', 'extension', 'ui', 'speech-to-text.js');
 const permissionSourcePath = path.join(__dirname, '..', 'extension', 'ui', 'microphone-permission.js');
 const permissionHtmlPath = path.join(__dirname, '..', 'extension', 'ui', 'microphone-permission.html');
+const transcriptionSourcePath = path.join(__dirname, '..', 'extension', 'utils', 'fsb-transcription.js');
 const speechSource = fs.readFileSync(speechSourcePath, 'utf8');
+const transcriptionSource = fs.readFileSync(transcriptionSourcePath, 'utf8');
 const permissionSource = fs.readFileSync(permissionSourcePath, 'utf8');
 const permissionHtml = fs.readFileSync(permissionHtmlPath, 'utf8');
 
@@ -173,11 +175,19 @@ function makeHarness(options = {}) {
     return defaultStream.stream;
   };
 
+  // Voice input is off by default; most cases test a user who turned it on.
+  const store = Object.assign({}, options.settings || { voiceInputEnabled: true });
+  const storageWrites = [];
   const chrome = {
     storage: {
       local: {
-        // Voice input is off by default; most cases test a user who turned it on.
-        get: options.storageGet || (async () => options.settings || { voiceInputEnabled: true })
+        get: options.storageGet || (async () => Object.assign({}, store)),
+        set: options.storageSetUnsupported ? undefined : async (items) => {
+          storageWrites.push(JSON.parse(JSON.stringify(items)));
+          events.push('storage-set:' + Object.keys(items).join(','));
+          if (options.storageSetError) throw options.storageSetError;
+          Object.assign(store, items);
+        }
       },
       onChanged: { addListener(handler) { storageChangeHandler = handler; } }
     },
@@ -277,6 +287,7 @@ function makeHarness(options = {}) {
     clearTimeout(id) { pendingTimers.delete(id); },
     MediaRecorder: options.MediaRecorder,
     AbortController: options.AbortController === false ? undefined : AbortController,
+    crypto: options.crypto,
     Promise,
     Error
   };
@@ -292,22 +303,35 @@ function makeHarness(options = {}) {
   };
 
   vm.createContext(sandbox);
+  if (options.loadTranscription) {
+    vm.runInContext(transcriptionSource, sandbox, { filename: transcriptionSourcePath });
+  }
   vm.runInContext(
     speechSource + '\n;globalThis.FSBSpeechToText = FSBSpeechToText;',
     sandbox,
     { filename: speechSourcePath }
   );
 
-  const stt = new sandbox.FSBSpeechToText(
-    elements.targetInput,
-    elements.micBtn,
-    elements.sendBtn
-  );
+  const stt = options.sttOptions
+    ? new sandbox.FSBSpeechToText(
+      elements.targetInput,
+      elements.micBtn,
+      elements.sendBtn,
+      options.sttOptions
+    )
+    : new sandbox.FSBSpeechToText(
+      elements.targetInput,
+      elements.micBtn,
+      elements.sendBtn
+    );
 
   return {
     stt,
     calls,
     events,
+    store,
+    storageWrites,
+    pendingTimers,
     elements,
     permissionStatus,
     permissionTabs,
@@ -929,6 +953,439 @@ test('disabling an in-flight Whisper transcription aborts it and ignores a late 
   await recorderInstances[0].stopPromise;
   assert.strictEqual(h.elements.targetInput.textContent, '');
   assert.strictEqual(h.elements.micBtn.classList.contains('error'), false);
+});
+
+// ── FSB transcription (utils/fsb-transcription.js, loaded as in sidepanel.html) ──
+
+const FSB_VOICE_ID = '3f2a8c1e-5b7d-4e9f-a1c2-d3e4f5a6b7c8';
+const FSB_NOW = Date.UTC(2026, 11, 16, 12, 0, 0);
+const FSB_RESETS_AT = '2027-01-01T00:00:00.000Z';
+const FSB_TRANSCRIBE_URL = 'https://full-selfbrowsing.com/api/stt/transcribe';
+
+function fsbReply(body, status = 200) {
+  return { status, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) };
+}
+
+function fsbOk(overrides = {}) {
+  return fsbReply(Object.assign({
+    ok: true,
+    text: 'hello from fsb',
+    secondsUsed: 5,
+    secondsLeft: 3595,
+    secondsPerMonth: 3600,
+    resetsAt: FSB_RESETS_AT,
+    maxClipSeconds: 120
+  }, overrides));
+}
+
+function fsbRefusal(reason, status, extra = {}) {
+  return fsbReply(Object.assign({
+    ok: false, reason, httpStatus: status, resetsAt: null, retryAfterMs: null
+  }, extra), status);
+}
+
+class SizedBlob {
+  constructor(parts, init) {
+    this.parts = parts;
+    this.type = init?.type || '';
+    this.size = parts.reduce((total, part) => total + (part.size || 0), 0);
+  }
+}
+
+// Plain copies, so values from the vm realm compare with deepStrictEqual.
+const plain = value => JSON.parse(JSON.stringify(value));
+
+function makeFsbHarness(options = {}) {
+  const clock = { now: options.now ?? FSB_NOW };
+  const notices = [];
+  const requests = [];
+  const replies = [...(options.replies || [])];
+  const recorders = [];
+
+  class MockMediaRecorder {
+    constructor(stream, recorderOptions) {
+      this.options = recorderOptions;
+      this.state = 'inactive';
+      this.stopCalls = 0;
+      recorders.push(this);
+    }
+
+    static isTypeSupported(type) {
+      return (options.supportedTypes || ['audio/webm', 'audio/ogg', 'audio/mp4']).includes(type);
+    }
+
+    start(timeslice) {
+      this.timeslice = timeslice;
+      this.state = 'recording';
+    }
+
+    stop() {
+      this.stopCalls++;
+      this.state = 'inactive';
+      this.ondataavailable?.({ data: { size: 4000 } });
+      this.stopPromise = this.onstop?.();
+    }
+  }
+
+  let h = null;
+  const sttOptions = { now: () => clock.now };
+  if (!options.noNoticeHandler) {
+    sttOptions.onNotice = (code, detail) => {
+      notices.push({ code, recordingLost: detail.recordingLost });
+    };
+  }
+
+  h = makeHarness({
+    permissionState: 'granted',
+    loadTranscription: options.loadTranscription !== false,
+    settings: Object.assign({ voiceInputEnabled: true, sttProvider: 'fsb' }, options.settings),
+    MediaRecorder: options.noMediaRecorder ? undefined : MockMediaRecorder,
+    Blob: SizedBlob,
+    crypto: { randomUUID: () => FSB_VOICE_ID.toUpperCase() },
+    storageSetError: options.storageSetError,
+    sttOptions,
+    fetch: async (url, init) => {
+      requests.push({ url, init });
+      h.events.push('fetch');
+      const next = replies.length ? replies.shift() : fsbOk();
+      return typeof next === 'function' ? next(url, init) : next;
+    }
+  });
+
+  return Object.assign(h, {
+    clock,
+    notices,
+    requests,
+    recorders,
+    replies,
+    async recordClip(seconds = 5) {
+      await h.stt.start();
+      assert.strictEqual(h.stt.isRecording, true, 'an FSB clip is recording');
+      const recorder = recorders[recorders.length - 1];
+      clock.now += seconds * 1000;
+      h.stt.stop();
+      await recorder.stopPromise;
+      return recorder;
+    },
+    async pressMicExpectingBrowser(message) {
+      const recognitions = h.recognitionInstances.length;
+      const recorderCount = recorders.length;
+      await h.stt.start();
+      assert.strictEqual(h.recognitionInstances.length, recognitions + 1, message);
+      assert.strictEqual(recorders.length, recorderCount, message + ' (no recorder)');
+      h.stt.stop();
+    },
+    voiceState() {
+      return plain(h.store.fsbVoiceState || null);
+    }
+  });
+}
+
+test('FSB transcription: the first recording shows the notice once, stores a voice ID before the upload, and inserts the text', async () => {
+  const h = makeFsbHarness();
+
+  const recorder = await h.recordClip();
+  assert.deepStrictEqual(h.notices, [{ code: 'first_use', recordingLost: false }]);
+  assert.strictEqual(recorder.options.mimeType, 'audio/webm');
+  assert.strictEqual(recorder.options.audioBitsPerSecond, 32000,
+    'FSB clips record at the bit rate the server meters by');
+
+  assert.strictEqual(h.requests.length, 1);
+  const { url, init } = h.requests[0];
+  assert.strictEqual(url, FSB_TRANSCRIBE_URL);
+  assert.strictEqual(init.method, 'POST');
+  assert.strictEqual(init.headers['X-FSB-Voice-Id'], FSB_VOICE_ID, 'the voice ID is sent lower-cased');
+  assert.strictEqual(init.headers['Content-Type'], 'audio/webm');
+  assert.strictEqual(init.credentials, 'omit');
+  assert.strictEqual(init.redirect, 'error');
+  assert.strictEqual(init.body.size, 4000);
+  assert.ok(h.events.indexOf('storage-set:fsbVoiceId') !== -1 &&
+    h.events.indexOf('storage-set:fsbVoiceId') < h.events.indexOf('fetch'),
+    'the voice ID is stored before the clip leaves');
+
+  assert.strictEqual(h.store.fsbVoiceId, FSB_VOICE_ID);
+  assert.strictEqual(h.elements.targetInput.textContent, 'hello from fsb');
+  const state = h.voiceState();
+  assert.strictEqual(state.noticeShown, true);
+  assert.strictEqual(state.secondsLeft, 3595);
+  assert.strictEqual(state.month, '2026-12');
+  assert.strictEqual(h.stt.isRecording || h.stt.isTranscribing, false);
+  assert.strictEqual(h.elements.micBtn.classList.contains('error'), false);
+
+  h.elements.targetInput.textContent = '';
+  await h.recordClip();
+  assert.strictEqual(h.notices.length, 1, 'the first-use notice appears once');
+  assert.strictEqual(h.requests.length, 2);
+  assert.strictEqual(h.requests[1].init.headers['X-FSB-Voice-Id'], FSB_VOICE_ID);
+  assert.strictEqual(h.storageWrites.filter(write => 'fsbVoiceId' in write).length, 1,
+    'one voice ID per install');
+});
+
+test('FSB transcription: no clip reaches the server while nobody can show the first-use notice', async () => {
+  const h = makeFsbHarness({ noNoticeHandler: true });
+  await h.pressMicExpectingBrowser('an undelivered notice routes to the browser');
+  assert.strictEqual(h.requests.length, 0);
+  assert.strictEqual(h.store.fsbVoiceId, undefined);
+  assert.strictEqual(h.voiceState(), null, 'the notice stays due');
+});
+
+test('FSB transcription: a stored voice ID is reused and a new one is made once, even when asked twice', async () => {
+  const stored = makeFsbHarness({
+    settings: { fsbVoiceId: FSB_VOICE_ID.toUpperCase(), fsbVoiceState: { noticeShown: true } }
+  });
+  await stored.recordClip();
+  assert.strictEqual(stored.requests[0].init.headers['X-FSB-Voice-Id'], FSB_VOICE_ID);
+  assert.strictEqual(stored.storageWrites.filter(write => 'fsbVoiceId' in write).length, 0);
+
+  const fresh = makeFsbHarness();
+  await fresh.stt._settingsReady;
+  const [first, second] = await Promise.all([
+    fresh.stt._getOrCreateVoiceId(),
+    fresh.stt._getOrCreateVoiceId()
+  ]);
+  assert.strictEqual(first, FSB_VOICE_ID);
+  assert.strictEqual(second, FSB_VOICE_ID);
+  assert.strictEqual(fresh.storageWrites.filter(write => 'fsbVoiceId' in write).length, 1);
+});
+
+test('FSB transcription: a voice ID that cannot be stored is never sent', async () => {
+  const h = makeFsbHarness({
+    settings: { fsbVoiceState: { noticeShown: true } },
+    storageSetError: new Error('quota')
+  });
+  await h.recordClip();
+  assert.strictEqual(h.requests.length, 0);
+  assert.deepStrictEqual(h.notices, [{ code: 'unavailable', recordingLost: true }]);
+});
+
+test('FSB transcription: a recording stops on its own at the clip cap or the seconds left', async () => {
+  const capped = makeFsbHarness({
+    settings: {
+      fsbVoiceState: {
+        month: '2026-12', secondsLeft: 30, secondsPerMonth: 3600,
+        maxClipSeconds: 120, resetsAt: FSB_RESETS_AT, noticeShown: true
+      }
+    }
+  });
+  await capped.stt.start();
+  assert.strictEqual(capped.stt.isRecording, true);
+  capped.clock.now += 30000;
+  capped.runTimer(30000);
+  await capped.recorders[0].stopPromise;
+  assert.strictEqual(capped.recorders[0].stopCalls, 1, 'the auto-stop ended the clip');
+  assert.strictEqual(capped.requests.length, 1, 'and sent it');
+
+  const manual = makeFsbHarness({
+    settings: { fsbVoiceState: { maxClipSeconds: 45, noticeShown: true } }
+  });
+  await manual.stt.start();
+  assert.ok([...manual.pendingTimers.values()].some(timer => timer.delay === 45000));
+  manual.clock.now += 2000;
+  manual.stt.stop();
+  await manual.recorders[0].stopPromise;
+  assert.strictEqual([...manual.pendingTimers.values()].some(timer => timer.delay === 45000), false,
+    'stopping by hand clears the auto-stop');
+
+  const cancelled = makeFsbHarness({
+    settings: { fsbVoiceState: { maxClipSeconds: 45, noticeShown: true } }
+  });
+  await cancelled.stt.start();
+  cancelled.emitStorageChange({ voiceInputEnabled: { oldValue: true, newValue: false } });
+  await cancelled.recorders[0].stopPromise;
+  assert.strictEqual([...cancelled.pendingTimers.values()].some(timer => timer.delay === 45000), false,
+    'turning voice input off clears the auto-stop');
+  assert.strictEqual(cancelled.requests.length, 0);
+});
+
+test('FSB transcription: a tap shorter than the minimum clip is dropped', async () => {
+  const h = makeFsbHarness({ settings: { fsbVoiceState: { noticeShown: true } } });
+  await h.recordClip(0.3);
+  assert.strictEqual(h.requests.length, 0);
+  assert.strictEqual(h.stt.isRecording || h.stt.isTranscribing, false);
+  assert.strictEqual(h.elements.micBtn.classList.contains('error'), false);
+});
+
+test('FSB transcription: a month block or too few seconds left uses the browser recognition', async () => {
+  const blocked = makeFsbHarness({
+    settings: {
+      fsbVoiceState: {
+        blockedUntil: FSB_NOW + 60000, blockedReason: 'quota_exhausted', noticeShown: true
+      }
+    }
+  });
+  await blocked.pressMicExpectingBrowser('an active block routes to the browser');
+  assert.strictEqual(blocked.requests.length, 0);
+
+  const nearlyGone = makeFsbHarness({
+    settings: {
+      fsbVoiceState: {
+        month: '2026-12', secondsLeft: 4, secondsPerMonth: 3600, resetsAt: FSB_RESETS_AT, noticeShown: true
+      }
+    }
+  });
+  await nearlyGone.pressMicExpectingBrowser('fewer than five seconds left routes to the browser');
+
+  const nextMonth = makeFsbHarness({
+    now: Date.UTC(2027, 0, 1, 0, 0, 1),
+    settings: {
+      fsbVoiceState: {
+        month: '2026-12', secondsLeft: 0, secondsPerMonth: 3600, resetsAt: FSB_RESETS_AT,
+        blockedUntil: Date.parse(FSB_RESETS_AT), blockedReason: 'quota_exhausted', noticeShown: true
+      }
+    }
+  });
+  await nextMonth.recordClip();
+  assert.strictEqual(nextMonth.requests.length, 1, 'a new month records with FSB again');
+});
+
+test('FSB transcription: refusals show their notice and send the next press to the browser', async () => {
+  const cases = [
+    { reply: fsbRefusal('quota_exhausted', 429, { resetsAt: FSB_RESETS_AT }), notice: 'used_up', until: Date.parse(FSB_RESETS_AT) },
+    { reply: fsbRefusal('spend_cap_reached', 503, { resetsAt: FSB_RESETS_AT }), notice: 'paused', until: Date.parse(FSB_RESETS_AT) },
+    { reply: fsbRefusal('new_id_limit', 429), notice: 'network_limit', until: Date.UTC(2026, 11, 17) },
+    { reply: fsbRefusal('not_configured', 503), notice: 'unavailable', until: 'cool-down' },
+    { reply: fsbRefusal('upstream_auth', 502), notice: 'unavailable', until: 'cool-down' },
+    { reply: fsbReply('<!doctype html><title>Not found</title>', 404), notice: 'unavailable', until: 'cool-down' }
+  ];
+  for (const { reply, notice, until } of cases) {
+    const h = makeFsbHarness({ settings: { fsbVoiceState: { noticeShown: true } }, replies: [reply] });
+    await h.recordClip();
+    assert.deepStrictEqual(h.notices, [{ code: notice, recordingLost: true }], notice);
+    assert.strictEqual(h.elements.targetInput.textContent, '', notice + ' inserts no text');
+    assert.strictEqual(h.elements.micBtn.classList.contains('error'), false, notice + ' is a notice, not a mic error');
+    // A cool-down runs from the reply, which comes after the clip.
+    const expectedUntil = until === 'cool-down' ? h.clock.now + 6 * 3600 * 1000 : until;
+    assert.strictEqual(h.voiceState().blockedUntil, expectedUntil, notice + ' blocks until the right time');
+    await h.pressMicExpectingBrowser(notice + ' routes the next press to the browser');
+    assert.strictEqual(h.requests.length, 1);
+  }
+});
+
+test('FSB transcription: retryable failures show a short mic error, and three in a row start a cool-down', async () => {
+  const h = makeFsbHarness({
+    settings: { fsbVoiceState: { noticeShown: true } },
+    replies: [
+      fsbRefusal('busy', 503, { retryAfterMs: 2000 }),
+      fsbRefusal('payload_too_large', 413),
+      () => { throw new TypeError('Failed to fetch'); }
+    ]
+  });
+
+  await h.recordClip();
+  assert.strictEqual(h.elements.micBtn.title, 'FSB transcription is busy. Try again in a moment.');
+  assert.strictEqual(h.notices.length, 0);
+
+  await h.recordClip();
+  assert.strictEqual(h.elements.micBtn.title, 'FSB could not read that recording. Try again.');
+
+  await h.recordClip();
+  assert.deepStrictEqual(h.notices, [{ code: 'unavailable', recordingLost: true }],
+    'the third failure in a row becomes a cool-down notice');
+  assert.strictEqual(h.elements.micBtn.classList.contains('error'), false);
+  await h.pressMicExpectingBrowser('the cool-down routes to the browser');
+
+  h.clock.now += 15 * 60 * 1000 + 1;
+  await h.recordClip();
+  assert.strictEqual(h.requests.length, 4, 'FSB is tried again after the cool-down');
+  assert.strictEqual(h.elements.targetInput.textContent, 'hello from fsb');
+});
+
+test('FSB transcription: a success between failures resets the count, and each retry reason has its words', async () => {
+  const h = makeFsbHarness({
+    settings: { fsbVoiceState: { noticeShown: true } },
+    replies: [
+      fsbRefusal('rate_limited', 429, { retryAfterMs: 60000 }),
+      fsbRefusal('timeout', 504),
+      fsbOk({ text: '' }),
+      fsbRefusal('upstream_unavailable', 502),
+      fsbRefusal('busy', 503)
+    ]
+  });
+  await h.recordClip();
+  assert.strictEqual(h.elements.micBtn.title, 'Too many recordings. Wait a minute, then try again.');
+  await h.recordClip();
+  assert.strictEqual(h.elements.micBtn.title, 'Transcription failed. Try again.');
+  await h.recordClip();
+  assert.strictEqual(h.voiceState().failures, 0);
+  await h.recordClip();
+  await h.recordClip();
+  assert.strictEqual(h.notices.length, 0, 'two failures after a success are not a cool-down');
+  assert.strictEqual(h.voiceState().failures, 2);
+});
+
+test('FSB transcription: disabling voice input aborts the upload and ignores its late reply', async () => {
+  const gate = deferred();
+  let signal = null;
+  const h = makeFsbHarness({
+    settings: { fsbVoiceState: { noticeShown: true } },
+    replies: [(_url, init) => {
+      signal = init.signal;
+      return new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(namedError('AbortError')));
+        gate.promise.then(resolve);
+      });
+    }]
+  });
+
+  await h.stt.start();
+  h.clock.now += 5000;
+  h.stt.stop();
+  await flushMicrotasks();
+  assert.strictEqual(h.stt.isTranscribing, true);
+  assert.ok(signal && signal.aborted === false);
+  const writesBefore = h.storageWrites.length;
+
+  h.emitStorageChange({ voiceInputEnabled: { oldValue: true, newValue: false } });
+  assert.strictEqual(signal.aborted, true);
+  gate.resolve(fsbOk({ text: 'late transcript' }));
+  await h.recorders[0].stopPromise;
+
+  assert.strictEqual(h.elements.targetInput.textContent, '');
+  assert.strictEqual(h.notices.length, 0);
+  assert.strictEqual(h.elements.micBtn.classList.contains('error'), false);
+  assert.strictEqual(h.storageWrites.length, writesBefore, 'an aborted upload changes no state');
+});
+
+test('FSB transcription: a missing client module or recorder falls back to the browser', async () => {
+  const noModule = makeFsbHarness({ loadTranscription: false });
+  await noModule.pressMicExpectingBrowser('no FsbTranscription routes to the browser');
+  assert.strictEqual(noModule.requests.length, 0);
+
+  const noRecorder = makeFsbHarness({ noMediaRecorder: true });
+  await noRecorder.pressMicExpectingBrowser('no MediaRecorder routes to the browser');
+  assert.strictEqual(noRecorder.notices.length, 0, 'no first-use notice for a browser recording');
+});
+
+test('FSB transcription: a block written by another window applies to the next press', async () => {
+  const h = makeFsbHarness({ settings: { fsbVoiceState: { noticeShown: true } } });
+  await h.stt._settingsReady;
+  h.emitStorageChange({
+    fsbVoiceState: {
+      newValue: { blockedUntil: FSB_NOW + 60000, blockedReason: 'spend_cap_reached', noticeShown: true }
+    }
+  });
+  await h.pressMicExpectingBrowser('the shared block routes to the browser');
+});
+
+test('FSB transcription: the recorder picks a type the server accepts', async () => {
+  const h = makeFsbHarness({
+    settings: { fsbVoiceState: { noticeShown: true } },
+    supportedTypes: ['audio/mp4']
+  });
+  const recorder = await h.recordClip();
+  assert.strictEqual(recorder.options.mimeType, 'audio/mp4');
+  assert.strictEqual(h.requests[0].init.headers['Content-Type'], 'audio/mp4');
+});
+
+test('FSB transcription: every mic error code has its own words', () => {
+  const h = makeFsbHarness({ loadTranscription: true });
+  const codes = Object.values(h.sandbox.FsbTranscription.ERRORS);
+  const messages = codes.map(code => h.stt._fsbErrorMessage(code));
+  assert.strictEqual(new Set(messages).size, codes.length);
+  for (const message of messages) {
+    assert.ok(speechSource.includes(`'${message}'`), message);
+    assert.ok(!message.includes(' — '));
+  }
 });
 
 test('permission assets are packaged locally and browser STT has no website relay path', () => {

@@ -771,9 +771,11 @@ assert.equal(sha256(htmlSource
   // Rolled for the UI locale work: ui-locale.js and copy-exact.js scripts and
   // data-i18n keys on static copy. Rolled again when the card check overlay
   // became a sheet built by sidepanel.js. Rolled again for one script tag:
-  // pin-input.js, which draws the vault prompts' PIN digit boxes. No
+  // pin-input.js, which draws the vault prompts' PIN digit boxes. Rolled
+  // again for one script tag: ../utils/fsb-transcription.js, the client for
+  // FSB's hosted voice transcription, loaded before speech-to-text.js. No
   // delegation control was added.
-  '1cb6ef0db53651543e04382c98c14e1f101ecd36e3e82cbc73d3b5a2ac425867',
+  '3dd3793573e8cf3cdf0f237b6c68140d4a9216926206846a34a6cd0108957450',
   'the side-panel HTML includes only the intended helpers and tab-scoped ownership treatment');
 const replayCssStart = cssSource.indexOf('.history-status.idle-closed {');
 const replayCssEnd = cssSource.indexOf('/* Phase 11 FINT-20', replayCssStart);

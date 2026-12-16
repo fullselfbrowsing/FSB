@@ -1,11 +1,16 @@
 // Speech-to-Text module for FSB
 // Browser speech recognition runs directly in the extension side panel so the
 // microphone grant belongs to FSB, rather than to whichever website is active.
+// FSB transcription (utils/fsb-transcription.js) records a clip here and sends
+// it to FSB's server; when the server says no, the mic uses the browser's
+// recognition instead.
 
 const FSB_MICROPHONE_PERMISSION_GRANTED = 'fsb:microphone-permission-granted';
 
 class FSBSpeechToText {
-  constructor(targetInput, micBtn, sendBtn) {
+  // options.onNotice(code, { recordingLost }) receives FsbTranscription.NOTICES
+  // codes; the side panel holds the words. options.now is a clock for tests.
+  constructor(targetInput, micBtn, sendBtn, options = {}) {
     this.targetInput = targetInput;
     this.micBtn = micBtn;
     this.sendBtn = sendBtn;
@@ -23,14 +28,23 @@ class FSBSpeechToText {
     this._pendingPermissionCancel = null;
     this._activeStream = null;
     this._whisperAbortController = null;
+    this._fsbAbortController = null;
+    this._autoStopTimer = null;
     this._startToken = 0;
     this._errorTimer = null;
     this._placeholderBeforeError = null;
 
     this.mediaRecorder = null;
     this.audioChunks = [];
-    this.sttProvider = 'browser'; // 'browser' or 'whisper'
+    this.sttProvider = 'browser'; // 'fsb', 'browser' or 'whisper'
     this.openaiApiKey = null;
+    // FSB transcription: the random voice ID that counts this install's free
+    // allowance, and the stored routing state (FsbTranscription.normalizeState).
+    this._voiceId = null;
+    this._voiceIdPromise = null;
+    this._voiceState = null;
+    this._onNotice = typeof options?.onNotice === 'function' ? options.onNotice : null;
+    this._now = typeof options?.now === 'function' ? options.now : () => Date.now();
     // Voice input is off until the saved setting says otherwise, so the mic
     // stays hidden while settings load.
     this.voiceInputEnabled = false;
@@ -49,6 +63,13 @@ class FSBSpeechToText {
       if (area === 'local' && (changes.sttProvider || changes.openaiApiKey)) {
         this._settingsReady = this._loadSettings();
       }
+      // Another side panel window, or the control panel, may write these.
+      if (area === 'local' && changes.fsbVoiceState) {
+        this._voiceState = changes.fsbVoiceState.newValue || null;
+      }
+      if (area === 'local' && changes.fsbVoiceId) {
+        this._voiceId = changes.fsbVoiceId.newValue || null;
+      }
     });
   }
 
@@ -57,10 +78,14 @@ class FSBSpeechToText {
       const data = await chrome.storage.local.get([
         'sttProvider',
         'openaiApiKey',
-        'voiceInputEnabled'
+        'voiceInputEnabled',
+        'fsbVoiceId',
+        'fsbVoiceState'
       ]);
       this.openaiApiKey = data.openaiApiKey || null;
       this.sttProvider = data.sttProvider || 'browser';
+      this._voiceId = typeof data.fsbVoiceId === 'string' ? data.fsbVoiceId : null;
+      this._voiceState = data.fsbVoiceState || null;
       this._applyVoiceInputEnabled(data.voiceInputEnabled === true);
     } catch (e) {
       console.warn('[STT] Failed to load settings:', e);
@@ -128,6 +153,10 @@ class FSBSpeechToText {
     this._whisperAbortController = null;
     abortController?.abort();
 
+    const fsbAbortController = this._fsbAbortController;
+    this._fsbAbortController = null;
+    fsbAbortController?.abort();
+
     const stream = this._activeStream;
     this._activeStream = null;
     this._stopStream(stream);
@@ -156,7 +185,7 @@ class FSBSpeechToText {
     this._finalTranscript = '';
     this._setStarting();
 
-    let useWhisper = false;
+    let engine = 'browser';
     try {
       await this._settingsReady;
       if (startToken !== this._startToken) return;
@@ -165,16 +194,20 @@ class FSBSpeechToText {
         return;
       }
 
-      useWhisper = this.sttProvider === 'whisper' && !!this.openaiApiKey;
-      if (useWhisper) {
-        await this._startWhisper(startToken);
-      } else {
+      const choice = this._chooseEngine(this._now());
+      engine = choice.engine;
+      // No clip reaches FSB's server before the side panel has said where it
+      // goes; until then the mic uses the browser's recognition.
+      if (engine === 'fsb' && !this._showFirstUseNotice()) engine = 'browser';
+      if (engine === 'browser') {
         await this._startBrowser(startToken);
+      } else {
+        await this._startRecorder(startToken, engine, choice.maxSeconds);
       }
     } catch (e) {
       if (startToken !== this._startToken) return;
       console.warn('[STT] Failed to start:', e?.name || 'Error', e?.message || String(e));
-      const message = this._startErrorMessage(e, useWhisper);
+      const message = this._startErrorMessage(e, engine !== 'browser');
       this._setIdle();
       this._showError(message);
     } finally {
@@ -226,6 +259,92 @@ class FSBSpeechToText {
     }
 
     this._setIdle();
+  }
+
+  // ── Which recognizer a mic press uses ──
+
+  _fsbApi() {
+    const api = globalThis.FsbTranscription;
+    return api && typeof api.transcribe === 'function' && typeof api.route === 'function'
+      ? api
+      : null;
+  }
+
+  // Whisper needs the user's own key. FSB transcription needs its client
+  // module and a recorder, and hands over to the browser's recognition while
+  // the stored state blocks it or too few free seconds are left.
+  _chooseEngine(nowMs) {
+    if (this.sttProvider === 'whisper' && this.openaiApiKey) {
+      return { engine: 'whisper', maxSeconds: 0 };
+    }
+    const api = this._fsbApi();
+    if (this.sttProvider === 'fsb' && api && typeof MediaRecorder !== 'undefined' &&
+        navigator.mediaDevices?.getUserMedia) {
+      const decision = api.route(this._voiceState, nowMs);
+      if (decision.engine === 'fsb') return { engine: 'fsb', maxSeconds: decision.maxSeconds };
+    }
+    return { engine: 'browser', maxSeconds: 0 };
+  }
+
+  // Shown once, before the first FSB recording. It stays due until a side
+  // panel has taken it. False when it is due and nobody took it.
+  _showFirstUseNotice() {
+    const api = this._fsbApi();
+    if (!api.noticeDue(this._voiceState)) return true;
+    if (!this._notify(api.NOTICES.firstUse, { recordingLost: false })) return false;
+    void this._saveVoiceState(api.withNoticeShown(this._voiceState));
+    return true;
+  }
+
+  _notify(code, detail) {
+    if (!this._onNotice) return false;
+    try {
+      this._onNotice(code, detail);
+      return true;
+    } catch (e) {
+      console.warn('[STT] Voice notice failed:', e?.name || 'Error');
+      return false;
+    }
+  }
+
+  async _saveVoiceState(state) {
+    this._voiceState = state;
+    try {
+      await chrome.storage.local.set?.({ fsbVoiceState: state });
+    } catch (_e) {
+      // The state only caches the server's answers; the next reply rebuilds it.
+    }
+  }
+
+  // One voice ID per install, made on the first FSB recording and stored
+  // before the upload, so a closed panel never spends a second new ID.
+  _getOrCreateVoiceId() {
+    const api = this._fsbApi();
+    if (api.isVoiceId(this._voiceId)) return Promise.resolve(this._voiceId.toLowerCase());
+    if (this._voiceIdPromise) return this._voiceIdPromise;
+
+    const pending = (async () => {
+      try {
+        const data = await chrome.storage.local.get(['fsbVoiceId']);
+        if (api.isVoiceId(data?.fsbVoiceId)) {
+          this._voiceId = data.fsbVoiceId.toLowerCase();
+          return this._voiceId;
+        }
+        const id = api.newVoiceId();
+        if (!id || typeof chrome.storage.local.set !== 'function') return null;
+        await chrome.storage.local.set({ fsbVoiceId: id });
+        this._voiceId = id;
+        return id;
+      } catch (e) {
+        console.warn('[STT] Could not store the voice ID:', e?.name || 'Error');
+        return null;
+      }
+    })();
+    this._voiceIdPromise = pending;
+    void pending.then(() => {
+      if (this._voiceIdPromise === pending) this._voiceIdPromise = null;
+    });
+    return pending;
   }
 
   // ── Browser Web Speech API ──
@@ -534,9 +653,31 @@ class FSBSpeechToText {
     });
   }
 
-  // ── OpenAI Whisper API ──
+  // ── Recorded clips: OpenAI Whisper and FSB transcription ──
 
-  async _startWhisper(startToken) {
+  // The first container FSB's server accepts that this browser can record.
+  _fsbRecordingType() {
+    const types = Object.keys(this._fsbApi().CONTRACT.AUDIO_TYPES);
+    if (typeof MediaRecorder.isTypeSupported !== 'function') return types[0];
+    return types.find((type) => {
+      try {
+        return MediaRecorder.isTypeSupported(type);
+      } catch (_e) {
+        return false;
+      }
+    }) || types[0];
+  }
+
+  _clearAutoStop() {
+    if (this._autoStopTimer !== null) {
+      clearTimeout(this._autoStopTimer);
+      this._autoStopTimer = null;
+    }
+  }
+
+  // engine is 'whisper' or 'fsb'. An FSB recording stops on its own after
+  // maxSeconds: the clip cap or the free seconds left, whichever is smaller.
+  async _startRecorder(startToken, engine, maxSeconds = 0) {
     if (!navigator.mediaDevices?.getUserMedia) {
       throw this._userError(
         'NotSupportedError',
@@ -564,11 +705,16 @@ class FSBSpeechToText {
     this._activeStream = stream;
     const recordedChunks = [];
     this.audioChunks = recordedChunks;
+    const useFsb = engine === 'fsb';
+    const recordingType = useFsb ? this._fsbRecordingType() : 'audio/webm';
     let recorder;
     let recorderFailed = false;
+    let startedAt = 0;
 
     try {
-      recorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+      const recorderOptions = { mimeType: recordingType };
+      if (useFsb) recorderOptions.audioBitsPerSecond = this._fsbApi().RECORDING_BITS_PER_SECOND;
+      recorder = new MediaRecorder(stream, recorderOptions);
       this.mediaRecorder = recorder;
 
       recorder.ondataavailable = (event) => {
@@ -591,6 +737,7 @@ class FSBSpeechToText {
       };
 
       recorder.onstop = async () => {
+        if (this.mediaRecorder === recorder) this._clearAutoStop();
         if (this._activeStream === stream) {
           this._stopStream(stream);
           this._activeStream = null;
@@ -606,19 +753,34 @@ class FSBSpeechToText {
           return;
         }
 
-        if (recordedChunks.length === 0) {
+        // A tap shorter than MIN_CLIP_MS holds no words; it is not sent.
+        const tooShort = useFsb &&
+          this._now() - startedAt < this._fsbApi().CONTRACT.MIN_CLIP_MS;
+        if (recordedChunks.length === 0 || tooShort) {
+          recordedChunks.length = 0;
           if (this.mediaRecorder === recorder) this.mediaRecorder = null;
           this._setIdle();
           return;
         }
 
-        const audioBlob = new Blob(recordedChunks, { type: 'audio/webm' });
+        const audioBlob = new Blob(recordedChunks, { type: recordingType });
         this._setTranscribing();
-        await this._transcribeWithWhisper(audioBlob, recorder, startToken);
+        if (useFsb) {
+          await this._transcribeWithFsb(audioBlob, recorder, startToken);
+        } else {
+          await this._transcribeWithWhisper(audioBlob, recorder, startToken);
+        }
       };
 
       recorder.start(250);
+      startedAt = this._now();
       this._setRecording();
+      if (useFsb && maxSeconds > 0) {
+        this._autoStopTimer = setTimeout(() => {
+          this._autoStopTimer = null;
+          if (this.mediaRecorder === recorder && this.isRecording) this.stop();
+        }, maxSeconds * 1000);
+      }
     } catch (e) {
       this._stopStream(stream);
       if (this._activeStream === stream) this._activeStream = null;
@@ -677,6 +839,63 @@ class FSBSpeechToText {
     }
   }
 
+  async _transcribeWithFsb(audioBlob, recorder, startToken) {
+    const api = this._fsbApi();
+    let errorMessage = '';
+    const abortController = typeof AbortController === 'function'
+      ? new AbortController()
+      : null;
+    this._fsbAbortController = abortController;
+    try {
+      const voiceId = await this._getOrCreateVoiceId();
+      if (startToken !== this._startToken || !this.voiceInputEnabled) return;
+
+      const result = voiceId
+        ? await api.transcribe({ voiceId, audio: audioBlob, signal: abortController?.signal })
+        : { ok: false, reason: 'unavailable' };
+
+      // The server metered the clip even if the user has moved on, so every
+      // reply updates the stored allowance. An aborted upload changes nothing.
+      const outcome = api.apply(this._voiceState, result, this._now());
+      if (result.reason !== 'aborted') await this._saveVoiceState(outcome.state);
+      if (startToken !== this._startToken || !this.voiceInputEnabled) return;
+
+      if (result.ok && result.text) this._insertText(result.text, false);
+      if (outcome.notice) this._notify(outcome.notice, { recordingLost: !result.ok });
+      if (outcome.error) errorMessage = this._fsbErrorMessage(outcome.error);
+    } catch (e) {
+      const cancelled = startToken !== this._startToken || !this.voiceInputEnabled;
+      if (!cancelled) {
+        console.warn('[STT] FSB transcription failed:', e?.name || 'Error');
+        errorMessage = this._fsbErrorMessage('failed');
+      }
+    } finally {
+      if (this._fsbAbortController === abortController) {
+        this._fsbAbortController = null;
+      }
+      if (this.mediaRecorder === recorder) this.mediaRecorder = null;
+      if (startToken === this._startToken) {
+        this._setIdle();
+        if (errorMessage) this._showError(errorMessage);
+      }
+    }
+  }
+
+  // FsbTranscription.ERRORS codes. Notices about the allowance go to the side
+  // panel instead.
+  _fsbErrorMessage(code) {
+    switch (code) {
+      case 'busy':
+        return 'FSB transcription is busy. Try again in a moment.';
+      case 'rate_limited':
+        return 'Too many recordings. Wait a minute, then try again.';
+      case 'unreadable':
+        return 'FSB could not read that recording. Try again.';
+      default:
+        return 'Transcription failed. Try again.';
+    }
+  }
+
   // ── UI State ──
 
   _setStarting() {
@@ -719,6 +938,7 @@ class FSBSpeechToText {
   }
 
   _setIdle() {
+    this._clearAutoStop();
     this.isStarting = false;
     this.isRecording = false;
     this.isTranscribing = false;
@@ -811,7 +1031,7 @@ class FSBSpeechToText {
     return error;
   }
 
-  _startErrorMessage(error, useWhisper) {
+  _startErrorMessage(error, useRecorder) {
     if (error?._fsbUserMessage) return error._fsbUserMessage;
 
     switch (error?.name) {
@@ -829,11 +1049,11 @@ class FSBSpeechToText {
       case 'AbortError':
         return 'Microphone is unavailable or already in use';
       case 'NotSupportedError':
-        return useWhisper
+        return useRecorder
           ? 'Audio recording is not supported in this browser'
           : 'Speech recognition is not supported in this browser';
       default:
-        return useWhisper ? 'Could not access microphone' : 'Could not start speech recognition';
+        return useRecorder ? 'Could not access microphone' : 'Could not start speech recognition';
     }
   }
 
