@@ -94,6 +94,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     url = new URL(url).href;
     const { method, headers, credentials, body, redirect, mode } = init;
     const normalized = Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]));
+    if (normalized['x-airbnb-api-key']) normalized['x-airbnb-api-key'] = '[present]';
     requests.push({ url, method, headers: normalized, credentials, body, redirect, mode });
     const response = accountLookup && url === origin + '/api/users/@me/'
       ? new Response(JSON.stringify({ organization: { id: posthogOrganization }, sensitive_field: 'unreturned' }), {
@@ -160,7 +161,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       requests.splice(2, 1);
       requests.shift();
     } else {
-      assert.deepEqual(worlds, ['MAIN', 'ISOLATED']);
+      assert.deepEqual(worlds, http.legacyActive ? ['MAIN', 'MAIN'] : ['MAIN', 'ISOLATED']);
     }
     // The v3 transport additionally pins the origin. The data sent to the
     // vendor and the existing cookie policy must otherwise match exactly.
@@ -168,7 +169,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     const [previous, current] = requests;
     const targetOrigin = recipe.request.publicAppView ? 'https://public.api.bsky.app'
       : linear ? linearApi : recipe.request.lucidHost ? 'https://' + recipe.request.lucidHost : recipe.request.storageRead === 'hack2hire' ? 'https://api.hack2hire.com' : origin;
-    const mode = targetOrigin === origin ? 'same-origin' : 'cors';
+    const mode = http.legacyActive ? undefined : targetOrigin === origin ? 'same-origin' : 'cors';
     assert.equal(current.mode, mode);
     assert.equal(current.credentials, recipe.authStrategy === 'none' ? 'omit' : 'include');
     assert.equal(new URL(current.url).origin, targetOrigin);
@@ -1721,6 +1722,219 @@ test('Confluence selects only reviewed read variants on the owned tenant', async
   }
 });
 
+const bookingDates = { checkin: '2027-08-20', checkout: '2027-08-22' };
+const bookingOrigin = 'https://www.booking.com';
+const bookingFixtureOptions = { headers: { 'Content-Type': 'text/html' } };
+
+function bookingSearchDocument(name, id) {
+  const hotel = {
+    displayName: { text: name },
+    basicPropertyData: {
+      id, pageName: 'fixture-hotel', accommodationTypeId: 204, location: { countryCode: 'US', city: 'Fixture City' },
+      reviews: { totalScore: 8.7, reviewsCount: 37, totalScoreTextTag: { translation: 'Excellent' } },
+      starRating: { value: 4 }
+    },
+    priceDisplayInfoIrene: { displayPrice: { amountPerStay: { amount: '$210', currency: 'USD' } } },
+    internal_field: 'fixture-unprojected'
+  };
+  const root = {
+    autoCompleteSuggestions: { results: [{ destId: 15, destType: 'CITY', label: 'Fixture City' }] },
+    searchQueries: { 'search({})': {
+      results: [{ displayName: { text: 'Another Hotel' } }, hotel],
+      pagination: { nbResultsTotal: 56, nbResultsPerPage: 25 }, breadcrumbs: [{ name: 'Fixture City' }]
+    } }
+  };
+  return '<html><script type="application/json">{}</script><script type="application/json">'
+    + JSON.stringify({ ROOT_QUERY: root }) + '</script></html>';
+}
+
+test('Booking migrates four bounded search documents with descriptor, request and result parity', async () => {
+  const { compileDocumentReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const handlers = require('../catalog/handlers/booking.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const index = require('../extension/catalog/recipe-index.generated.js');
+  const body = bookingSearchDocument('Fixture Hotel', 26);
+  const destination = 'Fixture City & É';
+  const searchArgs = { ...bookingDates, destination };
+  const propertyArgs = { ...bookingDates, property_name: 'fixture', city: destination };
+  const operations = {
+    'booking.get_property': [propertyArgs, { ss: 'fixture ' + destination }],
+    'booking.get_property_reviews': [propertyArgs, { ss: 'fixture ' + destination }],
+    'booking.search_destinations': [{ query: destination }, { ss: destination, group_children: null }],
+    'booking.search_properties': [searchArgs, { ss: destination }]
+  };
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = index;
+    const results = {};
+    for (const [slug, [args, query]] of Object.entries(operations)) {
+      const entry = catalog.resolve(slug, bookingOrigin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.tier, 'T1a', slug);
+      assert.deepEqual((await compileDocumentReadCandidate(slug, handlers[slug])).recipe, entry.recipe, slug);
+      const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler,
+        args, null, bookingOrigin, { ...bookingFixtureOptions, body, invoke });
+      assert.equal(migrated.tier, 'T1b', slug);
+      assert.equal(request.method, 'GET', slug);
+      assert.equal(request.redirect, 'manual', slug);
+      assert.deepEqual(request.headers, { accept: 'text/html' }, slug);
+      const url = new URL(request.url);
+      assert.equal(url.pathname, '/searchresults.html', slug);
+      assert.equal(url.searchParams.get('group_adults'), '2', slug);
+      assert.equal(url.searchParams.get('no_rooms'), '1', slug);
+      for (const [key, value] of Object.entries(query)) assert.equal(url.searchParams.get(key), value, slug);
+      assert.equal(migrated.text, undefined, slug);
+      assert.equal(JSON.stringify(migrated).includes('fixture-unprojected'), false, slug);
+      results[slug] = migrated.data;
+      const malformed = await replayPair(entry.recipe, entry.legacyHandler.handler, args, null, bookingOrigin, {
+        ...bookingFixtureOptions, body: '<html><script type="application/json">{"ROOT_QUERY"</script></html>', invoke
+      });
+      assert.equal(malformed.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING', slug);
+      assert.equal(malformed.migrated.data, undefined, slug);
+    }
+    assert.equal(results['booking.get_property'].property.id, 26);
+    assert.equal(results['booking.get_property'].property.price_text, '$210');
+    assert.deepEqual(results['booking.get_property_reviews'], {
+      property_name: 'Fixture Hotel', review_score: 8.7, review_score_word: 'Excellent',
+      review_count: 37, star_rating: 4, search_url: results['booking.get_property'].search_url
+    });
+    assert.equal(results['booking.search_destinations'].destinations[0].label, 'Fixture City');
+    const first = results['booking.search_properties'];
+    assert.equal(first.total_results, 56);
+    assert.equal(first.destination_name, 'Fixture City');
+    assert.equal(new URL(first.search_url).searchParams.has('offset'), false);
+    const search = catalog.resolve('booking.search_properties', bookingOrigin);
+    const second = await replayPair(search.recipe, search.legacyHandler.handler, {
+      ...searchArgs, offset: first.results_per_page, adults: 3, children: 2, rooms: 2
+    }, null, bookingOrigin, { ...bookingFixtureOptions, body: bookingSearchDocument('Page Two Hotel', 52), invoke });
+    assert.deepEqual(Object.fromEntries(new URL(second.request.url).searchParams), {
+      ss: destination, checkin: bookingDates.checkin, checkout: bookingDates.checkout,
+      group_adults: '3', group_children: '2', no_rooms: '2', offset: '25'
+    });
+    assert.equal(second.migrated.data.properties[1].id, 52);
+    assert.equal(second.migrated.data.properties[1].name, 'Page Two Hotel');
+    assert.equal(catalog.resolve('booking.navigate_to_search', bookingOrigin).tier, 'T1a');
+    assert.equal(catalog.resolve('booking.navigate_to_property', bookingOrigin).tier, 'T1a');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Booking document transport fails closed and supports legacy cohort rollback', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const index = require('../extension/catalog/recipe-index.generated.js');
+  const slug = 'booking.search_properties';
+  const args = { ...bookingDates, destination: 'Fixture City' };
+  const tabId = 7;
+  const url = bookingOrigin + '/selected';
+  const call = { origin: bookingOrigin, tabId, url };
+  const original = Object.fromEntries(['chrome', 'FsbRecipeIndex', 'FsbConsentPolicyStore',
+    'FsbServiceDenylist', 'location', 'fetch'].map(key => [key, globalThis[key]]));
+  let body = bookingSearchDocument('Fixture Hotel', 26);
+  let tabUrl = url;
+  let observedUrl;
+  let redirected = false;
+  let status = 200;
+  let throws = false;
+  let injections = 0;
+  let requests = 0;
+  try {
+    globalThis.FsbRecipeIndex = index;
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(slug, bookingOrigin);
+    const binding = { trustedProvenance: 'bundled', tabOrigin: bookingOrigin };
+    const bound = interpretRecipe(entry.recipe, args, binding);
+    assert.equal(bound.success, true);
+    for (const recipe of [
+      { ...entry.recipe, endpoint: '/hotel/reserve' },
+      { ...entry.recipe, maxBytes: 1024 },
+      { ...entry.recipe, extract: '@' },
+      { ...entry.recipe, params: { ...entry.recipe.params, required: [] } },
+      { ...entry.recipe, request: { ...entry.recipe.request, query: { client: 'other' } } }
+    ]) {
+      assert.equal(interpretRecipe(recipe, args, binding).success, false);
+    }
+    assert.equal(interpretRecipe(entry.recipe, { ...args, unknown: true }, binding).success, false);
+    assert.equal(interpretRecipe(entry.recipe, args, { ...binding, trustedProvenance: 'learned' }).success, false);
+    globalThis.location = { origin: bookingOrigin, href: url };
+    globalThis.chrome = {
+      tabs: { get: async id => {
+        assert.equal(id, tabId);
+        return { id, url: tabUrl };
+      } },
+      scripting: { executeScript: async ({ target, func, args: scriptArgs }) => {
+        injections++;
+        assert.equal(target.tabId, tabId);
+        return [{ result: await func(...scriptArgs) }];
+      } }
+    };
+    globalThis.fetch = async requestUrl => {
+      requests++;
+      if (throws) throw new Error('fixture internal failure');
+      const response = new Response(body, { status, ...bookingFixtureOptions });
+      Object.defineProperties(response, {
+        url: { value: observedUrl ?? new URL(requestUrl).href },
+        redirected: { value: redirected }
+      });
+      return response;
+    };
+
+    globalThis.FsbServiceDenylist = { isDenied: () => ({ denied: false }) };
+    globalThis.FsbConsentPolicyStore = { readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode: 'off' }) };
+    assert.equal((await invoke(slug, args, call)).code, 'RECIPE_CONSENT_REQUIRED');
+    assert.equal(injections, 0);
+    delete globalThis.FsbConsentPolicyStore;
+    delete globalThis.FsbServiceDenylist;
+    tabUrl = 'https://example.test/';
+    assert.equal((await executeBoundSpec(bound.spec, tabId)).code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal(injections, 0);
+    tabUrl = url;
+    const altered = { ...bound.spec, url: bookingOrigin + '/other' };
+    assert.equal((await executeBoundSpec(altered, tabId)).code, 'RECIPE_SCHEMA_INVALID');
+    assert.equal(injections, 0);
+
+    for (const unexpected of ['https://example.test/', bookingOrigin + '/login', '']) {
+      observedUrl = unexpected;
+      assert.equal((await invoke(slug, args, call)).code, 'RECIPE_LOGGED_OUT');
+    }
+    observedUrl = undefined;
+    redirected = true;
+    assert.equal((await invoke(slug, args, call)).code, 'RECIPE_LOGGED_OUT');
+    redirected = false;
+    status = 403;
+    assert.equal((await invoke(slug, args, call)).code, 'RECIPE_FORBIDDEN');
+    status = 200;
+    body = '<!--' + ' '.repeat(257 * 1024) + '-->' + body;
+    assert.equal((await invoke(slug, args, call)).data.properties[1].id, 26);
+    body = '<html>' + ' '.repeat(4 * 1024 * 1024) + '</html>';
+    assert.equal((await invoke(slug, args, call)).code, 'RECIPE_RESPONSE_TOO_LARGE');
+    throws = true;
+    assert.equal((await executeBoundSpec(bound.spec, tabId)).error, 'request-failed');
+    throws = false;
+
+    body = bookingSearchDocument('Fixture Hotel', 26);
+    const active = await invoke(slug, args, call);
+    const migration = structuredClone(index.migration);
+    migration.cohorts.find(cohort => cohort.id === 'booking-document-reads').enabled = false;
+    globalThis.FsbRecipeIndex = { ...index, migration };
+    const before = requests;
+    const rollback = await invoke(slug, args, call);
+    assert.equal(rollback.tier, 'T1a');
+    assert.deepEqual(rollback.data, active.data);
+    assert.equal(requests, before + 1);
+  } finally {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
 test('Zendesk recipes bind to the selected tenant origin and reject unrelated tab origins', async () => {
   await compiler;
   const recipe = require('../catalog/recipes/cohorts/zendesk.get_ticket.json');
@@ -2016,6 +2230,73 @@ test('bundled page reads invoke only the reviewed action on the selected origin'
     if (original.index === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = original.index;
     globalThis.FsbCapabilityFetch = original.fetch;
+  }
+});
+
+test('packaged Maps place details project initialization state from the reviewed GET', async () => {
+  const { compileDocumentReadCandidate } = await compiler;
+  const slug = 'gmaps.get_place_details';
+  const handler = require('../catalog/handlers/gmaps.js')[slug];
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const migration = structuredClone(bundle.migration);
+  const before = globalThis.FsbRecipeIndex;
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(slug, handler.origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(entry.legacyHandler.handler.sideEffectClass, 'read');
+    const compile = await compileDocumentReadCandidate(slug, handler);
+    assert.equal(compile.status, 'candidate', compile.reason);
+    assert.deepEqual(compile.recipe, entry.recipe);
+
+    const args = { query: 'Café & tea / Fixture' };
+    const embedded = JSON.stringify([['0xabc:0x123', 'Fixture Café',
+      [[0, -85.75, 38.25]], [null, null, 38.26, -85.76], 'unreturned synthetic place metadata'
+    ]]);
+    const document = state => '<script>window.APP_INITIALIZATION_STATE = ' + JSON.stringify(state) + '; window.flags = {};</script>';
+    const page = { body: document([null, null, null, [embedded]]), headers: { 'Content-Type': 'text/html' },
+      tabPath: '/maps/@38.25,-85.75,14z', invoke };
+    const { migrated, request } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, null, handler.origin, page);
+    const placeUrl = handler.origin + '/maps/place/' + encodeURIComponent(args.query);
+    assert.equal(request.url, placeUrl + '?authuser=0&hl=en&gl=us&entry=ttu');
+    assert.equal(request.headers.accept, handler.documentRead.accept);
+    assert.equal(request.redirect, 'manual');
+    assert.equal(migrated.tier, 'T1b');
+    assert.equal(migrated.text, undefined);
+    assert.deepEqual(migrated.data, { place: {
+      name: 'Fixture Café', place_id: '0xabc:0x123', address: '', lat: 38.26, lng: -85.76, rating: 0,
+      review_count: 0, phone: '', website: '', type: '', price_level: '', hours: [], url: placeUrl
+    } });
+
+    const defaults = await replayPair(entry.recipe, entry.legacyHandler.handler, args, null, handler.origin,
+      { ...page, body: document([null, null, null, []]) });
+    assert.deepEqual(defaults.migrated.data.place, { ...migrated.data.place, name: args.query, place_id: '', lat: 0, lng: 0 });
+
+    const malformed = await replayPair(entry.recipe, entry.legacyHandler.handler, args, null, handler.origin,
+      { ...page, body: '<html>No initialization state</html>' });
+    assert.equal(malformed.migrated.success, false);
+    assert.equal(malformed.migrated.data, undefined);
+    const denied = await replayPair(entry.recipe, entry.legacyHandler.handler, args, null, handler.origin,
+      { ...page, status: 401 });
+    assert.equal(denied.migrated.code, 'RECIPE_LOGGED_OUT');
+    assert.equal(denied.migrated.data, undefined);
+    const redirected = await replayPair(entry.recipe, entry.legacyHandler.handler, args, null, handler.origin,
+      { ...page, status: 302, headers: { Location: 'https://denied.example/maps' } });
+    assert.equal(redirected.migrated.success, false);
+    assert.equal(redirected.migrated.data, undefined);
+    const options = { trustedProvenance: 'bundled', tabOrigin: handler.origin };
+    assert.equal(interpretRecipe(entry.recipe, { query: '..' }, options).success, false);
+    assert.equal(interpretRecipe(entry.recipe, { ...args, authuser: '1' }, options).success, false);
+    assert.equal(interpretRecipe(entry.recipe, args, { ...options, tabOrigin: 'https://denied.example' }).success, false);
+
+    migration.cohorts.find(cohort => cohort.id === 'gmaps-document-reads').enabled = false;
+    assert.equal(catalog.resolve(slug, handler.origin).tier, 'T1a');
+  } finally {
+    if (before === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = before;
   }
 });
 
@@ -3258,6 +3539,190 @@ test('eBay storefront recipes reject unreviewed routes, forged transports and de
     const rollback = await invoke(seller.id, args, ctx);
     assert.equal(rollback.tier, 'T1a');
     assert.equal(rollback.data.store_name, 'Fixture seller');
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
+test('Airbnb persisted GETs retain projections, first-party headers and wishlist pagination', async () => {
+  const { compileAirbnbReadCandidate } = await compiler;
+  const handlers = require('../catalog/handlers/airbnb.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke, FsbConsentGate } = require('../extension/utils/capability-router.js');
+  const origin = 'https://www.airbnb.com';
+  const header = {
+    viewer: { user: { id: 'user-1', isExperienceHostV2: true } },
+    presentation: { header: { avatarImageUrl: 'https://fixture.example/avatar.jpg',
+      menuItemGroups: [{ groupId: 'SECONDARY_MENU', items: [{ itemId: 'MESSAGES', badgeCount: 3 }] }] } }
+  };
+  const wishlistData = id => ({
+    presentation: { wishlistIndexPage: { wishlists: [{ id, name: 'Fixture list', productIds: { stayIds: ['stay-1'] } }] } }
+  });
+  const cases = {
+    get_current_user: [{}, header, ['user', 'id'], 'user-1'],
+    get_header_info: [{}, header, ['unread_message_count'], 3],
+    get_inbox_filters: [{}, { viewer: { messagingInbox: { inboxFiltersConfig: {
+      filters: [{ id: 'all', title: 'All', unreadCount: 3 }]
+    } } } }, ['filters', 0, 'unread_count'], '3'],
+    get_map_viewport_info: [{ southwest_lat: -33.8, southwest_lng: -70.9, northeast_lat: -33.2, northeast_lng: -70.2, zoom_level: 9 },
+      { maps: { getMapViewportInfo: { localizedLocationName: 'Fixture place' } } }, ['location_name'], 'Fixture place'],
+    get_message_thread: [{ thread_id: 'fixture+thread/=' }, { threadData: {
+      orderedParticipants: [{ accountId: 'account-1', enrichedParticipantInfo: { name: 'Fixture participant' } }],
+      messages: { edges: [{ node: { id: 'message-1', account: { accountId: 'account-1' }, content: { text: 'Fixture message' } } }] }
+    } }, ['messages', 0, 'sender_name'], 'Fixture participant'],
+    get_user_thumbnail: [{ user_id: '104' }, { userBlock: { users: [{ userRepresentationUrl: {
+      thumbnailUrl: 'https://fixture.example/thumbnail.jpg'
+    } }] } }, ['thumbnail_url'], 'https://fixture.example/thumbnail.jpg'],
+    get_wishlist_items: [{ listing_ids: ['listing+1', 'listing/2'] }, { presentation: { wishlistItemsInfo: [
+      { listingId: 'listing+1', wishlistItems: [{ id: 'wishlist-1', name: 'Fixture wishlist' }] }
+    ] } }, ['items', 0, 'wishlists', 0, 'id'], 'wishlist-1'],
+    is_host: [{}, { viewer: { user: { isHomeHost: true } } }, ['is_host'], true],
+    list_wishlists: [{}, wishlistData('wishlist-first'), ['wishlists', 0, 'id'], 'wishlist-first'],
+    search_suggestions: [{ query: 'San José & coast' }, { presentation: { autoSuggestions: { staysAutoSuggestionResults: [{
+      items: [{ __typename: 'UnknownItem', title: 'Excluded' },
+        { __typename: 'LocationSuggestionItem', title: 'Fixture place', subtitle: 'Fixture region' }]
+    }] } } }, ['suggestions', 0, 'display_name'], 'Fixture place']
+  };
+
+  const previous = globalThis.FsbRecipeIndex;
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  try {
+    catalog.seedHeadHandlers();
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    const cohort = migration.cohorts.find(row => row.id === 'airbnb-persisted-reads');
+    assert.deepEqual(cohort.operations, Object.keys(cases).map(action => 'airbnb.' + action));
+    const variables = {};
+    for (const [action, [input, data, path, expected]] of Object.entries(cases)) {
+      const slug = 'airbnb.' + action;
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.ok(entry.legacyHandler, slug);
+      assert.deepEqual((await compileAirbnbReadCandidate(slug, handlers[slug])).recipe, entry.recipe);
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.decision, 'allow');
+      assert.equal(consent.method, 'GET');
+      assert.equal(consent.sideEffectClass, 'read');
+
+      const payload = { data: { ...data, vendor_hidden_field: 'unreturned' } };
+      const { request, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, input, payload, origin, { invoke });
+      assert.equal(migrated.tier, 'T1b', slug);
+      assert.equal(path.reduce((value, key) => value[key], migrated.data), expected);
+      assert.equal(migrated.headers, undefined);
+      assert.equal(migrated.text, undefined);
+      assert.equal(JSON.stringify(migrated).includes('unreturned'), false);
+      assert.equal(request.method, 'GET');
+      assert.equal(request.redirect, 'manual');
+      assert.equal(request.body, undefined);
+      assert.equal(request.headers['x-airbnb-api-key'], '[present]');
+      assert.equal(request.headers['x-airbnb-graphql-platform-client'], 'minimalist-niobe');
+      const url = new URL(request.url);
+      const [, , , operationName, hash] = url.pathname.split('/');
+      assert.equal(url.pathname, entry.recipe.endpoint);
+      assert.equal(url.searchParams.get('operationName'), operationName);
+      assert.equal(url.searchParams.get('locale'), 'en');
+      assert.equal(url.searchParams.get('currency'), 'USD');
+      assert.deepEqual(JSON.parse(url.searchParams.get('extensions')), { persistedQuery: { version: 1, sha256Hash: hash } });
+      variables[action] = JSON.parse(url.searchParams.get('variables'));
+
+      const failed = await replayPair(entry.recipe, entry.legacyHandler.handler, input, {
+        ...payload, errors: [{ message: 'unreturned GraphQL error' }]
+      }, origin, { invoke });
+      assert.equal(failed.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING', slug);
+      assert.equal(JSON.stringify(failed.migrated).includes('unreturned'), false);
+    }
+    assert.deepEqual(variables.get_map_viewport_info, { request: { boundingBox: {
+      southwest: { lat: -33.8, lng: -70.9 }, northeast: { lat: -33.2, lng: -70.2 }
+    }, zoomLevel: 9 } });
+    assert.equal(variables.get_message_thread.globalThreadId, cases.get_message_thread[0].thread_id);
+    assert.equal(variables.get_message_thread.numRequestedMessages, 50);
+    assert.deepEqual(variables.get_user_thumbnail.ids, [btoa('User:104')]);
+    assert.deepEqual(variables.get_wishlist_items.listingIds, cases.get_wishlist_items[0].listing_ids);
+    assert.deepEqual(variables.search_suggestions.autoSuggestionsRequest.rawParams,
+      [{ filterName: 'query', filterValues: [cases.search_suggestions[0].query] }]);
+    assert.equal(variables.list_wishlists.limit, 12);
+    assert.equal(variables.list_wishlists.offset, 0);
+    const { recipe, legacyHandler } = catalog.resolve('airbnb.list_wishlists', origin);
+    const second = await replayPair(recipe, legacyHandler.handler, { offset: 12 },
+      { data: wishlistData('wishlist-second') }, origin, { invoke });
+    assert.equal(JSON.parse(new URL(second.request.url).searchParams.get('variables')).offset, 12);
+    assert.equal(second.migrated.data.wishlists[0].id, 'wishlist-second');
+
+    const forbidden = await replayPair(recipe, legacyHandler.handler, {}, { error: 'unreturned HTTP error' },
+      origin, { invoke, status: 403 });
+    assert.equal(forbidden.migrated.code, 'RECIPE_FORBIDDEN');
+    assert.equal(JSON.stringify(forbidden.migrated).includes('unreturned'), false);
+    cohort.enabled = false;
+    for (const slug of cohort.operations) assert.equal(catalog.resolve(slug, origin).tier, 'T1a');
+    assert.equal(catalog.resolve('airbnb.get_listing_from_page', origin).tier, 'T1b');
+    const rollback = await replayPair(recipe, legacyHandler.handler, {}, { data: wishlistData('rollback') },
+      origin, { invoke, legacyActive: true });
+    assert.equal(rollback.migrated.tier, 'T1a');
+    assert.equal(rollback.migrated.data.wishlists[0].id, 'rollback');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Airbnb persisted GETs fail closed on rejected consent, wrong tabs and changed requests', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const recipe = require('../catalog/recipes/cohorts/airbnb.get_current_user.json');
+  const index = require('../extension/catalog/recipe-index.generated.js');
+  const origin = recipe.origin;
+  const previous = { chrome: globalThis.chrome, fetch: globalThis.fetch, location: globalThis.location,
+    FsbRecipeIndex: globalThis.FsbRecipeIndex, FsbConsentPolicyStore: globalThis.FsbConsentPolicyStore };
+  const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const bound = interpretRecipe(recipe, {}, opts);
+  assert.equal(bound.success, true);
+  assert.equal(interpretRecipe(recipe, {}, { ...opts, tabOrigin: 'https://airbnb.com' }).code, 'RECIPE_ORIGIN_MISMATCH');
+  for (const changed of [
+    { ...recipe, method: 'POST' },
+    { ...recipe, endpoint: '/api/v3/Unreviewed' },
+    { ...recipe, request: { query: { operationName: 'Unreviewed' } } }
+  ]) {
+    assert.equal(interpretRecipe(changed, {}, opts).code, 'RECIPE_SCHEMA_INVALID');
+  }
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = index;
+    let tabOrigin = 'https://other.example';
+    let injections = 0;
+    globalThis.chrome = {
+      tabs: { get: async () => ({ url: tabOrigin + '/' }) },
+      scripting: { executeScript: async ({ func, args }) => {
+        injections++;
+        return [{ result: await func(...args) }];
+      } }
+    };
+
+    assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+    tabOrigin = origin;
+    assert.equal((await executeBoundSpec({ ...bound.spec, url: origin + '/unreviewed' }, 7)).code, 'RECIPE_SCHEMA_INVALID');
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}),
+      getConsentForOrigin: () => ({ mode: 'off' })
+    };
+    assert.equal((await invoke(recipe.id, {}, { origin, tabId: 7 })).code, 'RECIPE_CONSENT_REQUIRED');
+    assert.equal(injections, 0);
+
+    globalThis.location = { origin };
+    for (const responseUrl of ['', 'https://other.example/account']) {
+      globalThis.fetch = async () => {
+        const response = new Response(JSON.stringify({ data: { viewer: { user: { id: 'unreturned' } } } }));
+        Object.defineProperty(response, 'url', { value: responseUrl });
+        return response;
+      };
+      const failed = await executeBoundSpec(bound.spec, 7);
+      assert.equal(failed.success, false);
+      assert.equal(failed.redirected, true);
+      assert.equal(failed.data, undefined);
+    }
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete globalThis[key];

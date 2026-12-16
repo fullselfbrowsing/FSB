@@ -1120,6 +1120,39 @@
         "yelp.get_business",
         "yelp.search_businesses"
       ]
+    },
+    {
+      "id": "airbnb-persisted-reads",
+      "enabled": true,
+      "operations": [
+        "airbnb.get_current_user",
+        "airbnb.get_header_info",
+        "airbnb.get_inbox_filters",
+        "airbnb.get_map_viewport_info",
+        "airbnb.get_message_thread",
+        "airbnb.get_user_thumbnail",
+        "airbnb.get_wishlist_items",
+        "airbnb.is_host",
+        "airbnb.list_wishlists",
+        "airbnb.search_suggestions"
+      ]
+    },
+    {
+      "id": "gmaps-document-reads",
+      "enabled": true,
+      "operations": [
+        "gmaps.get_place_details"
+      ]
+    },
+    {
+      "id": "booking-document-reads",
+      "enabled": true,
+      "operations": [
+        "booking.get_property",
+        "booking.get_property_reviews",
+        "booking.search_destinations",
+        "booking.search_properties"
+      ]
     }
   ]
 }

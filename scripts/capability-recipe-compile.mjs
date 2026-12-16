@@ -735,6 +735,33 @@ export async function compileStarbucksOrchestraCandidate(slug, handler) {
   }
 }
 
+export async function compileAirbnbReadCandidate(slug, handler) {
+  try {
+    const origin = 'https://www.airbnb.com';
+    const contract = handler.persistedRead;
+    if (!slug.startsWith('airbnb.') || handler.origin !== origin || handler.sideEffectClass !== 'read' || !contract) {
+      reject('unsupported-airbnb-persisted-read');
+    }
+    const recipe = {
+      schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET',
+      authStrategy: 'same-origin-cookie', params: structuredClone(handler.params), request: {}, responseDecoder: 'airbnb-persisted'
+    };
+    for (const args of sampleReadArguments(handler.params, { sampleStringArrays: true })) {
+      const legacy = await probeRequest(handler, args, origin);
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      if (!bound.success || legacy.url !== bound.spec.url || legacy.method !== 'GET' || legacy.origin !== origin
+          || legacy.authStrategy !== recipe.authStrategy || legacy.body != null || legacy.followRedirects
+          || legacy.authSource || legacy.csrfSource || legacy._authNeed || Object.keys(legacy.query || {}).length
+          || !isDeepStrictEqual(legacy.headers, bound.spec.headers)) {
+        reject('airbnb-persisted-request-parity');
+      }
+    }
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
+}
+
 export async function compilePinterestReadCandidate(slug, handler, resource) {
   try {
     const origin = 'https://www.pinterest.com';
@@ -998,6 +1025,36 @@ export async function compileYelpReadCandidate(slug, handler) {
   }
 }
 
+export async function compileDocumentReadCandidate(slug, handler, { samples } = {}) {
+  try {
+    const { documentRead: contract, origin } = handler;
+    if (!contract || handler.sideEffectClass !== 'read' || handler.executionAvailable === false) {
+      reject('unsupported-reviewed-document-contract');
+    }
+    const recipe = {
+      schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET', authStrategy: 'same-origin-cookie',
+      params: structuredClone(handler.params), request: { header: { Accept: contract.accept } },
+      responseDecoder: 'reviewed-document'
+    };
+    for (const args of samples ?? sampleReadArguments(recipe.params)) {
+      const captured = await probeRequest(handler, args, origin);
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      if (!bound.success || !captured || captured.url !== bound.spec.url || captured.origin !== origin
+          || captured.method !== 'GET' || captured.authStrategy !== recipe.authStrategy
+          || captured.body != null || captured.extract != null || captured.followRedirects
+          || captured.csrfSource || captured._authNeed || captured.authSource
+          || captured.credentials && captured.credentials !== 'include'
+          || Object.keys(captured.query || {}).length
+          || !isDeepStrictEqual(captured.headers, bound.spec.headers)) {
+        reject('reviewed-document-request-parity');
+      }
+    }
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
+}
+
 export async function compilePageReadCandidate(slug, handler) {
   try {
     if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false) reject('operation-is-not-a-read');
@@ -1073,8 +1130,11 @@ export async function compileCatalogReads(slugs = []) {
   const results = [];
   for (const slug of slugs.length ? slugs : Array.from(entries.keys()).sort()) {
     const handler = entries.get(slug);
-    const result = handler ? await (handler.responseContract?.kind === 'yelp-read'
-      ? compileYelpReadCandidate(slug, handler) : compileReadCandidate(slug, handler))
+    let compile = compileReadCandidate;
+    if (handler?.responseContract?.kind === 'yelp-read') compile = compileYelpReadCandidate;
+    if (handler?.documentRead) compile = compileDocumentReadCandidate;
+    if (slug.startsWith('airbnb.') && handler?.persistedRead) compile = compileAirbnbReadCandidate;
+    const result = handler ? await compile(slug, handler)
       : { slug, status: 'unsupported', reason: 'unknown-read-operation' };
     if (result.reason === 'handler-unavailable') result.unavailableReason = await readUnavailableReason(handler);
     results.push(result);

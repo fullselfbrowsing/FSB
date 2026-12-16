@@ -338,6 +338,30 @@
     } catch (err) { return false; }
   }
 
+  function bindAirbnbPersistedRead(recipe, args, authMod, opts) {
+    var origin = 'https://www.airbnb.com';
+    if (opts.tabOrigin !== origin) {
+      return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'airbnb-origin' });
+    }
+    var handlers = global.FsbHandlerAirbnb;
+    var handler = handlers && owns(handlers, recipe.id) && handlers[recipe.id];
+    var contract = handler && handler.persistedRead;
+    if (!contract || recipe.origin !== origin || handler.origin !== origin || handler.sideEffectClass !== 'read'
+        || recipe.endpoint !== contract.endpoint || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+        || Object.keys(recipe.request).length || recipe.tenantFamily || recipe.sessionContext || recipe.dashboardRead
+        || recipe.emptyAsMissing || recipe.pagination || recipe.extract || recipe.responseShape || recipe.expectedShape
+        || JSON.stringify(recipe.params) !== JSON.stringify(handler.params)) {
+      throw new Error('invalid-airbnb-persisted-read');
+    }
+    var spec = contract.bind(args);
+    if (spec.url.length > 16384) { throw new Error('request-url-size'); }
+    spec.schemaVersion = 3;
+    spec.reviewedDecoder = { kind: 'airbnb-persisted', id: recipe.id, args: args };
+    if (recipe.maxBytes !== undefined) { spec.maxBytes = recipe.maxBytes; }
+    if (recipe.timeoutMs !== undefined) { spec.timeoutMs = recipe.timeoutMs; }
+    return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, spec, recipe) };
+  }
+
   function bindPinterestResource(recipe, args, authMod, opts, bindings, request) {
     var origin = 'https://www.pinterest.com';
     var handlers = global.FsbHandlerPinterest;
@@ -472,6 +496,58 @@
     return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, spec, recipe) };
   }
 
+  function reviewedDocumentHandler(id) {
+    var app = typeof id === 'string' ? id.split('.')[0] : '';
+    var handlers = app === 'booking' ? global.FsbHandlerBooking
+        : app === 'gmaps' ? global.FsbHandlerGmaps : null;
+    var handler = handlers && owns(handlers, id) && handlers[id];
+    return handler && handler.sideEffectClass === 'read' && handler.documentRead ? handler : null;
+  }
+
+  function reviewedDocumentUrl(handler, args) {
+    var contract = handler.documentRead;
+    var validator = getFSBRecipeValidator(handler.params, '2020-12');
+    if (!validator || !validator.validate(args).valid) { throw new Error('invalid-reviewed-document-arguments'); }
+    var requestUrl = contract.bind(args);
+    if (typeof requestUrl !== 'string' || requestUrl.length > 16384) {
+      throw new Error('invalid-reviewed-document-url');
+    }
+    var url = new URL(requestUrl);
+    var keys = Array.from(url.searchParams.keys());
+    var match = contract.pathPattern ? contract.pathPattern.test(url.pathname) : url.pathname === contract.endpoint;
+    if (!match || url.origin !== handler.origin || url.username || url.password || url.hash
+        || requestUrl.slice(handler.origin.length).split('?')[0] !== url.pathname
+        || new Set(keys).size !== keys.length || keys.some(function(key) { return !contract.queryKeys.includes(key); })) {
+      throw new Error('invalid-reviewed-document-url');
+    }
+    return requestUrl;
+  }
+
+  function bindReviewedDocument(recipe, args, authMod, opts, request) {
+    var handler = reviewedDocumentHandler(recipe.id);
+    var contract = handler && handler.documentRead;
+    if (!contract || recipe.origin !== handler.origin || opts.tabOrigin !== handler.origin
+        || ['tenantFamily', 'sessionContext', 'dashboardRead', 'pageRead', 'extract', 'responseShape', 'expectedShape',
+          'pagination', 'maxBytes', 'timeoutMs', 'emptyAsMissing'].some(function(key) { return owns(recipe, key); })
+        || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie' || recipe.endpoint !== contract.endpoint
+        || JSON.stringify(recipe.params) !== JSON.stringify(handler.params)
+        || Object.keys(request).length !== 1 || Object.keys(request.header || {}).length !== 1
+        || request.header.Accept !== contract.accept) {
+      throw new Error('invalid-reviewed-document-contract');
+    }
+    var spec = {
+      schemaVersion: 3,
+      url: reviewedDocumentUrl(handler, args),
+      origin: handler.origin,
+      method: 'GET',
+      authStrategy: 'same-origin-cookie',
+      headers: { Accept: contract.accept },
+      body: null,
+      reviewedDocument: { id: recipe.id, args: args }
+    };
+    return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, spec, recipe) };
+  }
+
   function validateStorefrontGetSpec(spec) {
     var decoder = spec.reviewedDecoder;
     var handler = storefrontReadHandler(decoder.id, spec.origin);
@@ -581,8 +657,14 @@
       var bindings = { properties: properties, args: args, optional: new Set() };
       var request = recipe.request || {};
       var targetOrigin = origin;
+      if (recipe.responseDecoder === 'airbnb-persisted') {
+        return bindAirbnbPersistedRead(recipe, args, authMod, opts);
+      }
       if (recipe.responseDecoder === 'pinterest-resource') {
         return bindPinterestResource(recipe, args, authMod, opts, bindings, request);
+      }
+      if (recipe.responseDecoder === 'reviewed-document') {
+        return bindReviewedDocument(recipe, args, authMod, opts, request);
       }
       if (request.pinterestResource) { throw new Error('missing-pinterest-response-decoder'); }
       if (recipe.responseDecoder === 'storefront-get') {
@@ -1383,7 +1465,9 @@
     interpretRecipe: interpretRecipe,
     templateEndpoint: templateEndpoint,
     validateStorefrontGetSpec: validateStorefrontGetSpec,
-    getFSBJmespath: getFSBJmespath
+    getFSBJmespath: getFSBJmespath,
+    reviewedDocumentHandler: reviewedDocumentHandler,
+    reviewedDocumentUrl: reviewedDocumentUrl
   };
 
   global.FsbCapabilityInterpreter = exportsObj;   // SW importScripts consumer reads this global

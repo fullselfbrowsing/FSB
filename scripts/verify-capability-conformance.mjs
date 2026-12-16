@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
@@ -6,6 +7,7 @@ import { readRecipeMigration } from './capability-readiness-metadata.mjs';
 import { readDescriptorOverrides, verifyDescriptorOverrides } from './lib/capability-catalog-overrides.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(import.meta.url);
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
 
 function loadJsonDirectory(path) {
@@ -81,7 +83,24 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && ['text/html', 'application/json'].includes(contract.accept)
       && recipe.maxBytes === contract.maxBytes
       && isDeepStrictEqual(recipe.emptyAsMissing, contract.emptyAsMissing);
-    const decoderAccept = storefrontRead ? contract.accept : atlasProfile ? 'text/html,application/xhtml+xml'
+    const app = slug.split('.')[0];
+    const documentPath = `catalog/handlers/${app}.js`;
+    const reviewedDocument = recipe.responseDecoder === 'reviewed-document';
+    const documentHandler = reviewedDocument && reviewedException && evidence.path === documentPath
+      && ['booking', 'gmaps'].includes(app) && require('../' + documentPath)[slug];
+    const documentRead = documentHandler?.documentRead;
+    if (reviewedDocument && (!documentRead || documentHandler.sideEffectClass !== 'read'
+      || recipe.origin !== documentHandler.origin || recipe.endpoint !== documentRead.endpoint
+      || recipe.authStrategy !== 'same-origin-cookie'
+      || ['tenantFamily', 'sessionContext', 'dashboardRead', 'pageRead', 'extract', 'responseShape', 'expectedShape',
+        'pagination', 'maxBytes', 'timeoutMs', 'emptyAsMissing'].some(key => Object.hasOwn(recipe, key))
+      || !isDeepStrictEqual(recipe.params, documentHandler.params)
+      || !isDeepStrictEqual(recipe.request, { header: { Accept: documentRead.accept } })
+      || !isDeepStrictEqual(contract.queryKeys, documentRead.queryKeys))) {
+      failures.push(slug + ': document request differs from the reviewed binding');
+    }
+    const decoderAccept = reviewedDocument ? documentRead?.accept
+      : storefrontRead ? contract.accept : atlasProfile ? 'text/html,application/xhtml+xml'
       : recipe.responseDecoder === 'lucid-role' && lucidRead && slug === 'lucid.get_document_role'
         ? 'text/html,application/json,text/plain,*/*'
       : ['facebook-marketplace-html', 'hackernews-html'].includes(recipe.responseDecoder)
@@ -111,13 +130,17 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       || !isDeepStrictEqual(recipe.request, { header: { Accept: 'application/json' } }))) {
       failures.push(slug + ': read differs from the reviewed Reddit transport');
     }
+    const airbnbRead = recipe.responseDecoder === 'airbnb-persisted';
+    const pinnedAirbnbRead = slug.startsWith('airbnb.') && recipe.origin === 'https://www.airbnb.com'
+      && isDeepStrictEqual(recipe.request, {}) && recipe.authStrategy === 'same-origin-cookie'
+      && evidence.path === 'catalog/handlers/airbnb.js' && /^\/api\/v3\/[A-Za-z][A-Za-z0-9]+\/[0-9a-f]{64}$/.test(recipe.endpoint);
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
       && (!reviewedException || (recipe.responseDecoder === 'storefront-get' && !storefrontRead)
         || (recipe.responseDecoder === 'yelp-read' && !yelpRead)
         || (recipe.method !== 'GET' && !orchestraRead && !dominosRead)
         || (pinterestRead
           ? recipe.origin !== 'https://www.pinterest.com' || !recipe.request?.pinterestResource
-          : recipe.request?.header?.Accept !== decoderAccept)))) {
+          : airbnbRead ? !pinnedAirbnbRead : recipe.request?.header?.Accept !== decoderAccept)))) {
       failures.push(slug + ': read differs from the reviewed decoder');
     }
     if (recipe.responseDecoder === 'airtable-json') {

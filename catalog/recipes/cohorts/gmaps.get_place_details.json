@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "gmaps.get_place_details",
+  "origin": "https://www.google.com",
+  "endpoint": "/maps/place/{{query}}",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Place name or address"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "text/html,application/xhtml+xml,application/json"
+    }
+  },
+  "responseDecoder": "reviewed-document"
+}

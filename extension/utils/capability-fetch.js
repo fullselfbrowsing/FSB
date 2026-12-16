@@ -138,6 +138,9 @@
       var pinterestRead = spec && spec.pinterestRead === true;
       var storefrontGet = spec && spec.schemaVersion === 3 && spec.storefrontGet === true;
       var dominosRead = spec && spec.schemaVersion === 3 && spec.dominosRead === true;
+      var documentRead = spec && spec.schemaVersion === 3 && spec.documentRead === true;
+      var airbnbRead = spec && spec.schemaVersion === 3 && spec.airbnbRead === true;
+      var pinnedRead = documentRead || airbnbRead;
 
       async function readBody(response, maxBytes) {
         var text = '';
@@ -708,8 +711,9 @@
         // Defensive body read (Pitfall 5): read status + url FIRST so the
         // 200-vs-302 signal is never lost to a parse throw on an HTML body.
         var status = resp.status;
-        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead || storefrontGet || dominosRead;
-        var finalUrl = pinnedResponse ? new URL(requestUrl).href : dashboardRead ? requestUrl : resp.url;
+        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead || storefrontGet || dominosRead || pinnedRead;
+        var expectedFinalUrl = pinnedResponse ? new URL(requestUrl).href : null;
+        var finalUrl = documentRead ? resp.url : expectedFinalUrl || (dashboardRead ? requestUrl : resp.url);
         // IN-01: in the default redirect:'manual' mode (init above) a 3xx is surfaced
         // as an opaqueredirect (resp.type === 'opaqueredirect', status 0), so the
         // opaqueredirect disjunct is what actually fires for a login redirect. The
@@ -721,7 +725,7 @@
           if (resp.body) { resp.body.cancel().catch(function () {}); }
           return { error: 'request-origin-mismatch', failureKind: 'origin' };
         }
-        if (pinnedResponse && (redirected || resp.url !== finalUrl)) {
+        if (pinnedResponse && (redirected || resp.url !== expectedFinalUrl)) {
           if (resp.body) { resp.body.cancel().catch(function () {}); }
           return { status: status, redirected: true, json: null, text: null };
         }
@@ -745,15 +749,17 @@
           ? Math.min(PARSE_LIMIT, Math.max(1024, spec.maxBytes))
           : PARSE_LIMIT;
         var payload = { text: '', exceeded: false };
-        if (!(storageRead || dominosRead) || (!redirected && resp.ok)) {
+        if (!(storageRead || dominosRead || pinnedRead) || (!redirected && resp.ok)) {
           payload = await readBody(resp, maxBytes);
         } else if (resp.body) {
           resp.body.cancel().catch(function () {});
         }
         var text = payload.text;
         var bodyLimitExceeded = payload.exceeded;
-        var protectedAuth = dashboardAuth || (pinterestRead && token ? { carriers: [token] } : null);
-        var rejectedResponse = dashboardRead ? 'dashboard-response-rejected' : 'pinterest-response-rejected';
+        var protectedAuth = dashboardAuth || (pinterestRead && token ? { carriers: [token] } : null)
+          || (airbnbRead ? { carriers: [headers['X-Airbnb-API-Key']] } : null);
+        var rejectedResponse = dashboardRead ? 'dashboard-response-rejected'
+          : airbnbRead ? 'airbnb-response-rejected' : 'pinterest-response-rejected';
         if (containsDashboardCarrier(text, protectedAuth)) {
           return { error: rejectedResponse, failureKind: 'network' };
         }
@@ -772,7 +778,7 @@
           return { error: rejectedResponse, failureKind: 'network' };
         }
         var truncated = bodyLimitExceeded;
-        if (!storefrontGet && !parsed && text && text.length > CAP) {
+        if (!storefrontGet && !documentRead && !parsed && text && text.length > CAP) {
           text = text.slice(0, CAP);
           truncated = true;
         }
@@ -784,12 +790,13 @@
           finalUrl: finalUrl,
           redirected: redirected,
           json: json,
-          text: json || dashboardRead || pinterestRead || linearWebRead || dominosRead ? null : text,
+          text: json || dashboardRead || pinterestRead || linearWebRead || dominosRead || airbnbRead ? null : text,
           truncated: truncated
         };
         if (bodyLimitExceeded) { result.bodyLimitExceeded = true; }
         if (resp.headers && typeof resp.headers.get === 'function') {
-          var link = dashboardRead || pinterestRead || linearWebRead || storageRead || dominosRead ? null : resp.headers.get('link');
+          var link = dashboardRead || pinterestRead || linearWebRead || storageRead
+            || dominosRead || pinnedRead ? null : resp.headers.get('link');
           var retryAfter = resp.headers.get('retry-after');
           if (retryAfter && containsDashboardCarrier(retryAfter, protectedAuth)) { retryAfter = null; }
           if ((link && link.length <= 8192) || (retryAfter && retryAfter.length <= 128)) {
@@ -812,7 +819,7 @@
           return { error: 'request-timeout', failureKind: 'timeout' };
         }
         var errorMessage = storefrontGet ? 'storefront-request-failed' : dashboardRead ? 'dashboard-request-failed' : pinterestRead ? 'pinterest-request-failed'
-          : linearWebRead ? 'linear-request-failed' : storageRead || dominosRead ? 'request-failed'
+          : linearWebRead ? 'linear-request-failed' : storageRead || dominosRead || pinnedRead ? 'request-failed'
           : ((err && err.message) ? err.message : String(err));
         return { error: errorMessage, failureKind: 'network' };
       } finally {
@@ -6258,13 +6265,53 @@
     } catch (originErr) {
       tabOrigin = null;
     }
-    if (!tabOrigin || tabOrigin !== (spec && spec.origin)) {
+    var reviewedDocument = spec && spec.reviewedDocument;
+    var reviewedDecoder = spec && spec.reviewedDecoder;
+    var airbnbDecoder = reviewedDecoder && reviewedDecoder.kind === 'airbnb-persisted' && reviewedDecoder;
+    if (!tabOrigin || tabOrigin !== (spec && spec.origin)
+        || ((reviewedDocument || airbnbDecoder) && (tabUrl.username || tabUrl.password))) {
+      if (reviewedDocument || airbnbDecoder) {
+        return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'reviewed-read-tab-origin' });
+      }
       // Dual-field typed error BEFORE any executeScript side effect.
       return _typedError('RECIPE_ORIGIN_MISMATCH', {
         url: spec && spec.url,
         origin: spec && spec.origin,
         tabOrigin: tabOrigin
       });
+    }
+
+    var documentHandler = null;
+    if (reviewedDocument) {
+      var interpreter = global.FsbCapabilityInterpreter;
+      try {
+        documentHandler = interpreter && interpreter.reviewedDocumentHandler(reviewedDocument.id);
+        if (!documentHandler || documentHandler.origin !== tabOrigin
+            || spec.schemaVersion !== 3 || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie'
+            || spec.credentials !== 'include' || spec.followRedirects || spec.csrfSource || spec.authSource
+            || spec._authNeed || spec.body != null || !spec.headers || Object.keys(spec.headers).length !== 1
+            || spec.headers.Accept !== documentHandler.documentRead.accept
+            || spec.url !== interpreter.reviewedDocumentUrl(documentHandler, reviewedDocument.args)) {
+          throw new Error('invalid-reviewed-document-spec');
+        }
+      } catch (_err) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-reviewed-document-spec' });
+      }
+    }
+
+    var airbnbContract;
+    var airbnbSpec;
+    if (airbnbDecoder) {
+      var airbnbHandlers = global.FsbHandlerAirbnb;
+      var airbnbHandler = airbnbHandlers && Object.hasOwn(airbnbHandlers, airbnbDecoder.id) && airbnbHandlers[airbnbDecoder.id];
+      airbnbContract = airbnbHandler && airbnbHandler.sideEffectClass === 'read' && airbnbHandler.persistedRead;
+      if (airbnbContract) {
+        try { airbnbSpec = airbnbContract.bind(airbnbDecoder.args); } catch (_err) { /* Invalid input. */ }
+      }
+      if (!airbnbSpec || spec.schemaVersion !== 3 || spec.url !== airbnbSpec.url || spec.origin !== airbnbSpec.origin
+          || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie' || spec.followRedirects) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-airbnb-persisted-request' });
+      }
     }
 
     var mongoProfile = spec.schemaVersion === 3 && spec.mongodbProfile === true;
@@ -6341,6 +6388,18 @@
     if (storefrontGet) { fetchSpec.storefrontGet = true; }
     if (dominosRead) { fetchSpec.dominosRead = true; }
     if (starbucksDocument) { fetchSpec.url = tabOrigin + tabUrl.pathname; }
+    if (documentHandler) {
+      fetchSpec = {
+        schemaVersion: 3, documentRead: true,
+        url: spec.url, origin: spec.origin, method: 'GET', credentials: 'include',
+        headers: { Accept: documentHandler.documentRead.accept }
+      };
+    }
+    if (airbnbSpec) {
+      fetchSpec = Object.assign(airbnbSpec, {
+        schemaVersion: 3, airbnbRead: true, maxBytes: spec.maxBytes, timeoutMs: spec.timeoutMs
+      });
+    }
     try {
       results = await c.scripting.executeScript({
         target: { tabId: tabId },
@@ -6360,7 +6419,8 @@
       await _deleteSnapshotBestEffort(store, taskId);
       return {
         success: false,
-        error: 'executeScript failed: ' + (execErr && execErr.message ? execErr.message : String(execErr)),
+        error: documentHandler || airbnbDecoder ? 'request-failed'
+          : 'executeScript failed: ' + (execErr && execErr.message ? execErr.message : String(execErr)),
         failureKind: 'network'
       };
     }
@@ -6382,7 +6442,24 @@
       return { success: false, error: 'no result from page fetch', failureKind: 'network' };
     }
     if (r.error) {
-      return Object.assign({ success: false, error: r.error }, r.failureKind ? { failureKind: r.failureKind } : {});
+      return Object.assign({ success: false, error: documentHandler && r.failureKind === 'network' ? 'request-failed' : r.error },
+        r.failureKind ? { failureKind: r.failureKind } : {});
+    }
+
+    if (documentHandler) {
+      var documentRedirect = r.redirected === true || r.finalUrl !== new URL(spec.url).href;
+      if (documentRedirect || !Number.isInteger(r.status) || r.status < 200 || r.status >= 300
+          || r.truncated || r.bodyLimitExceeded) {
+        return { success: false, status: r.status, redirected: documentRedirect,
+          bodyLimitExceeded: r.truncated === true || r.bodyLimitExceeded === true };
+      }
+      try {
+        return documentHandler.documentRead.decode({
+          success: true, status: r.status, text: r.text, data: r.json
+        }, reviewedDocument.args, spec.url);
+      } catch (_err) {
+        return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-reviewed-document' });
+      }
     }
 
     if (spec.schemaVersion === 3 && spec.linearWebRead) {
@@ -6449,6 +6526,17 @@
         return dominosContract.decode({ success: true, status: r.status, data: r.json });
       } catch (_err) {
         return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-dominos-response' });
+      }
+    }
+
+    if (airbnbContract) {
+      if (r.redirected || r.ok !== true || !Number.isInteger(r.status) || r.status < 200 || r.status >= 300 || r.truncated) {
+        return contextReadFailure(r);
+      }
+      try {
+        return airbnbContract.decode({ success: true, status: r.status, data: r.json }, airbnbDecoder.args);
+      } catch (_err) {
+        return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-airbnb-response-envelope' });
       }
     }
 

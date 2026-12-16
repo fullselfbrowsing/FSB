@@ -301,8 +301,8 @@
       },
       extract: projection,
       responseDecoder: { enum: [
-        'airtable-json', 'dominos-graphql', 'facebook-marketplace-html', 'hackernews-html', 'lucid-role',
-        'mongodb-current-user', 'pandaexpress-olo', 'pinterest-resource', 'redfin-stingray', 'reddit-json',
+        'airbnb-persisted', 'airtable-json', 'dominos-graphql', 'facebook-marketplace-html', 'hackernews-html', 'lucid-role',
+        'mongodb-current-user', 'pandaexpress-olo', 'pinterest-resource', 'redfin-stingray', 'reddit-json', 'reviewed-document',
         'starbucks-html', 'starbucks-json', 'starbucks-orchestra', 'storefront-get', 'yelp-read'
       ] },
       responseShape: projection,

@@ -250,18 +250,30 @@
   }
 
   function graphRead(slug, params, operationName, hash, variablesForArgs, mapper) {
+    function bind(args) {
+      var variables = typeof variablesForArgs === 'function' ? variablesForArgs(args || {}) : variablesForArgs;
+      return graphSpec(operationName, hash, variables);
+    }
+
+    function decode(result, args) {
+      var graph = payloadFromResult(result, slug);
+      if (!graph.ok) { return graph.result; }
+      var mapped = mapper(graph.data, args || {});
+      if (!mapped) { return fallback(slug, 'airbnb-graphql-shape-mismatch'); }
+      return { success: true, status: graph.status, data: mapped };
+    }
+
     return {
       tier: 'T1a',
       origin: AIRBNB_ORIGIN,
       sideEffectClass: 'read',
       params: params,
+      persistedRead: Object.freeze({ endpoint: '/api/v3/' + operationName + '/' + hash, bind: bind, decode: decode }),
       async handle(args, ctx) {
-        var variables = typeof variablesForArgs === 'function' ? variablesForArgs(args || {}) : variablesForArgs;
-        var graph = await fetchGraph(slug, ctx, operationName, hash, variables);
-        if (!graph.ok) { return graph.result; }
-        var mapped = mapper(graph.data, args || {});
-        if (!mapped) { return fallback(slug, 'airbnb-graphql-shape-mismatch'); }
-        return { success: true, status: graph.status, data: mapped };
+        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
+          return fallback(slug, 'airbnb-execute-bound-spec-unavailable');
+        }
+        return decode(await ctx.executeBoundSpec(bind(args), ctx.tabId), args);
       }
     };
   }

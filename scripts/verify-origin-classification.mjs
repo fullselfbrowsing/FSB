@@ -1965,7 +1965,9 @@ function readBookingRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   ];
   const hasPublicHtmlGuard = /Booking\.com public same-origin HTML READ head/.test(handlerText)
     && /var\s+BOOKING_ORIGIN\s*=\s*['"]https:\/\/www\.booking\.com['"]/.test(handlerText)
-    && /headers\s*:\s*\{\s*['"]Accept['"]\s*:\s*['"]text\/html['"]\s*\}/.test(handlerText)
+    // The legacy request and reviewed document contract share the pinned header.
+    && /var\s+HTML_ACCEPT\s*=\s*['"]text\/html['"]/.test(handlerText)
+    && /headers\s*:\s*\{\s*['"]Accept['"]\s*:\s*HTML_ACCEPT\s*\}/.test(handlerText)
     && /authStrategy\s*:\s*['"]same-origin-cookie['"]/.test(handlerText)
     && /htmlSpec\(\s*path\s*\)/.test(handlerText);
   const promotedOk = promotedSlugs.every(function(slug) { return handlerText.indexOf(slug) !== -1; });

@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import {
-  compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate,
+  compileAirbnbReadCandidate, compileDocumentReadCandidate, compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate,
   compilePandaExpressRestaurantCandidate, compilePinterestReadCandidate, compileReadCandidate, compileRedditReadCandidate,
   compileStarbucksOrchestraCandidate,
   compileStorefrontReadCandidate, compileYelpReadCandidate
@@ -1357,6 +1357,12 @@ export function pandaExpressCohortCases() {
   });
 }
 
+export function reviewedDocumentCohortCases() {
+  return ['booking', 'gmaps'].flatMap(app => Object.entries(require('../catalog/handlers/' + app + '.js'))
+    .filter(([, handler]) => handler.documentRead)
+    .map(([slug, handler]) => ({ slug, handler })));
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1381,7 +1387,10 @@ async function main(write) {
     { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] },
     { slug: marketplace, handler: require('../catalog/handlers/facebook.js')[marketplace] }
   ];
+  const documentReads = reviewedDocumentCohortCases();
   const pinterestReads = pinterestReadCohortCases();
+  const airbnbCohort = require('../catalog/recipe-migration.json').cohorts.find(cohort => cohort.id === 'airbnb-persisted-reads');
+  const airbnbHandlers = require('../catalog/handlers/airbnb.js');
   const pageReads = pageReadCohortCases();
   const linearReads = linearReadCohortCases();
   const storefrontReads = storefrontReadCohortCases();
@@ -1405,6 +1414,11 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
+  for (const slug of airbnbCohort.operations) {
+    const { status, recipe, reason } = await compileAirbnbReadCandidate(slug, airbnbHandlers[slug]);
+    if (status !== 'candidate') throw new Error(slug + ': ' + reason);
+    writeOrCheck(slug, recipe, write);
+  }
   for (const item of pinterestReads) {
     const { slug, status, recipe, reason } = await compilePinterestReadCandidate(item.slug, item.handler, item.resource);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
@@ -1412,6 +1426,11 @@ async function main(write) {
   }
   for (const item of htmlReads) {
     const { slug, status, recipe, reason } = await compileHtmlReadCandidate(item.slug, item.handler);
+    if (status !== 'candidate') throw new Error(slug + ': ' + reason);
+    writeOrCheck(slug, recipe, write);
+  }
+  for (const item of documentReads) {
+    const { slug, status, recipe, reason } = await compileDocumentReadCandidate(item.slug, item.handler);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
@@ -1440,7 +1459,7 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
-  console.log('Checked ' + (storefrontReads.length + yelpReads.length + requests.length + graphql.length + orchestra.length + htmlReads.length + pageReads.length + pinterestReads.length + linearReads.length + redditReads.length) + ' reviewed read recipes.');
+  console.log('Checked ' + (storefrontReads.length + yelpReads.length + requests.length + graphql.length + orchestra.length + htmlReads.length + documentReads.length + airbnbCohort.operations.length + pageReads.length + pinterestReads.length + linearReads.length + redditReads.length) + ' reviewed read recipes.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

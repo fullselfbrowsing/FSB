@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 3,
+  "id": "airbnb.is_host",
+  "origin": "https://www.airbnb.com",
+  "endpoint": "/api/v3/IsHostQuery/9c7b90a451bf2e27619bd48bdc0ef878f34121a07358db917978368dd4e162a7",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {},
+  "responseDecoder": "airbnb-persisted"
+}
