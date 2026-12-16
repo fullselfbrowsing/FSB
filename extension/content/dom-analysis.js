@@ -2225,22 +2225,17 @@
    */
   function formatInlineRef(node, refMap, guideAnnotations) {
     // Find ref for this element
-    let ref = null;
-    for (const [r, entry] of refMap.map.entries()) {
-      const el = entry.element.deref();
-      if (el === node) {
-        ref = r;
-        break;
-      }
-    }
+    const ref = refMap.refFor(node);
     if (!ref) return '';
 
     const tag = node.tagName.toLowerCase();
-    const role = getImplicitRole(node) || tag;
+    // Role and name as buildMarkdownSnapshot registered them, earlier in the
+    // same synchronous pass, so the page cannot have changed in between.
+    const entry = refMap.map.get(ref);
+    const role = entry ? entry.role : (getImplicitRole(node) || tag);
 
     // Accessible name (truncated to 60 chars)
-    const accName = computeAccessibleName(node);
-    const name = accName?.name || '';
+    const name = entry ? entry.fullName : (computeAccessibleName(node)?.name || '');
     const truncName = name.length > 60 ? name.substring(0, 57) + '...' : name;
 
     let parts = [`${ref}: ${role}`];
@@ -2651,7 +2646,7 @@
       const role = getImplicitRole(el) || el.tagName.toLowerCase();
       const accName = computeAccessibleName(el);
       const nameStr = accName?.name || '';
-      refMap.register(el, primarySelector, role, nameStr.substring(0, 60));
+      refMap.register(el, primarySelector, role, nameStr.substring(0, 60), nameStr);
       interactiveSet.add(el);
       elementCount++;
     }
@@ -2748,13 +2743,8 @@
     // Include focused element ref if applicable
     const active = document.activeElement;
     if (active && active !== document.body && active !== document.documentElement) {
-      for (const [ref, entry] of refMap.map.entries()) {
-        const el = entry.element.deref();
-        if (el && el === active) {
-          metaHeader += ` | Focus: ${ref}`;
-          break;
-        }
-      }
+      const focusRef = refMap.refFor(active);
+      if (focusRef) metaHeader += ` | Focus: ${focusRef}`;
     }
 
     // g. Organize output by regions with ## headings

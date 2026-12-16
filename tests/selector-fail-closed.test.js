@@ -62,3 +62,41 @@ test('cached element is discarded when its selector condition changes', () => {
   ready = false;
   assert.equal(cache.get('button:has(.ready)'), null);
 });
+
+// The snapshot finds each element's ref while it writes the page out, and the
+// focused element's ref for its header: one lookup each, not a scan of every
+// ref (content/dom-analysis.js formatInlineRef, buildMarkdownSnapshot).
+test('a compact ref is found from its element, for this generation only', () => {
+  const start = domState.indexOf('  class RefMap {');
+  const end = domState.indexOf('  const refMap = new RefMap();', start);
+  assert.ok(start >= 0 && end > start);
+  const RefMap = vm.runInNewContext(`${domState.slice(start, end)}\nRefMap`, { WeakRef, WeakMap });
+  const refMap = new RefMap();
+  const button = { isConnected: true };
+  const field = { isConnected: true };
+  const longName = 'Subscribe to the weekly newsletter about browsers, agents and the open web';
+
+  assert.equal(refMap.register(button, '#go', 'button', longName.substring(0, 60), longName), 'e1');
+  assert.equal(refMap.register(field, '#name', 'textbox', 'Your name'), 'e2');
+  assert.equal(refMap.refFor(button), 'e1');
+  assert.equal(refMap.refFor(field), 'e2');
+  assert.equal(refMap.refFor({ isConnected: true }), null, 'an element the snapshot did not list');
+  assert.equal(refMap.refFor(null), null);
+  assert.equal(refMap.refFor('e1'), null);
+
+  // The first ref stands, as the scan in registration order found it.
+  assert.equal(refMap.register(button, '#go', 'button', 'Again'), 'e3');
+  assert.equal(refMap.refFor(button), 'e1');
+
+  // The entry keeps the whole name for the snapshot line; getInfo keeps the cut.
+  assert.equal(refMap.map.get('e1').fullName, longName);
+  assert.equal(refMap.getInfo('e1').name, longName.substring(0, 60));
+  assert.equal(refMap.map.get('e2').fullName, 'Your name');
+
+  const generation = refMap.generationId;
+  refMap.reset();
+  assert.equal(refMap.generationId, generation + 1);
+  assert.equal(refMap.refFor(button), null, 'a reset forgets the old refs');
+  assert.equal(refMap.register(field, '#name', 'textbox', 'Your name'), 'e1');
+  assert.equal(refMap.refFor(field), 'e1');
+});

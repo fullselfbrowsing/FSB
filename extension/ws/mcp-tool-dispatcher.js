@@ -4815,7 +4815,6 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
       const state = {
         url: window.location.href,
         title: document.title,
-        elementCount: document.querySelectorAll('*').length,
         inputValues: {},
         activeElementSelector: null,
         timestamp: Date.now()
@@ -4940,7 +4939,6 @@ function _fsbHarvestStopInPage(token, settle) {
       const state = {
         url: window.location.href,
         title: document.title,
-        elementCount: document.querySelectorAll('*').length,
         inputValues: {},
         activeElementSelector: null,
         timestamp: Date.now()

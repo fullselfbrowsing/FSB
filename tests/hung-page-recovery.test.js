@@ -354,6 +354,99 @@ test('only the first attempt skips the probe after a failed injection', async ()
   assert.deepEqual(events, ['inject', 'probe', 'inject', 'probe']);
 });
 
+// sendMessageWithRetry checks health before every action. On a document that
+// just committed, the check used to wait a second for a port that cannot
+// come, then probe twice half a second apart, before the injection. Timers
+// here are recorded and fire only when the test (or drain) fires them.
+function healthCheck({ absent = true, port = null, answer }) {
+  const start = background.indexOf('async function checkContentScriptHealth(');
+  const end = background.indexOf('\n// Wait for content script to be ready before starting automation', start);
+  assert.ok(start >= 0 && end > start, 'checkContentScriptHealth slice');
+  const timers = [];
+  const sends = [];
+  const context = {
+    Date, Promise,
+    CONTENT_SCRIPT_ABSENT_PROBE_MS: 300,
+    contentScriptPorts: new Map(port ? [[9, port]] : []),
+    contentScriptAbsentTabs: new Set(absent ? [9] : []),
+    contentScriptHealth: new Map(),
+    automationLogger: { debug() {}, logComm() {} },
+    debugLog() {},
+    setTimeout(fn, ms) { const timer = { fn, ms, fired: false, cleared: false }; timers.push(timer); return timer; },
+    clearTimeout(timer) { if (timer) timer.cleared = true; },
+    chrome: { tabs: {
+      get: async () => ({ id: 9, url: 'https://example.com/' }),
+      sendMessage(tabId, message, options) {
+        sends.push({ tabId, action: message.action, frameId: options && options.frameId });
+        return answer();
+      }
+    } }
+  };
+  const check = vm.runInNewContext(`${background.slice(start, end)}\ncheckContentScriptHealth`, context);
+  // Runs the check to its end, firing each pending timer in turn.
+  const drain = async (promise) => {
+    let done = false;
+    let value;
+    promise.then((result) => { done = true; value = result; });
+    for (let i = 0; i < 100 && !done; i++) {
+      await new Promise((resolve) => setImmediate(resolve));
+      const next = timers.find((timer) => !timer.fired && !timer.cleared);
+      if (!done && next) { next.fired = true; next.fn(); }
+    }
+    assert.equal(done, true, 'the health check finished');
+    return value;
+  };
+  return { check, drain, timers, sends, context };
+}
+
+const noReceiver = () => Promise.reject(new Error('Could not establish connection. Receiving end does not exist.'));
+
+test('a document known to hold no content script gets one probe, without the port wait', async () => {
+  const { check, timers, sends, context } = healthCheck({ answer: noReceiver });
+  assert.equal(await check(9), false);
+  assert.deepEqual(sends, [{ tabId: 9, action: 'healthCheck', frameId: 0 }]);
+  assert.deepEqual(timers.map((timer) => [timer.ms, timer.cleared]), [[300, true]]);
+  assert.equal(context.contentScriptHealth.get(9).healthy, false);
+  assert.equal(context.contentScriptAbsentTabs.has(9), true, 'the injection still follows');
+});
+
+test('a page the back/forward cache restored answers the probe and keeps its content script', async () => {
+  const { check, sends, context } = healthCheck({ answer: async () => ({ success: true, healthy: true }) });
+  assert.equal(await check(9), true);
+  assert.equal(sends.length, 1);
+  assert.equal(context.contentScriptHealth.get(9).healthy, true);
+  assert.equal(context.contentScriptAbsentTabs.has(9), false, 'an answer counts as reporting in');
+});
+
+test('a probe that is never answered, as on Safari, ends at the short timeout', async () => {
+  const { check, timers } = healthCheck({ answer: () => new Promise(() => {}) });
+  const pending = check(9);
+  assert.equal(timers.length, 1);
+  assert.equal(timers[0].ms, 300);
+  timers[0].fn();
+  assert.equal(await pending, false);
+});
+
+test('an empty answer is not taken for a content script', async () => {
+  const { check } = healthCheck({ answer: async () => undefined });
+  assert.equal(await check(9), false);
+});
+
+test('a fresh port still answers without any probe', async () => {
+  const { check, sends } = healthCheck({ absent: true, port: { lastHeartbeat: Date.now() }, answer: noReceiver });
+  assert.equal(await check(9), true);
+  assert.equal(sends.length, 0);
+});
+
+test('a document not known to be new keeps the port wait and both probes', async () => {
+  const { check, drain, timers, sends } = healthCheck({ absent: false, answer: noReceiver });
+  assert.equal(await drain(check(9)), false);
+  assert.equal(sends.length, 2);
+  const waits = timers.map((timer) => timer.ms);
+  assert.equal(waits[0], 1000, 'the port wait');
+  assert.ok(waits.includes(500), 'the pause between probes');
+});
+
 test('an undelivered mutation is reported as not executed', async () => {
   const start = bridge.indexOf('  async _sendToContentScript(tabId, message) {');
   const end = bridge.indexOf('\n  async _handleGetTabs(', start);

@@ -130,6 +130,23 @@ test('#208 the snapshot lists a field wrapped in its label', { skip: !chrome }, 
   assert.ok(refFor(markdownSnapshot, 'textbox "Your name"'), markdownSnapshot);
 });
 
+test('the snapshot names the focused element and shortens a long name', { skip: !chrome }, async () => {
+  const longName = 'Subscribe to the weekly newsletter about browsers, agents and the open web';
+  await evaluate(`(() => {
+    const button = document.createElement('button');
+    button.setAttribute('aria-label', ${JSON.stringify(longName)});
+    button.textContent = 'Subscribe';
+    document.body.prepend(button);
+    document.querySelector('#name').focus();
+  })()`);
+  const { markdownSnapshot } = await snapshot();
+  const nameRef = refFor(markdownSnapshot, 'textbox "Your name"');
+  assert.ok(nameRef, markdownSnapshot);
+  const header = markdownSnapshot.split('\n').find((line) => line.startsWith('> URL: ')) || '';
+  assert.ok(header.endsWith(` | Focus: ${nameRef}`), markdownSnapshot);
+  assert.ok(markdownSnapshot.includes(`button "${longName.substring(0, 57)}..."`), markdownSnapshot);
+});
+
 test('#208 the snapshot still lists elements after get_dom_snapshot stamps them', { skip: !chrome }, async () => {
   await fsbSend({ action: 'getDOM', options: {} });
   assert.equal(await evaluate(`document.querySelector('#name').hasAttribute('data-fsb-id')`), true,

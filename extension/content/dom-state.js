@@ -625,7 +625,8 @@
    */
   class RefMap {
     constructor() {
-      this.map = new Map();    // ref -> { element: WeakRef, selector, role, name }
+      this.map = new Map();    // ref -> { element: WeakRef, selector, role, name, fullName }
+      this.refs = new WeakMap(); // element -> its first ref this generation
       this.counter = 0;
       this.generationId = 0;
       this.generationUrl = '';
@@ -633,20 +634,30 @@
 
     reset() {
       this.map.clear();
+      this.refs = new WeakMap();
       this.counter = 0;
       this.generationId++;
     }
 
-    register(element, selector, role, name) {
+    // fullName: the accessible name before the 60-character cut, which the
+    // snapshot line shortens on its own terms.
+    register(element, selector, role, name, fullName) {
       this.counter++;
       const ref = `e${this.counter}`;
       this.map.set(ref, {
         element: new WeakRef(element),
         selector,
         role: role || 'generic',
-        name: name || ''
+        name: name || '',
+        fullName: typeof fullName === 'string' ? fullName : (name || '')
       });
+      if (element && typeof element === 'object' && !this.refs.has(element)) this.refs.set(element, ref);
       return ref;
+    }
+
+    // The ref this generation gave an element, or null.
+    refFor(element) {
+      return (element && typeof element === 'object' && this.refs.get(element)) || null;
     }
 
     resolve(ref) {

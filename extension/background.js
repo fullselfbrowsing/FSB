@@ -5097,6 +5097,10 @@ const contentScriptPorts = new Map();
 // Safari does not fail a send to a tab with no receiver quickly. A worker
 // restart empties the set, which simply falls back to probing.
 const contentScriptAbsentTabs = new Set();
+// How long checkContentScriptHealth waits on such a document's one probe. A
+// page the back/forward cache restored keeps its content script and answers
+// well within it.
+const CONTENT_SCRIPT_ABSENT_PROBE_MS = 300;
 
 // Listen for persistent port connections from content scripts
 chrome.runtime.onConnect.addListener((port) => {
@@ -5620,6 +5624,32 @@ async function checkContentScriptHealth(tabId, timeout = 4000) {
         healthy: true,
         failures: 0,
         method: 'port'
+      });
+      return true;
+    }
+
+    // A document that committed since the last ready signal holds no content
+    // script unless the back/forward cache restored the page with its old one,
+    // which answers at once. One short probe stands in for the port wait and
+    // the retried probes below, which would only spend their timeouts before
+    // the injection.
+    if (!portInfo && contentScriptAbsentTabs.has(tabId)) {
+      let probeTimer = null;
+      const response = await Promise.race([
+        chrome.tabs.sendMessage(tabId, { action: 'healthCheck' }, { frameId: 0 }).catch(() => null),
+        new Promise((resolve) => {
+          probeTimer = setTimeout(() => resolve(null), Math.min(timeout, CONTENT_SCRIPT_ABSENT_PROBE_MS));
+        })
+      ]);
+      clearTimeout(probeTimer);
+      if (!response || !response.success) throw new Error('No content script in this document yet');
+      // It answered, so this document does hold one.
+      contentScriptAbsentTabs.delete(tabId);
+      contentScriptHealth.set(tabId, {
+        lastCheck: Date.now(),
+        healthy: true,
+        failures: 0,
+        method: 'message'
       });
       return true;
     }
