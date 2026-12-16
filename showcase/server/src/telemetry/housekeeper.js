@@ -30,6 +30,9 @@
  *      is the lazy getOrMintTodaySalt() inside hashIp.
  *   6. Phase 67: prune jev_decisions after 7 days and jev_daily after 365 days
  *      (src/jev/ledger.js), in a separate guarded step after steps 1-5.
+ *   7. Prune the voice transcription tables (src/stt/ledger.js): usage rows
+ *      older than last month, new-ID counts older than yesterday, monthly
+ *      rows after 400 days. Its own guarded step, after the Jev one.
  *
  * Errors are logged via console.error but NEVER thrown. The interval must
  * never crash. tests/server-telemetry-housekeeper.test.js exercises a single
@@ -42,6 +45,7 @@ const Queries = require('../db/queries');
 const { hashIp } = require('../utils/telemetry-hash');
 const { regionDepth, regionParent } = require('../utils/region-label');
 const { pruneJevLedger } = require('../jev/ledger');
+const { pruneSttLedger } = require('../stt/ledger');
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -279,6 +283,14 @@ function runHousekeeperTick(db, queries, nowMs = Date.now()) {
     pruneJevLedger(db, nowMs);
   } catch {
     console.error('[housekeeper] jev prune failed');
+  }
+
+  // Voice transcription retention, guarded on its own like the Jev step above.
+  // Fixed line only; a SQLite error is never logged.
+  try {
+    pruneSttLedger(db, nowMs);
+  } catch {
+    console.error('[housekeeper] stt prune failed');
   }
 }
 
