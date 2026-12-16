@@ -4,10 +4,14 @@ Working record for the rewrite of the autopilot agent loop.
 
 | File | What it holds |
 |---|---|
+| `PLAN-STAGES-0-AND-1.md` | The plan for stages 0 and 1, as approved on 2026-11-16 |
 | `DECISIONS.md` | The decisions the build follows, and the invariants they supersede |
 | `STAGE-0-RESULTS.md` | What the scripted end-to-end run of today's loop found |
 | `STAGE-1-RESULTS.md` | What was built for the new loop, how it was checked, what the review changed, and what is still unverified |
-| `BASELINE-PROTOCOL.md` | How to measure the old loop against the new one on real tasks (not yet run) |
+| `STAGE-2-RESULTS.md` | The new loop on real pages with a real model, and what those runs fixed |
+| `BASELINE-PROTOCOL.md` | How to measure the old loop against the new one on real tasks |
+| `STAGE-3-RESULTS.md` | That measurement: 28 tasks, three runs each on both loops, in real Chrome |
+| `PLAN-PI-ENGINE.md` | The plan of 2026-12-16 to run the autopilot on pi's agent loop and add Sign in with OpenRouter |
 
 ## Source material still to be added
 

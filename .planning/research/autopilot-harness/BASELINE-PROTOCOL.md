@@ -1,6 +1,6 @@
 # Baseline protocol: old loop against new loop on real tasks
 
-Status: written, not run. Running it needs a real Chrome with the unpacked extension, provider keys, a spend approval, and a person to read end states. It belongs to stage 3. The thresholds below are proposals to be confirmed before the run, not agreed targets.
+Status: run in stage 3 (2026-12-11 to 2026-12-13); the results are in `STAGE-3-RESULTS.md`. Running it needs a real Chrome with the unpacked extension, a model, and a person to read end states. The thresholds below were written as proposals before the run.
 
 ## Question
 
