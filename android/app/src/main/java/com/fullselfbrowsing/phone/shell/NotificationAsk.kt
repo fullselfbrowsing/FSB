@@ -1,8 +1,11 @@
 package com.fullselfbrowsing.phone.shell
 
 /**
- * When the pairing page asks for the notification permission: once, on Android 13 and later, and only while FSB's
- * accessibility service is off.
+ * When FSB asks for the notification permission, which it does once at most, on Android 13 and later. There are two
+ * ways to the ask. The pairing page asks on its own ([due]), and only while FSB's accessibility service is off. The
+ * Settings tab's Notifications switch asks when the owner turns it on ([askFromSettings]), and that ask may run with
+ * the service on: the open-ask exemption below covers it, so the dialog never stops the agent. The owner's tap in
+ * that dialog still pauses the agent, as any touch outside FSB's own screens does, and Resume agent continues it.
  *
  * The permission dialog belongs to the permission controller, which is always blocked for the agent. With the
  * service on, that dialog coming to the front would stop the agent, end the pairing and turn FSB off in
