@@ -36,6 +36,8 @@ class VaultSequenceTest {
         var writeFails = false
         var indexCommits = true
         var indexThrows = false
+        var readRunsOut = false
+        var writeRunsOut = false
         private var wrapped: ByteArray? = null
         private val random = SecureRandom()
 
@@ -78,12 +80,14 @@ class VaultSequenceTest {
 
         override fun readFile(): ByteArray? {
             calls += "readFile"
+            if (readRunsOut) throw OutOfMemoryError("Java heap space")
             return if (file.exists()) file.readBytes() else null
         }
 
         override fun writeFile(db: KeePassDatabase, key: ByteArray, copies: KeyCopies): String {
             calls += "writeFile"
             if (writeFails) throw IOException("disk full")
+            if (writeRunsOut) throw OutOfMemoryError("Java heap space")
             return VaultFile.save(db, dir, key, copies)
         }
 
@@ -394,6 +398,27 @@ class VaultSequenceTest {
         assertFalse("commitIndex" in ports.calls)
         assertEquals(listOf(ids), ports.removed)
         assertArrayEquals(bytes, ports.file.readBytes())
+    }
+
+    @Test fun runningOutOfHeapIsAnOutcomeAndNeverEscapesTheRun() {
+        val ports = ports()
+        val id = seeded(ports)
+        val before = ports.file.readBytes()
+        // Opening the file, the KDF included, runs out: the vault is unreadable on this heap.
+        ports.readRunsOut = true
+        assertEquals(Outcome.Failed(VaultFailure.Unreadable), VaultSequence.run(ports, wrapping = false, fill(id)))
+        assertZeroed(ports)
+        // The save runs out: the old file stays, with no temp file.
+        ports.readRunsOut = false
+        ports.writeRunsOut = true
+        assertEquals(Outcome.Failed(VaultFailure.OpError), VaultSequence.run(ports, wrapping = false, login(username = "bob")))
+        assertArrayEquals(before, ports.file.readBytes())
+        assertFalse(File(ports.dir, VaultFile.TEMP_NAME).exists())
+        // The store turns one that escapes anyway into the unreadable outcome, and always answers.
+        val store = File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultStore.kt")
+            .readText().substringAfter("    fun <T> run(").substringBefore("\n    }\n")
+        assertTrue(Regex("catch \\(_: OutOfMemoryError\\) \\{\\s*Outcome\\.Failed\\(VaultFailure\\.Unreadable\\)").containsMatchIn(store))
+        assertTrue(store.indexOf("main.post { done(outcome) }") > store.indexOf("OutOfMemoryError"))
     }
 
     @Test fun aStaleIndexIsRebuiltOnARead() {

@@ -105,6 +105,9 @@ internal object VaultSequence {
                 opened = if (bytes == null) VaultFile.create(unlocked, copies) else VaultFile.open(bytes, unlocked, copies)
             } catch (_: Exception) {
                 return Outcome.Failed(VaultFailure.Unreadable)
+            } catch (_: OutOfMemoryError) {
+                // A file, or a KDF, too large for this heap: the vault cannot be opened here, and the process lives.
+                return Outcome.Failed(VaultFailure.Unreadable)
             }
             val digest = bytes?.let(VaultFile::digest).orEmpty()
             val stored = ports.readIndex()
@@ -123,6 +126,9 @@ internal object VaultSequence {
                 val written = try {
                     ports.writeFile(changed, unlocked, copies)
                 } catch (_: Exception) {
+                    return Outcome.Failed(VaultFailure.OpError)
+                } catch (_: OutOfMemoryError) {
+                    // The save, or its reopen, ran out of heap; the old file stays.
                     return Outcome.Failed(VaultFailure.OpError)
                 }
                 // The file is the truth, and it now holds the change: the operation happened. An index that did

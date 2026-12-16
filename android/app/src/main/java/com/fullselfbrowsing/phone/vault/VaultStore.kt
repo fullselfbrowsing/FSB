@@ -156,7 +156,11 @@ internal object VaultStore {
         }
     }
 
-    /** Runs op on the vault thread with the cipher the prompt released, then gives the outcome on the main thread. */
+    /**
+     * Runs op on the vault thread with the cipher the prompt released, then gives the outcome on the main thread.
+     * done always runs: an OutOfMemoryError from opening the file or its KDF is the unreadable outcome, not a
+     * crash of the process and the accessibility service with it.
+     */
     fun <T> run(
         context: Context,
         ready: KeyStep.Ready,
@@ -170,6 +174,8 @@ internal object VaultStore {
                 VaultSequence.run(ports(app, authenticated), ready.wrapping, op)
             } catch (_: Exception) {
                 Outcome.Failed(VaultFailure.OpError)
+            } catch (_: OutOfMemoryError) {
+                Outcome.Failed(VaultFailure.Unreadable)
             }
             main.post { done(outcome) }
         }
