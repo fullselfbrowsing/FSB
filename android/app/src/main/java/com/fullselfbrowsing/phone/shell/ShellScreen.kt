@@ -24,11 +24,13 @@ internal fun backReturns(qrUnderReview: Boolean, panelRequested: Boolean, bound:
 
 /**
  * The status in the control panel's header. A binding that is reconnecting is still bound. A stored binding with
- * time left while FSB is off in Accessibility reads "FSB off", not "Not paired" (review IN-01).
+ * time left while FSB is off in Accessibility reads "FSB off", not "Not paired" (review IN-01). A dropped binding
+ * that waits for the owner, with Reconnect automatically off, reads "Disconnected", since nothing retries.
  */
-internal fun overviewStatus(bound: Boolean, reconnecting: Boolean, paused: Boolean, pairedButOff: Boolean = false): String = when {
+internal fun overviewStatus(bound: Boolean, reconnecting: Boolean, paused: Boolean, pairedButOff: Boolean = false,
+    waiting: Boolean = false): String = when {
     !bound -> if (pairedButOff) "FSB off" else "Not paired"
-    reconnecting -> "Reconnecting"
+    reconnecting -> if (waiting) "Disconnected" else "Reconnecting"
     paused -> "Paused"
     else -> "Bound"
 }

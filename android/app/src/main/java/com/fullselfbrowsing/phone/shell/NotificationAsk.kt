@@ -28,6 +28,15 @@ internal object NotificationAsk {
         sdk >= 33 && !granted && !askedBefore && !serviceActive && !serviceEnabled
 
     /**
+     * Whether the Settings tab's Notifications switch asks for the permission, rather than opening the app's
+     * notification settings: on Android 13 and later, not granted, and never asked. Unlike [due], this ask may run
+     * with the service on. It is marked open before it starts, so the open-ask exemption
+     * ([ConsentActivity.awaitingNotificationPermission]) lets the permission controller come to the front without
+     * stopping the agent, and agent requests are refused while it shows.
+     */
+    fun askFromSettings(sdk: Int, granted: Boolean, askedBefore: Boolean) = sdk >= 33 && !granted && !askedBefore
+
+    /**
      * Whether an ask opened at [openedAt] is still open at [now], both in elapsed realtime. 0 means no ask is open.
      * A clock that reads earlier than the opening, as after a reboot, closes it.
      */

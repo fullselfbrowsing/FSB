@@ -72,7 +72,13 @@ class RecordingPlayerTest {
         assertTrue(panel.contains("Delete this session?"))
         assertTrue(panel.contains("Its recording is removed from this phone."))
         assertTrue(panel.contains("No recording is kept for this session."))
-        assertTrue(panel.contains("Screenshots of each agent action are kept on this phone for 30 days."))
+        // Quick task 261216-hhy: the Rules line names the retention chosen in Settings, 30 days by default.
+        assertTrue(panel.contains("PlaybackCopy.kept(phoneSettings().retentionDays)"))
+        assertFalse(panel.contains("kept on this phone for 30 days"))
+        assertEquals("Screenshots of each agent action are kept on this phone for 30 days. Turn off Record sessions in Settings to stop.",
+            PlaybackCopy.kept(30))
+        assertTrue(PlaybackCopy.kept(7).contains("kept on this phone for 7 days."))
+        assertTrue(PlaybackCopy.kept(90).contains("kept on this phone for 90 days."))
         assertFalse(panel.contains("Replays ask you first"))
     }
 

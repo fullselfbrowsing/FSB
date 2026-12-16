@@ -79,6 +79,19 @@ class ShellScreenTest {
         }
         // Bound wins: the flag only ever names an unbound phone.
         assertEquals("Bound", overviewStatus(bound = true, reconnecting = false, paused = false, pairedButOff = true))
+        // Quick task 261216-hhy, answer 8: with Reconnect automatically off a drop waits for the owner, so nothing
+        // is reconnecting. Unbound, FSB off and not reconnecting read as they did.
+        for (paused in listOf(false, true)) {
+            assertEquals("Disconnected", overviewStatus(bound = true, reconnecting = true, paused = paused, waiting = true))
+        }
+        for (reconnecting in listOf(false, true)) {
+            assertEquals("Not paired", overviewStatus(bound = false, reconnecting = reconnecting, paused = false, waiting = true))
+            assertEquals("FSB off", overviewStatus(bound = false, reconnecting = reconnecting, paused = false, pairedButOff = true,
+                waiting = true))
+        }
+        assertEquals("Bound", overviewStatus(bound = true, reconnecting = false, paused = false, waiting = true))
+        assertEquals("Paused", overviewStatus(bound = true, reconnecting = false, paused = true, waiting = true))
+        assertEquals("Reconnecting", overviewStatus(bound = true, reconnecting = true, paused = false, waiting = false))
     }
 
     @Test
@@ -121,7 +134,7 @@ class ShellScreenTest {
             "val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null",
             "if (serviceOn) KillSwitchButton(stop)",
             "produceState(UsageMeter.current) { value = withContext(Dispatchers.IO) { UsageMeter.install(context) } }",
-            "Header(overviewStatus(bound, reconnecting, paused, pairedButOff))",
+            "Header(overviewStatus(bound, reconnecting, paused, pairedButOff, waiting))",
             "val pairedButOff = OverviewCopy.pairedButOff(bound, serviceOn, binding?.first, binding?.second == true, now)",
             "Text(if (pairedButOff) OverviewCopy.PAIRED_BUT_OFF else OverviewCopy.NOT_PAIRED)",
             "OverviewCopy.SAVED_LOGINS",
@@ -204,6 +217,49 @@ class ShellScreenTest {
         assertTrue(panel.contains("OverviewCopy.bindingValue(expiresAt, hasSecret, now)"))
         // One clock for the panel: no other read of the time in composition.
         assertEquals(2, Regex("System\\.currentTimeMillis\\(\\)").findAll(panel.substringBefore("private fun Sessions(")).count())
+    }
+
+    @Test
+    fun everyUnpairLandsOnThePairingPageAndTheSettingsTabSitsInThePanel() {
+        // Quick task 261216-hhy, answer 12 and amendment 16.
+        val consent = repoFile("$shell/ConsentActivity.kt")
+        val shellBody = consent.substringAfter("private fun Shell() {").substringBefore("\n    }\n")
+        // A panel opened before pairing is let go once the phone binds.
+        assertTrue(shellBody.contains("LaunchedEffect(bound) { if (bound) panel = false }"))
+        // Each Unpair lets go of the panel too, even after a Rules request while bound, and with FSB off.
+        assertTrue(shellBody.contains("val unpairs by HandsetState.unpairs.collectAsState()"))
+        assertTrue(shellBody.contains("var unpairsSeen by rememberSaveable { mutableStateOf(HandsetState.unpairs.value) }"))
+        val effect = shellBody.substringAfter("LaunchedEffect(unpairs) {").substringBefore("\n        }\n")
+        val route = effect.indexOf("if (unpairs > unpairsSeen) panel = false")
+        assertTrue(route >= 0)
+        // Taken in every time, so a counter that started again with a new process does not route.
+        assertTrue(effect.indexOf("unpairsSeen = unpairs") > route)
+        assertFalse(effect.contains("if (unpairs > unpairsSeen) {"))
+        // After the Rules request's effect, which it may undo, and before the routing it feeds.
+        assertTrue(shellBody.indexOf("LaunchedEffect(rulesRequest)") < shellBody.indexOf("LaunchedEffect(bound)"))
+        assertTrue(shellBody.indexOf("LaunchedEffect(unpairs)") < shellBody.indexOf("when (shellScreen("))
+        // Shell() keeps no parameters.
+        assertTrue(consent.contains("private fun Shell() {"))
+
+        val panel = repoFile("$shell/ControlPanel.kt")
+        // One draft for the Settings tab, under the unchanged Save bar.
+        assertTrue(panel.contains("val saved = savedSettings()"))
+        assertTrue(panel.contains("var draft by remember(saved) { mutableStateOf(saved) }"))
+        assertTrue(panel.contains("                    else -> {\n                        SettingsTab(draft, binding, now) { draft = it }\n                    }\n"))
+        assertTrue(panel.contains("if (draft != saved)"))
+        assertTrue(panel.contains("draft.save(context); Toast.makeText(context, \"Settings saved\", Toast.LENGTH_SHORT).show()"))
+        // The Overview: Disconnected and Reconnect while a drop waits for the owner.
+        val overview = panel.substringAfter("private fun Overview(").substringBefore("\n}\n")
+        assertTrue(overview.contains("val waiting by HandsetState.waiting.collectAsState()"))
+        assertTrue(overview.contains("if (reconnecting && waiting) OverviewCopy.DISCONNECTED else"))
+        assertTrue(overview.contains("if (reconnecting && waiting) Primary(OverviewCopy.RECONNECT) { PhoneAccessibilityService.active?.reconnectNow() }"))
+        // The Kill Switch caption names the volume chord only while it is held.
+        val button = panel.substringAfter("fun KillSwitchButton(").substringBefore("\n}\n")
+        assertTrue(button.contains("if (phoneSettings().volumeKill) OverviewCopy.KILL_SWITCH_CAPTION else OverviewCopy.KILL_SWITCH_CAPTION_NO_CHORD"))
+        // The Settings tab's link went with the move; the Rules tab's pending card keeps its own.
+        assertEquals(1, Regex("Enable agent notifications").findAll(panel).count())
+        assertTrue(panel.substringAfter("private fun PendingCard(").contains("Enable agent notifications"))
+        assertTrue(panel.contains("internal fun Toggle(label: String, checked: Boolean, change: (Boolean) -> Unit)"))
     }
 
     private fun repoFile(relative: String): String {

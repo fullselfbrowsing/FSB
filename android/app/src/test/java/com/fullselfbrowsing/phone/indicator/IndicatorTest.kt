@@ -369,6 +369,27 @@ class IndicatorTest {
         assertEquals(1, Regex("private val notificationLock = Any\\(\\)").findAll(service).count())
     }
 
+    @Test
+    fun withReconnectOffTheNotificationSaysDisconnected() {
+        // Quick task 261216-hhy, answer 8: a dropped binding that nothing retries is not "Reconnecting".
+        assertEquals("Disconnected", notificationState(bound = true, reconnecting = true, paused = false, waiting = true))
+        assertEquals("Disconnected", notificationState(bound = true, reconnecting = true, paused = true, waiting = true))
+        // Unbound stays as it was, waiting or not.
+        for (reconnecting in listOf(true, false)) {
+            assertEquals("Waiting for pairing", notificationState(bound = false, reconnecting = reconnecting, paused = false, waiting = true))
+        }
+        // Not reconnecting: waiting changes nothing.
+        assertEquals("Bound", notificationState(bound = true, reconnecting = false, paused = false, waiting = true))
+        assertEquals("Paused", notificationState(bound = true, reconnecting = false, paused = true, waiting = true))
+        assertEquals("Reconnecting to terminal", notificationState(bound = true, reconnecting = true, paused = false, waiting = false))
+        assertEquals("Disconnected. Kill stops the agent and turns FSB off.", notificationText("Disconnected"))
+        // The notification reads the service's own flag, appended after the three it always read.
+        val notifier = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/AgentNotifier.kt").readText()
+        val status = notifier.substringAfter("private fun statusNotification(): Notification {").substringBefore("\n    }\n")
+        assertTrue(status.contains("notificationState(HandsetState.bound.value, HandsetState.reconnecting.value, HandsetState.paused.value,\n" +
+            "                HandsetState.waiting.value)"))
+    }
+
     private fun repoFile(relative: String): File {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(root, relative)

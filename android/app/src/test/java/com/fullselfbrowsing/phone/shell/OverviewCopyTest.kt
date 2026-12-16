@@ -155,6 +155,17 @@ class OverviewCopyTest {
         assertEquals("Bound. The agent can drive other apps. A touch on the screen pauses it.", OverviewCopy.BOUND)
     }
 
+    @Test
+    fun withReconnectOffTheOverviewSaysDisconnectedAndTheCaptionFollowsTheVolumeSwitch() {
+        // Quick task 261216-hhy, answer 8: nothing retries, so the Overview says why and offers Reconnect.
+        assertEquals("Disconnected. Reconnect automatically is off.", OverviewCopy.DISCONNECTED)
+        assertEquals("Reconnect", OverviewCopy.RECONNECT)
+        // With Volume down x3 off the chord is not held, so the caption does not name it.
+        assertFalse(OverviewCopy.KILL_SWITCH_CAPTION_NO_CHORD.contains("Volume"))
+        assertTrue(OverviewCopy.KILL_SWITCH_CAPTION.startsWith(OverviewCopy.KILL_SWITCH_CAPTION_NO_CHORD))
+        assertEquals("Stops the agent, ends the pairing and turns FSB off in Accessibility.", OverviewCopy.KILL_SWITCH_CAPTION_NO_CHORD)
+    }
+
     private fun repoFile(relative: String): File {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(root, relative)

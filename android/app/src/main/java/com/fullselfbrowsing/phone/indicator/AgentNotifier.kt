@@ -13,10 +13,13 @@ import com.fullselfbrowsing.phone.shell.ConsentActivity
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.shell.HandsetState
 
-/** The agent notification's state, in the order the notification has always checked it. */
-internal fun notificationState(bound: Boolean, reconnecting: Boolean, paused: Boolean): String = when {
+/**
+ * The agent notification's state, in the order the notification has always checked it. A dropped binding that waits
+ * for the owner, with Reconnect automatically off, is "Disconnected", since nothing retries.
+ */
+internal fun notificationState(bound: Boolean, reconnecting: Boolean, paused: Boolean, waiting: Boolean = false): String = when {
     !bound -> "Waiting for pairing"
-    reconnecting -> "Reconnecting to terminal"
+    reconnecting -> if (waiting) "Disconnected" else "Reconnecting to terminal"
     paused -> "Paused"
     else -> "Bound"
 }
@@ -66,7 +69,8 @@ class AgentNotifier(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val text = notificationText(
-            notificationState(HandsetState.bound.value, HandsetState.reconnecting.value, HandsetState.paused.value),
+            notificationState(HandsetState.bound.value, HandsetState.reconnecting.value, HandsetState.paused.value,
+                HandsetState.waiting.value),
         )
         val builder = Notification.Builder(service, CHANNEL)
             .setSmallIcon(R.drawable.ic_agent)

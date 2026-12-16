@@ -1,0 +1,157 @@
+package com.fullselfbrowsing.phone.shell
+
+import com.fullselfbrowsing.phone.bridge.PairingPayload
+import java.time.ZoneId
+import java.util.Locale
+
+/** How the terminal names a phone (`vendor/fsb/mcp/src/browser-routing.ts`): `android-` and the device id's start. */
+private const val PHONE_KEY_PREFIX = "android-"
+
+/** The terminal's name for a phone whose device id is missing, too long, or too short to tell two phones apart. */
+private const val PHONE_KEY_LEGACY = "android-legacy"
+
+/** The server's INSTALL_ID_MIN_LENGTH, and the first of its key lengths. */
+private const val PHONE_KEY_ID_LENGTH = 8
+
+/** The longest device id the server keys a phone by. */
+private const val PHONE_KEY_MAX_ID = 128
+
+/**
+ * The Settings tab's words: group titles, labels, hints, confirms and toasts. Short, sentence case, no emoji. FSB's
+ * control-panel wording where FSB has the same setting, phone wording otherwise. Each confirm says what is deleted
+ * and what stays.
+ */
+internal object SettingsCopy {
+    const val APPEARANCE = "Appearance"
+    const val CONNECTION = "Connection"
+    const val SESSIONS = "Sessions and storage"
+    const val AGENT = "Agent and safety"
+    const val DATA = "Data and about"
+
+    /** The groups, in the order the tab shows them (D-01). */
+    val GROUPS = listOf(APPEARANCE, CONNECTION, SESSIONS, AGENT, DATA)
+
+    // Appearance: the labels the tab had before.
+    const val THEME = "Theme"
+    const val HIGHLIGHTS = "Animated action highlights"
+    const val RIPPLES = "Tap ripples"
+
+    // Connection.
+    const val LISTED_AS = "Listed on the terminal as"
+    const val PAIRED_OVER = "Paired over"
+    const val ADDRESS = "Address"
+    const val BINDING_EXPIRES = "Binding expires"
+    const val NO_PAIRING = "No pairing is stored on this phone."
+    const val USB = "USB cable"
+    const val WIFI = "Wi-Fi"
+    const val RECONNECT = "Reconnect automatically"
+    const val RECONNECT_HINT = "Off: after a drop, the phone waits until you tap Reconnect on Overview."
+    const val UNPAIR = "Unpair this phone"
+    const val UNPAIR_TITLE = "Unpair this phone?"
+    const val UNPAIR_CONFIRM = "Unpair"
+    const val UNPAIRED = "Phone unpaired"
+
+    private const val UNPAIR_BODY = "This phone forgets its pairing and disconnects from the terminal. Accessibility stays " +
+        "on. Your recordings, saved logins and app memory stay on this phone. To use the agent again, scan a new code."
+
+    /**
+     * The Unpair confirm. With the name the terminal lists this phone under, it also says how to remove the phone
+     * there: the terminal keeps the binding until it is told to forget it (answer 4).
+     */
+    fun unpairBody(name: String?): String =
+        if (name == null) UNPAIR_BODY
+        else "$UNPAIR_BODY The terminal lists this phone as $name, or a longer form of it, until you run " +
+            "pair --phone --forget $name there."
+
+    // Sessions and storage.
+    const val RECORD = "Record sessions"
+    const val KEEP = "Keep recordings for"
+    const val KEEP_HINT = "At most 30 sessions are kept."
+    const val STORAGE = "Storage limit"
+    const val STORAGE_HINT = "The oldest recordings go first."
+    const val DELETE_ALL = "Delete all recordings"
+    const val DELETE_ALL_TITLE = "Delete all recordings?"
+    const val DELETE_ALL_BODY = "Every saved session and its screenshots are deleted from this phone. A session being " +
+        "recorded right now, your pairing, saved logins and app memory stay. This cannot be undone."
+    const val DELETE_ALL_CONFIRM = "Delete all"
+    const val NOTHING_TO_DELETE = "Nothing to delete"
+    const val CLEAR_MEMORY = "Clear app memory"
+    const val CLEAR_MEMORY_TITLE = "Clear app memory?"
+    const val CLEAR_MEMORY_BODY = "The agent forgets what it learned about apps on this phone. Your recordings, pairing " +
+        "and saved logins stay. This cannot be undone."
+    const val CLEAR_MEMORY_CONFIRM = "Clear"
+    const val MEMORY_CLEARED = "App memory cleared"
+
+    /** Delete all recordings' outcome: how many saved sessions went. */
+    fun deletedRecordings(n: Int): String = when {
+        n <= 0 -> NOTHING_TO_DELETE
+        n == 1 -> "Deleted 1 saved session"
+        else -> "Deleted $n saved sessions"
+    }
+
+    // Agent and safety.
+    const val VOLUME = "Volume down ×3 kills the agent"
+    const val VOLUME_HINT = "Kill Switch and the notification’s Kill always work."
+    const val APPROVAL = "Approval timeout"
+
+    /** No single wait is claimed: card payments and capabilities keep their own deadlines (amendment 17). */
+    const val APPROVAL_HINT =
+        "An action you do not approve in time is refused. Card payments and capabilities keep their own limits."
+    const val SCREENSHOT = "Screenshot detail"
+    const val SCREENSHOT_HINT = "Sharper costs about twice the tokens on models that read high-resolution images."
+    const val PRICE_AS = "Price as"
+    const val EACH_AGENT_DEFAULT = "Each agent’s default model"
+    const val PRICE_AS_HINT = "Applies to calls from now on."
+    const val LOADING_MODELS = "Loading models."
+
+    // Data and about.
+    const val RESET_USAGE = "Reset usage metrics"
+    const val RESET_TITLE = "Reset usage metrics?"
+    const val RESET_BODY = "Token, cost and request counts on Overview go back to zero. Price as, recordings and app " +
+        "memory stay. This cannot be undone."
+    const val RESET_CONFIRM = "Reset"
+    const val USAGE_RESET = "Usage metrics reset"
+    const val NOTIFICATIONS = "Notifications"
+    const val ACCESSIBILITY = "Accessibility settings"
+
+    const val CANCEL = "Cancel"
+
+    /**
+     * The name the terminal lists this phone under, as the server makes it (`browser-routing.ts`): `android-` and the
+     * first 8 characters of the device id lowercased with everything but letters and digits dropped. A missing id,
+     * one over 128 characters, or one with fewer than 8 such characters is `android-legacy`. On a collision the
+     * server lengthens the name, which the Unpair confirm says.
+     */
+    fun terminalName(deviceId: String?): String {
+        if (deviceId == null || deviceId.length > PHONE_KEY_MAX_ID) return PHONE_KEY_LEGACY
+        val compact = deviceId.lowercase(Locale.ROOT).filter { it in 'a'..'z' || it in '0'..'9' }
+        return if (compact.length < PHONE_KEY_ID_LENGTH) PHONE_KEY_LEGACY
+            else PHONE_KEY_PREFIX + compact.take(PHONE_KEY_ID_LENGTH)
+    }
+
+    /** Wi-Fi for a dial to a private address over TLS, otherwise the USB cable, which a binding with no dial uses. */
+    fun transport(dial: String?): String = if (dial?.let(PairingPayload::lanHost) != null) WIFI else USB
+
+    /** The address the phone dials, without its scheme. A binding with no dial uses the cable's loopback. */
+    fun address(dial: String?): String = (dial ?: PairingPayload.LOOPBACK).removePrefix("wss://").removePrefix("ws://")
+
+    /**
+     * When the binding ends, from the same values as the Overview's Binding tile: "until 14 Feb (59 d left)", or the
+     * tile's own "Expired" or "—".
+     */
+    fun bindingExpires(expiresAt: Long?, hasSecret: Boolean, now: Long, zone: ZoneId): String {
+        val left = OverviewCopy.bindingValue(expiresAt, hasSecret, now)
+        val until = OverviewCopy.bindingCaption(expiresAt, hasSecret, now, zone)
+        return if (until.isEmpty()) left else "$until ($left left)"
+    }
+
+    fun retentionLabel(days: Int): String = if (days == 1) "1 day" else "$days days"
+
+    fun storageLabel(mb: Int): String = "$mb MB"
+
+    fun approvalLabel(seconds: Int): String = "$seconds s"
+
+    /** Standard is the smallest short edge offered, 720 px; anything larger is Sharper. */
+    fun screenshotLabel(px: Int): String =
+        if (px > PhoneSettings.SCREENSHOT_CHOICES.first()) "Sharper ($px px)" else "Standard ($px px)"
+}

@@ -1,0 +1,223 @@
+package com.fullselfbrowsing.phone.shell
+
+import com.fullselfbrowsing.phone.bridge.PairingPayload
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.lang.reflect.Modifier
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+/** Quick task 261216-hhy, D-04 and answers 4, 5, 6 and 8: the Settings tab's words, and how SettingsTab.kt uses them. */
+class SettingsCopyTest {
+    private val hour = 3_600_000L
+    private val day = 24 * hour
+    private val now = 1_800_000_000_000L
+
+    @Test
+    fun theTerminalNameFollowsTheServersRule() {
+        assertEquals("android-3f2a9c1d", SettingsCopy.terminalName("3F2A9C1D-77aa-4b1e-9d0c-5e6f7a8b9c0d"))
+        // Punctuation goes before the 8 characters are taken.
+        assertEquals("android-3f2a9c1d", SettingsCopy.terminalName("3f-2a_9c.1d:77aa"))
+        assertEquals("android-abcdefgh", SettingsCopy.terminalName("ABCDEFGH"))
+        // Too little to tell two phones apart, none at all, or longer than the server keys.
+        assertEquals("android-legacy", SettingsCopy.terminalName("3f2a-9c1"))
+        assertEquals("android-legacy", SettingsCopy.terminalName("abc-def-g"))
+        assertEquals("android-legacy", SettingsCopy.terminalName(null))
+        assertEquals("android-legacy", SettingsCopy.terminalName("a".repeat(129)))
+        assertEquals("android-aaaaaaaa", SettingsCopy.terminalName("a".repeat(128)))
+    }
+
+    @Test
+    fun theTransportAndTheAddressComeFromTheDial() {
+        for (dial in listOf(null, PairingPayload.LOOPBACK)) {
+            assertEquals("USB cable", SettingsCopy.transport(dial))
+            assertEquals("127.0.0.1:7225", SettingsCopy.address(dial))
+        }
+        assertEquals("USB cable", SettingsCopy.transport(PairingPayload.LOCALHOST))
+        assertEquals("Wi-Fi", SettingsCopy.transport("wss://192.168.1.20:7226"))
+        assertEquals("192.168.1.20:7226", SettingsCopy.address("wss://192.168.1.20:7226"))
+        // A dial the pairing would refuse is not called Wi-Fi.
+        assertEquals("USB cable", SettingsCopy.transport("wss://8.8.8.8:7226"))
+    }
+
+    @Test
+    fun bindingExpiresAgreesWithTheOverviewsBindingTile() {
+        val utc: ZoneId = ZoneOffset.UTC
+        val feb14 = LocalDate.of(2027, 2, 14).atTime(9, 30).toInstant(ZoneOffset.UTC).toEpochMilli()
+        val beforeFeb14 = feb14 - 59 * day - hour
+        // expires at, a secret, the panel's clock
+        val cases = listOf(
+            Triple(feb14, true, beforeFeb14),
+            Triple(now + 5 * hour + hour / 2, true, now),
+            Triple(now - 1, true, now),
+            Triple(now + 10 * day, false, now),
+            Triple(null, false, now),
+            Triple(null, true, now),
+        )
+        for ((expiresAt, hasSecret, clock) in cases) {
+            val value = OverviewCopy.bindingValue(expiresAt, hasSecret, clock)
+            val caption = OverviewCopy.bindingCaption(expiresAt, hasSecret, clock, utc)
+            val expected = if (caption.isEmpty()) value else "$caption ($value left)"
+            assertEquals(expected, SettingsCopy.bindingExpires(expiresAt, hasSecret, clock, utc))
+        }
+        assertEquals("until 14 Feb (59 d left)", SettingsCopy.bindingExpires(feb14, true, beforeFeb14, utc))
+        assertTrue(SettingsCopy.bindingExpires(now + 5 * hour + hour / 2, true, now, utc).endsWith(" (5 h left)"))
+        assertEquals("Expired", SettingsCopy.bindingExpires(now - 1, true, now, utc))
+        assertEquals("—", SettingsCopy.bindingExpires(now + 10 * day, false, now, utc))
+        assertEquals("—", SettingsCopy.bindingExpires(null, false, now, utc))
+    }
+
+    @Test
+    fun deleteAllSaysHowManySavedSessionsWent() {
+        assertEquals("Nothing to delete", SettingsCopy.deletedRecordings(0))
+        assertEquals("Deleted 1 saved session", SettingsCopy.deletedRecordings(1))
+        assertEquals("Deleted 3 saved sessions", SettingsCopy.deletedRecordings(3))
+    }
+
+    @Test
+    fun theChoicesReadAsTheyAreOffered() {
+        assertEquals("7 days", SettingsCopy.retentionLabel(7))
+        assertEquals(listOf("7 days", "30 days", "90 days"), PhoneSettings.RETENTION_CHOICES.map(SettingsCopy::retentionLabel))
+        assertEquals("512 MB", SettingsCopy.storageLabel(512))
+        assertEquals(listOf("128 MB", "256 MB", "512 MB"), PhoneSettings.STORAGE_CHOICES.map(SettingsCopy::storageLabel))
+        assertEquals("10 s", SettingsCopy.approvalLabel(10))
+        assertEquals(listOf("10 s", "15 s", "20 s"), PhoneSettings.APPROVAL_CHOICES.map(SettingsCopy::approvalLabel))
+        assertEquals("Standard (720 px)", SettingsCopy.screenshotLabel(720))
+        assertEquals("Sharper (1080 px)", SettingsCopy.screenshotLabel(1080))
+        // Each label maps back to one choice, so Choice's string selection is unambiguous.
+        for (choices in listOf(PhoneSettings.RETENTION_CHOICES, PhoneSettings.STORAGE_CHOICES,
+            PhoneSettings.APPROVAL_CHOICES, PhoneSettings.SCREENSHOT_CHOICES)) {
+            assertEquals(choices.size, choices.toSet().size)
+        }
+    }
+
+    @Test
+    fun everyStringIsSentenceCaseWithNoExclamationAndNoEmoji() {
+        val fields = SettingsCopy::class.java.declaredFields.filter {
+            Modifier.isStatic(it.modifiers) && it.type == String::class.java
+        }
+        assertTrue("found ${fields.size}", fields.size >= 50)
+        for (field in fields) {
+            field.isAccessible = true
+            val text = field.get(null) as String
+            assertTrue(field.name, text.isNotEmpty())
+            assertFalse(field.name, text.contains("!"))
+            assertTrue(field.name, text.first().isUpperCase())
+            assertFalse(field.name, hasEmoji(text))
+        }
+        for (text in listOf(SettingsCopy.unpairBody(null), SettingsCopy.unpairBody("android-3f2a9c1d"),
+            SettingsCopy.deletedRecordings(2), OverviewCopy.DISCONNECTED, OverviewCopy.RECONNECT,
+            OverviewCopy.KILL_SWITCH_CAPTION_NO_CHORD, PlaybackCopy.kept(7))) {
+            assertFalse(text, text.contains("!"))
+            assertTrue(text, text.first().isUpperCase())
+            assertFalse(text, hasEmoji(text))
+        }
+    }
+
+    @Test
+    fun theGroupsComeInTheOrderTheOwnerChose() {
+        assertEquals(listOf("Appearance", "Connection", "Sessions and storage", "Agent and safety", "Data and about"),
+            SettingsCopy.GROUPS)
+    }
+
+    @Test
+    fun eachConfirmSaysWhatGoesAndWhatStays() {
+        val plain = SettingsCopy.unpairBody(null)
+        assertTrue(plain.contains("Accessibility stays on"))
+        assertTrue(plain.contains("Your recordings, saved logins and app memory stay on this phone."))
+        assertFalse(plain.contains("pair --phone --forget"))
+        val name = "android-3f2a9c1d"
+        val named = SettingsCopy.unpairBody(name)
+        assertTrue(named.startsWith(plain))
+        assertTrue(named.contains("Accessibility stays on"))
+        assertTrue(named.contains("pair --phone --forget $name"))
+        assertTrue(named.contains("or a longer form of it"))
+        assertTrue(SettingsCopy.DELETE_ALL_BODY.contains("A session being recorded right now, your pairing, saved logins and app memory stay."))
+        assertTrue(SettingsCopy.CLEAR_MEMORY_BODY.contains("Your recordings, pairing and saved logins stay."))
+        assertTrue(SettingsCopy.RESET_BODY.contains("Price as, recordings and app memory stay."))
+        for (body in listOf(SettingsCopy.DELETE_ALL_BODY, SettingsCopy.CLEAR_MEMORY_BODY, SettingsCopy.RESET_BODY)) {
+            assertTrue(body, body.endsWith("This cannot be undone."))
+        }
+    }
+
+    @Test
+    fun theHintsSayWhatTheOwnerWasPromised() {
+        assertTrue(SettingsCopy.SCREENSHOT_HINT.contains("about twice the tokens on models that read high-resolution images"))
+        assertEquals("Applies to calls from now on.", SettingsCopy.PRICE_AS_HINT)
+        // Amendment 17: card payments and capabilities keep their own 40 s, so no single wait is claimed.
+        assertFalse(SettingsCopy.APPROVAL_HINT.contains("30 s"))
+        assertFalse(SettingsCopy.APPROVAL_HINT.contains("waits"))
+        assertEquals("At most 30 sessions are kept.", SettingsCopy.KEEP_HINT)
+        assertEquals("Off: after a drop, the phone waits until you tap Reconnect on Overview.", SettingsCopy.RECONNECT_HINT)
+        assertEquals("Each agent’s default model", SettingsCopy.EACH_AGENT_DEFAULT)
+        assertEquals("Volume down ×3 kills the agent", SettingsCopy.VOLUME)
+    }
+
+    @Test
+    fun theTabUsesTheCopyAndKeepsTheSecretAndTheMainThreadOutOfIt() {
+        val tab = repoFile("$shell/SettingsTab.kt")
+        // The five groups, in order, and the version line after the last of them.
+        val groups = listOf("APPEARANCE", "CONNECTION", "SESSIONS", "AGENT", "DATA").map { tab.indexOf("Group(SettingsCopy.$it)") }
+        assertTrue(groups.toString(), groups.all { it >= 0 })
+        assertEquals(groups.sorted(), groups)
+        assertTrue(tab.indexOf("Text(\"▽\"") > groups.last())
+        // The secret and the Wi-Fi fingerprint are never read here.
+        assertFalse(tab.contains("readSecret"))
+        assertFalse(tab.contains("readFingerprint"))
+        // Amendment 19: the Connection rows are the tab's own, with the name and the address in monospace.
+        assertTrue(tab.contains("private fun ConnectionRow(label: String, value: String, monospace: Boolean)"))
+        val row = tab.substringAfter("private fun ConnectionRow(").substringBefore("\n}\n")
+        assertTrue(row.contains("fontFamily = if (monospace) mono else null"))
+        for (label in listOf("LISTED_AS", "ADDRESS")) {
+            val call = tab.substringAfter("ConnectionRow(SettingsCopy.$label,").substringBefore("\n")
+            assertTrue(label, call.contains("monospace = true"))
+        }
+        for (label in listOf("PAIRED_OVER", "BINDING_EXPIRES")) {
+            val call = tab.substringAfter("ConnectionRow(SettingsCopy.$label,").substringBefore("monospace")
+            assertTrue(label, tab.contains("ConnectionRow(SettingsCopy.$label,"))
+            assertFalse(label, call.contains("monospace = true"))
+        }
+        // Unpair runs on the main thread; the other three off it, each called once.
+        assertTrue(tab.contains("SettingsActions.unpair(context)"))
+        for (call in listOf("SettingsActions.deleteAllRecordings(context)", "SettingsActions.clearAppMemory(context)",
+            "SettingsActions.resetUsage(context)")) {
+            assertEquals(call, 1, Regex(Regex.escape(call)).findAll(tab).count())
+            assertTrue(call, tab.contains("withContext(Dispatchers.IO) { $call }"))
+        }
+        // The Notifications switch asks through the activity's open-ask path, otherwise opens the system page.
+        assertTrue(tab.contains("NotificationAsk.askFromSettings("))
+        assertTrue(tab.contains("askForNotificationsFromSettings()"))
+        assertTrue(tab.contains("LocalActivity.current as? ConsentActivity"))
+        assertTrue(tab.contains("Settings.ACTION_APP_NOTIFICATION_SETTINGS"))
+        assertTrue(tab.contains("LifecycleEventEffect(Lifecycle.Event.ON_RESUME)"))
+        assertTrue(tab.contains("Settings.ACTION_ACCESSIBILITY_SETTINGS"))
+        // Pitfall 5: the usage file changes on every agent call; only Price as, or a clear, reaches the draft.
+        assertTrue(tab.contains("getSharedPreferences(UsageMeter.PREFS, Context.MODE_PRIVATE)"))
+        assertTrue(tab.contains("if (key == UsageMeter.PRICE_AS || key == null)"))
+        // The meter reads its store when it installs, so only ever off the main thread.
+        val installs = Regex("UsageMeter\\.install\\(").findAll(tab).count()
+        assertTrue(installs >= 1)
+        assertEquals(installs, Regex(Regex.escape("withContext(Dispatchers.IO) { UsageMeter.install(")).findAll(tab).count())
+        // One draft through the panel's Save bar: every choice goes through change.
+        assertTrue(tab.contains("internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSettings, val priceAs: String?)"))
+        assertTrue(tab.contains("UsageMeter.savePriceAs(context, priceAs)"))
+        // No clock of its own: the panel's now is passed in.
+        assertFalse(tab.contains("System.currentTimeMillis()"))
+    }
+
+    /** Pictographs, symbols and dingbats, and the emoji presentation selector, built from code points. */
+    private fun hasEmoji(text: String): Boolean = text.codePoints().anyMatch { cp ->
+        cp in 0x1F000..0x1FAFF || cp in 0x2600..0x27BF || cp == 0xFE0F || cp in 0x1F1E6..0x1F1FF
+    }
+
+    private val shell = "android/app/src/main/java/com/fullselfbrowsing/phone/shell"
+
+    private fun repoFile(relative: String): String {
+        val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
+        return File(root, relative).readText()
+    }
+}

@@ -144,6 +144,18 @@ class ConsentActivity : ComponentActivity() {
         val stop = { PhoneAccessibilityService.active?.stopAgent(); Unit }
         BackHandler(backReturns(qr != null, panel, bound)) { if (qr != null) scanned = null else panel = false }
         LaunchedEffect(rulesRequest) { if (rulesRequest > 0) panel = true }
+        // A panel opened before pairing is let go once the phone binds, so losing the binding lands on the pairing page.
+        LaunchedEffect(bound) { if (bound) panel = false }
+        // Each Unpair lands on the pairing page too (amendment 16): even after Rules was opened from a request while
+        // bound, and with FSB off in Accessibility, where the panel was open on an unbound phone and bound never moves.
+        // The counter lives as long as the process; the last one seen is saved with the screen. Setting it every time
+        // takes in, without routing, a counter that started again with a new process.
+        val unpairs by HandsetState.unpairs.collectAsState()
+        var unpairsSeen by rememberSaveable { mutableStateOf(HandsetState.unpairs.value) }
+        LaunchedEffect(unpairs) {
+            if (unpairs > unpairsSeen) panel = false
+            unpairsSeen = unpairs
+        }
         when (shellScreen(stopped.isNotEmpty(), qr != null, bound, panel)) {
             ShellScreen.Stopped -> Page {
                 Header("Stopped")
@@ -205,6 +217,28 @@ class ConsentActivity : ComponentActivity() {
         } catch (_: RuntimeException) {
             // Nothing opened, so nothing is open. It is not asked again; the Settings tab offers the switch.
             notificationAskOpenedAt = 0L
+        }
+    }
+
+    /**
+     * The Settings tab's Notifications switch, when [NotificationAsk.askFromSettings] says to ask: Android 13 and
+     * later, not granted, never asked. Unlike the pairing page's ask, this one may run with FSB on in Accessibility.
+     * The flag is written before the dialog opens, so it is not asked again, and the ask is marked open before it
+     * starts, so the open-ask exemption covers the permission controller while the service runs and agent requests
+     * are refused while it shows ([awaitingNotificationPermission]). A launch that fails leaves nothing open and
+     * opens the app's notification settings instead.
+     */
+    internal fun askForNotificationsFromSettings() {
+        getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE).edit().putBoolean(NotificationAsk.ASKED_KEY, true).apply()
+        notificationAnswered = false
+        notificationAskOpenedAt = SystemClock.elapsedRealtime()
+        try {
+            notificationAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } catch (_: RuntimeException) {
+            notificationAskOpenedAt = 0L
+            runCatching {
+                startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+            }
         }
     }
 

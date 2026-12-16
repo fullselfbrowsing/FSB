@@ -63,7 +63,8 @@ internal fun KillSwitchButton(stop: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Button(stop, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = shape,
             colors = ButtonDefaults.buttonColors(containerColor = Color(KillSwitch.RED), contentColor = Color.White)) { Text(OverviewCopy.KILL_SWITCH) }
-        Text(OverviewCopy.KILL_SWITCH_CAPTION, fontSize = 13.sp, color = colors.onSurfaceVariant)
+        Text(if (phoneSettings().volumeKill) OverviewCopy.KILL_SWITCH_CAPTION else OverviewCopy.KILL_SWITCH_CAPTION_NO_CHORD,
+            fontSize = 13.sp, color = colors.onSurfaceVariant)
     }
 }
 
@@ -93,6 +94,7 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
     val pairFailed by HandsetState.pairFailed.collectAsState()
     val unreachable by HandsetState.unreachable.collectAsState()
     val agent by HandsetState.agent.collectAsState()
+    val waiting by HandsetState.waiting.collectAsState()
     // Collected, so the Kill Switch and the header follow the service while the panel is open (review WR-01).
     val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null
     // The secret is read only to learn whether one exists. It is never shown or logged. Read again on every
@@ -111,7 +113,7 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
     }
     // A stored binding with time left while FSB is off in Accessibility is not "Not paired" (review IN-01).
     val pairedButOff = OverviewCopy.pairedButOff(bound, serviceOn, binding?.first, binding?.second == true, now)
-    val saved = appearance()
+    val saved = savedSettings()
     var draft by remember(saved) { mutableStateOf(saved) }
     var watching by rememberSaveable { mutableStateOf<String?>(null) }
     val owner: Any = LocalActivity.current ?: context
@@ -135,7 +137,7 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
         Column(Modifier.safeDrawingPadding()) {
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Header(overviewStatus(bound, reconnecting, paused, pairedButOff))
+                Header(overviewStatus(bound, reconnecting, paused, pairedButOff, waiting))
                 Hero("Control ", "panel")
                 when (tab) {
                     "Overview" -> Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, pairingStatus,
@@ -144,26 +146,7 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
                     "Rules" -> Rules()
                     "Vault" -> VaultTab()
                     else -> {
-                        Panel {
-                            Text("Theme")
-                            Choice(listOf("System", "Dark", "Light"), draft.theme) { draft = draft.copy(theme = it) }
-                            Spacer(Modifier.height(8.dp))
-                            PillPositionPicker(draft.pillPosition) { draft = draft.copy(pillPosition = it) }
-                        }
-                        Panel {
-                            Toggle("Animated action highlights", draft.highlights) { draft = draft.copy(highlights = it) }
-                            Toggle("Tap ripples", draft.ripples) { draft = draft.copy(ripples = it) }
-                            Toggle("Record sessions", draft.recording) { draft = draft.copy(recording = it) }
-                        }
-                        if (!context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
-                            Secondary("Enable agent notifications") {
-                                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-                            }
-                        }
-                        Text("▽" + remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() },
-                            Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = mono, letterSpacing = 0.4.em,
-                            fontSize = 12.sp, color = colors.onSurfaceVariant)
+                        SettingsTab(draft, binding, now) { draft = it }
                     }
                 }
             }
@@ -195,9 +178,13 @@ private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pai
     Panel {
         if (bound) {
             Text(agent, fontSize = 22.sp)
-            Text(if (reconnecting) ConsentCopy.reconnectingText(unreachable)
+            // Collected here, so the Overview's signature and its call stay as they are.
+            val waiting by HandsetState.waiting.collectAsState()
+            Text(if (reconnecting && waiting) OverviewCopy.DISCONNECTED else if (reconnecting) ConsentCopy.reconnectingText(unreachable)
                 else if (paused) OverviewCopy.PAUSED
                 else OverviewCopy.BOUND)
+            // With Reconnect automatically off, nothing retries after a drop: this dials the stored binding once.
+            if (reconnecting && waiting) Primary(OverviewCopy.RECONNECT) { PhoneAccessibilityService.active?.reconnectNow() }
             if (paused) Primary("Resume agent") { PhoneAccessibilityService.active?.pauseLatch?.clearFromResumeControl() }
             else Secondary("Pause agent") {
                 PhoneAccessibilityService.active?.apply {
@@ -402,7 +389,7 @@ private fun RulesLoaded(access: AppAccessStore) {
 
     Facts("Always asks you" to "Sends, purchases, deletions, account changes, installs and permission grants.",
         "On phone" to "You type one-time codes yourself.",
-        "Session playback" to "Screenshots of each agent action are kept on this phone for 30 days. Turn off Record sessions in Settings to stop.")
+        "Session playback" to PlaybackCopy.kept(phoneSettings().retentionDays))
 
     Panel {
         Text(RulesCopy.DEFAULT_TITLE, fontWeight = FontWeight.SemiBold)
@@ -616,7 +603,7 @@ internal fun Choice(options: List<String>, selected: String, enabled: Boolean = 
 }
 
 @Composable
-private fun Toggle(label: String, checked: Boolean, change: (Boolean) -> Unit) {
+internal fun Toggle(label: String, checked: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = checked, role = Role.Switch, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))

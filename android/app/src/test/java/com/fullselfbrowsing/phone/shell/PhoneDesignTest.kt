@@ -43,11 +43,19 @@ class PhoneDesignTest {
 
     @Test fun theVersionIsCentredWithNoSpaceAfterTheGlyph() {
         // D-05: as FSB's options page writes it, the glyph then the version, centred, monospace, 0.4 em apart.
-        val panel = File(System.getProperty("fsb.repo.root"),
-            "android/app/src/main/java/com/fullselfbrowsing/phone/shell/ControlPanel.kt").readText()
-        assertTrue(panel.contains("Text(\"\u25BD\" + remember {"))
-        assertTrue(panel.contains("textAlign = TextAlign.Center"))
-        assertTrue(panel.contains("letterSpacing = 0.4.em"))
-        assertFalse(panel.contains("\"\u25BD "))
+        // Quick task 261216-hhy moved it from the control panel to the Settings tab, as the tab's last line.
+        val shell = File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/shell")
+        val tab = File(shell, "SettingsTab.kt").readText()
+        assertTrue(tab.contains("Text(\"\u25BD\" + remember {"))
+        assertTrue(tab.contains("textAlign = TextAlign.Center"))
+        assertTrue(tab.contains("letterSpacing = 0.4.em"))
+        assertFalse(tab.contains("\"\u25BD "))
+        // After the last of the five groups, and the tab's last statement: only closing braces follow it.
+        val groups = listOf("APPEARANCE", "CONNECTION", "SESSIONS", "AGENT", "DATA").map { tab.indexOf("Group(SettingsCopy.$it)") }
+        assertTrue(groups.toString(), groups.all { it >= 0 })
+        assertTrue(tab.indexOf("Text(\"\u25BD\"") > groups.max())
+        val after = tab.substringAfter("Text(\"\u25BD\"").substringAfter("color = colors.onSurfaceVariant)").substringBefore("\n}\n")
+        assertTrue(after, after.all { it == '}' || it.isWhitespace() })
+        assertFalse(File(shell, "ControlPanel.kt").readText().contains("Text(\"\u25BD\""))
     }
 }

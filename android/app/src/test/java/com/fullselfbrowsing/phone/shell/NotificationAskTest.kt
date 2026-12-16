@@ -22,6 +22,17 @@ class NotificationAskTest {
     }
 
     @Test
+    fun theSettingsSwitchAsksOnlyWhenThePermissionWasNeverAsked() {
+        // Quick task 261216-hhy: the open-ask exemption covers this ask, so the service may be on.
+        assertTrue(NotificationAsk.askFromSettings(33, granted = false, askedBefore = false))
+        assertTrue(NotificationAsk.askFromSettings(36, granted = false, askedBefore = false))
+        assertFalse(NotificationAsk.askFromSettings(32, granted = false, askedBefore = false))
+        assertFalse(NotificationAsk.askFromSettings(33, granted = true, askedBefore = false))
+        assertFalse(NotificationAsk.askFromSettings(33, granted = false, askedBefore = true))
+        assertFalse(NotificationAsk.askFromSettings(36, granted = true, askedBefore = true))
+    }
+
+    @Test
     fun theFlagLivesInTheHandsetPrefsWhichNothingClears() {
         assertEquals("handset", NotificationAsk.PREFS)
         assertEquals("notificationsAsked", NotificationAsk.ASKED_KEY)
@@ -144,6 +155,29 @@ class NotificationAskTest {
         val visible = service.substringAfter("private fun deviceUiVisible(): Boolean =").substringBefore("\n\n")
         assertTrue(visible.contains("ConsentActivity.awaitingNotificationPermission"))
         assertTrue(visible.contains("PairScanActivity.awaitingCameraPermission"))
+    }
+
+    @Test
+    fun theSettingsAskIsMarkedOpenBeforeItStartsAndFallsBackToTheSystemPage() {
+        val consent = repoFile("$shell/ConsentActivity.kt")
+        val ask = consent.substringAfter("internal fun askForNotificationsFromSettings() {").substringBefore("\n    }\n")
+        assertTrue(ask.contains("getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE)"))
+        // The flag, then the ask marked open, then the dialog: the exemption covers it before it can show.
+        val asked = ask.indexOf("putBoolean(NotificationAsk.ASKED_KEY, true)")
+        val answered = ask.indexOf("notificationAnswered = false")
+        val open = ask.indexOf("notificationAskOpenedAt = SystemClock.elapsedRealtime()")
+        val launch = ask.indexOf("notificationAsk.launch(Manifest.permission.POST_NOTIFICATIONS)")
+        assertTrue(asked in 0 until answered)
+        assertTrue(answered in 0 until open)
+        assertTrue(open in 0 until launch)
+        // A launch that fails leaves nothing open and opens the app's notification settings.
+        val failed = ask.substringAfter("notificationAsk.launch(")
+        assertTrue(failed.contains("catch (_: RuntimeException)"))
+        assertTrue(failed.contains("notificationAskOpenedAt = 0L"))
+        assertTrue(failed.indexOf("notificationAskOpenedAt = 0L") < failed.indexOf("Settings.ACTION_APP_NOTIFICATION_SETTINGS"))
+        // It is the Settings tab's own path: the pairing page's ask and its checks are untouched.
+        assertFalse(ask.contains("NotificationAsk.due("))
+        assertTrue(repoFile("$shell/SettingsTab.kt").contains("activity.askForNotificationsFromSettings()"))
     }
 
     private val shell = "android/app/src/main/java/com/fullselfbrowsing/phone/shell"

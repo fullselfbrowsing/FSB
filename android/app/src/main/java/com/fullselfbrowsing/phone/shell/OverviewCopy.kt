@@ -17,6 +17,9 @@ internal object OverviewCopy {
     const val KILL_SWITCH_CAPTION =
         "Stops the agent, ends the pairing and turns FSB off in Accessibility. Volume down ×3 does the same."
 
+    /** The caption with Volume down x3 turned off in Settings: the chord is not held, so it is not named. */
+    const val KILL_SWITCH_CAPTION_NO_CHORD = "Stops the agent, ends the pairing and turns FSB off in Accessibility."
+
     /** Opens the vault's settings screen until the Vault tab replaces it. */
     const val SAVED_LOGINS = "Saved logins and cards"
 
@@ -36,6 +39,12 @@ internal object OverviewCopy {
     const val PAUSED = "The agent is paused. Resume when you’re ready for it to act again."
 
     const val BOUND = "Bound. The agent can drive other apps. A touch on the screen pauses it."
+
+    /** The binding dropped while Reconnect automatically is off: nothing retries until the owner taps [RECONNECT]. */
+    const val DISCONNECTED = "Disconnected. Reconnect automatically is off."
+
+    /** Dials the stored binding once. */
+    const val RECONNECT = "Reconnect"
 
     /** The range chips, in order, with what each one counts. */
     val ranges: List<Pair<String, UsageRange>> =
