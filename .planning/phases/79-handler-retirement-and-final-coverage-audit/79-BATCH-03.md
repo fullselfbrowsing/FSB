@@ -36,3 +36,8 @@ Live vendor and signed-in browser verification remain deferred. The audit report
 - Twelve focused Node 20.20.2 suites passed all 77 TAP tests. They cover fetch, interpreter, router, schema, path guards, legacy handlers, recipe generation, and the migration audit. Nine further suites passed their consent, audit-log, provenance, and capability routing checks.
 - The separately invoked readiness report passed 42 checks. Its existing Hacker News runtime-stamp check failed because the fixture uses T1a for an active T1b recipe. The Office retired-route checks passed.
 - The before-and-after audits verified the fixed baseline digest, all 686 prior active recipes, and legacy rollback on each of the three new activations.
+- The serialized full `npm test` run on the batch branch passed with exit code 0 on Node 24.14.1 and npm 11.19.0. The run held the shared port 7226 test locks.
+
+## Shared milestone merge
+
+Batch 03 merged locally at `806b63207521d64b4d3f5a180f38082aae517d81`. The merged audit rose from 768 to 771 active baseline reads with fixture parity and preserved all earlier activations. The three added operations retain legacy rollback. The merged catalog passed generation and extension validation for 771 contracts. The package contains 777 recipes, 2,319 descriptors, and 124 handler mirrors. Seven merged Node 20.20.2 suites passed 90 TAP tests.
