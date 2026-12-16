@@ -29,6 +29,7 @@ Locked decisions are not relitigated below. Minimum SDK 30, never `isAccessibili
 | ML Kit barcode scanning (bundled) | 17.3.0 | QR decode | `com.google.mlkit:barcode-scanning`, not the Play Services variant. Last published 2024-08-07; there is no newer artifact. Bundled so an emulator or a GMS-less sideload can still pair. | HIGH |
 | AndroidX biometric | 1.1.0 | Vault unlock | Latest stable. 1.4.0-rc01 exists and is not a release. Vault work is later, but the library choice should not drift. | HIGH |
 | AndroidX core-ktx | 1.19.1 | Android KTX | Latest stable. 1.20.0 is alpha01. | HIGH |
+| kotpass | 0.13.0 | Phone vault KDBX read and write | `app.keemobile:kotpass`, MIT. Owner-approved on 2026-12-16 outside the pinned stack. Verified against FSB's engine both ways: it opens FSB's own export, and FSB's engine opens a file it wrote. | HIGH |
 | JUnit | 4.13.2 | Unit tests beside the code | Still the release on Maven Central. AGP's default unit-test runner. No TDD gate; tests live in `src/test` next to the code that lands. | HIGH |
 
 The accessibility service itself is platform API, not a library: `AccessibilityService.getWindows()`, `dispatchGesture`, `takeScreenshot`, `GLOBAL_ACTION_*`, and `FLAG_INPUT_METHOD_EDITOR` on API 33+. Do not wrap it in Appium, UI Automator, Shizuku, or a Kotlin MCP SDK.
@@ -198,6 +199,7 @@ Android, from the app module. Versions belong in the version catalog, not as flo
 # implementation("com.google.mlkit:barcode-scanning:17.3.0")
 # implementation("androidx.core:core-ktx:1.19.1")
 # implementation("androidx.biometric:biometric:1.1.0")   # vault phase
+# implementation("app.keemobile:kotpass:0.13.0")   # vault file
 
 # testImplementation("junit:junit:4.13.2")
 ```
@@ -320,6 +322,7 @@ node mcp/build/index.js install --phone
 | OkHttp 5.5.1 | minSdk 30 | OkHttp 5 is the current stable line. Do not stay on 4.12 out of habit. |
 | CameraX 1.7.0 | minSdk 30 | Align `camera-core`, `camera-camera2`, `camera-lifecycle`, and `camera-view` on 1.7.0. |
 | ML Kit barcode 17.3.0 | CameraX 1.7.0 | Old artifact, current latest. Do not wait for a 2026 release. |
+| kotpass 0.13.0 | kotlin-stdlib 2.2.21, okio 3.18.1 | It asks for kotlin-stdlib 2.1.21 (2.2.21 wins) and okio 3.15.0 (3.18.1 from okhttp wins). Its jar bundles unrelocated `org.apache.commons.lang3` and `org.redundent.kotlin.xml` classes, a future duplicate-class risk. |
 | `@modelcontextprotocol/sdk@1.29.0` | zod 3.25.76, Node >= 18, ws 8.19.0 | The clone. Do not resolve zod 4 into this package. |
 | `@modelcontextprotocol/server@2.4.0` | `@modelcontextprotocol/node@2.1.2` (peer `server ^2.4.0`), `@modelcontextprotocol/express@2.0.2` (peer `server ^2.3.0`), zod ^4.2.0, Node >= 20 | Adapter versions are not 2.4.0. Pin each one. Install them on the Fly server package, not inside the stdio clone. |
 | `@modelcontextprotocol/express@2.0.2` | Express ^4.18 or ^5 | The existing app is Express ^4.21. Stay there. |

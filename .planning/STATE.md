@@ -7,7 +7,7 @@ current_phase_name: One server
 status: verifying
 stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r; pairing scanner fixed for the Wi-Fi QR by quick task 261215-vs5 and paired on the owner's phone; overlay made to follow the extension's visual session by quick task 261215-wu5 and checked on the owner's phone; screenshots allowed on every app screen but the vault by quick task 261216-0bo, not yet checked on a phone; overlay motion copied 1:1 from the extension and the pill made draggable by quick task 261216-10h, spun twice on the owner's phone, its edge bead dropped, and the spawn pop and glow fade-in made to start on their first frame on screen, that last fix installed but not yet seen on the phone
 last_updated: "2026-12-16T10:03:16.000Z"
-last_activity: 2026-12-16 -- Quick task 261216-10h spun again on the S24 Ultra: the edge glow, sweep, orbit, drag and exit pass; the spawn pop and glow fade-in now start on their first frame on screen
+last_activity: 2026-12-16 -- Quick task 261216-4ct made the phone vault a KeePass file in FSB's format, with one fingerprint per use
 progress:
   total_phases: 10
   completed_phases: 9
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 Phase: 10 (One server) — VERIFYING
 Plan: 7 of 7
 Status: Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves. Phase 9 and Phase 10 were built at the same time in two workspaces and merged by quick task 261212-li5. The milestone stays open on the audit gaps.
-Last activity: 2026-12-16 - Quick task 261216-10h, second spin on the S24 Ultra: Chrome's edge glow holds still, the sweep fill is solid, the orbit laps in 4.0 s, and the drag and exit match; the seed's pop and the glow's fade-in still ran out before the overlay's first frame reached the screen, so both now start on that frame (12249cf), installed but not yet seen on the phone
+Last activity: 2026-12-16 - Completed quick task 261216-4ct: the phone vault is a KeePass file in FSB's format, opened with one fingerprint per use; verification human_needed, device check pending
 Progress: [█████████░] 90%
 
 **Current Phase:** 10
@@ -160,7 +160,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 ### Quick Tasks Completed
 
 | # | Description | Date | Commit | Directory |
-| 261216-302 | Play the showcase brand fold, "Full Self-Browsing" folding into the FSB mark, as a 2.5 s launch splash; one launch screen-recorded on the S24 Ultra | 2026-12-16 | 1bb9dab, aab98da, 111d09a, 8431d0c, 017f5bf, fa5162e, c675726 | [261216-302-play-the-showcase-brand-fold-as-a-2-5-s-](./quick/261216-302-play-the-showcase-brand-fold-as-a-2-5-s-/) |
 |---|-------------|------|--------|-----------|
 | 261211-huo | Fix three review findings: camera settings stop, onDestroy recording order, pill bounce | 2026-12-11 | 5874939, c4330ce, fc4b8df | [261211-huo-fix-three-review-findings-camera-setting](./quick/261211-huo-fix-three-review-findings-camera-setting/) |
 | 261212-li5 | Merge Phase 10 (one server) into this branch; name the replay tools in a phone's refusal | 2026-12-12 | cbc9bbe, 5e4b307, 1f25ed8 | [261212-li5-merge-phase-10-one-server-into-this-bran](./quick/261212-li5-merge-phase-10-one-server-into-this-bran/) |
@@ -178,6 +177,8 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 | 261216-0s3 | Make phone actions do what they say and report what changed: the list in front scrolls, gestures are awaited, the settle wait catches late changes, and the change report is real | 2026-12-16 | b14ba35, 8579260, 14f440f, de98489, 706029c | [261216-0s3-make-phone-actions-do-what-they-say-and-](./quick/261216-0s3-make-phone-actions-do-what-they-say-and-/) |
 | 261216-11l | Make the phone's listings honest and useful: recent apps, one app block, settings pages that rank, an empty vault list, sessions per run with a drop grace, and memory that fills | 2026-12-16 | d0dd389, a8f29b9, 7561aa3, a5b8a26 | [261216-11l-make-the-phone-listings-honest-and-usefu](./quick/261216-11l-make-the-phone-listings-honest-and-usefu/) |
 | 261216-2pi | Give every phone refusal code a reason and a next step, write a refusal that stops the agent before the stop, and answer a declined hold as confirmation_denied | 2026-12-16 | f5d9ab2, 019ce9a, ea4c324, 3dc585d, a6a4502, b8ae8ea | [261216-2pi-give-every-phone-refusal-code-a-reason-a](./quick/261216-2pi-give-every-phone-refusal-code-a-reason-a/) |
+| 261216-302 | Play the showcase brand fold, "Full Self-Browsing" folding into the FSB mark, as a 2.5 s launch splash; one launch screen-recorded on the S24 Ultra | 2026-12-16 | 1bb9dab, aab98da, 111d09a, 8431d0c, 017f5bf, fa5162e, c675726 | [261216-302-play-the-showcase-brand-fold-as-a-2-5-s-](./quick/261216-302-play-the-showcase-brand-fold-as-a-2-5-s-/) |
+| 261216-4ct | Make the phone vault a KeePass file in FSB's format, with one fingerprint per use: kotpass, FSB's model, one wrapped vault key, a plaintext agent index, FSB's list keys, a card fields map, and a move from the old entries; device check pending | 2026-12-16 | 468d802..83f0c90 | [261216-4ct-make-the-phone-vault-a-keepass-file-in-f](./quick/261216-4ct-make-the-phone-vault-a-keepass-file-in-f/) |
 
 ## Deferred Items
 
