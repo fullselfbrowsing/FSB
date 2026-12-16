@@ -19,6 +19,7 @@ internal object VaultCopy {
     const val PILL_NOT_SET_UP = "Not set up"
     const val PILL_LOCKED = "Locked"
     const val PILL_UNLOCKED = "Unlocked"
+    const val STATUS_UNREADABLE = "FSB could not read all of this vault's status, so some of this tab may be out of date."
 
     fun wait(seconds: Long): String = "Too many tries · wait $seconds s"
 

@@ -170,7 +170,7 @@ class VaultTabSourceTest {
         for (expression in listOf("EntryList(", "LoginForm(", "CardForm(", "GroupsScreen(", "Secondary(VaultCopy.GROUPS)",
             "VaultOps.edit(draft.id, ok.value, null, groupId, draft.modified)",
             "VaultOps.edit(draft.id, null, ok.value, groupId, draft.modified)",
-            "VaultOps.addLogin(input, groupId)", "VaultOps.addCard(input, groupId)", "groups = index.groups")) {
+            "VaultOps.addLogin(input, groupId)", "VaultOps.addCard(input, groupId)", "groups = index?.groups ?: last?.groups.orEmpty()")) {
             assertTrue(expression, tab.contains(expression))
         }
         // The list, forms and groups screen are plain state: the mode is not saved with the screen.
@@ -298,9 +298,12 @@ class VaultTabSourceTest {
         assertTrue(recovery.contains("VaultTabKey.deleteLater()"))
         assertTrue(recovery.indexOf("VaultStore.startNewVault(") < recovery.indexOf("VaultTabKey.deleteLater()"))
         // The status reads the setting and whether a strong biometric is enrolled, off the main thread.
+        val readers = tab.substringAfter("internal fun statusReaders(").substringBefore("\n}\n")
+        assertTrue(readers.contains("override fun biometric(): Boolean = VaultLock.biometricOn(context)"))
+        assertTrue(readers.contains("override fun biometricAvailable(): Boolean = VaultTabKey.available(context)"))
         val load = tab.substringAfter("internal fun loadVaultStatus(").substringBefore("\n}\n")
-        assertTrue(load.contains("biometric = VaultLock.biometricOn(context)"))
-        assertTrue(load.contains("biometricAvailable = VaultTabKey.available(context)"))
+        assertTrue(load.contains("biometric = read(last?.biometric ?: false) { readers.biometric() }"))
+        assertTrue(load.contains("biometricAvailable = read(last?.biometricAvailable ?: false) { readers.biometricAvailable() }"))
     }
 
     @Test fun theFingerprintCopyIsTheOwners() {

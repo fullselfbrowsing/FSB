@@ -6,6 +6,7 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import org.json.JSONObject
 import java.security.KeyStore
+import java.security.UnrecoverableKeyException
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -50,11 +51,19 @@ internal object VaultKeyWrap {
         Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key(create = true)) }
 
     /**
-     * Whether a new enrollment invalidated the Keystore key: a cipher no longer initializes with it. Asks for no
-     * fingerprint. False when there is no key.
+     * Whether a new enrollment invalidated the Keystore key: a cipher no longer initializes with it, or the Keystore
+     * refuses to hand the key out at all (UnrecoverableKeyException, which some keystores throw for an invalidated
+     * key, as VaultTabKey reads it). Asks for no fingerprint. False when there is no key, and when the Keystore fails
+     * in any other way, so nothing here ever throws.
      */
     fun invalidated(): Boolean {
-        val key = keystore().getKey(KEY_ALIAS, null) as? SecretKey ?: return false
+        val key = try {
+            keystore().getKey(KEY_ALIAS, null) as? SecretKey
+        } catch (_: UnrecoverableKeyException) {
+            return true
+        } catch (_: Exception) {
+            return false
+        } ?: return false
         return try {
             Cipher.getInstance(TRANSFORMATION).init(Cipher.ENCRYPT_MODE, key)
             false

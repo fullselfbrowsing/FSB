@@ -20,6 +20,7 @@ import com.fullselfbrowsing.phone.vault.VaultFailure
 import com.fullselfbrowsing.phone.vault.VaultMigration
 import com.fullselfbrowsing.phone.vault.VaultStore
 import com.fullselfbrowsing.phone.vault.authenticateVault
+import java.security.UnrecoverableKeyException
 
 /**
  * The Vault tab's operations on the vault file, each behind exactly one biometric prompt, moved here from
@@ -61,6 +62,9 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         val step = try {
             VaultStore.operationCipher(activity, write)
         } catch (_: KeyPermanentlyInvalidatedException) {
+            return finish(null, invalidated(verb))
+        } catch (_: UnrecoverableKeyException) {
+            // As VaultKeyWrap.invalidated reads it, so the sentence agrees with the recovery panel.
             return finish(null, invalidated(verb))
         } catch (_: Exception) {
             return finish(null, "Biometric authorization is unavailable, so nothing was $verb.")

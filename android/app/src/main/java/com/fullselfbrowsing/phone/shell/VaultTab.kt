@@ -98,29 +98,76 @@ internal data class VaultStatus(
     val biometricAvailable: Boolean = false,
     /** Changes to the vault file since the last export (FSB's changesSinceExport), for the backup nudge. */
     val backupChanges: Int = 0,
+    /** A reader failed, so part of this status is the last one's, or a default. The tab says so. */
+    val unreadable: Boolean = false,
 )
 
 /**
- * Reads the tab's status from the plaintext index and the prefs. Not on the main thread. total counts every entry
- * in the file, the Recycle Bin's included, or the listed entries for an index written before it was kept.
+ * What the tab's status reads, one reader for each part, so a test can make any of them throw. Each may touch prefs,
+ * files or the Keystore, so none runs on the main thread.
  */
-internal fun loadVaultStatus(context: Context): VaultStatus {
-    val entries = VaultStore.index(context).ownerEntries()
-    val index = VaultStore.index(context)
+internal interface StatusReaders {
+    fun index(): VaultIndex
+    fun legacy(): Int
+    fun recovery(): VaultRecovery.Step
+    fun legacyLost(): Boolean
+    fun switches(): VaultSwitches
+    fun denied(): Set<String>
+    fun backupAt(): Long
+    fun backupChanges(): Int
+    fun pinLength(): Int
+    fun biometric(): Boolean
+    fun biometricAvailable(): Boolean
+}
+
+/** The phone's readers: the plaintext index and the prefs, the earlier vault, and the two Keystore keys. */
+internal fun statusReaders(context: Context): StatusReaders = object : StatusReaders {
+    override fun index(): VaultIndex = VaultStore.index(context)
+    override fun legacy(): Int = PhoneVault(context).entries().size
+    override fun recovery(): VaultRecovery.Step = VaultStore.recoveryStep(context)
+    override fun legacyLost(): Boolean = VaultStore.legacyLost(context)
+    override fun switches(): VaultSwitches = VaultStore.switches(context)
+    override fun denied(): Set<String> = VaultStore.denied(context)
+    override fun backupAt(): Long = VaultStore.prefs(context).getLong(VaultIndex.BACKUP_AT, 0L)
+    override fun backupChanges(): Int = VaultStore.prefs(context).getInt(VaultIndex.BACKUP_CHANGES, 0)
+    override fun pinLength(): Int = VaultLock.pinLength(context)
+    override fun biometric(): Boolean = VaultLock.biometricOn(context)
+    override fun biometricAvailable(): Boolean = VaultTabKey.available(context)
+}
+
+/**
+ * Reads the tab's status: the plaintext index, read once, and the prefs. Not on the main thread. total counts every
+ * entry in the file, the Recycle Bin's included, or the listed entries for an index written before it was kept.
+ *
+ * Never throws, since it runs inside the tab's produceState, where an exception would take the app down with it, on
+ * every visit. A reader that fails gives what the last status said; with no last status, a default that keeps every
+ * way out in reach (Forgot PIN while Locked, Delete vault while Unlocked), and unreadable says so.
+ */
+internal fun loadVaultStatus(readers: StatusReaders, last: VaultStatus?): VaultStatus {
+    var failed = false
+    fun <T> read(kept: T, reader: () -> T): T = try {
+        reader()
+    } catch (_: Exception) {
+        failed = true
+        kept
+    }
+    val index = read<VaultIndex?>(null) { readers.index() }
+    val entries = index?.ownerEntries() ?: last?.entries.orEmpty()
     return VaultStatus(
         entries = entries,
-        total = maxOf(index.total, entries.size),
-        legacy = PhoneVault(context).entries().size,
-        recovery = VaultStore.recoveryStep(context),
-        legacyLost = VaultStore.legacyLost(context),
-        switches = VaultStore.switches(context),
-        denied = VaultStore.denied(context),
-        backupAt = runCatching { VaultStore.prefs(context).getLong(VaultIndex.BACKUP_AT, 0L) }.getOrDefault(0L),
-        pinLength = VaultLock.pinLength(context),
-        groups = index.groups,
-        biometric = VaultLock.biometricOn(context),
-        biometricAvailable = VaultTabKey.available(context),
-        backupChanges = runCatching { VaultStore.prefs(context).getInt(VaultIndex.BACKUP_CHANGES, 0) }.getOrDefault(0),
+        total = if (index != null) maxOf(index.total, entries.size) else last?.total ?: entries.size,
+        legacy = read(last?.legacy ?: 0) { readers.legacy() },
+        recovery = read(last?.recovery ?: VaultRecovery.Step.None) { readers.recovery() },
+        legacyLost = read(last?.legacyLost ?: false) { readers.legacyLost() },
+        switches = read(last?.switches ?: VaultSwitches(agentLogins = true, agentCards = true)) { readers.switches() },
+        denied = read(last?.denied ?: emptySet()) { readers.denied() },
+        backupAt = read(last?.backupAt ?: 0L) { readers.backupAt() },
+        pinLength = read(last?.pinLength ?: 0) { readers.pinLength() },
+        groups = index?.groups ?: last?.groups.orEmpty(),
+        biometric = read(last?.biometric ?: false) { readers.biometric() },
+        biometricAvailable = read(last?.biometricAvailable ?: false) { readers.biometricAvailable() },
+        backupChanges = read(last?.backupChanges ?: 0) { readers.backupChanges() },
+        unreadable = failed,
     )
 }
 
@@ -177,8 +224,17 @@ internal fun VaultTab() {
     val ops = remember(activity, unlocked) { VaultScreenOps(activity) }
     DisposableEffect(ops) { onDispose { ops.close() } }
     var version by remember { mutableIntStateOf(0) }
+    // The loader never throws; the catch is for anything around it, so nothing escapes this effect. A failed load
+    // keeps the last status.
     val status by produceState<VaultStatus?>(null, version, lock) {
-        value = withContext(Dispatchers.IO) { loadVaultStatus(context) }
+        val last = value
+        value = try {
+            withContext(Dispatchers.IO) { loadVaultStatus(statusReaders(context), last) }
+        } catch (stop: CancellationException) {
+            throw stop
+        } catch (_: Exception) {
+            last
+        }
     }
     var message by remember { mutableStateOf("") }
     val reload: () -> Unit = { version++ }
@@ -200,6 +256,7 @@ internal fun VaultTab() {
     StatusCard(lock)
     if (message.isNotEmpty()) Text(message)
     val current = status
+    if (current?.unreadable == true) Text(VaultCopy.STATUS_UNREADABLE, color = colors.onSurfaceVariant)
     when (lock) {
         LockState.Checking -> Unit
         LockState.NotSetUp -> SetupState(current, say, reload) { transfer = Transfer.Import }
