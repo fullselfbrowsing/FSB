@@ -27,4 +27,4 @@ Signed-in browser runs and handler retirement remain deferred. The audit records
 
 The serialized milestone merge is `29df1ee2b`. The rebundled milestone passed extension validation and audited at 707 active baseline reads, including the Facebook Marketplace recipe from Batch 10. The audit run against the checked-out milestone produced the same results as the merge worktree.
 
-The full `npm test` run is waiting for the shared test slot.
+The full `npm test` run passed on Node 20.20.2 with the shared test locks held. It completed with exit status 0 on the Batch 07 integration tree.
