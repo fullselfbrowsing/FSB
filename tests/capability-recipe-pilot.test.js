@@ -950,7 +950,7 @@ test('Atlas recipes use the selected dashboard IDs and return only the profile p
   }
 });
 
-test('Redfin and Starbucks keep fixed first-party GETs and normalized response parity', async () => {
+test('Reviewed storefront and Mastodon GETs preserve their request and response contracts', async () => {
   const { compileReadCandidate, sampleReadArguments } = await compiler;
   const { consumerReadCohortCases } = await cohortGuide;
   const catalog = require('../extension/utils/capability-catalog.js');
@@ -1123,6 +1123,81 @@ test('Lucid uses its three first-party read hosts and keeps browser-derived IDs 
   } finally {
     if (prior === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = prior;
+  }
+});
+
+test('Mastodon status binds the selected instance, honors consent and preserves rollback', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const original = { FsbRecipeIndex: globalThis.FsbRecipeIndex, chrome: globalThis.chrome,
+    FsbConsentPolicyStore: globalThis.FsbConsentPolicyStore };
+  const origin = 'https://mastodon.social';
+  const args = { status_id: ' 9007199254740997 ' };
+  const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const ctx = { origin, tabId: 7 };
+  const rawStatus = { id: '9007199254740997', content: '<p>Hello <b>reader</b>  </p>',
+    visibility: 'private', account: { id: '42', username: 'fixture' }, favourites_count: '3',
+    extra_vendor_field: 'unreturned' };
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    const { recipe, legacyHandler } = catalog.resolve('mastodon.get_status', origin);
+    assert.equal(catalog.resolve('mastodon.list_timeline', origin).tier, 'T1a');
+    const paired = await replayPair(recipe, legacyHandler.handler, args, rawStatus, origin, { invoke });
+    assert.deepEqual(paired.migrated.data.status, {
+      id: '9007199254740997', uri: '', url: '', created_at: '', content: rawStatus.content,
+      text: 'Hello reader', spoiler_text: '', visibility: 'private',
+      account: { id: '42', username: 'fixture', acct: 'fixture', display_name: 'fixture', url: '', avatar: '' },
+      favourites_count: 3, reblogs_count: null, replies_count: null
+    });
+    assert.equal(paired.request.url, origin + '/api/v1/statuses/9007199254740997');
+    assert.deepEqual(paired.request.headers, { accept: 'application/json' });
+    assert.equal(paired.request.redirect, 'manual');
+
+    for (const status of [401, 403, 404]) {
+      const denied = await replayPair(recipe, legacyHandler.handler, args, rawStatus, origin, { invoke, status });
+      assert.equal(denied.migrated.success, false);
+      assert.equal(denied.migrated.data, undefined);
+    }
+    for (const payload of [{ ...rawStatus, error: 'Denied' }, { id: rawStatus.id }, 'invalid']) {
+      const malformed = await replayPair(recipe, legacyHandler.handler, args, payload, origin, { invoke });
+      assert.equal(malformed.migrated.success, false);
+      assert.equal(malformed.migrated.data, undefined);
+    }
+    for (const value of [' ', '..', '12/../../other', '%2e%2e', '12?x=1', '12.json']) {
+      assert.equal(interpretRecipe(recipe, { status_id: value }, opts).success, false, value);
+    }
+
+    globalThis.chrome = { tabs: { get: async () => ({ url: 'https://other.example.invalid/' }) },
+      scripting: { executeScript: async () => assert.fail('Origin mismatch must block the request') } };
+    const bound = interpretRecipe(recipe, args, opts);
+    assert.equal((await executeBoundSpec(bound.spec, ctx.tabId)).code, 'RECIPE_ORIGIN_MISMATCH');
+
+    let mode = 'off';
+    globalThis.FsbConsentPolicyStore = { readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode }) };
+    assert.equal((await invoke(recipe.id, args, ctx)).code, 'RECIPE_CONSENT_REQUIRED');
+    mode = 'auto';
+    globalThis.chrome = { tabs: { get: async () => ({ url: origin + '/current-tab' }) },
+      scripting: { executeScript: async ({ world, target, args: [spec] }) => {
+        assert.equal(world, 'MAIN');
+        assert.equal(target.tabId, ctx.tabId);
+        assert.equal(spec.url, paired.request.url);
+        return [{ result: { status: 200, json: rawStatus, finalUrl: paired.request.url, redirected: false } }];
+      } } };
+    const index = globalThis.FsbRecipeIndex;
+    globalThis.FsbRecipeIndex = { ...index, migration: {
+      ...index.migration, cohorts: index.migration.cohorts.map(cohort =>
+        cohort.id === 'mastodon-reads' ? { ...cohort, enabled: false } : cohort)
+    } };
+    const rollback = await invoke(recipe.id, args, ctx);
+    assert.equal(rollback.tier, 'T1a');
+    assert.deepEqual(rollback.data, paired.migrated.data);
+  } finally {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
   }
 });
 

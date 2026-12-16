@@ -1145,6 +1145,14 @@ export function consumerReadCohortCases() {
         rentalExtension: { rentPriceRange: { min: 1800, max: 2400 }, description: 'A'.repeat(350) }
       }], numMatchedHomes: 1 }
     },
+    mastodon: {
+      get_status: [
+        { id: '9007199254740997', content: '<p>Fixture <strong>status</strong> &amp; reply</p>',
+          visibility: 'public', account: { id: '42', username: 'reader' }, replies_count: 1, extension_only: 'unreturned' },
+        { id: '9007199254740998', content: '<p>Private fixture status</p>', visibility: 'private',
+          account: { acct: 'author@example.invalid', display_name: 'Fixture author' }, favourites_count: '2' }
+      ]
+    },
     starbucks: {
       find_stores: [[{ distance: 1.2, isFavorite: true, store: {
         storeNumber: 'fixture-store', coordinates, amenities: [{ name: 'Pickup' }], mobileOrdering: { availability: 'READY' }

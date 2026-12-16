@@ -974,6 +974,13 @@
       ]
     },
     {
+      "id": "mastodon-reads",
+      "enabled": true,
+      "operations": [
+        "mastodon.get_status"
+      ]
+    },
+    {
       "id": "hack2hire-reads",
       "enabled": true,
       "operations": [

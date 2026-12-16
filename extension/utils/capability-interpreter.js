@@ -554,11 +554,14 @@
       if ((request.orchestra || starbucksOrchestra) && (!global.FsbStarbucksOrchestra || !global.FsbStarbucksOrchestra.matches(recipe))) {
         throw new Error('invalid-starbucks-orchestra-read');
       }
-      var reviewedDecoder = starbucksOrchestra || ['redfin-stingray', 'starbucks-html', 'starbucks-json'].includes(recipe.responseDecoder);
+      var mastodonStatus = recipe.responseDecoder === 'mastodon-status';
+      var reviewedDecoder = mastodonStatus || starbucksOrchestra
+        || ['redfin-stingray', 'starbucks-html', 'starbucks-json'].includes(recipe.responseDecoder);
       if (reviewedDecoder) {
         var redfin = recipe.responseDecoder === 'redfin-stingray';
         var starbucksHtml = recipe.responseDecoder === 'starbucks-html';
-        var reviewedHandlers = redfin ? global.FsbHandlerRedfin : global.FsbHandlerStarbucks;
+        var reviewedHandlers = mastodonStatus ? global.FsbHandlerMastodon
+          : redfin ? global.FsbHandlerRedfin : global.FsbHandlerStarbucks;
         var reviewedHandler = reviewedHandlers && owns(reviewedHandlers, recipe.id) && reviewedHandlers[recipe.id];
         var reviewedContract = reviewedHandler && reviewedHandler.responseContract;
         if (!reviewedContract || reviewedHandler.origin !== origin || reviewedHandler.sideEffectClass !== 'read'
@@ -574,6 +577,11 @@
             })) {
           throw new Error('invalid-reviewed-response-decoder');
         }
+      }
+      if (mastodonStatus && (recipe.id !== 'mastodon.get_status' || recipe.sessionContext
+          || Object.keys(properties).length !== 1 || properties.status_id?.type !== 'string'
+          || Object.keys(request.query || {}).length || request.omitEmptyQuery)) {
+        throw new Error('invalid-mastodon-status-request');
       }
       if (request.lucidHost || (recipe.sessionContext && recipe.sessionContext.startsWith('lucid-'))
           || recipe.responseDecoder === 'lucid-role') {
@@ -633,6 +641,10 @@
           throw new Error('invalid-endpoint-param');
         }
         var value = String(args[name]);
+        if (mastodonStatus) {
+          value = value.trim();
+          if (!/^\d+$/.test(value)) { throw new Error('invalid-mastodon-status-id'); }
+        }
         if (request.storageRead && /[\\/]|%[a-f0-9]{2}/i.test(value)) { throw new Error('invalid-storage-read-id'); }
         var bound = encodeURIComponent(value);
         if (name === request.npmPackageName) {

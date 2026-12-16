@@ -226,6 +226,11 @@
       "path": "catalog/handlers/bsky.js",
       "note": "Pinned Bluesky Lexicons describe each public query. The recipe uses the documented anonymous public AppView alongside the legacy handler, with an exact same-site tab origin and a separate fixed cookie-free API host. https://docs.bsky.app/docs/api/app-bsky-feed-get-feed"
     },
+    "mastodon-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/mastodon.js",
+      "note": "Mastodon v5.0.0 (0406ba23be3de39ca5b0383ce83916e4b8645036) retains the server visibility guard for GET /api/v1/statuses/:id. For requests without a bearer, the API resolves the current account through the existing browser session. See https://docs.joinmastodon.org/methods/statuses/#get and the Phase 79 Batch 03 Mastodon evidence."
+    },
     "medium-web": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/medium.js",
@@ -1378,6 +1383,14 @@
         "page": "The shared pagination contract applies to this route. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination",
         "pagelen": "The shared pagination contract applies to this route. https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination"
       }
+    },
+    "mastodon.get_status": {
+      "origin": "https://mastodon.social",
+      "method": "GET",
+      "endpoint": "/api/v1/statuses/{{status_id}}",
+      "source": "mastodon-web",
+      "queryKeys": [],
+      "responseDecoder": "mastodon-status"
     },
     "bsky.get_author_feed": {
       "origin": "https://bsky.app",

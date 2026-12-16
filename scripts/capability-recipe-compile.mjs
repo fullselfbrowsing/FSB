@@ -151,7 +151,7 @@ function sampleParam(name, property, variant, slot) {
 }
 
 export function sampleReadArguments(params, { npmPackageName, circleciProjectSlug, redditPath, emptyAsMissing, dashboardRead,
-  sampleStringArrays, sampleBooleanCombinations, repeatQuery, requiredEither, storageRead } = {}) {
+  sampleStringArrays, sampleBooleanCombinations, repeatQuery, requiredEither, storageRead, responseDecoder } = {}) {
   const names = Object.keys(params.properties);
   const sample = variant => Object.fromEntries(names.map((name, slot) => {
     const property = params.properties[name];
@@ -161,7 +161,9 @@ export function sampleReadArguments(params, { npmPackageName, circleciProjectSlu
     }
     const index = variant === 2 && (property.type !== 'string' || property.enum) ? 0 : variant;
     let value = sampleParam(name, property, index, slot);
-    if (dashboardRead === 'cloudflare' && ['zone_id', 'ruleset_id'].includes(name)) {
+    if (responseDecoder === 'mastodon-status' && name === 'status_id') {
+      value = '900719925474099' + String(7 + variant);
+    } else if (dashboardRead === 'cloudflare' && ['zone_id', 'ruleset_id'].includes(name)) {
       value = (variant * 2 + slot + 1).toString(16).repeat(32);
     } else if (dashboardRead === 'stripe' && name.endsWith('_id')) {
       value = 'resource_' + variant + '_' + name;
@@ -179,6 +181,7 @@ export function sampleReadArguments(params, { npmPackageName, circleciProjectSlu
       if (typeof escaped[name] === 'string') escaped[name] = escaped[name].replaceAll('/', '-');
     }
   }
+  if (responseDecoder === 'mastodon-status') escaped.status_id = '  ' + escaped.status_id + '  ';
   if (npmPackageName) escaped[npmPackageName] = '@fixture/escaped &é% package';
   if (circleciProjectSlug) escaped.project_slug = 'gh/fixture/escaped &é% project';
   const empty = (emptyAsMissing || []).map(name => ({
