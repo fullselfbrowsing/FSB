@@ -6,6 +6,7 @@ import app.keemobile.kotpass.database.modifiers.modifyGroup
 import app.keemobile.kotpass.database.modifiers.modifyMeta
 import app.keemobile.kotpass.database.modifiers.modifyParentGroup
 import app.keemobile.kotpass.models.Entry
+import app.keemobile.kotpass.models.EntryValue
 import app.keemobile.kotpass.models.Group
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -169,6 +170,29 @@ class VaultEditTest {
         val edited = edited(db, vault.logins[0], login = LoginInput(username = "ada3"))
         assertTrue(group(edited, vault.work) === group(db, vault.work))
         assertTrue(entry(edited, vault.logins[2]) === entry(db, vault.logins[2]))
+    }
+
+    @Test fun aBlankedBillingFieldIsClearedUnderEveryNameItIsReadBy() {
+        val vault = vault()
+        // The card as an older FSB stored it: the postal code under BillingZIP, the alias, not BillingPostalCode.
+        val older = vault.db.modifyGroup(vault.work) {
+            copy(entries = entries.map {
+                if (it.uuid.toString() != vault.card) it
+                else it.copy(fields = it.fields - VaultModel.CardFields.BILLING_POSTAL_CODE + ("BillingZIP" to EntryValue.Plain("62701")))
+            })
+        }
+        val view = { db: KeePassDatabase -> VaultFile.views(db).single { it.id == vault.card } }
+        assertEquals("62701", VaultModel.cardValue(view(older), CardField.BillingPostalCode))
+        val next = edited(older, vault.card, card = CardInput(postalCode = ""))
+        assertEquals("", VaultModel.cardValue(view(next), CardField.BillingPostalCode))
+        assertFalse(entry(next, vault.card).fields.containsKey("BillingZIP"))
+        assertFalse(entry(next, vault.card).fields.containsKey(VaultModel.CardFields.BILLING_POSTAL_CODE))
+        // A value typed in is stored under the canonical name, and read first.
+        val typed = edited(older, vault.card, card = CardInput(postalCode = "10001"))
+        assertEquals("10001", VaultModel.cardValue(view(typed), CardField.BillingPostalCode))
+        assertEquals("10001", entry(typed, vault.card).fields[VaultModel.CardFields.BILLING_POSTAL_CODE]?.content)
+        // Every other billing field is as it was.
+        assertEquals("Springfield", VaultModel.cardValue(view(next), CardField.BillingCity))
     }
 
     @Test fun aStaleTimeOrAMissingGroupIsAConflictAndAnUnknownOrBinnedEntryIsGone() {

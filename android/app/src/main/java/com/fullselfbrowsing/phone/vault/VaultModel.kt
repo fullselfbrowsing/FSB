@@ -697,18 +697,23 @@ internal object VaultModel {
             if (pin.isNotEmpty() && !PIN_DIGITS.matches(pin)) throw VaultInvalid("pin")
             fields = setOrDelete(fields, CardFields.PIN, pin, true)
         }
+        // Each value under its canonical name, the first of its aliases.
         val plain = listOf(
-            input.cardholderName to CardFields.HOLDER,
-            input.billingName to CardFields.BILLING_NAME,
-            input.addressLine1 to CardFields.BILLING_LINE1,
-            input.addressLine2 to CardFields.BILLING_LINE2,
-            input.city to CardFields.BILLING_CITY,
-            input.stateRegion to CardFields.BILLING_STATE,
-            input.postalCode to CardFields.BILLING_POSTAL_CODE,
-            input.country to CardFields.BILLING_COUNTRY,
+            input.cardholderName to CardAliases.HOLDER,
+            input.billingName to CardAliases.BILLING_NAME,
+            input.addressLine1 to CardAliases.BILLING_LINE1,
+            input.addressLine2 to CardAliases.BILLING_LINE2,
+            input.city to CardAliases.BILLING_CITY,
+            input.stateRegion to CardAliases.BILLING_STATE,
+            input.postalCode to CardAliases.BILLING_POSTAL_CODE,
+            input.country to CardAliases.BILLING_COUNTRY,
         )
-        for ((value, name) in plain) {
-            if (value != null) fields = setOrDelete(fields, name, value, false)
+        for ((value, names) in plain) {
+            if (value == null) continue
+            // A blanked field is cleared under every name it is read by: a postal code an older FSB stored as
+            // BillingZIP would otherwise come back in the next draft, and a fill would keep typing it.
+            fields = if (jsTrim(value).isEmpty()) names.fold(fields) { kept, name -> kept - name }
+                else setOrDelete(fields, names.first(), value, false)
         }
         if (input.nickname != null || fieldText(textOf(fields), Fields.TITLE).isEmpty()) {
             val text = textOf(fields)
