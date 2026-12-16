@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 3,
+  "id": "ganalytics.check_compatibility",
+  "origin": "https://analytics.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "property_id": {
+        "type": "string",
+        "description": "GA4 property ID (numeric string)"
+      },
+      "dimensions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Dimensions already selected"
+      },
+      "metrics": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Metrics already selected"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "property_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "ganalytics",
+    "action": "check_compatibility"
+  }
+}

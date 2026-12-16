@@ -2805,6 +2805,57 @@
     },
     {
       "schemaVersion": 3,
+      "id": "bitbucket.search_code",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/!api/2.0/workspaces/{{workspace}}/codesearch",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "search_query": {
+            "type": "string",
+            "description": "Search term, at most 1024 characters (keep it unchanged when paging)"
+          },
+          "pagelen": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of matched files per page (1 to 100, default 50)"
+          },
+          "request_id": {
+            "type": "string",
+            "description": "Pass back the previous response's request_id, together with next_cursor, to fetch the next page"
+          },
+          "next_cursor": {
+            "type": "string",
+            "description": "Pass back the previous response's next_cursor, together with request_id, to fetch the next page"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace",
+          "search_query"
+        ]
+      },
+      "emptyAsMissing": [
+        "request_id",
+        "next_cursor"
+      ],
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        }
+      },
+      "responseDecoder": "bitbucket-code-search"
+    },
+    {
+      "schemaVersion": 3,
       "id": "booking.get_property_reviews",
       "origin": "https://www.booking.com",
       "endpoint": "/searchresults.html",
@@ -3984,6 +4035,48 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.list_pipelines",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/project/{{project_slug}}/pipeline",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_slug": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "page_token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_slug"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "branch": "{{branch?}}",
+          "page-token": "{{page_token?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "circleciProjectSlug": true,
+        "circleciPipelineMine": true
+      },
+      "extract": "@",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array'"
     },
     {
       "schemaVersion": 3,
@@ -6851,6 +6944,323 @@
     },
     {
       "schemaVersion": 3,
+      "id": "dockerhub.get_current_user",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.get_repository",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Namespace (user or organization, e.g., \"library\" for official images)"
+          },
+          "repository": {
+            "type": "string",
+            "description": "Repository name (e.g., \"nginx\")"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "namespace",
+          "repository"
+        ]
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_repository"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.get_tag",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Namespace (e.g., \"library\" for official images)"
+          },
+          "repository": {
+            "type": "string",
+            "description": "Repository name (e.g., \"nginx\")"
+          },
+          "tag": {
+            "type": "string",
+            "description": "Tag name (e.g., \"latest\", \"alpine\")"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "namespace",
+          "repository",
+          "tag"
+        ]
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_tag"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.get_user_profile",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "Docker Hub username"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "username"
+        ]
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_user_profile"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.list_organizations",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "list_organizations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.list_repositories",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Namespace (user or org). Defaults to the authenticated user."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (default 25, max 100)"
+          },
+          "ordering": {
+            "type": "string",
+            "enum": [
+              "name",
+              "-name",
+              "last_updated",
+              "-last_updated"
+            ],
+            "description": "Sort order"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "list_repositories"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.list_tags",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Namespace (e.g., \"library\" for official images, or username/org)"
+          },
+          "repository": {
+            "type": "string",
+            "description": "Repository name (e.g., \"nginx\")"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "namespace",
+          "repository"
+        ]
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "list_tags"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.search_catalog",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query"
+          },
+          "from": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Offset for pagination (default 0)"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of results to return (default 25, max 100)"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "image",
+              "model",
+              "extension"
+            ],
+            "description": "Filter by content type"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "official",
+              "verified_publisher",
+              "community"
+            ],
+            "description": "Filter by source type"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "search_catalog"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "dockerhub.search_repositories",
+      "origin": "https://hub.docker.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number (default 1)"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page (default 25, max 100)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "search_repositories"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "dominos.find_stores_by_address",
       "origin": "https://www.dominos.com",
       "endpoint": "/api/web-bff/graphql",
@@ -7481,6 +7891,196 @@
         }
       },
       "responseDecoder": "storefront-get"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ganalytics.check_compatibility",
+      "origin": "https://analytics.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "string",
+            "description": "GA4 property ID (numeric string)"
+          },
+          "dimensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Dimensions already selected"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Metrics already selected"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "check_compatibility"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ganalytics.get_active_property",
+      "origin": "https://analytics.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "get_active_property"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ganalytics.get_current_user",
+      "origin": "https://analytics.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ganalytics.get_metadata",
+      "origin": "https://analytics.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "string",
+            "description": "GA4 property ID (numeric string). Use \"0\" for universal metadata."
+          },
+          "category": {
+            "type": "string",
+            "description": "Optional case-sensitive metadata category"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "get_metadata"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ganalytics.list_accounts",
+      "origin": "https://analytics.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "list_accounts"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ganalytics.run_batch_report",
+      "origin": "https://analytics.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "string",
+            "description": "GA4 property ID (numeric string)"
+          },
+          "reports": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "description": "Array of report requests",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dimensions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Dimension API names"
+                },
+                "metrics": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Metric API names"
+                },
+                "start_date": {
+                  "type": "string",
+                  "description": "Start date"
+                },
+                "end_date": {
+                  "type": "string",
+                  "description": "End date"
+                },
+                "limit": {
+                  "type": "integer",
+                  "description": "Max rows per report",
+                  "minimum": 1,
+                  "maximum": 10000
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "metrics",
+                "start_date",
+                "end_date"
+              ]
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id",
+          "reports"
+        ]
+      },
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "run_batch_report"
+      }
     },
     {
       "schemaVersion": 3,
@@ -18742,6 +19342,37 @@
     },
     {
       "schemaVersion": 3,
+      "id": "retool.get_app_docs",
+      "origin": "https://retool.com",
+      "endpoint": "/api/pages/uuids/{{page_uuid}}/documentation",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_uuid": {
+            "type": "string",
+            "description": "App UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_uuid"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/plain,application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "tenantFamily": "retool.com",
+      "responseDecoder": "retool-page"
+    },
+    {
+      "schemaVersion": 3,
       "id": "retool.get_app_state",
       "origin": "https://retool.com",
       "endpoint": "/api/pages/uuids/{{page_uuid}}",
@@ -19166,6 +19797,37 @@
       "extract": "@",
       "tenantFamily": "retool.com",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(statusCode) != 'number' && (type(branches) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "retool.list_components",
+      "origin": "https://retool.com",
+      "endpoint": "/api/pages/uuids/{{page_uuid}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_uuid": {
+            "type": "string",
+            "description": "App UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_uuid"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "csrf": "retool-cookie"
+      },
+      "tenantFamily": "retool.com",
+      "responseDecoder": "retool-page"
     },
     {
       "schemaVersion": 3,
@@ -21581,6 +22243,129 @@
       "pageRead": {
         "namespace": "telegram",
         "action": "search_messages"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "temporal.get_schedule",
+      "origin": "https://cloud.temporal.io",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+          },
+          "schedule_id": {
+            "type": "string",
+            "description": "Schedule ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "schedule_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_schedule"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "temporal.get_task_queue",
+      "origin": "https://cloud.temporal.io",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+          },
+          "task_queue": {
+            "type": "string",
+            "description": "Task queue name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "task_queue"
+        ]
+      },
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_task_queue"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "temporal.get_workflow",
+      "origin": "https://cloud.temporal.io",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+          },
+          "workflow_id": {
+            "type": "string",
+            "description": "Workflow ID"
+          },
+          "run_id": {
+            "type": "string",
+            "description": "Run ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workflow_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_workflow"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "temporal.list_schedules",
+      "origin": "https://cloud.temporal.io",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Results per page"
+          },
+          "next_page_token": {
+            "type": "string",
+            "description": "Pagination token from a previous response"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "list_schedules"
       }
     },
     {
@@ -130298,6 +131083,13 @@
         ]
       },
       {
+        "id": "bitbucket-code-search-read",
+        "enabled": true,
+        "operations": [
+          "bitbucket.search_code"
+        ]
+      },
+      {
         "id": "circleci-reads",
         "enabled": true,
         "operations": [
@@ -130316,6 +131108,7 @@
           "circleci.list_context_env_vars",
           "circleci.list_contexts",
           "circleci.list_env_vars",
+          "circleci.list_pipelines",
           "circleci.list_schedules"
         ]
       },
@@ -130803,6 +131596,7 @@
         "enabled": true,
         "operations": [
           "retool.get_app",
+          "retool.get_app_docs",
           "retool.get_app_state",
           "retool.get_current_user",
           "retool.get_organization",
@@ -130817,6 +131611,7 @@
           "retool.list_app_tags",
           "retool.list_apps",
           "retool.list_branches",
+          "retool.list_components",
           "retool.list_environments",
           "retool.list_experiments",
           "retool.list_grids",
@@ -130917,6 +131712,21 @@
         ]
       },
       {
+        "id": "dockerhub-page-reads",
+        "enabled": true,
+        "operations": [
+          "dockerhub.get_current_user",
+          "dockerhub.get_repository",
+          "dockerhub.get_tag",
+          "dockerhub.get_user_profile",
+          "dockerhub.list_organizations",
+          "dockerhub.list_repositories",
+          "dockerhub.list_tags",
+          "dockerhub.search_catalog",
+          "dockerhub.search_repositories"
+        ]
+      },
+      {
         "id": "snowflake-page-reads",
         "enabled": true,
         "operations": [
@@ -130932,6 +131742,16 @@
         "enabled": true,
         "operations": [
           "facebook.search_marketplace"
+        ]
+      },
+      {
+        "id": "temporal-page-reads",
+        "enabled": true,
+        "operations": [
+          "temporal.get_schedule",
+          "temporal.get_task_queue",
+          "temporal.get_workflow",
+          "temporal.list_schedules"
         ]
       },
       {
@@ -131194,6 +132014,18 @@
           "todoist.list_sections",
           "todoist.list_shared_labels",
           "todoist.list_tasks"
+        ]
+      },
+      {
+        "id": "ganalytics-page-reads",
+        "enabled": true,
+        "operations": [
+          "ganalytics.check_compatibility",
+          "ganalytics.get_active_property",
+          "ganalytics.get_current_user",
+          "ganalytics.get_metadata",
+          "ganalytics.list_accounts",
+          "ganalytics.run_batch_report"
         ]
       },
       {

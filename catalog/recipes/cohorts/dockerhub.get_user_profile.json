@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "dockerhub.get_user_profile",
+  "origin": "https://hub.docker.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string",
+        "description": "Docker Hub username"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "username"
+    ]
+  },
+  "pageRead": {
+    "namespace": "dockerhub",
+    "action": "get_user_profile"
+  }
+}

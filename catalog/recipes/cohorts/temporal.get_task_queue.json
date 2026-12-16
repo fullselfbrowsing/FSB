@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "temporal.get_task_queue",
+  "origin": "https://cloud.temporal.io",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "namespace": {
+        "type": "string",
+        "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+      },
+      "task_queue": {
+        "type": "string",
+        "description": "Task queue name"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "task_queue"
+    ]
+  },
+  "pageRead": {
+    "namespace": "temporal",
+    "action": "get_task_queue"
+  }
+}

@@ -99,8 +99,16 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       || !isDeepStrictEqual(contract.queryKeys, documentRead.queryKeys))) {
       failures.push(slug + ': document request differs from the reviewed binding');
     }
+    const retoolPage = reviewedException && recipe.responseDecoder === 'retool-page'
+      && evidence.path === 'catalog/handlers/retool.js' && recipe.origin === 'https://retool.com'
+      && recipe.tenantFamily === 'retool.com' && recipe.authStrategy === 'same-origin-cookie'
+      && recipe.request?.csrf === 'retool-cookie'
+      && (slug === 'retool.get_app_docs' && recipe.endpoint === '/api/pages/uuids/{{page_uuid}}/documentation'
+        || slug === 'retool.list_components' && recipe.endpoint === '/api/pages/uuids/{{page_uuid}}');
     const decoderAccept = reviewedDocument ? documentRead?.accept
-      : storefrontRead ? contract.accept : atlasProfile ? 'text/html,application/xhtml+xml'
+      : storefrontRead ? contract.accept
+      : retoolPage && slug === 'retool.get_app_docs' ? 'text/plain,application/json'
+      : atlasProfile ? 'text/html,application/xhtml+xml'
       : recipe.responseDecoder === 'lucid-role' && lucidRead && slug === 'lucid.get_document_role'
         ? 'text/html,application/json,text/plain,*/*'
       : ['facebook-marketplace-html', 'hackernews-html'].includes(recipe.responseDecoder)
@@ -109,6 +117,13 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const orchestraRead = reviewedException && recipe.responseDecoder === 'starbucks-orchestra'
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'
       && recipe.method === 'POST' && recipe.endpoint === '/apiproxy/v1/orchestra/' + contract.orchestra?.operationId;
+    const bitbucketSearch = reviewedException && recipe.responseDecoder === 'bitbucket-code-search'
+      && evidence.path === 'catalog/handlers/bitbucket.js' && slug === 'bitbucket.search_code'
+      && recipe.origin === 'https://bitbucket.org' && recipe.endpoint === '/!api/2.0/workspaces/{{workspace}}/codesearch'
+      && recipe.method === 'POST' && recipe.authStrategy === 'same-origin-cookie' && !recipe.tenantFamily
+      && isDeepStrictEqual(recipe.emptyAsMissing, ['request_id', 'next_cursor'])
+      && Object.keys(recipe.request || {}).length === 1
+      && isDeepStrictEqual(recipe.request?.header, { Accept: 'application/json', 'Content-Type': 'application/json' });
     const pinterestRead = recipe.responseDecoder === 'pinterest-resource';
     const pandaOlo = recipe.responseDecoder === 'pandaexpress-olo';
     if (pandaOlo && (!slug.startsWith('pandaexpress.') || evidence.path !== 'catalog/handlers/pandaexpress.js'
@@ -135,9 +150,11 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && isDeepStrictEqual(recipe.request, {}) && recipe.authStrategy === 'same-origin-cookie'
       && evidence.path === 'catalog/handlers/airbnb.js' && /^\/api\/v3\/[A-Za-z][A-Za-z0-9]+\/[0-9a-f]{64}$/.test(recipe.endpoint);
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
-      && (!reviewedException || (recipe.responseDecoder === 'storefront-get' && !storefrontRead)
+      && (!reviewedException || (recipe.responseDecoder === 'retool-page' && !retoolPage)
+        || (recipe.responseDecoder === 'bitbucket-code-search' && !bitbucketSearch)
+        || (recipe.responseDecoder === 'storefront-get' && !storefrontRead)
         || (recipe.responseDecoder === 'yelp-read' && !yelpRead)
-        || (recipe.method !== 'GET' && !orchestraRead && !dominosRead)
+        || (recipe.method !== 'GET' && !orchestraRead && !bitbucketSearch && !dominosRead)
         || (pinterestRead
           ? recipe.origin !== 'https://www.pinterest.com' || !recipe.request?.pinterestResource
           : airbnbRead ? !pinnedAirbnbRead : recipe.request?.header?.Accept !== decoderAccept)))) {
@@ -198,6 +215,7 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       || request.npmPackageName !== contract.npmPackageName
       || request.redditPath !== contract.redditPath
       || request.circleciProjectSlug !== contract.circleciProjectSlug
+      || request.circleciPipelineMine !== contract.circleciPipelineMine
       || request.publicAppView !== contract.publicAppView
       || request.lucidHost !== contract.lucidHost || (request.lucidHost && !lucidRead)
       || !isDeepStrictEqual(request.pinterestResource, contract.pinterestResource)
@@ -215,6 +233,13 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       failures.push(slug + ': Confluence variants differ from the reviewed tenant read');
     }
     const query = request.query || {};
+    if (request.circleciPipelineMine && (!pinnedSpec || slug !== 'circleci.list_pipelines'
+      || recipe.origin !== 'https://app.circleci.com' || recipe.method !== 'GET'
+      || recipe.authStrategy !== 'same-origin-cookie' || !request.circleciProjectSlug
+      || !isDeepStrictEqual(contract.specPaths, ['/project/{project-slug}/pipeline', '/project/{project-slug}/pipeline/mine'])
+      || !isDeepStrictEqual(query, { branch: '{{branch?}}', 'page-token': '{{page_token?}}' }))) {
+      failures.push(slug + ': mine route differs from the reviewed pipeline contract');
+    }
     const exceptions = Object.entries(contract.queryExceptions || {});
     if (exceptions.some(([key, reason]) => !Object.hasOwn(query, key) || typeof reason !== 'string' || !/https:\/\/\S+/.test(reason))) {
       failures.push(slug + ': query exceptions need a used parameter and a documented reason');
@@ -243,7 +268,8 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         || !isDeepStrictEqual(request.header, { Accept: 'application/json', 'Content-Type': 'application/json' })
         || !isDeepStrictEqual(request.linearGraphql, contract.linearGraphql)
       : contract.linearGraphql !== undefined || (recipe.method === 'POST'
-      ? orchestraRead ? !isDeepStrictEqual(request.orchestra, contract.orchestra) || Object.hasOwn(request, 'graphql')
+      ? bitbucketSearch ? false
+        : orchestraRead ? !isDeepStrictEqual(request.orchestra, contract.orchestra) || Object.hasOwn(request, 'graphql')
         : !contract.graphql || !isDeepStrictEqual(request.graphql, contract.graphql) || Object.hasOwn(request, 'orchestra')
       : recipe.method !== 'GET' || Object.hasOwn(request, 'graphql') || Object.hasOwn(request, 'orchestra')))) {
       failures.push(slug + ': the request body is outside the reviewed read contract');

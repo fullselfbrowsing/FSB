@@ -51,7 +51,6 @@ const cursorKeys = new Set(['nextpagetoken', 'pagetoken', 'page-token', 'cursor'
 const bootstrapFixtures = new Map([
   ['https://chatgpt.com/api/auth/session', { accessToken: 'fixture-token' }],
   ['https://claude.ai/api/organizations', [{ uuid: 'fixture-organization' }]],
-  ['https://hub.docker.com/auth/profile', { username: 'fixture-user', token: 'fixture-token' }],
   ['https://www.figma.com/api/session/state', { meta: { users: [{ id: 'fixture-user' }], teams: [] } }]
 ]);
 const posthogContextFixtures = new Map([
@@ -152,7 +151,7 @@ function sampleParam(name, property, variant, slot) {
 }
 
 export function sampleReadArguments(params, { npmPackageName, circleciProjectSlug, redditPath, emptyAsMissing, dashboardRead,
-  sampleStringArrays, sampleBooleanCombinations, repeatQuery, requiredEither, storageRead } = {}) {
+  sampleStringArrays, sampleBooleanCombinations, repeatQuery, requiredEither, storageRead, responseDecoder } = {}) {
   const names = Object.keys(params.properties);
   const sample = variant => Object.fromEntries(names.map((name, slot) => {
     const property = params.properties[name];
@@ -162,7 +161,9 @@ export function sampleReadArguments(params, { npmPackageName, circleciProjectSlu
     }
     const index = variant === 2 && (property.type !== 'string' || property.enum) ? 0 : variant;
     let value = sampleParam(name, property, index, slot);
-    if (dashboardRead === 'cloudflare' && ['zone_id', 'ruleset_id'].includes(name)) {
+    if (responseDecoder === 'retool-page' && name === 'page_uuid' && variant === 2) {
+      value = 'p &é% page';
+    } else if (dashboardRead === 'cloudflare' && ['zone_id', 'ruleset_id'].includes(name)) {
       value = (variant * 2 + slot + 1).toString(16).repeat(32);
     } else if (dashboardRead === 'stripe' && name.endsWith('_id')) {
       value = 'resource_' + variant + '_' + name;
@@ -286,7 +287,7 @@ async function capture(handler, args, origin, { csrfSource, publicAppView, repea
   }
   const preferredType = headers.Accept?.split(/[;,]/, 1)[0].trim().toLowerCase();
   if (['text/html', 'application/xhtml+xml', 'text/plain'].includes(preferredType)
-      && responseDecoder !== 'lucid-role' && (url.href !== documentUrl || headers.Accept !== 'text/html,application/json')) {
+      && responseDecoder !== 'lucid-role' && responseDecoder !== 'retool-page' && (url.href !== documentUrl || headers.Accept !== 'text/html,application/json')) {
     reject('requires-non-json-response-adapter');
   }
   const query = Object.fromEntries(url.searchParams);
@@ -391,8 +392,8 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (options.airtableRead) return await compileAirtableRead(slug, handler);
     if (options.confluenceRoute) return await compileConfluenceRoute(slug, handler, options);
     const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination,
-      emptyAsMissing, npmPackageName, circleciProjectSlug, redditPath, omitEmptyQuery, csrf, publicAppView, repeatQuery,
-      sessionContext, lucidHost, responseDecoder, dashboardRead, storageRead, requiredEither } = options;
+      emptyAsMissing, npmPackageName, circleciProjectSlug, circleciPipelineMine, redditPath, omitEmptyQuery, csrf,
+      publicAppView, repeatQuery, sessionContext, lucidHost, responseDecoder, dashboardRead, storageRead, requiredEither } = options;
     const atlasContext = atlasContextFixtures.has(sessionContext);
     const lucidContext = lucidContextFixtures.has(sessionContext);
     const sessionContextId = atlasContextFixtures.get(sessionContext) ?? lucidContextFixtures.get(sessionContext)
@@ -427,7 +428,13 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       params.anyOf = requiredEither.map(name => ({ required: [name] }));
     }
     const required = new Set(params.required || []);
-    const samples = sampleReadArguments(params, options);
+    if (circleciPipelineMine && (slug !== 'circleci.list_pipelines' || !circleciProjectSlug
+        || params.properties.mine?.type !== 'boolean')) reject('unsupported-circleci-pipeline-read');
+    const variants = sampleReadArguments(params, options);
+    const mineSamples = circleciPipelineMine ? variants.filter(input => input.mine === true) : [];
+    const samples = circleciPipelineMine
+      ? variants.map(input => input.mine === true ? { ...input, mine: false } : input)
+      : variants;
     const args = samples.slice(0, 2);
     const csrfSource = csrfSources[csrf];
     const documentUrl = responseDecoder === 'starbucks-html' && handler.responseContract?.kind === responseDecoder
@@ -495,6 +502,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     const responseContract = responseDecoder ? handler.responseContract : null;
     if (responseDecoder && !lucidHost && (!responseContract || responseContract.kind !== responseDecoder
         || responseContract.endpoint !== endpoint)) reject('unsupported-response-decoder');
+    if (circleciPipelineMine) used.add('mine');
     if (names.some(name => !used.has(name) && !responseContract?.responseParams?.includes(name))) {
       reject('unused-sampled-parameter');
     }
@@ -526,6 +534,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (npmPackageName) recipe.request.npmPackageName = npmPackageName;
     if (redditPath) recipe.request.redditPath = redditPath;
     if (circleciProjectSlug) recipe.request.circleciProjectSlug = circleciProjectSlug;
+    if (circleciPipelineMine) recipe.request.circleciPipelineMine = circleciPipelineMine;
     if (publicAppView) recipe.request.publicAppView = publicAppView;
     if (lucidHost) recipe.request.lucidHost = lucidHost;
     if (repeatQuery) recipe.request.repeatQuery = repeatQuery;
@@ -545,6 +554,8 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (expectedShape) recipe.expectedShape = expectedShape;
     if (pagination) recipe.pagination = pagination;
 
+    samples.push(...mineSamples);
+    requests.push(...await Promise.all(mineSamples.map(input => capture(handler, input, origin, transport))));
     if (requests.some(item => item.auth !== first.auth || !isDeepStrictEqual(item.headers, first.headers))) {
       reject('varying-transport');
     }
@@ -728,6 +739,41 @@ export async function compileStarbucksOrchestraCandidate(slug, handler) {
           || captured.authSource || captured._authNeed || Object.keys(captured.query || {}).length
           || !isDeepStrictEqual(captured.headers, header)
           || !isDeepStrictEqual(JSON.parse(captured.body), JSON.parse(bound.spec.body))) reject('orchestra-request-parity');
+    }
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
+}
+
+export async function compileBitbucketCodeSearchCandidate(slug, handler) {
+  try {
+    const contract = handler.responseContract;
+    if (slug !== 'bitbucket.search_code' || handler.sideEffectClass !== 'read' || contract?.kind !== 'bitbucket-code-search') {
+      reject('unsupported-bitbucket-code-search');
+    }
+    const { origin } = handler;
+    const recipe = {
+      schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'POST', authStrategy: 'same-origin-cookie',
+      params: structuredClone(handler.params), emptyAsMissing: ['request_id', 'next_cursor'],
+      request: { header: { ...contract.headers } }, responseDecoder: contract.kind
+    };
+    const minimal = { workspace: 'fixture-team', search_query: '  inventory & café  ' };
+    for (const args of [
+      minimal, { ...minimal, pagelen: 1 }, { ...minimal, request_id: 'fixture-first', next_cursor: '' },
+      { ...minimal, workspace: '{00000000-0000-0000-0000-000000000001}', pagelen: 100,
+        request_id: 'fixture-first', next_cursor: 'page+2/=' }
+    ]) {
+      const legacy = await probeRequest(handler, args, origin);
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      if (!bound.success || legacy.url !== bound.spec.url || legacy.origin !== origin || legacy.method !== recipe.method
+          || legacy.authStrategy !== recipe.authStrategy || legacy.followRedirects || legacy.authSource || legacy._authNeed
+          || Object.keys(legacy.query || {}).length || legacy.extract !== '@'
+          || !isDeepStrictEqual(legacy.headers, bound.spec.headers)
+          || !isDeepStrictEqual(legacy.csrfSource, bound.spec.csrfSource)
+          || !isDeepStrictEqual(JSON.parse(legacy.body), JSON.parse(bound.spec.body))) {
+        reject('bitbucket-code-search-request-parity');
+      }
     }
     return { slug, status: 'candidate', recipe };
   } catch (error) {
@@ -1055,7 +1101,7 @@ export async function compileDocumentReadCandidate(slug, handler, { samples } = 
   }
 }
 
-export async function compilePageReadCandidate(slug, handler) {
+export async function compilePageReadCandidate(slug, handler, sampleArgs) {
   try {
     if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false) reject('operation-is-not-a-read');
     const [namespace, action, extra] = slug.split('.');
@@ -1069,7 +1115,9 @@ export async function compilePageReadCandidate(slug, handler) {
       schemaVersion: 3, id: slug, origin, endpoint: '/', method: 'GET', authStrategy: 'none',
       params, pageRead: { namespace, action }
     };
-    for (const args of sampleReadArguments(params)) {
+    const samples = sampleArgs ?? sampleReadArguments(params);
+    if (!Array.isArray(samples) || samples.length === 0) reject('missing-page-read-samples');
+    for (const args of samples) {
       const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
       if (!bound.success || !bound.pageRead) reject('invalid-page-recipe');
       for (const fixture of [{ success: true, data: { fixture: true } }, { success: false, code: 'RECIPE_LOGGED_OUT' }]) {

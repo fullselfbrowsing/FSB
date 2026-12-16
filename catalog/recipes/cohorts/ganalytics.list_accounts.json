@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "ganalytics.list_accounts",
+  "origin": "https://analytics.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "ganalytics",
+    "action": "list_accounts"
+  }
+}

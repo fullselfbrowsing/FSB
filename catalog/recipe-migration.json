@@ -167,6 +167,13 @@
       ]
     },
     {
+      "id": "bitbucket-code-search-read",
+      "enabled": true,
+      "operations": [
+        "bitbucket.search_code"
+      ]
+    },
+    {
       "id": "circleci-reads",
       "enabled": true,
       "operations": [
@@ -185,6 +192,7 @@
         "circleci.list_context_env_vars",
         "circleci.list_contexts",
         "circleci.list_env_vars",
+        "circleci.list_pipelines",
         "circleci.list_schedules"
       ]
     },
@@ -672,6 +680,7 @@
       "enabled": true,
       "operations": [
         "retool.get_app",
+        "retool.get_app_docs",
         "retool.get_app_state",
         "retool.get_current_user",
         "retool.get_organization",
@@ -686,6 +695,7 @@
         "retool.list_app_tags",
         "retool.list_apps",
         "retool.list_branches",
+        "retool.list_components",
         "retool.list_environments",
         "retool.list_experiments",
         "retool.list_grids",
@@ -786,6 +796,21 @@
       ]
     },
     {
+      "id": "dockerhub-page-reads",
+      "enabled": true,
+      "operations": [
+        "dockerhub.get_current_user",
+        "dockerhub.get_repository",
+        "dockerhub.get_tag",
+        "dockerhub.get_user_profile",
+        "dockerhub.list_organizations",
+        "dockerhub.list_repositories",
+        "dockerhub.list_tags",
+        "dockerhub.search_catalog",
+        "dockerhub.search_repositories"
+      ]
+    },
+    {
       "id": "snowflake-page-reads",
       "enabled": true,
       "operations": [
@@ -801,6 +826,16 @@
       "enabled": true,
       "operations": [
         "facebook.search_marketplace"
+      ]
+    },
+    {
+      "id": "temporal-page-reads",
+      "enabled": true,
+      "operations": [
+        "temporal.get_schedule",
+        "temporal.get_task_queue",
+        "temporal.get_workflow",
+        "temporal.list_schedules"
       ]
     },
     {
@@ -1063,6 +1098,18 @@
         "todoist.list_sections",
         "todoist.list_shared_labels",
         "todoist.list_tasks"
+      ]
+    },
+    {
+      "id": "ganalytics-page-reads",
+      "enabled": true,
+      "operations": [
+        "ganalytics.check_compatibility",
+        "ganalytics.get_active_property",
+        "ganalytics.get_current_user",
+        "ganalytics.get_metadata",
+        "ganalytics.list_accounts",
+        "ganalytics.run_batch_report"
       ]
     },
     {

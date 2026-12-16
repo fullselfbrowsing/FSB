@@ -136,6 +136,8 @@
       var linearWebRead = spec && spec.schemaVersion === 3 && spec.linearWebRead === true;
       var dashboardRead = spec && spec.dashboardRead;
       var pinterestRead = spec && spec.pinterestRead === true;
+      var retoolPage = spec && spec.schemaVersion === 3 && spec.retoolPage === true;
+      var bitbucketCodeSearch = spec && spec.bitbucketCodeSearch === true;
       var storefrontGet = spec && spec.schemaVersion === 3 && spec.storefrontGet === true;
       var dominosRead = spec && spec.schemaVersion === 3 && spec.dominosRead === true;
       var documentRead = spec && spec.schemaVersion === 3 && spec.documentRead === true;
@@ -519,7 +521,36 @@
           }
         }
 
+        if (bitbucketCodeSearch) {
+          var bitbucketTarget = new URL(spec.url);
+          if (spec.schemaVersion !== 3 || spec.origin !== 'https://bitbucket.org' || location.origin !== spec.origin
+              || bitbucketTarget.origin !== spec.origin || bitbucketTarget.username || bitbucketTarget.password
+              || bitbucketTarget.hash || bitbucketTarget.search
+              || !/^\/!api\/2\.0\/workspaces\/(?:[a-z0-9_-]+|%7B[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}%7D)\/codesearch$/i.test(bitbucketTarget.pathname)
+              || spec.method !== 'POST' || typeof spec.body !== 'string' || spec.followRedirects
+              || spec.authStrategy !== 'same-origin-cookie' || spec.credentials !== 'include' || spec._authNeed || spec.authSource
+              || !spec.csrfSource || spec.csrfSource.from !== 'cookie' || spec.csrfSource.selector !== 'csrftoken'
+              || spec.csrfSource.header !== 'X-CSRFToken' || Object.keys(headers).length !== 2
+              || headers.Accept !== 'application/json' || headers['Content-Type'] !== 'application/json') {
+            return { error: 'invalid-bitbucket-code-search-request', failureKind: 'origin' };
+          }
+        }
+
         // FETCH-02 (D-05): live CSRF scrape, in-page, BEFORE the request.
+        if (retoolPage) {
+          var retoolUrl = new URL(spec.url);
+          var retoolXsrf = spec.csrfSource;
+          if (typeof location === 'undefined' || location.origin !== spec.origin || retoolUrl.origin !== spec.origin
+              || !/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)?retool\.com$/.test(spec.origin)
+              || !/^\/api\/pages\/uuids\/[^/]+(?:\/documentation)?$/.test(retoolUrl.pathname)
+              || retoolUrl.username || retoolUrl.password || retoolUrl.search || retoolUrl.hash
+              || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie' || spec.followRedirects
+              || spec.authSource || spec._authNeed || !retoolXsrf || retoolXsrf.from !== 'cookie'
+              || retoolXsrf.selector !== 'xsrfToken' || retoolXsrf.header !== 'X-Xsrf-Token') {
+            return { error: 'retool-request-scope-mismatch', failureKind: 'origin' };
+          }
+        }
+
         if (!dashboardRead && spec && spec.csrfSource && spec.csrfSource.header) {
           var token = null;
           var src = spec.csrfSource;
@@ -548,6 +579,10 @@
           }
           // from:'response' is deferred to Phase 29 (D-06): no in-page handling.
           if (token) { headers[src.header] = token; }
+        }
+
+        if (retoolPage && !token) {
+          return { error: 'retool-session-unavailable', failureKind: 'auth' };
         }
 
         if (storageNeed || (!dashboardRead && spec && spec._authNeed && spec._authNeed.kind === 'bearer')) {
@@ -711,7 +746,7 @@
         // Defensive body read (Pitfall 5): read status + url FIRST so the
         // 200-vs-302 signal is never lost to a parse throw on an HTML body.
         var status = resp.status;
-        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead || storefrontGet || dominosRead || pinnedRead;
+        var pinnedResponse = dashboardRead === 'tumblr' || pinterestRead || storefrontGet || dominosRead || pinnedRead || retoolPage || bitbucketCodeSearch;
         var expectedFinalUrl = pinnedResponse ? new URL(requestUrl).href : null;
         var finalUrl = documentRead ? resp.url : expectedFinalUrl || (dashboardRead ? requestUrl : resp.url);
         // IN-01: in the default redirect:'manual' mode (init above) a 3xx is surfaced
@@ -720,7 +755,8 @@
         // numeric (status >= 300 && status < 400) range is kept as a
         // belt-and-suspenders guard so any response that still carries a live 3xx
         // status is reported as redirected too.
-        var redirected = dashboardRead || storageRead || pinnedResponse ? isRedirect(resp) : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
+        var redirected = dashboardRead || storageRead || pinnedResponse ? isRedirect(resp)
+          : resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
         if (storageRead && !redirected && finalUrl !== storageUrl.href) {
           if (resp.body) { resp.body.cancel().catch(function () {}); }
           return { error: 'request-origin-mismatch', failureKind: 'origin' };
@@ -743,23 +779,30 @@
           }
         }
 
+        if (retoolPage && resp.ok && /^text\/html(?:\s*;|$)/i.test(resp.headers.get('content-type') || '')) {
+          if (resp.body) { resp.body.cancel().catch(function () {}); }
+          return { error: 'retool-document-instead-of-api-response', failureKind: 'auth' };
+        }
+
         var CAP = 256 * 1024;
         var PARSE_LIMIT = 4 * 1024 * 1024;
         var maxBytes = spec && Number.isInteger(spec.maxBytes)
           ? Math.min(PARSE_LIMIT, Math.max(1024, spec.maxBytes))
           : PARSE_LIMIT;
         var payload = { text: '', exceeded: false };
-        if (!(storageRead || dominosRead || pinnedRead) || (!redirected && resp.ok)) {
+        if (!(storageRead || dominosRead || pinnedRead || retoolPage) || (!redirected && resp.ok)) {
           payload = await readBody(resp, maxBytes);
         } else if (resp.body) {
           resp.body.cancel().catch(function () {});
         }
         var text = payload.text;
         var bodyLimitExceeded = payload.exceeded;
-        var protectedAuth = dashboardAuth || (pinterestRead && token ? { carriers: [token] } : null)
+        var protectedAuth = dashboardAuth || ((pinterestRead || retoolPage || bitbucketCodeSearch) && token ? { carriers: [token] } : null)
           || (airbnbRead ? { carriers: [headers['X-Airbnb-API-Key']] } : null);
         var rejectedResponse = dashboardRead ? 'dashboard-response-rejected'
-          : airbnbRead ? 'airbnb-response-rejected' : 'pinterest-response-rejected';
+          : retoolPage ? 'retool-response-rejected'
+            : bitbucketCodeSearch ? 'bitbucket-response-rejected'
+              : airbnbRead ? 'airbnb-response-rejected' : 'pinterest-response-rejected';
         if (containsDashboardCarrier(text, protectedAuth)) {
           return { error: rejectedResponse, failureKind: 'network' };
         }
@@ -790,13 +833,13 @@
           finalUrl: finalUrl,
           redirected: redirected,
           json: json,
-          text: json || dashboardRead || pinterestRead || linearWebRead || dominosRead || airbnbRead ? null : text,
+          text: json || dashboardRead || pinterestRead || linearWebRead || bitbucketCodeSearch || dominosRead || airbnbRead ? null : text,
           truncated: truncated
         };
         if (bodyLimitExceeded) { result.bodyLimitExceeded = true; }
         if (resp.headers && typeof resp.headers.get === 'function') {
           var link = dashboardRead || pinterestRead || linearWebRead || storageRead
-            || dominosRead || pinnedRead ? null : resp.headers.get('link');
+            || dominosRead || pinnedRead || retoolPage || bitbucketCodeSearch ? null : resp.headers.get('link');
           var retryAfter = resp.headers.get('retry-after');
           if (retryAfter && containsDashboardCarrier(retryAfter, protectedAuth)) { retryAfter = null; }
           if ((link && link.length <= 8192) || (retryAfter && retryAfter.length <= 128)) {
@@ -818,8 +861,10 @@
         if (controller && controller.signal.aborted) {
           return { error: 'request-timeout', failureKind: 'timeout' };
         }
-        var errorMessage = storefrontGet ? 'storefront-request-failed' : dashboardRead ? 'dashboard-request-failed' : pinterestRead ? 'pinterest-request-failed'
-          : linearWebRead ? 'linear-request-failed' : storageRead || dominosRead || pinnedRead ? 'request-failed'
+        var errorMessage = storefrontGet ? 'storefront-request-failed'
+          : dashboardRead ? 'dashboard-request-failed' : pinterestRead ? 'pinterest-request-failed'
+          : bitbucketCodeSearch ? 'bitbucket-request-failed' : linearWebRead ? 'linear-request-failed'
+          : storageRead || retoolPage || dominosRead || pinnedRead ? 'request-failed'
           : ((err && err.message) ? err.message : String(err));
         return { error: errorMessage, failureKind: 'network' };
       } finally {
@@ -2593,7 +2638,16 @@
         if (status === 429) { return fallback('ganalytics-gapi-rate-limited'); }
         return fallback('ganalytics-gapi-request-failed');
       }
-      function gaGapiRequest(path, body) {
+      function gaGapiRequest(path, body, context) {
+        if (context && !context.selected()) {
+          return Promise.resolve(fallback('ganalytics-page-scope-changed'));
+        }
+        var payload = body ? JSON.stringify(body) : undefined;
+        if (context && payload && new TextEncoder().encode(payload).length > 65536) {
+          return Promise.resolve(fallback('ganalytics-request-too-large'));
+        }
+        var timeout = context ? context.deadline - Date.now() : 30000;
+        if (timeout <= 0) { return Promise.resolve(fallback('ganalytics-gapi-timeout')); }
         var client = gaGapiClient();
         if (!client || typeof client.request !== 'function') {
           return Promise.resolve(fallback('ganalytics-gapi-client-unavailable'));
@@ -2611,13 +2665,13 @@
           }
           var timer = setTimeout(function() {
             done(fallback('ganalytics-gapi-timeout'));
-          }, 30000);
+          }, timeout);
           try {
             var req = client.request({
               path: path,
               method: body ? 'POST' : 'GET',
               params: params,
-              body: body ? JSON.stringify(body) : undefined,
+              body: payload,
               headers: body ? { 'Content-Type': 'application/json' } : {}
             });
             if (!req || typeof req.then !== 'function') {
@@ -2625,11 +2679,16 @@
               return;
             }
             req.then(function(resp) {
-              done({
-                success: true,
-                status: Number((resp && resp.status) || 200),
-                data: (resp && resp.result) || {}
-              });
+              var status = Number((resp && resp.status) || 200);
+              var data = (resp && resp.result) || {};
+              if (context) {
+                if (!context.selected()) { return done(fallback('ganalytics-page-scope-changed')); }
+                if (!(status >= 200 && status < 300) || data.error) { return done(gaGapiFailure(resp)); }
+                if (typeof data !== 'object' || Array.isArray(data) || !context.bounded(data)) {
+                  return done(fallback('ganalytics-response-rejected'));
+                }
+              }
+              done({ success: true, status: status, data: data });
             }, function(err) {
               done(gaGapiFailure(err));
             });
@@ -2638,17 +2697,52 @@
           }
         });
       }
-      function gaSuiteApi(endpoint, body) {
-        return gaGapiRequest(GA_SUITE_BASE + endpoint, body || {});
+      function gaSuiteApi(endpoint, body, context) {
+        return gaGapiRequest(GA_SUITE_BASE + endpoint, body, context);
       }
-      function gaDataApi(endpoint, body) {
-        return gaGapiRequest(GA_DATA_BASE + endpoint, body);
+      function gaDataApi(endpoint, body, context) {
+        return gaGapiRequest(GA_DATA_BASE + endpoint, body, context);
       }
-      function gaActivePropertyId() {
-        var hash = '';
-        try { hash = globalThis.location && globalThis.location.hash ? String(globalThis.location.hash) : ''; } catch (_hashErr) { hash = ''; }
+      function gaPageHash() {
+        return globalThis.location && globalThis.location.hash ? String(globalThis.location.hash) : '';
+      }
+      function gaActivePropertyId(hash) {
         var match = hash.match(/p(\d+)/);
         return match && match[1] && match[1] !== '0' ? match[1] : '';
+      }
+      function gaReviewedContext() {
+        var href = globalThis.location && globalThis.location.href;
+        var hash = gaPageHash();
+        var userId = pageGlobalPath('preload.obfuscatedUserId');
+        var client = gaGapiClient();
+        var key = pageGlobalPath('preload.globals.gmsSuiteApiKey');
+        return {
+          hash: hash,
+          deadline: Date.now() + 30000,
+          selected: function () {
+            return href === (globalThis.location && globalThis.location.href) && hash === gaPageHash()
+              && userId === pageGlobalPath('preload.obfuscatedUserId') && client === gaGapiClient()
+              && key === pageGlobalPath('preload.globals.gmsSuiteApiKey');
+          },
+          bounded: function (data) {
+            try {
+              var json = JSON.stringify(data);
+              return typeof json === 'string' && json.length <= 2 * 1024 * 1024
+                && new TextEncoder().encode(json).length <= 2 * 1024 * 1024
+                && (typeof key !== 'string' || !key
+                  || (!json.includes(JSON.stringify(key).slice(1, -1)) && !json.includes(encodeURIComponent(key))));
+            } catch (_shapeErr) {
+              return false;
+            }
+          }
+        };
+      }
+      function gaSafeHash(hash) {
+        if (hash.length > 8192) { return false; }
+        try {
+          return !/(?:^|[/#?&;])(?:access[_-]?token|id[_-]?token|refresh[_-]?token|token|authorization|api[_-]?key|client[_-]?secret|credential|code|session)=/i
+            .test(decodeURIComponent(hash));
+        } catch (_hashErr) { return false; }
       }
       function gaCurrentUser() {
         var tree = gaObject(pageGlobalPath('preload.accountTree'));
@@ -2685,19 +2779,26 @@
           service_level: gaString(meta.serviceLevel)
         };
       }
-      async function gaListAccounts() {
+      async function gaListAccounts(context) {
         var accounts = [];
-        var propertyMap = {};
+        var propertyMap = Object.create(null);
+        var tokens = new Set();
+        var entryCount = 0;
         var pageToken = '';
         var guard = 0;
         do {
           var out = await gaSuiteApi('/v1/search/gaEntityHeadersPaged', {
             personalOnly: false,
             pageOptions: { pageToken: { token: pageToken } }
-          });
+          }, context);
           if (!out || out.success !== true) { return out; }
           var data = gaObject(out.data);
+          if (data.header !== undefined && !Array.isArray(data.header)) {
+            return fallback('ganalytics-account-list-shape-mismatch');
+          }
           var headers = gaArray(data.header);
+          entryCount += headers.length;
+          if (entryCount > 10000) { return fallback('ganalytics-response-rejected'); }
           for (var i = 0; i < headers.length; i++) {
             var header = gaObject(headers[i]);
             if (header.type === 'GA_ACCOUNT') {
@@ -2712,6 +2813,10 @@
             }
           }
           pageToken = gaString(data.nextPageToken);
+          if (pageToken.length > 8192 || (pageToken && tokens.has(pageToken))) {
+            return fallback('ganalytics-invalid-account-page-token');
+          }
+          tokens.add(pageToken);
           guard++;
         } while (pageToken && guard < 20);
         for (var a = 0; a < accounts.length; a++) {
@@ -2738,8 +2843,8 @@
           type: gaString(m.type)
         };
       }
-      async function gaGetMetadata(args) {
-        var out = await gaDataApi('/properties/' + encodeURIComponent(gaString(args.property_id)) + '/metadata');
+      async function gaGetMetadata(args, context) {
+        var out = await gaDataApi('/properties/' + args.property_id + '/metadata', undefined, context);
         if (!out || out.success !== true) { return out; }
         var data = gaObject(out.data);
         var dimensions = gaArray(data.dimensions).map(gaMapDimensionMetadata);
@@ -2824,7 +2929,7 @@
           api_name: gaString(meta.apiName)
         };
       }
-      async function gaCheckCompatibility(args) {
+      async function gaCheckCompatibility(args, context) {
         var body = {};
         if (gaArray(args.dimensions).length) {
           body.dimensions = gaArray(args.dimensions).map(function(name) { return { name: gaString(name) }; });
@@ -2832,7 +2937,7 @@
         if (gaArray(args.metrics).length) {
           body.metrics = gaArray(args.metrics).map(function(name) { return { name: gaString(name) }; });
         }
-        var out = await gaDataApi('/properties/' + encodeURIComponent(gaString(args.property_id)) + ':checkCompatibility', body);
+        var out = await gaDataApi('/properties/' + args.property_id + ':checkCompatibility', body, context);
         if (!out || out.success !== true) { return out; }
         var data = gaObject(out.data);
         return { success: true, status: out.status, data: {
@@ -2844,17 +2949,57 @@
           })
         } };
       }
+      async function gaBatchReport(args, context) {
+        if (!Array.isArray(args.reports) || !args.reports.length || args.reports.length > 5) {
+          return fallback('ganalytics-invalid-report-batch');
+        }
+        var requests = gaArray(args.reports).map(function(reportRequest) {
+          reportRequest = gaObject(reportRequest);
+          var request = {
+            dateRanges: [{ startDate: gaString(reportRequest.start_date), endDate: gaString(reportRequest.end_date) }],
+            metrics: gaArray(reportRequest.metrics).map(function(name) { return { name: gaString(name) }; }),
+            limit: String(positiveInt(reportRequest.limit, 100, 10000))
+          };
+          if (gaArray(reportRequest.dimensions).length) {
+            request.dimensions = gaArray(reportRequest.dimensions).map(function(name) { return { name: gaString(name) }; });
+          }
+          return request;
+        });
+        var batch = await gaDataApi('/properties/' + args.property_id + ':batchRunReports', {
+          requests: requests
+        }, context);
+        if (!batch || batch.success !== true) { return batch; }
+        return { success: true, status: batch.status, data: {
+          reports: gaArray(gaObject(batch.data).reports).map(function(item) { return gaReportResult(item, false); })
+        } };
+      }
+      async function gaReviewedRead(action, args) {
+        var context = gaReviewedContext();
+        var result;
+        if (action === 'get_current_user') {
+          result = gaCurrentUser();
+        } else if (action === 'get_active_property') {
+          if (!gaSafeHash(context.hash)) { return fallback('ganalytics-page-fragment-rejected'); }
+          result = { success: true, status: 200, data: {
+            property_id: gaActivePropertyId(context.hash), url_hash: context.hash
+          } };
+        } else if (action === 'list_accounts') {
+          result = await gaListAccounts(context);
+        } else {
+          var selected = /^#\/(?:a[0-9]{1,19})?p([1-9][0-9]{0,18})(?:[/?#]|$)/.exec(context.hash);
+          var universalMetadata = action === 'get_metadata' && args.property_id === '0';
+          if (!universalMetadata && (!selected || args.property_id !== selected[1])) {
+            return typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'ganalytics-property-scope' });
+          }
+          if (action === 'get_metadata') { result = await gaGetMetadata(args, context); }
+          if (action === 'check_compatibility') { result = await gaCheckCompatibility(args, context); }
+          if (action === 'run_batch_report') { result = await gaBatchReport(args, context); }
+        }
+        if (!context.selected()) { return fallback('ganalytics-page-scope-changed'); }
+        return result.success && !context.bounded(result.data) ? fallback('ganalytics-response-rejected') : result;
+      }
       async function gaRead(action, args) {
         args = args || {};
-        if (action === 'get_current_user') { return gaCurrentUser(); }
-        if (action === 'get_active_property') {
-          var hash = '';
-          try { hash = globalThis.location && globalThis.location.hash ? String(globalThis.location.hash) : ''; } catch (_hashErr) { hash = ''; }
-          return { success: true, status: 200, data: { property_id: gaActivePropertyId(), url_hash: hash } };
-        }
-        if (action === 'list_accounts') { return gaListAccounts(); }
-        if (action === 'get_metadata') { return gaGetMetadata(args); }
-        if (action === 'check_compatibility') { return gaCheckCompatibility(args); }
         if (action === 'run_report') {
           var reportBody = gaReportBody(args, false);
           if (!reportBody.ok) { return reportBody.error; }
@@ -2871,26 +3016,9 @@
             ? { success: true, status: realtime.status, data: gaReportResult(realtime.data, false) }
             : realtime;
         }
-        if (action === 'run_batch_report') {
-          var requests = gaArray(args.reports).map(function(reportRequest) {
-            reportRequest = gaObject(reportRequest);
-            var request = {
-              dateRanges: [{ startDate: gaString(reportRequest.start_date), endDate: gaString(reportRequest.end_date) }],
-              metrics: gaArray(reportRequest.metrics).map(function(name) { return { name: gaString(name) }; }),
-              limit: String(positiveInt(reportRequest.limit, 100, 10000))
-            };
-            if (gaArray(reportRequest.dimensions).length) {
-              request.dimensions = gaArray(reportRequest.dimensions).map(function(name) { return { name: gaString(name) }; });
-            }
-            return request;
-          });
-          var batch = await gaDataApi('/properties/' + encodeURIComponent(gaString(args.property_id)) + ':batchRunReports', {
-            requests: requests
-          });
-          if (!batch || batch.success !== true) { return batch; }
-          return { success: true, status: batch.status, data: {
-            reports: gaArray(gaObject(batch.data).reports).map(function(item) { return gaReportResult(item, false); })
-          } };
+        if (['get_current_user', 'get_active_property', 'list_accounts', 'get_metadata',
+          'check_compatibility', 'run_batch_report'].includes(action)) {
+          return gaReviewedRead(action, args);
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-ganalytics-page-read-action' });
       }
@@ -3913,13 +4041,14 @@
           return null;
         }
       }
-      function temporalAuth() {
+      function temporalAuth(scoped) {
         try {
           if (typeof localStorage === 'undefined' || !localStorage) { return null; }
           var prefix = '@@auth0spajs@@::' + TEMPORAL_AUTH0_CLIENT_ID + '::';
           for (var i = 0; i < localStorage.length; i++) {
             var key = localStorage.key(i);
             if (!key || key.indexOf(prefix) !== 0 || key.indexOf(TEMPORAL_AUTH0_AUDIENCE) === -1) { continue; }
+            if (scoped && !key.slice(prefix.length).split('::').includes(TEMPORAL_AUTH0_AUDIENCE)) { continue; }
             var entry = temporalJson(temporalLocalStorageGet(key));
             var token = entry && entry.body && entry.body.access_token;
             var expiresAt = temporalNum(entry && entry.expiresAt);
@@ -3987,6 +4116,104 @@
           return { success: true, status: response.status, data: response.status === 204 ? {} : await response.json() };
         } catch (_fetchErr) {
           return fallback('temporal-network-error');
+        }
+      }
+      function temporalNamespaceOnPage(href, origin) {
+        try {
+          var page = new URL(href);
+          if (page.origin !== origin || page.protocol !== 'https:' || page.port || page.username || page.password) { return ''; }
+          var pathMatch = /^\/namespaces\/([a-z0-9.-]+)(?:\/|$)/.exec(page.pathname);
+          var pathNamespace = pathMatch ? pathMatch[1] : '';
+          var hostNamespace = page.hostname.endsWith('.web.tmprl.cloud')
+            ? page.hostname.slice(0, -'.web.tmprl.cloud'.length) : '';
+          if (page.hostname !== 'cloud.temporal.io' && !hostNamespace) { return ''; }
+          if (hostNamespace && pathNamespace && hostNamespace !== pathNamespace) { return ''; }
+          if (page.pathname.startsWith('/namespaces/') && !pathMatch) { return ''; }
+          var namespace = hostNamespace || pathNamespace;
+          return namespace.length <= 236 && namespace.split('.').every(function (part) {
+            return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part);
+          }) ? namespace : '';
+        } catch (_err) {
+          return '';
+        }
+      }
+      function temporalSafeResource(value) {
+        return typeof value === 'string' && value.length && value !== '.' && value !== '..'
+          && !/[\/\\%?#:;\u0000-\u001f\u007f]/.test(value);
+      }
+      async function temporalScopedApi(namespace, path, pairs, project) {
+        var origin = 'https://' + namespace + '.web.tmprl.cloud';
+        var pathname = '/api/v1/namespaces/' + encodeURIComponent(namespace) + path;
+        var target = new URL(origin + pathname + temporalBuildQuery(pairs));
+        if (target.origin !== origin || target.pathname !== pathname || target.href.length > 16384) {
+          return typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-temporal-request-target' });
+        }
+        var auth = temporalAuth(true);
+        if (!auth) { return fallback('temporal-auth-unavailable'); }
+        if (decodeURIComponent(target.href).includes(auth.accessToken)) { return fallback('temporal-auth-echo'); }
+        var reader;
+        var controller = new AbortController();
+        var timer = setTimeout(function () { controller.abort(); }, 30000);
+        try {
+          var response = await fetch(target.href, {
+            method: 'GET',
+            headers: { Accept: 'application/json', Authorization: 'Bearer ' + auth.accessToken },
+            credentials: 'include',
+            mode: origin === location.origin ? 'same-origin' : 'cors',
+            redirect: 'manual',
+            signal: controller.signal
+          });
+          if (response.type === 'opaqueredirect' || response.redirected || response.url !== target.href
+              || (response.status >= 300 && response.status < 400) || response.status === 401 || response.status === 403) {
+            return fallback('temporal-auth-failed');
+          }
+          if (!response.ok) { return fallback('temporal-http-status-' + response.status); }
+
+          var maxBytes = 4 * 1024 * 1024;
+          var data = {};
+          if (response.status !== 204) {
+            reader = response.body && response.body.getReader();
+            if (!reader) { return fallback('temporal-response-shape'); }
+            var decoder = new TextDecoder();
+            var text = '';
+            var size = 0;
+            for (;;) {
+              var chunk = await reader.read();
+              if (chunk.done) { break; }
+              size += chunk.value.byteLength;
+              if (size > maxBytes) {
+                return typedError('RECIPE_RESPONSE_TOO_LARGE', { reason: 'temporal-response-too-large' });
+              }
+              text += decoder.decode(chunk.value, { stream: true });
+            }
+            text += decoder.decode();
+            if (text.includes(auth.accessToken)) { return fallback('temporal-auth-echo'); }
+            data = temporalJson(text);
+            if (!data || typeof data !== 'object' || Array.isArray(data)
+                || Object.hasOwn(data, 'error') || typeof data.message === 'string' || Array.isArray(data.errors)) {
+              return fallback('temporal-response-shape');
+            }
+          }
+          var result = project(data);
+          var serialized = JSON.stringify(result);
+          if (serialized.includes(JSON.stringify(auth.accessToken).slice(1, -1))) {
+            return fallback('temporal-auth-echo');
+          }
+          if (new TextEncoder().encode(serialized).length > maxBytes) {
+            return typedError('RECIPE_RESPONSE_TOO_LARGE', { reason: 'temporal-result-too-large' });
+          }
+          return { success: true, status: response.status, data: result };
+        } catch (_fetchErr) {
+          return controller.signal.aborted
+            ? typedError('RECIPE_TIMEOUT', { reason: 'temporal-request-timeout' })
+            : fallback('temporal-network-error');
+        } finally {
+          clearTimeout(timer);
+          controller.abort();
+          if (reader) {
+            reader.cancel().catch(function () {});
+            reader.releaseLock();
+          }
         }
       }
       function temporalDecodeBase64(value) {
@@ -4130,11 +4357,20 @@
           worker_version_capabilities_build_id: temporalStr(p.workerVersionCapabilities && p.workerVersionCapabilities.buildId)
         };
       }
-      async function temporalRead(requestOrigin, action, args) {
+      async function temporalRead(requestOrigin, action, args, tabUrl) {
         args = args || {};
         if (!temporalAllowedOrigin(requestOrigin)) { return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-temporal-origin' }); }
-        var ns = temporalResolveNamespace(args);
+        var scoped = ['get_schedule', 'get_task_queue', 'get_workflow', 'list_schedules'].includes(action);
+        var ns = scoped ? temporalNamespaceOnPage(temporalCurrentUrl(), requestOrigin) : temporalResolveNamespace(args);
         if (!ns) { return fallback('temporal-namespace-unavailable'); }
+        if (scoped && (ns !== temporalNamespaceOnPage(tabUrl, requestOrigin) || (args.namespace && args.namespace !== ns))) {
+          return typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'temporal-namespace-mismatch' });
+        }
+        var resource = action === 'get_schedule' ? 'schedule_id'
+          : action === 'get_workflow' ? 'workflow_id' : action === 'get_task_queue' ? 'task_queue' : null;
+        if (resource && !temporalSafeResource(args[resource])) {
+          return typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-temporal-resource-id' });
+        }
         var encodedNs = encodeURIComponent(ns);
         var data;
         if (action === 'count_workflows') {
@@ -4157,11 +4393,9 @@
           } };
         }
         if (action === 'get_workflow') {
-          data = await temporalApi(ns, '/namespaces/' + encodedNs + '/workflows/' + encodeURIComponent(temporalStr(args.workflow_id)), [
+          return temporalScopedApi(ns, '/workflows/' + encodeURIComponent(temporalStr(args.workflow_id)), [
             ['execution.runId', args.run_id]
-          ]);
-          if (!data || data.success !== true) { return data; }
-          return { success: true, status: data.status, data: temporalMapWorkflowDetail(data.data) };
+          ], temporalMapWorkflowDetail);
         }
         if (action === 'get_workflow_history') {
           data = await temporalApi(ns, '/namespaces/' + encodedNs + '/workflows/' + encodeURIComponent(temporalStr(args.workflow_id)) + '/history', [
@@ -4177,30 +4411,30 @@
           } };
         }
         if (action === 'list_schedules') {
-          data = await temporalApi(ns, '/namespaces/' + encodedNs + '/schedules', [
+          return temporalScopedApi(ns, '/schedules', [
             ['maximumPageSize', args.page_size || 100],
             ['nextPageToken', args.next_page_token]
-          ]);
-          if (!data || data.success !== true) { return data; }
-          return { success: true, status: data.status, data: {
-            schedules: (Array.isArray(data.data && data.data.schedules) ? data.data.schedules : []).map(temporalMapScheduleListEntry),
-            next_page_token: temporalStr(data.data && data.data.nextPageToken)
-          } };
+          ], function (page) {
+            return {
+              schedules: (Array.isArray(page.schedules) ? page.schedules : []).map(temporalMapScheduleListEntry),
+              next_page_token: temporalStr(page.nextPageToken)
+            };
+          });
         }
         if (action === 'get_schedule') {
-          data = await temporalApi(ns, '/namespaces/' + encodedNs + '/schedules/' + encodeURIComponent(temporalStr(args.schedule_id)), []);
-          if (!data || data.success !== true) { return data; }
-          return { success: true, status: data.status, data: temporalMapScheduleDetail(data.data, args.schedule_id) };
+          return temporalScopedApi(ns, '/schedules/' + encodeURIComponent(temporalStr(args.schedule_id)), [], function (schedule) {
+            return temporalMapScheduleDetail(schedule, args.schedule_id);
+          });
         }
         if (action === 'get_task_queue') {
-          data = await temporalApi(ns, '/namespaces/' + encodedNs + '/task-queues/' + encodeURIComponent(temporalStr(args.task_queue)), []);
-          if (!data || data.success !== true) { return data; }
-          var rate = data.data && data.data.effectiveRateLimit || {};
-          return { success: true, status: data.status, data: {
-            pollers: (Array.isArray(data.data && data.data.pollers) ? data.data.pollers : []).map(temporalMapPoller),
-            rate_limit_per_second: temporalNum(rate.requestsPerSecond),
-            rate_limit_source: temporalStr(rate.rateLimitSource)
-          } };
+          return temporalScopedApi(ns, '/task-queues/' + encodeURIComponent(temporalStr(args.task_queue)), [], function (queue) {
+            var rate = queue.effectiveRateLimit || {};
+            return {
+              pollers: (Array.isArray(queue.pollers) ? queue.pollers : []).map(temporalMapPoller),
+              rate_limit_per_second: temporalNum(rate.requestsPerSecond),
+              rate_limit_source: temporalStr(rate.rateLimitSource)
+            };
+          });
         }
         if (action === 'get_settings') {
           data = await temporalApi(ns, '/settings', []);
@@ -6009,6 +6243,10 @@
           return airbnbRead(action);
         }
         if (request.namespace === 'ganalytics') {
+          if (request.origin !== 'https://analytics.google.com'
+              || globalThis.location?.origin !== request.origin) {
+            return typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'ganalytics-page-origin' });
+          }
           return await gaRead(action, args);
         }
         if (request.namespace === 'powerpoint') {
@@ -6048,7 +6286,7 @@
           return await crdbRead(action, args);
         }
         if (request.namespace === 'temporal') {
-          return await temporalRead(request.origin, action, args);
+          return await temporalRead(request.origin, action, args, request.tabUrl);
         }
         if (request.namespace === 'clickhouse') {
           return await chRead(action, args);
@@ -6374,12 +6612,15 @@
     if (spec.dashboardRead) {
       fetchSpec = Object.assign({}, spec, { dashboardPageUrl: tab.url });
     }
-    if (spec.htmlDecode || spec.reviewedDecoder || spec.pinterestDecoder || spec.linearDecode) {
+    if (spec.htmlDecode || spec.reviewedDecoder || spec.pinterestDecoder || spec.linearDecode
+        || spec.circleciPipelineBranch) {
       fetchSpec = Object.assign({}, fetchSpec);
       delete fetchSpec.htmlDecode;
+      if (spec.reviewedDecoder && spec.reviewedDecoder.kind === 'retool-page') { fetchSpec.retoolPage = true; }
       delete fetchSpec.reviewedDecoder;
       delete fetchSpec.pinterestDecoder;
       delete fetchSpec.linearDecode;
+      delete fetchSpec.circleciPipelineBranch;
     }
     if (mongoProfile) {
       fetchSpec = Object.assign({}, spec, { url: profileUrl });
@@ -6546,7 +6787,11 @@
       }
       var decoder = spec.reviewedDecoder;
       var starbucksOrchestra = decoder.kind === 'starbucks-orchestra';
-      var candidates = decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
+      var retool = decoder.kind === 'retool-page';
+      var bitbucketSearch = decoder.kind === 'bitbucket-code-search' && spec.bitbucketCodeSearch === true;
+      var candidates = retool ? global.FsbHandlerRetool
+        : bitbucketSearch ? global.FsbHandlerBitbucket
+        : decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
         : decoder.kind === 'airtable-json' ? global.FsbHandlerAirtable
         : decoder.kind === 'reddit-json' ? global.FsbHandlerReddit
         : decoder.kind === 'yelp-read' ? global.FsbHandlerYelp
@@ -6554,14 +6799,23 @@
         : (starbucksOrchestra || decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;
       var candidate = candidates && Object.prototype.hasOwnProperty.call(candidates, decoder.id) && candidates[decoder.id];
       var decoderContract = candidate && candidate.responseContract;
-      if (!decoderContract || decoderContract.kind !== decoder.kind || candidate.sideEffectClass !== 'read' || spec.origin !== candidate.origin
-          || spec.method !== (starbucksOrchestra ? 'POST' : 'GET')) {
+      var expectedOrigin = retool ? /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)?retool\.com$/.test(spec.origin)
+        : candidate && spec.origin === candidate.origin;
+      if (!decoderContract || decoderContract.kind !== decoder.kind || candidate.sideEffectClass !== 'read' || !expectedOrigin
+          || spec.method !== (starbucksOrchestra || bitbucketSearch ? 'POST' : 'GET')) {
         return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-response-decoder' });
       }
       try {
-        return decoderContract.decode({
-          success: true, status: r.status, data: r.json, text: r.text
-        }, decoder.args);
+        var response = { success: true, status: r.status, data: r.json, text: r.text };
+        if (retool) {
+          response.finalUrl = r.finalUrl;
+          response.redirected = false;
+          response.truncated = false;
+          if (r.headers) { response.headers = r.headers; }
+        }
+        var decodedResponse = decoderContract.decode(response, decoder.args);
+        if (bitbucketSearch && decodedResponse.success) { decodedResponse.finalUrl = r.finalUrl; }
+        return decodedResponse;
       } catch (_err) {
         return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-reviewed-response-envelope' });
       }
@@ -6621,7 +6875,15 @@
       if (!(r.status >= 400 || r.redirected || r.bodyLimitExceeded)) {
         try {
           if (r.json != null && jp.search(r.json, responseShape) === true) {
-            data = jp.search(r.json, spec.extract);
+            var selected = jp.search(r.json, spec.extract);
+            if (spec.circleciPipelineBranch) {
+              var pipelines = global.FsbHandlerCircleci && global.FsbHandlerCircleci['circleci.list_pipelines'];
+              if (pipelines && selected && Array.isArray(selected.items)) {
+                data = pipelines.filterPageByBranch(selected, spec.circleciPipelineBranch);
+              }
+            } else {
+              data = selected;
+            }
           }
         } catch (shapeErr) { /* A failed guard or extract leaves no projected data. */ }
         shapeMismatch = data == null;
@@ -6776,6 +7038,306 @@
       : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'session-context-missing', fellBackToDom: true });
   }
 
+  // Run the fixed Hub profile/read sequence in one isolated injection. Only
+  // projected results cross back into the worker.
+  async function capabilityDockerhubReadInPage(request) {
+    var origin = 'https://hub.docker.com';
+    function failure(reason) {
+      var code = 'RECIPE_DOM_FALLBACK_PENDING';
+      return { success: false, code: code, errorCode: code, error: code, fellBackToDom: true, reason: reason };
+    }
+
+    if (!request || request.origin !== origin || globalThis.location?.origin !== origin) {
+      var mismatch = 'RECIPE_ORIGIN_MISMATCH';
+      return { success: false, code: mismatch, errorCode: mismatch, error: mismatch };
+    }
+
+    function isObject(value) {
+      return !!value && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    function list(value) {
+      return Array.isArray(value) ? value : [];
+    }
+
+    function str(value) {
+      return value === undefined || value === null ? '' : String(value);
+    }
+
+    function num(value) {
+      var n = Number(value);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function bool(value) {
+      return value === true;
+    }
+
+    function mapRepository(r) {
+      return {
+        name: str(r && r.name),
+        namespace: str(r && (r.namespace || r.user)),
+        description: str(r && r.description),
+        is_private: bool(r && r.is_private),
+        star_count: num(r && r.star_count),
+        pull_count: num(r && r.pull_count),
+        last_updated: str(r && r.last_updated),
+        repository_type: str(r && r.repository_type) || 'image',
+        status_description: str(r && r.status_description),
+        content_types: list(r && r.content_types).map(str)
+      };
+    }
+
+    function mapRepositoryDetail(r) {
+      var categories = list(r && r.categories).map(function(c) {
+        return str(c && (c.slug || c.name));
+      }).filter(Boolean);
+      var permissions = isObject(r && r.permissions) ? r.permissions : {};
+      var out = mapRepository(r);
+      out.full_description = str(r && r.full_description);
+      out.date_registered = str(r && r.date_registered);
+      out.hub_user = str(r && r.hub_user);
+      out.is_automated = bool(r && r.is_automated);
+      out.categories = categories;
+      out.permissions = {
+        admin: bool(permissions.admin),
+        read: bool(permissions.read),
+        write: bool(permissions.write)
+      };
+      return out;
+    }
+
+    function mapImage(i) {
+      return {
+        architecture: str(i && i.architecture) || 'unknown',
+        os: str(i && i.os) || 'unknown',
+        size: num(i && i.size),
+        status: str(i && i.status)
+      };
+    }
+
+    function mapTag(t) {
+      return {
+        name: str(t && t.name),
+        digest: str(t && t.digest),
+        full_size: num(t && t.full_size),
+        last_updated: str(t && t.last_updated),
+        tag_status: str(t && t.tag_status),
+        content_type: str(t && t.content_type),
+        media_type: str(t && t.media_type),
+        images: list(t && t.images).filter(function(i) {
+          return str(i && i.architecture) !== 'unknown';
+        }).map(mapImage)
+      };
+    }
+
+    function mapUser(u) {
+      return {
+        id: str(u && (u.id || u.uuid)),
+        username: str(u && u.username),
+        full_name: str(u && u.full_name),
+        location: str(u && u.location),
+        company: str(u && u.company),
+        date_joined: str(u && u.date_joined),
+        type: str(u && u.type),
+        gravatar_url: str(u && u.gravatar_url)
+      };
+    }
+
+    function mapOrganization(o) {
+      return {
+        id: str(o && o.id),
+        orgname: str(o && o.orgname),
+        full_name: str(o && o.full_name),
+        location: str(o && o.location),
+        company: str(o && o.company),
+        date_joined: str(o && o.date_joined)
+      };
+    }
+
+    function mapSearchResult(r) {
+      return {
+        repo_name: str(r && r.repo_name),
+        short_description: str(r && r.short_description),
+        star_count: num(r && r.star_count),
+        pull_count: num(r && r.pull_count),
+        is_official: bool(r && r.is_official),
+        is_automated: bool(r && r.is_automated)
+      };
+    }
+
+    function mapCatalogResult(r) {
+      return {
+        name: str(r && r.name),
+        slug: str(r && r.slug),
+        type: str(r && r.type),
+        source: str(r && r.source),
+        short_description: str(r && r.short_description),
+        star_count: num(r && r.star_count),
+        categories: list(r && r.categories).map(function(c) { return str(c && c.name); }).filter(Boolean),
+        updated_at: str(r && r.updated_at)
+      };
+    }
+
+    function paginated(data, itemKey, mapper) {
+      if (!Array.isArray(data.results) || data.results.length > 100) { return null; }
+      var out = { count: num(data.count) };
+      out[itemKey] = data.results.map(mapper);
+      return out;
+    }
+
+    function isResourceSegment(value) {
+      return typeof value === 'string' && /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,254}$/.test(value);
+    }
+
+    var args = request.args || {};
+    var action = request.action;
+    var routes = {
+      get_current_user: function (username) { return '/v2/users/' + username; },
+      get_user_profile: function () { return '/v2/users/' + args.username; },
+      list_organizations: function () { return '/v2/user/orgs'; },
+      list_repositories: function (username) { return '/v2/namespaces/' + (args.namespace || username) + '/repositories'; },
+      get_repository: function () { return repositoryPath; },
+      list_tags: function () { return repositoryPath + '/tags'; },
+      get_tag: function () { return repositoryPath + '/tags/' + args.tag; },
+      search_catalog: function () { return '/api/search/v3/catalog/search'; },
+      search_repositories: function () { return '/v2/search/repositories'; }
+    };
+    if (!Object.hasOwn(routes, action)) { return failure('dockerhub-unreviewed-read'); }
+    var repositoryAction = ['get_repository', 'get_tag', 'list_tags'].includes(action);
+    if ((repositoryAction && (!isResourceSegment(args.namespace) || !isResourceSegment(args.repository)))
+        || (action === 'get_tag' && !isResourceSegment(args.tag))
+        || (action === 'get_user_profile' && !isResourceSegment(args.username))
+        || (action === 'list_repositories' && args.namespace && !isResourceSegment(args.namespace))) {
+      return failure('dockerhub-invalid-resource');
+    }
+    var repositoryPath = repositoryAction
+      ? '/v2/namespaces/' + args.namespace + '/repositories/' + args.repository : '';
+
+    var query = '';
+    function append(key, value) {
+      if (value !== undefined && value !== null && value !== '') {
+        query += (query ? '&' : '?') + key + '=' + encodeURIComponent(String(value));
+      }
+    }
+
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 15000);
+    var apiLimit = 4 * 1024 * 1024;
+    var phase = 'profile';
+
+    async function readJson(url, token, maxBytes) {
+      var headers = { Accept: 'application/json' };
+      if (token) { headers.Authorization = 'Bearer ' + token; }
+      var response = await fetch(url, {
+        method: 'GET', headers: headers, credentials: 'include', mode: 'same-origin',
+        redirect: 'manual', cache: 'no-store', signal: controller.signal
+      });
+      if (!response.ok || response.redirected || response.type === 'opaqueredirect' || response.url !== url) {
+        if (response.body) { response.body.cancel().catch(function () {}); }
+        return failure('dockerhub-' + phase + '-http-error');
+      }
+      if (!response.body) { return failure('dockerhub-' + phase + '-shape-mismatch'); }
+      var reader = response.body.getReader();
+      var decoder = new TextDecoder();
+      var text = '';
+      var remaining = maxBytes;
+      try {
+        while (true) {
+          var chunk = await reader.read();
+          if (chunk.done) { break; }
+          remaining -= chunk.value.byteLength;
+          if (remaining < 0) {
+            reader.cancel().catch(function () {});
+            return failure('dockerhub-' + phase + '-response-limit');
+          }
+          text += decoder.decode(chunk.value, { stream: true });
+        }
+        var data = JSON.parse(text + decoder.decode());
+        if (!isObject(data) || data.success === false || typeof data.error === 'string'
+            || typeof data.message === 'string' || Array.isArray(data.errors) || isObject(data.detail)) {
+          return failure('dockerhub-' + phase + '-shape-mismatch');
+        }
+        return { success: true, data: data };
+      } catch (_err) {
+        return failure('dockerhub-' + phase + '-shape-mismatch');
+      } finally {
+        reader.releaseLock();
+      }
+    }
+
+    try {
+      if (action === 'search_catalog') {
+        append('query', args.query);
+        append('from', args.from === undefined ? 0 : args.from);
+        append('size', args.size === undefined ? 25 : args.size);
+        append('type', args.type);
+        append('source', args.source);
+      } else if (['list_organizations', 'list_repositories', 'list_tags', 'search_repositories'].includes(action)) {
+        if (action === 'search_repositories') { append('query', args.query); }
+        append('page', args.page);
+        append('page_size', args.page_size === undefined ? 25 : args.page_size);
+        if (action === 'list_repositories') { append('ordering', args.ordering); }
+      }
+      if (query.length > 8192) { return failure('dockerhub-query-limit'); }
+
+      var profile = await readJson(origin + '/auth/profile', null, 64 * 1024);
+      if (!profile.success) { return profile; }
+      var username = profile.data.profile?.username || profile.data.username;
+      var token = profile.data.token;
+      if (!isResourceSegment(username) || typeof token !== 'string'
+          || token.length > 8192 || !/^[A-Za-z0-9_.~+/-]+={0,2}$/.test(token)) {
+        return failure('dockerhub-profile-auth-incomplete');
+      }
+
+      phase = 'api';
+      var path = routes[action](username);
+      var url = new URL(origin + path + query);
+      if (globalThis.location?.origin !== origin || url.origin !== origin || url.pathname !== path) {
+        return failure('dockerhub-request-target-mismatch');
+      }
+      var encodedToken = encodeURIComponent(token);
+      if ((path + query).includes(token) || (path + query).includes(encodedToken)) {
+        return failure('dockerhub-api-session-material');
+      }
+      var result = await readJson(url.href, token, apiLimit);
+      if (!result.success) { return result; }
+      var data = result.data;
+      var projected;
+      if (action === 'get_current_user' || action === 'get_user_profile') {
+        projected = { user: mapUser(data) };
+      } else if (action === 'get_repository') {
+        projected = { repository: mapRepositoryDetail(data) };
+      } else if (action === 'get_tag') {
+        projected = { tag: mapTag(data) };
+      } else if (action === 'list_organizations') {
+        projected = paginated(data, 'organizations', mapOrganization);
+      } else if (action === 'list_repositories') {
+        projected = paginated(data, 'repositories', mapRepository);
+      } else if (action === 'list_tags') {
+        projected = paginated(data, 'tags', mapTag);
+      } else if (action === 'search_catalog') {
+        projected = paginated(data, 'results', mapCatalogResult);
+        if (projected) { projected = { total: num(data.total), results: projected.results }; }
+      } else {
+        projected = paginated(data, 'results', mapSearchResult);
+      }
+      if (!projected) { return failure('dockerhub-api-shape-mismatch'); }
+      var output = JSON.stringify(projected);
+      if (new TextEncoder().encode(output).byteLength > apiLimit) {
+        return failure('dockerhub-api-response-limit');
+      }
+      if (output.includes(token) || output.includes(encodedToken)) {
+        return failure('dockerhub-api-session-material');
+      }
+      return { success: true, data: projected };
+    } catch (_err) {
+      return failure('dockerhub-' + phase + '-request-failed');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function executeBoundPageRead(request, tabId) {
     var c = _getChrome();
     var tab = null;
@@ -6805,12 +7367,18 @@
       });
     }
 
+    var world = ['gemini', 'dockerhub'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';
+    if (request.namespace === 'temporal'
+        && ['get_schedule', 'get_task_queue', 'get_workflow', 'list_schedules'].includes(request.action)) {
+      request = Object.assign({}, request, { tabUrl: tabOrigin + new URL(tab.url).pathname });
+      world = 'ISOLATED';
+    }
     var results;
     try {
       results = await c.scripting.executeScript({
         target: { tabId: tabId },
-        world: request.namespace === 'gemini' ? 'ISOLATED' : 'MAIN',
-        func: capabilityPageReadInPage,
+        world: world,
+        func: request.namespace === 'dockerhub' ? capabilityDockerhubReadInPage : capabilityPageReadInPage,
         args: [request]
       });
     } catch (execErr) {

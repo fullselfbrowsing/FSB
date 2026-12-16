@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "temporal.get_schedule",
+  "origin": "https://cloud.temporal.io",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "namespace": {
+        "type": "string",
+        "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+      },
+      "schedule_id": {
+        "type": "string",
+        "description": "Schedule ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "schedule_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "temporal",
+    "action": "get_schedule"
+  }
+}

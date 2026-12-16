@@ -667,6 +667,25 @@
         return bindReviewedDocument(recipe, args, authMod, opts, request);
       }
       if (request.pinterestResource) { throw new Error('missing-pinterest-response-decoder'); }
+      if (recipe.responseDecoder === 'bitbucket-code-search') {
+        var bitbucket = global.FsbHandlerBitbucket && global.FsbHandlerBitbucket['bitbucket.search_code'];
+        var codeSearch = bitbucket && bitbucket.responseContract;
+        if (!codeSearch || !codeSearch.matches(recipe) || opts.tabOrigin !== origin) {
+          throw new Error('invalid-bitbucket-code-search-contract');
+        }
+        var codeSearchSpec = codeSearch.bind(args);
+        if (!codeSearchSpec || codeSearchSpec.url.length > 16384
+            || new TextEncoder().encode(codeSearchSpec.body).length > V3_MAX_REQUEST_BYTES) {
+          throw new Error('invalid-bitbucket-search-args');
+        }
+        codeSearchSpec.schemaVersion = 3;
+        codeSearchSpec.extract = null;
+        codeSearchSpec.bitbucketCodeSearch = true;
+        codeSearchSpec.reviewedDecoder = { kind: codeSearch.kind, id: recipe.id };
+        if (recipe.maxBytes !== undefined) { codeSearchSpec.maxBytes = recipe.maxBytes; }
+        if (recipe.timeoutMs !== undefined) { codeSearchSpec.timeoutMs = recipe.timeoutMs; }
+        return { success: true, spec: authMod.bindAuthStrategy(recipe.authStrategy, codeSearchSpec, recipe) };
+      }
       if (recipe.responseDecoder === 'storefront-get') {
         return bindStorefrontGet(recipe, args, authMod, opts, request);
       }
@@ -815,6 +834,21 @@
           throw new Error(facebookMarketplace ? 'invalid-facebook-marketplace-request' : 'invalid-hackernews-document-request');
         }
       }
+      var retoolPage = recipe.responseDecoder === 'retool-page';
+      if (retoolPage) {
+        var retoolHandlers = global.FsbHandlerRetool;
+        var retoolHandler = retoolHandlers && owns(retoolHandlers, recipe.id) && retoolHandlers[recipe.id];
+        var retoolContract = retoolHandler && retoolHandler.responseContract;
+        if (!retoolContract || retoolContract.kind !== recipe.responseDecoder || retoolHandler.origin !== recipe.origin
+            || recipe.tenantFamily !== 'retool.com' || recipe.method !== 'GET' || recipe.sessionContext
+            || recipe.authStrategy !== 'same-origin-cookie' || recipe.endpoint !== retoolContract.endpoint
+            || request.csrf !== 'retool-cookie' || !request.header || Object.keys(request.header).length !== 2
+            || request.header.Accept !== retoolContract.accept || request.header['Content-Type'] !== 'application/json'
+            || Object.keys(request.query || {}).length
+            || Object.keys(request).some(function(key) { return !['header', 'query', 'csrf'].includes(key); })) {
+          throw new Error('invalid-retool-page-read');
+        }
+      }
       var starbucksOrchestra = recipe.responseDecoder === 'starbucks-orchestra';
       if ((request.orchestra || starbucksOrchestra) && (!global.FsbStarbucksOrchestra || !global.FsbStarbucksOrchestra.matches(recipe))) {
         throw new Error('invalid-starbucks-orchestra-read');
@@ -912,6 +946,17 @@
           || recipe.method !== 'GET' || !/^\/api\/v2\/(?:project|insights)\/\{\{project_slug\}\}(?:\/|$)/.test(recipe.endpoint))) {
         throw new Error('invalid-circleci-project-endpoint');
       }
+      if (request.circleciPipelineMine && (recipe.id !== 'circleci.list_pipelines' || origin !== 'https://app.circleci.com'
+          || opts.tabOrigin !== origin || recipe.endpoint !== '/api/v2/project/{{project_slug}}/pipeline'
+          || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+          || recipe.sessionContext || recipe.tenantFamily || recipe.extract !== '@' || !recipe.responseShape
+          || !request.circleciProjectSlug || Object.keys(request).length !== 4
+          || !request.header || Object.keys(request.header).length !== 1 || request.header.Accept !== 'application/json'
+          || !request.query || Object.keys(request.query).length !== 2
+          || request.query.branch !== '{{branch?}}' || request.query['page-token'] !== '{{page_token?}}')) {
+        throw new Error('invalid-circleci-pipeline-request');
+      }
+      var mine = request.circleciPipelineMine && args.mine === true;
       var endpoint = request.confluenceRoute ? confluenceEndpoint(recipe, args, request) : recipe.endpoint;
       var budget = v3Budget();
       if (pandaOlo && reviewedContract.alternateEndpoint && !args.slug) {
@@ -929,6 +974,7 @@
           throw new Error('invalid-endpoint-param');
         }
         var value = String(args[name]);
+        if (retoolPage && (!value || /[\\/]|%[a-f0-9]{2}/i.test(value))) { throw new Error('invalid-retool-page-id'); }
         if (request.storageRead && /[\\/]|%[a-f0-9]{2}/i.test(value)) { throw new Error('invalid-storage-read-id'); }
         if (yelpRead && name === 'alias' && /[\\/]|%[a-f0-9]{2}/i.test(value)) {
           throw new Error('invalid-yelp-business-alias');
@@ -951,6 +997,7 @@
         return bound;
       });
       if (/[{}]/.test(path)) { throw new Error('invalid-endpoint-template'); }
+      if (mine) { path += '/mine'; }
       var url = new URL(path, targetOrigin);
       if (url.origin !== targetOrigin || url.pathname !== path) {
         return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'request-target' });
@@ -962,6 +1009,8 @@
       var query = yelpRead ? {} : bindV3Json(queryInput, budget, bindings, 0);
       var queryPairs = [];
       for (var name of Object.keys(query)) {
+        // The mine route takes a page token. Its branch filter runs on that page.
+        if (mine && name === 'branch') { continue; }
         var value = query[name];
         if (recipe.responseDecoder === 'hackernews-html') {
           if (name === 'p' && value === 1) { continue; }
@@ -1054,6 +1103,7 @@
         expectedShape: recipe.expectedShape || null
       };
       if (recipe.responseShape !== undefined) { spec.responseShape = recipe.responseShape; }
+      if (mine && query.branch) { spec.circleciPipelineBranch = query.branch; }
       if (recipe.dashboardRead) { spec.dashboardRead = recipe.dashboardRead; }
       if (recipe.responseDecoder === 'mongodb-current-user') { spec.mongodbProfile = true; }
       if (request.lucidHost) { spec.lucidHost = request.lucidHost; }
@@ -1065,7 +1115,7 @@
       if (recipe.responseDecoder === 'hackernews-html' || facebookMarketplace) {
         spec.htmlDecode = { kind: recipe.responseDecoder, id: recipe.id, args: args };
       }
-      if (reviewedDecoder) {
+      if (reviewedDecoder || retoolPage) {
         spec.reviewedDecoder = { kind: recipe.responseDecoder, id: recipe.id, args: args };
       }
       if (request.publicAppView) { spec.publicAppView = true; }
@@ -1361,16 +1411,36 @@
       if (recipe.id !== pageRead.namespace + '.' + pageRead.action) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'page-read-operation' });
       }
+      if (pageRead.namespace === 'dockerhub' && (recipe.origin !== 'https://hub.docker.com' || recipe.endpoint !== '/'
+          || !['get_current_user', 'get_repository', 'get_tag', 'get_user_profile',
+            'list_organizations', 'list_repositories', 'list_tags', 'search_catalog', 'search_repositories'].includes(pageRead.action))) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-dockerhub-page-read' });
+      }
+      if (pageRead.namespace === 'ganalytics' && (recipe.origin !== 'https://analytics.google.com'
+          || !['check_compatibility', 'get_active_property', 'get_current_user', 'get_metadata',
+            'list_accounts', 'run_batch_report'].includes(pageRead.action))) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-ganalytics-page-read' });
+      }
       if (pageRead.namespace === 'snowflake' && (recipe.origin !== 'https://app.snowflake.com' || recipe.endpoint !== '/'
           || !['diagnose', 'get_session', 'list_worksheets', 'list_folders', 'list_dashboards'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-snowflake-page-read' });
       }
-      if (recipe.origin !== opts.tabOrigin) {
+      var pageOrigin = recipe.origin;
+      if (pageRead.namespace === 'temporal') {
+        if (recipe.origin !== 'https://cloud.temporal.io' || recipe.endpoint !== '/'
+            || !['get_schedule', 'get_task_queue', 'get_workflow', 'list_schedules'].includes(pageRead.action)) {
+          return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-temporal-page-read' });
+        }
+        if (/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+web\.tmprl\.cloud$/.test(opts.tabOrigin)) {
+          pageOrigin = opts.tabOrigin;
+        }
+      }
+      if (pageOrigin !== opts.tabOrigin) {
         return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'page-read-origin' });
       }
       return {
         success: true,
-        pageRead: { origin: recipe.origin, namespace: pageRead.namespace, action: pageRead.action, args: safeArgs }
+        pageRead: { origin: pageOrigin, namespace: pageRead.namespace, action: pageRead.action, args: safeArgs }
       };
     }
     if (isV3) { return bindV3Request(recipe, safeArgs, authMod, opts); }

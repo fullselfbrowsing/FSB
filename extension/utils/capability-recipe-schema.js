@@ -210,8 +210,8 @@
         additionalProperties: false,
         properties: {
           namespace: { enum: [
-            'airbnb', 'azure', 'clickhouse', 'cockroachdb', 'gcal', 'gcloud', 'glama',
-            'gmaps', 'minimax', 'snowflake', 'steam', 'supabase', 'telegram', 'twitch', 'whatsapp'
+            'airbnb', 'azure', 'clickhouse', 'cockroachdb', 'dockerhub', 'ganalytics', 'gcal', 'gcloud', 'glama',
+            'gmaps', 'minimax', 'snowflake', 'steam', 'supabase', 'telegram', 'temporal', 'twitch', 'whatsapp'
           ] },
           action: parameterName
         }
@@ -240,6 +240,7 @@
           npmPackageName: { const: 'name' },
           redditPath: { enum: ['subreddit', 'username'] },
           circleciProjectSlug: { const: true },
+          circleciPipelineMine: { const: true },
           publicAppView: { const: true },
           lucidHost: { enum: ['users.lucid.app', 'documents.lucid.app', 'userdocslist.lucid.app'] },
           pinterestResource: {
@@ -301,8 +302,8 @@
       },
       extract: projection,
       responseDecoder: { enum: [
-        'airbnb-persisted', 'airtable-json', 'dominos-graphql', 'facebook-marketplace-html', 'hackernews-html', 'lucid-role',
-        'mongodb-current-user', 'pandaexpress-olo', 'pinterest-resource', 'redfin-stingray', 'reddit-json', 'reviewed-document',
+        'airbnb-persisted', 'airtable-json', 'bitbucket-code-search', 'dominos-graphql', 'facebook-marketplace-html', 'hackernews-html', 'lucid-role',
+        'mongodb-current-user', 'pandaexpress-olo', 'pinterest-resource', 'redfin-stingray', 'reddit-json', 'retool-page', 'reviewed-document',
         'starbucks-html', 'starbucks-json', 'starbucks-orchestra', 'storefront-get', 'yelp-read'
       ] },
       responseShape: projection,

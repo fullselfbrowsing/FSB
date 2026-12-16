@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "dockerhub.get_current_user",
+  "origin": "https://hub.docker.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "dockerhub",
+    "action": "get_current_user"
+  }
+}

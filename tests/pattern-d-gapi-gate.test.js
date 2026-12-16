@@ -46,7 +46,13 @@ function check(cond, msg) {
 
   const ganalyticsRows = current.report.rows.filter(function(row) { return row && row.app === 'ganalytics'; });
   check(ganalyticsRows.length === 8 && ganalyticsRows.every(gate.isApprovedGapiBridgeRow),
-    'all Google Analytics rows match the approved read-only T1a handler-backed GAPI bridge contract');
+    'all Google Analytics rows match a reviewed read-only GAPI bridge route');
+
+  const heldReport = ganalyticsRows.find(row => row.slug === 'ganalytics.run_report');
+  check(heldReport?.resolvedTier === 'T1a' && !gate.isApprovedGapiBridgeRow({
+    ...heldReport, authPattern: 'bound-page-read', resolvedTier: 'T1b', proof: 'recipe',
+    hasHandlerProof: false, hasRecipeProof: true
+  }), 'unreviewed Analytics report recipes cannot use the bridge approval');
 
   const supabaseRows = current.report.rows.filter(function(row) { return row && row.app === 'supabase'; });
   const supabaseReadyRows = supabaseRows.filter(function(row) { return row.readiness === 't1-ready'; });
@@ -110,7 +116,7 @@ function check(cond, msg) {
     hasRecipeProof: false,
   }]);
   check(malformedApproved.failures.some(function(f) { return f.indexOf('ganalytics.synthetic_write') !== -1; }),
-    'malformed Google Analytics approved-bridge row fails unless it is read-only and handler-backed');
+    'write rows cannot use the approved Google Analytics bridge');
 
   const negative = gate.validateSeparateOriginNegativeControls();
   check(negative.failures.length === 0,

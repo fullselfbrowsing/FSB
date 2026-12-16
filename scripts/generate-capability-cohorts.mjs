@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import {
-  compileAirbnbReadCandidate, compileDocumentReadCandidate, compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate,
+  compileAirbnbReadCandidate, compileBitbucketCodeSearchCandidate, compileDocumentReadCandidate, compileGraphqlReadCandidate, compileHtmlReadCandidate, compileLinearReadCandidate, compilePageReadCandidate,
   compilePandaExpressRestaurantCandidate, compilePinterestReadCandidate, compileReadCandidate, compileRedditReadCandidate,
   compileStarbucksOrchestraCandidate,
   compileStorefrontReadCandidate, compileYelpReadCandidate
@@ -320,6 +320,14 @@ const groups = {
     search_users_typeahead: arrayField(bskyObject, 'actors')
   },
   retool: {
+    get_app_docs: {
+      responseDecoder: 'retool-page',
+      payloads: [{ documentation: 'Fixture documentation' }]
+    },
+    list_components: {
+      responseDecoder: 'retool-page',
+      payloads: [{ page: { data: { appState: '{}' } } }]
+    },
     get_app: retoolObjectField('page'),
     get_app_state: {
       predicate: retoolObject + " && type(page.data.appState) == 'string'",
@@ -561,6 +569,8 @@ const groups = {
     list_context_env_vars: circleItems,
     list_contexts: circleItems,
     list_env_vars: { ...circleItems, circleciProjectSlug: true },
+    list_pipelines: { responseShape: circleItems.predicate, payloads: circleItems.payloads,
+      circleciProjectSlug: true, circleciPipelineMine: true },
     list_schedules: { ...circleItems, circleciProjectSlug: true }
   },
   datadog: {
@@ -765,10 +775,12 @@ export function cohortCases() {
         options: {
           expectedShape: contract.predicate && !contract.confluenceRoute ? '(' + contract.predicate + ') || `null`' : undefined,
           responseShape: contract.responseShape || (contract.confluenceRoute ? contract.predicate : undefined),
+          responseDecoder: contract.responseDecoder,
           emptyAsMissing: app === 'bsky' && handlers[slug].params.properties.cursor ? ['cursor'] : contract.emptyAsMissing,
           npmPackageName: contract.npmPackageName,
           redditPath: contract.redditPath,
           circleciProjectSlug: contract.circleciProjectSlug,
+          circleciPipelineMine: contract.circleciPipelineMine,
           confluenceRoute: contract.confluenceRoute,
           publicAppView: app === 'bsky' ? true : undefined,
           repeatQuery: contract.repeatQuery,
@@ -1117,12 +1129,29 @@ export function tumblrDashboardCohortCases() {
   });
 }
 
+const analyticsPageSamples = {
+  'ganalytics.check_compatibility': [
+    { property_id: '123' },
+    { property_id: '456', dimensions: ['country'], metrics: ['activeUsers'] }
+  ],
+  'ganalytics.run_batch_report': [
+    { property_id: '123', reports: [{ metrics: ['activeUsers'], start_date: 'yesterday', end_date: 'today' }] },
+    { property_id: '456', reports: [
+      { metrics: ['eventCount'], dimensions: ['country'], start_date: '7daysAgo', end_date: 'today', limit: 50 },
+      { metrics: ['sessions'], start_date: '7daysAgo', end_date: 'yesterday' }
+    ] }
+  ]
+};
+
 export function pageReadCohortCases() {
   const apps = {
     airbnb: ['get_listing_from_page', 'get_search_results'],
     azure: null,
     clickhouse: null,
     cockroachdb: null,
+    dockerhub: null,
+    ganalytics: ['check_compatibility', 'get_active_property', 'get_current_user', 'get_metadata',
+      'list_accounts', 'run_batch_report'],
     gcal: null,
     gcloud: null,
     glama: null,
@@ -1132,12 +1161,13 @@ export function pageReadCohortCases() {
     steam: ['get_current_user'],
     supabase: null,
     telegram: null,
+    temporal: ['get_schedule', 'get_task_queue', 'get_workflow', 'list_schedules'],
     twitch: null,
     whatsapp: null
   };
   return Object.entries(apps).flatMap(([app, actions]) => Object.entries(require('../catalog/handlers/' + app + '.js'))
     .filter(([slug, handler]) => handler.sideEffectClass === 'read' && (!actions || actions.includes(slug.slice(app.length + 1))))
-    .map(([slug, handler]) => ({ slug, handler })));
+    .map(([slug, handler]) => ({ slug, handler, sampleArgs: analyticsPageSamples[slug] })));
 }
 
 export function consumerReadCohortCases() {
@@ -1389,6 +1419,7 @@ async function main(write) {
   ];
   const documentReads = reviewedDocumentCohortCases();
   const pinterestReads = pinterestReadCohortCases();
+  const bitbucketSearch = 'bitbucket.search_code';
   const airbnbCohort = require('../catalog/recipe-migration.json').cohorts.find(cohort => cohort.id === 'airbnb-persisted-reads');
   const airbnbHandlers = require('../catalog/handlers/airbnb.js');
   const pageReads = pageReadCohortCases();
@@ -1435,7 +1466,7 @@ async function main(write) {
     writeOrCheck(slug, recipe, write);
   }
   for (const item of pageReads) {
-    const { slug, status, recipe, reason } = await compilePageReadCandidate(item.slug, item.handler);
+    const { slug, status, recipe, reason } = await compilePageReadCandidate(item.slug, item.handler, item.sampleArgs);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
@@ -1444,6 +1475,9 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
+  const bitbucketCandidate = await compileBitbucketCodeSearchCandidate(bitbucketSearch, require('../catalog/handlers/bitbucket.js')[bitbucketSearch]);
+  if (bitbucketCandidate.status !== 'candidate') throw new Error(bitbucketSearch + ': ' + bitbucketCandidate.reason);
+  writeOrCheck(bitbucketSearch, bitbucketCandidate.recipe, write);
   for (const item of storefrontReads) {
     const { slug, status, recipe, reason } = await compileStorefrontReadCandidate(item.slug, item.handler);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
@@ -1459,7 +1493,7 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
-  console.log('Checked ' + (storefrontReads.length + yelpReads.length + requests.length + graphql.length + orchestra.length + htmlReads.length + documentReads.length + airbnbCohort.operations.length + pageReads.length + pinterestReads.length + linearReads.length + redditReads.length) + ' reviewed read recipes.');
+  console.log('Checked ' + (storefrontReads.length + yelpReads.length + requests.length + graphql.length + orchestra.length + htmlReads.length + documentReads.length + airbnbCohort.operations.length + pageReads.length + pinterestReads.length + linearReads.length + redditReads.length + 1) + ' reviewed read recipes.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

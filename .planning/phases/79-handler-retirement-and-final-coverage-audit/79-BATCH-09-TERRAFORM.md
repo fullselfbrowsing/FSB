@@ -1,0 +1,17 @@
+# Batch 09 Terraform review
+
+Both Terraform reads remain pending at `dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426`. The compiler builds a same-origin cookie GET candidate with raw JSON extraction for each. That offline probe establishes request binding against the legacy handler. The audit still requires vendor contract review.
+
+## `terraform.get_plan_json_output`
+
+The descriptor takes `plan_id`. The FSB handler sends `GET /api/v2/plans/{plan_id}/json-output` with the selected tab's session cookie and returns a raw object. HashiCorp documents 204 when the plan is incomplete and 307 to a one-minute authenticated download URL when it is ready. The browser transport stops at the redirect, and no reviewed contract establishes the download target or proves session-cookie authorization through that step. The documented plan format can also include credentials in plaintext. Returning the raw document would expose those values, while redacting them would change the result contract. [Plans API](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/plans#retrieve-the-json-execution-plan) · [Sensitive data in plan files](https://developer.hashicorp.com/terraform/language/manage-sensitive-data)
+
+## `terraform.list_state_versions`
+
+The descriptor takes `workspace_id` and optional page arguments. The legacy handler sends `GET /api/v2/workspaces/{workspace_id}/state-versions` and returns the raw JSON:API collection. HashiCorp documents creation and rollback at that workspace-ID path. The documented listing instead uses `GET /api/v2/state-versions` with required workspace and organization names and requires state-read permission. A workspace lookup by ID could supply the names, but scope binding to the selected workspace and browser-session parity for the two-request sequence still need proof. The documented list response includes hosted state transfer URLs. Passing them through would expose access to state objects, while projecting only metadata would change the FSB result contract. [List state versions](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/state-versions#list-state-versions-for-a-workspace) · [State upload URLs](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/state-versions#upload-state-and-json-state) · [Workspace lookup](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/workspaces#show-workspace)
+
+## Evidence and checks
+
+- The [FSB handler](../../../catalog/handlers/terraform.js) was reviewed at the batch base above. Descriptor provenance pins OpenTabs commit `4b17021637d2cac12b8d84d21c40e765aa7b85e9`. The reviewed vendored sources are [plan output](../../../vendor/opentabs-snapshot/plugins/terraform-cloud/src/tools/get-plan-json-output.ts), [state-version listing](../../../vendor/opentabs-snapshot/plugins/terraform-cloud/src/tools/list-state-versions.ts), the [state-version projection](../../../vendor/opentabs-snapshot/plugins/terraform-cloud/src/tools/schemas.ts), and [browser transport](../../../vendor/opentabs-snapshot/plugins/terraform-cloud/src/terraform-cloud-api.ts).
+- Node 20.20.2 synthetic legacy probes passed for redirect refusal, the incomplete plan response, raw result shapes, first-page defaults and page two, HTTP 403, and denial outside the selected origin. The MCP build and the fetch, head-handler, and handler-upgrade suites passed.
+- The owner audit records zero new active reads, both slugs still pending, and the pinned baseline of 1,166 reads with 686 active. Live browser evidence remains pending.
