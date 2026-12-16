@@ -878,6 +878,38 @@ export function commerceDashboardCohortCases() {
   return [...stripeCases, ...cfCases];
 }
 
+export function lucidReadCohortCases() {
+  const handlers = require('../catalog/handlers/lucid.js');
+  const lucidObject = envelope + " && type(error) != 'object'";
+  const optionsByAction = {
+    get_document_count: { field: 'count', type: 'number', payloads: [{ count: 3 }, {}] },
+    get_user_permissions: { field: 'permissions', type: 'array', payloads: [{ permissions: ['read'] }, {}] },
+    search_documents: { field: 'documents', type: 'array', payloads: [{ documents: arrayFixture }, {}], omitEmptyQuery: ['search'] },
+    list_account_users: { payloads: [['fixture-user'], []] },
+    list_documents: { emptyAsMissing: ['search'] },
+    list_folder_entries: { emptyAsMissing: ['parent_id'] }
+  };
+  const lists = new Set(['get_document_pages', 'list_account_users', 'list_documents', 'list_folder_entries', 'list_groups']);
+  return Object.entries(handlers).filter(([, handler]) => handler.readContract).map(([slug, handler]) => {
+    const action = slug.slice('lucid.'.length);
+    const { field, type, payloads, ...controls } = optionsByAction[action] || {};
+    const { host, responseDecoder } = handler.readContract;
+    const isList = lists.has(action);
+    const responseShape = isList ? array : lucidObject
+      + (field ? " && (!contains(keys(@), '" + field + "') || type(" + field + ") == '" + type + "')" : '');
+    return {
+      slug, handler,
+      payloads: payloads ?? (responseDecoder ? ['owner', { role: 'viewer' }] : isList ? [arrayFixture, []] : [objectFixture]),
+      options: {
+        lucidHost: host,
+        ...(handler.sessionContext ? { sessionContext: handler.sessionContext } : {}),
+        ...(responseDecoder ? { responseDecoder } : { responseShape }),
+        ...controls
+      }
+    };
+  });
+}
+
 export function posthogSessionCohortCases() {
   const handlers = require('../catalog/handlers/posthog.js');
   const reads = {
@@ -1016,7 +1048,7 @@ async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
   const requests = [
     ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
-    ...consumerReadCohortCases(), ...commerceDashboardCohortCases()
+    ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases()
   ];
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases()];
   const atlasProfile = 'mongodb.get_current_user';

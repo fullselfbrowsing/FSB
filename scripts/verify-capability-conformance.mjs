@@ -54,7 +54,13 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     }
     const atlasProfile = recipe.responseDecoder === 'mongodb-current-user'
       && slug === 'mongodb.get_current_user' && recipe.origin === 'https://cloud.mongodb.com';
+    const lucidHost = recipe.request?.lucidHost;
+    const lucidRead = reviewedException && slug.startsWith('lucid.') && recipe.origin === 'https://lucid.app'
+      && recipe.method === 'GET' && recipe.authStrategy === 'same-origin-cookie'
+      && ['users.lucid.app', 'documents.lucid.app', 'userdocslist.lucid.app'].includes(lucidHost);
     const decoderAccept = atlasProfile ? 'text/html,application/xhtml+xml'
+      : recipe.responseDecoder === 'lucid-role' && lucidRead && slug === 'lucid.get_document_role'
+        ? 'text/html,application/json,text/plain,*/*'
       : recipe.responseDecoder === 'hackernews-html' ? 'text/html'
       : recipe.responseDecoder === 'starbucks-html' ? 'text/html,application/json' : 'application/json';
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
@@ -72,8 +78,10 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && slug.startsWith('mongodb.') && recipe.origin === 'https://cloud.mongodb.com'
       && reviewedException && recipe.endpoint.split('/').includes('{{context_id}}');
     const posthogContext = pinnedSpec && recipe.origin === 'https://us.posthog.com' && recipe.endpoint.includes('/{{context_id}}/');
+    const lucidContext = lucidRead && /^lucid-(?:account|user)$/.test(recipe.sessionContext)
+      && (recipe.endpoint.split('/').includes('{{context_id}}') || recipe.request.query?.userId === '{{context_id}}');
     if (recipe.sessionContext !== contract.sessionContext || (recipe.sessionContext
-      && ((!atlasContext && !posthogContext) || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'))) {
+      && ((!atlasContext && !posthogContext && !lucidContext) || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'))) {
       failures.push(slug + ': session lookup differs from the reviewed contract');
     }
     const request = recipe.request || {};
@@ -82,6 +90,7 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       || request.redditPath !== contract.redditPath
       || request.circleciProjectSlug !== contract.circleciProjectSlug
       || request.publicAppView !== contract.publicAppView
+      || request.lucidHost !== contract.lucidHost || (request.lucidHost && !lucidRead)
       || !isDeepStrictEqual(request.repeatQuery, contract.repeatQuery)
       || !isDeepStrictEqual(request.omitEmptyQuery, contract.omitEmptyQuery)
       || request.csrf !== contract.csrf

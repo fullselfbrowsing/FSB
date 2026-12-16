@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 3,
+  "id": "lucid.list_account_users",
+  "origin": "https://lucid.app",
+  "endpoint": "/accounts/{{context_id}}/userList",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    },
+    "lucidHost": "users.lucid.app"
+  },
+  "extract": "@",
+  "sessionContext": "lucid-account",
+  "responseShape": "type(@) == 'array'"
+}

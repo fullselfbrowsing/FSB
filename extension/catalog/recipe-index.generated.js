@@ -9058,6 +9058,437 @@
     },
     {
       "schemaVersion": 3,
+      "id": "lucid.get_account",
+      "origin": "https://lucid.app",
+      "endpoint": "/accounts/{{context_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "lucidHost": "users.lucid.app"
+      },
+      "extract": "@",
+      "sessionContext": "lucid-account",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "lucid.get_current_user",
+      "origin": "https://lucid.app",
+      "endpoint": "/users/{{context_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "lucidHost": "users.lucid.app"
+      },
+      "extract": "@",
+      "sessionContext": "lucid-user",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "lucid.get_document_count",
+      "origin": "https://lucid.app",
+      "endpoint": "/users/{{context_id}}/documents/{{product}}/count",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "product": {
+            "type": "string",
+            "enum": [
+              "chart",
+              "press",
+              "spark"
+            ],
+            "description": "Product type (default: chart)",
+            "default": "chart"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "lucidHost": "documents.lucid.app"
+      },
+      "extract": "@",
+      "sessionContext": "lucid-user",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && (!contains(keys(@), 'count') || type(count) == 'number')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "lucid.get_document_pages",
+      "origin": "https://lucid.app",
+      "endpoint": "/documents/{{document_id}}/pages",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "description": "Document UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "document_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "lucidHost": "documents.lucid.app"
+      },
+      "extract": "@",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "lucid.get_document_role",
+      "origin": "https://lucid.app",
+      "endpoint": "/documents/{{document_id}}/role",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "description": "Document UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "document_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html,application/json,text/plain,*/*"
+        },
+        "lucidHost": "documents.lucid.app"
+      },
+      "responseDecoder": "lucid-role"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "lucid.get_document_status",
+      "origin": "https://lucid.app",
+      "endpoint": "/documents/{{document_id}}/status",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "description": "Document UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "document_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "lucidHost": "documents.lucid.app"
+      },
+      "extract": "@",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "lucid.get_document",
+      "origin": "https://lucid.app",
+      "endpoint": "/documents/{{document_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "description": "Document UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "document_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "lucidHost": "documents.lucid.app"
+      },
+      "extract": "@",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "lucid.get_folder_entry",
+      "origin": "https://lucid.app",
+      "endpoint": "/users/{{context_id}}/folderEntries/{{entry_id}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "description": "Folder entry ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "entry_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "lucidHost": "documents.lucid.app"
+      },
+      "extract": "@",
+      "sessionContext": "lucid-user",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "lucid.get_user_permissions",
+      "origin": "https://lucid.app",
+      "endpoint": "/users/{{context_id}}/permissions",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "lucidHost": "users.lucid.app"
+      },
+      "extract": "@",
+      "sessionContext": "lucid-user",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && (!contains(keys(@), 'permissions') || type(permissions) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "lucid.list_account_users",
+      "origin": "https://lucid.app",
+      "endpoint": "/accounts/{{context_id}}/userList",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "lucidHost": "users.lucid.app"
+      },
+      "extract": "@",
+      "sessionContext": "lucid-account",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "lucid.list_documents",
+      "origin": "https://lucid.app",
+      "endpoint": "/users/{{context_id}}/documents/{{product}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "product": {
+            "type": "string",
+            "enum": [
+              "chart",
+              "press",
+              "spark"
+            ],
+            "description": "Product type to filter by (default: chart)",
+            "default": "chart"
+          },
+          "search": {
+            "type": "string",
+            "description": "Search query to filter documents by title"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "search": "{{search?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "lucidHost": "documents.lucid.app"
+      },
+      "extract": "@",
+      "sessionContext": "lucid-user",
+      "emptyAsMissing": [
+        "search"
+      ],
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "lucid.list_folder_entries",
+      "origin": "https://lucid.app",
+      "endpoint": "/users/{{context_id}}/folderEntries/chart",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "parent_id": {
+            "type": "string",
+            "description": "Parent folder entry ID to list children of"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "parent": "{{parent_id?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "lucidHost": "documents.lucid.app"
+      },
+      "extract": "@",
+      "sessionContext": "lucid-user",
+      "emptyAsMissing": [
+        "parent_id"
+      ],
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "lucid.list_groups",
+      "origin": "https://lucid.app",
+      "endpoint": "/groups",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "userId": "{{context_id}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "lucidHost": "users.lucid.app"
+      },
+      "extract": "@",
+      "sessionContext": "lucid-user",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "lucid.search_documents",
+      "origin": "https://lucid.app",
+      "endpoint": "/users/{{context_id}}/documentList",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query text"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results to return (default 20, max 100)",
+            "default": 20
+          },
+          "product": {
+            "type": "string",
+            "enum": [
+              "chart",
+              "press",
+              "spark"
+            ],
+            "description": "Filter by product type"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "search": "{{query}}",
+          "count": "{{count}}",
+          "product": "{{product?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        },
+        "lucidHost": "userdocslist.lucid.app",
+        "omitEmptyQuery": [
+          "search"
+        ]
+      },
+      "extract": "@",
+      "sessionContext": "lucid-user",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && (!contains(keys(@), 'documents') || type(documents) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
       "id": "medium.get_collection",
       "origin": "https://medium.com",
       "endpoint": "/_/graphql",
@@ -124164,6 +124595,26 @@
           "cloudflare.list_waiting_rooms",
           "cloudflare.list_worker_routes",
           "cloudflare.list_zones"
+        ]
+      },
+      {
+        "id": "lucid-dashboard-reads",
+        "enabled": true,
+        "operations": [
+          "lucid.get_account",
+          "lucid.get_current_user",
+          "lucid.get_document",
+          "lucid.get_document_count",
+          "lucid.get_document_pages",
+          "lucid.get_document_role",
+          "lucid.get_document_status",
+          "lucid.get_folder_entry",
+          "lucid.get_user_permissions",
+          "lucid.list_account_users",
+          "lucid.list_documents",
+          "lucid.list_folder_entries",
+          "lucid.list_groups",
+          "lucid.search_documents"
         ]
       }
     ]

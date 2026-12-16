@@ -453,6 +453,31 @@
           throw new Error('invalid-reviewed-response-decoder');
         }
       }
+      if (request.lucidHost || (recipe.sessionContext && recipe.sessionContext.startsWith('lucid-'))
+          || recipe.responseDecoder === 'lucid-role') {
+        var lucidHandlers = global.FsbHandlerLucid;
+        var lucidRead = lucidHandlers && owns(lucidHandlers, recipe.id) && lucidHandlers[recipe.id];
+        var lucidContract = lucidRead && lucidRead.readContract;
+        var actualQuery = request.query || {};
+        if (!lucidContract || origin !== 'https://lucid.app' || opts.tabOrigin !== origin || recipe.tenantFamily
+            || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+            || lucidContract.endpoint !== recipe.endpoint || lucidContract.host !== request.lucidHost
+            || lucidRead.sessionContext !== recipe.sessionContext || lucidContract.responseDecoder !== recipe.responseDecoder
+            || (!recipe.responseDecoder && !recipe.responseShape) || owns(properties, 'context_id')
+            || Object.keys(request.header || {}).length !== 1 || request.header.Accept !== lucidContract.accept
+            || Object.keys(request).some(function(key) { return !['lucidHost', 'query', 'header', 'omitEmptyQuery'].includes(key); })
+            || Object.keys(actualQuery).length !== Object.keys(lucidContract.query).length
+            || Object.keys(actualQuery).some(function(key) {
+              return !owns(lucidContract.query, key) || typeof actualQuery[key] !== 'string'
+                || actualQuery[key].replace(/\?\}\}$/, '}}') !== lucidContract.query[key];
+            })) {
+          throw new Error('invalid-lucid-read-request');
+        }
+        if (contextId !== undefined && (typeof contextId !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,127}$/i.test(contextId))) {
+          throw new Error('invalid-lucid-context-id');
+        }
+        targetOrigin = 'https://' + lucidContract.host;
+      }
       if (request.publicAppView) {
         if (!recipe.id.startsWith('bsky.') || origin !== 'https://bsky.app' || recipe.method !== 'GET'
             || recipe.authStrategy !== 'none' || !/^\/xrpc\/app\.bsky\.[a-z]+\.[A-Za-z]+$/.test(recipe.endpoint)) {
@@ -508,7 +533,11 @@
       if (url.origin !== targetOrigin || url.pathname !== path) {
         return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'request-target' });
       }
-      var query = bindV3Json(request.query || {}, budget, bindings, 0);
+      var queryInput = request.query || {};
+      if (request.lucidHost && queryInput.userId === '{{context_id}}') {
+        queryInput = Object.assign({}, queryInput, { userId: contextId || '0' });
+      }
+      var query = bindV3Json(queryInput, budget, bindings, 0);
       var queryPairs = [];
       for (var name of Object.keys(query)) {
         var value = query[name];
@@ -581,6 +610,8 @@
       if (recipe.responseShape !== undefined) { spec.responseShape = recipe.responseShape; }
       if (recipe.dashboardRead) { spec.dashboardRead = recipe.dashboardRead; }
       if (recipe.responseDecoder === 'mongodb-current-user') { spec.mongodbProfile = true; }
+      if (request.lucidHost) { spec.lucidHost = request.lucidHost; }
+      if (recipe.responseDecoder === 'lucid-role') { spec.lucidRole = true; }
       if (recipe.responseDecoder === 'hackernews-html') {
         spec.hackernewsHtml = { id: recipe.id, args: args };
       }

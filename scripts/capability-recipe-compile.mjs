@@ -69,6 +69,15 @@ const dashboardFixtures = new Map([
     headers: { Accept: 'application/json', 'x-atok': 'fixture-cloudflare-atok' }
   }]
 ]);
+const lucidContextAccept = 'text/html,application/json,text/plain,*/*';
+const lucidContextFixtures = new Map([
+  ['lucid-user', 'fixture-lucid-user'],
+  ['lucid-account', 'fixture-lucid-account']
+]);
+const lucidContextFixture = '<script>' + JSON.stringify({
+  userId: lucidContextFixtures.get('lucid-user'),
+  accountId: lucidContextFixtures.get('lucid-account')
+}) + '</script>';
 class UnsupportedRead extends Error {}
 
 runInThisContext(readFileSync(new URL('extension/lib/cfworker-json-schema.min.js', root), 'utf8'));
@@ -155,6 +164,9 @@ async function probeRequest(handler, args, origin, sessionContext, { contextUrl,
       if (atlasContextFixtures.has(sessionContext) && requests.length === 1) {
         return { success: true, status: 200, text: atlasContextFixture };
       }
+      if (lucidContextFixtures.has(sessionContext) && requests.length === 1) {
+        return { success: true, status: 200, text: lucidContextFixture };
+      }
       if (sessionContext && sessionContext !== 'posthog-account-organization' && requests.length === 1) {
         const auth = { current_team: { id: Number(posthogContextFixtures.get('posthog-project')) },
           current_project: { organization_id: posthogContextFixtures.get('posthog-organization') } };
@@ -182,8 +194,10 @@ async function probeRequest(handler, args, origin, sessionContext, { contextUrl,
   }
   if (sessionContext && sessionContext !== 'posthog-account-organization') {
     const [bootstrap, api] = requests;
-    const accept = atlasContextFixtures.has(sessionContext) ? atlasContextAccept : 'text/html,application/json';
-    if (requests.length !== 2 || bootstrap?.url !== origin + '/' || bootstrap.origin !== origin
+    const lucid = lucidContextFixtures.has(sessionContext);
+    const accept = atlasContextFixtures.has(sessionContext) ? atlasContextAccept
+      : lucid ? lucidContextAccept : 'text/html,application/json';
+    if (requests.length !== 2 || bootstrap?.url !== origin + (lucid ? '/documents' : '/') || bootstrap.origin !== origin
         || bootstrap.method !== 'GET' || bootstrap.authStrategy !== 'same-origin-cookie' || bootstrap.body != null
         || bootstrap.followRedirects || bootstrap.csrfSource || bootstrap.authSource || bootstrap._authNeed
         || !isDeepStrictEqual(bootstrap.headers, { Accept: accept })) {
@@ -195,14 +209,15 @@ async function probeRequest(handler, args, origin, sessionContext, { contextUrl,
   return requests[0];
 }
 
-async function capture(handler, args, origin, { csrfSource, publicAppView, repeatQuery, sessionContext, documentUrl, dashboard }) {
+async function capture(handler, args, origin, { csrfSource, publicAppView, repeatQuery, sessionContext, documentUrl, dashboard, lucidHost, responseDecoder }) {
   const spec = await probeRequest(handler, args, origin, sessionContext, { contextUrl: documentUrl, dashboard });
   if (!spec || spec.method !== 'GET' || spec.body != null || spec.followRedirects || !isDeepStrictEqual(spec.csrfSource, csrfSource)
       || spec.authSource || spec._authNeed || !['none', 'same-origin-cookie'].includes(spec.authStrategy)
       || spec.credentials && spec.credentials !== (spec.authStrategy === 'none' ? 'omit' : 'include')
       || spec.origin !== origin || spec.extract && spec.extract !== '@') reject('unsupported-request');
   const url = new URL(spec.url, origin);
-  const targetOrigin = publicAppView && origin === 'https://bsky.app' ? 'https://api.bsky.app' : origin;
+  const targetOrigin = publicAppView && origin === 'https://bsky.app' ? 'https://api.bsky.app'
+    : lucidHost ? 'https://' + lucidHost : origin;
   if (url.origin !== targetOrigin || url.protocol !== 'https:' || url.username || url.password || url.hash
       || spec.query && Object.keys(spec.query).length) reject('unsupported-target');
   // PostHog's middleware rewrites the legacy environment prefix to this API path.
@@ -220,7 +235,7 @@ async function capture(handler, args, origin, { csrfSource, publicAppView, repea
   }
   const preferredType = headers.Accept?.split(/[;,]/, 1)[0].trim().toLowerCase();
   if (['text/html', 'application/xhtml+xml', 'text/plain'].includes(preferredType)
-      && (url.href !== documentUrl || headers.Accept !== 'text/html,application/json')) {
+      && responseDecoder !== 'lucid-role' && (url.href !== documentUrl || headers.Accept !== 'text/html,application/json')) {
     reject('requires-non-json-response-adapter');
   }
   const query = Object.fromEntries(url.searchParams);
@@ -254,17 +269,24 @@ export async function compileReadCandidate(slug, handler, options = {}) {
   try {
     if (handler.sideEffectClass !== 'read') reject('operation-is-not-a-read');
     if (handler.executionAvailable === false) reject('handler-unavailable');
-    const { origin = handler.origin, tenantFamily, expectedShape, responseShape, responseDecoder, extract = '@', pagination,
-      emptyAsMissing, npmPackageName, circleciProjectSlug, redditPath, omitEmptyQuery, csrf, publicAppView, repeatQuery, sessionContext, dashboardRead } = options;
+    const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination,
+      emptyAsMissing, npmPackageName, circleciProjectSlug, redditPath, omitEmptyQuery, csrf, publicAppView, repeatQuery,
+      sessionContext, lucidHost, responseDecoder, dashboardRead } = options;
     const atlasContext = atlasContextFixtures.has(sessionContext);
-    const sessionContextId = atlasContext ? atlasContextFixtures.get(sessionContext) : posthogContextFixtures.get(sessionContext);
+    const lucidContext = lucidContextFixtures.has(sessionContext);
+    const sessionContextId = atlasContextFixtures.get(sessionContext) ?? lucidContextFixtures.get(sessionContext)
+      ?? posthogContextFixtures.get(sessionContext);
+    if ((lucidHost || responseDecoder === 'lucid-role' || lucidContext) && (!slug.startsWith('lucid.') || origin !== 'https://lucid.app'
+        || handler.readContract?.host !== lucidHost || handler.readContract?.responseDecoder !== responseDecoder)) {
+      reject('unsupported-lucid-contract');
+    }
     const dashboard = dashboardFixtures.get(dashboardRead);
     if (dashboardRead && (sessionContext || !dashboard || dashboard.origin !== origin || !slug.startsWith(dashboardRead + '.'))) {
       reject('unsupported-dashboard-read');
     }
     if (sessionContext && (handler.sessionContext !== sessionContext || !sessionContextId
         || (atlasContext ? origin !== atlasContextOrigin || !slug.startsWith('mongodb.')
-          : origin !== 'https://us.posthog.com' || !slug.startsWith('posthog.')))) {
+          : !lucidContext && (origin !== 'https://us.posthog.com' || !slug.startsWith('posthog.'))))) {
       reject('unsupported-session-context');
     }
     const params = structuredClone(handler.params || { type: 'object', properties: {} });
@@ -280,7 +302,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     const csrfSource = csrfSources[csrf];
     const documentUrl = responseDecoder === 'starbucks-html' && handler.responseContract?.kind === responseDecoder
       ? origin + handler.responseContract.endpoint : undefined;
-    const transport = { csrfSource, publicAppView, repeatQuery, sessionContext, documentUrl, dashboard };
+    const transport = { csrfSource, publicAppView, repeatQuery, sessionContext, documentUrl, dashboard, lucidHost, responseDecoder };
     const requests = await Promise.all(samples.map(input => capture(handler, input, origin, transport)));
     const [first, second, omitted] = requests;
 
@@ -289,7 +311,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (paths.some(path => path.length !== paths[0].length)) reject('varying-path');
     const endpoint = paths[0].map((part, i) => {
       const values = [part, paths[1][i]];
-      if (sessionContext && (atlasContext || i === 3) && [...values, paths[2][i]].every(value => value === sessionContextId)) {
+      if (sessionContext && (atlasContext || lucidContext || i === 3) && [...values, paths[2][i]].every(value => value === sessionContextId)) {
         return '{{context_id}}';
       }
       let name = matchInput(values.map(decodeURIComponent), names, ...args);
@@ -324,6 +346,10 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (Object.keys(second.query).length !== Object.keys(first.query).length) reject('varying-query');
     for (const [key, value] of Object.entries(first.query)) {
       if (!Object.hasOwn(second.query, key)) reject('varying-query');
+      if (lucidContext && key === 'userId' && [value, second.query[key], omitted.query[key]].every(id => id === sessionContextId)) {
+        query[key] = '{{context_id}}';
+        continue;
+      }
       const name = matchInput([value, second.query[key]], names, ...args);
       if (name) {
         used.add(name);
@@ -337,7 +363,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       }
     }
     const responseContract = responseDecoder ? handler.responseContract : null;
-    if (responseDecoder && (!responseContract || responseContract.kind !== responseDecoder
+    if (responseDecoder && !lucidHost && (!responseContract || responseContract.kind !== responseDecoder
         || responseContract.endpoint !== endpoint)) reject('unsupported-response-decoder');
     if (names.some(name => !used.has(name) && !responseContract?.responseParams?.includes(name))) {
       reject('unused-sampled-parameter');
@@ -356,9 +382,9 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       method: 'GET',
       authStrategy: first.auth,
       params,
-      request: { query, header: first.headers },
-      extract
+      request: { query, header: first.headers }
     };
+    if (!responseDecoder) recipe.extract = extract;
     if (tenantFamily) recipe.tenantFamily = tenantFamily;
     if (dashboardRead) recipe.dashboardRead = dashboardRead;
     if (sessionContext) recipe.sessionContext = sessionContext;
@@ -367,6 +393,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (redditPath) recipe.request.redditPath = redditPath;
     if (circleciProjectSlug) recipe.request.circleciProjectSlug = circleciProjectSlug;
     if (publicAppView) recipe.request.publicAppView = publicAppView;
+    if (lucidHost) recipe.request.lucidHost = lucidHost;
     if (repeatQuery) recipe.request.repeatQuery = repeatQuery;
     if (omitEmptyQuery) {
       recipe.request.omitEmptyQuery = omitEmptyQuery;
@@ -379,10 +406,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       }
     }
     if (emptyAsMissing) recipe.emptyAsMissing = emptyAsMissing;
-    if (responseDecoder) {
-      delete recipe.extract;
-      recipe.responseDecoder = responseDecoder;
-    }
+    if (responseDecoder) recipe.responseDecoder = responseDecoder;
     if (responseShape) recipe.responseShape = responseShape;
     if (expectedShape) recipe.expectedShape = expectedShape;
     if (pagination) recipe.pagination = pagination;

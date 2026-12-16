@@ -318,6 +318,32 @@
             return { error: 'request-origin-mismatch', failureKind: 'origin' };
           }
         }
+        var lucidCors = spec && spec.schemaVersion === 3 && typeof spec.lucidHost === 'string';
+        if (lucidCors) {
+          var lucidRoutes = {
+            'users.lucid.app': /^\/(?:accounts\/[^/]+(?:\/userList)?|users\/[^/]+(?:\/permissions)?|groups)$/,
+            'documents.lucid.app': /^\/(?:documents\/[^/]+(?:\/(?:pages|role|status))?|users\/[^/]+\/(?:documents\/(?:chart|press|spark)(?:\/count)?|folderEntries\/[^/]+))$/,
+            'userdocslist.lucid.app': /^\/users\/[^/]+\/documentList$/
+          };
+          var lucidUrl = new URL(spec.url);
+          var lucidRoute = Object.prototype.hasOwnProperty.call(lucidRoutes, spec.lucidHost) && lucidRoutes[spec.lucidHost];
+          var lucidQuery = lucidUrl.pathname === '/groups' ? ['userId']
+            : lucidUrl.pathname.endsWith('/documentList') ? ['search', 'count', 'product']
+            : lucidUrl.pathname.endsWith('/folderEntries/chart') ? ['parent']
+            : /^\/users\/[^/]+\/documents\/(?:chart|press|spark)$/.test(lucidUrl.pathname) ? ['search'] : [];
+          var lucidAccept = spec.lucidRole === true && lucidUrl.pathname.endsWith('/role')
+            ? 'text/html,application/json,text/plain,*/*' : 'application/json';
+          if (!lucidRoute || spec.origin !== 'https://lucid.app' || lucidUrl.origin !== 'https://' + spec.lucidHost
+              || lucidUrl.username || lucidUrl.password || lucidUrl.hash || !lucidRoute.test(lucidUrl.pathname)
+              || Array.from(lucidUrl.searchParams.keys()).some(function(name) {
+                return !lucidQuery.includes(name) || lucidUrl.searchParams.getAll(name).length !== 1;
+              })
+              || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie' || spec.credentials !== 'include'
+              || spec.csrfSource || spec.authSource || spec._authNeed || spec.body != null || spec.followRedirects
+              || Object.keys(headers).length !== 1 || headers.Accept !== lucidAccept) {
+            return { error: 'request-origin-mismatch', failureKind: 'origin' };
+          }
+        }
 
         // FETCH-02 (D-05): live CSRF scrape, in-page, BEFORE the request.
         if (!dashboardRead && spec && spec.csrfSource && spec.csrfSource.header) {
@@ -471,7 +497,8 @@
         var requestUrl = (spec && spec.url) || '';
         if (enforceOrigin) {
           var activeOrigin = typeof location !== 'undefined' ? location.origin : null;
-          var expectedTarget = publicAppView ? 'https://public.api.bsky.app' : activeOrigin;
+          var expectedTarget = publicAppView ? 'https://public.api.bsky.app'
+            : lucidCors ? 'https://' + spec.lucidHost : activeOrigin;
           if (!activeOrigin || activeOrigin !== spec.origin || new URL(requestUrl, activeOrigin).origin !== expectedTarget) {
             return { error: 'request-origin-mismatch', failureKind: 'origin' };
           }
@@ -496,7 +523,7 @@
           signal: controller.signal
         };
         if (enforceOrigin) {
-          init.mode = publicAppView ? 'cors' : 'same-origin';
+          init.mode = publicAppView || lucidCors ? 'cors' : 'same-origin';
         }
         // Only attach a body for non-GET/HEAD methods.
         if (spec && spec.body != null && method !== 'GET' && method !== 'HEAD') {
@@ -6126,6 +6153,14 @@
       }
     }
 
+    if (spec.schemaVersion === 3 && spec.lucidRole) {
+      if (r.redirected || r.status >= 400 || r.truncated) { return contextReadFailure(r); }
+      var lucidContext = global.FsbLucidContext;
+      var role = lucidContext && lucidContext.roleFromResult({ success: true, status: r.status, data: r.json, text: r.text });
+      return role ? { success: true, status: r.status, data: role }
+        : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'lucid-api-shape-mismatch', fellBackToDom: true });
+    }
+
     // ---- 5. Service-worker-side read-only extract (D-07). -------------------
     // The JMESPath engine is NOT in page scope; run it here AFTER the body
     // crosses back. Leave data as the raw json on a throw or a missing engine.
@@ -6245,23 +6280,32 @@
       return resolvePosthogContext(kind, tabId);
     }
     var atlas = global.FsbMongodbContext;
-    if (!atlas || (kind !== 'mongodb-project' && kind !== 'mongodb-organization')) {
+    var lucid = global.FsbLucidContext;
+    var atlasKind = atlas && (kind === 'mongodb-project' || kind === 'mongodb-organization');
+    var lucidKind = lucid && (kind === 'lucid-account' || kind === 'lucid-user');
+    if (!atlasKind && !lucidKind) {
       return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-session-context' });
     }
-    var origin = 'https://cloud.mongodb.com';
-    var tab;
-    try { tab = await _getChrome().tabs.get(tabId); } catch (_err) { tab = null; }
-    var url = ownedContextDocument(tab, origin);
-    if (!url) { return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'session-context-tab' }); }
+    var origin = atlasKind ? 'https://cloud.mongodb.com' : 'https://lucid.app';
+    var accept = atlasKind ? 'text/html,application/xhtml+xml' : 'text/html,application/json,text/plain,*/*';
+    var url = origin + '/documents';
+    if (atlasKind) {
+      var tab;
+      try { tab = await _getChrome().tabs.get(tabId); } catch (_err) { tab = null; }
+      url = ownedContextDocument(tab, origin);
+      if (!url) { return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'session-context-tab' }); }
+    }
     var result = await executeBoundSpec({
       schemaVersion: 3, url: url, origin: origin, method: 'GET',
-      authStrategy: 'same-origin-cookie', headers: { Accept: 'text/html,application/xhtml+xml' }
+      authStrategy: 'same-origin-cookie', headers: { Accept: accept }
     }, tabId);
     if (result.success !== true || result.redirected || result.status >= 400 || result.truncated) {
       return contextReadFailure(result);
     }
-    var id = atlas.fromResult(result, kind);
-    return typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id) ? { success: true, id: id }
+    var auth = lucidKind && lucid.fromResult(result);
+    var id = atlasKind ? atlas.fromResult(result, kind) : auth && (kind === 'lucid-account' ? auth.accountId : auth.userId);
+    var idPattern = atlasKind ? /^[a-f0-9]{24}$/i : /^[a-z0-9][a-z0-9_-]{0,127}$/i;
+    return typeof id === 'string' && idPattern.test(id) ? { success: true, id: id }
       : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'session-context-missing', fellBackToDom: true });
   }
 

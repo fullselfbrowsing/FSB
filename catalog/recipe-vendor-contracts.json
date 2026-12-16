@@ -271,6 +271,11 @@
       "sha256": "24a8b1db5827a38ca74b39c671fc320dc9f73fa5d982f0b80b15b5459c6ef979",
       "reviewedSnapshot": "Version 4.0.0, checked 2026-12-16 against pinned revision 135328df767e",
       "note": "API v4 paths and fields match the public reference. The existing authenticated Dashboard proxy uses the same paths under /api/v4."
+    },
+    "lucid-dashboard": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/lucid.js",
+      "note": "The exact three first-party browser GET bases and per-read routes are pinned in the OpenTabs Lucid snapshot at https://github.com/opentabs-dev/opentabs/tree/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/lucid. The public REST API at https://developer.lucid.co/docs/welcome uses OAuth and a different base and contract."
     }
   },
   "contracts": {
@@ -3948,6 +3953,142 @@
         "query": "query questionTopicTags { questionTopicTags { edges { node { name slug } } } }",
         "variables": {}
       }
+    },
+    "lucid.get_account": {
+      "origin": "https://lucid.app",
+      "method": "GET",
+      "endpoint": "/accounts/{{context_id}}",
+      "source": "lucid-dashboard",
+      "queryKeys": [],
+      "lucidHost": "users.lucid.app",
+      "sessionContext": "lucid-account"
+    },
+    "lucid.get_current_user": {
+      "origin": "https://lucid.app",
+      "method": "GET",
+      "endpoint": "/users/{{context_id}}",
+      "source": "lucid-dashboard",
+      "queryKeys": [],
+      "lucidHost": "users.lucid.app",
+      "sessionContext": "lucid-user"
+    },
+    "lucid.get_document": {
+      "origin": "https://lucid.app",
+      "method": "GET",
+      "endpoint": "/documents/{{document_id}}",
+      "source": "lucid-dashboard",
+      "queryKeys": [],
+      "lucidHost": "documents.lucid.app"
+    },
+    "lucid.get_document_count": {
+      "origin": "https://lucid.app",
+      "method": "GET",
+      "endpoint": "/users/{{context_id}}/documents/{{product}}/count",
+      "source": "lucid-dashboard",
+      "queryKeys": [],
+      "lucidHost": "documents.lucid.app",
+      "sessionContext": "lucid-user"
+    },
+    "lucid.get_document_pages": {
+      "origin": "https://lucid.app",
+      "method": "GET",
+      "endpoint": "/documents/{{document_id}}/pages",
+      "source": "lucid-dashboard",
+      "queryKeys": [],
+      "lucidHost": "documents.lucid.app"
+    },
+    "lucid.get_document_role": {
+      "origin": "https://lucid.app",
+      "method": "GET",
+      "endpoint": "/documents/{{document_id}}/role",
+      "source": "lucid-dashboard",
+      "queryKeys": [],
+      "lucidHost": "documents.lucid.app",
+      "responseDecoder": "lucid-role"
+    },
+    "lucid.get_document_status": {
+      "origin": "https://lucid.app",
+      "method": "GET",
+      "endpoint": "/documents/{{document_id}}/status",
+      "source": "lucid-dashboard",
+      "queryKeys": [],
+      "lucidHost": "documents.lucid.app"
+    },
+    "lucid.get_folder_entry": {
+      "origin": "https://lucid.app",
+      "method": "GET",
+      "endpoint": "/users/{{context_id}}/folderEntries/{{entry_id}}",
+      "source": "lucid-dashboard",
+      "queryKeys": [],
+      "lucidHost": "documents.lucid.app",
+      "sessionContext": "lucid-user"
+    },
+    "lucid.get_user_permissions": {
+      "origin": "https://lucid.app",
+      "method": "GET",
+      "endpoint": "/users/{{context_id}}/permissions",
+      "source": "lucid-dashboard",
+      "queryKeys": [],
+      "lucidHost": "users.lucid.app",
+      "sessionContext": "lucid-user"
+    },
+    "lucid.list_account_users": {
+      "origin": "https://lucid.app",
+      "method": "GET",
+      "endpoint": "/accounts/{{context_id}}/userList",
+      "source": "lucid-dashboard",
+      "queryKeys": [],
+      "lucidHost": "users.lucid.app",
+      "sessionContext": "lucid-account"
+    },
+    "lucid.list_documents": {
+      "origin": "https://lucid.app",
+      "method": "GET",
+      "endpoint": "/users/{{context_id}}/documents/{{product}}",
+      "source": "lucid-dashboard",
+      "queryKeys": [
+        "search"
+      ],
+      "lucidHost": "documents.lucid.app",
+      "sessionContext": "lucid-user"
+    },
+    "lucid.list_folder_entries": {
+      "origin": "https://lucid.app",
+      "method": "GET",
+      "endpoint": "/users/{{context_id}}/folderEntries/chart",
+      "source": "lucid-dashboard",
+      "queryKeys": [
+        "parent"
+      ],
+      "lucidHost": "documents.lucid.app",
+      "sessionContext": "lucid-user"
+    },
+    "lucid.list_groups": {
+      "origin": "https://lucid.app",
+      "method": "GET",
+      "endpoint": "/groups",
+      "source": "lucid-dashboard",
+      "queryKeys": [
+        "userId"
+      ],
+      "lucidHost": "users.lucid.app",
+      "sessionContext": "lucid-user"
+    },
+    "lucid.search_documents": {
+      "origin": "https://lucid.app",
+      "method": "GET",
+      "endpoint": "/users/{{context_id}}/documentList",
+      "source": "lucid-dashboard",
+      "queryKeys": [
+        "search",
+        "count",
+        "product"
+      ],
+      "lucidHost": "userdocslist.lucid.app",
+      "omitEmptyQuery": [
+        "search"
+      ],
+      "sessionContext": "lucid-user"
     },
     "medium.get_collection": {
       "origin": "https://medium.com",

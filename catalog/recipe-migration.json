@@ -838,6 +838,26 @@
         "cloudflare.list_worker_routes",
         "cloudflare.list_zones"
       ]
+    },
+    {
+      "id": "lucid-dashboard-reads",
+      "enabled": true,
+      "operations": [
+        "lucid.get_account",
+        "lucid.get_current_user",
+        "lucid.get_document",
+        "lucid.get_document_count",
+        "lucid.get_document_pages",
+        "lucid.get_document_role",
+        "lucid.get_document_status",
+        "lucid.get_folder_entry",
+        "lucid.get_user_permissions",
+        "lucid.list_account_users",
+        "lucid.list_documents",
+        "lucid.list_folder_entries",
+        "lucid.list_groups",
+        "lucid.search_documents"
+      ]
     }
   ]
 }

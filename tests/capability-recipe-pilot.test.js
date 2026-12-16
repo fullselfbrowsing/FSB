@@ -45,6 +45,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
   const tabId = 7;
   const dashboard = dashboardFixtures[recipe.dashboardRead];
   const tabUrl = origin + (http.tabPath || http.dashboardPath || dashboard?.path || '/current-tab');
+  const bootstrapUrl = http.bootstrapPath ? origin + http.bootstrapPath : tabUrl;
   const accountLookup = recipe.sessionContext === 'posthog-account-organization';
   const requests = [];
   const worlds = [];
@@ -61,7 +62,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       ? new Response(JSON.stringify({ organization: { id: posthogOrganization }, sensitive_field: 'unreturned' }), {
         headers: { 'Content-Type': 'application/json' }
       })
-      : (recipe.sessionContext || dashboard) && url === tabUrl
+      : (recipe.sessionContext || dashboard) && url === bootstrapUrl
       ? new Response(http.bootstrapBody ?? (dashboard ? '<script>' + JSON.stringify(dashboard.document) + '</script>' : posthogContextHtml), {
         status: http.bootstrapStatus, headers: { 'Content-Type': 'text/html', ...http.bootstrapHeaders }
       })
@@ -109,7 +110,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       assert.equal(bound.spec, undefined);
       const newLookup = requests.length === 2 ? requests[1] : requests[2];
       assert.deepEqual(newLookup, { ...requests[0], mode: 'same-origin' });
-      assert.equal(newLookup.url, tabUrl);
+      assert.equal(newLookup.url, bootstrapUrl);
       assert.equal(newLookup.headers.accept, http.bootstrapAccept ?? 'text/html,application/json');
       if (requests.length === 2) {
         assert.deepEqual(worlds, ['MAIN', 'ISOLATED']);
@@ -128,8 +129,9 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     // vendor and the existing cookie policy must otherwise match exactly.
     assert.equal(requests.length, 2);
     const [previous, current] = requests;
-    const targetOrigin = recipe.request.publicAppView ? 'https://public.api.bsky.app' : origin;
-    const mode = recipe.request.publicAppView ? 'cors' : 'same-origin';
+    const targetOrigin = recipe.request.publicAppView ? 'https://public.api.bsky.app'
+      : recipe.request.lucidHost ? 'https://' + recipe.request.lucidHost : origin;
+    const mode = recipe.request.publicAppView || recipe.request.lucidHost ? 'cors' : 'same-origin';
     assert.equal(current.mode, mode);
     assert.equal(current.credentials, recipe.authStrategy === 'none' ? 'omit' : 'include');
     assert.equal(new URL(current.url).origin, targetOrigin);
@@ -678,6 +680,9 @@ test('Atlas recipes use the selected dashboard IDs and return only the profile p
     const { migrated } = await replayPair(current.recipe, current.legacyHandler.handler, {}, null, origin,
       { invoke, body: bootstrapBody, headers: { 'Content-Type': 'text/html' } });
     assert.deepEqual(migrated, { success: true, data: { user: profile }, tier: 'T1b' });
+    assert.equal(globalThis.FsbMongodbContext.currentUser({
+      data: { appUser: { id: profile.id, firstName: { internalFixture: 'unreturned' } } }
+    }), null);
     const noUser = await replayPair(current.recipe, current.legacyHandler.handler, {}, null, origin,
       { invoke, body: '<html>Please sign in</html>', headers: { 'Content-Type': 'text/html' } });
     assert.equal(noUser.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
@@ -777,6 +782,93 @@ test('Redfin and Starbucks keep fixed first-party GETs and normalized response p
   } finally {
     if (before === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = before;
+  }
+});
+
+test('Lucid uses its three first-party read hosts and keeps browser-derived IDs out of the caller arguments', async () => {
+  const { compileReadCandidate, sampleReadArguments } = await compiler;
+  const { lucidReadCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const { capabilityFetchInPage } = require('../extension/utils/capability-fetch.js');
+  const origin = 'https://lucid.app';
+  const userId = 'fixture-111';
+  const accountId = 'fixture-222';
+  const bootstrapBody = '<script>' + JSON.stringify({ userId, accountId, internalFixture: 'unreturned' }) + '</script>';
+  const replayOptions = { invoke, bootstrapBody, bootstrapPath: '/documents', bootstrapAccept: 'text/html,application/json,text/plain,*/*' };
+  const prior = globalThis.FsbRecipeIndex;
+  const origins = new Set();
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    for (const { slug, handler, options, payloads } of lucidReadCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.ok(entry.legacyHandler, slug);
+      assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe, slug);
+      for (const args of sampleReadArguments(handler.params, options)) {
+        for (const payload of payloads) {
+          const { migrated, request } = await replayPair(entry.recipe, handler, args, payload, origin, replayOptions);
+          const target = new URL(request.url);
+          origins.add(target.origin);
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(migrated.text, undefined);
+          if (options.sessionContext) {
+            const id = options.sessionContext === 'lucid-user' ? userId : accountId;
+            assert.ok(target.pathname.split('/').includes(id) || target.searchParams.get('userId') === id, slug);
+          }
+        }
+      }
+    }
+    assert.deepEqual([...origins].sort(), ['https://documents.lucid.app', 'https://userdocslist.lucid.app', 'https://users.lucid.app']);
+    const docs = catalog.resolve('lucid.list_documents', origin);
+    const missing = await replayPair(docs.recipe, docs.legacyHandler.handler, {}, [], origin,
+      { ...replayOptions, bootstrapBody: '<html>Choose an account</html>' });
+    assert.equal(missing.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    assert.equal(missing.migrated.data, undefined);
+    const invalid = await replayPair(docs.recipe, docs.legacyHandler.handler, {}, { error: 'Fixture result' }, origin, replayOptions);
+    assert.equal(invalid.migrated.code, 'RECIPE_RESPONSE_SHAPE_INVALID');
+    assert.equal(invalid.migrated.data, undefined);
+    const role = catalog.resolve('lucid.get_document_role', origin);
+    const plain = await replayPair(role.recipe, role.legacyHandler.handler, { document_id: 'fixture-doc' }, null, origin,
+      { invoke, body: 'editor', headers: { 'Content-Type': 'text/plain' } });
+    assert.deepEqual(plain.migrated.data, { role: 'editor' });
+    const badRole = await replayPair(role.recipe, role.legacyHandler.handler, { document_id: 'fixture-doc' }, { error: 'Fixture result' }, origin, { invoke });
+    assert.equal(badRole.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    const documentEntry = catalog.resolve('lucid.get_document', origin);
+    const documentArgs = { document_id: 'fixture-doc' };
+    const misbound = { ...documentEntry.recipe, request: { ...documentEntry.recipe.request, lucidHost: 'users.lucid.app' } };
+    assert.equal(interpretRecipe(misbound, documentArgs, opts).success, false);
+    assert.equal(interpretRecipe(documentEntry.recipe, documentArgs, { ...opts, tabOrigin: 'https://documents.lucid.app' }).success, false);
+    assert.equal(interpretRecipe(docs.recipe, { context_id: 'fixture-other' }, { ...opts, sessionContextId: userId }).success, false);
+    assert.equal(interpretRecipe(docs.recipe, {}, { ...opts, sessionContextId: '../other' }).success, false);
+    const bound = interpretRecipe(documentEntry.recipe, documentArgs, opts);
+    assert.equal(bound.success, true);
+    const oldFetch = globalThis.fetch;
+    const oldLocation = globalThis.location;
+    try {
+      let calls = 0;
+      globalThis.location = { origin };
+      globalThis.fetch = async () => { calls++; throw new Error('Unexpected request'); };
+      const illegal = [
+        { ...bound.spec, url: 'https://other.lucid.app/documents/fixture-doc' },
+        { ...bound.spec, url: bound.spec.url + '?redirect=other' },
+        { ...bound.spec, followRedirects: true },
+        { ...bound.spec, headers: { Accept: 'application/json', Authorization: 'fixture' } },
+        { ...bound.spec, method: 'POST' }
+      ];
+      for (const spec of illegal) assert.equal((await capabilityFetchInPage(spec)).failureKind, 'origin');
+      assert.equal(calls, 0);
+    } finally {
+      globalThis.fetch = oldFetch;
+      if (oldLocation === undefined) delete globalThis.location;
+      else globalThis.location = oldLocation;
+    }
+  } finally {
+    if (prior === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = prior;
   }
 });
 

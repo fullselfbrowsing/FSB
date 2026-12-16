@@ -335,7 +335,9 @@
     },
     currentUser: function(result) {
       var user = paramsFromBootstrap(result).appUser;
-      return user ? { user: normalizeUser(user) } : null;
+      if (!user || typeof user !== 'object' || Array.isArray(user)) { return null; }
+      var profile = normalizeUser(user);
+      return Object.values(profile).every(function(value) { return typeof value === 'string'; }) ? { user: profile } : null;
     }
   });
   if (typeof module !== 'undefined' && module.exports) {

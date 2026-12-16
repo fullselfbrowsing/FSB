@@ -201,7 +201,8 @@
       authStrategy: { enum: ['none', 'same-origin-cookie'] },
       dashboardRead: { enum: ['stripe', 'cloudflare'] },
       sessionContext: { enum: [
-        'posthog-project', 'posthog-organization', 'posthog-account-organization', 'mongodb-project', 'mongodb-organization'
+        'posthog-project', 'posthog-organization', 'posthog-account-organization', 'mongodb-project', 'mongodb-organization',
+        'lucid-account', 'lucid-user'
       ] },
       pageRead: {
         type: 'object',
@@ -239,6 +240,7 @@
           redditPath: { enum: ['subreddit', 'username'] },
           circleciProjectSlug: { const: true },
           publicAppView: { const: true },
+          lucidHost: { enum: ['users.lucid.app', 'documents.lucid.app', 'userdocslist.lucid.app'] },
           repeatQuery: { type: 'array', items: { enum: ['actors', 'uris'] }, uniqueItems: true, minItems: 1, maxItems: 2 },
           csrf: { enum: ['leetcode-cookie', 'redfin-cookie', 'retool-cookie'] },
           header: {
@@ -268,7 +270,7 @@
         not: { required: ['body', 'graphql'] }
       },
       extract: projection,
-      responseDecoder: { enum: ['hackernews-html', 'mongodb-current-user', 'redfin-stingray', 'starbucks-html', 'starbucks-json'] },
+      responseDecoder: { enum: ['hackernews-html', 'lucid-role', 'mongodb-current-user', 'redfin-stingray', 'starbucks-html', 'starbucks-json'] },
       responseShape: projection,
       expectedShape: projection,
       pagination: {

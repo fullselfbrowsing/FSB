@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "lucid.list_groups",
+  "origin": "https://lucid.app",
+  "endpoint": "/groups",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {
+      "userId": "{{context_id}}"
+    },
+    "header": {
+      "Accept": "application/json"
+    },
+    "lucidHost": "users.lucid.app"
+  },
+  "extract": "@",
+  "sessionContext": "lucid-user",
+  "responseShape": "type(@) == 'array'"
+}
