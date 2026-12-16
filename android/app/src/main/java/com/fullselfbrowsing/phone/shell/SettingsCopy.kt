@@ -91,7 +91,24 @@ internal object SettingsCopy {
 
     // Agent and safety.
     const val VOLUME = "Volume down ×3 kills the agent"
-    const val VOLUME_HINT = "Kill Switch and the notification’s Kill always work."
+    const val VOLUME_HINT = "Kill Switch on Overview always works."
+    const val VOLUME_HINT_NOTIFIED = "Kill Switch on Overview always works, and Kill in the notification works while " +
+        "notifications stay on."
+    const val VOLUME_HINT_UNNOTIFIED = "Kill Switch on Overview always works. Notifications are off, so the " +
+        "notification shows no Kill."
+
+    /**
+     * Under the volume switch: what still stops the agent with the chord off. Kill Switch on Overview is there
+     * whenever FSB runs. The notification's Kill exists only while FSB may post notifications and the Agent channel
+     * is not blocked, so it is named only when [notificationShows] says so, and never promised (review B-WR-01).
+     * Null, before the first read, names Kill Switch alone.
+     */
+    fun volumeHint(notificationShows: Boolean?): String = when (notificationShows) {
+        true -> VOLUME_HINT_NOTIFIED
+        false -> VOLUME_HINT_UNNOTIFIED
+        null -> VOLUME_HINT
+    }
+
     const val APPROVAL = "Approval timeout"
 
     /** No single wait is claimed: card payments and capabilities keep their own deadlines (amendment 17). */

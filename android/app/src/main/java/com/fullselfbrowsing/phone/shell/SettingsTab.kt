@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.fullselfbrowsing.phone.bridge.TokenStore
+import com.fullselfbrowsing.phone.indicator.AgentNotifier
 import com.fullselfbrowsing.phone.record.UsageMeter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -122,6 +124,8 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
     val stored by produceState<Pair<String?, String?>?>(null, bindingVersion, binding) {
         value = withContext(Dispatchers.IO) { TokenStore(context.filesDir).let { it.readDial() to it.readDeviceId() } }
     }
+    // Whether the agent notification, and its Kill, can show. The volume hint and the Notifications switch follow it.
+    val notificationShows = agentNotificationShows()
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Group(SettingsCopy.APPEARANCE) {
@@ -183,7 +187,8 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
 
         Group(SettingsCopy.AGENT) {
             Toggle(SettingsCopy.VOLUME, draft.phone.volumeKill) { setPhone(draft.phone.copy(volumeKill = it)) }
-            Hint(SettingsCopy.VOLUME_HINT)
+            // With the chord off and no notification, Kill Switch on Overview is the only kill left: said in warning.
+            Hint(SettingsCopy.volumeHint(notificationShows), warn = !draft.phone.volumeKill && notificationShows == false)
             Pick(SettingsCopy.APPROVAL, SettingsCopy.APPROVAL_HINT, PhoneSettings.APPROVAL_CHOICES,
                 draft.phone.approvalSeconds, SettingsCopy::approvalLabel) { setPhone(draft.phone.copy(approvalSeconds = it)) }
             Pick(SettingsCopy.SCREENSHOT, SettingsCopy.SCREENSHOT_HINT, PhoneSettings.SCREENSHOT_CHOICES,
@@ -199,7 +204,7 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
                     toast(SettingsCopy.USAGE_RESET)
                 }
             }
-            NotificationsRow()
+            NotificationsRow(notificationShows)
             Secondary(SettingsCopy.ACCESSIBILITY) {
                 context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
@@ -221,8 +226,8 @@ private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun Hint(text: String) {
-    Text(text, fontSize = 12.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant)
+private fun Hint(text: String, warn: Boolean = false) {
+    Text(text, fontSize = 12.sp, lineHeight = 16.sp, color = if (warn) warningHue() else colors.onSurfaceVariant)
 }
 
 /** A Connection fact: the label on the left, the value on the right, in monospace for a name or an address. */
@@ -332,18 +337,42 @@ private fun PriceAsDialog(selected: String?, close: () -> Unit, choose: (String?
 }
 
 /**
- * Notifications, on or off as the system has them, read again whenever the app comes back. The switch acts at once
- * and is not part of the draft: on Android 13 and later, if the permission was never asked, it asks under the
- * open-ask exemption; otherwise it opens the app's notification settings.
+ * Whether the agent notification can show, and with it its Kill action: FSB may post notifications, which on
+ * Android 13 and later also needs the permission, and the Agent channel is not blocked. A channel not made yet is
+ * made at the default importance when FSB starts, so it does not count as blocked.
+ */
+internal fun agentNotificationAllowed(notificationsEnabled: Boolean, channelImportance: Int?): Boolean =
+    notificationsEnabled && channelImportance != NotificationManager.IMPORTANCE_NONE
+
+/**
+ * [agentNotificationAllowed] as the system has it, read off the main thread when the tab opens and again whenever
+ * the app comes back. Null until the first read.
  */
 @Composable
-private fun NotificationsRow() {
+private fun agentNotificationShows(): Boolean? {
+    val context = LocalContext.current
+    var resumes by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
+    val shows by produceState<Boolean?>(null, resumes) {
+        value = withContext(Dispatchers.IO) {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            agentNotificationAllowed(manager.areNotificationsEnabled(),
+                manager.getNotificationChannel(AgentNotifier.CHANNEL)?.importance)
+        }
+    }
+    return shows
+}
+
+/**
+ * Notifications, on only while the agent notification can show ([agentNotificationShows]). The switch acts at once
+ * and is not part of the draft: on Android 13 and later, if the permission was never asked, it asks under the
+ * open-ask exemption; otherwise it opens the app's notification settings, where the Agent channel is too.
+ */
+@Composable
+private fun NotificationsRow(shows: Boolean?) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? ConsentActivity
-    val manager = remember(context) { context.getSystemService(NotificationManager::class.java) }
-    var enabled by remember { mutableStateOf(manager.areNotificationsEnabled()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { enabled = manager.areNotificationsEnabled() }
-    Toggle(SettingsCopy.NOTIFICATIONS, enabled) {
+    Toggle(SettingsCopy.NOTIFICATIONS, shows == true) {
         val granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         val askedBefore = context.getSharedPreferences(NotificationAsk.PREFS, Context.MODE_PRIVATE)
             .getBoolean(NotificationAsk.ASKED_KEY, false)

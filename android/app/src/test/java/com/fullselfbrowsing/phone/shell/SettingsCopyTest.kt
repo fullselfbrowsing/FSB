@@ -119,6 +119,41 @@ class SettingsCopyTest {
     }
 
     @Test
+    fun theVolumeHintNamesTheNotificationsKillOnlyWhileItCanShow() {
+        // Review B-WR-01: with the chord off, the notification's Kill is there only while notifications are allowed
+        // and the Agent channel is not blocked. Kill Switch on Overview is the one kill the hint always names.
+        val hints = listOf(null, false, true).map(SettingsCopy::volumeHint)
+        for (hint in hints) {
+            assertTrue(hint, hint.startsWith("Kill Switch on Overview always works"))
+            assertFalse(hint, hint.contains("always work."))
+            assertFalse(hint, Regex("notification.s Kill always").containsMatchIn(hint))
+        }
+        assertEquals("Kill Switch on Overview always works.", SettingsCopy.volumeHint(null))
+        assertFalse(SettingsCopy.volumeHint(false).contains("Kill in the notification works"))
+        assertTrue(SettingsCopy.volumeHint(false).contains("Notifications are off"))
+        assertTrue(SettingsCopy.volumeHint(true).contains("Kill in the notification works while notifications stay on."))
+        // Notifications allowed and the Agent channel not blocked; a channel not made yet is made when FSB starts.
+        assertTrue(agentNotificationAllowed(true, null))
+        assertTrue(agentNotificationAllowed(true, 3))
+        assertFalse(agentNotificationAllowed(true, 0))
+        assertFalse(agentNotificationAllowed(false, 3))
+        assertFalse(agentNotificationAllowed(false, null))
+
+        val tab = repoFile("$shell/SettingsTab.kt")
+        assertTrue(tab.contains("Hint(SettingsCopy.volumeHint(notificationShows), warn = !draft.phone.volumeKill && notificationShows == false)"))
+        assertFalse(tab.contains("SettingsCopy.VOLUME_HINT"))
+        // The Notifications switch reads the same state, and both system reads happen off the main thread.
+        assertTrue(tab.contains("NotificationsRow(notificationShows)"))
+        assertTrue(tab.contains("Toggle(SettingsCopy.NOTIFICATIONS, shows == true)"))
+        val io = blocks(tab, "withContext(Dispatchers.IO) {")
+        for (read in listOf("areNotificationsEnabled()", "getNotificationChannel(AgentNotifier.CHANNEL)")) {
+            val at = Regex(Regex.escape(read)).findAll(tab).map { it.range.first }.toList()
+            assertEquals(read, 1, at.size)
+            assertTrue("$read is inside withContext(Dispatchers.IO)", io.any { at.single() in it })
+        }
+    }
+
+    @Test
     fun theGroupsComeInTheOrderTheOwnerChose() {
         assertEquals(listOf("Appearance", "Connection", "Sessions and storage", "Agent and safety", "Data and about"),
             SettingsCopy.GROUPS)
@@ -215,6 +250,27 @@ class SettingsCopyTest {
     }
 
     private val shell = "android/app/src/main/java/com/fullselfbrowsing/phone/shell"
+
+    /** The ranges of the brace blocks that each [opener], which ends in `{`, starts, as LicencesTest finds them. */
+    private fun blocks(source: String, opener: String): List<IntRange> {
+        val found = ArrayList<IntRange>()
+        var from = 0
+        while (true) {
+            val at = source.indexOf(opener, from)
+            if (at < 0) break
+            val open = at + opener.length - 1
+            var depth = 0
+            var end = open
+            while (end < source.length) {
+                if (source[end] == '{') depth++
+                if (source[end] == '}' && --depth == 0) break
+                end++
+            }
+            found += open..end
+            from = open + 1
+        }
+        return found
+    }
 
     private fun repoFile(relative: String): String {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
